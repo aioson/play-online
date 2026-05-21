@@ -1,0 +1,36 @@
+name: CI — Typecheck + Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  typecheck:
+    name: Typecheck + Build (workspace-wide)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck (workspace-wide)
+        run: pnpm typecheck
+
+      - name: Build (workspace-wide)
+        run: pnpm build
+
+  # Phase 1 slice 2+ adicionará jobs com matrix MariaDB/Postgres
+  # quando Prisma schema + migrations existirem.
+  # Ver: .aioson/plans/aioson-play-online/plan-runtime-core.md AC-RC-10

@@ -1,0 +1,45 @@
+// AIOSON Play Online — internal DB schema.
+//
+// Phase 1 entities (slice 2):
+//   installations, apps, app_ports, app_runtimes, install_audit_log
+// See: .aioson/context/requirements-aioson-play-online.md § "New entities and fields"
+//
+// Cross-DB strategy (architecture decision):
+//   - Default provider: mysql (MariaDB 10.11+ / MySQL 8+)
+//   - Postgres alternative: switch via DATABASE_PROVIDER env at build time
+//     (Prisma 5+ doesn't allow env() in datasource provider — slice 2 implements
+//      build-time swap via codegen + 2 migration sets: migrations-mysql/, migrations-postgresql/)
+//   - CI matrix tests both providers
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// Models — to be added in slice 2 of Phase 1
+//
+// Tables (todas com UTC timestamps; ver business rule BR-RC-10):
+//   - installations (singleton; CHECK id=1; aioson_play_id UUID v7 permanente)
+//   - apps (slug UNIQUE; state machine status; manifest snapshot JSON)
+//   - app_ports (FK CASCADE; UNIQUE(port); kind enum 'marketplace' only v1)
+//   - app_runtimes (1:1 com apps; crash_state enum; restart_count_60s rolling)
+//   - install_audit_log (FK SET NULL preserva forensics; 90d retention)
+//
+// Indexes obrigatórios:
+//   - apps: UNIQUE(slug), INDEX(status), INDEX(updated_at DESC)
+//   - app_ports: UNIQUE(app_id, process_name), UNIQUE(port), INDEX(kind)
+//   - app_runtimes: UNIQUE(app_id), INDEX(crash_state)
+//   - install_audit_log: INDEX(app_id), INDEX(timestamp DESC), INDEX(action, timestamp DESC), INDEX(app_slug, timestamp DESC)
+//
+// Migration order:
+//   1. installations
+//   2. apps
+//   3. app_ports (FK → apps)
+//   4. app_runtimes (FK → apps)
+//   5. install_audit_log (FK → apps, nullable)
+// ============================================================
