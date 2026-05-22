@@ -345,6 +345,26 @@ files:
   coupling_risk: medium
   added_by: dev
   added_at: 2026-05-22T00:50:00.000Z
+- path: scripts/install.sh
+  role: command-entry
+  coupling_risk: high
+  added_by: dev
+  added_at: 2026-05-22T01:20:00.000Z
+- path: scripts/uninstall.sh
+  role: command-entry
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-22T01:20:00.000Z
+- path: scripts/.env.example
+  role: schema
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-22T01:20:00.000Z
+- path: docs/installation.md
+  role: docs
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-22T01:20:00.000Z
 modules: []
 patterns: []
 ```
@@ -451,6 +471,10 @@ Phase 1 Slice 9 (CLI oclif) done. Deps novas: tar + @types/tar. 12 módulos em a
 **2026-05-22T00:50:00.000Z** | @dev | _Agent Trail_
 
 Phase 1 Slice 10 (systemd units + boot resurrect + logs) done. lifecycle/resurrect.ts: LifecycleResurrect roda pm2 resurrect via shell injetável (pm2 npm IPC não expõe), enumera apps installing/running, marca pra error os que PM2 esqueceu + audit boot_reconciliation=true; pm2 erro não bloqueia DB reconcile (worst-case aceitável). cli/runners/log-tailer.ts: readTail (últimos N bytes) + followFile (polling 250ms + truncation detection pra pm2-logrotate rename+recreate). cli/commands/{resurrect, logs}: resurrect chamado pela systemd unit no boot (--actor system, exit 1 se pm2 errou); logs --follow com SIGINT cancel limpo. scripts/systemd: aioson-play-online.service (Fastify API hardened) + aioson-play-online-resurrect.service (oneshot Before=API, boot consistency). services-factory ganhou resurrect. Decisões: pm2 resurrect via shell (IPC limitation); log tailer polling vs fs.watch (cross-platform + rotate-friendly); systemd Before=API garante painel ver estado consistente; actor=system distingue automático vs manual. Tests: 9 verdes — resurrect 4 (reconcile, preserve online, pm2 erro tolerado, stopped/error/uninstalling intocados), log-tailer 5 (readTail + followFile chunks/truncation). Suite total: 26 arquivos / 126 testes em ~5s. Commit code já em 35cdfe9; este commit fecha docs do slice 10. Próximo: slice 11 (install.sh standalone).
+
+**2026-05-22T01:20:00.000Z** | @dev | _Agent Trail_
+
+Phase 1 Slice 11 (install.sh standalone) done. Correção upstream: systemd units do slice 10 referenciavam /opt/aioson/play-online/apps/core/dist (colidia c/ apps/&lt;slug&gt; user installs). Movido pra /opt/aioson/play-online-src/. Path convention finalizada: runtime data em /opt/aioson/play-online/ (apps/&lt;slug&gt;, ecosystem, logs, tarballs, locks, .env), source em /opt/aioson/play-online-src/ (dist/ buildado uma vez no install). scripts/install.sh: ~280 linhas bash idempotentes (set -euo pipefail), flags --db/--root/--src/--release/--repo/--user/--port/--skip-deps. Pipeline: apt basics → Node 22 NodeSource → pnpm@9 → PM2 + pm2-logrotate (100M/7d/compress) → MariaDB|Postgres → aioson user → filesystem layout → git clone/update → pnpm install+prisma:generate+build → DB role+db c/ password random 24-char → write .env (mode 0600, preserva INTERNAL_API_SECRET em re-run) → migrate deploy → install systemd (sed-rewrite paths se overrides) → pm2 startup capture → enable services → smoke /health. scripts/uninstall.sh: teardown destrutivo exige --yes; --keep-db, --keep-user opcionais. scripts/.env.example: schema doc todos os keys. docs/installation.md: one-liner + flags + manual fallback + troubleshooting. CI: job shellcheck novo (bash -n + shellcheck -S warning). Decisões: source vs runtime separados (colisão fix); password random fresh em install limpo mas re-run preserva via .env existente; pm2 startup unit capturada via grep '^sudo' do pm2 stdout; INTERNAL_API_SECRET preserved across re-runs (rotate manual via CLI). Verificação: bash -n ambos scripts ✔; shellcheck local indisponível (CI cobre); typecheck + test suite verdes (26 arquivos / 126 testes). Próximo: slice 12 (E2E smoke container).
 
 ## Revision Requests
 

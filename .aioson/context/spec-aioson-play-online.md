@@ -358,6 +358,42 @@ Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.
 - PM2 launchBus → CrashPolicy wiring — slice runtime-events ou feature concreta
 - E2E systemd boot test em container — slice 12
 
+### Phase 1 — Slice 11 (install.sh standalone) — 2026-05-22
+
+**Correção upstream do slice 10:** systemd units referenciavam `/opt/aioson/play-online/apps/core/dist/...` — colidia com `apps/<slug>/` (apps instalados pelo operator). Movido pra `/opt/aioson/play-online-src/apps/core/dist/...`. Convenção final:
+- `/opt/aioson/play-online/` — apenas runtime data: `.env`, `apps/<slug>/`, `ecosystem/`, `logs/`, `tarballs/`, `locks/`. Owned by aioson user.
+- `/opt/aioson/play-online-src/` — source tree clonado pelo install.sh + dist/ buildado uma vez.
+
+**Scripts novos (`scripts/`):**
+- `install.sh` — installer idempotente. Args: `--db mariadb|postgres` (default mariadb), `--root`, `--src`, `--release` (default `main`), `--repo`, `--user` (default `aioson`), `--port` (default 5181), `--skip-deps`. Steps: apt basics → Node 22 (NodeSource) → pnpm@9 → PM2 + pm2-logrotate (100M/7d/compress) → MariaDB|Postgres → aioson user → filesystem layout → git clone/update source → pnpm install + prisma:generate + build → DB role+database (random 24-char password) → write .env (mode 0600, preserva INTERNAL_API_SECRET em re-run) → prisma:migrate:deploy → install systemd units (sed-rewrite paths se --root/--src/--user customizados) → pm2 startup (captura sudo command) → enable services → smoke check `/health`. ~280 linhas bash, set -euo pipefail.
+- `uninstall.sh` — teardown destrutivo. Exige `--yes`. Flags `--keep-db`, `--keep-user`. Steps: stop+disable systemd units → pm2 kill + remove startup unit → drop DB+user (a menos que --keep-db) → rm $ROOT $SRC /var/log/aioson-play-online → userdel.
+- `.env.example` — schema documentation com todos os keys (INTERNAL_API_SECRET, DATABASE_URL, DATABASE_PROVIDER, AIOSON_PLAY_ONLINE_ROOT, INTERNAL_API_PORT, LOG_LEVEL) + comentários sobre rotação de secret.
+
+**Docs novas:**
+- `docs/installation.md` — referência canônica: one-liner curl-pipe, flags, what-it-does step-by-step, manual install fallback, verificação `/health` + CLI smoke, uninstall, troubleshooting table (journalctl per unit, pm2 status, DB connection refused).
+
+**CI:**
+- Job novo `shellcheck` (Ubuntu 22.04): `bash -n` em ambos os scripts + `shellcheck -S warning`. Roda antes do typecheck — catches syntax problems sem precisar do node toolchain.
+
+**Decisões runtime:**
+- Source vs runtime separados (decisão de path resolver colisão `apps/core` vs `apps/<slug>`).
+- Random DB password é fresca a cada install limpo, mas re-run preserva via leitura do `.env` existente (idempotência sem leak de password novo).
+- pm2 startup gera systemd unit própria (`pm2-aioson.service`); install.sh captura via `pm2 startup systemd -u aioson --hp $ROOT | grep '^sudo'`. README documenta.
+- `INTERNAL_API_SECRET` preserved across re-runs (não regenera silenciosamente — operator usa `play-online rotate-secret --yes` quando quiser).
+- Ubuntu 22.04 é primary target (per harness contract C15). Debian 12 + Ubuntu 24.04 devem funcionar (apt-compat). Outras distros: `--skip-deps`.
+
+**Verificação:**
+- `bash -n scripts/install.sh && bash -n scripts/uninstall.sh` ✔
+- `shellcheck` localmente não disponível — CI roda no Ubuntu container
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/core test` ✔ (26 arquivos / 126 testes em ~6s)
+
+**Não feito (deferido):**
+- E2E real do script em container Ubuntu 22.04 — slice 12
+- HTTPS marketplace handling no install (slice apenas baixa source) — Phase 5
+- Backup automatizado do `aioson_play_online` DB pre-update — owner manual via dump no v1
+- Self-update do Play Online (`play-online self-update`) — v1.1+
+
 ## Entities adicionadas (Phase 1)
 
 5 entidades novas no DB interno do Play Online (MariaDB default, Postgres alternativa):

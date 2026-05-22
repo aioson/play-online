@@ -3,6 +3,12 @@
 #
 # Wait for the database and the network to come up before starting so the
 # Prisma client doesn't fail its first connect attempt.
+#
+# Path convention:
+#   /opt/aioson/play-online/      — runtime data (.env, apps/<slug>/, ecosystem/, logs/, tarballs/)
+#   /opt/aioson/play-online-src/  — checked-out source tree built by install.sh
+# Keeping them separate avoids collisions between apps/core (this codebase)
+# and apps/<slug>/ (operator-installed apps).
 
 [Unit]
 Description=AIOSON Play Online — internal API
@@ -13,11 +19,11 @@ Wants=network-online.target
 Type=simple
 User=aioson
 Group=aioson
-WorkingDirectory=/opt/aioson/play-online/apps/core
+WorkingDirectory=/opt/aioson/play-online
 EnvironmentFile=/opt/aioson/play-online/.env
 
 # Run the compiled API bootstrap. `dist/api/server.js` boots Fastify + tRPC.
-ExecStart=/usr/bin/node /opt/aioson/play-online/apps/core/dist/api/server.js
+ExecStart=/usr/bin/node /opt/aioson/play-online-src/apps/core/dist/api/server.js
 
 Restart=on-failure
 RestartSec=5

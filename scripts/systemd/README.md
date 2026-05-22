@@ -13,7 +13,7 @@ systemd. We do not template it here because the file path and capabilities
 depend on the host distro; slice 11 (`install.sh`) runs `pm2 startup`
 non-interactively and captures the generated unit.
 
-## Install (slice 11 will automate this)
+## Install (slice 11 — `install.sh` automates this)
 
 ```bash
 sudo cp scripts/systemd/*.service /etc/systemd/system/
@@ -21,6 +21,17 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now aioson-play-online-resurrect.service
 sudo systemctl enable --now aioson-play-online.service
 ```
+
+## Path convention
+
+- `/opt/aioson/play-online/` — runtime data only: `.env`, `apps/<slug>/`,
+  `ecosystem/`, `logs/`, `tarballs/`, `locks/`. Owned by the `aioson` user.
+- `/opt/aioson/play-online-src/` — checked-out source tree built by
+  `install.sh` (this repo). Contains `apps/core/dist/` (API + CLI),
+  `apps/panel/.next/` (Phase 3), `prisma/`, etc.
+
+Keeping them separate prevents collisions between `apps/core` (this codebase)
+and `apps/<slug>/` (operator-installed apps).
 
 ## Boot order
 
