@@ -277,6 +277,54 @@ Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.
 - Rate limiting + body size limits — Phase 2/3 design
 - Integration test contra Fastify real (supertest) — opcional; createCaller cobre o contrato
 
+### Phase 1 — Slice 9 (CLI oclif) — 2026-05-21
+
+**Deps novas (`apps/core/package.json`):** `tar ^7.5.15` + `@types/tar ^7.0.87`.
+
+**Módulos (`apps/core/src/cli/`):**
+- `runners/local-source-downloader.ts` — `LocalSourceDownloader` impl do Downloader port: aceita path local pra tarball, copia pra `tarballs/<slug>-<version>.tgz`, calcula SHA-256 via stream. Source não-local (URL) → erro claro indicando slice 11 vai entregar HTTPS marketplace.
+- `runners/tar-extractor.ts` — `TarExtractor` impl do Extractor port via pacote `tar` oficial. Wipe defensivo do `targetDir` antes de extrair. `detectStripComponents()` strips 1 nível quando TODAS as entries têm '/' E compartilham mesmo top-level segment (convenção `npm pack` "package/"); tarball flat retorna 0 (não strip).
+- `config.ts` — `loadCliConfig({ root, envFile })`: parser .env próprio (sem dotenv); lê `INTERNAL_API_SECRET` + `DATABASE_URL` + `DATABASE_PROVIDER` (inferido do URL se ausente); `process.env` override .env file; quote stripping; required-check com erro acionável.
+- `services-factory.ts` — `buildCliServices(config)` wire production: PrismaClient (datasourceUrl), createPm2Client (IPC), LocalSourceDownloader, TarExtractor, defaults FsEnvWriter + ExecFileScriptRunner. Retorna `{ services, shutdown() }`.
+- `base.ts` — `BaseCommand extends Command` com `static override baseFlags` (`--root`, `--env-file`, `--json`). Lazy getServices() + cleanup em `override async finally()`. `output(json, payload, prettyLines)` helper. Field renomeado pra `cliConfig` pra não colidir com `Command.config` (oclif).
+- `commands/install.ts` — `play-online install <source> --manifest <path> --actor <id>`. Lê manifest do disco, env file opcional, delega pra `LifecycleInstall.install`.
+- `commands/uninstall.ts` — `play-online uninstall <slug> --actor <id>`. Mostra `ranSteps` + partialFailures.
+- `commands/start.ts` / `stop.ts` / `restart.ts` — thin wrappers em LifecycleRestart.
+- `commands/list.ts` — tabela formatada (slug, version, status, installed, last started) ou JSON. Filter `--status`.
+- `commands/status.ts` — detail per app (ports + runtime row).
+- `commands/update.ts` — `play-online update <slug> <source> --manifest ...`. Mostra `restored: true|false` em falha.
+- `commands/rotate-secret.ts` — gera novo 32-byte base64url INTERNAL_API_SECRET via `crypto.randomBytes`, rewrite no `.env` preservando outras keys, mode 0600. Requer `--yes`/`-y` pra confirmar (invalida sessões de painel). Imprime secret uma vez.
+- `index.ts` — `await execute({ dir: import.meta.url })` (oclif v4 entry).
+- `src/index.ts` — agora re-exporta toda a public API (api/, lifecycle/, pm2-wrapper/, port-allocator/, audit/) pra panel + tests.
+
+**package.json (apps/core):**
+- Adicionado bloco `oclif` com `bin: play-online`, `commands: ./dist/cli/commands`, `topicSeparator: ' '`.
+
+**Decisões runtime:**
+- HTTPS marketplace download é Phase 5 (marketplace client). CLI v1 alpha só local source — erro claro orienta usuário.
+- `tar` package (não shell `tar`) pra cross-platform deterministic + checksum integrado.
+- Strip detection conservadora: só 1 nível quando há diretório compartilhado real. Flat tarball nunca strip.
+- BaseCommand `cliConfig` (não `config`) — evita colisão com `Command.config` (oclif).
+- `--actor` é input flag em toda mutation — actorUserId não vem do .env por design (multi-operator futuro abre porta sem refactor).
+- `rotate-secret` exige `--yes` consciente — operação cara (invalida sessões); evita acidente.
+- Commands `logs` e `resurrect` deferidos pra slice 10 (systemd + boot recovery).
+
+**Tests (`apps/core/tests/cli/`):**
+- `local-source-downloader.test.ts` — 3 testes: copy + SHA-256 + size; source==target no-op; non-local source error.
+- `tar-extractor.test.ts` — 3 testes: flat tarball; npm-pack "package/" stripping; wipe stale before extract.
+- `config.test.ts` — 6 testes: .env read; postgresql provider inference; explicit DATABASE_PROVIDER override; missing secret throws; process.env > file precedence; quote stripping.
+
+**Verificação:**
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/core test` ✔ (24 arquivos / 117 testes em ~4.1s)
+
+**Não feito (deferido):**
+- `logs.ts` (PM2 log tailing) — slice 10 (junto com systemd / boot)
+- `resurrect.ts` (pm2 resurrect cross-boot) — slice 10
+- E2E CLI smoke contra DB + PM2 reais — slice 12
+- HTTPS marketplace download c/ checksum + HMAC verify — Phase 5
+- Auto-resume install session (cancelar mid-install + retomar) — Phase 4 (install wizard)
+
 ## Entities adicionadas (Phase 1)
 
 5 entidades novas no DB interno do Play Online (MariaDB default, Postgres alternativa):

@@ -265,6 +265,56 @@ files:
   coupling_risk: low
   added_by: dev
   added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/cli/base.ts
+  role: core-module
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/config.ts
+  role: integration
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/services-factory.ts
+  role: core-module
+  coupling_risk: high
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/runners/local-source-downloader.ts
+  role: integration
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/runners/tar-extractor.ts
+  role: integration
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/commands/install.ts
+  role: cli
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/commands/uninstall.ts
+  role: cli
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/commands/update.ts
+  role: cli
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/commands/rotate-secret.ts
+  role: cli
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/cli/index.ts
+  role: command-entry
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-21T23:50:00.000Z
 modules: []
 patterns: []
 ```
@@ -363,6 +413,10 @@ Phase 1 Slice 7 (Uninstall + restart + update) done. 3 módulos novos em apps/co
 **2026-05-21T23:35:00.000Z** | @dev | _Agent Trail_
 
 Phase 1 Slice 8 (tRPC server + routers) done. 9 módulos em apps/core/src/api: services (buildServices factory), trpc (initTRPC v11 + protectedProcedure auth gate), middleware/shared-secret (constant-time verify), context (createContext closure), routers/apps (list+bySlug+install/uninstall/start/stop/restart/update — todas mutations delegam pros lifecycle orchestrators, BigInt sempre serializado como string), routers/installations (get singleton + firstRun com UUID v7 + CONFLICT defensivo BR-RC-01), routers/audit (query c/ cursor pagination + filters), routers/_root (appRouter merger + export AppRouter type), server (Fastify + @trpc/server fastify adapter, bind 127.0.0.1:5181 — AC-RC-11). Decisões: tRPC v11 RC (não v10), actorUserId é input por mutation (autorização vem do shared secret), shared NÃO re-exporta AppRouter (circular dep risk; panel importa direto de core). Tests via appRouter.createCaller(ctx) sem HTTP layer: 15 verdes — auth.test (5 — constant-time + edge cases) + routers.test (10 — auth gate em todos, BigInt serialization, NOT_FOUND/CONFLICT/INTERNAL_SERVER_ERROR mapping, lifecycle delegation, UUID v7 regex). Suite total: 21 arquivos / 105 testes em ~3.5s. Commit 76b5414 fechou checkpoint slices 2-7; este commit fechará slice 8 isolado. Próximo: slice 9 (CLI oclif).
+
+**2026-05-21T23:50:00.000Z** | @dev | _Agent Trail_
+
+Phase 1 Slice 9 (CLI oclif) done. Deps novas: tar + @types/tar. 12 módulos em apps/core/src/cli: runners/local-source-downloader (Downloader port impl pra path local; HTTPS marketplace fica Phase 5), runners/tar-extractor (Extractor via pacote tar oficial + strip-components conservadora — só strip quando todas entries têm '/' E shared top-level), config (parser .env próprio sem dotenv; provider inferred do URL), services-factory (buildCliServices wire production: real Prisma + createPm2Client + LocalSourceDownloader + TarExtractor + defaults), base (BaseCommand extends Command, baseFlags --root/--env-file/--json, lazy getServices + finally cleanup, cliConfig nome próprio pra evitar colisão c/ Command.config), 9 commands (install/uninstall/start/stop/restart/update/list/status/rotate-secret), index.ts (oclif execute). package.json ganhou bloco oclif. src/index.ts agora re-exporta public API toda. Decisões: tar npm não shell (cross-platform), strip detection conservadora, --actor é flag por mutation (não env), rotate-secret exige --yes, logs/resurrect deferidos pra slice 10. Tests: 12 verdes — local-source-downloader 3 (copy+sha+size, src==target no-op, non-local errors clear), tar-extractor 3 (flat, npm-pack strip, wipe stale), config 6 (env load, provider inference, override, missing throws, process.env precedence, quote stripping). Suite total: 24 arquivos / 117 testes em ~4.1s. Próximo: slice 10 (systemd units + resurrect + logs CLI).
 
 ## Revision Requests
 
