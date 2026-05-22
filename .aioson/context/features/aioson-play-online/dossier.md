@@ -315,6 +315,36 @@ files:
   coupling_risk: low
   added_by: dev
   added_at: 2026-05-21T23:50:00.000Z
+- path: apps/core/src/lifecycle/resurrect.ts
+  role: core-module
+  coupling_risk: high
+  added_by: dev
+  added_at: 2026-05-22T00:50:00.000Z
+- path: apps/core/src/cli/runners/log-tailer.ts
+  role: core-module
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-22T00:50:00.000Z
+- path: apps/core/src/cli/commands/logs.ts
+  role: cli
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-22T00:50:00.000Z
+- path: apps/core/src/cli/commands/resurrect.ts
+  role: cli
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-22T00:50:00.000Z
+- path: scripts/systemd/aioson-play-online.service
+  role: integration
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-22T00:50:00.000Z
+- path: scripts/systemd/aioson-play-online-resurrect.service
+  role: integration
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-22T00:50:00.000Z
 modules: []
 patterns: []
 ```
@@ -417,6 +447,10 @@ Phase 1 Slice 8 (tRPC server + routers) done. 9 módulos em apps/core/src/api: s
 **2026-05-21T23:50:00.000Z** | @dev | _Agent Trail_
 
 Phase 1 Slice 9 (CLI oclif) done. Deps novas: tar + @types/tar. 12 módulos em apps/core/src/cli: runners/local-source-downloader (Downloader port impl pra path local; HTTPS marketplace fica Phase 5), runners/tar-extractor (Extractor via pacote tar oficial + strip-components conservadora — só strip quando todas entries têm '/' E shared top-level), config (parser .env próprio sem dotenv; provider inferred do URL), services-factory (buildCliServices wire production: real Prisma + createPm2Client + LocalSourceDownloader + TarExtractor + defaults), base (BaseCommand extends Command, baseFlags --root/--env-file/--json, lazy getServices + finally cleanup, cliConfig nome próprio pra evitar colisão c/ Command.config), 9 commands (install/uninstall/start/stop/restart/update/list/status/rotate-secret), index.ts (oclif execute). package.json ganhou bloco oclif. src/index.ts agora re-exporta public API toda. Decisões: tar npm não shell (cross-platform), strip detection conservadora, --actor é flag por mutation (não env), rotate-secret exige --yes, logs/resurrect deferidos pra slice 10. Tests: 12 verdes — local-source-downloader 3 (copy+sha+size, src==target no-op, non-local errors clear), tar-extractor 3 (flat, npm-pack strip, wipe stale), config 6 (env load, provider inference, override, missing throws, process.env precedence, quote stripping). Suite total: 24 arquivos / 117 testes em ~4.1s. Próximo: slice 10 (systemd units + resurrect + logs CLI).
+
+**2026-05-22T00:50:00.000Z** | @dev | _Agent Trail_
+
+Phase 1 Slice 10 (systemd units + boot resurrect + logs) done. lifecycle/resurrect.ts: LifecycleResurrect roda pm2 resurrect via shell injetável (pm2 npm IPC não expõe), enumera apps installing/running, marca pra error os que PM2 esqueceu + audit boot_reconciliation=true; pm2 erro não bloqueia DB reconcile (worst-case aceitável). cli/runners/log-tailer.ts: readTail (últimos N bytes) + followFile (polling 250ms + truncation detection pra pm2-logrotate rename+recreate). cli/commands/{resurrect, logs}: resurrect chamado pela systemd unit no boot (--actor system, exit 1 se pm2 errou); logs --follow com SIGINT cancel limpo. scripts/systemd: aioson-play-online.service (Fastify API hardened) + aioson-play-online-resurrect.service (oneshot Before=API, boot consistency). services-factory ganhou resurrect. Decisões: pm2 resurrect via shell (IPC limitation); log tailer polling vs fs.watch (cross-platform + rotate-friendly); systemd Before=API garante painel ver estado consistente; actor=system distingue automático vs manual. Tests: 9 verdes — resurrect 4 (reconcile, preserve online, pm2 erro tolerado, stopped/error/uninstalling intocados), log-tailer 5 (readTail + followFile chunks/truncation). Suite total: 26 arquivos / 126 testes em ~5s. Commit code já em 35cdfe9; este commit fecha docs do slice 10. Próximo: slice 11 (install.sh standalone).
 
 ## Revision Requests
 

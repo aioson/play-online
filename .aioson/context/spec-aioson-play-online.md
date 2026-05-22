@@ -325,6 +325,39 @@ Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.
 - HTTPS marketplace download c/ checksum + HMAC verify — Phase 5
 - Auto-resume install session (cancelar mid-install + retomar) — Phase 4 (install wizard)
 
+### Phase 1 — Slice 10 (systemd units + boot resurrect + logs) — 2026-05-22
+
+**Módulos novos:**
+- `apps/core/src/lifecycle/resurrect.ts` — `LifecycleResurrect.resurrect()`: roda `pm2 resurrect` via runner shell injetável (pm2 npm IPC não expõe), enumera apps `status in ('installing','running')`, marca pra `error` os que PM2 esqueceu + audit `action='status_change'` com `metadata.boot_reconciliation=true`. Erro em pm2 NÃO bloqueia DB reconciliation. Apps `stopped`/`error`/`uninstalling` intocados.
+- `apps/core/src/cli/runners/log-tailer.ts` — `readTail(path, opts)` últimos N bytes (default 16KB); `followFile(path, opts)` polling 250ms + handle reuse + truncation detection (`size < position` → reset; cobre pm2-logrotate rename+recreate).
+- `apps/core/src/cli/commands/resurrect.ts` — `play-online resurrect [--actor system]`. Exit 1 se pm2 errou (DB reconciliada de qualquer forma).
+- `apps/core/src/cli/commands/logs.ts` — `play-online logs <slug> [--stream stdout|stderr|both] [--bytes 16384] [--follow]`. SIGINT cancel via AbortController.
+- `apps/core/src/api/services.ts` — AppServices ganhou `resurrect`.
+
+**Systemd unit files (`scripts/systemd/`):**
+- `aioson-play-online.service` — Fastify+tRPC (Type=simple). `After=` mariadb/postgresql + network-online. User=aioson. Hardening NoNewPrivileges + ProtectSystem=strict + ReadWritePaths scoped. Logs → journald.
+- `aioson-play-online-resurrect.service` — Type=oneshot. **Before=** API (boot consistency: painel só sobe quando DB reconciliada).
+- `README.md` — install + boot-order diagram. PM2 startup gera própria unit (não templated — slice 11 install.sh captura).
+
+**Decisões runtime:**
+- pm2 resurrect via shell — npm IPC não tem resurrect method.
+- Log tailer polling em vez de fs.watch — pm2-logrotate renomeia arquivo, fs.watch comporta diferente em Linux/macOS/Windows. Polling boring + robusto.
+- Boot order resurrect→API garante painel vê estado consistente desde primeiro request.
+- `--actor system` distingue ação automática (boot) vs manual (operator) no audit trail.
+
+**Tests:**
+- `lifecycle/resurrect.test.ts` — 4 testes: reconcile installing+running PM2-forgotten; preserve online apps; pm2 erro não bloqueia DB; stopped/error/uninstalling intocados.
+- `cli/log-tailer.test.ts` — 5 testes: readTail (missing → "", small full, large com TAIL preservado), followFile (chunks emit + truncation restart from 0).
+
+**Verificação:**
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/core test` ✔ (26 arquivos / 126 testes em ~5s)
+
+**Não feito (deferido):**
+- tRPC router pra resurrect on-demand via painel — Phase 3 design pass
+- PM2 launchBus → CrashPolicy wiring — slice runtime-events ou feature concreta
+- E2E systemd boot test em container — slice 12
+
 ## Entities adicionadas (Phase 1)
 
 5 entidades novas no DB interno do Play Online (MariaDB default, Postgres alternativa):
