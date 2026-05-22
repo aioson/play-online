@@ -64,3 +64,10 @@ export {
   type UpdateFailure,
   type UpdateStep,
 } from './update.js';
+export {
+  LifecycleResurrect,
+  type ResurrectDeps,
+  type ResurrectInput,
+  type ResurrectResult,
+  type ResurrectRunner,
+} from './resurrect.js';

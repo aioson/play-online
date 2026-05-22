@@ -1,0 +1,37 @@
+# AIOSON Play Online — Fastify + tRPC internal API service.
+# Bound to 127.0.0.1:5181, consumed by the Next.js panel (apps/panel).
+#
+# Wait for the database and the network to come up before starting so the
+# Prisma client doesn't fail its first connect attempt.
+
+[Unit]
+Description=AIOSON Play Online — internal API
+After=network-online.target mariadb.service postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=aioson
+Group=aioson
+WorkingDirectory=/opt/aioson/play-online/apps/core
+EnvironmentFile=/opt/aioson/play-online/.env
+
+# Run the compiled API bootstrap. `dist/api/server.js` boots Fastify + tRPC.
+ExecStart=/usr/bin/node /opt/aioson/play-online/apps/core/dist/api/server.js
+
+Restart=on-failure
+RestartSec=5
+
+# Hardening — restrict the unit to what the API actually needs.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/aioson/play-online /var/log/aioson-play-online
+
+# Pino logs go to stdout — let journald capture them.
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

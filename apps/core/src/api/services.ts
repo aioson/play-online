@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 import { AuditLogger, PrismaAuditAdapter, RetentionCron, RetentionPolicy } from '../audit/index.js';
 import {
   LifecycleInstall,
+  LifecycleResurrect,
   LifecycleRestart,
   LifecycleUninstall,
   LifecycleUpdate,
@@ -33,6 +34,7 @@ export interface AppServices {
   uninstall: LifecycleUninstall;
   restart: LifecycleRestart;
   update: LifecycleUpdate;
+  resurrect: LifecycleResurrect;
   /** Filesystem root for installs + ecosystem + logs. */
   installRoot: string;
 }
@@ -92,6 +94,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     scripts,
     envWriter,
   });
+  const resurrect = new LifecycleResurrect({ prisma: opts.prisma, pm2, audit });
 
   return {
     prisma: opts.prisma,
@@ -103,6 +106,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     uninstall,
     restart,
     update,
+    resurrect,
     installRoot: opts.installRoot,
   };
 }
