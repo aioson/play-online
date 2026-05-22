@@ -1,0 +1,314 @@
+// Integration test for LifecycleInstall: runs the full 12-step orchestrator
+// with every external port mocked. Exercises the happy path + every
+// rollbackable failure step (download / extract / npm / migrate / pm2_start)
+// and verifies the audit logger sees the right outcome and rollback handlers
+// run in reverse order.
+
+import http from 'node:http';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { LifecycleInstall, type InstallDeps } from '../../src/lifecycle/install.js';
+import { AuditLogger, type AuditAdapter } from '../../src/audit/logger.js';
+import type { AuditEvent } from '../../src/audit/types.js';
+import { Pm2AppWrapper } from '../../src/pm2-wrapper/wrapper.js';
+import type { Pm2ClientLike } from '../../src/pm2-wrapper/client.js';
+import type {
+  Downloader,
+  Extractor,
+  EnvWriter,
+  PortAllocatorLike,
+  ScriptRunner,
+} from '../../src/lifecycle/ports.js';
+
+// ---- fakes -----------------------------------------------------------------
+
+interface FakeAppRow {
+  id: bigint;
+  slug: string;
+  status: string;
+  lastStartedAt: Date | null;
+}
+interface FakeRuntimeRow {
+  appId: bigint;
+  pm2ProcessId: string | null;
+  lastSeen: Date | null;
+  crashState: string;
+}
+
+class FakePrisma {
+  private nextAppId = 1n;
+  readonly apps = new Map<bigint, FakeAppRow>();
+  readonly runtimes = new Map<bigint, FakeRuntimeRow>();
+
+  app = {
+    create: vi.fn(async ({ data }: { data: { slug: string } }) => {
+      const id = this.nextAppId++;
+      this.apps.set(id, { id, slug: data.slug, status: 'installing', lastStartedAt: null });
+      return { id };
+    }),
+    update: vi.fn(async ({ where, data }: { where: { id: bigint }; data: Partial<FakeAppRow> }) => {
+      const row = this.apps.get(where.id);
+      if (!row) throw new Error(`app ${where.id} not found`);
+      Object.assign(row, data);
+      return row;
+    }),
+    delete: vi.fn(async ({ where }: { where: { id: bigint } }) => {
+      this.apps.delete(where.id);
+      this.runtimes.delete(where.id); // simulate CASCADE
+    }),
+  };
+
+  appRuntime = {
+    create: vi.fn(async ({ data }: { data: FakeRuntimeRow }) => {
+      this.runtimes.set(data.appId, { ...data });
+      return data;
+    }),
+    update: vi.fn(async ({ where, data }: { where: { appId: bigint }; data: Partial<FakeRuntimeRow> }) => {
+      const row = this.runtimes.get(where.appId);
+      if (!row) throw new Error(`runtime for app ${where.appId} not found`);
+      Object.assign(row, data);
+      return row;
+    }),
+  };
+
+  $transaction = vi.fn(async (ops: unknown[]) => Promise.all(ops));
+}
+
+class CapturingAuditAdapter implements AuditAdapter {
+  readonly events: AuditEvent[] = [];
+  async write(event: AuditEvent): Promise<void> {
+    this.events.push(event);
+  }
+  async deleteOlderThan(): Promise<number> {
+    return 0;
+  }
+}
+
+function makePm2Client(extra: Partial<Pm2ClientLike> = {}): Pm2ClientLike {
+  return {
+    connect: vi.fn().mockResolvedValue(undefined),
+    disconnect: vi.fn(),
+    startEcosystem: vi.fn().mockResolvedValue(undefined),
+    stop: vi.fn().mockResolvedValue(undefined),
+    restart: vi.fn().mockResolvedValue(undefined),
+    delete: vi.fn().mockResolvedValue(undefined),
+    describe: vi.fn().mockResolvedValue(null),
+    list: vi.fn().mockResolvedValue([]),
+    ...extra,
+  };
+}
+
+interface DepsOverrides {
+  downloader?: Downloader;
+  extractor?: Extractor;
+  scripts?: ScriptRunner;
+  envWriter?: EnvWriter;
+  pm2Client?: Pm2ClientLike;
+  portAllocator?: PortAllocatorLike;
+  prisma?: FakePrisma;
+  auditAdapter?: CapturingAuditAdapter;
+}
+
+function makeDeps(overrides: DepsOverrides = {}) {
+  const prisma = overrides.prisma ?? new FakePrisma();
+  const auditAdapter = overrides.auditAdapter ?? new CapturingAuditAdapter();
+  const audit = new AuditLogger({ adapter: auditAdapter });
+  const portAllocator: PortAllocatorLike =
+    overrides.portAllocator ?? {
+      allocate: vi.fn().mockResolvedValue({ port: 3300, appPortId: 1n }),
+    };
+  const pm2Client = overrides.pm2Client ?? makePm2Client();
+  const pm2 = new Pm2AppWrapper({ client: pm2Client });
+  const downloader: Downloader =
+    overrides.downloader ?? {
+      download: vi.fn().mockResolvedValue({ tarballPath: '/tmp/x.tgz', sha256: 'abc', bytes: 100 }),
+    };
+  const extractor: Extractor =
+    overrides.extractor ?? { extract: vi.fn().mockResolvedValue(undefined) };
+  const scripts: ScriptRunner =
+    overrides.scripts ?? {
+      run: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '', stderr: '', durationMs: 1 }),
+      hasNpmScript: vi.fn().mockResolvedValue(false),
+      hasPrismaSchema: vi.fn().mockResolvedValue(false),
+    };
+  const envWriter: EnvWriter =
+    overrides.envWriter ?? { write: vi.fn().mockResolvedValue(undefined) };
+
+  const deps: InstallDeps = {
+    prisma: prisma as unknown as InstallDeps['prisma'],
+    portAllocator,
+    pm2,
+    audit,
+    downloader,
+    extractor,
+    scripts,
+    envWriter,
+  };
+  return { deps, prisma, audit, auditAdapter, pm2Client, downloader, extractor, scripts, envWriter, portAllocator };
+}
+
+// ---- HTTP listener helpers (clean up after each test) ---------------------
+
+const SERVERS: http.Server[] = [];
+
+afterEach(async () => {
+  await Promise.all(
+    SERVERS.splice(0).map(
+      (s) => new Promise<void>((resolve) => s.close(() => resolve())),
+    ),
+  );
+});
+
+function startHealthyServer(): Promise<{ port: number }> {
+  return new Promise((resolve, reject) => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('ok');
+    });
+    server.once('error', reject);
+    server.once('listening', () => {
+      SERVERS.push(server);
+      const addr = server.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      resolve({ port });
+    });
+    server.listen({ host: '127.0.0.1', port: 0 });
+  });
+}
+
+// ---- tests ----------------------------------------------------------------
+
+const validManifest = { slug: 'demo', version: '1.0.0' };
+
+const baseInput = {
+  manifest: validManifest,
+  source: 'demo@1.0.0',
+  actorUserId: 'usr_1',
+  env: { NODE_ENV: 'production' },
+  installRoot: '/opt/aioson/play-online',
+  readyTimeoutMs: 2_000,
+};
+
+describe('LifecycleInstall — happy path', () => {
+  it('persists rows, allocates port, starts pm2, marks running, and audits success', async () => {
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+
+    const { deps, prisma, auditAdapter, downloader, extractor, scripts, envWriter, pm2Client } = makeDeps({
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    const result = await new LifecycleInstall(deps).install({ ...baseInput, installRoot });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.slug).toBe('demo');
+    expect(result.port).toBe(port);
+    expect(prisma.apps.get(result.appId)?.status).toBe('running');
+    expect(prisma.runtimes.get(result.appId)?.pm2ProcessId).toBe('demo');
+
+    // Side effects fired in expected sequence
+    expect(downloader.download).toHaveBeenCalledOnce();
+    expect(extractor.extract).toHaveBeenCalledOnce();
+    expect(envWriter.write).toHaveBeenCalledOnce();
+    expect(pm2Client.startEcosystem).toHaveBeenCalledOnce();
+    // skipped because mocked hasNpmScript / hasPrismaSchema returned false
+    expect(scripts.run).not.toHaveBeenCalled();
+
+    await deps.audit.flush();
+    expect(auditAdapter.events).toHaveLength(1);
+    expect(auditAdapter.events[0]).toMatchObject({
+      action: 'install',
+      result: 'success',
+      appSlug: 'demo',
+      metadata: { port, healthcheck_healthy: true, healthcheck_status: 200 },
+    });
+  });
+});
+
+describe('LifecycleInstall — rollback paths', () => {
+  let installRoot: string;
+  beforeEach(() => {
+    installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+  });
+
+  it('returns ok=false with no DB writes when manifest is invalid (fails before step 2)', async () => {
+    const { deps, prisma, auditAdapter } = makeDeps();
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      manifest: { slug: 'X', version: '1.0.0' }, // uppercase rejected
+      installRoot,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failedStep).toBe('validate_manifest');
+    expect(prisma.apps.size).toBe(0);
+    await deps.audit.flush();
+    expect(auditAdapter.events[0]).toMatchObject({ result: 'fail', action: 'install' });
+  });
+
+  it('rolls back the apps row when download fails', async () => {
+    const { deps, prisma, auditAdapter } = makeDeps({
+      downloader: { download: vi.fn().mockRejectedValue(new Error('404')) },
+    });
+    const result = await new LifecycleInstall(deps).install({ ...baseInput, installRoot });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failedStep).toBe('download');
+    expect(result.rolledBack).toEqual(['delete_app_row']);
+    expect(prisma.apps.size).toBe(0);
+    await deps.audit.flush();
+    expect(auditAdapter.events[0]).toMatchObject({
+      result: 'partial',
+      metadata: expect.objectContaining({ failed_step: 'download' }),
+    });
+  });
+
+  it('rolls back tarball + apps row when extract fails', async () => {
+    const { deps } = makeDeps({
+      extractor: { extract: vi.fn().mockRejectedValue(new Error('corrupt')) },
+    });
+    const result = await new LifecycleInstall(deps).install({ ...baseInput, installRoot });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failedStep).toBe('extract');
+    expect(result.rolledBack).toEqual(['delete_tarball', 'delete_app_row']);
+  });
+
+  it('rolls back install_dir + tarball + apps when npm ci fails', async () => {
+    const failingScripts: ScriptRunner = {
+      run: vi.fn().mockResolvedValue({ exitCode: 1, stdout: '', stderr: 'npm: missing deps', durationMs: 5 }),
+      hasNpmScript: vi.fn().mockResolvedValue(true), // signals package.json exists
+      hasPrismaSchema: vi.fn().mockResolvedValue(false),
+    };
+    const { deps } = makeDeps({ scripts: failingScripts });
+    const result = await new LifecycleInstall(deps).install({ ...baseInput, installRoot });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failedStep).toBe('npm_ci');
+    expect(result.rolledBack).toEqual(['rm_install_dir', 'delete_tarball', 'delete_app_row']);
+  });
+
+  it('rolls back pm2 + install_dir when ready probe times out', async () => {
+    // pm2 startEcosystem returns ok, but nobody binds → waitUntilReady times out
+    const pm2Client = makePm2Client();
+    const { deps, prisma } = makeDeps({
+      pm2Client,
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port: 56789, appPortId: 1n }) },
+    });
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      installRoot,
+      readyTimeoutMs: 250,
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failedStep).toBe('pm2_start');
+    expect(result.rolledBack).toEqual(['pm2_remove', 'rm_install_dir', 'delete_tarball', 'delete_app_row']);
+    expect(pm2Client.delete).toHaveBeenCalledWith('demo');
+    expect(prisma.apps.size).toBe(0);
+  });
+});

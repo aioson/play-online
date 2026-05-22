@@ -1,0 +1,29 @@
+// Aligned with prisma/schema.prisma — AuditAction / AuditResult enums and
+// the install_audit_log table columns.
+//
+// app_id may be null (BR-RC-04: hard delete preserves the row with the slug
+// snapshot for forensics). app_slug is mandatory in every event so the audit
+// trail survives the app row's removal.
+
+export type AuditAction =
+  | 'install'
+  | 'uninstall'
+  | 'start'
+  | 'stop'
+  | 'restart'
+  | 'update'
+  | 'env_change'
+  | 'status_change'
+  | 'crash_loop_triggered';
+
+export type AuditResult = 'success' | 'partial' | 'fail';
+
+export interface AuditEvent {
+  appId?: bigint | null;
+  appSlug: string;
+  action: AuditAction;
+  actorUserId: string;
+  result: AuditResult;
+  errorMessage?: string;
+  metadata?: Record<string, unknown>;
+}

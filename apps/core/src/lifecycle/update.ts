@@ -1,0 +1,324 @@
+import { rename, rm, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { PrismaClient } from '@prisma/client';
+
+import { parseManifest, ManifestError } from './manifest.js';
+import { probeHealth } from './healthcheck.js';
+import { RollbackStack } from './rollback.js';
+import type {
+  Downloader,
+  Extractor,
+  EnvWriter,
+  ScriptRunner,
+} from './ports.js';
+import type { AuditLogger } from '../audit/index.js';
+import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
+
+// Update flow with backup-rollback. Strategy: move the current install_dir
+// to install_dir.backup, run a fresh install into install_dir, then on
+// success drop the backup. On failure: rm the partial new dir, rename the
+// backup back, restart PM2 against the old binary, audit partial.
+//
+// This is intentionally simpler than install: no port reallocation (port
+// stays the same), no apps row creation (only an UPDATE), and the rollback
+// surface is narrower because we can lean on the filesystem rename.
+
+export interface UpdateDeps {
+  prisma: PrismaClient;
+  pm2: Pm2AppWrapper;
+  audit: AuditLogger;
+  downloader: Downloader;
+  extractor: Extractor;
+  scripts: ScriptRunner;
+  envWriter: EnvWriter;
+}
+
+export interface UpdateInput {
+  slug: string;
+  /** New manifest (already fetched by the caller). */
+  manifest: string | Record<string, unknown>;
+  /** Source descriptor consumed by the downloader. */
+  source: string;
+  actorUserId: string;
+  /** Env merged into the new .env. */
+  env: Record<string, string>;
+  installRoot: string;
+  readyTimeoutMs?: number;
+  pm2Script?: { command: string; args: string[] };
+}
+
+export type UpdateStep =
+  | 'lookup_app'
+  | 'validate_manifest'
+  | 'pm2_stop'
+  | 'backup_install_dir'
+  | 'download'
+  | 'extract'
+  | 'npm_ci'
+  | 'npm_build'
+  | 'prisma_migrate'
+  | 'write_env'
+  | 'pm2_start'
+  | 'healthcheck'
+  | 'finalize';
+
+export interface UpdateSuccess {
+  ok: true;
+  slug: string;
+  fromVersion: string;
+  toVersion: string;
+}
+
+export interface UpdateFailure {
+  ok: false;
+  slug: string;
+  failedStep: UpdateStep;
+  errorMessage: string;
+  /** True when the backup was successfully restored and the old version is running again. */
+  restored: boolean;
+}
+
+export type UpdateResult = UpdateSuccess | UpdateFailure;
+
+export class LifecycleUpdate {
+  constructor(private readonly deps: UpdateDeps) {}
+
+  async update(input: UpdateInput): Promise<UpdateResult> {
+    const slug = input.slug;
+    let currentStep: UpdateStep = 'lookup_app';
+    const rollback = new RollbackStack();
+    let installDir = '';
+    let backupDir = '';
+    let fromVersion = 'unknown';
+    let toVersion = 'unknown';
+    let appId: bigint | null = null;
+    let port: number | null = null;
+
+    try {
+      // 1 — lookup app
+      currentStep = 'lookup_app';
+      const app = await this.deps.prisma.app.findUnique({
+        where: { slug },
+        select: {
+          id: true,
+          version: true,
+          installDir: true,
+          ports: { select: { port: true }, where: { processName: 'default' } },
+        },
+      });
+      if (!app) {
+        const msg = `app '${slug}' not found`;
+        this.deps.audit.log({
+          appId: null,
+          appSlug: slug,
+          action: 'update',
+          actorUserId: input.actorUserId,
+          result: 'fail',
+          errorMessage: msg,
+        });
+        return { ok: false, slug, failedStep: 'lookup_app', errorMessage: msg, restored: false };
+      }
+      appId = app.id;
+      fromVersion = app.version;
+      installDir = app.installDir;
+      backupDir = `${installDir}.backup`;
+      port = app.ports[0]?.port ?? null;
+
+      // 2 — validate new manifest
+      currentStep = 'validate_manifest';
+      const manifest = parseManifest(input.manifest);
+      toVersion = manifest.parsed.version;
+      if (manifest.parsed.slug !== slug) {
+        throw new ManifestError(
+          `manifest slug '${manifest.parsed.slug}' does not match installed slug '${slug}'`,
+        );
+      }
+
+      // 3 — pm2 stop
+      currentStep = 'pm2_stop';
+      await this.deps.pm2.stop(slug).catch(() => undefined); // best-effort
+      rollback.push('pm2_start_old', async () => {
+        await this.deps.pm2.restart(slug).catch(() => undefined);
+      });
+
+      // 4 — backup current install_dir
+      currentStep = 'backup_install_dir';
+      if (await pathExists(backupDir)) {
+        // Leftover from a prior aborted update — clean it.
+        await rm(backupDir, { recursive: true, force: true });
+      }
+      if (await pathExists(installDir)) {
+        await rename(installDir, backupDir);
+        rollback.push('restore_backup', async () => {
+          await rm(installDir, { recursive: true, force: true }).catch(() => undefined);
+          await rename(backupDir, installDir).catch(() => undefined);
+        });
+      }
+
+      // 5-6 — download + extract new into install_dir
+      currentStep = 'download';
+      const tarballPath = join(
+        input.installRoot,
+        'tarballs',
+        `${slug}-${toVersion}.tgz`,
+      );
+      await this.deps.downloader.download({ source: input.source, tarballPath });
+      rollback.push('delete_new_tarball', async () => {
+        await rm(tarballPath, { force: true }).catch(() => undefined);
+      });
+
+      currentStep = 'extract';
+      await this.deps.extractor.extract({ tarballPath, targetDir: installDir });
+
+      // 7 — npm ci
+      currentStep = 'npm_ci';
+      if (await this.deps.scripts.hasNpmScript(installDir, 'start').catch(() => false)) {
+        const r = await this.deps.scripts.run({
+          cwd: installDir,
+          command: 'npm',
+          args: ['ci'],
+          env: input.env,
+        });
+        if (r.exitCode !== 0) {
+          throw new Error(`npm ci failed (exit=${r.exitCode}): ${truncate(r.stderr)}`);
+        }
+      }
+
+      // 8 — npm run build
+      currentStep = 'npm_build';
+      if (await this.deps.scripts.hasNpmScript(installDir, 'build')) {
+        const r = await this.deps.scripts.run({
+          cwd: installDir,
+          command: 'npm',
+          args: ['run', 'build'],
+          env: input.env,
+        });
+        if (r.exitCode !== 0) {
+          throw new Error(`npm run build failed (exit=${r.exitCode}): ${truncate(r.stderr)}`);
+        }
+      }
+
+      // 9 — prisma migrate deploy
+      currentStep = 'prisma_migrate';
+      if (await this.deps.scripts.hasPrismaSchema(installDir)) {
+        const r = await this.deps.scripts.run({
+          cwd: installDir,
+          command: 'npx',
+          args: ['prisma', 'migrate', 'deploy'],
+          env: input.env,
+        });
+        if (r.exitCode !== 0) {
+          throw new Error(`prisma migrate deploy failed (exit=${r.exitCode}): ${truncate(r.stderr)}`);
+        }
+      }
+
+      // 10 — write .env
+      currentStep = 'write_env';
+      await this.deps.envWriter.write({
+        path: join(installDir, '.env'),
+        values: input.env,
+      });
+
+      // 11 — pm2 start (new binary)
+      currentStep = 'pm2_start';
+      if (port === null) {
+        throw new Error('app has no port row for processName=default — cannot start');
+      }
+      const pm2Script = input.pm2Script ?? { command: 'npm', args: ['start'] };
+      const startResult = await this.deps.pm2.start({
+        slug,
+        port,
+        rootDir: input.installRoot,
+        readyTimeoutMs: input.readyTimeoutMs ?? 30_000,
+        ecosystem: {
+          cwd: installDir,
+          script: pm2Script.command,
+          args: pm2Script.args,
+          env: input.env,
+        },
+      });
+      if (!startResult.ready) {
+        throw new Error('new version did not bind the port within readyTimeoutMs');
+      }
+
+      // 12 — healthcheck (soft)
+      currentStep = 'healthcheck';
+      const health = await probeHealth(port, {
+        timeoutMs: Math.min(input.readyTimeoutMs ?? 30_000, 30_000),
+      });
+
+      // 13 — finalize: update apps row + drop backup
+      currentStep = 'finalize';
+      await this.deps.prisma.app.update({
+        where: { id: app.id },
+        data: {
+          version: toVersion,
+          manifestSchemaVersion: manifest.schemaVersion,
+          manifestSnapshot: manifest.snapshot as object,
+          status: 'running',
+          lastStartedAt: new Date(),
+        },
+      });
+      await rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
+
+      rollback.commit();
+      this.deps.audit.log({
+        appId: app.id,
+        appSlug: slug,
+        action: 'update',
+        actorUserId: input.actorUserId,
+        result: 'success',
+        metadata: {
+          from_version: fromVersion,
+          to_version: toVersion,
+          healthcheck_healthy: health.healthy,
+          healthcheck_status: health.lastStatus ?? null,
+        },
+      });
+      return { ok: true, slug, fromVersion, toVersion };
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : String(err);
+      const rb = await rollback.rollback();
+      const restored = rb.ran.includes('restore_backup') && rb.errors.every((e) => e.name !== 'restore_backup');
+
+      this.deps.audit.log({
+        appId,
+        appSlug: slug,
+        action: 'update',
+        actorUserId: input.actorUserId,
+        result: 'partial',
+        errorMessage,
+        metadata: {
+          failed_step: currentStep,
+          from_version: fromVersion,
+          attempted_to_version: toVersion,
+          rolled_back: rb.ran,
+          rollback_errors: rb.errors.map((e) => ({ name: e.name, error: String(e.error) })),
+          restored,
+        },
+      });
+
+      return {
+        ok: false,
+        slug,
+        failedStep: currentStep,
+        errorMessage,
+        restored,
+      };
+    }
+  }
+}
+
+async function pathExists(p: string): Promise<boolean> {
+  try {
+    await stat(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function truncate(s: string): string {
+  if (s.length <= 4096) return s;
+  return s.slice(0, 4096) + '\n…(truncated)';
+}

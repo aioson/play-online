@@ -1,4 +1,4 @@
-name: CI — Typecheck + Build
+name: CI — Typecheck + Build + Migrations
 
 on:
   push:
@@ -25,12 +25,103 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate Prisma client (mysql schema)
+        working-directory: apps/core
+        env:
+          DATABASE_URL: mysql://placeholder:placeholder@localhost:3306/placeholder
+        run: pnpm prisma:generate
+
       - name: Typecheck (workspace-wide)
         run: pnpm typecheck
 
       - name: Build (workspace-wide)
         run: pnpm build
 
-  # Phase 1 slice 2+ adicionará jobs com matrix MariaDB/Postgres
-  # quando Prisma schema + migrations existirem.
-  # Ver: .aioson/plans/aioson-play-online/plan-runtime-core.md AC-RC-10
+      - name: Test (workspace-wide)
+        # Concurrent port-allocator test forks workers that import from dist/,
+        # so build must run first (above). Other tests are pure unit.
+        run: pnpm test
+
+  # BR-RC-13: migrations must be idempotent and run on both providers.
+  # Each job spins the target DB, deploys the initial migration twice — second
+  # run must exit 0 (no pending migrations).
+  migrations-mysql:
+    name: Migrations — MariaDB 10.11
+    runs-on: ubuntu-22.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: rootpw
+          MARIADB_DATABASE: play_online_test
+          MARIADB_USER: play
+          MARIADB_PASSWORD: playpw
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mariadb-admin ping -h 127.0.0.1 -uplay -pplaypw --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Deploy + verify idempotency
+        working-directory: apps/core
+        env:
+          DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_test
+        run: |
+          pnpm prisma:migrate:deploy:mysql
+          pnpm prisma:migrate:deploy:mysql
+
+  migrations-postgres:
+    name: Migrations — Postgres 15
+    runs-on: ubuntu-22.04
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: play_online_test
+          POSTGRES_USER: play
+          POSTGRES_PASSWORD: playpw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U play -d play_online_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Deploy + verify idempotency
+        working-directory: apps/core
+        env:
+          DATABASE_URL: postgresql://play:playpw@127.0.0.1:5432/play_online_test
+        run: |
+          pnpm prisma:migrate:deploy:postgres
+          pnpm prisma:migrate:deploy:postgres

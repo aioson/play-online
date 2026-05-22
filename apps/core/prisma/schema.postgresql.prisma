@@ -1,0 +1,158 @@
+// GENERATED FILE — do not edit by hand.
+// Source: prisma/schema.prisma (MySQL).
+// Regenerate via: pnpm --filter @aioson-play-online/core run prisma:gen-postgres
+
+// AIOSON Play Online — internal DB schema (Phase 1 / Slice 2).
+//
+// Source of truth: MariaDB/MySQL provider (committed as schema.prisma).
+// Postgres variant: generated at build time by scripts/gen-postgres-schema.mjs
+//   (Prisma 5 doesn't accept env() in datasource.provider — see ADR in
+//    architecture-aioson-play-online.md § "Decisões Phase 1 / Prisma cross-DB").
+//
+// Migrations live in 2 parallel folders, one per provider:
+//   - prisma/migrations-mysql/        (run against MariaDB 10.11 / MySQL 8)
+//   - prisma/migrations-postgresql/   (run against Postgres 15+)
+// CI matrix exercises both (see .github/workflows/ci.yml).
+//
+// Entities (5): installations, apps, app_ports, app_runtimes, install_audit_log.
+// Requirements ref: .aioson/context/requirements-aioson-play-online.md
+// Business rules: BR-RC-01..BR-RC-15.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---- Enums ----------------------------------------------------------------
+
+enum AppStatus {
+  installing
+  running
+  stopped
+  error
+  uninstalling
+}
+
+enum AppPortKind {
+  marketplace
+}
+
+enum CrashState {
+  ok
+  crash_loop
+  stopped
+}
+
+enum AuditAction {
+  install
+  uninstall
+  start
+  stop
+  restart
+  update
+  env_change
+  status_change
+  crash_loop_triggered
+}
+
+enum AuditResult {
+  success
+  partial
+  fail
+}
+
+// ---- Models ---------------------------------------------------------------
+
+/// Singleton: exatamente 1 row em produção (BR-RC-01).
+/// Criada no FirstRun pela primeira chamada bem-sucedida ao /api/app-auth/token
+/// do aioson.com.
+model Installation {
+  id             BigInt   @id @default(1)
+  aiosonPlayId   String   @unique @map("aioson_play_id") @db.VarChar(36)
+  ownerUserId    String   @map("owner_user_id") @db.VarChar(64)
+  ownerEmail     String   @map("owner_email") @db.VarChar(320)
+  vpsHostname    String   @map("vps_hostname") @db.VarChar(255)
+  version        String   @db.VarChar(32)
+  installedAt    DateTime @default(now()) @map("installed_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("installations")
+}
+
+model App {
+  id                    BigInt    @id @default(autoincrement())
+  slug                  String    @unique @db.VarChar(64)
+  version               String    @db.VarChar(32)
+  manifestSchemaVersion String    @map("manifest_schema_version") @db.VarChar(8)
+  installDir            String    @map("install_dir") @db.VarChar(512)
+  manifestSnapshot      Json      @map("manifest_snapshot")
+  status                AppStatus @default(installing)
+  installedAt           DateTime  @default(now()) @map("installed_at")
+  lastStartedAt         DateTime? @map("last_started_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  ports     AppPort[]
+  runtime   AppRuntime?
+  auditLogs InstallAuditLog[]
+
+  @@index([status])
+  @@index([updatedAt(sort: Desc)])
+  @@map("apps")
+}
+
+model AppPort {
+  id          BigInt      @id @default(autoincrement())
+  appId       BigInt      @map("app_id")
+  processName String      @default("default") @map("process_name") @db.VarChar(64)
+  port        Int         @unique
+  kind        AppPortKind @default(marketplace)
+  boundAt     DateTime    @default(now()) @map("bound_at")
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@unique([appId, processName])
+  @@index([kind])
+  @@map("app_ports")
+}
+
+model AppRuntime {
+  id              BigInt     @id @default(autoincrement())
+  appId           BigInt     @unique @map("app_id")
+  pm2ProcessId    String?    @map("pm2_process_id") @db.VarChar(64)
+  lastSeen        DateTime?  @map("last_seen")
+  restartCount60s Int        @default(0) @map("restart_count_60s")
+  crashState      CrashState @default(ok) @map("crash_state")
+  lastCrashError  String?    @map("last_crash_error") @db.Text
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@index([crashState])
+  @@map("app_runtimes")
+}
+
+/// Hard-delete preserva audit (BR-RC-04): app_id vira NULL, app_slug fica como
+/// snapshot pra forensics. Retention 90d rolling (BR-RC-09).
+model InstallAuditLog {
+  id           BigInt      @id @default(autoincrement())
+  appId        BigInt?     @map("app_id")
+  appSlug      String      @map("app_slug") @db.VarChar(64)
+  action       AuditAction
+  actorUserId  String      @map("actor_user_id") @db.VarChar(64)
+  result       AuditResult
+  errorMessage String?     @map("error_message") @db.Text
+  metadata     Json?
+  timestamp    DateTime    @default(now())
+
+  app App? @relation(fields: [appId], references: [id], onDelete: SetNull)
+
+  @@index([appId])
+  @@index([timestamp(sort: Desc)])
+  @@index([action, timestamp(sort: Desc)])
+  @@index([appSlug, timestamp(sort: Desc)])
+  @@map("install_audit_log")
+}
