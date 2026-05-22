@@ -240,6 +240,43 @@ Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.
 - Multi-process update (split-stack apps com várias rows em app_ports) — Phase 5/6
 - Update version sanity (rejeitar downgrade?) — owner decide; v1 não bloqueia
 
+### Phase 1 — Slice 8 (tRPC server + routers) — 2026-05-21
+
+**Módulos (`apps/core/src/api/`):**
+- `services.ts` — `buildServices(opts)` wires PrismaClient + Pm2AppWrapper + AuditLogger (PrismaAuditAdapter) + RetentionCron (RetentionPolicy + PrismaAuditAdapter) + PortAllocator (PrismaAllocationAdapter) + LifecycleInstall/Uninstall/Restart/Update. Defaults: `FsEnvWriter` + `ExecFileScriptRunner` (override pra tests). Downloader/Extractor obrigatórios via injeção (sem default impl — slice 11/Phase 5).
+- `trpc.ts` — `initTRPC.context<Context>().create()`; `publicProcedure` + `protectedProcedure` (TRPCError `UNAUTHORIZED` quando `ctx.auth.authenticated=false`); `errorFormatter` expõe error code estável no wire pra panel branch.
+- `middleware/shared-secret.ts` — `verifySharedSecret(header, expected)` constant-time via `crypto.timingSafeEqual`; length mismatch retorna false sem invocar (defensivo). `SHARED_SECRET_HEADER = 'x-internal-auth'`.
+- `context.ts` — `makeCreateContext({ services, sharedSecret })` retorna closure `createContext({ headers })`. Picks header (Fastify lowercased), verifica, popula `auth.authenticated`. Header dup → primeira ocorrência.
+- `routers/apps.ts` — `list` (cursor pagination, filter status), `bySlug` (NOT_FOUND quando ausente; include ports + runtime), mutations `install`/`uninstall`/`start`/`stop`/`restart`/`update` delegam pros lifecycle orchestrators. Falhas viram TRPCError tipado (NOT_FOUND quando app_not_found, INTERNAL_SERVER_ERROR caso contrário). BigInt id sempre serializado como string.
+- `routers/installations.ts` — `get` (singleton lookup) + `firstRun` (UUID v7 gen via lib `uuid` v9+; CONFLICT quando installation já existe — BR-RC-01).
+- `routers/audit.ts` — `query` com filtros (slug/action/result/from/to) + cursor pagination (timestamp DESC, BigInt id serializado).
+- `routers/_root.ts` — `appRouter = router({ apps, installations, audit })` + `export type AppRouter`.
+- `server.ts` — `startApiServer({ services, sharedSecret })`: Fastify + `@trpc/server/adapters/fastify` plugin mount em `/trpc`, bind `127.0.0.1:5181` (AC-RC-11). Health endpoint `/health` fora do tRPC umbrella (sem auth — operator probe).
+- `index.ts` — re-exports public surface.
+
+**`packages/shared/src/index.ts`** — agora exporta literais alinhados com Prisma enums (`APP_STATUSES`, `AUDIT_ACTIONS`, `AUDIT_RESULTS`, `PORT_KINDS`, `CRASH_STATES`) + types derivados. Decisão: NÃO re-exportar `AppRouter` daqui pra evitar circular dep risk (shared upstream, core consumidor). Panel (Phase 3) importa AppRouter direto de `apps/core/src/api`.
+
+**Decisões runtime:**
+- tRPC v11 RC (já em deps), não v10 (architecture mencionava v10 mas package.json fixou v11).
+- `actorUserId` é input field em toda mutation — painel autenticado decide quem agiu; tRPC só verifica `X-Internal-Auth` (autorização compartilhada).
+- BigInt sempre serializado como string em response (JSON não suporta BigInt nativo).
+- Cursor pagination usa o id do último item visto; `nextCursor: null` quando última página.
+- Sem rate limiting no slice 8 — defere pro Phase 2 (Caddy `rate_limit` plugin ou middleware tRPC).
+
+**Tests (`apps/core/tests/api/`):**
+- `auth.test.ts` — 5 testes: match exato; mismatch; header missing/empty; secret missing/empty; length mismatch short-circuit.
+- `routers.test.ts` — 10 testes via `appRouter.createCaller(ctx)` (sem HTTP): auth gate em todos os routers; apps.list serializa BigInt; apps.bySlug NOT_FOUND; apps.install delega + serializa appId; apps.install fail → INTERNAL_SERVER_ERROR; apps.uninstall app_not_found → NOT_FOUND; start/stop/restart delegação; installations.firstRun cria com UUID v7 (regex check); installations.firstRun CONFLICT quando existe; audit.query serializa BigInt ids.
+
+**Verificação:**
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/core test` ✔ (21 arquivos / 105 testes em ~3.5s)
+
+**Não feito (deferido):**
+- Wiring PM2 launchBus → audit + crash policy — slice dedicado (runtime-events) ou slice 10 (systemd boot)
+- Routers de proxy/certs/runtimes/ports — proxy/certs vão pra Phase 2; runtimes/ports entram quando o painel precisar (Phase 3 design pass)
+- Rate limiting + body size limits — Phase 2/3 design
+- Integration test contra Fastify real (supertest) — opcional; createCaller cobre o contrato
+
 ## Entities adicionadas (Phase 1)
 
 5 entidades novas no DB interno do Play Online (MariaDB default, Postgres alternativa):

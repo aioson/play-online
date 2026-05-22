@@ -1,7 +1,43 @@
 // AIOSON Play Online — shared types and schemas.
-// Populated conforme phases avançam:
-//   Phase 1: app-status state machine literals, audit-actions union, tRPC AppRouter type export
-//   Phase 5: manifest-v2 Zod schemas + cross-field validators
-// Ver: .aioson/context/architecture-aioson-play-online.md § "Folder/module structure"
+//
+// Populated as phases advance:
+//   - Phase 1 (current): minimal — app status / audit action literal unions
+//     mirror the Prisma enums so consumers outside core can refer to them
+//     without pulling @prisma/client.
+//   - Phase 3: panel imports `AppRouter` directly from `apps/core/src/api`
+//     (workspace alias). Re-exporting it through this package would create
+//     a circular dep risk since core already lives upstream.
+//   - Phase 5: manifest v2 Zod schemas + cross-field validators move here so
+//     both core (server-side parse) and aioson.com (marketplace catalog) can
+//     share validation.
 
-export {};
+export const APP_STATUSES = [
+  'installing',
+  'running',
+  'stopped',
+  'error',
+  'uninstalling',
+] as const;
+export type AppStatus = (typeof APP_STATUSES)[number];
+
+export const AUDIT_ACTIONS = [
+  'install',
+  'uninstall',
+  'start',
+  'stop',
+  'restart',
+  'update',
+  'env_change',
+  'status_change',
+  'crash_loop_triggered',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const AUDIT_RESULTS = ['success', 'partial', 'fail'] as const;
+export type AuditResult = (typeof AUDIT_RESULTS)[number];
+
+export const PORT_KINDS = ['marketplace'] as const;
+export type PortKind = (typeof PORT_KINDS)[number];
+
+export const CRASH_STATES = ['ok', 'crash_loop', 'stopped'] as const;
+export type CrashState = (typeof CRASH_STATES)[number];

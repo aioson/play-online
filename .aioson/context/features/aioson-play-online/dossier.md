@@ -220,6 +220,51 @@ files:
   coupling_risk: high
   added_by: dev
   added_at: 2026-05-21T23:25:00.000Z
+- path: apps/core/src/api/server.ts
+  role: command-entry
+  coupling_risk: high
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/api/services.ts
+  role: core-module
+  coupling_risk: high
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/api/trpc.ts
+  role: schema
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/api/context.ts
+  role: integration
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/api/middleware/shared-secret.ts
+  role: integration
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/api/routers/apps.ts
+  role: command-entry
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/api/routers/installations.ts
+  role: command-entry
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: apps/core/src/api/routers/audit.ts
+  role: command-entry
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
+- path: packages/shared/src/index.ts
+  role: schema
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-21T23:35:00.000Z
 modules: []
 patterns: []
 ```
@@ -314,6 +359,10 @@ Phase 1 Slice 6 (Lifecycle install orchestrator) done. 8 módulos em apps/core/s
 **2026-05-21T23:25:00.000Z** | @dev | _Agent Trail_
 
 Phase 1 Slice 7 (Uninstall + restart + update) done. 3 módulos novos em apps/core/src/lifecycle: uninstall (LifecycleUninstall — destrutivo best-effort, BR-RC-04 audit preservado via SET NULL + appSlug snapshot, partialFailures coletados pra steps não-fatais, só prisma.delete falhar é fatal), restart (LifecycleRestart.start/stop/restart c/ healthcheck opcional, helpers pros slices 8/9), update (LifecycleUpdate 13-step backup-rollback: rename install_dir → install_dir.backup, install fresh, on failure rm partial + restore backup + pm2.restart(old). Manifest slug check rejeita imposter. Update preserva porta — sem realloc). Decisões: uninstall destrutivo by design (sem soft-delete v1); update audit metadata.restored: boolean expõe se rollback recuperou old binary; split-stack multi-process update fica Phase 5. Tests: 14 verdes — uninstall 4 (happy, not found, pm2 fail tolerado, db delete fatal), restart 5 (restart/stop/start + healthcheck + fail paths), update 5 (happy v1.0→v1.1, slug imposter rejeitado, download fail c/ restored=true, pm2 start timeout c/ restored=true). Suite total: 19 arquivos / 90 testes em ~3.2s. Próximo: slice 8 (tRPC server + routers) — também boa hora pra um commit checkpoint dado o tamanho do backlog uncommitted (Slices 2-7 todos sem commit no novo repo).
+
+**2026-05-21T23:35:00.000Z** | @dev | _Agent Trail_
+
+Phase 1 Slice 8 (tRPC server + routers) done. 9 módulos em apps/core/src/api: services (buildServices factory), trpc (initTRPC v11 + protectedProcedure auth gate), middleware/shared-secret (constant-time verify), context (createContext closure), routers/apps (list+bySlug+install/uninstall/start/stop/restart/update — todas mutations delegam pros lifecycle orchestrators, BigInt sempre serializado como string), routers/installations (get singleton + firstRun com UUID v7 + CONFLICT defensivo BR-RC-01), routers/audit (query c/ cursor pagination + filters), routers/_root (appRouter merger + export AppRouter type), server (Fastify + @trpc/server fastify adapter, bind 127.0.0.1:5181 — AC-RC-11). Decisões: tRPC v11 RC (não v10), actorUserId é input por mutation (autorização vem do shared secret), shared NÃO re-exporta AppRouter (circular dep risk; panel importa direto de core). Tests via appRouter.createCaller(ctx) sem HTTP layer: 15 verdes — auth.test (5 — constant-time + edge cases) + routers.test (10 — auth gate em todos, BigInt serialization, NOT_FOUND/CONFLICT/INTERNAL_SERVER_ERROR mapping, lifecycle delegation, UUID v7 regex). Suite total: 21 arquivos / 105 testes em ~3.5s. Commit 76b5414 fechou checkpoint slices 2-7; este commit fechará slice 8 isolado. Próximo: slice 9 (CLI oclif).
 
 ## Revision Requests
 
