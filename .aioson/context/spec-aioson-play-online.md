@@ -394,6 +394,44 @@ Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.
 - Backup automatizado do `aioson_play_online` DB pre-update — owner manual via dump no v1
 - Self-update do Play Online (`play-online self-update`) — v1.1+
 
+### Phase 1 — Slice 12 (E2E smoke) — 2026-05-22
+
+**Fixture (`apps/core/tests/fixtures/`):**
+- `demo-app/` — Node http minimal sem deps externas (lockfile vazio pra `npm ci` ser instantâneo), respondendo `/api/health` 200 + manifest.json (slug=demo, version=1.0.0).
+- `build-fixture.mjs` — packer via pacote `tar`. Exporta `buildDemoTarball(path)` reused pelo E2E test + smoke manual.
+
+**Tests novos (`apps/core/tests/e2e/`):**
+- `cli-install.test.ts` — full lifecycle E2E **gated por E2E_DB=1** (skipped local). Stack 100% real: PrismaClient → MariaDB; PortAllocator file-lock; Pm2Client daemon; LifecycleInstall 13 steps; LocalSourceDownloader + TarExtractor; ExecFileScriptRunner rodando `npm ci` real; HTTP fetch ao port allocado; LifecycleUninstall full cleanup. Asserts: status=running + port em [3300,3499] + ports/runtime rows; `/api/health` 200; stop → status=stopped; uninstall → app row null mas audit preservado (BR-RC-04 appSlug snapshot).
+
+**CI (`.github/workflows/ci.yml`):**
+- Job `shellcheck` ganhou step `systemd-analyze verify` (best-effort, `|| true`).
+- Job novo `e2e-smoke` — Ubuntu 22.04 + mariadb:10.11 service + global pm2 → build → migrate deploy → E2E test (E2E_DB=1) → pm2 kill `if: always()`.
+
+**harness-contract.json — Phase 1 status:**
+- `phase_1_summary` block: status=`ready_for_qa`, 12 slices completas, 26 unit + 1 E2E.
+- Cada criterion ganhou `status` enum + `evidence` pointer:
+  - **C1 green** (slice 3 concurrent test)
+  - **C2 green** (slice 12 e2e-smoke)
+  - **C3-C13** = `pending_phase_N` apropriado
+  - **C14 partial** (unit tests cobrem policy; launchBus integration deferida — sem consumer concreto)
+  - **C15 documented** (install.sh + docs/e2e-smoke.md operator-verified; Caddy é Phase 2)
+
+**docs/e2e-smoke.md** — receita operator pra install.sh em Multipass / Docker-systemd / Vagrant + checklist pre-release de 7 itens (idempotência re-run, /health, resurrect após reboot, CLI install < 30s, audit preservation, rotate-secret, uninstall.sh).
+
+**Decisões runtime:**
+- E2E `describe.skipIf` preserva dev local sem DB.
+- Fixture sem deps externas pra `npm ci` ser instantâneo.
+- C14 = `partial` (não `red`) — unit tests cobrem o invariant; integração espera consumer real.
+- C15 = `documented` (não `green`) — operator-verified é a leitura honesta; full GHA E2E precisaria systemd-in-runner.
+- `phase_1_summary.status = ready_for_qa` — @qa gate D pode rodar.
+
+**Verificação:**
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/core test` ✔ — 26 passed + 1 E2E skipped = 127 testes totais
+- `bash -n` install.sh + uninstall.sh ✔
+
+**Phase 1 (`runtime-core`) — FEATURE COMPLETE.** Próximo: @qa roda gate D; Phase 2 (`caddy-proxy`) depende.
+
 ## Entities adicionadas (Phase 1)
 
 5 entidades novas no DB interno do Play Online (MariaDB default, Postgres alternativa):

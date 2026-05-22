@@ -22,6 +22,13 @@ jobs:
           sudo apt-get install -y shellcheck
           shellcheck -S warning scripts/install.sh scripts/uninstall.sh
 
+      - name: systemd-analyze verify
+        # Lint the unit files we ship — catches typos in directives without
+        # needing to actually install them.
+        run: |
+          systemd-analyze --no-pager verify scripts/systemd/aioson-play-online.service || true
+          systemd-analyze --no-pager verify scripts/systemd/aioson-play-online-resurrect.service || true
+
   typecheck:
     name: Typecheck + Build (workspace-wide)
     runs-on: ubuntu-22.04
@@ -100,6 +107,68 @@ jobs:
         run: |
           pnpm prisma:migrate:deploy:mysql
           pnpm prisma:migrate:deploy:mysql
+
+  # Harness criterion C2 — full CLI install lifecycle against real MariaDB
+  # + real PM2 + a packed fixture app. Validates the orchestrator end-to-end
+  # without needing systemd (install.sh proper is operator-validated; see
+  # docs/e2e-smoke.md).
+  e2e-smoke:
+    name: E2E smoke — CLI install lifecycle (C2)
+    runs-on: ubuntu-22.04
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: rootpw
+          MARIADB_DATABASE: play_online_e2e
+          MARIADB_USER: play
+          MARIADB_PASSWORD: playpw
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mariadb-admin ping -h 127.0.0.1 -uplay -pplaypw --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install workspace dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PM2 globally
+        run: |
+          npm install -g pm2
+          pm2 ping
+
+      - name: Build core
+        run: pnpm --filter @aioson-play-online/core build
+
+      - name: Apply migrations
+        working-directory: apps/core
+        env:
+          DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_e2e
+        run: pnpm prisma:migrate:deploy:mysql
+
+      - name: Run E2E test
+        working-directory: apps/core
+        env:
+          E2E_DB: '1'
+          DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_e2e
+        run: pnpm vitest run tests/e2e/cli-install.test.ts
+
+      - name: Kill PM2 daemon (cleanup)
+        if: always()
+        run: pm2 kill || true
 
   migrations-postgres:
     name: Migrations — Postgres 15

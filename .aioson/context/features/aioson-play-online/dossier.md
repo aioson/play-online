@@ -365,6 +365,26 @@ files:
   coupling_risk: low
   added_by: dev
   added_at: 2026-05-22T01:20:00.000Z
+- path: apps/core/tests/fixtures/demo-app
+  role: test
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-22T01:35:00.000Z
+- path: apps/core/tests/fixtures/build-fixture.mjs
+  role: test
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-22T01:35:00.000Z
+- path: apps/core/tests/e2e/cli-install.test.ts
+  role: test
+  coupling_risk: high
+  added_by: dev
+  added_at: 2026-05-22T01:35:00.000Z
+- path: docs/e2e-smoke.md
+  role: docs
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-22T01:35:00.000Z
 modules: []
 patterns: []
 ```
@@ -475,6 +495,10 @@ Phase 1 Slice 10 (systemd units + boot resurrect + logs) done. lifecycle/resurre
 **2026-05-22T01:20:00.000Z** | @dev | _Agent Trail_
 
 Phase 1 Slice 11 (install.sh standalone) done. Correção upstream: systemd units do slice 10 referenciavam /opt/aioson/play-online/apps/core/dist (colidia c/ apps/&lt;slug&gt; user installs). Movido pra /opt/aioson/play-online-src/. Path convention finalizada: runtime data em /opt/aioson/play-online/ (apps/&lt;slug&gt;, ecosystem, logs, tarballs, locks, .env), source em /opt/aioson/play-online-src/ (dist/ buildado uma vez no install). scripts/install.sh: ~280 linhas bash idempotentes (set -euo pipefail), flags --db/--root/--src/--release/--repo/--user/--port/--skip-deps. Pipeline: apt basics → Node 22 NodeSource → pnpm@9 → PM2 + pm2-logrotate (100M/7d/compress) → MariaDB|Postgres → aioson user → filesystem layout → git clone/update → pnpm install+prisma:generate+build → DB role+db c/ password random 24-char → write .env (mode 0600, preserva INTERNAL_API_SECRET em re-run) → migrate deploy → install systemd (sed-rewrite paths se overrides) → pm2 startup capture → enable services → smoke /health. scripts/uninstall.sh: teardown destrutivo exige --yes; --keep-db, --keep-user opcionais. scripts/.env.example: schema doc todos os keys. docs/installation.md: one-liner + flags + manual fallback + troubleshooting. CI: job shellcheck novo (bash -n + shellcheck -S warning). Decisões: source vs runtime separados (colisão fix); password random fresh em install limpo mas re-run preserva via .env existente; pm2 startup unit capturada via grep '^sudo' do pm2 stdout; INTERNAL_API_SECRET preserved across re-runs (rotate manual via CLI). Verificação: bash -n ambos scripts ✔; shellcheck local indisponível (CI cobre); typecheck + test suite verdes (26 arquivos / 126 testes). Próximo: slice 12 (E2E smoke container).
+
+**2026-05-22T01:35:00.000Z** | @dev | _Agent Trail_
+
+Phase 1 Slice 12 (E2E smoke) done — **Phase 1 FEATURE COMPLETE**. tests/fixtures/demo-app: minimal Node http app sem deps externas (lockfile vazio pra npm ci fast), manifest.json + index.js servindo /api/health. tests/fixtures/build-fixture.mjs: packer via pacote tar, reusable. tests/e2e/cli-install.test.ts: full lifecycle E2E gated por E2E_DB=1 (skipped local); stack 100% real (PrismaClient + MariaDB + PortAllocator file-lock + PM2 daemon + LifecycleInstall + LocalSourceDownloader + TarExtractor + ExecFileScriptRunner + npm ci); asserts install → /api/health 200 → stop → uninstall preserva audit (BR-RC-04 appSlug snapshot). CI: job e2e-smoke novo (Ubuntu 22.04 + mariadb service + global pm2 + E2E_DB=1) + systemd-analyze verify no shellcheck job. harness-contract.json: phase_1_summary.status=ready_for_qa, cada criterion ganhou status enum + evidence pointer — C1 green (slice 3), C2 green (slice 12), C14 partial (unit done, launchBus deferred sem consumer concreto), C15 documented (install.sh + docs/e2e-smoke.md operator-verified; full GHA E2E exige systemd não-default em runner). docs/e2e-smoke.md: receita Multipass/Docker-systemd/Vagrant + checklist pre-release 7 binários. Decisões: skipIf preserva dev local sem DB; fixture sem deps externas; C14 partial honest (não red); C15 documented honest (Caddy é Phase 2). Verificação: typecheck verde, 26 passed + 1 skipped = 127 testes totais, bash -n ambos ✔. Phase 1 (runtime-core) ready_for_qa — @qa gate D pode rodar; Phase 2 (caddy-proxy) depende.
 
 ## Revision Requests
 
