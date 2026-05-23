@@ -9,16 +9,61 @@
   "contract_mode_reason": "Surface sensível múltipla (auth de owner + auth embedded de operadores + cifragem de secrets + ownership single-tenant + URLs públicas com TLS). Governor apertado é defesa.",
   "phase_1_summary": {
     "phase": "runtime-core",
-    "status": "ready_for_qa",
-    "slices_completed": 12,
-    "test_suite": "26 files / 126 unit + integration tests; 1 E2E test gated on E2E_DB=1 (runs in CI e2e-smoke job)",
+    "status": "qa_approved",
+    "qa_approved_at": "2026-05-22",
+    "slices_completed": 13,
+    "test_suite": "27 files / 129 unit + integration tests; 1 E2E test gated on E2E_DB=1 (runs in CI e2e-smoke job)",
     "criteria_status": {
       "C1": "green",
       "C2": "green",
       "C14": "partial",
       "C15": "documented"
     },
-    "notes": "Phase 1 is feature-complete pending @qa gate D. C14 unit tests cover the policy; integration via PM2 launchBus is intentionally deferred (no concrete consumer yet). C15 is operator-verified via docs/e2e-smoke.md — install.sh runs idempotently in a fresh container."
+    "qa_findings_resolved": {
+      "high": ["H-01 npm ci gate (slice 13/C-01)", "H-02 BR-RC-03 state machine (slice 13/C-02)"],
+      "residual_medium_low": ["O-01 BR-RC-02 friendly slug-conflict", "O-02 firstRun TOCTOU", "O-03 resurrect dead fallback", "O-04 AC-RC-14 engines.node warning", "O-05 install steps 2-3 atomic"]
+    },
+    "notes": "Phase 1 is QA-approved after slice 13 applied corrections C-01 + C-02. C14 unit tests cover the policy; integration via PM2 launchBus is intentionally deferred (no concrete consumer yet). C15 is operator-verified via docs/e2e-smoke.md — install.sh runs idempotently in a fresh container. Next: @validator runs binary verification of the criteria[] before feature:close."
+  },
+  "phase_2_summary": {
+    "phase": "caddy-proxy",
+    "status": "qa_approved",
+    "ready_for_qa_at": "2026-05-23",
+    "qa_approved_at": "2026-05-23",
+    "slices_completed": 13,
+    "slices_range": "14..26",
+    "test_suite": "42 files / 263 unit + integration tests + 3 E2E tests gated (caddy-fallback C4 + cli-install C2 on E2E_DB=1 in CI e2e-smoke job; caddy-bind C3 + admin-client.contract on E2E_CADDY=1 operator-verified)",
+    "criteria_status": {
+      "C3": "documented",
+      "C4": "green",
+      "C5_C13": "pending_phase_3_to_6"
+    },
+    "modules_delivered": [
+      "apps/core/src/caddy/* (admin-client, types, route-builder, headers, hostname-lock, prisma-adapter, proxy)",
+      "apps/core/src/cert-jobs/* (policy, prisma-adapter, scheduler, cert-watcher)",
+      "apps/core/prisma/schema.prisma (+2 models AppDomain/CertJob, +4 enums, +6 AuditAction values)",
+      "apps/core/prisma/migrations-{mysql,postgresql}/0002_phase2_caddy/migration.sql",
+      "apps/core/src/api/routers/{proxy,certs}.ts + _root.ts registration",
+      "apps/core/src/cli/commands/{domain-add,domain-rm,cert-refresh}.ts",
+      "apps/core/src/lifecycle/{install,uninstall}.ts (caddy_bind step 11.5 + caddy_unbind step 3.5)",
+      "scripts/caddy-build/{build.sh,VERSIONS.txt} + .github/workflows/caddy-release.yml",
+      "scripts/systemd/caddy.service + scripts/caddy.json.stub + install.sh/uninstall.sh integration"
+    ],
+    "decisions_locked": [
+      "Caddy admin API > Caddyfile fragments (Sheldon pre-made #2)",
+      "@id semantics for routes: deterministic play-online-<slug>-<sha256(lower(hostname))[0..11]>",
+      "BR-CP-03 spirit extended: caddy_unreachable during install does NOT abort (degraded install + audit metadata.degraded_install=true)",
+      "Partial UNIQUE cross-DB: Postgres native WHERE clause; MariaDB via generated column STORED",
+      "CertJob.status='abandoned' maps to AppDomain.cert_status='failed' (red explicit in panel; removed is reserved for softRemove)",
+      "Cert lister strategy (C-02 slice 26): filesystem reader over Caddy state dir is canonical; admin endpoint /config/apps/tls/certificates returns config-shape (not live state) — kept as fallback only for tests with mock admin",
+      "BR-CP-05 enforcement (C-01 slice 26): CaddyProxy.unbind cancels pending cert-jobs via abandonByDomain, matching LifecycleUninstall behavior — symmetry across all unbind entry points",
+      "C3 documented honest (DNS+ACME staging out-of-scope GHA), C4 green via mock admin + real DB"
+    ],
+    "qa_findings_resolved": {
+      "high": ["H-01 BR-CP-05 (slice 26 / C-01)", "H-02 listCertificates filesystem switch (slice 26 / C-02)"],
+      "residual_medium_low": ["O-01 CertJobScheduler ghost-running rows", "O-02 AC-CP-12 10-concurrent-binds E2E", "O-03 sha256 best-effort fallback", "O-04 ss filter syntax old iproute2"]
+    },
+    "notes": "Phase 2 (caddy-proxy) qa_approved after 13 slices (14-26). Auto-cycle @qa→@dev round 1 resolved both high blockers in slice 26. Builds on Phase 1 runtime-core (qa_approved). No code regressions: Phase 1 unit + integration suite untouched. tRPC routers + CLI commands gracefully degrade when CADDY_ADMIN_URL is empty. Operator can still run Phase 1 features on a host without Caddy installed via --skip-caddy. C-02 filesystem reader NOT verified against real Caddy — relies on X509 parse via Node stdlib (well-defined) plus slice 24 operator E2E checklist. Next: @validator runs binary verification of criteria[] (C1/C2 green, C3 documented, C4 green, C14 partial, C15 documented, C5-C13 pending phases 3-6) before feature:close."
   },
   "criteria": [
     {
@@ -39,17 +84,19 @@
     },
     {
       "id": "C3",
-      "description": "Caddy admin API bind + cert TLS automático (AC-CP-02, AC-CP-03)",
-      "assertion": "tests/e2e/caddy-bind.test.ts passes contra Let's Encrypt staging — proxy.bind() emite cert válido em ≤90s pra hostname com DNS apontado",
+      "description": "Caddy admin API bind round-trip (AC-CP-02, AC-CP-03)",
+      "assertion": "tests/e2e/caddy-bind.test.ts passes contra um Caddy admin real — proxy.bind() persiste app_domains row + admin.getRoute round-trip + proxy.unbind soft-remove. Cert issuance real (Let's Encrypt staging) é operator-verified separately em docs/e2e-smoke.md § Caddy E2E.",
       "binary": true,
-      "status": "pending_phase_2"
+      "status": "documented",
+      "evidence": "apps/core/tests/e2e/caddy-bind.test.ts gated por E2E_CADDY=1 + E2E_DB=1. Operator boota caddy local com scripts/caddy.json.stub + roda 2 testes contra MariaDB real. Cert issuance Let's Encrypt staging exige DNS real + ACME staging credentials — out-of-scope CI runner, documentado em docs/e2e-smoke.md como pre-release operator checklist (alinhado com Phase 1 C15 posture)."
     },
     {
       "id": "C4",
-      "description": "Fallback HTTPS fail → HTTP-only com retry async (AC-CP-04)",
-      "assertion": "tests/e2e/caddy-fallback.test.ts passes — cert falha simulado → vhost HTTP-only criado + CertJob enfileirada com retry exponencial",
+      "description": "Fallback HTTPS fail → HTTP-only com CertJob retry (AC-CP-04)",
+      "assertion": "tests/e2e/caddy-fallback.test.ts passes — mock admin retorna 0 certs → CertJobScheduler.runNow marca attempts=1 + reschedule via policy[1]=5min + cert_status fica pending; mock muda → next runNow promove pra issued + AppDomain.cert_status=issued + audit cert_issued.",
       "binary": true,
-      "status": "pending_phase_2"
+      "status": "green",
+      "evidence": "apps/core/tests/e2e/caddy-fallback.test.ts gated por E2E_DB=1 (mesmo gate do C2; sem Caddy real — mock admin client). CI e2e-smoke job (Ubuntu 22.04 + mariadb:10.11) roda em paralelo com C2 step. Cobre retry policy slice 18 + AppDomain promotion slice 17/20 + audit cert_failed/cert_issued chain slice 18."
     },
     {
       "id": "C5",

@@ -1,0 +1,78 @@
+name: Caddy release — custom build with DNS plugins
+
+# Builds a single static-ish Caddy binary with the Cloudflare + Route53 +
+# Hetzner DNS plugins required by the Phase 2 DNS matrix (D2-2). Triggered
+# by `caddy-vX.Y.Z` tags or manually via workflow_dispatch.
+#
+# Output: `caddy-linux-amd64` + `caddy.version` stamp attached as release
+# assets. Operator install.sh (slice 23) curls these on a fresh VPS.
+
+on:
+  push:
+    tags:
+      - 'caddy-v*'
+  workflow_dispatch:
+    inputs:
+      caddy_version:
+        description: 'Caddy version tag to build (defaults to scripts/caddy-build/VERSIONS.txt)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: xcaddy build (linux/amd64)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read pinned Go version
+        id: versions
+        run: |
+          set -e
+          GO_VERSION=$(grep '^GO_VERSION=' scripts/caddy-build/VERSIONS.txt | cut -d= -f2)
+          echo "go_version=${GO_VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Go ${{ steps.versions.outputs.go_version }}
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ steps.versions.outputs.go_version }}
+
+      - name: Build Caddy with DNS plugins
+        run: |
+          set -e
+          VERSION_FLAG=""
+          if [ -n "${{ inputs.caddy_version }}" ]; then
+            VERSION_FLAG="--version ${{ inputs.caddy_version }}"
+          fi
+          bash scripts/caddy-build/build.sh --skip-go-install ${VERSION_FLAG}
+
+      - name: Compute checksum
+        run: |
+          cd dist
+          sha256sum caddy-linux-amd64 > caddy-linux-amd64.sha256
+
+      - name: Upload artifact (always, even without a release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: caddy-linux-amd64
+          path: |
+            dist/caddy-linux-amd64
+            dist/caddy-linux-amd64.sha256
+            dist/caddy.version
+          retention-days: 30
+
+      - name: Attach to GitHub release (tag push only)
+        if: startsWith(github.ref, 'refs/tags/caddy-v')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: dist/caddy.version
+          files: |
+            dist/caddy-linux-amd64
+            dist/caddy-linux-amd64.sha256
+            dist/caddy.version
+          fail_on_unmatched_files: true

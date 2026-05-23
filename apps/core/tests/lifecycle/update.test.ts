@@ -106,6 +106,7 @@ function makeDeps(overrides: DepsOverrides = {}) {
   };
   const scripts: ScriptRunner = overrides.scripts ?? {
     run: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '', stderr: '', durationMs: 1 }),
+    hasPackageJson: vi.fn().mockResolvedValue(false),
     hasNpmScript: vi.fn().mockResolvedValue(false),
     hasPrismaSchema: vi.fn().mockResolvedValue(false),
   };

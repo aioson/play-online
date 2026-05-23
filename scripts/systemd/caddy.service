@@ -1,0 +1,50 @@
+# AIOSON Play Online — Caddy reverse proxy (Phase 2).
+#
+# Caddy serves all public traffic and terminates TLS. Config is in-memory
+# only: install.sh writes a minimal stub at /etc/caddy/caddy.json that opens
+# the admin API on 127.0.0.1:2019 + an empty srv0 router. Every subsequent
+# route is POSTed by the Play Online core via the admin API (slice 14).
+#
+# Boot order: After network is up, Before the Play Online API so the panel
+# never sees an empty proxy on first request.
+#
+# Cert persistence lives under /var/lib/caddy (Caddy default) — preserved
+# across reboots, never wiped by uninstall unless --purge-caddy passes.
+
+[Unit]
+Description=Caddy v2 — AIOSON Play Online reverse proxy
+After=network-online.target
+Wants=network-online.target
+Before=aioson-play-online.service
+
+[Service]
+Type=notify
+User=caddy
+Group=caddy
+ExecStart=/usr/local/bin/caddy run --environ --config /etc/caddy/caddy.json --resume
+ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/caddy.json --force
+TimeoutStopSec=5s
+LimitNOFILE=1048576
+LimitNPROC=512
+
+Restart=on-failure
+RestartSec=5
+
+# Hardening — narrow Caddy's view of the filesystem.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/caddy /var/log/caddy /etc/caddy
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

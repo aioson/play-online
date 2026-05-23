@@ -131,6 +131,7 @@ function makeDeps(overrides: DepsOverrides = {}) {
   const scripts: ScriptRunner =
     overrides.scripts ?? {
       run: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '', stderr: '', durationMs: 1 }),
+      hasPackageJson: vi.fn().mockResolvedValue(false),
       hasNpmScript: vi.fn().mockResolvedValue(false),
       hasPrismaSchema: vi.fn().mockResolvedValue(false),
     };
@@ -281,7 +282,8 @@ describe('LifecycleInstall — rollback paths', () => {
   it('rolls back install_dir + tarball + apps when npm ci fails', async () => {
     const failingScripts: ScriptRunner = {
       run: vi.fn().mockResolvedValue({ exitCode: 1, stdout: '', stderr: 'npm: missing deps', durationMs: 5 }),
-      hasNpmScript: vi.fn().mockResolvedValue(true), // signals package.json exists
+      hasPackageJson: vi.fn().mockResolvedValue(true),
+      hasNpmScript: vi.fn().mockResolvedValue(false),
       hasPrismaSchema: vi.fn().mockResolvedValue(false),
     };
     const { deps } = makeDeps({ scripts: failingScripts });

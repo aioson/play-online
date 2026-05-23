@@ -2,6 +2,8 @@
 feature: aioson-play-online
 generated_by: architect
 generated_at: 2026-05-21
+last_extended_at: 2026-05-22
+last_extended_phase: 2
 classification: MEDIUM
 phase_scope: all
 plan_path: .aioson/plans/aioson-play-online/
@@ -327,6 +329,185 @@ aioson-play-online/                             # repo novo (a criar)
    - Persiste `AppDomain` row com `caddy_route_id` (Caddy retorna)
 2. **unbind(slug)**: DELETE da route via Caddy admin
 3. **status(slug)**: GET config + check cert validity
+
+---
+
+## Phase 2 — `caddy-proxy` architecture (round 2 refinement — 2026-05-22)
+
+> Consome `requirements-aioson-play-online.md § Phase 2 extension` (2026-05-22 @analyst round). Phase 1 está QA-aprovada (slice 13). Esta seção **estende** a anterior — fecha 3 deferred decisions, adiciona detalhamento module-level, e enumera slices pro @dev.
+
+### Deferred decisions — fechadas
+
+| # | Decisão | Resolução | Razão |
+|---|---|---|---|
+| D2-1 | Pacote retry queue (`@aioson/play-cert-jobs` standalone npm vs embedded) | **Embedded em `apps/core/src/cert-jobs/`** | Aligned com Phase 1: `@aioson/play-core` ficou embedded; sem contract stability pra extrair v1. Refactor pra pacote npm fica v2 se Caprover/Coolify plugin ecosystem materializar. |
+| D2-2 | DNS provider matrix v1 (3 inicial vs expansão) | **3 providers v1.0 (Cloudflare + Route53 + Hetzner). 2 reservas v1.x condicional: DigitalOcean (top mercado VPS BR/EU) + Hostinger DNS (alinha Phase 7).** | Cobre ~80% do mercado real. Owner com tail provider roda `xcaddy build` próprio (documentado). Evita explosão da matrix de release binary. |
+| D2-3 | Cert renewal detection: polling 6h vs Caddy events API webhook | **v1 = polling 6h** via `/config/apps/tls/certificates`. v1.1 migra pra `events` API se: (a) cert renewal frequency justificar sub-6h detection, ou (b) Caddy events API estabilizar (ainda novo em v2.7). | 6h é aceitável porque alertas de expiry rodam D-30. Operator pode forçar via `certs.refresh()` tRPC. Events API exige UDS/long-poll + restart-safe state — overhead pra benefício marginal v1. |
+
+### Module structure (Phase 2 delta)
+
+```
+apps/core/src/
+├── caddy/                                    # novo (Phase 2)
+│   ├── admin-client.ts                       # Caddy admin API HTTP client (fetch nativo Node 22)
+│   ├── route-builder.ts                      # Caddy route JSON builder (reverse_proxy + headers)
+│   ├── headers.ts                            # security headers config (HSTS, XFO, XCTO, Referrer-Policy)
+│   ├── proxy.ts                              # CaddyProxy orchestrator: bind/unbind/status (consome admin-client + builders)
+│   ├── prisma-adapter.ts                     # AppDomain CRUD (soft remove via removed_at)
+│   ├── hostname-lock.ts                      # file-lock per hostname (BR-CP-10)
+│   └── index.ts
+├── cert-jobs/                                # novo (Phase 2)
+│   ├── policy.ts                             # backoff puro (1min, 5min, 30min, 1h, 6h, 24h) — testável s/ I/O
+│   ├── scheduler.ts                          # worker polling SQL queue (in-process, 30s default)
+│   ├── cert-watcher.ts                       # 6h polling pra detectar Caddy auto-renew (mesma shape do RetentionCron)
+│   ├── prisma-adapter.ts                     # CertJob CRUD (UPDATE ... WHERE status='pending' row-lock)
+│   └── index.ts
+├── api/
+│   ├── routers/
+│   │   ├── proxy.ts                          # tRPC: bind/unbind/status/listDomains
+│   │   └── certs.ts                          # tRPC: status/retry/abandon/refresh
+│   └── services.ts                           # ganha CaddyProxy + CertJobScheduler + CertWatcher
+└── cli/commands/
+    ├── domain-add.ts                         # play-online domain-add <slug> <hostname>
+    └── domain-rm.ts                          # play-online domain-rm <hostname>
+
+apps/core/prisma/schema.prisma                # +2 models (AppDomain, CertJob); +6 enums em AuditAction
+apps/core/prisma/migrations-mysql/            # +1 init pra Phase 2 (008_phase2_caddy)
+apps/core/prisma/migrations-postgresql/       # +1 init pra Phase 2 (008_phase2_caddy)
+
+scripts/
+├── caddy-build/build.sh                      # xcaddy + plugins DNS (Cloudflare, Route53, Hetzner)
+└── systemd/caddy.service                     # systemd unit pra Caddy daemon (ExecStart $CADDY_BIN run)
+
+.github/workflows/
+└── caddy-release.yml                         # build Caddy binário + DNS plugins em release tag
+```
+
+### Entity → Module mapping (round 2)
+
+| Entity (analyst Phase 2) | Persistence module | Domain logic | tRPC router | CLI |
+|---|---|---|---|---|
+| `app_domains` (13 fields, soft-remove) | `caddy/prisma-adapter.ts` | `caddy/proxy.ts` (bind/unbind/status) | `api/routers/proxy.ts` | `domain-add`/`domain-rm` |
+| `cert_jobs` (12 fields, retry queue) | `cert-jobs/prisma-adapter.ts` | `cert-jobs/policy.ts` + `scheduler.ts` | `api/routers/certs.ts` | — (worker autônomo) |
+| `install_audit_log` enum +6 | (reuso Phase 1) | `audit/types.ts` ganha actions | (reuso Phase 1 `audit.query`) | — |
+
+### Service boundaries (round 2)
+
+```
+[lifecycle/install.ts (Phase 1)] ──→ [CaddyProxy.bind] ──→ [admin-client] ──HTTP─→ Caddy :2019
+                                                       │
+                                                       └─→ [hostname-lock] (proper-lockfile)
+                                                       │
+                                                       └─→ [prisma-adapter] INSERT app_domains
+
+[CaddyProxy.bind] ──(on cert timeout 90s)──→ [cert-jobs/prisma-adapter] INSERT cert_jobs
+                                                       │
+                                                       ▼
+[Fastify boot (api/server.ts)] ──→ [CertJobScheduler] polls every 30s
+                                       │
+                                       ├─→ SELECT pending jobs WHERE next_retry_at <= NOW()
+                                       ├─→ UPDATE status='running' (row-lock via Prisma updateMany + count)
+                                       ├─→ [admin-client] re-bind route (triggers Caddy re-issue)
+                                       ├─→ on success: UPDATE app_domains.cert_status='issued', audit cert_issued
+                                       └─→ on fail: increment attempts, recompute next_retry_at via policy
+                                       
+[Fastify boot] ──→ [CertWatcher] polls every 6h ── /config/apps/tls/certificates
+                                       │
+                                       └─→ detect renewals → UPDATE last_renew_at + expires_at + audit cert_renewed
+```
+
+### Module contracts (signatures)
+
+```ts
+// caddy/admin-client.ts
+interface CaddyAdminClient {
+  postRoute(route: CaddyRoute): Promise<{ routeId: string }>;
+  deleteRoute(routeId: string): Promise<void>;
+  getRoute(routeId: string): Promise<CaddyRoute | null>;
+  listCertificates(): Promise<Array<{ subjects: string[]; notAfter: Date; issuer: string }>>;
+  reloadConfig(): Promise<void>;
+}
+
+// caddy/proxy.ts
+interface CaddyProxy {
+  bind(input: { slug: string; hostname: string; port: number; scheme?: 'https'|'http' }): Promise<BindResult>;
+  unbind(input: { slug: string; hostname: string; actorUserId: string }): Promise<UnbindResult>;
+  status(slug: string): Promise<DomainStatus[]>;
+}
+type BindResult = { ok: true; appDomainId: bigint; certStatus: 'issued'|'http-only-fallback' }
+                | { ok: false; reason: 'hostname_taken'|'caddy_unreachable'|'invalid_hostname'; errorMessage: string };
+
+// cert-jobs/policy.ts (pura — sem I/O)
+interface RetryPolicy {
+  nextDelay(attempts: number): { delayMs: number; abandon: boolean };
+  // [1min, 5min, 30min, 1h, 6h, 24h]; abandon=true após attempts >= 6
+}
+
+// cert-jobs/scheduler.ts
+interface CertJobScheduler {
+  start(): void;       // setTimeout pra próximo poll, depois setInterval(30s)
+  stop(): void;
+  runNow(): Promise<void>;
+}
+```
+
+### Race condition (BR-CP-10) — design
+
+- **`hostname-lock.ts`**: usa `proper-lockfile` contra `/var/lock/play-online-caddy-<sha256(hostname)[0..12]>.lock`. SHA-256 prefix (12 chars) é cross-platform e file-system safe.
+- Held durante toda a sequência `validate → admin-client.postRoute → prisma INSERT → audit log`.
+- Diferentes hostnames = diferentes locks = paralelismo nativo do Caddy preservado.
+- Stale lock = 30s (mesmo padrão port-allocator).
+
+### Caddy daemon lifecycle
+
+- **Boot:** systemd unit `caddy.service` (`After=network-online.target`, `Before=aioson-play-online.service`)
+- **Config:** in-memory only via admin API. **NÃO** usa Caddyfile em disco. install.sh escreve um stub `caddy.json` mínimo apenas pra subir admin API; toda config subsequente vem via HTTP POST do core.
+- **Persistence:** Caddy state (`/var/lib/caddy/`) preserva certs entre reboots — não tocar.
+
+### Migration strategy (Phase 2)
+
+- Schema delta segue padrão Phase 1: source-of-truth MySQL, codegen Postgres via `gen-postgres-schema.mjs`.
+- Migration `008_phase2_caddy/` para cada provider (2 sets).
+- Enum expansion (`AuditAction +6`): MariaDB `ALTER TABLE install_audit_log MODIFY action ENUM(...)`; Postgres `ALTER TYPE "AuditAction" ADD VALUE 'X'` × 6 (cada um commit separado por design Postgres — Prisma `migrate diff --script` faz certo).
+- Partial UNIQUE em `app_domains(hostname)` WHERE `removed_at IS NULL`:
+  - **Postgres:** `CREATE UNIQUE INDEX idx_app_domains_hostname_active ON app_domains(hostname) WHERE removed_at IS NULL;` (nativo)
+  - **MariaDB:** Generated column `hostname_active VARCHAR(253) AS (CASE WHEN removed_at IS NULL THEN hostname ELSE NULL END) STORED` + `UNIQUE INDEX (hostname_active)`. Documentar em comentário SQL.
+
+### Implementation sequence pro @dev (Phase 2 slices)
+
+1. **Slice 14 — Caddy admin client** (`caddy/admin-client.ts` + tests com mock fetch + 1 contract test contra real Caddy se disponível)
+2. **Slice 15 — Route builder + security headers** (`caddy/route-builder.ts` + `caddy/headers.ts` + tests snapshot)
+3. **Slice 16 — Prisma schema delta** (`prisma/schema.prisma` +2 models + enum expansion; CI ganha jobs para Phase 2 migrations cross-DB; verificar idempotência)
+4. **Slice 17 — CaddyProxy + hostname-lock** (`caddy/proxy.ts` + `caddy/hostname-lock.ts` + `caddy/prisma-adapter.ts`; tests com FakePrisma + mock admin-client)
+5. **Slice 18 — CertJobs policy + scheduler** (`cert-jobs/policy.ts` + `cert-jobs/scheduler.ts` + `cert-jobs/prisma-adapter.ts` + tests com Clock injetável; integra no `api/services.ts`)
+6. **Slice 19 — CertWatcher** (`cert-jobs/cert-watcher.ts` 6h polling + tests com Caddy admin mock)
+7. **Slice 20 — tRPC routers + CLI** (`api/routers/proxy.ts` + `api/routers/certs.ts` + `cli/commands/domain-add.ts` + `domain-rm.ts` + auth tests)
+8. **Slice 21 — Lifecycle integration** (Phase 1 `lifecycle/install.ts` agora chama `CaddyProxy.bind` no step 13.5 entre `pm2_start` e `finalize`; rollback handler `caddy_unbind`)
+9. **Slice 22 — xcaddy build + install.sh integration** (`scripts/caddy-build/build.sh` + GitHub Actions release pipeline; `install.sh` baixa binário pré-buildado em vez de `apt install caddy`)
+10. **Slice 23 — systemd unit Caddy + port conflict detection** (`scripts/systemd/caddy.service` + install.sh `ss -tlnp` pre-check + abort message)
+11. **Slice 24 — E2E binary tests C3 + C4** (`tests/e2e/caddy-bind.test.ts` contra Let's Encrypt **staging** + `tests/e2e/caddy-fallback.test.ts` com outbound block simulation; ambos gated por `E2E_CADDY=1`)
+12. **Slice 25 — Phase 2 dossier + harness contract update** (update `phase_2_summary` igual fizemos pra Phase 1)
+
+> @dev pode rodar slices 14-15 em paralelo (independentes); 16 destrava 17; 17 destrava 18; 18 destrava 19. 20-21 são sequenciais. 22-23 podem rodar em paralelo com 14-21 (são ops/infra). 24 é a última.
+
+### Cross-cutting concerns (Phase 2 additions)
+
+- **Auth:** tRPC routers Phase 2 herdam `protectedProcedure` (X-Internal-Auth) do Phase 1. Nada novo.
+- **Observability:** mesma stack — audit log para todos os bind/unbind/cert_* + Caddy stdout/stderr capturado via journald (systemd unit).
+- **Error handling:** novos error codes na `AppError` enum: `hostname_taken`, `caddy_unreachable`, `cert_issuance_timeout`, `dns_provider_misconfigured`, `port_80_443_conflict`.
+- **Rate limiting:** Caddy admin API local não precisa rate limit (loopback). Public-facing rate limiting fica em Phase 3 (Caddy `rate_limit` directive global).
+
+### Harness contract impact (Phase 2)
+
+Após implementação Phase 2, atualizar `harness-contract.json`:
+- `phase_2_summary` block (igual `phase_1_summary`)
+- C3 → `green` quando slice 24 `caddy-bind.test.ts` passar em CI (Let's Encrypt staging)
+- C4 → `green` quando `caddy-fallback.test.ts` passar
+- C15 → `green` (era `documented`) — install.sh agora cobre Caddy também, satisfazendo "Node+PM2+Caddy+MariaDB+Play Online sem erro"
+
+### Gate B (Phase 2) — status
+
+> **Gate B (Phase 2):** Architecture aprovada. @ux-ui pode pular (Phase 2 backend-only — Phase 3 será o próximo design pass). **@dev pode arrancar slice 14 imediatamente.**
 
 ## Phase 3 — `panel-ui-core` architecture
 

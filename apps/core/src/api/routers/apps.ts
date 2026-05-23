@@ -25,6 +25,10 @@ const installInput = z.object({
       args: z.array(z.string()),
     })
     .optional(),
+  /** Phase 2 — optional public hostname to bind via Caddy after pm2_start. */
+  hostname: z.string().min(1).max(253).optional(),
+  /** Opt out of HSTS for the hostname above. */
+  disableHsts: z.boolean().optional(),
 });
 
 const slugActor = z.object({
@@ -111,6 +115,8 @@ export const appsRouter = router({
       installRoot: ctx.services.installRoot,
       readyTimeoutMs: input.readyTimeoutMs,
       pm2Script: input.pm2Script,
+      ...(input.hostname !== undefined ? { hostname: input.hostname } : {}),
+      ...(input.disableHsts !== undefined ? { disableHsts: input.disableHsts } : {}),
     });
     if (!result.ok) {
       throw new TRPCError({

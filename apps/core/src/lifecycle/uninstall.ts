@@ -3,6 +3,7 @@ import type { PrismaClient } from '@prisma/client';
 
 import type { AuditLogger } from '../audit/index.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
+import type { LifecycleCaddyDeps } from './install.js';
 
 // AC-RC-09 — uninstall is destructive: PM2 stop+remove, install_dir wipe,
 // hard delete the apps row. BR-RC-04 keeps install_audit_log entries via
@@ -11,11 +12,17 @@ import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 // Best-effort: a failure on pm2 (e.g., already gone) or fs.rm (e.g., dir
 // disappeared) does not abort the rest of the cleanup. We collect partial
 // failures and emit a single audit row that reflects what actually happened.
+//
+// Phase 2: when `deps.caddy` is wired we also unbind every active domain
+// (soft-remove via proxy.unbind) and abandon any pending cert jobs. Same
+// best-effort posture — Caddy failures don't abort the DB delete.
 
 export interface UninstallDeps {
   prisma: PrismaClient;
   pm2: Pm2AppWrapper;
   audit: AuditLogger;
+  /** Phase 2 — present only when CADDY_ADMIN_URL is wired. */
+  caddy?: LifecycleCaddyDeps;
 }
 
 export interface UninstallInput {
@@ -45,6 +52,8 @@ export type UninstallStep =
   | 'mark_uninstalling'
   | 'pm2_stop'
   | 'pm2_remove'
+  | 'caddy_unbind'
+  | 'cert_jobs_abandoned'
   | 'rm_install_dir'
   | 'apps_row_deleted';
 
@@ -101,6 +110,64 @@ export class LifecycleUninstall {
       ranSteps.push('pm2_remove');
     } catch (err) {
       partialFailures.push({ step: 'pm2_remove', error: describe(err) });
+    }
+
+    // 3.5 Caddy cleanup (Phase 2). Skipped when deps.caddy is absent.
+    //
+    // BR-CP-05: unbind soft-deletes the row (preserves audit history) and
+    // abandons any pending CertJobs for the domain. Both are best-effort —
+    // Caddy admin unreachable doesn't block the DB delete.
+    if (this.deps.caddy) {
+      const caddy = this.deps.caddy;
+      let domains: Awaited<ReturnType<typeof caddy.proxy.status>> = [];
+      try {
+        domains = await caddy.proxy.status(slug);
+      } catch (err) {
+        partialFailures.push({ step: 'caddy_unbind', error: describe(err) });
+      }
+
+      const unbindErrors: string[] = [];
+      let unboundCount = 0;
+      for (const domain of domains) {
+        const result = await caddy.proxy.unbind({
+          slug,
+          hostname: domain.hostname,
+          actorUserId: input.actorUserId,
+        });
+        if (result.ok) unboundCount++;
+        else unbindErrors.push(`${domain.hostname}: ${result.errorMessage}`);
+      }
+      if (unbindErrors.length > 0) {
+        partialFailures.push({
+          step: 'caddy_unbind',
+          error: unbindErrors.join('; '),
+        });
+      } else if (unboundCount > 0 || domains.length === 0) {
+        ranSteps.push('caddy_unbind');
+      }
+
+      // Abandon any cert jobs still pending/running for these domains. Slice
+      // 18 abandonByDomain returns the count; we accumulate.
+      try {
+        const at = new Date();
+        let abandonedTotal = 0;
+        for (const domain of domains) {
+          abandonedTotal += await caddy.certJobStore.abandonByDomain(
+            domain.id,
+            'app uninstalled',
+            at,
+          );
+        }
+        ranSteps.push('cert_jobs_abandoned');
+        if (abandonedTotal > 0) {
+          // Note in metadata; not a failure. Could surface via audit later.
+        }
+      } catch (err) {
+        partialFailures.push({
+          step: 'cert_jobs_abandoned',
+          error: describe(err),
+        });
+      }
     }
 
     // 4. rm -rf install_dir

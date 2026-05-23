@@ -2,6 +2,27 @@ import type { PrismaClient } from '@prisma/client';
 
 import { AuditLogger, PrismaAuditAdapter, RetentionCron, RetentionPolicy } from '../audit/index.js';
 import {
+  CaddyProxy,
+  HostnameLock,
+  PrismaAppDomainStore,
+  listCertificatesFromState,
+  type AppDomainStoreLike,
+  type AppLookupLike,
+  type CaddyAdminClient,
+  type CaddyCertificate,
+} from '../caddy/index.js';
+import {
+  CertJobScheduler,
+  CertWatcher,
+  DefaultRetryPolicy,
+  PrismaCertJobStore,
+  type CertIssueOutcome,
+  type CertJobExecutor,
+  type CertJobRecord,
+  type CertJobStoreLike,
+  type CertLister,
+} from '../cert-jobs/index.js';
+import {
   LifecycleInstall,
   LifecycleResurrect,
   LifecycleRestart,
@@ -24,6 +45,16 @@ import { PrismaAllocationAdapter } from '../port-allocator/prisma-adapter.js';
 // Bundled services consumed by the tRPC context. Built once at server boot
 // and reused across all requests.
 
+export interface CaddyServices {
+  admin: CaddyAdminClient;
+  appDomainStore: AppDomainStoreLike;
+  hostnameLock: HostnameLock;
+  proxy: CaddyProxy;
+  certJobStore: CertJobStoreLike;
+  certJobScheduler: CertJobScheduler;
+  certWatcher: CertWatcher;
+}
+
 export interface AppServices {
   prisma: PrismaClient;
   audit: AuditLogger;
@@ -37,6 +68,12 @@ export interface AppServices {
   resurrect: LifecycleResurrect;
   /** Filesystem root for installs + ecosystem + logs. */
   installRoot: string;
+  /**
+   * Phase 2 wiring — present only when `admin` is supplied in buildServices.
+   * Consumers (CLI cert-refresh, tRPC proxy/certs routers) check this for
+   * null and surface a clear "Caddy not configured" error to the operator.
+   */
+  caddy: CaddyServices | null;
 }
 
 export interface BuildServicesOptions {
@@ -56,6 +93,34 @@ export interface BuildServicesOptions {
   /** Defaults provided so callers can omit them in prod (or override in tests). */
   envWriter?: EnvWriter;
   scripts?: ScriptRunner;
+  /**
+   * Phase 2 — Caddy admin client. When omitted, `services.caddy` is null and
+   * the proxy/certs routers + cert workers stay dormant. Production wiring
+   * passes a `HttpCaddyAdminClient`. Tests can pass a fake/mock for E2E.
+   */
+  caddyAdmin?: CaddyAdminClient;
+  /** Override the hostname-lock directory (default per-OS). */
+  hostnameLockDir?: string;
+  /** Override the CertJobScheduler polling interval (default 30s). */
+  certJobIntervalMs?: number;
+  /** Override the CertWatcher polling interval (default 6h). */
+  certWatchIntervalMs?: number;
+  /**
+   * Override the CertJobScheduler executor. Default uses the cert-lister
+   * (see `caddyStateDir`); a slice-24 E2E test can swap in a deterministic
+   * implementation.
+   */
+  certJobExecutor?: CertJobExecutor;
+  /**
+   * Caddy's persisted state directory. When set, CertWatcher and the
+   * default CertJobExecutor read cert metadata from
+   * `<caddyStateDir>/certificates/<ca>/<hostname>/<hostname>.crt` instead
+   * of the admin API (which returns config-shape, not live state — C-02
+   * slice 26). Defaults: install.sh writes `/var/lib/caddy/.local/share/caddy`
+   * into CADDY_STATE_DIR; unset → falls back to admin.listCertificates
+   * (works fine in tests with mock admin clients).
+   */
+  caddyStateDir?: string;
 }
 
 export function buildServices(opts: BuildServicesOptions): AppServices {
@@ -73,6 +138,24 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   const envWriter = opts.envWriter ?? new FsEnvWriter();
   const scripts = opts.scripts ?? new ExecFileScriptRunner();
 
+  // Phase 2 — build the Caddy bundle first so lifecycle orchestrators can
+  // receive `{ proxy, certJobStore }` at construction time.
+  const caddy = opts.caddyAdmin
+    ? buildCaddyServices({
+        admin: opts.caddyAdmin,
+        prisma: opts.prisma,
+        audit,
+        hostnameLockDir: opts.hostnameLockDir,
+        certJobIntervalMs: opts.certJobIntervalMs,
+        certWatchIntervalMs: opts.certWatchIntervalMs,
+        certJobExecutor: opts.certJobExecutor,
+        caddyStateDir: opts.caddyStateDir,
+      })
+    : null;
+  const caddyLifecycleDeps = caddy
+    ? { proxy: caddy.proxy, certJobStore: caddy.certJobStore }
+    : undefined;
+
   const install = new LifecycleInstall({
     prisma: opts.prisma,
     portAllocator,
@@ -82,8 +165,14 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     extractor: opts.extractor,
     scripts,
     envWriter,
+    ...(caddyLifecycleDeps ? { caddy: caddyLifecycleDeps } : {}),
   });
-  const uninstall = new LifecycleUninstall({ prisma: opts.prisma, pm2, audit });
+  const uninstall = new LifecycleUninstall({
+    prisma: opts.prisma,
+    pm2,
+    audit,
+    ...(caddyLifecycleDeps ? { caddy: caddyLifecycleDeps } : {}),
+  });
   const restart = new LifecycleRestart({ prisma: opts.prisma, pm2, audit });
   const update = new LifecycleUpdate({
     prisma: opts.prisma,
@@ -108,5 +197,139 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     update,
     resurrect,
     installRoot: opts.installRoot,
+    caddy,
+  };
+}
+
+interface CaddyWireOptions {
+  admin: CaddyAdminClient;
+  prisma: PrismaClient;
+  audit: AuditLogger;
+  hostnameLockDir?: string;
+  certJobIntervalMs?: number;
+  certWatchIntervalMs?: number;
+  certJobExecutor?: CertJobExecutor;
+  caddyStateDir?: string;
+}
+
+function buildCaddyServices(opts: CaddyWireOptions): CaddyServices {
+  const appDomainStore = new PrismaAppDomainStore(opts.prisma);
+  const certJobStore = new PrismaCertJobStore(opts.prisma);
+  const appLookup: AppLookupLike = {
+    async bySlug(slug) {
+      const row = await opts.prisma.app.findUnique({
+        where: { slug },
+        select: { id: true, slug: true },
+      });
+      return row ? { id: row.id, slug: row.slug } : null;
+    },
+  };
+  const lockOpts: ConstructorParameters<typeof HostnameLock>[0] = {};
+  if (opts.hostnameLockDir !== undefined) lockOpts.lockDir = opts.hostnameLockDir;
+  const hostnameLock = new HostnameLock(lockOpts);
+
+  const proxy = new CaddyProxy({
+    admin: opts.admin,
+    store: appDomainStore,
+    appLookup,
+    hostnameLock,
+    audit: opts.audit,
+    certJobStore, // BR-CP-05 — unbind cancels pending cert-jobs (C-01 slice 26).
+  });
+
+  const slugForApp = async (appId: bigint | null): Promise<string | null> => {
+    if (appId === null) return null;
+    const row = await opts.prisma.app.findUnique({
+      where: { id: appId },
+      select: { slug: true },
+    });
+    return row?.slug ?? null;
+  };
+
+  // C-02 (slice 26): swap in filesystem-based cert reader when the operator
+  // pointed CADDY_STATE_DIR at Caddy's persisted state. The admin endpoint
+  // `/config/apps/tls/certificates` returns config-shape (cert sources, not
+  // live state) so without this swap CertWatcher + the default executor
+  // always see 0 certs and every CertJob abandons after 24h.
+  const certLister: CertLister = opts.caddyStateDir
+    ? () => listCertificatesFromState(opts.caddyStateDir!)
+    : () => opts.admin.listCertificates();
+
+  const executor =
+    opts.certJobExecutor ?? buildCaddyProbeExecutor(certLister);
+
+  const certJobScheduler = new CertJobScheduler({
+    store: certJobStore,
+    appDomainStore,
+    executor,
+    audit: opts.audit,
+    policy: new DefaultRetryPolicy(),
+    slugForApp,
+    ...(opts.certJobIntervalMs !== undefined
+      ? { intervalMs: opts.certJobIntervalMs }
+      : {}),
+  });
+
+  const certWatcher = new CertWatcher({
+    admin: opts.admin,
+    appDomainStore,
+    audit: opts.audit,
+    slugForApp,
+    certLister,
+    ...(opts.certWatchIntervalMs !== undefined
+      ? { intervalMs: opts.certWatchIntervalMs }
+      : {}),
+  });
+
+  return {
+    admin: opts.admin,
+    appDomainStore,
+    hostnameLock,
+    proxy,
+    certJobStore,
+    certJobScheduler,
+    certWatcher,
+  };
+}
+
+/**
+ * Default cert-job executor: polls the configured cert lister looking for a
+ * cert whose subjects include the job's hostname. If found, reports
+ * `issued`; otherwise `failed` so the scheduler retries via the policy
+ * backoff. Re-binding the route to coax Caddy into re-issuing is a Phase 2
+ * E2E (slice 24) refinement.
+ *
+ * Cert source: when CADDY_STATE_DIR is set, this reads Caddy's persisted
+ * state directly (filesystem walk); otherwise falls back to
+ * admin.listCertificates() which currently returns config-shape and
+ * therefore always misses live certs (see docs/installation.md § Cert
+ * detection — C-02 slice 26).
+ */
+function buildCaddyProbeExecutor(certLister: CertLister): CertJobExecutor {
+  return async (job: CertJobRecord): Promise<CertIssueOutcome> => {
+    const target = job.hostname.toLowerCase();
+    let certs: CaddyCertificate[];
+    try {
+      certs = await certLister();
+    } catch (err) {
+      return {
+        kind: 'failed',
+        lastError: err instanceof Error ? err.message : String(err),
+      };
+    }
+    for (const cert of certs) {
+      for (const subject of cert.subjects) {
+        if (subject.toLowerCase() === target) {
+          const out: CertIssueOutcome = {
+            kind: 'issued',
+            certIssuer: cert.issuer ?? 'unknown',
+            expiresAt: cert.notAfter,
+            challenge: job.challenge,
+          };
+          return out;
+        }
+      }
+    }
+    return { kind: 'failed', lastError: 'cert not yet present in Caddy state' };
   };
 }

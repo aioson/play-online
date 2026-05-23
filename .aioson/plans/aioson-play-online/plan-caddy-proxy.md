@@ -1,8 +1,13 @@
 ---
 phase: 2
 slug: caddy-proxy
-status: pending
+status: qa_approved
+started: 2026-05-22
+ready_for_qa_at: 2026-05-23
+qa_approved_at: 2026-05-23
 depends_on: [runtime-core]
+slices_completed: [14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]
+slices_total: 13
 ---
 
 # Phase 2 — `caddy-proxy`

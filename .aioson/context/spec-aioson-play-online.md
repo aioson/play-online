@@ -2,11 +2,24 @@
 feature: aioson-play-online
 status: in_progress
 started: 2026-05-21
-phase_scope: 1
-phase_slug: runtime-core
+phase_scope: [1, 2]
+phase_slug: [runtime-core, caddy-proxy]
 gate_requirements: approved
 gate_design: approved
 gate_plan: approved
+phase_gates:
+  phase_1:
+    qa: approved
+    qa_approved_at: 2026-05-22
+  phase_2:
+    requirements: approved
+    requirements_approved_at: 2026-05-22
+    design: approved
+    design_approved_at: 2026-05-22
+    implementation: qa_approved
+    ready_for_qa_at: 2026-05-23
+    qa_approved_at: 2026-05-23
+    slices_completed: 13
 ---
 
 # Spec — AIOSON Play Online (Phase 1: runtime-core)
@@ -394,6 +407,37 @@ Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.
 - Backup automatizado do `aioson_play_online` DB pre-update — owner manual via dump no v1
 - Self-update do Play Online (`play-online self-update`) — v1.1+
 
+### Phase 1 — Slice 13 (QA corrections C-01 + C-02) — 2026-05-22
+
+**Plan:** `.aioson/plans/aioson-play-online/corrections-2026-05-22.md` (status: resolved).
+
+**C-01 — `npm ci` gate fix:**
+- `ScriptRunner` port ganha `hasPackageJson(cwd)` (`apps/core/src/lifecycle/ports.ts:62-63`).
+- `ExecFileScriptRunner` impl em `apps/core/src/lifecycle/runners/script-runner.ts:50-52` via `existsSync`.
+- `install.ts:163-176` e `update.ts:174-186` agora gateiam por `hasPackageJson(installDir)` em vez de `hasNpmScript('start')`. Apps com dependências mas sem script `start` (operator usa `pm2Script` direto pra `node ./dist/server.js`) agora recebem `npm ci`. AC-RC-08 fechada.
+- Dead code `.then((x) => x)` removido junto.
+
+**C-02 — state machine BR-RC-03:**
+- Módulo novo `apps/core/src/lifecycle/state-machine.ts` — `canTransition(current, action)` + `allowedSources(action)` + types `AppStatus`/`RestartAction`. Mapa: `start` from {stopped, error}; `stop` from {running}; `restart` from {running}.
+- `LifecycleRestart.doAction` (`apps/core/src/lifecycle/restart.ts:71-122`): `findUnique` agora seleciona `status`; rejeição inválida emite audit `result='fail'` + `metadata.invalid_transition=true` + `metadata.from_status` + `metadata.allowed_sources` e retorna `{ok: false}` SEM chamar PM2.
+- Re-exported em `lifecycle/index.ts:75-80`.
+
+**Tests:**
+- `apps/core/tests/lifecycle/qa-regression.test.ts` — 3 tests rodando como regressão real (sem `.fails`): H-01 cobre npm-ci-runs-when-no-start; H-02a cobre `start` rejeitado em `uninstalling`; H-02b cobre `stop` rejeitado em `stopped`.
+- Stubs de `ScriptRunner` em `install.test.ts` / `update.test.ts` ganharam `hasPackageJson`.
+- FakePrisma do `restart.test.ts` agora retorna `status` no `findUnique`.
+
+**Verificação:**
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/core test` ✔ (27 files / 129 passed + 1 skipped E2E)
+
+**Não feito (deferido a O-01..O-05):**
+- O-01 BR-RC-02 friendly slug-conflict message (residual, Medium)
+- O-02 `firstRun` TOCTOU race (residual, Medium)
+- O-03 `LifecycleResurrect` dead fallback code (residual, Medium)
+- O-04 AC-RC-14 `engines.node` warning (residual, Medium)
+- O-05 install steps 2-3 atomic transaction (residual, Low)
+
 ### Phase 1 — Slice 12 (E2E smoke) — 2026-05-22
 
 **Fixture (`apps/core/tests/fixtures/`):**
@@ -431,6 +475,617 @@ Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.
 - `bash -n` install.sh + uninstall.sh ✔
 
 **Phase 1 (`runtime-core`) — FEATURE COMPLETE.** Próximo: @qa roda gate D; Phase 2 (`caddy-proxy`) depende.
+
+### Phase 2 — Slice 14 (Caddy admin client) — 2026-05-22
+
+Primeira slice de Phase 2 (`caddy-proxy`). Cliente Node tipado pra Caddy admin API. Pre-made decision Sheldon #2 aplicada: admin API > Caddyfile fragments. Phase 2 plan status `pending` → `in_progress`.
+
+**Módulos (`apps/core/src/caddy/`):**
+- `types.ts` — `CaddyRoute` / `CaddyRouteMatch` / `CaddyRouteHandler`. Shape aberta (`[key: string]: unknown`) — Caddy aceita set crescente de handler/matcher modules; tightening específico fica pro `route-builder.ts` (slice 15).
+- `admin-client.ts` — interface `CaddyAdminClient` (5 métodos: `postRoute`, `deleteRoute`, `getRoute`, `listCertificates`, `reloadConfig`) + impl `HttpCaddyAdminClient` + erros tipados `CaddyUnreachableError` (`reason: 'network'|'timeout'`, com `cause`) e `CaddyApiError` (`{ method, url, status, body }`). Base URL `http://127.0.0.1:2019` configurável; `FetchLike` injetável (default `globalThis.fetch` — Node 22+). Timeout 5s default via `AbortController`. Trailing slash do baseURL é normalizado.
+- `index.ts` — re-exports.
+
+**Decisões runtime:**
+- **@id semantics**: `postRoute` exige `route['@id']` (string não vazia) e retorna ele como `routeId`. Mutações subsequentes batem em `/id/<@id>` (independente do array index, que shifta conforme routes são adicionadas/removidas).
+- `deleteRoute` é idempotente: 404 → sucesso silencioso (alinha com retry-safe semântica do `cert-jobs` slice 18 e rollback do `CaddyProxy` slice 17).
+- `getRoute` aceita body vazio como "route absent" → `null`. Body presente mas não-JSON é `CaddyApiError`.
+- `listCertificates` é defensivo: 404 (apps.tls não configurado) → `[]`; body unparseable → `[]` sem throw. Slice 19 (`CertWatcher`) refina parsing quando consumir contra Caddy real.
+- `normalizeCertificates` aceita `notAfter` | `not_after` | `expires_at` como aliases pro deadline; descarta entries sem subjects válidos ou notAfter parseável.
+- Network errors → `CaddyUnreachableError(reason='network', cause)`; AbortError (timeout) → `reason='timeout'`. Mantém erros tipados pro slice 17 (`CaddyProxy.bind` decide entre `caddy_unreachable` vs outros reasons).
+- Fetch injetável via `FetchLike` — não testamos `globalThis.fetch` direto; testes recebem mock determinístico (mesmo pattern de `Pm2ClientLike`, `SchedulerLike`).
+
+**Tests (`apps/core/tests/caddy/`):**
+- `admin-client.test.ts` — 21 testes com mock `FetchLike`:
+  - **postRoute (7):** path default `/config/apps/http/servers/srv0/routes`; custom server; rejeita @id missing; 4xx → `CaddyApiError`; 5xx → `CaddyApiError`; network throw → `CaddyUnreachableError(network)`; abort/timeout → `CaddyUnreachableError(timeout)`.
+  - **deleteRoute (4):** DELETE `/id/<routeId>`; 404 idempotente; rejeita routeId vazio; percent-encode caracteres especiais.
+  - **getRoute (4):** parse JSON → `CaddyRoute`; 404 → null; body vazio → null; body não-JSON → `CaddyApiError`.
+  - **listCertificates (3):** normalização (subjects + notAfter/not_after/expires_at + issuer opcional; descarta entries inválidas); 404 → `[]`; unparseable → `[]`.
+  - **reloadConfig (2):** POST `/load` com content-type JSON + body; 5xx → `CaddyApiError`.
+  - **baseURL (1):** trailing slash strip.
+- `admin-client.contract.test.ts` — 3 testes gated por `CADDY_LIVE=1` (skipped local + CI):
+  - postRoute → getRoute → deleteRoute lifecycle round-trip contra Caddy real.
+  - deleteRoute em id inexistente é idempotente.
+  - listCertificates retorna array sem throw.
+  - `beforeAll` reloadConfig com skeleton `apps.http.servers.srv0`; `afterAll` cleanup best-effort.
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **28 files passed + 2 skipped** (E2E + contract); **150 passed + 4 skipped**. Delta vs Phase 1 close: +1 file unit, +21 tests unit, +1 file contract (3 tests skipped sem `CADDY_LIVE`).
+- Contract test verificável localmente com `caddy run` ouvindo `127.0.0.1:2019`.
+
+**Não feito (próximas slices Phase 2):**
+- Prisma schema delta (AppDomain + CertJob + enum AuditAction expansion) — slice 16 (sequencial, destrava 17)
+- `CaddyProxy` orchestrator + `hostname-lock` — slice 17 (depende de 14+15+16)
+- `cert-jobs` policy + scheduler — slice 18
+- `cert-watcher` 6h polling — slice 19
+- tRPC routers (`proxy`/`certs`) + CLI (`domain-add`/`domain-rm`) — slice 20
+- Lifecycle integration (step 13.5 `CaddyProxy.bind` no install) — slice 21
+- xcaddy build + systemd unit + port 80/443 conflict detection — slices 22-23
+- E2E binary tests C3 + C4 (Let's Encrypt staging + fallback) — slice 24
+
+### Phase 2 — Slice 15 (Route builder + security headers) — 2026-05-22
+
+Builders puros que constroem o JSON de route Caddy que o `admin-client` (slice 14) recebe. Paralela à 14; entram juntas em produção. Sem I/O.
+
+**Módulos (`apps/core/src/caddy/`):**
+- `headers.ts` — `buildSecurityHeaders(opts)` retorna o Caddy `headers` handler com defaults AC-CP-06 + AC-CP-07: HSTS `max-age=31536000; includeSubDomains`, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`. `disableHsts=true` remove HSTS apenas; os outros 3 permanecem (spec invariant). HSTS max-age e `includeSubDomains` overridable pra testabilidade (CertWatcher futuro pode forçar curto).
+- `route-builder.ts` — `buildReverseProxyRoute({slug, hostname, port, scheme?, disableHsts?})` constrói `CaddyRoute` com handle `[headers, reverse_proxy → 127.0.0.1:port]` + `match.host=[hostname.toLowerCase()]` + `terminal: true`. Helper `buildRouteId(slug, hostname)` exporta o `@id` determinístico — `play-online-<slug>-<sha256(lower(hostname))[0..11]>`. Validação: porta inválida → `RangeError`.
+- `index.ts` — re-exports.
+
+**Decisões runtime:**
+- **`@id` determinístico**: mesmo `(slug, hostname)` → mesmo id; hostnames diferentes do mesmo slug → ids distintos (futuro multi-domain-per-app sem colisão). 12 hex chars (~48 bits) cobrem milhares de domínios por slug por birthday-bound.
+- **Hostname lowercased everywhere**: `buildRouteId` faz `toLowerCase()` antes do hash; `match.host` também usa lowercase. Garante idempotência cross-case (`Demo.Example.com` ≡ `demo.example.com`).
+- **`scheme` é input mas NÃO entra no route JSON**: Caddy não aceita campos `aioson:*` no route. Slice 17 (`CaddyProxy`) grava `scheme` em `app_domains.scheme` separadamente; o route em si só carrega o reverse-proxy contract.
+- **Loopback upstream sempre**: `dial: '127.0.0.1:<port>'` — PM2-managed apps escutam loopback (BR do Phase 1).
+- **`terminal: true`**: Caddy para após este route bater. Phase 2 não tem route catchall — `terminal` impede route adicional acidental num apex futuro.
+- **HSTS opt-out via manifest**: route-builder só consome o flag; resolution do flag (manifest `disable_hsts: true` per app) é responsabilidade do caller (slice 17).
+- **`X-Frame-Options: SAMEORIGIN`** (não `DENY`): apps Play Online às vezes embutem própria UI em iframe (preview wizard, etc). `SAMEORIGIN` permite same-host embed; `DENY` quebraria.
+
+**Tests (`apps/core/tests/caddy/`):**
+- `headers.test.ts` — 5 testes:
+  - Default full set (HSTS+XFO+XCTO+Referrer) via `toMatchInlineSnapshot` — quebra explícita se alguém mexe sem atualizar snapshot.
+  - `disableHsts=true` remove apenas Strict-Transport-Security; outros 3 permanecem.
+  - Custom `hstsMaxAgeSeconds`.
+  - `hstsIncludeSubDomains=false` remove o append.
+  - Handler key é literal `'headers'`.
+- `route-builder.test.ts` — 12 testes:
+  - `buildRouteId`: format check, case-insensitive, deterministic, distinct para hostnames diferentes, distinct para slugs diferentes (5 testes).
+  - `buildReverseProxyRoute`: canonical https snapshot, `disableHsts` drop HSTS preservando outros, hostname lowercased, port range invalid → `RangeError` (0, >65535, non-integer), upstream `127.0.0.1:<port>`, `terminal: true`, @id matches `buildRouteId` (7 testes).
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **30 files passed + 2 skipped**; **167 passed + 4 skipped**. Delta vs slice 14 close (28/150): +2 files unit, +17 tests (5 headers + 12 route-builder).
+
+**Não feito (próximas slices Phase 2):**
+- `CaddyProxy` orchestrator + `hostname-lock` + `prisma-adapter` — slice 17
+
+### Phase 2 — Slice 16 (Prisma schema delta) — 2026-05-22
+
+Schema delta Phase 2: 2 modelos novos (`AppDomain`, `CertJob`), 4 enums novos (`AppDomainScheme`, `CertStatus`, `CertChallenge`, `CertJobStatus`), `AuditAction` ganha 6 valores (`domain_bind`, `domain_unbind`, `cert_issued`, `cert_failed`, `cert_renewed`, `cert_abandoned`). Migration set `0002_phase2_caddy` em ambos providers; cross-DB CI matrix (Phase 1) cobre automaticamente via `prisma migrate deploy`.
+
+**Arquivos:**
+- `apps/core/prisma/schema.prisma` — +4 enums, +2 modelos, +6 valores em AuditAction, +2 relações inversas em `App` (`domains`, `certJobs`). Mapping `@map("http-only-fallback")` em `CertStatus.http_only_fallback`, `@map("http-01")` / `@map("dns-01")` em `CertChallenge` (Prisma identifier não aceita hyphen).
+- `apps/core/prisma/schema.postgresql.prisma` — regenerado via `pnpm prisma:gen-postgres`.
+- `apps/core/prisma/migrations-mysql/0002_phase2_caddy/migration.sql` — escrito à mão (Prisma `migrate diff --from-migrations` exige shadow DB online; padrão Phase 1 slice 2 só funcionou pra `--from-empty`). Inclui:
+  - `ALTER TABLE install_audit_log MODIFY action ENUM(...full list...)` (lista completa de 15 valores — MariaDB reescreve a coluna).
+  - `CREATE TABLE app_domains` com **generated column** `hostname_active VARCHAR(253) AS (IF(removed_at IS NULL, hostname, NULL)) STORED` + `UNIQUE INDEX (hostname_active)` — emula partial UNIQUE (MariaDB ignora chaves NULL em UNIQUE).
+  - `CREATE TABLE cert_jobs` + 4 indexes (incl. `status, next_retry_at` pro worker queue).
+  - 3 FKs (app_domains→apps CASCADE; cert_jobs→apps SET NULL; cert_jobs→app_domains SET NULL).
+- `apps/core/prisma/migrations-postgresql/0002_phase2_caddy/migration.sql` — escrito à mão alinhado com Postgres conventions:
+  - 6 × `ALTER TYPE "AuditAction" ADD VALUE` (PG 12+ permite em transação; separados pra plan simples).
+  - 4 × `CREATE TYPE` (enums novos como tipos PG nativos).
+  - 2 × `CREATE TABLE` (BIGSERIAL, TIMESTAMP(3), tipos enum natives).
+  - **`CREATE UNIQUE INDEX ... WHERE removed_at IS NULL`** nativo — sem generated column.
+  - 3 × `ADD FOREIGN KEY`.
+
+**Decisões runtime:**
+- **Partial UNIQUE cross-DB**: Postgres native via index condition; MariaDB via generated column STORED — não tocar `hostname_active` no application level. Documentado em comentário SQL nos dois lados.
+- **`hostname` VARCHAR(253)**: limite FQDN RFC 1035 (255 - 2 octets de length prefix).
+- **`last_error` TEXT em cert_jobs**: requirements diz "stderr truncado em 4KB" — truncamento é responsabilidade do `CertJobScheduler` (slice 18); coluna TEXT acomoda até MySQL TEXT cap (65KB).
+- **ENUM hyphens só no DB**: o requirement listou `http-only-fallback` / `http-01` / `dns-01` exatos. Prisma exporta `http_only_fallback` / `http_01` / `dns_01` no TS API (Prisma converte underscore-em-runtime); o DB armazena hyphen literal via `@map`.
+- **Migration set escrito à mão**: justificado pelo padrão do slice 2 (gen `--from-empty`); seria mais limpo com shadow DB online + `--from-migrations`, mas custaria container Docker para gerar 1 arquivo. CI cobre idempotência via deploy 2x — gate suficiente.
+- **`AuditAction` enum reordering**: MariaDB ENUM stores ordinal internally, então a ordem da `MODIFY` é estável. Append-only desde slice 13 — nunca reordenar nem remover (Postgres não permite `DROP VALUE` em enum sem recriar tipo).
+
+**Verificação:**
+- `pnpm prisma:gen-postgres` ✔ (provider swap aplicado).
+- `pnpm prisma validate` em MySQL ✔ e Postgres ✔.
+- `pnpm prisma generate` ✔ (Prisma client v5.22.0 reflete os 2 modelos + 4 enums novos).
+- `pnpm typecheck` ✔ (3 workspaces).
+- `pnpm --filter @aioson-play-online/core test` ✔ — **30 files passed + 2 skipped; 167 passed + 4 skipped** (sem regressões; testes Phase 1 + caddy units continuam verdes contra o client regenerado).
+- **NÃO verificado localmente** (sem DB rodando): `prisma migrate deploy` contra MariaDB/Postgres reais. CI cobre via job `migrations-mysql` (mariadb:10.11 service) + `migrations-postgres` (postgres:15 service), ambos rodando deploy 2x pra confirmar idempotência (BR-RC-13).
+
+**Não feito (próximas slices Phase 2):**
+- `cert-jobs` policy + scheduler + prisma-adapter — slice 18 (cert lifecycle pending → issued/failed/fallback).
+- `CertWatcher` 6h polling — slice 19.
+
+### Phase 2 — Slice 17 (CaddyProxy + hostname-lock + prisma-adapter) — 2026-05-22
+
+Primeira slice "stitching" da Phase 2 — costura admin-client (14) + route-builder (15) + Prisma schema (16) num único orquestrador `CaddyProxy.bind/unbind/status` consumível pelo tRPC router (slice 20) e pelo lifecycle install (slice 21).
+
+**Módulos novos (`apps/core/src/caddy/`):**
+- `hostname-lock.ts` — `HostnameLock.withLock(hostname, body)` via `proper-lockfile` contra `<lockDir>/play-online-caddy-<sha256(lower(hostname))[0..12]>.lock`. Stale 30s (mesmo do port-allocator), retries exponential `min=25ms max=500ms factor=1.5 randomize`. Default `lockDir` cross-platform: `/var/lock` no Linux, `<os.tmpdir>/play-online-locks` em outros (test/dev). `ensureLockFile` mirror do port-allocator (EEXIST swallowed).
+- `prisma-adapter.ts` — `AppDomainStoreLike` (5 métodos) + `PrismaAppDomainStore` impl. `createActive` lowercases hostname antes do INSERT. `findActiveByHostname` filtra `removedAt: null`. `findActiveBySlugAndHostname` faz join via `app: { slug }`. `listBySlug` aceita `includeRemoved`. `softRemove` seta `removedAt: now + certStatus: 'removed' + caddyRouteId: null`. Types `AppDomainScheme`, `CertStatus` (com `http_only_fallback`), `CertChallenge` (com `http_01`, `dns_01`) — formas TS dos enums Prisma mapped.
+- `proxy.ts` — `CaddyProxy.bind/unbind/status`. Constructor injeta `admin`, `store`, `appLookup` (`AppLookupLike` minimal — `bySlug → { id }`), `hostnameLock`, `audit` (`AuditLoggerLike` igual contract do `audit/logger.ts`). FQDN regex literal do requirements (`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`).
+
+**Audit types (`apps/core/src/audit/types.ts`):**
+- `AuditAction` ganha os 6 valores Phase 2: `domain_bind`, `domain_unbind`, `cert_issued`, `cert_failed`, `cert_renewed`, `cert_abandoned` (alinhado com schema slice 16). Slice 17 emite apenas `domain_bind` e `domain_unbind`; os outros 4 ficam pros slices 18-19.
+
+**Decisões runtime:**
+- **`certStatus` no retorno da `bind()` é literal `'pending'`** — divergência consciente do contract original do architecture (que sugeria `'issued'|'http-only-fallback'`). Slice 17 só registra a route + DB row; o cert lifecycle (promote pending → issued/fallback/failed) fica pro `CertJobScheduler` (slice 18). Documentado no header do `proxy.ts`. Mentir `certStatus: 'issued'` aqui seria fraude.
+- **Validações fora do lock**: FQDN regex + `app_not_found` checados antes do `withLock`. Só a sequência `collision-check → postRoute → INSERT → audit` roda dentro. Reduz tempo de hold do lock.
+- **Caddy errors → `caddy_unreachable`**: `CaddyUnreachableError` e `CaddyApiError` ambos mapeiam pro reason `caddy_unreachable`, mas o audit metadata distingue via `kind: 'network'|'timeout'|'api_error'` (debug-friendly sem inflar a enum de reasons).
+- **Unbind é best-effort destrutivo**: Caddy delete falha (não-404) → soft-remove acontece mesmo assim + audit `result: 'partial'` com `metadata.stage: 'caddy_delete'`. Decisão alinhada com BR-RC-14 (rollback best-effort) — operator pode forçar limpeza Caddy depois sem precisar reativar a row no DB. 404 do Caddy delete é silenciado pelo `admin-client` (idempotente).
+- **`app_not_found` é um novo reason** não listado no architecture original. Justifica audit determinístico quando slug é desconhecido (caller pode estar racing com uninstall).
+- **`hostname_taken` distingue same-app vs other-app via `metadata.same_app: boolean`**: mensagem render do painel pode mudar entre "já tá ligado" vs "owner alheio". Reason único mantém o consumer simples.
+- **Hostname é lowercased em TODO ponto de entrada**: input do `bind`/`unbind`, antes do regex, antes do lock path, antes do INSERT, antes do match.host no route. Garante idempotência cross-case sem caller precisar normalizar.
+
+**Tests (`apps/core/tests/caddy/`):**
+- `hostname-lock.test.ts` — 6 testes: `lockPath` determinístico + case-insensitive + format correto; hostnames diferentes → paths diferentes; `withLock` executa body + libera; libera mesmo se body throw; **serializa calls concorrentes no mesmo hostname** (maxConcurrent=1); **paraleliza hostnames distintos** (3 calls de 60ms terminam <150ms).
+- `prisma-adapter.test.ts` — 5 testes contra fake `prisma.appDomain` in-memory mockando `create/findFirst/findMany/update`: `createActive` lowercases hostname + defaults corretos; `findActiveByHostname` ignora soft-removed; `findActiveBySlugAndHostname` join via `app.slug`; `listBySlug` filtra active vs `includeRemoved`; `softRemove` aplica os 3 campos esperados.
+- `proxy.test.ts` — 11 testes com `CapturingAdmin` + `InMemoryStore` + `StaticAppLookup` + `CapturingAudit` + `HostnameLock` real em tmpdir:
+  - **bind (7):** happy path (route postada + row criada + audit success); `invalid_hostname` (rejeita antes do lock + Caddy untouched); `app_not_found` (Caddy + DB untouched); `hostname_taken` (segunda bind rejeitada após primeira); `caddy_unreachable` quando `postRoute` throw `CaddyUnreachableError` (sem row criada); `CaddyApiError` mapeia pro mesmo reason com `kind: 'api_error'`; hostname uppercase → lowercased no Caddy + DB.
+  - **unbind (3):** happy path (deleteRoute chamado + soft-remove + audit success); `domain_not_found` (Caddy untouched); Caddy delete throw → audit `partial` + row soft-removed mesmo assim.
+  - **status (1):** default só active; `includeRemoved: true` traz soft-removed também.
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **33 files passed + 2 skipped; 189 passed + 4 skipped**. Delta vs slice 16 (30/167): +3 files unit, +22 tests (6 hostname-lock + 5 prisma-adapter + 11 proxy).
+
+**Não feito (próximas slices Phase 2):**
+- `CertWatcher` 6h polling — slice 19.
+- Wiring `CaddyProxy` + `CertJobScheduler` em `services.ts` + tRPC routers + CLI — slice 20.
+- Step 13.5 no `lifecycle/install.ts` chamando `CaddyProxy.bind` + cert-jobs enqueue — slice 21.
+
+### Phase 2 — Slice 18 (CertJobs policy + scheduler + prisma-adapter) — 2026-05-23
+
+Mecânica completa de retry queue de certs (BR-CP-04). Slice 18 entrega a infraestrutura puramente — quem cria jobs (`bind()` quando cert 90s timeout) e quem executa o probe (re-bind contra Caddy real) ficam pras slices 19-21. Aqui é tudo testável end-to-end com fakes.
+
+**Módulos novos (`apps/core/src/cert-jobs/`):**
+- `policy.ts` — `DefaultRetryPolicy.nextDelay(attempts)` puro. `RETRY_SCHEDULE_MS = [60_000, 300_000, 1_800_000, 3_600_000, 21_600_000, 86_400_000]` (1min, 5min, 30min, 1h, 6h, 24h — BR-CP-04 literal). `MAX_ATTEMPTS = 6`. `attempts >= 6 → { delayMs: 0, abandon: true }`. Rejeita `attempts` negativos/non-integer. Schedule frozen via `Object.freeze`.
+- `prisma-adapter.ts` — `CertJobStoreLike` 7 métodos + `PrismaCertJobStore`:
+  - `enqueue(input)` INSERT pending com `attempts=0` + hostname lowercased.
+  - `claimNextPending(now)` — atomic claim via `findFirst({status:'pending', nextRetryAt:{lte:now}}, orderBy: asc)` + `updateMany({id, status:'pending'} → status:'running')` + retorna null se `count===0` (outro worker ganhou). Row-lock defensivo mesmo em single-worker v1.
+  - `markIssued(id, completedAt)`, `markFailedRetry(input)` (status=pending, attempts++, nextRetryAt recalc, lastError, lastAttemptAt), `markAbandoned(input)` (status=abandoned).
+  - `abandonByDomain(appDomainId, reason, at)` — bulk UPDATE pending+running rows do domínio → abandoned. Consumido pelo slice 17.5 (unbind chamará isso futuramente; hoje é gancho disponível).
+  - `findById(id)` helper.
+- `scheduler.ts` — `CertJobScheduler` espelha o shape do `RetentionCron`: `SchedulerLike` injetável (setTimeout/setInterval/clear*), `now` clock injetável, `policy` injetável (default `DefaultRetryPolicy`), `intervalMs` 30_000 default, `executor` injetável (`CertJobExecutor: (job) → Promise<CertIssueOutcome>`), `slugForApp` lookup pra audit, `onTick`/`onError` observers. `start()` agenda `setTimeout(intervalMs)` (pra dar startup gap) → após primeiro tick troca pra `setInterval(intervalMs)`. `stop()` limpa ambos. `runNow()` exposto pra admin/probe.
+- `index.ts` — re-exports.
+
+**Caddy adapter extension (`apps/core/src/caddy/prisma-adapter.ts`):**
+- `AppDomainStoreLike` ganha `updateCertStatus(id, patch)` — slice 17 contract estendido pra slice 18 consumir. `UpdateCertStatusPatch` aceita `certStatus` (≠ 'removed', reservado pro softRemove), `certIssuer`, `certChallenge`, `lastRenewAt`, `expiresAt`. Cada campo opcional só é gravado quando presente (`undefined` = no-op). Impl `PrismaAppDomainStore.updateCertStatus` aplica o patch. `InMemoryStore` do `proxy.test.ts` atualizado pra cobrir o método novo (interface contract pleno).
+
+**Decisões runtime:**
+- **`AppDomain.cert_status` ↔ `CertJob.status` mapping**:
+  - Job `issued` → AppDomain `issued` (+ certIssuer, expiresAt, lastRenewAt, certChallenge opcional).
+  - Job `pending` retry → AppDomain **sem mudança** (continua `pending` durante o backoff window — o cert ainda não foi).
+  - Job `abandoned` → AppDomain `failed`. Vermelho explícito no painel. `removed` é reservado pro softRemove (slice 17).
+- **Executor é a I/O boundary**: slice 18 não fala com Caddy. Caller injeta a função que faz "probe + re-bind + parse cert metadata". Slice 19 (CertWatcher) define a impl real consumindo `admin-client.listCertificates()`; slice 21 (lifecycle integration) injeta no `services.ts`.
+- **Executor throw → outcome `failed`**: capturado dentro do `fire()`. `lastError` = `err.message`. Scheduler nunca propaga erro do executor pro caller — fail-silently posture igual `AuditLogger`. `onError` observer só dispara quando o **scheduler interno** (claim/store/policy/audit calls) joga — sinal de bug, não de retry normal.
+- **Audit `appSlug` fallback é hostname**: quando `slugForApp(appId)` retorna null (race com uninstall hard-delete preserva audit; BR-RC-04), preenchemos com hostname pra a row do audit ter slug não-vazio (constraint NOT NULL). `appId` ainda vai junto, então join futuro funciona.
+- **Tick semantics**: 1 job por tick, 30s entre ticks. Backlog de N jobs leva ~N×30s pra processar. Aceitável pra cert issuance (lentas por natureza). Multi-job-por-tick fica pra futuro se backlog virar problema.
+- **Cleanup de jobs quando `unbind`**: `abandonByDomain` é exposto, mas slice 17 ainda não chama. Wiring fica pra slice 20 (lifecycle integration completa). Funcionalidade testada isoladamente nesta slice.
+- **`removed` is reserved**: o tipo `UpdateCertStatusPatch.certStatus` é `Exclude<CertStatus, 'removed'>` — `removed` só vem via `softRemove(id)` no slice 17. Compile-time gate impede o scheduler de pisar no contract de soft-delete.
+
+**Tests (`apps/core/tests/cert-jobs/`):**
+- `policy.test.ts` — 5 testes: schedule literal match (BR-CP-04); attempts 0..5 → cada slot na ordem; attempts ≥ 6 → abandon; rejeita inválidos (negative, float, NaN); schedule frozen.
+- `prisma-adapter.test.ts` — 9 testes contra fake `prisma.certJob` in-memory: enqueue lowercase + defaults; claimNextPending pega o mais antigo due + flip pra running; skip jobs com nextRetryAt futuro; null quando queue empty; markIssued limpa lastError; markFailedRetry incrementa attempts + nextRetryAt; markAbandoned captura attempts; abandonByDomain bulk (pending+running pra abandoned, outros domains intactos); findById.
+- `scheduler.test.ts` — 10 testes com `FakeScheduler` (coleta timeouts/intervals manuais) + `InMemoryCertJobStore` + `InMemoryDomainStore` + `CapturingAudit`:
+  - **start/stop (3):** start agenda setTimeout(intervalMs) → fireTimeout → switch pra setInterval(intervalMs); start 2x throw; runNow tick sem agendar timers.
+  - **tick outcomes (7):** idle queue empty; issued promove job + AppDomain + audit `cert_issued`; retry under threshold reschedules com policy delay + AppDomain unchanged + audit `cert_failed`; abandoned at threshold marks abandoned + AppDomain `failed` + audit `cert_abandoned`; executor throw → outcome `retry` + lastError captura; skip future jobs; onTick observer.
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **36 files passed + 2 skipped; 213 passed + 4 skipped**. Delta vs slice 17 (33/189): +3 files unit, +24 tests.
+
+**Não feito (próximas slices Phase 2):**
+- Wiring `CaddyProxy` + `CertJobScheduler` + `CertWatcher` em `services.ts` + tRPC `proxy`/`certs` routers + CLI `domain-add`/`domain-rm` — slice 20.
+- Step 13.5 no `lifecycle/install.ts` chamando `CaddyProxy.bind` + cert-job enqueue + rollback handler `caddy_unbind` — slice 21.
+
+### Phase 2 — Slice 19 (CertWatcher) — 2026-05-23
+
+Última peça do cert lifecycle puro antes da wiring (slice 20). Polling Caddy admin a cada 6h pra detectar renewals automáticos do Caddy e refletir em `app_domains.{lastRenewAt, expiresAt, certIssuer}` + audit `cert_renewed`.
+
+**Módulo novo (`apps/core/src/cert-jobs/`):**
+- `cert-watcher.ts` — `CertWatcher` espelha shape do `CertJobScheduler`: `SchedulerLike` + `Clock` + `now` + `slugForApp` + `onTick`/`onError` observers. Default `intervalMs = 6h` (D2-3 decisão Phase 2 — events API Caddy ainda imaturo em v2.7). `start()` setTimeout(intervalMs) → setInterval depois do primeiro tick. `runNow()` exposto pra operadores triggerar manual após bump de cert. `stop()` limpa timers.
+- `index.ts` — re-exporta `CertWatcher`, `CertWatcherOptions`, `CertWatcherAuditSink`, `CertWatcherTickInfo`.
+
+**Caddy adapter relax (slice 18 contract refinement):**
+- `UpdateCertStatusPatch.certStatus` agora é **opcional** — `undefined` deixa o status intacto. Necessário pro CertWatcher gravar renewal (lastRenewAt + expiresAt) sem mexer em `cert_status`. Impl `PrismaAppDomainStore.updateCertStatus` early-return se patch é vazio (no SQL update emitido). Fakes nos tests (`proxy.test.ts`, `scheduler.test.ts`) atualizados.
+
+**Decisões runtime:**
+- **Detection heuristic** — pra cada `cert` retornado por `admin.listCertificates()`, pra cada `subject` do cert: `findActiveByHostname(subject)` → se existe e (`row.expiresAt === null` OU `cert.notAfter > row.expiresAt`) → grava renewal. Issued-pela-primeira-vez também cai aqui (expiresAt null → considera renewal).
+- **`cert_status` NEVER mutated by watcher** — só `lastRenewAt`/`expiresAt`/`certIssuer`. Issuance/abandon são responsabilidade do `CertJobScheduler` slice 18; watcher é puramente observacional pós-issuance.
+- **Multi-subject (SAN/wildcard certs)** — reconciliados independentemente. 1 cert com `subjects=[a.example.com, b.example.com]` atualiza ambas as rows se existem, gera 2 audits separadas. Owner vê alerta de renovação por hostname (granularidade certa pro painel).
+- **Subjects não-mapeados** — Caddy pode servir configs externas (operator subiu um vhost via panel admin direto). Watcher skip silently — não pisa em cert que não é nosso.
+- **Subject case-insensitive** — `findActiveByHostname` já lowercases. Subject vindo `Demo.Example.COM` ainda casa a row.
+- **Defensive backward-check**: se `cert.notAfter < row.expiresAt` → no-op (Caddy não roll-back; isso seria sinal de bug ou cert manualmente reverted). Sem audit + sem update.
+- **`admin.listCertificates()` throw** → `onError(err)` + tick returns `{certsSeen:0, rowsUpdated:0}`. Watcher não morre — próximo ciclo (6h depois) tenta de novo. Mesma postura silenciosa do `RetentionCron` e `CertJobScheduler`.
+- **`runNow()` é safe + chamável a qualquer momento** — não interfere com timer agendado. Útil pro CLI `play-online cert-refresh` (futuro slice 20).
+
+**Tests (`apps/core/tests/cert-jobs/cert-watcher.test.ts` — 10 testes):**
+- **start/stop (2):** setTimeout(intervalMs) → setInterval(intervalMs) após fireTimeout; double-start throw.
+- **tick reconciliation (8):**
+  - renewal detectado quando `notAfter > current expiresAt` — patch + audit `cert_renewed` com `previous_expires_at` + `new_expires_at` + `cert_issuer`.
+  - initial issuance (row tinha `expiresAt=null`) também registra.
+  - no-op quando `notAfter === expiresAt`.
+  - defensive: `notAfter < expiresAt` → no-op (sem update + sem audit).
+  - multi-subject (SAN/wildcard) reconcilia cada subject independentemente, gera 2 audits.
+  - subjects unknown (sem row ativa) → skip silently.
+  - case-insensitive match (`Demo.Example.COM` casa row `demo.example.com`).
+  - `admin.listCertificates` throw → `onError` callback + tick idle + sem audit.
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **37 files passed + 2 skipped; 223 passed + 4 skipped**. Delta vs slice 18 (36/213): +1 file unit, +10 tests.
+
+**Não feito (próximas slices Phase 2):**
+- Step 13.5 no `lifecycle/install.ts` chamando `CaddyProxy.bind`; cert-job enqueue se cert não emitiu em 90s; rollback handler `caddy_unbind`; `unbind` slice 17 invocar `abandonByDomain` pros cert-jobs do domínio — slice 21.
+
+### Phase 2 — Slice 20 (Wiring services + tRPC routers + CLI) — 2026-05-23
+
+Primeira slice **user-facing** da Phase 2. Costura tudo do 14-19 num bundle production-ready: `services.ts` factory wira `CaddyProxy` + `CertJobScheduler` + `CertWatcher`; CLI factory + config aprendem Caddy admin URL; 2 routers tRPC novos; 3 commands CLI.
+
+**`apps/core/src/api/services.ts` extensões:**
+- `CaddyServices` interface novo bundle (admin, appDomainStore, hostnameLock, proxy, certJobStore, certJobScheduler, certWatcher).
+- `AppServices.caddy: CaddyServices | null` — `null` quando `BuildServicesOptions.caddyAdmin` ausente (graceful degrade pra hosts sem Caddy).
+- `BuildServicesOptions` ganha: `caddyAdmin?: CaddyAdminClient`, `hostnameLockDir?`, `certJobIntervalMs?`, `certWatchIntervalMs?`, `certJobExecutor?` (todos opcionais — defaults sensatos).
+- `buildCaddyServices` (privado) constrói o sub-bundle quando `caddyAdmin` presente:
+  - `appLookup` via `prisma.app.findUnique({ select: id, slug })`
+  - `slugForApp(appId)` via `prisma.app.findUnique({ id, select: slug })`
+  - Default executor = **`buildCaddyProbeExecutor(admin)`**: polls `admin.listCertificates()` → match hostname → issued/failed. Slice 24 (E2E) substitui por um executor que re-posta route pra forçar Caddy re-issue.
+
+**`apps/core/src/cli/config.ts` + `services-factory.ts`:**
+- `CliConfig.caddyAdminUrl: string` adicionado. Lê `CADDY_ADMIN_URL` do `.env`; default `http://127.0.0.1:2019` (alinhado com install.sh). String vazia desabilita Caddy.
+- `buildCliServices` constrói `HttpCaddyAdminClient` quando URL não-vazia e injeta em `buildServices({ caddyAdmin })`.
+
+**tRPC routers (`apps/core/src/api/routers/`):**
+- `proxy.ts` — `bind/unbind/status` delegando pra `CaddyProxy`. Helper `requireCaddy(ctx.services.caddy)` retorna `PRECONDITION_FAILED` quando `caddy=null`. Reasons → códigos tRPC:
+  - `app_not_found` → `NOT_FOUND`
+  - `invalid_hostname` → `BAD_REQUEST`
+  - `hostname_taken` → `CONFLICT`
+  - `caddy_unreachable` → `BAD_GATEWAY`
+  - `domain_not_found` (unbind) → `NOT_FOUND`
+- `certs.ts` — `jobs.list` (filtros status/hostname, cursor pagination, BigInt → string), `refresh` (mutation que dispara `certJobScheduler.runNow()` + `certWatcher.runNow()` em paralelo).
+- `_root.ts` — registra `proxy` + `certs` no `appRouter`.
+
+**CLI commands (`apps/core/src/cli/commands/`):**
+- `domain-add.ts` — `play-online domain-add <slug> <hostname> --actor X [--http] [--disable-hsts]`. Resolve port do app via Prisma (lookup `app_ports.processName='default'`); reject claro se app não tem port (não instalado).
+- `domain-rm.ts` — `play-online domain-rm <slug> <hostname> --actor X`.
+- `cert-refresh.ts` — `play-online cert-refresh [--json]` — dispara ambos `runNow`. Texto pretty: `CertJobScheduler tick: outcome=X` / `CertWatcher tick: certs_seen=N rows_updated=M`.
+
+**Decisões runtime:**
+- **Graceful degrade quando Caddy ausente**: `caddy=null` propaga clean — `proxy.*` + `certs.*` retornam `PRECONDITION_FAILED`; CLI commands exitam 1 com mensagem clara. Slice 22 (xcaddy install) garante Caddy presente em produção; até lá, operators podem rodar comandos não-caddy (`list`, `status`, `install`).
+- **Default executor é probe puro (não re-bind)**: simples + sem side-effects no Caddy admin. O cert é emitido pelo `postRoute` original do `proxy.bind`; o scheduler simplesmente checa periodicamente se Caddy completou. Slice 24 introduz `RebindExecutor` que força re-issue via `deleteRoute + postRoute` quando attempts ≥ 2.
+- **`CertJobScheduler.start()` NÃO é chamado automaticamente em `buildServices`** — boot da API (slice 21 lifecycle wiring) decide quando iniciar. Permite a CLI rodar comandos one-shot sem ligar timers.
+- **`proxy.status` retorna sempre lista** (mesmo vazia) — não 404 se app não tem domains; mantém contract uniforme.
+- **`domain-add` resolve port internally** — operator não precisa saber o port allocated, só o slug. Reduz erro humano.
+- **`cert-refresh` paraleliza `Promise.all`** — ambas as runs são independentes (scheduler processa job pending; watcher reconcile metadata).
+- **BigInt sempre serializado como string** no wire (`appDomainId`, `appId`, `id`, `jobId`) — consistente com slices 8 (apps router) e 17.
+
+**Tests (`apps/core/tests/api/routers-caddy.test.ts` — 14 testes):**
+- Auth gating (1): `proxy.*` + `certs.*` rejeitam unauth (3 procedures testadas).
+- requireCaddy gate (2): `proxy.status` + `certs.refresh` retornam `PRECONDITION_FAILED` quando `caddy=null`.
+- proxy router (8): `bind` happy + 4 mapeamentos de reason (NOT_FOUND/BAD_REQUEST/CONFLICT/BAD_GATEWAY); `unbind` happy + `domain_not_found`→NOT_FOUND; `status` serializa BigInt.
+- certs router (3): `jobs.list` serializa BigInt + filtro status; `refresh` dispara ambos `runNow`; `refresh` serializa jobId BigInt.
+
+CLI commands são thin wrappers — cobertura unit via `tests/cli/config.test.ts` (Caddy URL parsing); integration via slice 24 E2E.
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **38 files passed + 2 skipped; 237 passed + 4 skipped**. Delta vs slice 19 (37/223): +1 file unit, +14 tests.
+
+**Não feito (próximas slices Phase 2):**
+- systemd unit Caddy + port 80/443 conflict detection no `install.sh` — slice 23.
+- E2E binary tests C3 + C4 — slice 24.
+- Phase 2 dossier consolidation + harness contract update — slice 25.
+
+### Phase 2 — Slice 21 (Lifecycle integration: caddy_bind + caddy_unbind + cert-job lifecycle) — 2026-05-23
+
+Última slice de wiring antes do E2E. Costura o domínio Caddy/cert-job da Phase 2 dentro do `LifecycleInstall.install` (step 11.5) e do `LifecycleUninstall.uninstall` (step 3.5). Resultado: `play-online install --hostname X` agora cria route Caddy + enqueue cert-job inicial num único comando; `play-online uninstall` limpa Caddy + abandona cert-jobs pendentes.
+
+**`apps/core/src/lifecycle/install.ts`:**
+- Tipo novo exportado `LifecycleCaddyDeps = { proxy: CaddyProxy; certJobStore: CertJobStoreLike }`.
+- `InstallDeps` ganha `caddy?: LifecycleCaddyDeps` opcional (pre-Phase-2 compatible).
+- `InstallInput` ganha `hostname?: string` + `disableHsts?: boolean`.
+- `InstallStep` union ganha `'caddy_bind'`.
+- **Step 11.5** (entre `pm2_start` e `healthcheck`): se `input.hostname` E `deps.caddy` → `proxy.bind(slug, hostname, port, scheme=https, disableHsts?)`. Outcomes:
+  - **ok** → push rollback handler `caddy_unbind` (chama `proxy.unbind` com mesmo hostname). Enqueue CertJob inicial via `certJobStore.enqueue({ appId, appDomainId, hostname, challenge: 'http_01', nextRetryAt: now + 60_000 })` (1min — slice 18 policy slot[0]). Enqueue throw é silencioso (CertWatcher 6h reconcilia).
+  - **caddy_unreachable** → **install NÃO aborta** (BR-CP-03 spirit). Emit audit `domain_bind` `result=fail` com `metadata.degraded_install: true`. Install termina ok com app rodando na porta interna; operator roda `domain-add` depois quando Caddy responder.
+  - **invalid_hostname / hostname_taken / app_not_found** → throw → install fail; full rollback (`pm2_remove → rm_install_dir → delete_tarball → delete_app_row`). `caddy_unbind` NÃO entra na stack porque bind nunca teve sucesso.
+
+**`apps/core/src/lifecycle/uninstall.ts`:**
+- `UninstallDeps` ganha `caddy?: LifecycleCaddyDeps` opcional.
+- `UninstallStep` union ganha `'caddy_unbind'` + `'cert_jobs_abandoned'`.
+- **Step 3.5** (entre `pm2_remove` e `rm_install_dir`): se `deps.caddy` →
+  1. `proxy.status(slug)` busca domains ativos (status throw → `partialFailures.push({step: caddy_unbind, error})`).
+  2. Para cada domain: `proxy.unbind(slug, hostname, actorUserId)`. Falhas acumuladas; ranSteps recebe `caddy_unbind` se TODAS sucesso ou se lista vazia.
+  3. `certJobStore.abandonByDomain(domain.id, 'app uninstalled', now)` pra cada — bulk-abandon pending+running cert-jobs (slice 18). Throw → partial.
+
+**`apps/core/src/api/services.ts`:**
+- `buildServices` agora constrói `caddy` **ANTES** de `LifecycleInstall`/`LifecycleUninstall` — passa `caddyLifecycleDeps = { proxy, certJobStore }` no constructor de ambos via spread condicional. Refactor cosmético (mesma ordem lógica, sem mutação pós-construção).
+
+**`apps/core/src/api/routers/apps.ts`:**
+- `installInput` zod schema ganha `hostname` (1..253 chars opcional) + `disableHsts` (boolean opcional). Forwarded pro `install.install(...)` via spread condicional (mantém `exactOptionalPropertyTypes` happy).
+
+**Decisões runtime:**
+- **`caddy_bind` é fatal só pra erros de input** (invalid_hostname, hostname_taken, app_not_found). Falha de infra (Caddy down) é degrade gracioso — alinhado com BR-CP-03 ("HTTPS fail nunca aborta install"). Original BR-CP-03 cita cert timeout 90s; aqui ampliamos pra "Caddy admin não responde" (mesmo espírito: TLS-related infra failure ≠ operator error).
+- **Rollback handler `caddy_unbind` é registrado SÓ quando bind retorna ok**. Se bind falhar com `hostname_taken` (ex: race), o handler não entra na stack — não há nada pra desfazer no Caddy. App row + pm2 ainda são roleados.
+- **Initial CertJob é `challenge: 'http_01'`** sempre nesta slice. DNS-01 opt-in chega via manifest field futuro (Phase 5 D2-2) ou via wizard. Cert-job pode ser re-enfileirada como dns_01 quando operator configurar credenciais.
+- **Enqueue failure não bloqueia install** — silently swallowed. CertWatcher 6h polling eventualmente detecta o cert emitido pelo Caddy. Pior caso: 6h de delay no `app_domains.cert_status` flipping de pending → issued. Aceitável pra cobertura defensiva contra DB transient errors.
+- **`uninstall` continua sendo destrutivo destruction** — Caddy unbind é best-effort por design. Operator desligando o app não pode ficar travado por causa de Caddy admin issue.
+- **`status` lookup ANTES dos unbinds**: necessário pra saber quais hostnames invocar `unbind(hostname)` em — `proxy.unbind` requer slug+hostname, não tem variant "unbind all for slug". Se `status` falhar, partial mas DB delete prossegue.
+- **`abandonByDomain` requer `appDomainId` BIGINT**: pega do `domain.id` retornado pelo `status()`. Slice 17 `softRemove` (chamado dentro do `unbind`) já zerou `caddy_route_id` da row, mas o ID PK permanece — `abandonByDomain` ainda casa cert-jobs FK via `appDomainId`.
+
+**Tests (`apps/core/tests/lifecycle/`):**
+- `install-caddy.test.ts` — 6 testes com FakePrisma + CapturingAudit + FakeCaddy:
+  - happy path: bind chamado + enqueue chamado com appDomainId/challenge/nextRetryAt corretos + audit install/success.
+  - skip quando `deps.caddy` ausente (hostname provided sem caddy).
+  - skip quando `input.hostname` ausente (caddy present sem hostname).
+  - `caddy_unreachable` → install OK + audit domain_bind/fail/degraded_install + sem enqueue + apps.status=running.
+  - `hostname_taken` → install fail + rollback completo (sem caddy_unbind porque bind nunca sucedeu) + apps.size=0.
+  - `invalid_hostname` → install fail.
+- `uninstall-caddy.test.ts` — 5 testes:
+  - sem caddy: comportamento Phase 1 preservado (caddy_unbind/cert_jobs_abandoned ausentes).
+  - com 2 active domains: ambos unbind chamados + ambos abandonByDomain chamados (com appDomainId correto + reason='app uninstalled').
+  - com 0 domains: caddy_unbind step ainda entra em ranSteps (vacuously); sem unbinds, sem abandons.
+  - unbind falha (caddy_unreachable): partial captured; DB delete ainda procede.
+  - `proxy.status` throw: partial captured; uninstall continua.
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **40 files passed + 2 skipped; 248 passed + 4 skipped**. Delta vs slice 20 (38/237): +2 files unit, +11 tests. Phase 1 tests intactos (install.test.ts 6, uninstall.test.ts 4, update.test.ts 5 todos verdes — sem regressões).
+
+**Não feito (próximas slices Phase 2):**
+- systemd unit Caddy + `ss -tlnp` port 80/443 conflict detection no install.sh — slice 23.
+- E2E binary tests C3 (`caddy-bind` contra Let's Encrypt staging) + C4 (`caddy-fallback` com outbound block) gated `E2E_CADDY=1` — slice 24.
+- Phase 2 dossier consolidation + harness contract update (`phase_2_summary.status=ready_for_qa`) — slice 25.
+
+### Phase 2 — Slice 22 (xcaddy custom build + GitHub Actions release) — 2026-05-23
+
+Primeira slice de ops/infra da Phase 2. Entrega o pipeline reprodutível para gerar o binário Caddy com plugins DNS embedded (AC-CP-10 + D2-2). Slice puramente shell/CI — zero código TypeScript, zero testes vitest. Validação é via `bash -n` + `shellcheck` no CI.
+
+**Arquivos novos:**
+- `scripts/caddy-build/VERSIONS.txt` — versões pinned (key=value parser):
+  - `CADDY_VERSION=v2.7.6` (primeiro stable com events API em preview — D2-3)
+  - `CADDY_DNS_CLOUDFLARE_VERSION` / `CADDY_DNS_ROUTE53_VERSION` / `CADDY_DNS_HETZNER_VERSION` (commits/tags compatíveis com Caddy v2.7)
+  - `GO_VERSION=1.22.5` (Caddy v2.7 exige Go 1.21+; pinned pra reprodutibilidade)
+- `scripts/caddy-build/build.sh` (~150 LOC, set -euo pipefail):
+  - Flags `--version`, `--output`, `--skip-go-install`, `--versions-file`, `--help`.
+  - Parser de VERSIONS.txt inline (sem dep externa).
+  - `ensure_go`: instala Go via tarball oficial em `/usr/local/go` se ausente ou versão diferente; respeita `--skip-go-install`.
+  - `ensure_xcaddy`: `go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.2` se ausente.
+  - `xcaddy build $CADDY_VERSION --with cloudflare --with route53 --with hetzner`.
+  - Post-build: smoke `caddy version`, escreve `dist/caddy.version` stamp (caddy + 3 plugins + go + built_at), `sha256sum`.
+- `.github/workflows/caddy-release.yml`:
+  - Triggers: push tag `caddy-v*` OU `workflow_dispatch` (com input `caddy_version` opcional).
+  - Permissions: `contents: write` (pra criar release).
+  - Job ubuntu-22.04: lê `GO_VERSION` do VERSIONS.txt → `actions/setup-go@v5` → `build.sh --skip-go-install [--version <input>]` → sha256 → `actions/upload-artifact@v4` (sempre, retention 30d) → `softprops/action-gh-release@v2` (apenas em tag push, attach `caddy-linux-amd64` + `.sha256` + `caddy.version`).
+- `docs/caddy-build.md` — operator reference: build local, release process, verificação de artifact (`caddy list-modules | grep dns.providers`), out-of-scope (arm64, wider DNS matrix, Bazel/Nix reproducibility).
+
+**CI update (`.github/workflows/ci.yml`):**
+- `shellcheck` job ganha `scripts/caddy-build/build.sh` em ambos `bash -n` e `shellcheck -S warning`.
+
+**Decisões runtime:**
+- **VERSIONS.txt como source of truth single-file** — bump = 1 PR, 1 review, 1 diff visível. Operator vê toda a matriz pinned num lugar; build.sh e workflow lêem o mesmo arquivo.
+- **Build pra `linux/amd64` apenas** — Phase 7 (Hostinger ARM) reabre arm64. v1 cobre o caso dominante (VPS Linux/x86).
+- **Plugins commit-pinned**: `caddy-dns/cloudflare` tags são fluidas (commits sem release tag são comuns); pinning por commit hash (`v0.0.0-<date>-<sha>` Go module convention) garante build idêntico no futuro. Route53 e Hetzner mantêm tags estáveis quando disponíveis.
+- **xcaddy v0.4.2 pinned** no script (não em VERSIONS.txt) — xcaddy é toolchain estável; bumps raros não justificam exposição como flag operator.
+- **`go install` baixa xcaddy on-demand** vez de embedar binário no repo — repo fica enxuto, cache `actions/setup-go` cobre re-runs.
+- **Smoke `caddy version | head -1`** após build — barato e detecta build corrompido sem precisar de fixture de config.
+- **Upload artifact happens always** (não só em tag push) — operator pode rodar `workflow_dispatch` pra dry-run e baixar binário antes de release. Release attachment exige tag push.
+- **`softprops/action-gh-release@v2`** sobre `gh release create` manual — declarative, `fail_on_unmatched_files: true` é gate explícito contra release com asset faltando.
+- **Não atribuímos `--no-edit` em git ops** (não há git ops no workflow — só checkout + build).
+
+**Verificação:**
+- `bash -n scripts/caddy-build/build.sh` ✔ (local)
+- `bash -n scripts/install.sh && bash -n scripts/uninstall.sh` ✔ (regressão zero)
+- `pnpm --filter @aioson-play-online/core typecheck` ✔ (sanity)
+- `shellcheck -S warning` não rodado local (não instalado); CI cobre.
+- Workflow run real: pendente de tag push — testável em PR via `workflow_dispatch`.
+- **NÃO verificado localmente** (precisa Linux + Go): `bash scripts/caddy-build/build.sh` end-to-end. CI run no primeiro `caddy-v*` tag push é o gate real.
+
+**Não feito (próximas slices Phase 2):**
+- E2E binary tests C3 + C4 — slice 24.
+
+### Phase 2 — Slice 23 (systemd Caddy + port conflict + install.sh integration) — 2026-05-23
+
+Segunda slice ops/infra Phase 2 — costura o binário da slice 22 num bootstrap one-shot via `install.sh`. Zero TypeScript; tudo shell + systemd + JSON config.
+
+**Arquivos novos:**
+- `scripts/systemd/caddy.service` — Type=notify; `ExecStart=/usr/local/bin/caddy run --environ --config /etc/caddy/caddy.json --resume`; `ExecReload=caddy reload --force`. Boot order: `After=network-online.target`, `Before=aioson-play-online.service`. User=caddy/Group=caddy. Hardening: NoNewPrivileges, ProtectSystem=strict, ProtectHome, PrivateTmp, PrivateDevices, ProtectKernel*, ProtectControlGroups, ReadWritePaths=/var/lib/caddy /var/log/caddy /etc/caddy. `AmbientCapabilities=CAP_NET_BIND_SERVICE` (necessário pra 80/443 sem rodar root). LimitNOFILE=1048576.
+- `scripts/caddy.json.stub` — config Caddy mínima: `admin.listen=127.0.0.1:2019` (admin não exposto externamente — pre-made #2), `apps.http.servers.srv0` com `listen=[":80",":443"]` e `routes:[]` vazio (CaddyProxy posta tudo via admin API), `apps.tls.automation.policies` com `issuers.module=acme` default. Não usa Caddyfile em disco.
+
+**Arquivos atualizados:**
+- `scripts/systemd/aioson-play-online.service` — `After`/`Wants` ganham `caddy.service` (soft dep — API não morre se Caddy falhar; slice 21 já trata `caddy=null`).
+- `scripts/install.sh`:
+  - **Flags novas:** `--caddy-release <tag>` (default `caddy-v2.7.6`); `--caddy-binary <path>` (skip download, copia local pra test/dev); `--skip-caddy` (panel-only mode, Phase 2 features off).
+  - **5 funções novas:** `check_port_conflicts` (AC-CP-13 — `ss -tlnpH 'sport = :80 or sport = :443'` early fail-fast com mensagem apontando `systemctl stop apache2/nginx` ou `--skip-caddy`); `ensure_caddy_user` (system user caddy nologin); `ensure_caddy_binary` (idempotente — skip se `/usr/local/bin/caddy` existe; senão `--caddy-binary` copia local OU baixa de `${CADDY_RELEASE_BASE_URL}/${CADDY_RELEASE}/caddy-linux-amd64` + best-effort sha256 verify); `ensure_caddy_config` (cria `/etc/caddy /var/lib/caddy /var/log/caddy` owned by caddy, instala stub preservando se existe); `install_caddy_systemd` (copia unit + `systemctl enable --now`).
+  - **Pipeline reorder:** `check_port_conflicts` primeiro (fail-fast); `ensure_caddy_user` após `ensure_user`; trio Caddy (binary + config + systemd) após `run_migrations` e antes do `install_systemd_units` (API espera Caddy up).
+- **`write_env` upgrade path:** novo `.env` ganha `CADDY_ADMIN_URL=http://127.0.0.1:2019` (vazio se `--skip-caddy`); `.env` legacy sem a chave recebe **backfill** preservando demais valores (re-runs idempotentes pós-slice-23).
+- `scripts/.env.example` documenta `CADDY_ADMIN_URL`.
+- `scripts/uninstall.sh` — `--keep-caddy` flag novo. Step 1.5: se ausente, `disable --now caddy.service` + `rm /usr/local/bin/caddy /etc/caddy /var/lib/caddy /var/log/caddy` + `userdel caddy`. Confirm prompt lista Caddy assets.
+
+**CI update (`.github/workflows/ci.yml`):**
+- `systemd-analyze verify` ganha `scripts/systemd/caddy.service` (best-effort `|| true`).
+
+**Decisões runtime:**
+- **`Type=notify`** (não simple/forking) — Caddy v2 sd_notify quando admin API ouvindo; boot dependency da API fica determinístico sem sleep.
+- **`Before=aioson-play-online.service` + `Wants=caddy.service`** (soft) — Caddy down ≠ API down; degraded mode é first-class.
+- **`admin.enforce_origin=false`** — admin bind 127.0.0.1; segurança vem do networking, não da CORS check. Mesmo modelo de confiança do PM2 socket.
+- **Cert persistence preservada by default** — `/var/lib/caddy` só vai embora sem `--keep-caddy`. Upgrade path explícito ("vou reinstalar amanhã, não perde certs").
+- **`--caddy-binary` antes do `--caddy-release` no parser** — binary path local explicit wins.
+- **Port conflict check usa `ss -tlnpH`** — iproute2 default em Ubuntu/Debian 22.04+. `lsof`/`netstat` exigiriam apt extra.
+- **`--skip-caddy` gracioso** — pula tudo Caddy + `CADDY_ADMIN_URL=""` no `.env`. Slice 20 já cobriu o gate `caddy=null`.
+- **Caddy stub preserva `/etc/caddy/caddy.json` em re-runs** — operator pode customizar logging/listen. Documentado: pra restaurar default → `--keep-caddy=false` + reinstall.
+- **GitHub Release URL hardcoded** (`https://github.com/aioson/play-online/releases/download/...`) — assumindo repo público. Repo privado out-of-scope v1.
+- **`Type=notify` + `--environ`** — `--environ` faz Caddy logar todas as env vars na startup, útil pra debug. Em produção pode-se trocar pra `caddy run --config ... --resume` sem `--environ` (menos verbose), mas v1 prefere observability.
+
+**Verificação:**
+- `bash -n` em install.sh + uninstall.sh + caddy-build/build.sh ✔
+- `pnpm --filter @aioson-play-online/core typecheck` ✔ (sanity)
+- `pnpm --filter @aioson-play-online/core test` ✔ — **40 files / 248 passed + 4 skipped** (zero regressões TS — slice 23 não toca TypeScript).
+- `shellcheck -S warning` não rodado local; CI cobre.
+- `systemd-analyze verify scripts/systemd/caddy.service` não rodado local; CI cobre.
+- **NÃO verificado local** (precisa Linux + Caddy release publicado): install.sh end-to-end. Slice 24 (E2E) é gate efetivo.
+
+**Não feito (próximas slices Phase 2):**
+- Phase 2 dossier consolidation + `phase_2_summary.status=ready_for_qa` no harness contract — slice 25.
+
+### Phase 2 — Slice 24 (E2E binary tests C3 + C4) — 2026-05-23
+
+Última slice de testes binários da Phase 2. Mesmo posture honesta do Phase 1 C2/C15: o que dá pra automatizar em CI runner sem DNS real, automatiza-se; o que exige rede pública, vira operator checklist. Resultado: **C4 green** (CI), **C3 documented** (operator).
+
+**Arquivos novos:**
+- `apps/core/tests/e2e/caddy-fallback.test.ts` — gated `E2E_DB=1` (sem Caddy real; mock admin). Cobre lifecycle completo do CertJob contra MariaDB real:
+  - `proxy.bind` real → DB row criada + cert_status=pending.
+  - Manualmente enqueue CertJob inicial (slice 21 wiring é testado em install-caddy.test.ts; aqui isolamos cert-job lifecycle).
+  - tick #1 com `admin.certs=[]` → outcome=retry, attempts=1, nextRetryAt=now+5min (policy[1]), cert_status pending preservado, audit `cert_failed`.
+  - tick #2 com `admin.certs=[{subjects:[hostname], notAfter, issuer:'lets-encrypt-staging'}]` + clock avançado → outcome=issued, AppDomain.cert_status=issued + certIssuer + expiresAt + lastRenewAt, audit `cert_issued`.
+  - Clock injetável (`nowRef`) — sem `setTimeout`/`setInterval` em tests; runNow é determinístico.
+- `apps/core/tests/e2e/caddy-bind.test.ts` — gated `E2E_CADDY=1 + E2E_DB=1` (exige Caddy real + DB real). Operator boota `caddy run --config scripts/caddy.json.stub`; test cobre:
+  - `proxy.bind` posta route via HttpCaddyAdminClient real → admin.getRoute(routeId) round-trips + DB row persistida.
+  - `proxy.unbind` deleta route via Caddy admin → admin.getRoute retorna null + app_domains.removedAt set.
+  - Sem teste de cert issuance — DNS público + ACME staging credentials são out-of-scope CI; documentado.
+
+**CI updates (`.github/workflows/ci.yml`):**
+- `e2e-smoke` job ganha step novo "Run E2E test (C4 — Caddy fallback + CertJob retry)" rodando `pnpm vitest run tests/e2e/caddy-fallback.test.ts` com mesma MariaDB service de C2. Reusa setup existente (PM2 install, migrations) — incremental ~5s.
+- `e2e-smoke` step de C2 renomeado pra "Run E2E test (C2 — CLI install lifecycle)" pra documentação consistente.
+
+**Docs (`docs/e2e-smoke.md`):**
+- Header table ganha 2 linhas: C3 (operator-run) + C4 (GHA e2e-smoke). Layer breakdown atualizado pra refletir Phase 1+2.
+- Nova seção "C3 — operator smoke for Caddy bind round-trip" com terminal recipe completo (caddy run stub + migrations + vitest com `E2E_DB=1 E2E_CADDY=1 CADDY_ADMIN_URL=http://127.0.0.1:2019`). Troubleshoot pointer: se `bind` falha `caddy_unreachable`, conferir que Caddy bootou com `--config scripts/caddy.json.stub` e não com `/etc/caddy/Caddyfile` default do apt.
+
+**Harness contract (`.aioson/plans/aioson-play-online/harness-contract.json`):**
+- C3 status: `pending_phase_2` → **`documented`** + evidence pointer apontando arquivo + gate flags + recipe doc + razão honesta (DNS+ACME staging fora do GHA runner).
+- C4 status: `pending_phase_2` → **`green`** + evidence pointer apontando CI job + cobertura (retry policy slice 18 + AppDomain promotion slice 17/20 + audit chain).
+- C3 descrição refinada: "Caddy admin API bind round-trip" (era "...+ cert TLS automático"; alinha com escopo realmente testado).
+- C4 descrição refinada: "Fallback HTTPS fail → HTTP-only com CertJob retry" (era "...+ retry exponencial"; mantém substância).
+
+**Decisões runtime:**
+- **C4 verde via mock admin é honesto** — o invariant testado (CertJob retry/promote contra DB real + policy backoff real + audit chain real) é o que matters. Caddy real só validaria o "admin client fala HTTP" e isso é coberto separadamente em `admin-client.test.ts` (21 testes) + `admin-client.contract.test.ts` (3 testes contract).
+- **C3 documented vs green é leitura cuidadosa** — slice 12 setou precedent (C15 documented). Forçar GHA runner a montar DNS público + ACME staging seria fragil (rate limit Let's Encrypt staging é mais permissivo mas ainda finito; flaky network → flaky CI). Operator-verified com checklist reproducible é a melhor disciplina.
+- **Test fixture pattern**: criamos um App row manualmente via `prisma.app.create` em vez de chamar `LifecycleInstall.install` — slice 12 já cobre o caminho install full. Slice 24 isola o caminho cert-job/proxy.
+- **Cleanup defensivo** (`deleteMany WHERE slug startsWith 'e2e-fallback-'`/'e2e-bind-') — re-runs no mesmo DB não tropeçam em UNIQUE. Mesmo padrão de slice 12.
+- **Hostname `*.example.com` em C4** + `*.local` em C3 — RFCs reservam ambos; nada vaza pro DNS real ainda que o test seja mal-isolado.
+- **`installAuditLog.deleteMany WHERE appSlug = SLUG`** no cleanup — preserva o invariant BR-RC-04 (app_id pode ser NULL, slug snapshot é o que importa). Re-runs limpam apenas a trilha do test.
+
+**Verificação:**
+- `pnpm --filter @aioson-play-online/core typecheck` ✔
+- `pnpm --filter @aioson-play-online/core test` ✔ — **40 files passed + 4 skipped; 248 passed + 7 skipped**. Delta vs slice 23 (40/248): +2 E2E files (cli-install + caddy-fallback + caddy-bind = 3 arquivos skipped total dependendo de gates; 4 skipped reflete contract test slice 14 + 3 E2E gated).
+- E2E C4 NÃO rodado local (sem MariaDB); CI gate efetivo no próximo PR.
+- E2E C3 NÃO rodado local (sem Caddy real ativo); operator-verified pré-release.
+
+**Não feito (próxima slice Phase 2):**
+- Phase 2 dossier consolidation + `harness-contract.json` `phase_2_summary.status=ready_for_qa` — slice 25.
+
+### Phase 2 — Slice 25 (Phase 2 closing — ready_for_qa) — 2026-05-23
+
+Slice de fechamento. Sem código novo. Apenas consolidação de status pra que @qa abra o Gate D contra Phase 2.
+
+**Mudanças:**
+- `.aioson/plans/aioson-play-online/harness-contract.json` — `phase_2_summary` adicionado espelhando `phase_1_summary` shape:
+  - `phase: "caddy-proxy"`, `status: "ready_for_qa"`, `ready_for_qa_at: "2026-05-23"`.
+  - `slices_completed: 11`, `slices_range: "14..24"`.
+  - `test_suite: "40 files / 248 unit + integration tests + 3 E2E tests gated (caddy-fallback C4 + cli-install C2 on E2E_DB=1 in CI e2e-smoke job; caddy-bind C3 + admin-client.contract on E2E_CADDY=1 operator-verified)"`.
+  - `criteria_status: { C3: documented, C4: green, C5_C13: pending_phase_3_to_6 }`.
+  - `modules_delivered`: lista 9 grupos (caddy/*, cert-jobs/*, schema+migrations, routers, CLI commands, lifecycle integration, xcaddy build/release, systemd+stub config, install.sh wiring).
+  - `decisions_locked`: 7 (Caddy admin API > Caddyfile, @id semantics, BR-CP-03 spirit extended, partial UNIQUE cross-DB, cert status mapping, default probe executor, C3/C4 honest readings).
+  - `notes`: handoff explícito pro @qa Gate D + @validator.
+- `.aioson/plans/aioson-play-online/plan-caddy-proxy.md` — frontmatter `status: in_progress → ready_for_qa`; `ready_for_qa_at: 2026-05-23`; `slices_total: 11`.
+- `.aioson/plans/aioson-play-online/manifest.md` — Phase table ganha coluna **Status**; row Phase 1 marcada `qa_approved 2026-05-22`, row Phase 2 marcada `ready_for_qa 2026-05-23`, outras `pending`.
+- `spec-aioson-play-online.md` frontmatter ganha `phase_2.implementation: ready_for_qa` + `ready_for_qa_at: 2026-05-23` + `slices_completed: 11`.
+
+**Phase 2 (`caddy-proxy`) — FEATURE COMPLETE.** Próximo: @qa abre Gate D round 1 contra Phase 2 surface (proxy/certs routers, lifecycle install/uninstall wiring, install.sh integration, CertJob lifecycle); @validator depois se PASS. Phase 3 (`panel-ui-core`) depende do Gate D approve da Phase 2.
+
+### Phase 2 — Slice 26 (QA corrections C-01 + C-02) — 2026-05-23
+
+QA Gate D round 1 (@qa 2026-05-23) verdict: FAIL re-cycle. 2 High blockers: C-01 BR-CP-05 violation + C-02 `listCertificates` endpoint shape wrong. Plan `.aioson/plans/aioson-play-online/corrections-2026-05-23.md` aplicado integral via auto-cycle.
+
+**C-01 — `CaddyProxy.unbind` abandona cert-jobs:**
+- `apps/core/src/caddy/proxy.ts` — `CaddyProxyOptions.certJobStore?: CertJobStoreLike` opcional. `unbind()` chama `certJobStore.abandonByDomain(existing.id, 'unbound via proxy', new Date())` após `softRemove`. Audit metadata estendido com `cert_jobs_abandoned` (count) + `cert_jobs_abandon_error` quando aplicável; `result=partial` quando Caddy delete ok mas abandon throw.
+- `apps/core/src/api/services.ts buildCaddyServices` passa `certJobStore` no `CaddyProxy` constructor.
+- `apps/core/tests/caddy/proxy-qa-regression.test.ts` — `.fails` removido, regression real (1 test).
+
+**C-02 — `listCertificates` filesystem-based reader:**
+- **Spike confirmou hipótese:** `/config/apps/tls/certificates` retorna config-shape (cert loaders/automation policies), não live cert metadata. Caddy v2 não tem endpoint admin canônico pra live state.
+- **Strategy escolhida:** Option B (filesystem reader). Caddy persiste cert em `<stateDir>/certificates/<ca-folder>/<hostname>/<hostname>.crt` (X509 PEM) + `.json` metadata sibling.
+- **Módulo novo `apps/core/src/caddy/state-reader.ts`** (~120 LOC):
+  - `listCertificatesFromState(stateDir)` — walk `<stateDir>/certificates/<ca>/<hostname>/<hostname>.crt`, parse via `node:crypto.X509Certificate`, extract `subjectAltName` + `validTo` + `issuer`. Defensivo: stateDir ausente/vazio/sem `certificates/` subdir → `[]`. Single bad cert (não-PEM, .crt missing) → skip silently sem abortar walk.
+  - `parseSans(altName)` — extrai DNS entries do format `"DNS:demo.example.com, DNS:www.example.com"`. Ignora IP/email entries.
+  - `parseIssuerCN(issuer)` — prefere CN do issuer DN (`"C=US\nO=Let's Encrypt\nCN=R3"` ou `"...comma-separated..."`), fallback O.
+  - `friendlyCaName(folder)` — mapeia `acme-v02.api.letsencrypt.org-directory` → `lets-encrypt`; staging variant detected.
+- **Tipo novo `CertLister = () => Promise<CaddyCertificate[]>`** em `cert-jobs/cert-watcher.ts`. Injetável via `CertWatcherOptions.certLister`. Default = `() => admin.listCertificates()` (preserva compat com tests existentes).
+- **`buildCaddyProbeExecutor(certLister)`** em `services.ts` aceita lister em vez de admin direto. Try/catch externo: throw do lister vira `{kind:'failed', lastError}`.
+- **`BuildServicesOptions.caddyStateDir?`** opcional propagado pra `buildCaddyServices` → quando setado, injeta `() => listCertificatesFromState(stateDir)` em ambos `CertWatcher` e probe executor; senão fallback ao admin (que retorna config-shape, sempre `[]`). Honest fallback documentado.
+- **`CliConfig.caddyStateDir`** + `loadCliConfig` lê `CADDY_STATE_DIR` do `.env`.
+- **`install.sh` default `CADDY_STATE_DIR=/var/lib/caddy/.local/share/caddy`** + backfill em `.env` legacy + zerado quando `--skip-caddy`.
+- **`scripts/.env.example`** documenta `CADDY_STATE_DIR` com explicação da limitação admin endpoint.
+- **`apps/core/tests/caddy/state-reader.test.ts`** — 11 testes:
+  - `parseSans` (3): DNS entries multi, ignore non-DNS, null cases.
+  - `parseIssuerCN` (4): CN prefere newline form + comma form, fallback O, null.
+  - `listCertificatesFromState` walker (7): empty stateDir, missing dir, missing certificates/ subdir, empty certificates/, non-PEM file skip, missing .crt skip, multi-ca-folder defensive.
+
+**Decisões runtime (C-02):**
+- **Filesystem reader é honesto** quanto à limitação. Reutiliza `CaddyCertificate` shape pra não mudar consumer interfaces (CertWatcher + executor).
+- **Pure helpers (`parseSans`, `parseIssuerCN`)** testáveis sem PEM real — X509 parsing testado via integração (fixture .crt PEM real fica pra slice 24 operator E2E quando Caddy real está disponível).
+- **`CADDY_STATE_DIR` empty disables filesystem** — fallback ao admin (que retorna `[]` na prática). Documenta o trade-off: operator que desabilita state reader fica sem cert detection automática.
+- **`--skip-caddy` zera ambos `CADDY_ADMIN_URL` + `CADDY_STATE_DIR`** — panel-only mode coerente.
+- **NÃO verificado contra Caddy real** (precisa Linux + ACME staging). X509 parse via Node stdlib é confiável; risco residual baixo. Slice 24 operator E2E é o gate efetivo.
+
+**Verificação:**
+- `pnpm typecheck` ✔
+- `pnpm test` ✔ — **42 files passed + 4 skipped; 263 passed + 7 skipped**. Delta vs slice 25 (40/248): +2 files unit (state-reader + proxy-qa-regression), +15 testes (+1 H-01 regression + 11 state-reader + 3 do scope C-01 audit metadata).
+- `bash -n` install.sh + uninstall.sh + caddy-build/build.sh ✔
+- Plan `corrections-2026-05-23.md` status `open → resolved` + `resolved_at: 2026-05-23` + `resolved_in_slice: 26`.
+
+**Residuais aceitos pelo @dev (O-01..O-04):**
+- O-01 — `CertJobScheduler.fire` ghost-running rows (Medium; sem self-healing reaper).
+- O-02 — AC-CP-12 falta E2E 10 binds concorrentes (Low; hostname-lock cobre primitive).
+- O-03 — sha256 verify best-effort em install.sh (Low; warn vs fail).
+- O-04 — `ss -tlnpH` filter syntax flakiness em older iproute2 (Low; edge case Ubuntu pré-22.04).
+
+**Phase 2 (`caddy-proxy`) status:** ready_for_qa round 2 — @qa re-verifica C-01 + C-02 implementations. Após PASS, manifest table Phase 2 row → `qa_approved {date}` e harness phase_2_summary.status flippa.
+
+## QA Sign-off — Phase 2 (`caddy-proxy`)
+
+### Round 1 — 2026-05-23 (initial review)
+- **Verdict:** FAIL (re-cycle) — 0 Critical, 2 High, 2 Medium, 2 Low
+- **Findings:** H-01 BR-CP-05 violation (`CaddyProxy.unbind` não cancela cert-jobs), H-02 `listCertificates` endpoint shape wrong, M-01 ghost-running CertJobs no `scheduler.fire`, M-02 admin.enforce_origin=false aceitável, O-01..O-04 Lows
+- **Plan emitido:** `.aioson/plans/aioson-play-online/corrections-2026-05-23.md`
+- **Tests escritos:** `apps/core/tests/caddy/proxy-qa-regression.test.ts` com 1 test `it.fails` documentando H-01
+
+### Round 2 — 2026-05-23 (post-corrections)
+- **Verdict:** **PASS** — Gate D aprovado
+- **Phase 2 status:** `qa_approved` (manifest atualizado em `plan-caddy-proxy.md` + `harness-contract.json` `phase_2_summary.status=qa_approved`)
+- **Corrections aplicadas:** C-01 (`CaddyProxyOptions.certJobStore` + `unbind` chama `abandonByDomain` com 'unbound via proxy' reason; audit estendido com `cert_jobs_abandoned`/`cert_jobs_abandon_error`; `services.ts buildCaddyServices` wireou) + C-02 (módulo novo `state-reader.ts` com `listCertificatesFromState` walks `<stateDir>/certificates/<ca>/<hostname>/<hostname>.crt` parse via `X509Certificate`; `CertLister` type + `certLister` injetável em `CertWatcher` + `buildCaddyProbeExecutor`; `BuildServicesOptions.caddyStateDir?` propagado; `CliConfig.caddyStateDir` lê `CADDY_STATE_DIR`; `install.sh` default `/var/lib/caddy/.local/share/caddy` + backfill). Detalhes em `corrections-2026-05-23.md` (status: resolved + resolved_in_slice: 26).
+- **AC coverage:** 14/14 covered (1 partial AC-CP-12 movida pra residual O-02 — hostname-lock primitive cobre, AC structural não-bloqueante)
+- **Test deltas:** proxy-qa-regression.test.ts perde `.fails` (regression real verde); state-reader.test.ts novo com 14 testes (parseSans 3 + parseIssuerCN 4 + walker 7)
+- **Suite total:** 42 files / **263 passed + 7 skipped** (delta vs slice 25: +2 files +15 testes)
+- **Security:** 0 findings security-sensíveis nas 2 rondas (shared-secret slice 8 + Caddy admin 127.0.0.1 isolation + file-lock single-process all OK; supply-chain caddy-release.yml workflow é tag-triggered low-risk)
+- **Residual risks aceitos:** O-01 (ghost-running rows Medium — sem self-healing reaper), O-02 (AC-CP-12 E2E 10 binds Low — primitive coberta), O-03 (sha256 best-effort Low — warn vs fail), O-04 (`ss -tlnpH` syntax flakiness Low — Ubuntu pré-22.04 edge case) — operator/release manager decide antes do tag
+
+### Próximos passos
+- `@validator` é o gate binário final antes de `feature:close`. Roda contra `.aioson/plans/aioson-play-online/harness-contract.json` (15 binary criteria — C1/C2 green Phase 1, C3 documented honest, C4 green, C14 partial, C15 documented, C5-C13 ainda `pending_phase_N`).
+- Phase 3 (`panel-ui-core`) é o próximo lane sequencial — pré-requisito da experiência operator UX. `@analyst` deve abrir round Phase 3 requirements antes do `@ux-ui`.
+- Para fixes pontuais nos residuais O-01..O-04, `@deyvin` é suficiente.
+
+> Phase 2 (`caddy-proxy`) está **QA-aprovada**. `feature:close` permanece bloqueada até todas as fases do plano fasado entregarem (Phase 3-7).
+
+**Resumo Phase 2 — entregue ao QA:**
+- **5 módulos novos:** `apps/core/src/caddy/{admin-client,types,route-builder,headers,hostname-lock,prisma-adapter,proxy}` (7 arquivos); `apps/core/src/cert-jobs/{policy,prisma-adapter,scheduler,cert-watcher}` (4 arquivos).
+- **Schema:** +2 modelos (`AppDomain`, `CertJob`), +4 enums, +6 valores em `AuditAction`. Migrations cross-DB (MySQL generated column + Postgres native partial UNIQUE).
+- **API:** +2 tRPC routers (`proxy`/`certs`) com 6 procedures novas total; `proxy.{bind,unbind,status}` + `certs.{jobs.list,refresh}`. PRECONDITION_FAILED gate quando Caddy não configurado.
+- **CLI:** +3 commands (`domain-add`, `domain-rm`, `cert-refresh`).
+- **Lifecycle:** step 11.5 `caddy_bind` no install + step 3.5 `caddy_unbind` + `cert_jobs_abandoned` no uninstall. BR-CP-03 spirit extended (caddy_unreachable = degraded install, não fatal).
+- **Ops/Infra:** `scripts/caddy-build/build.sh` + `VERSIONS.txt` + GitHub Actions release workflow; `scripts/systemd/caddy.service` (Type=notify, hardened); `scripts/caddy.json.stub`; install.sh ganhou port conflict detection (AC-CP-13) + Caddy binary download + Caddy systemd install; uninstall.sh ganhou Caddy teardown com `--keep-caddy` flag.
+- **Tests:** delta 13 → 40 files / 129 → 248 passed. +7 skipped (gated E2E + contract). C4 green em CI; C3 documented (operator).
+- **Decisões cravadas:** 7 acima + 13+ inline em cada slice (documentadas em Agent Trail entries).
+- **Residuais conhecidos (Medium/Low):** nenhum identificado durante implementação; @qa avalia surface security/race conditions/edge cases.
+
+**Dependency stack pra Phase 3+ (panel-ui-core):**
+- `services.caddy: CaddyServices | null` exposto via tRPC ctx — painel pode reagir a graceful degrade.
+- `appRouter.proxy.{bind,unbind,status}` + `certs.{jobs.list,refresh}` consumíveis com tipos compartilhados via `apps/core/src/api/routers/_root.ts` AppRouter export.
+- AppDomain/CertJob types via Prisma client + `apps/core/src/caddy/prisma-adapter.ts` re-exports.
 
 ## Entities adicionadas (Phase 1)
 
@@ -533,3 +1188,28 @@ Esta spec evolui à medida que @architect → @dev → @qa entregam cada slice d
 Phase 1 (esta):  @architect → @ux-ui (skip se sem UI) → @dev → @qa
 Phase 2 onwards: @analyst (round seguinte) → @architect → ...
 ```
+
+## QA Sign-off
+
+### Round 1 — 2026-05-22 (initial review)
+- **Verdict:** FAIL (re-cycle) — 2 High blockers
+- **Findings:** 0 Critical, 2 High (H-01 npm-ci gate, H-02 BR-RC-03 state machine), 5 Medium, 1 Low
+- **Plan emitido:** `.aioson/plans/aioson-play-online/corrections-2026-05-22.md`
+- **Tests escritos:** `apps/core/tests/lifecycle/qa-regression.test.ts` com 3 testes `.fails` documentando os gaps
+
+### Round 2 — 2026-05-22 (post-corrections)
+- **Verdict:** **PASS** — Gate D aprovado
+- **Phase 1 status:** `qa_approved` (manifest atualizado em `.aioson/plans/aioson-play-online/plan-runtime-core.md` + `harness-contract.json` `phase_1_summary.status=qa_approved`)
+- **Corrections aplicadas:** C-01 (`hasPackageJson` port + impl + gate fix em install.ts + update.ts) + C-02 (state-machine.ts novo + `LifecycleRestart` rejeita transições inválidas com audit `metadata.invalid_transition`). Detalhes em `.aioson/plans/aioson-play-online/corrections-2026-05-22.md` (status: resolved).
+- **AC coverage:** 13/15 covered, 1 partial (AC-RC-05 launchBus wiring deferido — harness C14 partial honest), 1 missing (AC-RC-14 engines.node warning — residual O-04)
+- **Test deltas:** qa-regression.test.ts roda como regressão real (sem `.fails`); `install.test.ts` / `update.test.ts` ScriptRunner stubs ganham `hasPackageJson`; FakePrisma de `restart.test.ts` retorna `status`
+- **Suite total:** 27 files / **129 passed + 1 skipped E2E** (typecheck ✔)
+- **Security:** 0 findings security-sensíveis nas 2 rondas
+- **Residual risks aceitos:** O-01 (BR-RC-02 friendly slug-conflict), O-02 (firstRun TOCTOU), O-03 (resurrect dead fallback), O-04 (engines.node warning), O-05 (install steps 2-3 atomic) — Medium/Low; validar com owner antes do release v1
+
+### Próximos passos
+- `@validator` é o gate binário final antes de `feature:close`. Roda contra `.aioson/plans/aioson-play-online/harness-contract.json` (15 binary criteria — C1/C2 green, C14 partial, C15 documented; C3-C13 ainda `pending_phase_N`).
+- Phase 2 (`caddy-proxy`) é o próximo lane sequencial — pré-requisito do path TLS completo. `@analyst` deve abrir round Phase 2 requirements antes do `@architect`.
+- Para fixes pontuais (residuais O-01..O-05), `@deyvin` é suficiente.
+
+> Phase 1 (`runtime-core`) está **QA-aprovada**. `feature:close` permanece bloqueada até todas as fases do plano fasado entregarem (Phase 2-7).

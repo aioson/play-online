@@ -14,7 +14,14 @@ export type AuditAction =
   | 'update'
   | 'env_change'
   | 'status_change'
-  | 'crash_loop_triggered';
+  | 'crash_loop_triggered'
+  // Phase 2 (caddy-proxy) — see requirements § AuditAction expansion.
+  | 'domain_bind'
+  | 'domain_unbind'
+  | 'cert_issued'
+  | 'cert_failed'
+  | 'cert_renewed'
+  | 'cert_abandoned';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

@@ -11,6 +11,7 @@
 #   --yes           skip the interactive confirmation
 #   --keep-db       leave the database role + data intact
 #   --keep-user     leave the aioson system user (and $HOME)
+#   --keep-caddy    leave Caddy installed and running (no /etc/caddy /var/lib/caddy wipe)
 #   --root <path>   runtime root (default: /opt/aioson/play-online)
 #   --src  <path>   source tree (default: /opt/aioson/play-online-src)
 #   --user <name>   system user (default: aioson)
@@ -28,12 +29,14 @@ DB="mariadb"
 YES="0"
 KEEP_DB="0"
 KEEP_USER="0"
+KEEP_CADDY="0"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --yes)        YES="1";       shift ;;
     --keep-db)    KEEP_DB="1";   shift ;;
     --keep-user)  KEEP_USER="1"; shift ;;
+    --keep-caddy) KEEP_CADDY="1"; shift ;;
     --root)       ROOT="$2";     shift 2 ;;
     --src)        SRC="$2";      shift 2 ;;
     --user)       USER_NAME="$2"; shift 2 ;;
@@ -58,8 +61,9 @@ if [[ "$YES" != "1" ]]; then
   echo "  - PM2 startup unit (pm2-${USER_NAME}.service)"
   echo "  - $ROOT (all runtime data, installed apps, audit log)"
   echo "  - $SRC (source tree)"
-  [[ "$KEEP_DB" == "1" ]]   || echo "  - database 'aioson_play_online' and user 'aioson' from $DB"
-  [[ "$KEEP_USER" == "1" ]] || echo "  - system user '$USER_NAME' and its home directory"
+  [[ "$KEEP_DB" == "1" ]]    || echo "  - database 'aioson_play_online' and user 'aioson' from $DB"
+  [[ "$KEEP_USER" == "1" ]]  || echo "  - system user '$USER_NAME' and its home directory"
+  [[ "$KEEP_CADDY" == "1" ]] || echo "  - Caddy: caddy.service unit, /usr/local/bin/caddy, /etc/caddy, /var/lib/caddy"
   echo
   echo "Re-run with --yes to proceed."
   exit 2
@@ -73,6 +77,25 @@ for unit in aioson-play-online.service aioson-play-online-resurrect.service; do
     rm -f "/etc/systemd/system/$unit"
   fi
 done
+
+# 1.5 Caddy teardown (skipped with --keep-caddy).
+if [[ "$KEEP_CADDY" != "1" ]]; then
+  if systemctl list-unit-files | grep -q "^caddy.service"; then
+    log "disabling caddy.service"
+    systemctl disable --now caddy.service || true
+    rm -f /etc/systemd/system/caddy.service
+  fi
+  if [[ -x /usr/local/bin/caddy ]]; then
+    log "removing /usr/local/bin/caddy"
+    rm -f /usr/local/bin/caddy
+  fi
+  log "wiping /etc/caddy /var/lib/caddy /var/log/caddy"
+  rm -rf /etc/caddy /var/lib/caddy /var/log/caddy
+  if id -u caddy >/dev/null 2>&1; then
+    log "removing system user caddy"
+    userdel caddy 2>/dev/null || true
+  fi
+fi
 
 # 2. Stop PM2 + remove its systemd unit.
 if id -u "$USER_NAME" >/dev/null 2>&1 && command -v pm2 >/dev/null 2>&1; then

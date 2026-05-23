@@ -60,6 +60,8 @@ export interface ScriptRunInput {
 
 export interface ScriptRunner {
   run(input: ScriptRunInput): Promise<ScriptRunResult>;
+  /** Returns true when `package.json` exists at `cwd` (gates `npm ci` — apps may have deps but no `start` script). */
+  hasPackageJson(cwd: string): Promise<boolean>;
   /** Returns true when the given npm script is present in package.json (used to skip optional steps like `build`). */
   hasNpmScript(cwd: string, scriptName: string): Promise<boolean>;
   /** Returns true when prisma/schema.prisma exists (used to skip migrate when no schema). */

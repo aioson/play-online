@@ -3,10 +3,20 @@ import type { PrismaClient } from '@prisma/client';
 import type { AuditLogger } from '../audit/index.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 import { probeHealth } from './healthcheck.js';
+import {
+  allowedSources,
+  canTransition,
+  type AppStatus,
+  type RestartAction,
+} from './state-machine.js';
 
 // Restart / start / stop helpers. Thin orchestrators that wrap pm2 calls,
 // keep apps row consistent, and emit audit. Used by tRPC routers (slice 8)
 // and the CLI (slice 9).
+//
+// BR-RC-03: every action checks the current apps.status before touching PM2.
+// An invalid transition produces an audit row with `metadata.invalid_transition`
+// and returns ok=false without side effects.
 
 export interface RestartDeps {
   prisma: PrismaClient;
@@ -64,13 +74,13 @@ export class LifecycleRestart {
   }
 
   private async doAction(
-    action: 'start' | 'stop' | 'restart',
+    action: RestartAction,
     input: RestartInput,
     op: () => Promise<void>,
   ): Promise<RestartResult> {
     const app = await this.deps.prisma.app.findUnique({
       where: { slug: input.slug },
-      select: { id: true, slug: true },
+      select: { id: true, slug: true, status: true },
     });
     if (!app) {
       this.deps.audit.log({
@@ -82,6 +92,29 @@ export class LifecycleRestart {
         errorMessage: 'app not found',
       });
       return { ok: false, slug: input.slug, errorMessage: 'app not found' };
+    }
+
+    // BR-RC-03 — reject invalid state machine transitions before touching PM2.
+    const currentStatus = app.status as AppStatus;
+    if (!canTransition(currentStatus, action)) {
+      const allowed = allowedSources(action).join(', ');
+      const errorMessage =
+        `invalid state transition: cannot ${action} app in status '${currentStatus}' ` +
+        `(allowed sources for ${action}: ${allowed})`;
+      this.deps.audit.log({
+        appId: app.id,
+        appSlug: app.slug,
+        action,
+        actorUserId: input.actorUserId,
+        result: 'fail',
+        errorMessage,
+        metadata: {
+          invalid_transition: true,
+          from_status: currentStatus,
+          allowed_sources: allowedSources(action),
+        },
+      });
+      return { ok: false, slug: app.slug, errorMessage };
     }
 
     try {

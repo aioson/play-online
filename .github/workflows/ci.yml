@@ -16,11 +16,12 @@ jobs:
         run: |
           bash -n scripts/install.sh
           bash -n scripts/uninstall.sh
+          bash -n scripts/caddy-build/build.sh
       - name: shellcheck
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y shellcheck
-          shellcheck -S warning scripts/install.sh scripts/uninstall.sh
+          shellcheck -S warning scripts/install.sh scripts/uninstall.sh scripts/caddy-build/build.sh
 
       - name: systemd-analyze verify
         # Lint the unit files we ship — catches typos in directives without
@@ -28,6 +29,7 @@ jobs:
         run: |
           systemd-analyze --no-pager verify scripts/systemd/aioson-play-online.service || true
           systemd-analyze --no-pager verify scripts/systemd/aioson-play-online-resurrect.service || true
+          systemd-analyze --no-pager verify scripts/systemd/caddy.service || true
 
   typecheck:
     name: Typecheck + Build (workspace-wide)
@@ -159,12 +161,22 @@ jobs:
           DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_e2e
         run: pnpm prisma:migrate:deploy:mysql
 
-      - name: Run E2E test
+      - name: Run E2E test (C2 — CLI install lifecycle)
         working-directory: apps/core
         env:
           E2E_DB: '1'
           DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_e2e
         run: pnpm vitest run tests/e2e/cli-install.test.ts
+
+      - name: Run E2E test (C4 — Caddy fallback + CertJob retry)
+        # Uses the same MariaDB service. Caddy admin is mocked inside the
+        # test — no real Caddy process needed. C3 (real Caddy bind) is
+        # operator-verified locally (see docs/e2e-smoke.md § Caddy E2E).
+        working-directory: apps/core
+        env:
+          E2E_DB: '1'
+          DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_e2e
+        run: pnpm vitest run tests/e2e/caddy-fallback.test.ts
 
       - name: Kill PM2 daemon (cleanup)
         if: always()

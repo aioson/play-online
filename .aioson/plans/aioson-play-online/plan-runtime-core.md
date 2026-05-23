@@ -1,7 +1,8 @@
 ---
 phase: 1
 slug: runtime-core
-status: pending
+status: qa_approved
+qa_approved_at: 2026-05-22
 parallelizable_with: [5]
 ---
 

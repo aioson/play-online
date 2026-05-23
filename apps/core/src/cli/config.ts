@@ -10,9 +10,25 @@ export interface CliConfig {
   internalApiSecret: string;
   databaseUrl: string;
   databaseProvider: 'mysql' | 'postgresql';
+  /**
+   * Caddy admin API URL. Default http://127.0.0.1:2019 (the install.sh
+   * boots Caddy with admin bound there). Set to an empty string to
+   * disable Caddy wiring — useful for `play-online list/status/install`
+   * on hosts that haven't installed Caddy yet.
+   */
+  caddyAdminUrl: string;
+  /**
+   * Caddy persisted state directory. Default empty (CertWatcher + probe
+   * executor fall back to admin API, which only returns config-shape).
+   * Setting this to `/var/lib/caddy/.local/share/caddy` makes CertWatcher
+   * detect live issuance/renewal by reading the .crt files Caddy writes
+   * after every ACME success. C-02 slice 26 — see docs/installation.md.
+   */
+  caddyStateDir: string;
 }
 
 const DEFAULT_ROOT = '/opt/aioson/play-online';
+const DEFAULT_CADDY_ADMIN_URL = 'http://127.0.0.1:2019';
 
 export function loadCliConfig(opts: {
   root?: string;
@@ -27,8 +43,17 @@ export function loadCliConfig(opts: {
   const internalApiSecret = required(merged, 'INTERNAL_API_SECRET');
   const databaseUrl = required(merged, 'DATABASE_URL');
   const databaseProvider = pickProvider(databaseUrl, merged.DATABASE_PROVIDER);
+  const caddyAdminUrl = merged.CADDY_ADMIN_URL ?? DEFAULT_CADDY_ADMIN_URL;
+  const caddyStateDir = merged.CADDY_STATE_DIR ?? '';
 
-  return { installRoot, internalApiSecret, databaseUrl, databaseProvider };
+  return {
+    installRoot,
+    internalApiSecret,
+    databaseUrl,
+    databaseProvider,
+    caddyAdminUrl,
+    caddyStateDir,
+  };
 }
 
 function parseEnvFile(path: string): Record<string, string> {

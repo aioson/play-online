@@ -1,4 +1,6 @@
-// AIOSON Play Online — internal DB schema (Phase 1 / Slice 2).
+// AIOSON Play Online — internal DB schema.
+// Phase 1 (Slice 2): installations, apps, app_ports, app_runtimes, install_audit_log.
+// Phase 2 (Slice 16): app_domains, cert_jobs, AuditAction +6 values.
 //
 // Source of truth: MariaDB/MySQL provider (committed as schema.prisma).
 // Postgres variant: generated at build time by scripts/gen-postgres-schema.mjs
@@ -10,9 +12,8 @@
 //   - prisma/migrations-postgresql/   (run against Postgres 15+)
 // CI matrix exercises both (see .github/workflows/ci.yml).
 //
-// Entities (5): installations, apps, app_ports, app_runtimes, install_audit_log.
 // Requirements ref: .aioson/context/requirements-aioson-play-online.md
-// Business rules: BR-RC-01..BR-RC-15.
+// Business rules: BR-RC-01..15 (Phase 1) + BR-CP-01..12 (Phase 2).
 
 generator client {
   provider = "prisma-client-js"
@@ -53,12 +54,49 @@ enum AuditAction {
   env_change
   status_change
   crash_loop_triggered
+  // Phase 2 (caddy-proxy) — see requirements § Phase 2 / AuditAction expansion.
+  domain_bind
+  domain_unbind
+  cert_issued
+  cert_failed
+  cert_renewed
+  cert_abandoned
 }
 
 enum AuditResult {
   success
   partial
   fail
+}
+
+// Phase 2 (caddy-proxy) enums.
+
+enum AppDomainScheme {
+  https
+  http
+}
+
+enum CertStatus {
+  pending
+  issued
+  failed
+  /// External value is `http-only-fallback` — Prisma identifiers don't allow
+  /// hyphens, so the DB column stores the hyphenated form via @map.
+  http_only_fallback @map("http-only-fallback")
+  removed
+}
+
+enum CertChallenge {
+  http_01 @map("http-01")
+  dns_01  @map("dns-01")
+}
+
+enum CertJobStatus {
+  pending
+  running
+  issued
+  failed
+  abandoned
 }
 
 // ---- Models ---------------------------------------------------------------
@@ -94,6 +132,8 @@ model App {
   ports     AppPort[]
   runtime   AppRuntime?
   auditLogs InstallAuditLog[]
+  domains   AppDomain[]
+  certJobs  CertJob[]
 
   @@index([status])
   @@index([updatedAt(sort: Desc)])
@@ -151,4 +191,64 @@ model InstallAuditLog {
   @@index([action, timestamp(sort: Desc)])
   @@index([appSlug, timestamp(sort: Desc)])
   @@map("install_audit_log")
+}
+
+/// Maps an installed app to a public hostname served by Caddy.
+/// 1 app → 1 or N domains (v1 wizard only exposes 1, but model is 1:N for
+/// future apex+www). Soft-delete via removed_at preserves history (AC-CP-05).
+///
+/// Partial UNIQUE on (hostname) WHERE removed_at IS NULL is added MANUALLY
+/// in the migration SQL — Prisma can't express conditional uniqueness across
+/// MariaDB + Postgres uniformly.
+model AppDomain {
+  id            BigInt          @id @default(autoincrement())
+  appId         BigInt          @map("app_id")
+  hostname      String          @db.VarChar(253)
+  scheme        AppDomainScheme @default(https)
+  caddyRouteId  String?         @map("caddy_route_id") @db.VarChar(64)
+  certStatus    CertStatus      @default(pending) @map("cert_status")
+  certIssuer    String?         @map("cert_issuer") @db.VarChar(64)
+  certChallenge CertChallenge?  @map("cert_challenge")
+  lastRenewAt   DateTime?       @map("last_renew_at")
+  expiresAt     DateTime?       @map("expires_at")
+  boundAt       DateTime        @default(now()) @map("bound_at")
+  removedAt     DateTime?       @map("removed_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  app      App       @relation(fields: [appId], references: [id], onDelete: Cascade)
+  certJobs CertJob[]
+
+  @@index([appId])
+  @@index([certStatus])
+  @@index([expiresAt])
+  @@map("app_domains")
+}
+
+/// Retry queue for Let's Encrypt cert issuance attempts (AC-CP-04).
+/// 1 app → many jobs (1 per attempt). Renewal is Caddy-native and does NOT
+/// produce jobs — only initial issuance + retries when HTTP-01/DNS-01 fail.
+/// ON DELETE SET NULL on both FKs preserves forensics after uninstall.
+model CertJob {
+  id            BigInt        @id @default(autoincrement())
+  appId         BigInt?       @map("app_id")
+  appDomainId   BigInt?       @map("app_domain_id")
+  hostname      String        @db.VarChar(253)
+  status        CertJobStatus @default(pending)
+  challenge     CertChallenge
+  attempts      Int           @default(0)
+  maxAttempts   Int           @default(6) @map("max_attempts")
+  lastAttemptAt DateTime?     @map("last_attempt_at")
+  nextRetryAt   DateTime?     @map("next_retry_at")
+  lastError     String?       @map("last_error") @db.Text
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  app       App?       @relation(fields: [appId], references: [id], onDelete: SetNull)
+  appDomain AppDomain? @relation(fields: [appDomainId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextRetryAt])
+  @@index([appId])
+  @@index([appDomainId])
+  @@index([createdAt(sort: Desc)])
+  @@map("cert_jobs")
 }

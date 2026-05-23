@@ -12,7 +12,7 @@ class FakePrisma {
   app = {
     findUnique: vi.fn(async ({ where }: { where: { slug: string } }) => {
       const row = this.apps.get(where.slug);
-      return row ? { id: row.id, slug: row.slug } : null;
+      return row ? { id: row.id, slug: row.slug, status: row.status } : null;
     }),
     update: vi.fn(async ({ where, data }: { where: { id?: bigint; slug?: string }; data: Partial<{ status: string; lastStartedAt: Date }> }) => {
       for (const row of this.apps.values()) {

@@ -71,3 +71,9 @@ export {
   type ResurrectResult,
   type ResurrectRunner,
 } from './resurrect.js';
+export {
+  canTransition,
+  allowedSources,
+  type AppStatus,
+  type RestartAction,
+} from './state-machine.js';

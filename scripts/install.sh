@@ -19,6 +19,9 @@
 #   --repo <url>                 git remote (default: https://github.com/aioson/play-online.git)
 #   --user <name>                system user (default: aioson)
 #   --port <n>                   internal API port (default: 5181)
+#   --caddy-release <tag>        Caddy release to download (default: caddy-v2.7.6)
+#   --caddy-binary <path>        skip download and copy a pre-built binary from here
+#   --skip-caddy                 do not install Caddy (panel-only mode; Phase 2 features disabled)
 #   --skip-deps                  skip apt installs (assume Node/pnpm/PM2/DB already present)
 #   --help
 #
@@ -36,6 +39,12 @@ REPO_URL="https://github.com/aioson/play-online.git"
 USER_NAME="aioson"
 PORT="5181"
 SKIP_DEPS="0"
+CADDY_RELEASE="caddy-v2.7.6"
+CADDY_BINARY=""
+SKIP_CADDY="0"
+CADDY_RELEASE_BASE_URL="https://github.com/aioson/play-online/releases/download"
+CADDY_ADMIN_URL="http://127.0.0.1:2019"
+CADDY_STATE_DIR="/var/lib/caddy/.local/share/caddy"
 
 # ---------- arg parsing ----------
 usage() {
@@ -52,6 +61,9 @@ while [[ $# -gt 0 ]]; do
     --user)       USER_NAME="$2"; shift 2 ;;
     --port)       PORT="$2";      shift 2 ;;
     --skip-deps)  SKIP_DEPS="1";  shift   ;;
+    --caddy-release) CADDY_RELEASE="$2"; shift 2 ;;
+    --caddy-binary)  CADDY_BINARY="$2";  shift 2 ;;
+    --skip-caddy)    SKIP_CADDY="1";     shift   ;;
     --help|-h)    usage; exit 0 ;;
     *) echo "[install] unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -157,6 +169,108 @@ ensure_user() {
   useradd --system --create-home --shell /bin/bash --home-dir "$ROOT" "$USER_NAME"
 }
 
+ensure_caddy_user() {
+  if id -u caddy >/dev/null 2>&1; then
+    log "user caddy exists"
+    return
+  fi
+  log "creating system user caddy"
+  useradd --system --no-create-home --shell /usr/sbin/nologin caddy
+}
+
+# AC-CP-13: detect listeners on 80/443 BEFORE installing Caddy so the
+# operator gets an actionable message instead of Caddy failing to bind
+# mid-install. Uses `ss` (iproute2) which Ubuntu/Debian ship by default.
+check_port_conflicts() {
+  if [[ "$SKIP_CADDY" == "1" ]]; then
+    log "--skip-caddy: skipping port 80/443 conflict check"
+    return
+  fi
+  if ! have ss; then
+    warn "ss(1) not available — cannot check port 80/443 conflicts; proceeding"
+    return
+  fi
+  log "checking for processes already bound to :80 / :443"
+  local conflicts
+  conflicts="$(ss -tlnpH 'sport = :80 or sport = :443' 2>/dev/null || true)"
+  if [[ -n "$conflicts" ]]; then
+    printf '[install] ERROR: another process is listening on :80 and/or :443\n' >&2
+    printf '%s\n' "$conflicts" >&2
+    printf '\n' >&2
+    printf '[install]   Stop the conflicting service before re-running:\n' >&2
+    printf '[install]     systemctl stop apache2     # if it is Apache\n' >&2
+    printf '[install]     systemctl stop nginx       # if it is nginx\n' >&2
+    printf '[install]   Or rerun with --skip-caddy if you intend to front Play Online\n' >&2
+    printf '[install]   with a custom reverse proxy (panel-only mode; HTTPS bind features disabled).\n' >&2
+    exit 1
+  fi
+  log "✔ ports 80/443 are free"
+}
+
+ensure_caddy_binary() {
+  if [[ "$SKIP_CADDY" == "1" ]]; then
+    log "--skip-caddy: skipping Caddy binary install"
+    return
+  fi
+  if [[ -x /usr/local/bin/caddy ]]; then
+    local existing
+    existing="$(/usr/local/bin/caddy version 2>/dev/null | head -1 || true)"
+    log "Caddy already present: ${existing:-unknown}"
+    return
+  fi
+
+  if [[ -n "$CADDY_BINARY" ]]; then
+    if [[ ! -f "$CADDY_BINARY" ]]; then
+      fail "--caddy-binary path does not exist: $CADDY_BINARY"
+    fi
+    log "installing Caddy from local path: $CADDY_BINARY"
+    install -m 0755 "$CADDY_BINARY" /usr/local/bin/caddy
+    return
+  fi
+
+  local url="${CADDY_RELEASE_BASE_URL}/${CADDY_RELEASE}/caddy-linux-amd64"
+  local sha_url="${url}.sha256"
+  local tmp
+  tmp="$(mktemp -d)"
+  log "downloading Caddy from $url"
+  if ! curl -fsSL "$url" -o "$tmp/caddy"; then
+    rm -rf "$tmp"
+    fail "could not download Caddy from $url — verify the release tag exists, or pass --caddy-binary <path> (see scripts/caddy-build/build.sh + docs/caddy-build.md)"
+  fi
+  if curl -fsSL "$sha_url" -o "$tmp/caddy.sha256"; then
+    log "verifying sha256"
+    ( cd "$tmp" && sha256sum -c caddy.sha256 ) || {
+      rm -rf "$tmp"
+      fail "Caddy sha256 mismatch — refusing to install"
+    }
+  else
+    warn "sha256 checksum not found at $sha_url — proceeding without integrity verification"
+  fi
+  install -m 0755 "$tmp/caddy" /usr/local/bin/caddy
+  rm -rf "$tmp"
+  log "✔ Caddy installed: $(/usr/local/bin/caddy version | head -1)"
+}
+
+ensure_caddy_config() {
+  if [[ "$SKIP_CADDY" == "1" ]]; then return; fi
+  log "writing Caddy stub config + data dirs"
+  install -d -m 0755 -o caddy -g caddy /etc/caddy /var/lib/caddy /var/log/caddy
+  if [[ -f /etc/caddy/caddy.json ]]; then
+    log "/etc/caddy/caddy.json already exists — preserving"
+    return
+  fi
+  install -m 0644 -o caddy -g caddy \
+    "$SRC/scripts/caddy.json.stub" /etc/caddy/caddy.json
+}
+
+install_caddy_systemd() {
+  if [[ "$SKIP_CADDY" == "1" ]]; then return; fi
+  log "installing caddy.service"
+  install -m 0644 "$SRC/scripts/systemd/caddy.service" /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable --now caddy.service
+}
+
 ensure_filesystem() {
   log "creating filesystem layout at $ROOT and $SRC"
   mkdir -p "$ROOT" "$ROOT/apps" "$ROOT/ecosystem" "$ROOT/logs" "$ROOT/tarballs" "$ROOT/locks"
@@ -234,8 +348,24 @@ SQL
 
 write_env() {
   local secret
+  local caddy_url="$CADDY_ADMIN_URL"
+  local caddy_state="$CADDY_STATE_DIR"
+  if [[ "$SKIP_CADDY" == "1" ]]; then
+    caddy_url=""
+    caddy_state=""
+  fi
   if [[ -f "$ROOT/.env" ]] && grep -q '^INTERNAL_API_SECRET=' "$ROOT/.env"; then
     log "preserving existing INTERNAL_API_SECRET in $ROOT/.env"
+    # Backfill CADDY_ADMIN_URL if older .env lacks it (slice 23 upgrade path).
+    if ! grep -q '^CADDY_ADMIN_URL=' "$ROOT/.env"; then
+      printf 'CADDY_ADMIN_URL=%s\n' "$caddy_url" >> "$ROOT/.env"
+      log "backfilled CADDY_ADMIN_URL=$caddy_url into existing .env"
+    fi
+    # Backfill CADDY_STATE_DIR (C-02 slice 26 upgrade path).
+    if ! grep -q '^CADDY_STATE_DIR=' "$ROOT/.env"; then
+      printf 'CADDY_STATE_DIR=%s\n' "$caddy_state" >> "$ROOT/.env"
+      log "backfilled CADDY_STATE_DIR=$caddy_state into existing .env"
+    fi
     return
   fi
   log "generating INTERNAL_API_SECRET + writing $ROOT/.env"
@@ -249,6 +379,8 @@ DATABASE_URL=${DB_URL}
 DATABASE_PROVIDER=${DB}
 AIOSON_PLAY_ONLINE_ROOT=${ROOT}
 INTERNAL_API_PORT=${PORT}
+CADDY_ADMIN_URL=${caddy_url}
+CADDY_STATE_DIR=${caddy_state}
 LOG_LEVEL=info
 EOF
   chown "$USER_NAME:$USER_NAME" "$ROOT/.env"
@@ -327,19 +459,25 @@ smoke() {
 need_root "$@"
 log "AIOSON Play Online installer"
 log "  db=$DB  root=$ROOT  src=$SRC  release=$RELEASE  user=$USER_NAME  port=$PORT"
+log "  caddy=$([[ "$SKIP_CADDY" == 1 ]] && echo skip || echo "$CADDY_RELEASE")"
 
+check_port_conflicts
 ensure_apt_basics
 ensure_node
 ensure_pnpm
 ensure_pm2
 ensure_database
 ensure_user
+ensure_caddy_user
 ensure_filesystem
 clone_or_update_source
 build_source
 ensure_database_role
 write_env
 run_migrations
+ensure_caddy_binary
+ensure_caddy_config
+install_caddy_systemd
 install_systemd_units
 configure_pm2_startup
 enable_services

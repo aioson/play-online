@@ -47,6 +47,10 @@ export class ExecFileScriptRunner implements ScriptRunner {
     });
   }
 
+  async hasPackageJson(cwd: string): Promise<boolean> {
+    return existsSync(join(cwd, 'package.json'));
+  }
+
   async hasNpmScript(cwd: string, scriptName: string): Promise<boolean> {
     const pkgPath = join(cwd, 'package.json');
     if (!existsSync(pkgPath)) return false;

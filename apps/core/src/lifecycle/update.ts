@@ -170,9 +170,9 @@ export class LifecycleUpdate {
       currentStep = 'extract';
       await this.deps.extractor.extract({ tarballPath, targetDir: installDir });
 
-      // 7 — npm ci
+      // 7 — npm ci (gated on package.json existence, matching install step 7).
       currentStep = 'npm_ci';
-      if (await this.deps.scripts.hasNpmScript(installDir, 'start').catch(() => false)) {
+      if (await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
         const r = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npm',

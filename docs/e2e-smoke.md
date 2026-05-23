@@ -1,14 +1,14 @@
-# E2E smoke — Phase 1
-
-Two complementary checks prove Phase 1 works end-to-end:
+# E2E smoke — Phase 1 + 2
 
 | Layer | Where it runs | Covers |
 |---|---|---|
 | **CLI install lifecycle (C2)** | GHA `e2e-smoke` job on every PR | full orchestrator — install → start → HTTP `/api/health` → stop → uninstall + audit preservation |
+| **Caddy fallback + CertJob retry (C4)** | GHA `e2e-smoke` job on every PR | mock-admin lifecycle: bind → retry on cert absence → promote to issued when cert appears |
 | **install.sh in a real VPS (C15)** | operator-run, in Multipass / Docker w/ systemd / Vagrant | curl-pipe installer + systemd boot + resurrect across reboot |
+| **Caddy bind round-trip (C3)** | operator-run, against a real `caddy` process | HttpCaddyAdminClient → CaddyProxy.bind → admin.getRoute → unbind |
 
-C2 is automated. C15 is operator-verified before each tagged release; this
-doc is the reproducible recipe.
+C2 + C4 are automated. C3 + C15 are operator-verified before each tagged
+release; this doc is the reproducible recipe.
 
 ## C15 — operator smoke for install.sh
 
@@ -104,6 +104,39 @@ sudo -u aioson node /opt/aioson/play-online-src/apps/core/dist/cli/index.js unin
       required (validates BR-RC-15 + AC-RC-12).
 - [ ] `bash uninstall.sh --yes` removes everything cleanly (run on a
       throwaway VM only).
+
+## C3 — operator smoke for Caddy bind round-trip
+
+Exercises the real Caddy admin API against a deterministic test hostname.
+Cert issuance is NOT covered here (DNS-01 + Let's Encrypt staging is
+out-of-scope for CI; verify manually with `play-online domain-add` against
+a domain you control + watch `play-online cert-refresh`).
+
+```bash
+# Terminal 1 — boot Caddy with the stub config Play Online ships.
+sudo caddy run --config scripts/caddy.json.stub
+# Caddy logs: "admin endpoint started" at 127.0.0.1:2019
+
+# Terminal 2 — apply migrations (assumes MariaDB running locally).
+cd apps/core
+DATABASE_URL='mysql://aioson:CHANGE_ME@127.0.0.1:3306/aioson_play_online' \
+  pnpm prisma:migrate:deploy:mysql
+
+# Terminal 2 — run the E2E test gate.
+E2E_DB=1 E2E_CADDY=1 \
+  CADDY_ADMIN_URL='http://127.0.0.1:2019' \
+  DATABASE_URL='mysql://aioson:CHANGE_ME@127.0.0.1:3306/aioson_play_online' \
+  pnpm vitest run tests/e2e/caddy-bind.test.ts
+```
+
+Expected: 2 tests pass. The first verifies `proxy.bind` posts the route and
+persists the `app_domains` row; the second verifies `proxy.unbind` removes
+the route from Caddy AND soft-removes the row.
+
+If `bind` fails with `caddy_unreachable`, double-check the admin URL: a
+fresh `caddy` from apt may bind admin to a different socket if `/etc/caddy/
+Caddyfile` is present — make sure you booted with `--config scripts/
+caddy.json.stub` so admin lands on 127.0.0.1:2019.
 
 ## When it fails
 

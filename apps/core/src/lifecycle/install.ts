@@ -14,6 +14,18 @@ import type {
 } from './ports.js';
 import type { AuditLogger } from '../audit/index.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
+import type { CaddyProxy } from '../caddy/proxy.js';
+import type { CertJobStoreLike } from '../cert-jobs/prisma-adapter.js';
+
+// First CertJob retry slot per BR-CP-04 (slice 18 policy[0]). Initial enqueue
+// schedules the first probe 1min after bind so Caddy has a window to finish
+// the ACME dance before we mark the cert pending-with-retry.
+const INITIAL_CERT_RETRY_MS = 60_000;
+
+export interface LifecycleCaddyDeps {
+  proxy: CaddyProxy;
+  certJobStore: CertJobStoreLike;
+}
 
 // BR-RC-14 — 12-step install lifecycle, transactional best-effort. Step
 // numbers in comments map to the spec table.
@@ -33,6 +45,12 @@ export interface InstallDeps {
   extractor: Extractor;
   scripts: ScriptRunner;
   envWriter: EnvWriter;
+  /**
+   * Phase 2 optional wiring. When absent OR when `input.hostname` is
+   * absent, the install skips the Caddy bind step entirely (pre-Phase-2
+   * compatibility). When both are present, step 11.5 runs.
+   */
+  caddy?: LifecycleCaddyDeps;
 }
 
 export interface InstallInput {
@@ -50,6 +68,15 @@ export interface InstallInput {
   readyTimeoutMs?: number;
   /** Optional: PM2 entry script (relative to installDir). Default 'npm' + ['start']. */
   pm2Script?: { command: string; args: string[] };
+  /**
+   * Phase 2 — optional public hostname to bind via Caddy. Requires deps.caddy
+   * to be wired in `buildServices`. When the bind succeeds, a CertJob is
+   * enqueued so CertJobScheduler can promote `app_domains.cert_status` from
+   * pending → issued as Caddy completes ACME.
+   */
+  hostname?: string;
+  /** Opt out of HSTS for this hostname (AC-CP-06). */
+  disableHsts?: boolean;
 }
 
 export interface InstallSuccess {
@@ -83,6 +110,7 @@ export type InstallStep =
   | 'prisma_migrate'
   | 'write_env'
   | 'pm2_start'
+  | 'caddy_bind'
   | 'healthcheck'
   | 'finalize';
 
@@ -159,10 +187,10 @@ export class LifecycleInstall {
         await rm(installDir, { recursive: true, force: true }).catch(() => undefined);
       });
 
-      // Step 7 — npm ci (skip when no package.json — degrade silently).
+      // Step 7 — npm ci (gated on package.json existence, not on the `start`
+      // script — apps may run via a custom pm2Script and have no `start`).
       currentStep = 'npm_ci';
-      if (await this.deps.scripts.hasNpmScript(installDir, 'start').then((x) => x).catch(() => false)) {
-        // hasNpmScript also implies package.json exists.
+      if (await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
         const result = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npm',
@@ -229,6 +257,70 @@ export class LifecycleInstall {
       });
       if (!startResult.ready) {
         throw new Error('app did not bind the allocated port within readyTimeoutMs');
+      }
+
+      // Step 11.5 — Caddy bind (Phase 2). Skipped silently when either
+      // deps.caddy or input.hostname is absent (pre-Phase-2 hosts; install
+      // without public domain).
+      //
+      // Failure handling per BR-CP-03 (HTTPS fail doesn't abort install):
+      //   - invalid_hostname / hostname_taken / app_not_found → fatal, full
+      //     rollback (these are operator-input errors, not infra glitches).
+      //   - caddy_unreachable → log + audit + continue (install ends in
+      //     "degraded": app runs on internal port, no public route; operator
+      //     re-runs `domain-add` once Caddy is reachable).
+      if (input.hostname && this.deps.caddy) {
+        currentStep = 'caddy_bind';
+        const caddy = this.deps.caddy;
+        const hostname = input.hostname;
+        const bindResult = await caddy.proxy.bind({
+          slug,
+          hostname,
+          port,
+          ...(input.disableHsts !== undefined ? { disableHsts: input.disableHsts } : {}),
+          actorUserId: input.actorUserId,
+        });
+        if (bindResult.ok) {
+          rollback.push('caddy_unbind', async () => {
+            await caddy.proxy
+              .unbind({ slug, hostname, actorUserId: input.actorUserId })
+              .catch(() => undefined);
+          });
+          // Enqueue initial CertJob so CertJobScheduler can promote cert_status
+          // pending → issued/fallback as Caddy completes ACME. Failure here
+          // is non-fatal — CertWatcher 6h polling eventually catches the cert.
+          try {
+            const nextRetryAt = new Date(Date.now() + INITIAL_CERT_RETRY_MS);
+            await caddy.certJobStore.enqueue({
+              appId: app.id,
+              appDomainId: bindResult.appDomainId,
+              hostname,
+              challenge: 'http_01',
+              nextRetryAt,
+            });
+          } catch {
+            /* swallowed — CertWatcher will reconcile */
+          }
+        } else if (bindResult.reason === 'caddy_unreachable') {
+          // Degraded install — app is running, route is missing.
+          this.deps.audit.log({
+            appId: app.id,
+            appSlug: slug,
+            action: 'domain_bind',
+            actorUserId: input.actorUserId,
+            result: 'fail',
+            errorMessage: bindResult.errorMessage,
+            metadata: {
+              reason: 'caddy_unreachable',
+              degraded_install: true,
+              hostname,
+            },
+          });
+        } else {
+          throw new Error(
+            `caddy bind failed (${bindResult.reason}): ${bindResult.errorMessage}`,
+          );
+        }
       }
 
       // Step 12 — HTTP healthcheck (/api/health). Not strictly required by
