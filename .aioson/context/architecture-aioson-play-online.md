@@ -546,6 +546,305 @@ Após implementação Phase 2, atualizar `harness-contract.json`:
 - **i18n**: `next-intl` (App Router compatível) ou Next.js native — escolher conforme stability em Next.js 15. Estrutura `lib/i18n/messages/{pt-BR,en}.json` espelhando desktop.
 - **Logs streaming**: SSE via `app/api/stream/logs/[slug]/route.ts`. Backpressure: throttle 100 events/sec. Fallback long-polling se SSE falhar.
 
+## Phase 3 — `panel-ui-core` architecture (round 2 refinement — 2026-05-23)
+
+> Consome `requirements-aioson-play-online.md § Phase 3 extension` (2026-05-23 @analyst round). Phase 2 está QA-aprovada (slice 26). Esta seção **estende** a anterior — fecha as 3 deferred decisions principais + 4 secundárias, adiciona detalhamento module-level, e enumera slices pro @dev.
+
+### Deferred decisions — fechadas
+
+| # | Decisão | Resolução | Razão |
+|---|---|---|---|
+| D3-1 | Session storage carrying mode (cookie payload) | **iron-session signed cookie carregando APENAS `{ session_id }`. Bearer fica DB-side cifrado AES-256-GCM.** | Cookie 4KB limit não comporta Bearer JWT robusto (esp. multi-claim). iron-session signature default cobre CSRF basic; Next.js Server Actions têm CSRF protection nativa via origin check. Sem token CSRF separado. |
+| D3-2 | i18n library + routing strategy | **`next-intl` cookie-based** (locale via cookie `aioson_locale`, URL NÃO muda — `/apps` para ambos pt-BR e en). | Path-based routing (`/pt-BR/apps`) bloqueia shareable URLs entre operadores em devices diferentes. Cookie-based preserva URL semantics + permite SSR seamless. `next-intl` é o defacto para Next.js 15 (replaced `next-i18next` deprecated). |
+| D3-3 | Logs streaming strategy | **Polling 5s default + feature flag `PANEL_LOG_STREAMING=sse` opt-in.** SSE upgrade real (com backpressure + auto-reconnect) fica v1.1 — out-of-scope Phase 3. | Polling é simpler, robusto, sem long-lived connections. 5s lag aceito (logs view não é tail -f real-time crítico). SSE flag prepara o terreno; impl real virá quando demand for justificar. |
+| D3-4 | AES-GCM key derivation params | **HKDF-SHA256(`INTERNAL_API_SECRET`, salt=`bearer_iv`, info=`"aioson-play-online/owner-session/v1"`)**. Salt = per-session 12-byte IV (já existe pro GCM nonce — reuso). | HKDF requer salt + info pra binding; reusar IV como salt evita armazenar 3 campos cripto separados. Versionado via "v1" prefix em info — futuro key rotation troca pra "v2" sem ambiguidade. |
+| D3-5 | Theme zero-flash strategy | **Server Component layout lê `cookies()` antes do render + injeta `data-theme={theme}` no `<html>`. `next-themes` provider client-side faz sync mas não causa flash porque server já enviou HTML correto.** | Single source of truth (cookie). `next-themes` standalone tem flicker em Next.js App Router; cookie-SSR combo é a solução documented oficial. |
+| D3-6 | Empty state UX (`/apps` quando 0 apps) | **Single centered card: ícone + heading + body text + primary CTA `Install your first app` (link pra wizard Phase 4) + secondary link `Browse marketplace` (link externo aioson.com).** | Anti-pattern: dashboard vazia com zero affordance. Single CTA forte > 3 CTAs fracos. Browse marketplace é safety valve pra owner discovery. |
+| D3-7 | 401 handler retry budget | **1 retry only, sem backoff.** Se retry falha → modal "sessão expirada — recarregue a página" (preserva URL em `?next=encoded`). | Auth não deveria ser flaky. Exponential backoff em 401 mascara bug real. Modal degradado dá agência ao operator. |
+
+### Module structure (Phase 3 delta)
+
+```
+apps/panel/                                          # Phase 3 + 4
+├── app/                                             # Next.js 15 App Router
+│   ├── layout.tsx                                   # root: HTML + data-theme SSR + ThemeProvider + i18n provider
+│   ├── page.tsx                                     # / — redirect AC-PUC-01 (firstrun/login/apps)
+│   ├── error.tsx                                    # global error boundary (no stack trace)
+│   ├── not-found.tsx                                # 404 page
+│   ├── firstrun/page.tsx                            # /firstrun (AC-PUC-02)
+│   ├── login/page.tsx                               # /login (AC-PUC-04)
+│   ├── login/ownership-rejection/page.tsx           # /login/ownership-rejection (AC-PUC-03)
+│   ├── (panel)/                                     # auth-gated layout group
+│   │   ├── layout.tsx                               # session check + ShellLayout (sidebar+header)
+│   │   ├── error.tsx                                # panel-scoped error boundary
+│   │   ├── apps/
+│   │   │   ├── page.tsx                             # /apps dashboard (AC-PUC-06)
+│   │   │   ├── [slug]/
+│   │   │   │   ├── page.tsx                         # /apps/:slug detail + per-app actions (AC-PUC-07)
+│   │   │   │   ├── logs/page.tsx                    # /apps/:slug/logs (AC-PUC-08)
+│   │   │   │   └── env/page.tsx                     # /apps/:slug/env (AC-PUC-09)
+│   │   ├── settings/page.tsx                        # /settings (read-only v1)
+│   │   └── domains/page.tsx                         # /domains (Phase 2 surface — list AppDomain)
+│   └── api/                                         # Route Handlers (não tRPC)
+│       ├── auth/
+│       │   ├── firstrun/route.ts                    # POST FirstRun → Installation + OwnerSession
+│       │   ├── login/route.ts                       # POST login → OwnerSession
+│       │   └── logout/route.ts                      # POST logout → revoke + clear cookie
+│       └── logs/[slug]/route.ts                     # GET logs (polling default; SSE opt-in via flag)
+├── components/
+│   ├── ui/                                          # shadcn primitives (Button, Input, Card, etc.)
+│   └── features/                                    # domain-specific
+│       ├── ShellLayout.tsx                          # outer shell (sidebar + topbar + main slot)
+│       ├── Sidebar.tsx                              # left nav (Apps, Settings, Domains, Logs)
+│       ├── Topbar.tsx                               # hostname + UserMenu + LocaleSwitcher + ThemeToggle
+│       ├── UserMenu.tsx                             # dropdown owner email + logout + theme + locale
+│       ├── LocaleSwitcher.tsx                       # pt-BR ↔ en toggle
+│       ├── ThemeToggle.tsx                          # light ↔ dark toggle
+│       ├── AppStatusCard.tsx                        # main UX differentiator — process+URL+cert in 1 card
+│       ├── AppActionsMenu.tsx                       # per-app dropdown (start/stop/restart/logs/env/uninstall)
+│       ├── UninstallConfirm.tsx                     # typed-confirm modal (AC-PUC-07)
+│       ├── LiveLogPane.tsx                          # log viewer (polling 5s; virtual scroll; filter; download)
+│       ├── EnvFormGenerator.tsx                     # .env editor with secret mask + reveal toggle
+│       ├── EmptyState.tsx                           # 0 apps state card
+│       ├── DegradedBanner.tsx                       # aioson.com offline banner persistente
+│       └── OwnershipRejection.tsx                   # rejection page layout
+├── lib/                                             # Server-side helpers (NÃO bundle pro client)
+│   ├── session.ts                                   # iron-session config (cookie name, password, ttl)
+│   ├── session-store.ts                             # DB CRUD owner_sessions (Prisma) + cleanup helper
+│   ├── crypto.ts                                    # AES-256-GCM encrypt/decrypt Bearer + HKDF helper
+│   ├── aioson-com-client.ts                         # POST /api/app-auth/token + circuit breaker stateful
+│   ├── internal-api.ts                              # fetch client → 127.0.0.1:5181/trpc + X-Internal-Auth
+│   ├── trpc-types.ts                                # re-export AppRouter type from apps/core (type-only)
+│   ├── auth-actions.ts                              # Server Actions: firstRun, login, logout
+│   ├── app-actions.ts                               # Server Actions: start/stop/restart/uninstall/saveEnv
+│   ├── theme.ts                                     # theme cookie read/write helpers
+│   ├── logs-poller.ts                               # client-side polling hook (use client)
+│   └── env-mask.ts                                  # secret detection (regex KEY=value heuristic)
+├── i18n/
+│   ├── messages/
+│   │   ├── pt-BR.json                               # default — paridade com Play desktop keys
+│   │   └── en.json
+│   ├── routing.ts                                   # next-intl config (cookie strategy, no path prefix)
+│   └── request.ts                                   # next-intl server-side config
+├── middleware.ts                                    # Next.js middleware: locale resolution only (session check em RSC layout)
+├── next.config.ts
+├── tailwind.config.ts
+├── postcss.config.js
+├── tsconfig.json
+└── package.json                                     # Phase 1 slice 1 já scaffolded
+```
+
+### Entity → Module mapping (round 2)
+
+| Entity (analyst Phase 3) | Persistence module | Domain logic | Route Handler | UI consumer |
+|---|---|---|---|---|
+| `owner_sessions` (13 fields, soft-remove via revoked_at) | `lib/session-store.ts` (Prisma direct — sem repository pattern; MEDIUM ainda não justifica) | `lib/session.ts` + `lib/crypto.ts` (AES-GCM/HKDF) + `lib/auth-actions.ts` | `app/api/auth/{firstrun,login,logout}/route.ts` | `app/firstrun/page.tsx`, `app/login/page.tsx`, `(panel)/layout.tsx` |
+| `install_audit_log` (+5 actions Phase 3) | (reuso Phase 1 — via tRPC `audit.query`) | `lib/internal-api.ts` chamando audit router | — | `(panel)/settings/page.tsx` (futuro v1.1 viewer) |
+
+### Service boundaries (round 2)
+
+```
+[browser]
+   │ cookie aioson_session (signed { session_id })
+   ▼
+[Next.js panel :3000 — Caddy reverse proxy]
+   │
+   ├─→ (RSC layout (panel)/layout.tsx) — server-side session check
+   │   ├─→ [lib/session.ts getSession()] reads cookie via iron-session
+   │   ├─→ [lib/session-store.ts findActiveBySessionId(id)] Prisma query
+   │   ├─→ if null OR expired/revoked → redirect /login
+   │   └─→ pass session to children RSC
+   │
+   ├─→ (Server Actions lib/app-actions.ts) — per-app start/stop/restart/uninstall/saveEnv
+   │   ├─→ session check (mesma chain)
+   │   ├─→ [lib/internal-api.ts] fetch http://127.0.0.1:5181/trpc/apps.{action}
+   │   │      headers: X-Internal-Auth: ${INTERNAL_API_SECRET}
+   │   └─→ revalidatePath('/apps')
+   │
+   ├─→ (Server Actions lib/auth-actions.ts) — firstRun/login/logout
+   │   ├─→ [lib/aioson-com-client.ts] POST aioson.com /api/app-auth/token
+   │   │      timeout 30s + circuit breaker (3 falhas/60s open)
+   │   ├─→ [lib/crypto.ts] encrypt(Bearer, INTERNAL_API_SECRET, bearer_iv)
+   │   ├─→ [lib/session-store.ts] create OwnerSession row
+   │   ├─→ [iron-session] set cookie { session_id }
+   │   └─→ audit panel_login via lib/internal-api.ts → audit router
+   │
+   └─→ (Client polling lib/logs-poller.ts → app/api/logs/[slug]/route.ts)
+       ├─→ session check (route handler middleware)
+       ├─→ Phase 1 CLI/lib lê pm2-logrotate files
+       └─→ JSON { lines: [...], cursor }
+
+[aioson.com] ←──── HTTPS POST Bearer ──── [lib/aioson-com-client.ts] (login + refresh)
+                                          circuit breaker em-memory (process restart resets)
+```
+
+### Module contracts (signatures)
+
+```ts
+// lib/session.ts
+interface SessionData { session_id: string }
+export const sessionOptions: IronSessionOptions = {
+  cookieName: 'aioson_session',
+  password: process.env.INTERNAL_API_SECRET!,  // reuses 32-byte secret
+  cookieOptions: { secure: true, sameSite: 'lax', httpOnly: true },
+};
+export async function getSession(): Promise<IronSession<SessionData>>;
+export async function requireSession(): Promise<OwnerSessionRecord>;  // throws redirect /login
+
+// lib/session-store.ts
+interface OwnerSessionStore {
+  create(input: { ownerUserId: string; bearerEncrypted: string; bearerIv: string; bearerAuthTag: string; expiresAt: Date; userAgent?: string; ipAddress?: string }): Promise<OwnerSessionRecord>;
+  findActiveBySessionId(sessionId: string): Promise<OwnerSessionRecord | null>;
+  revoke(id: bigint): Promise<void>;
+  touchLastSeen(id: bigint): Promise<void>;  // throttled 60s
+  cleanup(now: Date): Promise<{ revokedDeleted: number; expiredDeleted: number }>;
+}
+
+// lib/crypto.ts
+export function encryptBearer(plaintext: string, secret: string): {
+  ciphertext: string;  // base64
+  iv: string;          // base64 (12 bytes)
+  authTag: string;     // base64 (16 bytes)
+};
+export function decryptBearer(input: { ciphertext: string; iv: string; authTag: string }, secret: string): string;
+// HKDF-SHA256 derivation internally: key = HKDF(secret, iv, "aioson-play-online/owner-session/v1")
+
+// lib/aioson-com-client.ts
+interface AiosonComClient {
+  exchangeCredentials(email: string, password: string): Promise<{ ok: true; bearer: string; payload: BearerPayload } | { ok: false; reason: 'invalid_credentials' | 'aioson_com_unavailable' | 'unknown'; errorMessage: string }>;
+  refreshBearer(bearer: string): Promise<{ ok: true; bearer: string; payload: BearerPayload } | { ok: false; reason: 'expired' | 'aioson_com_unavailable'; errorMessage: string }>;
+  health(): { isOpen: boolean; failures: number };  // circuit breaker state inspector
+}
+
+// lib/internal-api.ts
+export async function tRPC<T>(procedure: string, input: unknown): Promise<T>;
+// fetch http://127.0.0.1:5181/trpc/${procedure} + X-Internal-Auth
+
+// lib/auth-actions.ts (Server Actions)
+'use server';
+export async function firstRunAction(formData: FormData): Promise<{ ok: true } | { ok: false; reason: string; errorMessage: string }>;
+export async function loginAction(formData: FormData): Promise<{ ok: true; redirect: string } | { ok: false; ... }>;
+export async function logoutAction(): Promise<void>;  // always redirects /login
+
+// lib/app-actions.ts (Server Actions)
+'use server';
+export async function startAppAction(slug: string): Promise<{ ok: true; status: AppStatus } | { ok: false; ... }>;
+// ... stop/restart/uninstall/saveEnv
+```
+
+### Auth middleware vs RSC layout — decisão
+
+`middleware.ts` em Next.js 15 roda em Edge runtime — **Prisma client não funciona** (Edge não suporta TCP DB connections sem driver adapter). 
+
+**Decisão:** session check fica no **RSC layout `(panel)/layout.tsx`** (Node.js runtime, Prisma OK). `middleware.ts` é apenas pra **locale resolution** (`next-intl` requirement). Trade-off aceito: RSC re-query DB a cada navegação (cacheable via React `cache()` helper).
+
+### Theme zero-flash strategy
+
+```tsx
+// app/layout.tsx (Server Component)
+import { cookies } from 'next/headers';
+export default async function RootLayout({ children }) {
+  const theme = (await cookies()).get('aioson_theme')?.value ?? 'light';
+  return (
+    <html lang="pt-BR" data-theme={theme} suppressHydrationWarning>
+      <body>
+        <ThemeProvider attribute="data-theme" defaultTheme={theme}>
+          <NextIntlClientProvider locale={...} messages={...}>
+            {children}
+          </NextIntlClientProvider>
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+`data-theme` attribute é setado server-side ANTES da hidration. `next-themes` ThemeProvider apenas sincroniza state client-side. Sem flash possível porque o tema correto está no HTML inicial.
+
+### i18n cookie-based — sem URL prefix
+
+```ts
+// i18n/routing.ts
+import { defineRouting } from 'next-intl/routing';
+export const routing = defineRouting({
+  locales: ['pt-BR', 'en'],
+  defaultLocale: 'pt-BR',
+  localePrefix: 'never',  // URL fica /apps, não /pt-BR/apps
+  localeCookie: { name: 'aioson_locale' },
+});
+
+// middleware.ts
+export default createMiddleware(routing);  // resolve locale via cookie, sem redirect
+```
+
+### Cross-cutting concerns
+
+| Concern | Approach |
+|---|---|
+| Auth gate | RSC layout `(panel)/layout.tsx` chama `requireSession()` — redirect /login se falha. Re-query DB a cada navegação (cacheable via `cache()`). |
+| CSRF | Next.js Server Actions têm origin check nativo. iron-session signed cookie. Sem token CSRF separado. |
+| Bearer encryption | AES-256-GCM via Node `crypto.createCipheriv('aes-256-gcm', ...)`. HKDF via `crypto.hkdfSync`. Versioned via info field. |
+| Modo degradado | `lib/aioson-com-client.ts` circuit breaker (`opossum`-like custom impl — sem dep extra; ~30 LOC). State em-memory, reset on process restart. |
+| Internal API exposure | API interna NÃO bundleada no Next.js. Painel chama via `fetch('http://127.0.0.1:5181/trpc/...')` em Server-only code (lib/internal-api.ts). Client Components NUNCA chamam direto. |
+| Logs streaming | Polling 5s padrão. Route handler `/api/logs/[slug]` lê pm2-logrotate files via lib/internal-api → audit log query. SSE opt-in flag stub (404 v1). |
+| Theme zero-flash | RSC layout reads cookie → `data-theme` no `<html>` (SSR). ThemeProvider client-side sync. |
+| i18n | next-intl cookie-based, sem URL prefix. Server Components usam `getTranslations()`. Client Components usam `useTranslations()`. |
+| Error boundaries | `app/error.tsx` global. `(panel)/error.tsx` panel-scoped. Genérico — sem stack trace exposed. |
+| Empty states | `<EmptyState />` component reusável. /apps zero-state primary CTA + secondary marketplace link. |
+| 401 retry | 1 retry only (não backoff). Modal "sessão expirada — recarregue" preservando URL em `?next=`. |
+| Session cleanup | `RetentionCron` (Phase 1) ganha 1 hook adicional: `OwnerSessionStore.cleanup()` no mesmo tick 03:00 UTC. |
+| Audit emit | Server Actions chamam `tRPC('audit.create')` para emitir panel_* events (Phase 1 audit router já existe). |
+
+### Migration strategy (Phase 3)
+
+- Schema delta segue padrão Phase 1+2: source-of-truth MySQL, codegen Postgres via `gen-postgres-schema.mjs`.
+- Migration `0003_phase3_panel/` para cada provider (2 sets).
+- Enum expansion (`AuditAction +5`): MariaDB MODIFY com lista full; Postgres ALTER TYPE ADD VALUE × 5 (statements separados).
+- Partial UNIQUE em `owner_sessions(revoked_at)` WHERE NOT NULL = não-essencial (rows revoked são raras); usar plain INDEX nos dois providers — simpler.
+
+### Implementation sequence pro @dev (Phase 3 slices)
+
+11 slices planejadas (27-37). Ordem respeitando dependencies; algumas paralelizáveis.
+
+1. **Slice 27 — UX shell** (`app/layout.tsx` + `(panel)/layout.tsx` + ShellLayout + Sidebar + Topbar + UserMenu + LocaleSwitcher + ThemeToggle + theme cookie SSR + i18n routing). Sem auth ainda — stubs. Tests: snapshot do shell + theme cookie round-trip.
+2. **Slice 28 — Crypto + Session lib** (`lib/crypto.ts` AES-GCM/HKDF + `lib/session.ts` iron-session config + `lib/session-store.ts` Prisma CRUD + Prisma schema delta `owner_sessions` + migrations `0003_phase3_panel/`). Tests: crypto round-trip + session store CRUD + cleanup retention.
+3. **Slice 29 — aioson-com client** (`lib/aioson-com-client.ts` fetch + circuit breaker + tests; mock aioson.com via MSW ou stub).
+4. **Slice 30 — Auth flow FirstRun + Login** (`app/firstrun/page.tsx` + `app/login/page.tsx` + `lib/auth-actions.ts` + `app/api/auth/{firstrun,login,logout}/route.ts` + `OwnershipRejection`). Tests: happy path FirstRun + Login + Ownership rejection + degraded mode + AC-PUC-01..05.
+5. **Slice 31 — Dashboard `/apps`** (`(panel)/apps/page.tsx` RSC + AppStatusCard + AppActionsMenu + EmptyState + auto-refresh 5s polling + AC-PUC-06,15).
+6. **Slice 32 — Per-app actions** (`lib/app-actions.ts` Server Actions start/stop/restart/uninstall + UninstallConfirm typed modal + AC-PUC-07).
+7. **Slice 33 — Logs view** (`(panel)/apps/[slug]/logs/page.tsx` + `LiveLogPane` + `lib/logs-poller.ts` + Route Handler `/api/logs/[slug]` polling 5s + SSE feature flag stub + AC-PUC-08).
+8. **Slice 34 — Edit .env** (`(panel)/apps/[slug]/env/page.tsx` + `EnvFormGenerator` + secret mask/reveal + Server Action saveEnv + restart warning + AC-PUC-09).
+9. **Slice 35 — Settings + Domains read-only** (`(panel)/settings/page.tsx` + `(panel)/domains/page.tsx` — Phase 2 surface read view).
+10. **Slice 36 — i18n keys complete** (paridade pt-BR + en com Play desktop key-by-key + script de check).
+11. **Slice 37 — Phase 3 closing** (`harness-contract.json phase_3_summary.status=ready_for_qa` + dossier consolidation + spec slice 37 entry).
+
+> @dev pode rodar slice 27 (shell) + slice 28 (crypto/session) em paralelo (independentes). 29 depende de 28 (lib infra). 30-34 sequenciais (cada um precisa do anterior). 35-36 paralelos com 33-34. 37 é o último.
+
+### Notes for @ux-ui (Phase 3 design pass — light variant)
+
+@ux-ui slice 1 já especificou 11 telas + 9 componentes + tokens light. Falta:
+- **`aioson-play-os-ui` skill — derivada light propriamente dita** (tokens.json + components.json + patterns.md). Slice paralela com @dev iniciando 27-29 (@dev usa tokens stub até skill light pronta).
+- **AppStatusCard mock** com states issued/pending/failed/http_only_fallback/installing/error/stopped (8 states × 2 themes = 16 visual variants).
+- **EmptyState card** mockup (light + dark).
+- **DegradedBanner** state visual.
+
+@ux-ui handoff: produzir `.aioson/installed-skills/aioson-play-os-ui/themes/light/{tokens,components,patterns}.json`. @dev consome via Tailwind config + CSS variables.
+
+### Non-goals Phase 3 (explicit)
+
+- ❌ Install wizard — Phase 4
+- ❌ 2FA / TOTP — deferred pré-release
+- ❌ CAPTCHA login — deferred (Caddy `rate_limit` cobre brute-force básico v1)
+- ❌ Per-app log streaming SSE real — polling 5s v1; SSE upgrade v1.1
+- ❌ Backup automático DB painel — operator manual v1
+- ❌ Marketplace browse embedded — link externo aioson.com v1
+- ❌ Sessions list CLI — out-of-scope
+- ❌ Audit log UI viewer — read API exists (Phase 1 audit.query); UI viewer v1.1
+- ❌ i18n locales adicionais — apenas pt-BR + en v1
+- ❌ Multi-user painel — owner-only v1 (single-tenant per VPS)
+
+> **Gate B (Phase 3):** Architecture approved. @ux-ui pode produzir light variant em paralelo. **@dev pode arrancar slice 27 imediatamente** (shell layout NÃO depende de light variant — tokens são CSS variables substituíveis).
+
 ## Phase 4 — `install-wizard` architecture
 
 ### Concerns

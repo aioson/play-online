@@ -553,3 +553,292 @@ Também:
 ## Harness contract C3 + C4 (Phase 2 binary criteria)
 
 `harness-contract.json` já lista C3 (`Caddy admin API bind + cert TLS automático`) e C4 (`Fallback HTTPS fail → HTTP-only com retry async`) como `pending_phase_2`. Esta especificação fornece os campos e regras necessários pra esses testes existirem. @architect e @dev devem mapear ACs Phase 2 → tests E2E correspondentes durante implementação.
+
+# Phase 3 (`panel-ui-core`) — Extension — 2026-05-23
+
+> Esta seção estende o documento original (Phase 1 + Phase 2 acima) com requirements de Phase 3 (`panel-ui-core`). Phases 1 + 2 permanecem **canônicas** — não foram alteradas. Dependências cross-fase: Phase 3 depende de Phase 1 (consome `/api/internal/*` tRPC) e referencia Phase 2 contracts (proxy/certs routers) quando relevante. Esta rodada do `@analyst` foi acionada após Phase 2 receber QA-approval (slice 26, 2026-05-23).
+
+## Feature summary (Phase 3)
+
+Painel admin web Next.js 15 (App Router) com FirstRun + Bearer aioson.com auth + dashboard de apps + per-app actions + logs view + edit `.env`. Phase 3 entrega o **CORE** UX-side; install wizard fica para Phase 4 (depende de Caddy estável da Phase 2). 15 ACs binárias (AC-PUC-01..15) listadas em `plan-panel-ui-core.md`.
+
+## New entities and fields (Phase 3)
+
+### `owner_sessions`
+
+Persiste sessões authenticadas do owner — uma row por login no painel. Bearer aioson.com é cifrado **at rest** (AES-256-GCM) com chave derivada de `INTERNAL_API_SECRET` + nonce per session.
+
+| Campo | Tipo | Nulável | Restrições |
+|---|---|---|---|
+| `id` | BIGINT | não | PK auto-increment |
+| `session_id` | VARCHAR(64) | não | **UNIQUE**; identifier no cookie httpOnly Secure SameSite=Lax (base64url 32 bytes) |
+| `owner_user_id` | VARCHAR(64) | não | ID do usuário no aioson.com (deve casar com `installations.owner_user_id` — singleton guard BR-PUC-02) |
+| `bearer_encrypted` | TEXT | não | Bearer aioson.com cifrado AES-256-GCM (base64); decifrado server-side a cada request via key derivation HKDF(INTERNAL_API_SECRET, iv) |
+| `bearer_iv` | VARCHAR(32) | não | nonce AES-GCM (12 bytes = 16 chars base64) — random per session |
+| `bearer_auth_tag` | VARCHAR(32) | não | GCM authentication tag (16 bytes = 24 chars base64) |
+| `expires_at` | TIMESTAMPTZ | não | UTC; copiado do `exp` claim do Bearer aioson.com — usado pra session expiry server-side antes de chamar aioson.com |
+| `last_seen` | TIMESTAMPTZ | sim | UTC; última request recebida nesta sessão (atualizado throttled — ver BR-PUC-08) |
+| `revoked_at` | TIMESTAMPTZ | sim | UTC; soft-delete via logout. Row ainda existe pra audit history (mesmo padrão de `app_domains.removed_at`) |
+| `user_agent` | VARCHAR(255) | sim | UA do cliente (debug/audit; truncado a 255) |
+| `ip_address` | VARCHAR(45) | sim | IPv4/IPv6 do cliente no login inicial (audit only — sessions NÃO são bound to IP pois operadores trocam de rede) |
+| `created_at` | TIMESTAMPTZ | não | UTC; default CURRENT_TIMESTAMP |
+| `updated_at` | TIMESTAMPTZ | não | UTC; auto-update |
+
+## Changes to existing entities (Phase 3)
+
+### `installations` — sem novos campos
+
+`Installation` singleton (Phase 1) já tem `owner_user_id`, `owner_email`, `aioson_play_id`. Phase 3 reuses sem mudança.
+
+### `install_audit_log` — enum `action` expandido (5 novos valores)
+
+Novos valores adicionados ao enum `AuditAction`:
+- `panel_first_run` — Installation criada via FirstRun no painel
+- `panel_login` — sessão criada com sucesso
+- `panel_login_rejected` — login rejeitado (OwnershipRejection ou Bearer invalid)
+- `panel_logout` — session revoked manualmente
+- `panel_session_expired` — session revoked automaticamente por expiry/cleanup
+
+> **Migration impact:** MariaDB requer `ALTER TABLE install_audit_log MODIFY action ENUM(...)` adicionando 5 valores; Postgres requer `ALTER TYPE "AuditAction" ADD VALUE ...` × 5 (cada um em statement separado). Cross-DB CI matrix continua igual Phase 1 + 2 (BR-RC-13).
+
+## Relationships (Phase 3 delta)
+
+```
+installations (singleton, Phase 1)
+  └─ (Phase 3) 1:N owner_sessions  (implícito via owner_user_id match — sem FK explícito porque installations é singleton; constraint enforced em app layer)
+
+owner_sessions
+  └─ (sem FK direto a outras tabelas; identidade vem de aioson.com cached)
+```
+
+**Cardinalidade:**
+- `installations → owner_sessions`: 1 installation → N sessions histórica (uma por login bem-sucedido). Active sessions filtradas via `revoked_at IS NULL AND expires_at > NOW()`. Tipicamente 1-3 active simultâneas (multi-tab/multi-device same owner).
+
+## Migration order (Phase 3)
+
+9. `owner_sessions` (sem FK; constraint owner_user_id match enforced em app layer)
+10. `install_audit_log` — `ALTER` action enum (5 valores novos)
+
+**Indexes obrigatórios:**
+- `owner_sessions`:
+  - `UNIQUE INDEX (session_id)` — lookup primário a cada request
+  - `INDEX (owner_user_id)` — query "find active sessions by owner"
+  - `INDEX (expires_at)` — cleanup cron job filter
+  - **Partial INDEX** `(revoked_at)` WHERE `revoked_at IS NOT NULL` (Postgres native; MariaDB via generated column + plain index — padrão app_domains da Phase 2)
+
+## Business rules (Phase 3)
+
+### BR-PUC-01 — FirstRun cria Installation singleton
+
+A primeira chamada bem-sucedida a `aioson.com /api/app-auth/token` no painel **cria** a `Installation` row com:
+- `aioson_play_id` UUID v7 gerado server-side
+- `owner_user_id` + `owner_email` copiados do Bearer payload
+- `vps_hostname` = `os.hostname()`
+- `installed_at` / `updated_at` = NOW
+
+Tentativa de criar **segunda** Installation row é rejeitada (PK = 1 hardcoded + UNIQUE constraint). Race condition entre 2 FirstRuns concorrentes resolve via SQL constraint catch + segundo retorna erro "another owner just claimed this installation".
+
+### BR-PUC-02 — OwnershipRejection cross-owner
+
+Tentar logar com `owner_user_id` ≠ `installations.owner_user_id` mostra página `OwnershipRejection`:
+- Layout espelho do Play desktop (consistência visual brand)
+- Mensagem clara: "Este Play Online já foi reivindicado por outro owner ({email_partial}). Cada VPS é single-tenant. Contacte o owner registrado ou reinstale o Play Online com `--reset` (destrói dados)."
+- Audit `panel_login_rejected` com `metadata.reason='ownership_mismatch'`
+- Cookie NÃO setado; sessão NÃO criada no DB
+
+### BR-PUC-03 — Bearer encryption at rest (AES-256-GCM)
+
+Bearer aioson.com **nunca** é gravado em plaintext no DB:
+- Key derivation: HKDF-SHA256(`INTERNAL_API_SECRET`, salt=`bearer_iv`, info="aioson-play-online/owner-session") → 32-byte AES key
+- Cipher: AES-256-GCM
+- IV: 12 bytes random per session (`bearer_iv` campo)
+- Auth tag: 16 bytes (`bearer_auth_tag` campo)
+- Ciphertext: `bearer_encrypted` campo (base64)
+
+Decryption server-side a cada request que chama aioson.com (logout, refresh, marketplace queries). DB dump não vaza Bearer (atacante precisaria também do `INTERNAL_API_SECRET` em `.env` mode 0600).
+
+### BR-PUC-04 — Session expiry + transparent re-login
+
+`owner_sessions.expires_at` copia o `exp` claim do Bearer aioson.com no login. Server-side check ANTES de cada request a aioson.com — se expirado, marca `revoked_at=NOW()`, audit `panel_session_expired`, cliente recebe 401.
+
+Frontend handler global de 401:
+1. Captura 401 em qualquer Server Action / fetch
+2. Preserva URL atual em `?next=<encoded>` query param
+3. Redireciona pra `/login?next=...`
+4. Após re-login bem-sucedido, restaura URL via `next` param
+5. Se aioson.com inacessível durante re-login → modal degradado (BR-PUC-05)
+
+### BR-PUC-05 — Modo degradado aioson.com offline
+
+**Definição "offline":** `aioson.com /api/app-auth/token` retorna status 5xx OU timeout > 30s OU connection refused.
+
+Comportamento:
+- **Owner já logado** (session válida non-revoked, expires_at no futuro): **continua navegando dashboard normalmente**. Bearer cached é usado pra autenticar requests à API interna; aioson.com não é consultado per-request (Phase 3 não tem cross-call obrigatória além de login/refresh).
+- **Owner tentando login**: `/login` mostra mensagem "aioson.com indisponível — tente novamente em alguns minutos". Form de login disabled. Banner persistente até reconexão.
+- **Owner com session expirando**: handler 401 detecta aioson.com offline → modal "Sua sessão está expirando. Tentamos renovar mas aioson.com está fora. Reconnect em N seconds." Auto-retry com exponential backoff (1m, 5m, 15m).
+
+Circuit breaker em `lib/aioson-com-client.ts` (Phase 3 architecture): após 3 falhas consecutivas, abre por 60s; durante open, requests retornam imediato `{ ok: false, reason: 'aioson_com_unavailable' }`.
+
+### BR-PUC-06 — Logout
+
+`POST /api/logout` (Server Action):
+1. Lookup `owner_sessions` por `session_id` do cookie
+2. `UPDATE owner_sessions SET revoked_at=NOW() WHERE id=...`
+3. Clear cookie via `Set-Cookie: ${cookieName}=; Max-Age=0`
+4. Audit `panel_logout`
+5. Redirect 302 → `/login`
+
+`Installation` row **NÃO** é destruída — owner pode logar de novo no mesmo Installation. Pra destroy Installation precisa `play-online reset` (CLI, fora-de-escopo Phase 3).
+
+### BR-PUC-07 — Per-app actions exigem sessão válida
+
+Toda Server Action ou Route Handler que executa per-app action (start, stop, restart, view logs, edit env, uninstall) faz auth gate em ordem:
+1. Read `session_id` do cookie
+2. Lookup `owner_sessions` WHERE `session_id=? AND revoked_at IS NULL AND expires_at > NOW()`
+3. Se null → 401 (handler global redirect /login)
+4. Se ok → forward request com `X-Internal-Auth` header pra API interna (Phase 1 tRPC)
+
+API interna NÃO precisa duplicar a session check — shared secret é suficiente (loopback 127.0.0.1).
+
+### BR-PUC-08 — Session cleanup retention
+
+Cron diário 03:00 UTC (mesmo cron de `RetentionCron` Phase 1) limpa sessões obsoletas:
+- `DELETE FROM owner_sessions WHERE revoked_at < NOW() - INTERVAL 90 DAY` (revoked > 90 dias)
+- `DELETE FROM owner_sessions WHERE expires_at < NOW() - INTERVAL 30 DAY` (expired > 30 dias, mesmo sem revoke explícito)
+
+`last_seen` é atualizado **throttled** — só após > 60s desde último update da row (evita write storm em alta-frequência de polling).
+
+### BR-PUC-09 — Multi-tab / multi-device
+
+Cookie é browser-scoped, então cada device/browser gera seu próprio `session_id`. Multi-tab mesmo browser compartilha cookie → mesmo session_id → mesma row no DB. Revoke em uma tab afeta todas (próximo request 401).
+
+Multi-device: cada device tem seu próprio `owner_sessions` row. Owner pode ter N sessions simultâneas. Logout em um device não revoga os outros (gerenciamento via `play-online sessions list` CLI fica fora-de-escopo Phase 3).
+
+### BR-PUC-10 — Internal API não-exposta
+
+Painel chama `/api/internal/*` (Phase 1 tRPC em 127.0.0.1:5181) via:
+- **Server Components** (RSC) → fetch direto loopback
+- **Server Actions** → mesma coisa
+- **Client Components** → **NUNCA** direto; sempre via Server Action
+
+CORS strict: API interna verifica `Origin` header e rejeita se diferente do hostname Caddy serve. `X-Internal-Auth` header com `INTERNAL_API_SECRET` é mandatório.
+
+### BR-PUC-11 — i18n pt-BR + en
+
+- pt-BR é default (B2B Brasil-first per PRD § Visual identity)
+- en é segundo locale obrigatório (paridade desktop)
+- Locale switcher no header (user menu)
+- Persistência: cookie `aioson_locale` + localStorage backup
+- Routing: Next.js i18n routing OU `react-i18next` (decisão @architect)
+- Keys: replica estrutura `src/i18n/messages/{locale}.json` do Play desktop (paridade key-by-key)
+
+### BR-PUC-12 — Theme light default + dark toggle
+
+- Light default (PRD § Visual identity — derivada do skill `aioson-play-os-ui` que é dark-first)
+- Toggle no header user menu
+- Persistência: cookie `aioson_theme` (SSR) + localStorage backup
+- **Sem flash** de tema errado: SSR lê cookie e applica `data-theme` no `<html>` antes de hidration
+- `next-themes` library (defacto Next.js, suporta cookie-based SSR)
+
+## Edge cases (Phase 3)
+
+- **aioson.com timeout 30s durante login** — formularion mostra "aioson.com indisponível — tente novamente em alguns minutos"; navegação dentro do painel (se já logado) NÃO trava (BR-PUC-05 modo degradado)
+- **Bearer expirado mid-action** (ex: clicar Stop num app, mas session acabou de expirar) — handler global 401 captura, força re-login transparente; após re-login, retry da action automático (com `?next=<original-action-url>` query param preserved)
+- **2 owners diferentes tentam logar concorrente** — primeiro vence (cria Installation); segundo recebe OwnershipRejection (BR-PUC-02)
+- **Session válida mas DB row deletada out-of-band** (admin SQL direto, ou DB restore from snapshot pré-session) — próximo request: lookup retorna null → 401 → cookie cleared → redirect /login. **Sem erro 500** ou crash.
+- **Locale switch durante session** — sessão preservada; cookie `aioson_locale` atualizado; reload page com novo locale; URL state preservada
+- **Theme toggle durante action em progresso** — sessão preservada; cookie `aioson_theme` atualizado; UI re-renderiza sem perder action state (action é Server Action async, theme é client-side)
+- **Multi-tab logout** — usuário clica Logout em tab A → cookie cleared globalmente → tab B próximo request recebe 401 + redirect /login (eventual consistency, NÃO instant)
+- **Race condition: 2 FirstRun concorrentes** — primeiro vence INSERT; segundo recebe DB constraint error → app traduz pra "another owner just claimed this installation" → redirect /login
+- **0 apps installed (empty state)** — `/apps` mostra empty state card com CTA pro `/install` (wizard Phase 4). Sem dados vazios ou erro.
+- **App em status `installing` ou `uninstalling` mid-action** — UI mostra spinner/disabled state; per-app actions ficam disabled (server-side state validation rejeita early)
+- **Bearer revogado em aioson.com out-of-band** (owner trocou senha) — próximo refresh attempt falha 401 from aioson.com → painel marca session revoked + redirect /login
+- **DB connection lost** — Server Components mostram error boundary "Erro interno — recarregar"; Server Actions retornam 500 com mensagem genérica (sem stack trace exposed)
+- **Phantom session** (cookie session_id que não existe no DB — ex: cookie sobrevive a DB drop) — lookup null → 401 + cookie cleared + redirect /login
+
+## Out of scope para Phase 3
+
+Movidos para fases posteriores ou v1.x:
+- **Wizard de instalação** (4-step) — Phase 4
+- **2FA / TOTP** — deferred (decisão @architect/@product pré-release v1)
+- **CAPTCHA no login** — deferred (mesma razão; Caddy rate_limit cobre brute-force básico)
+- **Per-app log streaming SSE** — Phase 3 ships polling 5s (acceptable v1; SSE upgrade v1.1)
+- **Backup automático DB** do painel — out-of-scope v1 (owner manual via dump)
+- **Settings page** completa (DNS providers, retention overrides, etc.) — partial v1 (read-only); full edit v1.1
+- **Marketplace browse embedded** — link externo pra aioson.com/marketplace; embedded fica v1.1
+- **Sessions list** (CLI `play-online sessions list/revoke`) — out-of-scope v1
+- **Audit log viewer** UI — read API exists (Phase 1 tRPC `audit.query`); UI viewer fica v1.1
+- **Edit `.env` em app rodando** com restart automático — v1 entrega; mas warning explícito antes do restart
+- **i18n locales adicionais** (es, fr, de) — apenas pt-BR + en v1; community pode adicionar
+
+## Dependências externas (Phase 3)
+
+- **aioson.com `/api/app-auth/token`** (POST): retorna Bearer JWT com `exp`, `user_id`, `email` no payload. Painel verifica `exp` mas NÃO faz JWT signature validation (trust aioson.com, no public key fetch — simplificação aceita v1).
+- **Next.js 15** App Router + Server Components + Server Actions
+- **shadcn/ui** + Tailwind 4
+- **`iron-session`** ou `next-cookie-session` pra cookie management (decisão @architect)
+- **`next-themes`** pra theme management
+- **`next-i18next`** ou Next.js built-in i18n (decisão @architect)
+- **Prisma client** (mesma DB da Phase 1)
+
+## Notes for @architect (próximo agente)
+
+3 decisões técnicas críticas precisam fechar antes do @dev arrancar:
+
+1. **Session storage details**: cookie carrega só `session_id`? OU carrega session_id + signed CSRF token? OU iron-session encrypted payload?
+2. **i18n library**: Next.js built-in i18n routing (path-based `/pt-BR/apps`) vs `next-i18next` (cookie-based, URL não muda)?
+3. **Logs streaming**: polling 5s padrão; SSE como progressive enhancement opt-in? OU 100% polling v1 + SSE v1.1?
+
+Plus decisões secundárias:
+- AES-GCM key derivation HKDF params (salt source, info field)
+- Theme cookie + localStorage sync strategy (zero-flash SSR)
+- Empty state UX (single card vs multi-CTA)
+- 401 handler retry budget (1x retry only? exponential backoff?)
+
+## Notes for @ux-ui (Phase 3 design pass)
+
+- **Skill `aioson-play-os-ui`** precisa **derivada light** — hoje é dark-first navy+green. Light variant:
+  - Background: white/off-white (preservar OS-shell texture sutil)
+  - Accent: navy escuro vira primary; green mantém como success
+  - Cards/borders: light gray tokens
+  - Tipografia: preservar (Inter ou equivalente OS-like)
+- **9 componentes novos** já especificados (UI spec @ux-ui slice 1):
+  - ShellLayout, Sidebar, Topbar, UserMenu, LocaleSwitcher, ThemeToggle, AppStatusCard, EnvFormGenerator, LiveLogPane
+- **Empty states**: 0 apps, 0 logs, primeira instalação, aioson.com offline
+- **Anti-generic**: AppStatusCard integra process+URL+cert em 1 componente (diferenciador Coolify/Caprover)
+- **Referências mentais**: Vercel Dashboard, Railway, Coolify, Fly.io, Hetzner Cloud Console (B2B SaaS, não OS-like)
+
+## Notes for @dev (depois do @architect)
+
+- **Server Components first**: dashboard `/apps` é RSC com `revalidate=5`; ações são Server Actions (não Route Handlers)
+- **Logs paginated**: polling 5s padrão; SSE upgrade decidido pelo @architect
+- **i18n keys**: replicar estrutura `src/i18n/messages/{locale}.json` do desktop pra reuso futuro (paridade key-by-key)
+- **Theme toggle**: `next-themes` com cookie-based SSR pra evitar flash
+- **Empty state**: card grande quando 0 apps, com CTA pro wizard `/install` (Phase 4)
+- **Error boundary**: cada `app/route/page.tsx` precisa um `error.tsx` próprio (Next.js convention)
+
+## Notes for @qa (Phase 3)
+
+- **aioson.com mocked down** (timeout 30s OR status 5xx): navegação dentro do painel não-trava; login form bloqueado com mensagem clara
+- **Bearer expirado mid-action**: handler global 401 captura e força re-login transparente sem perder estado da página (URL preservada)
+- **2 owners diferentes na mesma installation**: segundo bloqueado com OwnershipRejection
+- **i18n paridade**: todos keys presentes em ambos pt-BR + en (script de check)
+- **Light/dark toggle**: persiste após reload; sem flash de tema errado (SSR cookie-based)
+- **Per-app actions**: start/stop/restart refletem status real do PM2 em ≤ 5s (polling 5s + auto-refresh)
+- **Uninstall typed confirm**: previne acidente — owner deve digitar slug exato pra confirmar
+- **Empty state**: 0 apps → card grande com CTA; não estado vazio confuso
+- **Session cleanup cron**: mock cron + DB pré-populado com sessions revoked > 90d → DELETE atinge target; expired > 30d também
+- **AES-GCM encryption**: round-trip Bearer encrypt → store → fetch → decrypt deve produzir Bearer idêntico; chave errada (INTERNAL_API_SECRET mudou) → decrypt falha graceful
+
+## Cross-references (Phase 3)
+
+- `.aioson/plans/aioson-play-online/plan-panel-ui-core.md` — Phase 3 detalhada (AC-PUC-01..15)
+- `.aioson/plans/aioson-play-online/manifest.md` § Pre-made decisions (auth Bearer + Hostinger removido P0)
+- `.aioson/installed-skills/aioson-play-os-ui/SKILL.md` — design skill (precisa derivada light @ux-ui)
+- Next.js 15 App Router docs: https://nextjs.org/docs/app
+- iron-session docs: https://github.com/vvo/iron-session
+- next-themes docs: https://github.com/pacocoursey/next-themes
+
+## Harness contract C5 (Phase 3 binary criterion)
+
+`harness-contract.json` já lista C5 (`Painel auth Bearer aioson.com + modo degradado`) como `pending_phase_3`. Esta especificação fornece os campos e regras necessários pra esse teste E2E existir. `@architect` e `@dev` devem mapear ACs Phase 3 → tests E2E correspondentes durante implementação. Test gated por `E2E_PANEL=1` provavelmente; mock aioson.com via MSW (Mock Service Worker) durante CI.

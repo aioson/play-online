@@ -20,6 +20,11 @@ phase_gates:
     ready_for_qa_at: 2026-05-23
     qa_approved_at: 2026-05-23
     slices_completed: 13
+  phase_3:
+    requirements: approved
+    requirements_approved_at: 2026-05-23
+    design: approved
+    design_approved_at: 2026-05-23
 ---
 
 # Spec — AIOSON Play Online (Phase 1: runtime-core)
