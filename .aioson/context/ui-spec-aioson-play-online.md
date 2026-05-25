@@ -491,8 +491,72 @@ Cada event line:
 | `EnvFormGenerator` | **🆕 New** | (form generator) | per-field states (default/focus/error/sensitive-masked) |
 | `DnsValidationFeedback` | **🆕 New** | (3 states box) | success, warning, error |
 | `LiveLogPane` | **🆕 New** | (terminal-like SSE) | streaming, paused, ended |
+| `ErrorRecoveryCard` | **🆕 New** (Phase 4) | (3-option card) | idle, retrying, rolling-back |
+| `WizardCancelConfirm` | **🆕 New** (Phase 4) | (modal typed-confirm) | pre-confirm (instant), post-confirm (cleanup warning) |
+| `InstallTerminal` | **🆕 New** (Phase 4) | (extends LiveLogPane) | streaming + step progress header + elapsed timer |
 
 **Reutilização rule:** componentes 🆕 são construídos USANDO tokens + base components do skill. Nenhum 🆕 introduz hex/spacing/typography fora do contrato.
+
+## Phase 4 refinement — wizard UX behaviors (2026-05-25)
+
+### ErrorRecoveryCard (novo componente — architect D4-2 error state)
+
+Aparece na tela `/install/[id]/stream` quando `step = error`:
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ ⚠ Install falhou no step: npm ci                                 │
+│ Error: npm ERR! code ENOENT...                                   │
+│                                                                   │
+│ ┌──────────────┐  ┌──────────────────┐  ┌───────────────────┐   │
+│ │ ↻ Retry      │  │ ✕ Rollback       │  │ >_ Abrir SSH      │   │
+│ │ com cache    │  │ completo         │  │ manual            │   │
+│ │ limpo        │  │                  │  │                   │   │
+│ │              │  │ Remove tudo que  │  │ ssh aioson@       │   │
+│ │ Tenta de     │  │ foi criado       │  │ host.com          │   │
+│ │ novo sem     │  │ neste install    │  │                   │   │
+│ │ node_modules │  │                  │  │ [Copy command]    │   │
+│ └──────────────┘  └──────────────────┘  └───────────────────┘   │
+│                                                                   │
+│ Tentativa 1/3. Após 3 falhas, rollback será obrigatório.        │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+- Cards são clicáveis (full-card button pattern)
+- Retry: borda `--accent`, ícone refresh
+- Rollback: borda `--danger`, ícone X
+- SSH: borda `--text-secondary`, ícone terminal + copy button interno
+- Retry counter: text muted abaixo dos cards ("Tentativa N/3")
+- Após 3 retries: Retry card fica `disabled` + tooltip "Limite atingido"
+
+### WizardCancelConfirm (cancel UX — BR-IW-10/11)
+
+**Pré-confirm (steps url/envs/auth/review):**
+- Click "Cancelar" → modal simples: "Cancelar instalação? Nenhum dado foi gravado ainda."
+- Buttons: [Voltar ao wizard] [Confirmar cancelamento]
+- Sem typed-confirm (zero side-effects)
+
+**Pós-confirm (step `installing`):**
+- Click "Cancelar instalação" → modal danger: "Cancelar instalação em andamento? O sistema tentará limpar o que já foi criado (best-effort). Em alguns casos pode restar dados parciais."
+- Typed-confirm: "Digite `cancelar` para confirmar"
+- Buttons: [Voltar] [Cancelar install] (danger variant)
+- Durante cleanup: modal mostra spinner + "Limpando... PM2 stop → remove dir → release port → unbind domain"
+
+### Session resume (BR-IW-14 — idempotência do wizard)
+
+- Owner fecha browser e reabre → redireciona ao último step válido da session
+- UI mostra callout info no topo: "Você tem uma instalação em andamento. Continuando de onde parou."
+- Button secundário no callout: "Descartar e começar de novo" (cancel the stale session)
+- Sessions abandonadas (>24h) marcam `cancelled` automaticamente → owner não vê a session stale
+
+### InstallTerminal (extends LiveLogPane)
+
+Diferenças do `LiveLogPane` genérico (que existe no `/apps/[slug]/logs`):
+- **Step progress header:** barra horizontal de steps do pipeline (`download → extract → npm → build → migrate → env → pm2 → caddy → health`), cada step com dot colorido (done=green, current=blue pulse, future=gray, error=red)
+- **Elapsed timer:** `0:00` ticking ao lado do header
+- **Cancel button inline** (não no footer — sticky no header pra estar sempre acessível)
+- **Auto-scroll:** default ON (unlike LiveLogPane where it's opt-in)
+- **Success redirect:** após 3s exibe toast + redirect `/apps/[slug]`
 
 ## Responsive rules
 

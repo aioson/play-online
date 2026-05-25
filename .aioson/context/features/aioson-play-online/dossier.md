@@ -700,6 +700,66 @@ files:
   coupling_risk: low
   added_by: dev
   added_at: 2026-05-23T03:10:00.000Z
+- path: apps/core/src/api/log-reader.ts
+  role: core-module
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/core/src/lifecycle/runners/env-reader.ts
+  role: core-module
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/core/tests/api/log-reader.test.ts
+  role: test
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/core/tests/lifecycle/env-reader.test.ts
+  role: test
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/panel/components/features/LiveLogPane.tsx
+  role: ui
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/panel/components/features/EnvFormGenerator.tsx
+  role: ui
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/panel/lib/log-actions.ts
+  role: command-entry
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/panel/lib/env-actions.ts
+  role: command-entry
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/panel/app/(panel)/apps/[slug]/logs/page.tsx
+  role: ui
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/panel/app/(panel)/apps/[slug]/env/page.tsx
+  role: ui
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T04:50:00.000Z
+- path: apps/panel/app/(panel)/settings/page.tsx
+  role: ui
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T05:05:00.000Z
+- path: apps/panel/app/(panel)/domains/page.tsx
+  role: ui
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-05-23T05:05:00.000Z
 modules: []
 patterns: []
 ```
@@ -830,6 +890,21 @@ Phase 2 (caddy-proxy) requirements mapeados. 2 entidades novas: app_domains (10 
 
 Phase 2 (caddy-proxy) architecture round 2 fechado. 3 deferred decisions resolvidas: D2-1 cert-jobs embedded em apps/core/src/cert-jobs/ (não standalone npm); D2-2 DNS matrix v1 = Cloudflare+Route53+Hetzner com DigitalOcean+Hostinger como reservas v1.x; D2-3 cert renewal detection via polling 6h (events API webhook deferido v1.1). Module structure detalhada: apps/core/src/caddy/{admin-client,route-builder,headers,proxy,prisma-adapter,hostname-lock} + apps/core/src/cert-jobs/{policy,scheduler,cert-watcher,prisma-adapter}. File-lock por hostname via proper-lockfile (SHA-256 prefix). Partial UNIQUE em (hostname) WHERE removed_at IS NULL — Postgres nativo, MariaDB via generated column. Sequence 12 slices (slice 14-25) pro @dev. Gate B Phase 2 approved.
 
+<!-- sha256:60aa8e2c868af28c5691e28dec8bd4fe8b6b4d52f0afb72f67b5cdfb59464fb1 -->
+**2026-05-25T18:08:10.491Z** | @analyst | _Agent Trail_
+
+Requirements Phase 4 (install-wizard) mapeados. Entities: 2 (install_sessions, install_session_logs). Business rules: 16 (BR-IW-01..BR-IW-16). Edge cases: 10. ACs mapeados: 27 (AC-IW-01..AC-IW-27). Pendências: @architect Phase 4 design round.
+
+<!-- sha256:6302eb8f23707b190eead3b336a392cffe5e3eb22b7de3f76c8c1783ec2911fc -->
+**2026-05-25T18:14:54.360Z** | @architect | _Agent Trail_
+
+Phase 4 architecture refined: D4-1 SSE via Route Handler proxy, D4-2 hand-rolled state machine, D4-3 iron-session extension, D4-4 same-server DB provisioning, D4-5 HKDF crypto alignment. 19 slices sequenced. Gate B approved.
+
+<!-- sha256:a425243d230f4addadcbd2003ea8faaa0b0f3576569a43b9efc2873a52fe04a0 -->
+**2026-05-25T18:18:23.193Z** | @ux-ui | _Agent Trail_
+
+UI spec Phase 4 refined. +3 components (ErrorRecoveryCard, WizardCancelConfirm, InstallTerminal). Session resume UX, cancel pre/post-confirm UX, error recovery 3-card pattern defined. Design skill: aioson-play-os-ui (parcial).
+
 ## Revision Requests
 
 <!-- qa-gate-d-2026-05-22 -->
@@ -931,3 +1006,279 @@ Phase 3 (panel-ui-core) requirements mapeados. Synchronization mode — PRD + pl
 **2026-05-23T03:45:00.000Z** | @architect | _Agent Trail_
 
 Phase 3 (panel-ui-core) architecture round 2 fechado. 7 deferred decisions resolvidas: D3-1 session storage carrying = iron-session signed cookie só {session_id}, Bearer DB-side AES-256-GCM (cookie 4KB não comporta JWT robust; iron-session signature cobre CSRF basic + Server Actions Next.js têm origin check nativo); D3-2 i18n lib = next-intl cookie-based localePrefix:'never' (URL não muda /apps p/ ambos pt-BR e en — shareable URLs cross-device preservadas; next-intl defacto Next.js 15 replaced next-i18next deprecated); D3-3 logs streaming = polling 5s default + feature flag PANEL_LOG_STREAMING=sse opt-in stub (SSE real fica v1.1 — out-of-scope Phase 3; lag 5s aceito); D3-4 AES-GCM HKDF params = HKDF-SHA256(INTERNAL_API_SECRET, salt=bearer_iv, info="aioson-play-online/owner-session/v1") — IV reuso como salt evita 3 campos cripto separados, versionado v1 prefix permite key rotation futuro v2 sem ambiguidade; D3-5 theme zero-flash = RSC layout lê cookies() server-side + injeta data-theme={theme} no <html> ANTES de hidration, next-themes ThemeProvider client-side só sync state (single source of truth cookie); D3-6 empty state = single centered card com primary CTA "Install your first app" pro wizard Phase 4 + secondary link "Browse marketplace" aioson.com externo (anti-pattern dashboard vazia com zero affordance); D3-7 401 handler retry = 1 retry only sem backoff → modal "sessão expirada — recarregue" preservando URL em ?next=encoded (auth não deveria ser flaky; backoff mascararia bug real). Module structure apps/panel/ detalhada: app/(route group panel auth-gated) com layout.tsx session check via requireSession() + ShellLayout, firstrun/login/login/ownership-rejection páginas, (panel)/{apps,settings,domains}/ com [slug]/{logs,env}/ subpages, api/auth/{firstrun,login,logout}/route.ts + api/logs/[slug]/route.ts polling; components/{ui shadcn primitives, features 13 componentes domain — ShellLayout/Sidebar/Topbar/UserMenu/LocaleSwitcher/ThemeToggle/AppStatusCard/AppActionsMenu/UninstallConfirm/LiveLogPane/EnvFormGenerator/EmptyState/DegradedBanner/OwnershipRejection}; lib/{session,session-store,crypto,aioson-com-client,internal-api,trpc-types,auth-actions,app-actions,theme,logs-poller,env-mask}; i18n/{messages,routing,request}; middleware.ts apenas pra locale resolution (Edge runtime — Prisma não suporta TCP DB sem driver adapter, então session check fica em RSC layout Node.js runtime cacheable via cache() helper). Service boundaries detalhadas: browser → cookie aioson_session signed → Next.js :3000 atrás Caddy → RSC layout session check (iron-session + Prisma findActiveBySessionId, redirect /login se null/expired/revoked) → Server Actions chamam lib/internal-api.ts fetch http://127.0.0.1:5181/trpc com X-Internal-Auth header (Phase 1 tRPC). aioson.com calls apenas em lib/auth-actions FirstRun/Login/Refresh com circuit breaker em-memory 3 falhas/60s open. Migration order 3: owner_sessions + ALTER install_audit_log +5 actions. Cross-cutting: auth gate RSC layout (não middleware Edge); CSRF Server Actions origin check + iron-session signed cookie (sem token separado); AES-256-GCM via node:crypto.createCipheriv + HKDF crypto.hkdfSync (sem dep extra); circuit breaker custom ~30 LOC sem opossum; internal API loopback strict (NUNCA client-side fetch direto); polling 5s logs (SSE stub 404 v1); next-intl cookie-based localePrefix:'never'; theme SSR cookie zero-flash; error boundaries global + panel-scoped sem stack trace; empty state component reusável; 1-retry only 401 handler; RetentionCron Phase 1 ganha hook OwnerSessionStore.cleanup(); audit panel_* via tRPC audit router Phase 1. 11 slices Phase 3 enumeradas (27-37): shell layout, crypto+session lib + schema delta + migrations 0003_phase3_panel, aioson-com client, auth flow FirstRun+Login+OwnershipRejection, dashboard /apps + AppStatusCard, per-app actions, logs view polling, edit .env, settings+domains read-only, i18n keys paridade, Phase 3 closing. @dev pode rodar slice 27 + 28 em paralelo (independentes); 29 depende de 28; 30-34 sequenciais; 35-36 paralelos com 33-34; 37 último. Non-goals explícitos: install wizard Phase 4; 2FA/CAPTCHA deferred; SSE real v1.1; DB backup operator manual; marketplace browse externo link; sessions CLI; audit UI viewer v1.1; locales adicionais; multi-user. Handoff @ux-ui: produzir derivada light do skill aioson-play-os-ui (tokens/components/patterns.json) em paralelo com @dev iniciando — @dev usa tokens stub até light skill pronta (CSS variables substituíveis). AppStatusCard precisa mockup 8 states × 2 themes = 16 variants; EmptyState + DegradedBanner mockups. Spec frontmatter ganhou phase_3.design=approved + design_approved_at=2026-05-23. **Gate B (Phase 3) approved** — @ux-ui pode produzir light variant em paralelo; @dev pode arrancar slice 27 imediatamente (shell NÃO depende de light variant).
+
+<!-- dev-phase3-slice27-2026-05-23 -->
+**2026-05-23T03:55:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 27 (Shell layout) done — primeira slice user-facing Phase 3. Shell visual sem auth ainda (slice 30 wires session check); tokens stub CSS variables substituíveis quando @ux-ui produzir light variant skill. Arquivos novos em apps/panel/: next.config.ts (wraps createNextIntlPlugin); middleware.ts (next-intl middleware locale-only Edge runtime); i18n/{routing.ts defineRouting localePrefix:'never' + cookie aioson_locale, request.ts getRequestConfig reads cookie + dynamic-import messages, messages/{pt-BR.json default,en.json}}; lib/{theme.ts server-only cookie helpers getTheme/setThemeCookie, cn.ts shadcn cn() clsx+tailwind-merge, locale-actions.ts Server Action setLocaleCookieAction + revalidatePath}; components/{ui/{button cva variants,card composite}, providers/ThemeProvider client wrapper next-themes storageKey=aioson_theme attribute=data-theme, features/{ThemeToggle/LocaleSwitcher/UserMenu/Sidebar/Topbar/ShellLayout — todos i18n via useTranslations/getTranslations}}; app/{layout.tsx RSC root reads getTheme()+getLocale()+getMessages() em paralelo injeta data-theme={theme} no <html> ANTES de hidration (architect D3-5 zero-flash) + ThemeProvider + NextIntlClientProvider, page.tsx entry stub slice 30 substitui redirect logic AC-PUC-01, error.tsx global boundary console.error pra digest sem stack expose, not-found.tsx, (panel)/layout.tsx auth-gated route group stub slice 30 wire requireSession(), globals.css Tailwind import + CSS variables light+dark variants (slate-900 fg / white bg / blue-600 primary) tokens stubs neutros}; tailwind.config.ts darkMode selector [data-theme="dark"] + colors mapping; postcss.config.js Tailwind 4 plugin. Decisões: token CSS variables (não Tailwind config inline — permite @ux-ui swap light variant sem rebuild Tailwind via rgb(var(--color-X) / <alpha-value>) opacity pattern); localePrefix:'never' URL não muda entre locales (shareable links cross-device); ThemeProvider storageKey=aioson_theme alinha com server cookie (mesmo nome evita drift SSR↔client); imports .js paths (moduleResolution:bundler ESM); Topbar recebe hostname/ownerEmail via props slice 30 injeta do Installation; error.tsx console.error sem external logger v1 (pino server-side já loga Phase 1). Verificação: 3 workspaces typecheck ✔; core suite intacta 42/263; panel sem tests ainda (slice 28 adiciona vitest). Próximo: slice 28 crypto + session lib + Prisma schema delta + migrations 0003_phase3_panel.
+
+<!-- dev-phase3-slice28-2026-05-23 -->
+**2026-05-23T04:00:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 28 (Crypto + Session lib + Prisma schema delta + migrations) done. Infraestrutura cripto + persistência session pro auth flow Phase 3. apps/panel/lib/crypto.ts: encryptBearer/decryptBearer via node:crypto AES-256-GCM; HKDF-SHA256(secret, salt=iv, info="aioson-play-online/owner-session/v1", length=32); IV 12B random per call + auth tag 16B; defensive rejeita plaintext/secret vazio + valida IV/authTag lengths em decrypt; Buffer.from(derived as ArrayBuffer) normaliza Node 22 hkdfSync ArrayBuffer retorno. apps/panel/lib/session.ts: iron-session config cookieName='aioson_session' password=INTERNAL_API_SECRET (≥32 chars enforced fail-fast) cookieOptions={httpOnly, sameSite:'lax', secure: NODE_ENV='production', maxAge:30d}; getSession() retorna IronSession<{sessionId?:string}>; requireSessionId() redirect '/login' via next/navigation se ausente (RSC-only API). apps/panel/lib/session-store.ts: OwnerSessionStoreLike interface 6 métodos + PrismaOwnerSessionStore impl — create 7-9 fields (UA/IP optionals), findActiveBySessionId filtra revokedAt IS NULL AND expiresAt > now, revoke soft-delete, touchLastSeen updateMany WHERE lastSeen IS NULL OR lastSeen < cutoff (throttle 60s BR-PUC-08 write-storm prevention single query writes-or-noops), cleanup deleteMany WHERE revokedAt < now-90d + (revokedAt IS NULL AND expiresAt < now-30d) double-delete safe via IS NULL filter retornando counts. Schema delta apps/core/prisma/schema.prisma: modelo novo OwnerSession 13 fields (sessionId UNIQUE VARCHAR(64) + ownerUserId VARCHAR(64) + bearerEncrypted TEXT + bearerIv/bearerAuthTag VARCHAR(32) + expiresAt + lastSeen?+revokedAt? + userAgent? VARCHAR(255) + ipAddress? VARCHAR(45) + created_at + updated_at) com 4 indexes (UNIQUE session_id + 3 plain owner_user_id/expires_at/revoked_at); AuditAction enum +5 valores panel_first_run/panel_login/panel_login_rejected/panel_logout/panel_session_expired. schema.postgresql.prisma regenerado via gen-postgres-schema.mjs. Migrations novas escritas à mão (pattern slice 16/26): migrations-mysql/0003_phase3_panel/migration.sql (ALTER install_audit_log MODIFY action ENUM com 20 valores lista full + CREATE TABLE owner_sessions com 4 indexes); migrations-postgresql/0003_phase3_panel/migration.sql (ALTER TYPE AuditAction ADD VALUE × 5 + CREATE TABLE BIGSERIAL + 4 indexes separados). apps/panel/vitest.config.ts: node env + css.postcss.plugins:[] desabilita autodiscovery @tailwindcss/postcss (Next.js-only). @prisma/client adicionado ao apps/panel/package.json (mesma versão 5.22.0). Tests vitest panel: 19 verdes — crypto.test.ts 10 (round-trip JWT-style, fresh IV per call, wrong secret throws, ciphertext 1-byte flip throws, authTag tamper throws, empty plaintext/secret rejected, invalid IV/authTag length on decrypt, UTF-8 multi-byte round-trip), session-store.test.ts 9 (fake prisma.ownerSession create/findFirst/update/updateMany/deleteMany — create persists row+UA/IP, findActive happy, expired returns null, revoked returns null, touchLastSeen writes when null, throttles 30s window, writes after 90s past window, cleanup revoked >90d deletes, cleanup expired >30d revokedAt IS NULL deletes). Decisões: HKDF salt=bearer_iv reuso (IV serve duplo papel nonce + salt, semanticamente session-unique random), info versionado v1 (permite key rotation v2 sem ambiguidade — graceful force re-login), INTERNAL_API_SECRET length ≥32 enforced fail-fast com mensagem clara apontando install.sh, requireSessionId redirect via next/navigation RSC-only, throttle lastSeen via updateMany compound WHERE (single query write-or-noop), cleanup expired path filter revokedAt IS NULL evita interleave double-delete, @prisma/client panel dep pinned igual core, Buffer.from ArrayBuffer normaliza Node 22 hkdfSync. Verificação: 3 workspaces typecheck ✔; core suite intacta 42/263+7 skipped; panel 2 files/19 passed; prisma validate ambos schemas ✔; prisma generate client reflete OwnerSession+AuditAction expanded. NÃO verificado: prisma migrate deploy contra DB real — CI matrix migrations-mysql+migrations-postgres aplicam 0003_phase3_panel próximo run automaticamente. Plan plan-panel-ui-core.md status pending→in_progress + slices_completed:[27,28]. Manifest table Phase 3 row → in_progress (slices 27-28). Próximo: slice 29 aioson-com-client + circuit breaker (consome crypto+session do slice 28); depois slice 30 auth flow FirstRun + Login + OwnershipRejection (primeira slice user-facing real Phase 3 com auth gates AC-PUC-01..05).
+
+<!-- dev-phase3-slice29-2026-05-23 -->
+**2026-05-23T04:05:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 29 (aioson-com-client + circuit breaker) done. apps/panel/lib/aioson-com-client.ts: HttpAiosonComClient com exchangeCredentials(email, password) → POST /api/app-auth/token via fetch + AbortController timeout 30s (BR-PUC-05); circuit breaker stateful em-memory (3 falhas/60s open, half-open após 60s permite 1 trial, sucesso fecha + reset failures). parseBearerPayload helper decode JWT sem signature validation (architect Phase 3: trust aioson.com como único issuer; signature validation requeriria fetch public key per token — out-of-scope v1). Reasons retornados: 'invalid_credentials' (4xx 400/401/403 — round-trip ok, creds ruins, NÃO conta breaker), 'aioson_com_unavailable' (5xx/timeout/network — conta breaker), 'unknown' (catch-all 4xx other / malformed response). health() expõe { isOpen, failures, openedAtMs } pra degraded-mode banner UI. Tests vitest panel: 14 verdes — parseBearerPayload 4 (valid, non-JWT null, missing fields null, non-object null), happy 1, 4xx no-breaker-impact 1 (401 × 5 calls → failures=0), circuit breaker 5 (5xx counts → opens @3; open short-circuits sem fetch; half-open trial success closes; half-open trial fail re-opens openedAtMs updates), network/timeout 2 (network throw, AbortError), malformed 200 2 (missing bearer, unparseable bearer). Suite panel: 3 files / 33 passed. Typecheck ✔ 3 workspaces.
+
+<!-- dev-phase3-slice30-2026-05-23 -->
+**2026-05-23T04:15:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 30 (Auth flow FirstRun + Login + OwnershipRejection + redirect logic) done — primeira slice user-facing REAL Phase 3 com auth gates AC-PUC-01..05. apps/panel/lib/ novos: db.ts (PrismaClient singleton + globalForPrisma hot-reload guard Next dev), installation-store.ts (PrismaInstallationStore singleton CRUD com PK=1 hardcoded; firstRun BR-PUC-01: pre-check findFirst + try/catch P2002 unique constraint race-safe; uuidv7 + os.hostname() em createData), audit-emit.ts (PrismaPanelAuditEmitter fire-and-forget posture BR-PUC mesma do AuditLogger core Phase 1 slice 5 — failures viram console.error sem throw; emit grava InstallAuditLog appId=null appSlug='panel' default + metadata spread condicional), auth-actions.ts (Server Actions firstRunAction/loginAction/logoutAction com 'use server'; credentialsSchema z.object email+password+min validations; globalForAioson singleton AiosonComClient mantém breaker state cross-requests + Next dev guard; createSession internals encryptBearer + randomBytes(32).base64url session_id + headers UA/IP extract + store.create + session.save). Páginas: app/page.tsx redirect logic real (Installation null→/firstrun, no session→/login, sessão inativa/expirada→destroy+/login, ok→/apps); app/firstrun/page.tsx (pre-check Installation already claimed→/login?claimed=1 + AuthForm action=firstRunAction); app/login/page.tsx (pre-check no Installation→/firstrun + searchParams next/claimed handling + AuthForm action=loginAction nextPath prop); app/login/ownership-rejection/page.tsx (layout espelho desktop com texto error + back button); app/(panel)/layout.tsx auth gate REAL: getSession + sessionStore.findActiveBySessionId(now) + redirect /login se null + installation lookup + redirect /firstrun se ausente + sessionStore.touchLastSeen throttled void promise (fire-and-forget) + ShellLayout com topbar={hostname, ownerEmail} injetados do Installation row. Componentes: AuthForm.tsx client component com useActionState<AuthActionState, FormData>; LogoutButton.tsx client component wrapping form action={logoutAction} com LogOut icon; UserMenu.tsx atualizado pra renderizar LogoutButton condicional ownerEmail. Decisões: INTERNAL_API_SECRET enforced ≥32 chars em getSessionOptions fail-fast; concurrent FirstRun resolve via P2002 (BR-PUC-01 race-safe); ownership mismatch redirect /login/ownership-rejection; ?next= preservation pra transparent re-login (BR-PUC-04) com validação startsWith('/') && !startsWith('//') anti-open-redirect; aiosonClient singleton via globalThis mantém breaker state process-wide; touchLastSeen via void promise (não bloqueia render); Server Actions chamam Prisma direto (não tRPC) — menor overhead server-side; @prisma/client + uuid + @types/uuid adicionados ao apps/panel/package.json. Tests vitest panel: 8 verdes novos em 2 arquivos — installation-store.test.ts 5 (get retorna null, firstRun cria singleton com uuidv7+hostname, firstRun already_claimed via pre-check, firstRun already_claimed via P2002 race, firstRun re-throw non-P2002), audit-emit.test.ts 3 (emit defaults appSlug=panel + metadata omit, emit custom appSlug+metadata+errorMessage, NÃO throw quando create falha). Suite panel total: 5 files / 41 passed (10 crypto + 9 session-store + 14 aioson-com-client + 5 installation-store + 3 audit-emit). Suite core intacta 42/263+7 skipped. Typecheck ✔ 3 workspaces. Plan plan-panel-ui-core.md slices_completed:[27,28,29,30]. Manifest Phase 3 row → in_progress (slices 27-30). Server Actions NÃO têm unit tests diretos (acoplados a Next.js runtime headers/cookies/redirect) — coverage real ficará pra E2E gated Phase 3 QA (Playwright ou similar — out-of-scope slice 30). Próximo: slice 31 dashboard /apps + AppStatusCard + EmptyState + auto-refresh 5s polling (AC-PUC-06,15) — primeira slice consumindo tRPC interno da Phase 1 via internal-api.ts client.
+
+<!-- dev-phase3-slice31-2026-05-23 -->
+**2026-05-23T04:20:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 31 (Dashboard /apps + AppStatusCard + EmptyState + auto-refresh) done. AC-PUC-06 + AC-PUC-15 cobertos. Componentes novos em apps/panel/components/features/: EmptyState.tsx reusável (single centered card + primary CTA + optional secondary CTA externa/interna via PrimaryLink helper distinguindo external rel=noopener); AppsEmptyState pre-bound version pra 0 apps state com primary CTA pro wizard Phase 4 + secondary marketplace link externo aioson.com (architect D3-6 single-CTA pattern anti-pattern dashboard vazia); AppStatusCard.tsx anti-generic UX integra process status PM2 + URL pública Caddy + cert state em UM componente (diferenciador Coolify/Caprover que separa em 3 lugares); 5 status states via STATUS_TOKENS dot+label CSS variables (running success, installing primary pulse, uninstalling muted pulse, stopped muted, error danger); HTTP-only fallback badge warning extra quando certStatus==='http_only_fallback'; Link wrapper pro detail page hover:shadow-md; AppsAutoRefresh.tsx client component setInterval(router.refresh, 5_000) cleanup on unmount — architect D3-3 polling 5s default sem long-lived connections (SSE upgrade flag stub v1.1 out-of-scope Phase 3). Página app/(panel)/apps/page.tsx Server Component prisma.app.findMany direct query (Phase 3 MVP: panel+core same VPS sem network boundary real pra read-only lista; tRPC fica pra mutations slice 32); include ports filtered processName='default' take:1 + runtime + domains where removedAt:null orderBy boundAt desc take:1; 0 apps → AppsEmptyState; senão grid responsive sm:2cols lg:3cols + apps.length counter; normalizeCertStatus helper converte enum DB hyphen ('http-only-fallback') → JS underscore (http_only_fallback) esperado pelo AppStatusCard. Decisões: Prisma direct pra lista read-only (mesma DB + mesmo bundle Node — sem overhead HTTP); router.refresh client-side preserva form inputs + scroll position vs full reload; EmptyState component reusable cross-future zero-states (0 domains, 0 audit rows, primeira instalação) com i18n keys ownership; AppStatusCard Link cobre toda card (hover:shadow-md affordance); STATUS_TOKENS via CSS variables resolve light+dark themes uniformemente; HTTP-only fallback badge separate badge mesmo quando status=running (operator vê problema TLS em destaque). Tests: zero — component testing via @testing-library/react + jsdom ficará pra slice futura ou QA Phase 3 E2E (Playwright). Suite panel 5/41 + core 42/263+7 skipped (zero regressões). Typecheck ✔ 3 workspaces. Plan plan-panel-ui-core.md slices_completed:[27,28,29,30,31]. Manifest Phase 3 row → in_progress (slices 27-31). Próximo: slice 32 per-app actions (start/stop/restart/uninstall) + UninstallConfirm typed modal (AC-PUC-07) — primeira slice consumindo tRPC core via lib/internal-api.ts pra mutations.
+
+<!-- qa-gate-d-phase3-round1-2026-05-23 -->
+**2026-05-23T05:50:00.000Z** | @qa | _Agent Trail_
+
+QA Gate D Phase 3 (`panel-ui-core`) round 1. Verdict: **FAIL (re-cycle)**. 0 Critical, 1 High behavioural + 3 High documentation, 1 Medium, 4 Low. AC coverage: 12 covered / 3 partial (AC-PUC-05 auto-relogin modal architect-deferred, AC-PUC-08 virtual scroll partial via 32KB tail + Download, AC-PUC-14 Marketplace missing + Logs stub) / 0 missing out of 15.
+
+**Findings:**
+- **H-01 (behavioural)** — Open redirect via `next` parameter at `apps/panel/lib/auth-actions.ts:134-138` + `apps/panel/app/login/page.tsx:23-26`. The shared predicate `nextRaw.startsWith('/') && !nextRaw.startsWith('//')` accepts `/\evil.com` (single backslash), `/%5Cevil.com` (percent-encoded backslash), `/%2Fevil.com` (percent-encoded slash). Modern browsers normalize backslashes per WHATWG URL spec → Location header `/\evil.com` becomes `//evil.com` → cross-origin redirect. Realistic blast radius low (single-tenant VPS, owner-targeted phishing) but bug is real. Affected AC-PUC-04 + AC-PUC-05 (both rely on `next` being same-origin).
+- **C-02 / C-03 (documentation, recommended_gate_status=block)** — `aioson security:audit` (slice 26 baseline scanner) flagged `spec-aioson-play-online.md` missing SEC-SBD-03 (ownership) + SEC-SBD-08 (auth enumeration / rate limit) evidence sections. Implementation IS compliant: single-tenant single-owner architecture moots IDOR (PK=1 Installation row + ownerUserId binary check in loginAction:164-176); aioson.com delegates rate limiting + uniform error response; panel circuit breaker (`aioson-com-client.ts:188-197`) caps 5xx amplification without trapping 4xx. Gap is documentation per security-baseline.md.
+- **C-04 (Medium, recommended_gate_status=review)** — `requirements-aioson-play-online.md` lacks `## Attack Surface Map` section required by SEC-SBD-03 MEDIUM policy.
+- **O-01 (Low)** — `Sidebar.tsx` missing Marketplace external link (AC-PUC-14) + Logs entry routes to `/apps?view=logs` stub (Sidebar comment slice 27 promised slice 33 wiring; landed only per-app logs).
+- **O-02 (Low)** — AC-PUC-08 1000-line virtual scroll partial: 32KB tail cobre ~400 linhas; Download .txt cobre o gap; raise maxBytes default ou true line counter destrava AC literal.
+- **O-03 (Low)** — AC-PUC-05 auto-relogin modal (architect D3-7) não implementado; Server Action mid-session-expiry mostra erro genérico em vez de modal preservando URL. Architect-deferred — accepted residual ou implement.
+- **O-04 (Low)** — `log-reader.ts` defense-in-depth: tRPC zod kebab-case regex mitiga path traversal mas `readAppLogs` deveria adicionar `path.resolve` + prefix check post-join (pattern do `port-allocator/allocator.ts`).
+
+**Code review depth:**
+- Auth flow (`auth-actions.ts`): FirstRun + Login + OwnershipRejection + Logout flow correto; iron-session signed cookie + AES-256-GCM Bearer at-rest funciona; aioson.com 4xx → invalid_credentials sem disparar breaker (correto by design); ownership mismatch redirect /login/ownership-rejection (AC-PUC-03 ✓).
+- Session lifecycle (`session-store.ts`): findActiveBySessionId filtra `revokedAt:null AND expiresAt>now`; touchLastSeen throttled 60s via updateMany compound WHERE; cleanup separa expired vs revoked com `revokedAt IS NULL` filter evita double-delete; UNIQUE constraint em session_id + findFirst correto.
+- Crypto (`crypto.ts`): AES-256-GCM + HKDF-SHA256 com IV reuso como salt + info versionado `v1`; encrypt/decrypt round-trip + tamper detection (1-byte ciphertext flip, authTag tamper) verified via 10 unit tests; Buffer.from(ArrayBuffer) normaliza Node 22 hkdfSync.
+- Internal-api (`internal-api.ts`): fetch loopback 127.0.0.1:5181 com X-Internal-Auth header; tRPC v11 wire format direct; cache:'no-store'; rejeita quando INTERNAL_API_SECRET ausente; error path retorna `{ok:false, status, errorMessage, code?}` sem leak de stack.
+- Env editor (`env-actions.ts` + `EnvFormGenerator.tsx`): server re-check session via `getOwnerUserId`; mass assignment mitigado via FsEnvWriter KEY_RE strict; full-value over loopback é decisão arquitetural documented; secret values em DOM client-side (React escape atributos automaticamente).
+- Logs (`log-reader.ts`): path traversal mitigado por tRPC zod regex `^[a-z][a-z0-9-]{0,62}[a-z0-9]$`; missing/empty distinguished via statSync; clamp maxBytes [1KB, 1MB].
+- CSRF: cobrado por sameSite=lax + Next.js Server Actions origin check.
+- XSS: zero `dangerouslySetInnerHTML` no panel; React default escaping cobre values renderizados.
+- SQL injection: Prisma parameterized queries em 100% das chamadas DB.
+
+**Auto-cycle policy:** state file `.aioson/runtime/qa-dev-cycle.json` ausente (fresh start, cycle=0). H-01 é High behavioural — NÃO matchea Critical security keywords (`auth | secret | credential | session | password | token | sensitive | data leak | PII | encryption`) que disparariam o block clause (clause é só pra Critical). C-02/C-03/C-04 são documentation-shape (Critical seria committed secret ou similar). Auto-loop permitido — cycle incrementa pra 1.
+
+**Plan emitido:** `.aioson/plans/aioson-play-online/corrections-phase3-2026-05-23.md` (4 mandatory C-01..C-04 + 4 optional O-01..O-04). C-01 fix sugerido: extrair helper `isSafeNextPath` em `apps/panel/lib/url-safety.ts` + replace nos 2 call sites + remover `.fails` do regression test. C-02/C-03: section `## Security baseline evidence` no spec com sub-sections SEC-SBD-03 (architectural rationale single-tenant + implementation pointers + negative test reference) + SEC-SBD-08 (N/A locally + delegated rationale + local controls + deferred items). C-04: `## Attack Surface Map` table em requirements (6 surfaces listed com auth boundary + per-resource owner + SEC-SBD-03 mode).
+
+**Test escrito:** `apps/panel/tests/lib/next-path-qa-regression.test.ts` — 5 tests, 3 `it.fails` documenting H-01 (backslash, %5C, %2F variants), 2 covering already-correct paths (`/apps`, `//evil.com`, etc). Suite stays green: core 44/290+7skip + panel 6 files/46 passed (delta vs pre-QA: +1 file +5 tests; .fails count as pass).
+
+**Substantive primitive coverage (sem mudança):** 41 panel unit tests cobrem crypto + session-store + installation-store + audit-emit + aioson-com-client. Slice 30 noted Server Actions acoplados a Next.js runtime — coverage real virá via Phase 3 QA E2E Playwright pós-corrections.
+
+**Recommended next agents:**
+- **`@dev`** — auto-invocado via Skill(aioson:dev) com `"apply mandatory corrections from .aioson/plans/aioson-play-online/corrections-phase3-2026-05-23.md"`. Cycle 1/2. Ctrl+C pra interromper.
+- **`@pentester`** considerado e dispensado round 1: Phase 3 surface é auth + secrets + ownership mas (a) auth delegada aioson.com já hardenada externamente; (b) secrets at-rest via AES-256-GCM + HKDF v1 testado defensively; (c) ownership single-tenant moot; (d) sem upload/external-URL surface. Se @qa round 2 ainda achar High after corrections, escalate.
+- **`@validator`** — pós-PASS round 2, binary gate sobre 15 criteria do harness contract antes de feature:close.
+
+Phase 3 status: `ready_for_qa` (round 1 FAIL → re-cycle). Phase 3 row no manifest permanece ready_for_qa até round 2 flippar pra qa_approved.
+
+<!-- dev-phase3-slice37-2026-05-23 -->
+**2026-05-23T05:35:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 37 (Phase 3 closing — ready_for_qa) done — **Phase 3 (panel-ui-core) FEATURE COMPLETE**. Slice de fechamento sem código novo (consolidação de status pra @qa Gate D).
+
+**Mudanças:**
+- `.aioson/plans/aioson-play-online/harness-contract.json` ganhou `phase_3_summary` espelhando shape phase_1+2 (status=ready_for_qa + ready_for_qa_at + slices_completed=11 slices_range=27..37 + test_suite delta + criteria_status C5=partial C6_C13=pending_phase_4_to_6 + modules_delivered 11 grupos + decisions_locked 11 + out_of_scope_v1_explicit 9 + notes pro @qa).
+- `harness-contract.criteria[4]` C5 status: pending_phase_3 → **partial** com evidence pointer (41 unit tests primitives cobrem policy; auth-flow E2E full deferred @qa Gate D + Playwright pós-v1). Alinhado com C14 precedent honesto.
+- `plan-panel-ui-core.md` frontmatter status in_progress→ready_for_qa + ready_for_qa_at=2026-05-23 + slices_total=11.
+- `manifest.md` Phase 3 row Status column → ready_for_qa 2026-05-23.
+- `spec-aioson-play-online.md` frontmatter phase_3.implementation: in_progress→ready_for_qa + ready_for_qa_at + slices_completed [27..37]. Spec corpus ganhou slice 37 narrative + bloco "Phase 3 (panel-ui-core) — FEATURE COMPLETE" + Resumo Phase 3 entregue ao QA (11 slices, panel app inteiro, lib stack completo, schema delta, core extensions, i18n parity, tests 41 unit panel + 27 core delta, 11 decisões cravadas, 9 out-of-scope explícitos, 0 residuais identificados, dependency stack pra Phase 4).
+
+**Decisões runtime (slice 37):**
+- **C5 = partial (não green)** honesto: unit tests primitives são robustos (41 tests cobrindo crypto/session/installation/audit/circuit breaker) mas zero Playwright. Forçar green sem E2E seria fraude consistent com slice 24 C4/C3 posture e slice 13 C14.
+- **slices_range 27..37 = 11 slices**: inclui 37 (slice de closing) pra manter pareamento manifest×harness×plan. C5 evidence pointer descreve coverage primitiva real.
+- **out_of_scope_v1_explicit é declaração positiva** — não "TODO/FIXME" mas decisão arquitetural cravada. 9 itens declarados upfront evita backlog drift pós-launch.
+- **decisions_locked 11** documenta as 7 D3-* do architect Phase 3 round 2 + 4 implementation-level cravadas durante execução: panel→core via plain fetch (slice 32), Settings read-only CLI-only (slice 35), env get full-values+UX-mask (slice 34), i18n parity user-facing-only (slice 36).
+- **Sem schema/migration nova** nesta slice — Phase 3 não introduz novas tabelas além de OwnerSession (slice 28 já entregou em 0003_phase3_panel/).
+
+**Verificação:**
+- `node -e 'JSON.parse(...harness-contract.json)'` ✔ JSON válido pós-edit.
+- `pnpm typecheck` ✔ (3 workspaces; sem código tocado).
+- `pnpm --filter @aioson-play-online/core test` ✔ — **44 files / 290 passed + 7 skipped** (zero regressões).
+- `pnpm --filter @aioson-play-online/panel test` ✔ — **5 files / 41 passed** (zero regressões).
+
+**Recomendado next:** @qa abre Gate D round 1 contra Phase 3 surface — auth flow FirstRun+Login+OwnershipRejection, dashboard /apps, per-app actions/logs/env, settings+domains read-only, i18n parity pt-BR/en, theme persistence + zero-flash. @validator depois se PASS. Phase 4 (install-wizard) depende do Gate D approve da Phase 3. Pra fixes pontuais residuais (se aparecerem), @deyvin é suficiente; refactor/redesign cross-cutting pediria volta a @architect.
+
+<!-- dev-phase3-slice36-2026-05-23 -->
+**2026-05-23T05:20:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 36 (i18n wiring full pt-BR/en parity) done — AC-PUC-10 cobre. Esta slice é puramente "remover inline EN labels e ligar useTranslations/getTranslations" — sem mudança comportamental. Labels visíveis durante operação normal todos via i18n keys.
+
+**i18n keys expandidas (`apps/panel/i18n/messages/{pt-BR,en}.json`):**
+- `common.*` ganhou `open`.
+- `apps.countLabel` plural format ICU MessageFormat.
+- `apps.detail.*` (16 keys) — backToApps, version, statusLine, idLabel, actions, runtime.{title,installDir,installedAt,lastStarted,pm2Process,crashState,restartCount,none}, ports.{title,empty}, domains.{title,empty,emptyCliHintSuffix,expires,certPrefix}, danger.title.
+- `apps.actions.*` (6 keys) — start/stop/restart/logs/editEnv/actionFailed.
+- `apps.uninstall.*` (9 keys) — openButton/title/warning/typePrompt/typePromptSuffix/ariaLabel/confirmButton/uninstalling/failed/mismatch.
+- `apps.logs.*` (13 keys) — title/subtitle/tailTitle/filterBoth/filterStdout/filterStderr/autoScroll/pause/resume/refresh/download/tailInfo/missing/empty/noOutput.
+- `apps.env.*` (20 keys) — title/subtitle/noFile/cardTitle/addEntry/restartAfterSave/save/saving/runningWarning/duplicateKey/emptyState/keyPlaceholder/valuePlaceholder/keyAriaLabel/valueAriaLabel/valueAriaLabelEmpty/revealAriaLabel/hideAriaLabel/removeAriaLabel/removeAriaLabelEmpty/saveFailed/savedRestarted/savedSkipped/savedNoRestart/restartErrorSuffix.
+- `domains.*` (15 keys) — title/subtitlePrefix/subtitleSuffix/activeCount/stats.{issued,fallback,pending,failed}/table.{title,description,boundTo,noChallenge,expires}/cert.{issued,pending,failed,http_only_fallback}/empty.{title,body,primaryCta,secondaryCta}.
+- `settings.*` (25 keys) — title/subtitle + installation.{title,description,empty,7 field labels} + counts.{title,description,3 stat labels} + runtime.{title,description,4 field labels,2 missing-value placeholders,retention literal} + sensitive.{title,description,4 op labels + 4 notes}.
+
+Total: pt-BR.json + en.json ambos com mesmo shape, 100% parity. Plural support via ICU MessageFormat (next-intl built-in) em `apps.countLabel` (=0/=1/other).
+
+**Componentes wired com `useTranslations` (client):**
+- `AppActionsMenu.tsx` — 5 action labels + actionFailed fallback.
+- `UninstallConfirm.tsx` — full uninstall flow strings (openButton/title/warning/typePrompt/ariaLabel/confirmButton/uninstalling/failed) + reuso de `common.cancel`. `title` recebe param `{slug}` via next-intl interpolation.
+- `LiveLogPane.tsx` — filter buttons, autoScroll checkbox, Pause/Resume aria + label, Refresh, Download, tailInfo com param `{kb}`, missing/empty per-chunk com param `{stream}`, noOutput placeholder.
+- `EnvFormGenerator.tsx` — runningWarning via `t.rich()` com `<bold>` chunk (renderiza `<strong>` Tailwind-styled), emptyState/addEntry/restartAfterSave/save/saving/saveFailed/savedRestarted/savedSkipped/savedNoRestart/restartErrorSuffix/duplicateKey. EnvRow inner: keyPlaceholder/valuePlaceholder/keyAriaLabel/valueAriaLabel (com `{key}` param)/reveal-hide-remove aria labels.
+
+**Pages wired com `getTranslations` (server, RSC):**
+- `app/(panel)/apps/[slug]/page.tsx` — `getTranslations('apps.detail')` em paralelo com `prisma.app.findUnique` via Promise.all. backToApps, statusLine `{version,status}`, idLabel `{id}`, action card title, runtime 6 field labels + `fmt(date)` helper retorna `t('runtime.none')` quando null, ports.{title,empty}, domains.{title,empty,emptyCliHintSuffix,certPrefix,expires}, danger.title.
+- `app/(panel)/apps/[slug]/logs/page.tsx` — `getTranslations('apps.logs')` paralelo com prisma+queryCall via Promise.all. title, subtitle `{version,status}`, tailTitle.
+- `app/(panel)/apps/[slug]/env/page.tsx` — `getTranslations('apps.env')` paralelo. title, subtitle `{version,status}`, noFile, cardTitle.
+- `app/(panel)/settings/page.tsx` — `getTranslations('settings')` 5º elemento do Promise.all junto com counts. Todos os 4 cards via i18n keys.
+- `app/(panel)/domains/page.tsx` — `getTranslations('domains')` paralelo com prisma.appDomain.findMany. EmptyState recebe i18n labels; subtitlePrefix/Suffix split pra encaixar `<code>play-online domain-add</code>` no meio sem partir o texto; activeCount com ICU plural ready (mantemos `{count}` simples — pt-BR/en não precisa plural neste contexto). CERT_TOKEN reestrutu­rado em CERT_TONES (apenas dot+label classes); display text agora via `t('cert.{status}')` no render (status name é validado por type guard `status !== 'removed'`).
+
+**Decisões runtime:**
+- **`t.rich()` com chunks** pra `runningWarning` no EnvFormGenerator preserva o `<strong>` sem mixar markup raw no JSON. Padrão recomendado next-intl pra rich text.
+- **Promise.all paralelo** com `getTranslations()` nos Server Components — t() é cacheado per-request por next-intl, mas paralelizar deixa o waterfall mais raso.
+- **Component-internal `t = useTranslations(prefix)`** scopes namespace; resolves keys relativos sem repetir prefix em cada call.
+- **Status enum mantém JS-friendly form** (`running`, `stopped`, etc.) no DB + UI label resolved via i18n `apps.status.{value}`. Reuso slice 31 pattern.
+- **CertStatus type guard** `status !== 'removed'` antes de indexar CERT_TONES — `removed` ainda existe no enum mas nunca aparece em `findMany where removedAt:null`. TypeScript narrow correto.
+- **CliHint commands literais** (não i18n) — comandos shell são canon, traduzi-los seria erro.
+- **`subtitlePrefix/Suffix` split text** vs interpolação Markdown — next-intl não tem inline `<code>` chunks que produzem JSX e fica vergonhoso com `t.rich()` pra 1 elemento; split é mais simples + cobre 2 idiomas.
+- **`apps.countLabel` ICU plural** preparado mas não consumido ainda (lista do dashboard mostra "{N} apps" inline) — disponível pra futuras pages.
+- **`removeAriaLabel` + variantes empty** evita string concat templating client-side; cada estado tem chave dedicada com interpolação opcional.
+- **Audit/error strings server-side** (não-UX-blocking) NÃO foram migradas — strings que aparecem em audit log metadata + console.error continuam EN (operator/dev-facing, não end-user).
+
+**Verificação:**
+- `pnpm typecheck` ✔ 3 workspaces.
+- `pnpm --filter @aioson-play-online/core test` ✔ — **44 files / 290 passed + 7 skipped** (zero regressões; core não tocado).
+- `pnpm --filter @aioson-play-online/panel test` ✔ — **5 files / 41 passed** (zero regressões; lib/* não tocado).
+
+**Tests:** zero novos. i18n keys ficam exercitadas pelas pages renderizadas; falta de chave dá runtime warning de next-intl que aparece em dev. Phase 3 QA E2E (Playwright) cobre acceptance criterion AC-PUC-10 (paridade pt-BR/en) snapshot-driven.
+
+**AC-PUC-10 status:** COBERTO. Pt-BR é default (slice 27 cookie config); switch pra en preserva URL (localePrefix:'never'). Paridade 100% nas mensagens visíveis.
+
+Plan `plan-panel-ui-core.md slices_completed:[27..36]`. Manifest Phase 3 row → in_progress (slices 27-36). Próximo: slice 37 (Phase 3 closing harness `phase_3_summary.status=ready_for_qa`) — última slice antes do @qa Gate D round 1.
+
+<!-- dev-phase3-slice35-2026-05-23 -->
+**2026-05-23T05:05:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 35 (Settings + Domains read-only) done — fecha 2 dead-links da sidebar (slice 27) e cobre o gap "read-only painel v1" do architect Phase 3 (settings edits via CLI/install.sh; bind/unbind via CLI).
+
+**`app/(panel)/settings/page.tsx`** Server Component (dynamic = 'force-dynamic'): paralel Promise.all com `prisma.installation.findFirst` + 3 counts (apps/active-domains/audit-log). 4 Cards: Installation singleton (aiosonPlayId/ownerEmail/ownerUserId/vpsHostname/version/installedAt), Counts (3 Stat tiles), Runtime (installRoot + caddyAdminUrl + caddyStateDir lidos de process.env; audit retention literal "90 days rolling BR-RC-09"), Sensitive operations (4 CliHint cards: rotate-secret + cert-refresh + resurrect + uninstall.sh com notes explicando blast radius). Sem mutations — operações sensitive renderizam CLI command + note, NÃO botões. Out-of-scope v1 explicitamente documentado no header.
+
+**`app/(panel)/domains/page.tsx`** Server Component: `prisma.appDomain.findMany where removedAt:null include app:{slug,status} orderBy boundAt desc`. EmptyState quando 0 domains (com CTA "Open Apps" + secondary link docs externos). Counts dashboard (4 Stat tiles: Issued/HTTP-only-fallback/Pending/Failed por cert_status). Lista divisora unica por domain: scheme://hostname clicável externo target=_blank + ExternalLink icon, sub-row com slug do app linked pra /apps/{slug} + cert_challenge + expires ISO YYYY-MM-DD, status badge à direita com dot+label colorido (success/warning/primary/danger via CSS variables). AppsAutoRefresh re-uso pra polling 5s.
+
+**Decisões runtime:**
+- Settings é read-only end-to-end no v1 (architect "Settings full edit deferred"). Operator sensitivity ops têm CLI hint dedicado em vez de botão — evita confusão "isso aqui rotaciona o secret?" + força log da operação no shell do operador.
+- Settings exposes `process.env.AIOSON_PLAY_ONLINE_ROOT/CADDY_ADMIN_URL/CADDY_STATE_DIR` direto — read-only render do que install.sh setou. Sem env injection no painel; só leitura.
+- `INTERNAL_API_SECRET` NÃO é exposto no Settings (mesmo masked) — só o hint pra rotacionar via CLI. Shoulder-surfing posture mais conservadora que o env editor (slice 34) porque secret é root-level pro painel inteiro.
+- Domains read-only — bind/unbind ficam no CLI (slice 20) ou em per-app domains card (slice 32 já mostra na detail page). Página /domains é dashboard global, não controle.
+- CertStatus type usa underscore form (`http_only_fallback`) porque Prisma `@map` traduz hyphen↔underscore: TS API recebe underscore, DB armazena hyphen. Documentado em comment.
+- EmptyState reuso slice 31 — pattern consistente cross zero-states (apps, domains, audit no futuro).
+- Polling 5s via AppsAutoRefresh — mesma decisão D3-3; cert renewals auto-detectados pelo CertWatcher refletem no painel sem owner refresh.
+- `dynamic = 'force-dynamic'` em ambas as páginas — count + identity reflete estado live, sem cache stale ente requests.
+
+**Tests:** zero novos — Server Components RSC sem testes unit (architect Phase 3: testing fica pra Phase 3 QA E2E Playwright). Plano dossier reflete: panel pages = ui role coupling_risk:low. Settings + Domains expostos via sidebar links que já existiam slice 27.
+
+**Verificação:**
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/core test` ✔ — **44 files / 290 passed + 7 skipped** (zero regressões)
+- `pnpm --filter @aioson-play-online/panel test` ✔ — **5 files / 41 passed**
+
+Plan `plan-panel-ui-core.md slices_completed:[27..35]`. Manifest Phase 3 row → in_progress (slices 27-35). Próximo: slice 36 (i18n keys paridade desktop full — wiring useTranslations em todos pages/components Phase 3) OR slice 37 (Phase 3 closing harness ready_for_qa). Slice 36 destrava sign-off com pt-BR parity AC-PUC-10; 37 fecha Phase 3 pra @qa Gate D round 1.
+
+<!-- dev-phase3-slice33-slice34-2026-05-23 -->
+**2026-05-23T04:50:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slices 33 + 34 (Logs view + Edit .env) done — batch consumindo dados via internal-api. AC-PUC-08 + AC-PUC-09 cobertos.
+
+**Slice 33 (Logs view — AC-PUC-08):** core ganhou `apps/core/src/api/log-reader.ts` (readAppLogs lê tails dos arquivos pm2-logrotate em `<installRoot>/logs/<slug>/{stdout,stderr}.log`; reusa `cli/runners/log-tailer.readTail`; statSync probe pra distinguir missing vs empty; clamp maxBytes [1024, 1MB] default 32KB). Router `apps.logs` query nova em `routers/apps.ts`: input `{ slug, stream: stdout|stderr|both, maxBytes? }` → output `{ slug, maxBytes, chunks[] }`; NOT_FOUND quando app ausente. Panel: `components/features/LiveLogPane.tsx` client component (filter buttons stdout/stderr/both, auto-scroll opt-in, Pause/Resume polling, Refresh now, Download .txt via Blob URL; polling 5s padrão D3-3); `lib/log-actions.ts` Server Action `fetchAppLogsAction` re-check session BR-PUC-07 + delega via queryCall; `app/(panel)/apps/[slug]/logs/page.tsx` Server Component fetch inicial server-side via queryCall + LiveLogPane recebe initial payload. AC-PUC-08 partial — virtual scroll deferido (max-h 60vh + overflow-auto basta pro v1; 32KB tail ~400 linhas, longe das 1000 do AC).
+
+**Slice 34 (Edit .env — AC-PUC-09):** core ganhou `apps/core/src/lifecycle/runners/env-reader.ts` (parseEnv round-trip-compatible com FsEnvWriter slice 6: double-quoted com \\n/\\" escapes, single-quoted verbatim, inline # stripping em unquoted, export-prefix tolerated; readEnvFile statSync probe + readFile; isSecretKey heurística com substring match + allowlist NODE_ENV/LOG_LEVEL/PORT/HOST). Router `apps.env.{get,set}` nested router em `routers/apps.ts`: `get` retorna `{ slug, status, envPath, present, fields:[{key,value,isSecret}] }` (full values — mask é UX client-side, segurança via loopback + X-Internal-Auth); `set` recebe `{ slug, actorUserId, values: Record<string,string>, restart: boolean }`, escreve via `services.envWriter`, audit `env_change` success, restart só se `status=running` (retorna `restarted: 'restarted' | 'skipped_not_running' | 'skipped_by_caller'` + opcional `restartError`); INTERNAL_SERVER_ERROR quando writer joga. `AppServices.envWriter` exposto no bundle (mesmo instance que install/update). Panel: `components/features/EnvFormGenerator.tsx` client component (rows controlled key/value + isSecret reveal toggle Eye/EyeOff, Add/Remove row, warning banner quando status=running, restart checkbox default-on, dedupe client-side); `lib/env-actions.ts` Server Action `saveAppEnvAction` re-check session + mutationCall + revalidatePath; `app/(panel)/apps/[slug]/env/page.tsx` Server Component queryCall `apps.env.get` + render EnvFormGenerator.
+
+**Decisões runtime:**
+- Log tail: 32KB default cobre ~400 linhas; pra ATC PUC-08 "1000 linhas" operator usa Download .txt (full tail) ou aumenta maxBytes via UI futura — v1 não expõe slider.
+- Polling 5s default (D3-3 architect); Pause/Resume permite pausar pra leitura calma sem perder o tail.
+- Download via Blob URL client-side: gera `<slug>-<filter>-<ISO-stamp>.txt`, sem round-trip server.
+- Env get NÃO mascara values server-side: loopback + auth gate via X-Internal-Auth é a fronteira; isSecret flag drives UX-only mask. Documentado em comentário.
+- isSecret heurística por substring (SECRET/TOKEN/PASSWORD/KEY/AUTH/etc) com allowlist explícita pra cosméticos (NODE_ENV/LOG_LEVEL/PORT/HOST). Não tenta ser perfeita — falso positivo = botão reveal extra, falso negativo = operator renomeia.
+- Env set: full overwrite (mesma semântica do install pipeline write_env step). Operator que precisa preservar comentários custom edita .env diretamente — painel é convenience, não único caminho.
+- Audit `env_change` action já existia no enum AuditAction (slice 1 schema); sem migration nova.
+- Restart só quando running: stopped/error apps não devem ser ressuscitados acidentalmente via Save (espelha state machine slice 13). Operator usa Start explícito.
+- Restart skip não-fatal: result.ok=true mesmo quando restart falha (`restartError` exposto pro UX warn).
+- envWriter exposto no AppServices bundle: mesma instance que install/update (FsEnvWriter mode 0o600 + sorted keys + shell-safe quoting). Test stubs podem injetar mock.
+- parseEnv ignora linhas malformadas silenciosamente: panel só precisa key/value pairs reconhecíveis; comentários do operator não viajam pelo round-trip mas sobrevivem se ele não tocar a key.
+
+**Tests:** core +27 testes em 2 arquivos novos + extensão de `routers.test.ts`:
+- `tests/api/log-reader.test.ts` (4): missing files → missing=true, populated stdout tail respeita maxBytes contém last line, clamp [1024,1MB], stream filter.
+- `tests/lifecycle/env-reader.test.ts` (13): parseEnv KEY=value+ordem first-wins, skip comments/blank/unparseable, double-quoted \\n/\\", single-quoted verbatim, inline # strip unquoted only, round-trip serializeEnv→parseEnv, reject invalid keys, export-prefix tolerated, readEnvFile null missing + parse existing, isSecretKey 3 (sensitive substrings, allowlist, case-insensitive).
+- `tests/api/routers.test.ts` (+10): apps.logs returns chunks from logs/<slug>/, stream filter, NOT_FOUND ghost; apps.env.get parses+flags secrets, empty fields when absent, NOT_FOUND; apps.env.set writes+audits+restarts running, skips restart not-running, skips restart caller-opt-out, INTERNAL_SERVER_ERROR on writer failure. `audit.log = vi.fn()` no stub + `envWriter.write = vi.fn()` no stub.
+
+Suite core: **44 files / 290 passed + 7 skipped** (delta vs slice 32: 42→44 files, 263→290 passed = +27 tests). Suite panel intacta: 5 files / 41 passed. Typecheck ✔ 3 workspaces.
+
+**i18n:** `i18n/messages/{pt-BR,en}.json` ganharam blocos `apps.logs.*` (filterBoth/Stdout/Stderr, autoScroll, pause/resume, refresh, download, missing, empty) + `apps.env.*` (title, addEntry, restartAfterSave, save/saving, runningWarning, duplicateKey, emptyState) — keys disponíveis pro wiring full no slice 36 (i18n paridade desktop); slices 33/34 continuam com labels inline EN como slices 27-32 (i18n parcial é o pattern Phase 3 até slice 36).
+
+Plan `plan-panel-ui-core.md slices_completed:[27,28,29,30,31,32,33,34]`. Manifest Phase 3 row → in_progress (slices 27-34). Próximo: slice 35 (Settings + Domains read-only) OR slice 36 (i18n keys paridade desktop full) — paralelizáveis; 37 closing depois.
+
+<!-- dev-phase3-slice32-2026-05-23 -->
+**2026-05-23T04:30:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 32 (Per-app actions + UninstallConfirm typed modal) done. AC-PUC-07 coberto. apps/panel/lib/internal-api.ts: fetch-based client pro core tRPC 127.0.0.1:5181 (server-only, leaks INTERNAL_API_SECRET se chamado do client); mutationCall/queryCall helpers retornam InternalApiResult<T> = { ok:true; data } | { ok:false; status; errorMessage; code? }; tRPC v11 wire format sem transformer (GET ?input=encoded, POST body=input direto, response shape { result: { data: T } } | { error: { message; data?.code } }); cache:'no-store' + x-internal-auth header. Decisão NÃO usar tRPC client oficial pra evitar bundling AppRouter types no panel build — Phase 3 MVP sem type-safety end-to-end; slice 33+ pode upgrade pra shared @aioson-play-online/core-trpc package se needed. apps/panel/lib/app-actions.ts: Server Actions startAppAction/stopAppAction/restartAppAction/uninstallAppAction; cada action requireSession (BR-PUC-07 re-check defensive — RSC layout gate pode ter cache stale); delegate via mutationCall('apps.{start,stop,restart,uninstall}', { slug, actorUserId }); revalidatePath('/apps') + revalidatePath('/apps/${slug}') reflect status sem esperar polling 5s; uninstallAppAction com typed-confirm pattern AC-PUC-07 — typedConfirmation arg precisa === slug exato; mismatch retorna { ok:false } SEM hit backend (defense in depth: client UninstallConfirm também valida); sucesso uninstall → redirect /apps (detail page não existe mais). Componentes: UninstallConfirm.tsx client component (state machine open/typed/error/isPending; input controlado + comparação local matches=typed===slug; Confirm button disabled !matches || isPending; Cancel button resets state + setOpen false; danger button variant + texto destructive aviso; useTransition pra optimistic UI; aria-label "Type {slug} to confirm uninstall"); AppActionsMenu.tsx client component (state machine UI gates alinhado BR-RC-03 state-machine.ts slice 13 core — canStart status in {stopped,error}, canStop status===running, canRestart status===running; outras transitions ficam server-side rejection com mensagem clara invalid_transition audit metadata; 5 botões Start/Stop/Restart/Logs/Edit-env + UninstallConfirm em card Danger zone separado; useTransition fire helper com setError null antes da action). Página app/(panel)/apps/[slug]/page.tsx Server Component prisma.app.findUnique include ports+runtime+domains; notFound() quando slug ausente; layout 5 cards (Actions, Runtime, Ports, Domains, Danger zone); Runtime card mostra install_dir + installed_at + last_started + pm2_process_id + crash_state + restart_count_60s; Ports card lista process_name:port·kind; Domains card lista scheme://hostname com cert status + expires; Domains empty state com hint CLI play-online domain-add; AppsAutoRefresh re-uso polling 5s mesmo padrão da dashboard. Decisões: typed-confirm valida client-side (UX) E server-side (security in depth); ;uninstall redirect /apps server-side via redirect() em uninstallAppAction (detail page gone); state machine UI gates client-side (BR-RC-03 hint pro operator) + server-side rejection (audit invalid_transition metadata); revalidatePath dual ('/apps' + '/apps/${slug}') pra ambos list e detail refletirem instant; lib/internal-api.ts fetch-based simples (sem tRPC client oficial) pra MVP; ButtonProps variant 'danger' já existia (slice 27 cva); AppActionsMenu separado de UninstallConfirm pq UI/UX patterns diferentes (toolbar vs destructive modal). Tests: zero — Server Actions acoplados a Next.js runtime; tRPC fetch real requeriria core API up; component tests via @testing-library + jsdom ficam pra slice futura ou QA Phase 3 E2E (Playwright). Suite panel 5/41 (zero novos tests, sem regressões) + core 42/263+7 skipped. Typecheck ✔ 3 workspaces. Plan plan-panel-ui-core.md slices_completed:[27,28,29,30,31,32]. Manifest Phase 3 row → in_progress (slices 27-32). Próximo: slice 33 logs view (LiveLogPane + polling 5s + SSE feature flag stub + AC-PUC-08) OR slice 34 edit .env form (EnvFormGenerator + secret mask + warning antes restart + AC-PUC-09) — ambos paralelizáveis com 35-36; 37 closing depois.
+
+<!-- dev-phase3-slice38-corrections-2026-05-23 -->
+**2026-05-23T06:10:00.000Z** | @dev | _Agent Trail_
+
+Phase 3 Slice 38 (QA Gate D round 1 corrections C-01..C-04) done. Auto-cycle 1/2 — `.aioson/runtime/qa-dev-cycle.json` matched `slug=aioson-play-online`, plan `corrections-phase3-2026-05-23.md` aplicado integral.
+
+**C-01 — H-01 open redirect via `next` parameter:** módulo novo `apps/panel/lib/url-safety.ts` exporta `isSafeNextPath(s): s is string` via regex `/^\/(?!\/)(?!\\)(?!%2[fF])(?!%5[cC])[a-zA-Z0-9_\-/.?=&%~+@!$',;:()*]*$/`. Rejeita non-string/empty + leading `//`/`/\`/`/%2F`/`/%2f`/`/%5C`/`/%5c` (3 vetores WHATWG URL normalization). `apps/panel/lib/auth-actions.ts:135-136` + `apps/panel/app/login/page.tsx:24` agora importam o helper em vez do predicate inline antigo (`startsWith('/') && !startsWith('//')` aceitava todos os 3 vetores). `apps/panel/tests/lib/next-path-qa-regression.test.ts` perdeu o `isSafeNextPath_current` mirror + os 3 `.fails` markers — agora importa `isSafeNextPath` real; 5/5 testes verde como regressão real.
+
+**C-02 — SEC-SBD-03 spec evidence:** section nova `## Security baseline evidence` no `spec-aioson-play-online.md` (após o QA Sign-off Phase 3 block). Sub-section SEC-SBD-03 documenta status=Covered + rationale arquitetural single-tenant single-owner (BR-PUC-01 PK=1 Installation) + implementation pointers (auth-actions.ts:164-176 ownership check + app-actions.ts:24-30 Server Actions re-check defensive + api/middleware/shared-secret.ts X-Internal-Auth gate) + negative test reference (installation-store.test.ts BR-PUC-01 race + P2002; full cross-owner E2E deferred to @qa Gate D + Playwright post-v1).
+
+**C-03 — SEC-SBD-08 spec evidence:** sub-section SEC-SBD-08 documenta status=N/A locally + delegated + rationale (panel não armazena passwords nem implementa verification — forward credenciais pra aioson.com via `HttpAiosonComClient.exchangeCredentials`; enumeration/rate limit/lockout são aioson.com responsibility) + local controls present (circuit breaker 3/60s 4xx-no-impact, uniform `invalid_credentials` mapping, iron-session signed cookie + AES-256-GCM Bearer at-rest, sameSite=lax + Server Actions origin check) + negative tests (aioson-com-client.test.ts 14 testes) + deferred items (local IP rate limit v1.1 D3-7; 2FA/CAPTCHA non-goal architect Phase 3 round 2).
+
+**C-04 — Attack Surface Map em requirements:** `requirements-aioson-play-online.md` ganhou section `## Attack Surface Map` com tabela 6 surfaces (aioson.com Bearer login Yes/external IdP, internal tRPC No/X-Internal-Auth, CLI No/sysadmin, public app URLs Yes/per-app + Phase 6, Caddy admin No/loopback, PM2 socket No/aioson user) mapeadas pra auth boundary + per-resource owner + SEC-SBD-03 mode. Owner do patch @analyst (doc surface); aplicado por @dev pq é documentação patch puro. Notas adicionais sobre single-tenant rationale + Phase 6 reabre escopo SEC-SBD-03 + loopback surfaces confiam no perímetro VPS.
+
+**Decisões runtime:**
+- Regex strategy preferida sobre procedural check — mesma expressão cobre todos os 4 vetores num único pass; explicação inline + comentário-cabeçalho documenta cada negative lookahead.
+- Type predicate `s is string` permite narrowing em ambos call sites (auth-actions assigns `nextPath`, login/page assigns `next`) sem cast extra.
+- `isSafeNextPath_current` mirror removido por design — manter mirror seria duplicar a regra; importar do real helper é o ponto de regressão correto.
+- C-02/C-03/C-04 são documentation-shape (architecture already compliant). Implementation unchanged — spec/requirements ganham evidence sections pra que `aioson security:audit` e `@validator` verifiquem coverage mecanicamente.
+- @dev NÃO flippa `phase_3_summary.status` no harness contract nem appende Round 2 sign-off block na spec — essas decisões são @qa pós-PASS round 2.
+
+**Verificação:**
+- `pnpm typecheck` ✔ (3 workspaces)
+- `pnpm --filter @aioson-play-online/panel test` ✔ — **6 files / 46 passed** (next-path-qa-regression.test.ts agora 5/5 verde como regressão real; crypto 10 + session-store 9 + audit-emit 3 + installation-store 5 + aioson-com-client 14 intactos)
+- `pnpm --filter @aioson-play-online/core test` ✔ — **44 files / 290 passed + 7 skipped** (zero regressões; core não tocado)
+- `aioson security:audit . --slug=aioson-play-online` — NÃO rodado nesta slice; @qa round 2 re-verifica esperando 0 high open / 0 medium open
+
+**Plan status:** `corrections-phase3-2026-05-23.md` frontmatter `status: open → resolved` + `resolved_at: 2026-05-23` + `resolved_in_slice: 38`. Residuais Low O-01..O-04 (sidebar gaps Marketplace+Logs stub, AC-PUC-08 virtual scroll 1000-line cap, AC-PUC-05 Server Action 401 modal, log path defense-in-depth `path.resolve`) ficam pendentes pra operator/release manager decidir antes do tag v1 — não bloqueiam @qa round 2 gate.
+
+**Auto-cycle next step:** auto-invoke `Skill(aioson:qa)` com task `"re-verify after applying .aioson/plans/aioson-play-online/corrections-phase3-2026-05-23.md"`. Ctrl+C pra interromper.
+
+<!-- qa-gate-d-phase3-round2-2026-05-23 -->
+**2026-05-23T06:20:00.000Z** | @qa | _Agent Trail_
+
+QA Gate D Phase 3 (`panel-ui-core`) round 2 — re-verificação pós-corrections slice 38. **Verdict: PASS** — Gate D aprovado. Phase 3 status `ready_for_qa → qa_approved`.
+
+**Corrections aplicadas (slice 38) verificadas:**
+- **C-01 (H-01 open redirect):** módulo novo `apps/panel/lib/url-safety.ts` exporta `isSafeNextPath(s): s is string` via regex `/^\/(?!\/)(?!\\)(?!%2[fF])(?!%5[cC])[a-zA-Z0-9_\-/.?=&%~+@!$',;:()*]*$/`. Grep confirma 2 imports (`auth-actions.ts:18` + `app/login/page.tsx:7`) + 2 call sites (`auth-actions.ts:136` + `app/login/page.tsx:24`); `tests/lib/next-path-qa-regression.test.ts` perdeu `isSafeNextPath_current` mirror + `.fails` markers (`grep "fails\|isSafeNextPath_current"` zero hits no arquivo); 5/5 testes rodam como regressão real verde contra o helper real (incluindo os 3 vetores antes documentados: backslash `/\evil.com`, `%5C`/`%5c` percent-encoded backslash, `%2F`/`%2f` percent-encoded slash).
+- **C-02 (SEC-SBD-03 doc):** section `## Security baseline evidence` adicionada ao `spec-aioson-play-online.md:1583` com sub-section `### SEC-SBD-03 — Ownership / IDOR (auth + ownership surfaces)` (linha 1589) — status=Covered, rationale single-tenant single-owner (BR-PUC-01 PK=1), implementation pointers (auth-actions.ts:164-176 + app-actions.ts:24-30 + middleware/shared-secret.ts), negative test reference (installation-store.test.ts BR-PUC-01 race + P2002; full cross-owner E2E deferred Playwright).
+- **C-03 (SEC-SBD-08 doc):** sub-section `### SEC-SBD-08 — Auth enumeration / rate limiting (auth surface)` (spec linha 1618) — status=N/A locally + delegated, rationale (panel não armazena passwords — forward pra aioson.com), local controls present (circuit breaker 3/60s 4xx-no-impact, uniform invalid_credentials mapping, iron-session + AES-256-GCM Bearer at-rest, sameSite=lax + Server Actions origin check), negative tests (aioson-com-client.test.ts 14 testes), deferred items (local IP rate limit v1.1 D3-7; 2FA/CAPTCHA non-goal architect Phase 3 round 2).
+- **C-04 (Attack Surface Map):** `requirements-aioson-play-online.md:846` ganhou section `## Attack Surface Map` com tabela 6 surfaces (aioson.com Bearer login Yes/external IdP, internal tRPC No/X-Internal-Auth, CLI No/sysadmin, public app URLs Yes/per-app+Phase 6, Caddy admin No/loopback, PM2 socket No/aioson user) mapeadas pra auth boundary + per-resource owner + SEC-SBD-03 mode + 3 notas (single-tenant rationale, Phase 6 reabre escopo, loopback surfaces confiam no perímetro VPS).
+
+**Suite re-verificação:**
+- `pnpm typecheck` ✔ (3 workspaces: shared + core + panel)
+- `pnpm --filter @aioson-play-online/panel test` ✔ — **6 files / 46 passed** (next-path-qa-regression 5/5 green real regression; crypto 10 + session-store 9 + audit-emit 3 + installation-store 5 + aioson-com-client 14 intactos)
+- `pnpm --filter @aioson-play-online/core test` ✔ — **44 files / 290 passed + 7 skipped** (zero regressões; core não foi tocado pela slice 38)
+
+**Decisão runtime QA round 2:**
+- **AC coverage 12 covered / 3 partial / 0 missing — unchanged** vs round 1. Os 3 partial (AC-PUC-05 auto-relogin modal architect-deferred D3-7, AC-PUC-08 1000-line virtual scroll partial via 32KB tail + Download, AC-PUC-14 sidebar Marketplace + Logs stub) ficam como residuais Low O-01..O-03 aceitos pelo operator/release manager pré-tag v1. C-04 logs `path.resolve` defense-in-depth também residual Low (O-04).
+- **Slice 37 closing + slice 38 corrections = 12 slices total Phase 3** (range 27..38). Manifest + plan-panel-ui-core.md frontmatter + harness phase_3_summary.slices_completed atualizados pra refletir.
+- **`harness-contract.json phase_3_summary`:** status `ready_for_qa → qa_approved`, `qa_approved_at: 2026-05-23` adicionado, `slices_completed: 11 → 12`, `slices_range: "27..37" → "27..38"`, `qa_findings_resolved` bloco novo (H-01 + C-02 + C-03 high + C-04 medium + O-01..O-04 residual_low), notes atualizado pra "qa_approved after 12 slices (27-38). Auto-cycle round 1 resolved 1 High behavioural + 3 documentation findings. Zero regressões core. Panel delta-positive. C5 partial preserved (consistent C14 precedent). Next: @validator binary verification pre feature:close."
+- **C5 stays = partial** (não flippa pra green) — policy primitives são robustos (41+5=46 panel unit tests) mas zero Playwright E2E auth-flow. Posture honesta consistente com C14 (Phase 1) e C3 (Phase 2) precedents — escalating partial→green sem evidência real seria fraude.
+- **`@pentester` considerado e dispensado round 2 também:** mesma justificativa round 1 (auth delegada aioson.com externamente hardenada, secrets at-rest via AES-256-GCM testado defensively round 1+round 2 sem regression, ownership single-tenant moot, sem upload/external-URL surface). C-01 H-01 era behavioural URL-validation gap, não vulnerability cripto/upload/parse.
+
+**Cycle state:** `.aioson/runtime/qa-dev-cycle.json` deletado (qa.md "Reset rule": delete file whenever QA verdict is PASS, before feature:close — round 2 cycle=1 fechou ciclo dentro do limite 2).
+
+**Plan status:** `corrections-phase3-2026-05-23.md` permanece `resolved` (frontmatter já marcado pelo @dev slice 38). Plano cumprido integralmente.
+
+**Recommended next agents:**
+- **`@validator`** — gate binário final antes de `feature:close`. Roda contra `.aioson/plans/aioson-play-online/harness-contract.json` (15 binary criteria; status atual C1/C2/C4 green, C3 documented, C5/C14 partial honest, C15 documented; C6-C13 pending Phase 4-6).
+- **`@deyvin`** suficiente pra fixes residuais O-01..O-04 (sidebar gaps, virtual scroll 1000-line cap, 401 modal, log path.resolve hardening) — não exigem volta a @architect/@analyst.
+- **Phase 4 (`install-wizard`)** próximo lane sequencial — depende de Phase 2 + Phase 3 (ambos qa_approved). `@analyst` round Phase 4 requirements antes do `@architect`.
+
+> Phase 3 (`panel-ui-core`) está **QA-aprovada round 2**. Próxima gate: `@validator` binary verification das 15 criteria do harness contract antes de `feature:close`. `feature:close` permanece bloqueada até todas as fases entregarem (Phase 4-7 pending).

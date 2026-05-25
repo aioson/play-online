@@ -885,6 +885,178 @@ export default createMiddleware(routing);  // resolve locale via cookie, sem red
 - **Health check pós-install**: probe `GET /api/health` OU `/api/aioson-play` em loop até 120s. Timeout = install com `warning`, mas não falha.
 - **SSE**: Fastify SSE plugin (`fastify-sse-v2`). Painel consome via `EventSource` browser nativa.
 
+## Phase 4 — `install-wizard` architecture (round 2 refinement — 2026-05-25)
+
+> Resolve 4 decisões pendentes flagadas pelo @analyst após requirements Phase 4. Corrige alinhamento cripto. Supersede decisões genéricas da seção anterior quando conflitam.
+
+### D4-1 — SSE routing: Next.js Route Handler proxy
+
+**Decision:** SSE streama via Next.js Route Handler (`app/api/install/stream/route.ts`), que atua como proxy do endpoint core Fastify (`/trpc/install.stream` subscription ou SSE endpoint dedicado em `/install/events/:sessionId`).
+
+**Rationale:**
+- `INTERNAL_API_SECRET` permanece server-side (browser NUNCA fala com :5181 diretamente) — pattern consistente com `lib/internal-api.ts`.
+- Route Handler usa `ReadableStream` + `TextEncoder` para pipe de eventos; overhead mínimo (apenas forward).
+- Auth: Route Handler valida OwnerSession cookie + `install_sessions.owner_user_id` match ANTES de abrir o pipe ao core.
+- Reconnect: client envia `Last-Event-ID` header → Route Handler repassa ao core → core faz `SELECT FROM install_session_logs WHERE seq > ?`.
+
+**Core side:** endpoint Fastify dedicado `GET /install/events/:sessionId` (fora do tRPC umbrella — SSE não é query/mutation; tRPC v11 subscriptions são WebSocket-only). Protected por `X-Internal-Auth`. Fastify `reply.raw.write()` + `text/event-stream` content-type.
+
+**Panel side:** `EventSource` browser nativa apontando para `/api/install/stream?sessionId=<id>`. Sem library extra.
+
+### D4-2 — State machine: hand-rolled enum + transition map
+
+**Decision:** NÃO usar XState. Implementar com `canTransition(current, action)` + transition map puro — mesmo pattern de `apps/core/src/lifecycle/state-machine.ts` (Phase 1 slice 13).
+
+**Rationale:**
+- Wizard é essencialmente linear (url → envs → auth? → review → installing → done/error/cancelled).
+- Única branch não-trivial é cancel (qualquer step → cancelled).
+- XState v5 = ~30KB bundle + learning curve + persistence adapter. Overkill para 8 estados e ~12 transições.
+- Pattern já testado e aprovado pelo QA em Phase 1.
+
+**Implementation:**
+```typescript
+// apps/core/src/install-wizard/state-machine.ts
+type WizardStep = 'url' | 'envs' | 'auth' | 'review' | 'installing' | 'done' | 'cancelled' | 'error';
+type WizardAction = 'advance' | 'cancel' | 'start_install' | 'complete' | 'fail' | 'retry';
+
+const TRANSITIONS: Record<WizardStep, Partial<Record<WizardAction, WizardStep>>> = {
+  url:        { advance: 'envs', cancel: 'cancelled' },
+  envs:       { advance: 'auth', cancel: 'cancelled' },  // auth ou review depende de requires_auth_embedded
+  auth:       { advance: 'review', cancel: 'cancelled' },
+  review:     { start_install: 'installing', cancel: 'cancelled' },
+  installing: { complete: 'done', fail: 'error', cancel: 'cancelled' },
+  error:      { retry: 'installing', cancel: 'cancelled' },
+  done:       {},
+  cancelled:  {},
+};
+```
+
+`envs.advance` resolve pra `review` quando `requires_auth_embedded === false` (runtime check, não na tabela estática).
+
+### D4-3 — Session ID storage: iron-session payload extension
+
+**Decision:** Estender `PanelSessionData` com `installSessionId?: string`. Cookie iron-session já existe; adicionar um campo opcional é zero-overhead.
+
+**Rationale:**
+- Cookie já é signed + httpOnly + SameSite=lax — seguro contra tamper.
+- Auto-expires com a sessão (não precisa de cleanup dedicado).
+- Nenhum cookie extra, nenhum query param persistente (URL limpa).
+- Wizard resume: `getSession().installSessionId` → lookup `install_sessions`.
+
+**Interface:**
+```typescript
+// apps/panel/lib/session.ts (extend)
+export interface PanelSessionData {
+  sessionId?: string;
+  installSessionId?: string;  // D4-3: wizard session tracking
+}
+```
+
+Clear do `installSessionId` quando wizard finaliza (done/cancelled/error) via Server Action `completeWizardAction`.
+
+### D4-4 — Database provisioning: same server, scoped grants
+
+**Decision:** Wizard cria DB + user no mesmo MariaDB/Postgres que hospeda o Play Online. Sem Docker container separado.
+
+**Rationale:**
+- Simplicidade v1: `CREATE DATABASE` + `CREATE USER` + `GRANT ALL ON db.* TO user` é atômico e reversível (`DROP DATABASE`, `DROP USER`).
+- Operator já gerencia backups do servidor inteiro — DB do app vive ao lado do DB do Play Online.
+- Docker/container isolation é escalação de complexidade que pertence à Phase 7 (Hostinger homologation).
+- Cleanup no uninstall: `DROP DATABASE aioson_app_<slug>` + `DROP USER aioson_app_<slug>` (se `managed_db: true` no manifest_snapshot metadata).
+
+**Naming convention:**
+- DB: `aioson_app_<slug>` (underscores no slug hyphen: `my-app` → `aioson_app_my_app`)
+- User: `aioson_app_<slug>` (mesmo)
+- Password: 24 chars `crypto.randomBytes(18).toString('base64url')`
+
+**Implementation location:** `apps/core/src/install-wizard/db-provisioner.ts` — módulo isolado com interface `DbProvisionerLike` para testes com stub.
+
+### D4-5 — Crypto alignment: HKDF-SHA256 (corrige PBKDF2 anterior)
+
+**Decision:** Form data encryption usa HKDF-SHA256 (mesmo padrão de `apps/panel/lib/crypto.ts` Phase 3), NÃO PBKDF2 como mencionado na architecture anterior.
+
+**Rationale:**
+- Phase 3 já implementou e testou AES-256-GCM + HKDF-SHA256 com 10 unit tests.
+- Reutilizar `encryptBearer`/`decryptBearer` diretamente (renomear não necessário — a API é genérica o suficiente).
+- HKDF info tag versionada: `"aioson-play-online/install-session/v1"` (distinta da session tag `"aioson-play-online/owner-session/v1"`).
+- Consistência interna > performance teórica marginal de PBKDF2 em cenários que não se aplicam aqui (não há brute-force contra form data cifrado at-rest).
+
+### Módulos novos Phase 4 (concrete tree)
+
+```
+apps/core/src/install-wizard/
+├── state-machine.ts          — D4-2: canTransition + types
+├── session-store.ts          — CRUD install_sessions (Prisma)
+├── log-emitter.ts            — append to install_session_logs + SSE event shape
+├── dns-probe.ts              — BR-IW-02: dns.resolve4 + IP comparison
+├── env-example-parser.ts     — BR-IW-04: parse .env.example with sections/secrets/comments
+├── db-provisioner.ts         — D4-4: CREATE DATABASE/USER, DROP on cleanup
+├── resource-estimator.ts     — BR-IW-07: heuristic RAM/disk/CPU
+├── marketplace-client.ts     — BR-IW-08: download tarball + checksum verify
+├── orchestrator.ts           — main pipeline: download → checksum → extract → npm → build → migrate → env → pm2 → caddy → health
+└── index.ts                  — re-exports
+
+apps/core/src/api/routers/
+└── install-wizard.ts         — tRPC router: create/advance/cancel/retry + GET events SSE endpoint
+
+apps/panel/
+├── app/api/install/stream/route.ts    — D4-1: SSE proxy Route Handler
+├── app/(panel)/install/
+│   ├── page.tsx                       — wizard entry (redirect if no active session)
+│   ├── [step]/page.tsx                — dynamic step pages (url/envs/auth/review/installing)
+│   └── layout.tsx                     — wizard chrome (progress stepper + cancel button)
+├── components/features/wizard/
+│   ├── WizardStepper.tsx              — progress indicator (4 steps)
+│   ├── DnsStatusBadge.tsx             — 3-state visual feedback
+│   ├── EnvFormGenerator.tsx           — reuse existing + extend with sections/secrets
+│   ├── AuthEmbeddedForm.tsx           — step 3 form
+│   ├── ReviewSummary.tsx              — step 4 summary
+│   ├── InstallTerminal.tsx            — SSE log viewer (reuse LiveLogPane pattern)
+│   └── ErrorRecoveryCard.tsx          — retry/rollback/ssh options
+├── lib/
+│   ├── wizard-actions.ts              — Server Actions (createSession, advanceStep, cancel, retry)
+│   └── wizard-sse.ts                  — EventSource hook + reconnect logic
+```
+
+### Implementation sequence (slices sugeridas para @dev)
+
+1. **Schema delta** — Prisma model `InstallSession` + `InstallSessionLog` + migration 0004 + AuditAction +3
+2. **State machine** — `install-wizard/state-machine.ts` + tests
+3. **Session store** — `install-wizard/session-store.ts` + CRUD tests
+4. **DNS probe** — `install-wizard/dns-probe.ts` + tests (mock dns.resolve4)
+5. **Env example parser** — `install-wizard/env-example-parser.ts` + tests (fixtures com sections/secrets/comments)
+6. **Marketplace client** — `install-wizard/marketplace-client.ts` (download + SHA-256 checksum verify) + tests
+7. **DB provisioner** — `install-wizard/db-provisioner.ts` + interface + tests
+8. **Resource estimator** — `install-wizard/resource-estimator.ts` + tests
+9. **Log emitter** — `install-wizard/log-emitter.ts` (append DB + SSE event shape) + tests
+10. **Orchestrator** — `install-wizard/orchestrator.ts` (pipeline steps + rollback + SSE emit) + integration tests
+11. **tRPC router** — `api/routers/install-wizard.ts` (create/advance/cancel/retry) + router tests
+12. **SSE Fastify endpoint** — `GET /install/events/:sessionId` + handler
+13. **Panel Route Handler** — `app/api/install/stream/route.ts` (D4-1 proxy)
+14. **Panel wizard pages** — step pages + layout + stepper + forms
+15. **Panel wizard actions** — Server Actions + session extension (D4-3)
+16. **Panel SSE client** — EventSource hook + InstallTerminal component
+17. **Error recovery UX** — ErrorRecoveryCard + retry/rollback/ssh
+18. **i18n** — wizard keys pt-BR/en parity
+19. **Closing** — harness contract C6+C7 readiness; ready_for_qa
+
+### Decisions from prior architecture section that remain valid
+
+- `.env.example` parser: custom impl (confirmed — `dotenv` npm doesn't preserve comments)
+- DNS validation: `dns.promises.resolve4` + VPS IP comparison (confirmed)
+- Cancel pre-confirm: zero side-effects (confirmed)
+- Health check: `/api/health` OR `/api/aioson-play`, 120s timeout, non-blocking warning (confirmed)
+
+### Decisions overridden
+
+| Prior | Now | Reason |
+|---|---|---|
+| XState v5 | Hand-rolled enum+map (D4-2) | Overkill for linear wizard; consistency with Phase 1 |
+| PBKDF2 key derivation | HKDF-SHA256 (D4-5) | Consistency with Phase 3 `lib/crypto.ts` already in prod |
+| Fastify SSE direct to browser | Next.js Route Handler proxy (D4-1) | INTERNAL_API_SECRET stays server-side |
+
+> **Gate B:** Phase 4 architecture approved — @dev can proceed after @ux-ui produces wizard visual spec.
+
 ## Phase 5 — `manifest-evolution` architecture
 
 ### Concerns
@@ -909,6 +1081,72 @@ export default createMiddleware(routing);  // resolve locale via cookie, sem red
   3. `targets: ["vps"]` + `requires_services` não-vazio + `requires_auth_embedded: false` → rejeita
 - **PR em `aioson-com`** (fora deste repo): coordenar via feature flag `targets_v2_enabled`; rollout em staging primeiro.
 - **Tarball signature**: HMAC SHA-256 com key compartilhada `MARKETPLACE_HMAC_KEY` (env do `aioson.com` + env do Play Online); rotação requer coordenação cross-repo.
+
+## Phase 5 — `manifest-evolution` architecture (round 2 refinement — 2026-05-25)
+
+> Resolve 4 decisões pendentes flagadas pelo @analyst. Phase 5 é lightweight (sem UI, sem migration neste repo) — puro contrato Zod + validator + parser update.
+
+### D5-1 — Package boundary: embedded in `packages/shared`
+
+**Decision:** Zod schemas + validator ficam em `packages/shared/src/manifest/`. NÃO publicar `@aioson/manifest-validator` como npm package separado no v1.
+
+**Rationale:**
+- Monorepo workspace reference (`@aioson-play-online/shared`) já resolve. Publicar npm package adiciona release pipeline + versioning overhead sem consumidor externo real (aioson-com duplica as regras server-side de qualquer forma — schemas Zod são referência canônica, não runtime compartilhado cross-repo).
+- Quando estabilizar e o `aioson-com` quiser consumir diretamente, extrair é trivial (`pnpm publish --filter shared`).
+
+### D5-2 — Compat matrix: strict version, passthrough unknowns
+
+**Decision:** Play Online v1 aceita `manifest_schema_version: "1.0"` e `"2.0"`. Qualquer outro valor (e.g. `"3.0"`) é rejeitado com mensagem clara: "manifest version {v} not supported by this Play Online version — update Play Online or downgrade the manifest."
+
+**Rationale:**
+- Forward-compat via `passthrough()` cobre campos desconhecidos dentro de v2.0 sem quebrar. Mas uma versão major nova (`"3.0"`) pode ter semântica breaking (e.g. `targets` vira objeto em vez de array) — rejeitar é mais seguro que tentar ignorar.
+- Desktop Play segue a mesma política: aceita v1 e v2; rejeita unknown version.
+
+### D5-3 — JSON Schema hosting: static file on CDN path
+
+**Decision:** JSON Schema gerado build-time (`pnpm build:schema`) → output `packages/shared/dist/manifest-v2.schema.json`. Deploy no `aioson.com` como static file em `/schemas/manifest-v2.json` (CDN path, cache 24h, versionado por path não query string).
+
+**Rationale:**
+- Static file = cache-friendly, zero runtime overhead, não precisa de endpoint dinâmico.
+- Path versionado (`/schemas/manifest-v2.json`, não `/schemas/manifest.json?v=2`) — URLs estáveis pra `$schema` em JSON files.
+- Build script: `zod-to-json-schema` + `writeFileSync` no `packages/shared/scripts/gen-json-schema.mjs`.
+
+### D5-4 — HMAC key distribution: env var via install.sh
+
+**Decision:** `MARKETPLACE_HMAC_KEY` setada no `.env` do Play Online pelo `install.sh`. Key gerada e distribuída pelo admin do `aioson.com` (out-of-band). Rotação = re-run install.sh com novo valor + update no `aioson.com` admin panel.
+
+**Rationale:**
+- Simplicidade v1. Key sharing via env var é o mesmo pattern de `INTERNAL_API_SECRET`.
+- Play Online verifica HMAC apenas se `MARKETPLACE_HMAC_KEY` está presente no env; ausente = skip (graceful degrade, checksum-only).
+- Rotação manual é aceitável v1 (key changes são raras; marketplace é single-party).
+
+### Módulos Phase 5 (concrete tree)
+
+```
+packages/shared/src/manifest/
+├── schema-v1.ts        — Zod schema v1.0 (slug, version, name + passthrough)
+├── schema-v2.ts        — Zod schema v2.0 (extends v1 + targets, vps_partial, etc.)
+├── validator.ts         — detectSchemaVersion() + validateManifest() + cross-field refinements
+├── types.ts             — ManifestV1, ManifestV2 exported types
+└── index.ts             — re-exports
+
+packages/shared/scripts/
+└── gen-json-schema.mjs  — build-time: zod-to-json-schema → dist/manifest-v2.schema.json
+
+apps/core/src/lifecycle/
+└── manifest.ts          — UPDATE: consume validator from packages/shared instead of inline Zod
+```
+
+### Implementation sequence (slices sugeridas para @dev)
+
+1. **Zod schemas v1 + v2** — `packages/shared/src/manifest/{schema-v1,schema-v2,types}.ts` + tests
+2. **Validator + cross-field refinements** — `validator.ts` + tests (BR-ME-03/04/05)
+3. **JSON Schema gen script** — `gen-json-schema.mjs` + build integration
+4. **Core parser update** — `apps/core/src/lifecycle/manifest.ts` consumes shared validator; BR-ME-01/02
+5. **HMAC verification helper** — `packages/shared/src/manifest/hmac.ts` (optional, consumed by marketplace-client)
+6. **Closing** — harness C8+C9 readiness, ready_for_qa
+
+> **Gate B:** Phase 5 architecture approved — @dev can proceed.
 
 ## Phase 6 — `sdk-embedded-auth` architecture
 

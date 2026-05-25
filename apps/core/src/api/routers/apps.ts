@@ -1,6 +1,10 @@
+import { join } from 'node:path';
+
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
+import { isSecretKey, readEnvFile } from '../../lifecycle/runners/env-reader.js';
+import { readAppLogs, type LogStream } from '../log-reader.js';
 import { protectedProcedure, router } from '../trpc.js';
 
 // All mutations require X-Internal-Auth. Inputs are validated by Zod; the
@@ -151,6 +155,152 @@ export const appsRouter = router({
 
   restart: protectedProcedure.input(slugActor).mutation(async ({ ctx, input }) => {
     return ctx.services.restart.restart(input);
+  }),
+
+  /**
+   * Phase 3 slice 33 — tail pm2-logrotate output for the panel's logs view.
+   * AC-PUC-08: last N bytes (~1000 lines) per stream, optional stdout/stderr
+   * filter, panel-side rendering / download.
+   */
+  logs: protectedProcedure
+    .input(
+      z.object({
+        slug,
+        stream: z.enum(['stdout', 'stderr', 'both']).default('both'),
+        maxBytes: z.number().int().min(1024).max(1024 * 1024).optional(),
+      }),
+    )
+    .query(async ({ ctx, input }) => {
+      const exists = await ctx.services.prisma.app.findUnique({
+        where: { slug: input.slug },
+        select: { slug: true },
+      });
+      if (!exists) {
+        throw new TRPCError({
+          code: 'NOT_FOUND',
+          message: `app '${input.slug}' not found`,
+        });
+      }
+      const streams: LogStream[] =
+        input.stream === 'both' ? ['stdout', 'stderr'] : [input.stream];
+      return readAppLogs({
+        slug: input.slug,
+        streams,
+        ...(input.maxBytes !== undefined ? { maxBytes: input.maxBytes } : {}),
+        installRoot: ctx.services.installRoot,
+      });
+    }),
+
+  /**
+   * Phase 3 slice 34 — read the app's `.env` for the edit form. Values are
+   * always returned in full (loopback API behind X-Internal-Auth); the
+   * `isSecret` flag drives client-side masking with a reveal toggle.
+   */
+  env: router({
+    get: protectedProcedure
+      .input(z.object({ slug }))
+      .query(async ({ ctx, input }) => {
+        const app = await ctx.services.prisma.app.findUnique({
+          where: { slug: input.slug },
+          select: { slug: true, installDir: true, status: true },
+        });
+        if (!app) {
+          throw new TRPCError({
+            code: 'NOT_FOUND',
+            message: `app '${input.slug}' not found`,
+          });
+        }
+        const envPath = join(app.installDir, '.env');
+        const parsed = await readEnvFile(envPath);
+        const fields = parsed
+          ? parsed.order.map((key) => ({
+              key,
+              value: parsed.values[key]!,
+              isSecret: isSecretKey(key),
+            }))
+          : [];
+        return {
+          slug: app.slug,
+          status: app.status,
+          envPath,
+          present: parsed !== null,
+          fields,
+        };
+      }),
+
+    /**
+     * Save the .env (full overwrite — same semantics as the install
+     * pipeline's write_env step) and optionally restart the app via PM2
+     * when it is currently running.
+     */
+    set: protectedProcedure
+      .input(
+        z.object({
+          slug,
+          actorUserId: z.string().min(1),
+          values: z.record(z.string(), z.string()),
+          /** Restart the app after writing. No-op when status !== running. */
+          restart: z.boolean().default(true),
+        }),
+      )
+      .mutation(async ({ ctx, input }) => {
+        const app = await ctx.services.prisma.app.findUnique({
+          where: { slug: input.slug },
+          select: { slug: true, installDir: true, status: true },
+        });
+        if (!app) {
+          throw new TRPCError({
+            code: 'NOT_FOUND',
+            message: `app '${input.slug}' not found`,
+          });
+        }
+        const envPath = join(app.installDir, '.env');
+
+        try {
+          await ctx.services.envWriter.write({ path: envPath, values: input.values });
+        } catch (err) {
+          throw new TRPCError({
+            code: 'INTERNAL_SERVER_ERROR',
+            message: `failed to write .env: ${err instanceof Error ? err.message : String(err)}`,
+          });
+        }
+
+        ctx.services.audit.log({
+          appSlug: app.slug,
+          action: 'env_change',
+          result: 'success',
+          actorUserId: input.actorUserId,
+          metadata: { keys: Object.keys(input.values).sort(), restart: input.restart },
+        });
+
+        let restarted: 'restarted' | 'skipped_not_running' | 'skipped_by_caller' =
+          'skipped_by_caller';
+        let restartError: string | null = null;
+        if (input.restart) {
+          if (app.status !== 'running') {
+            restarted = 'skipped_not_running';
+          } else {
+            const result = await ctx.services.restart.restart({
+              slug: app.slug,
+              actorUserId: input.actorUserId,
+            });
+            if (result.ok) {
+              restarted = 'restarted';
+            } else {
+              restarted = 'skipped_not_running';
+              restartError = result.errorMessage ?? 'restart failed';
+            }
+          }
+        }
+
+        return {
+          slug: app.slug,
+          envPath,
+          fieldCount: Object.keys(input.values).length,
+          restarted,
+          ...(restartError ? { restartError } : {}),
+        };
+      }),
   }),
 
   update: protectedProcedure.input(updateInput).mutation(async ({ ctx, input }) => {

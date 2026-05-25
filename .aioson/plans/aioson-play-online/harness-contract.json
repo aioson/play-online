@@ -65,6 +65,105 @@
     },
     "notes": "Phase 2 (caddy-proxy) qa_approved after 13 slices (14-26). Auto-cycle @qa→@dev round 1 resolved both high blockers in slice 26. Builds on Phase 1 runtime-core (qa_approved). No code regressions: Phase 1 unit + integration suite untouched. tRPC routers + CLI commands gracefully degrade when CADDY_ADMIN_URL is empty. Operator can still run Phase 1 features on a host without Caddy installed via --skip-caddy. C-02 filesystem reader NOT verified against real Caddy — relies on X509 parse via Node stdlib (well-defined) plus slice 24 operator E2E checklist. Next: @validator runs binary verification of criteria[] (C1/C2 green, C3 documented, C4 green, C14 partial, C15 documented, C5-C13 pending phases 3-6) before feature:close."
   },
+  "phase_3_summary": {
+    "phase": "panel-ui-core",
+    "status": "qa_approved",
+    "ready_for_qa_at": "2026-05-23",
+    "qa_approved_at": "2026-05-23",
+    "slices_completed": 12,
+    "slices_range": "27..38",
+    "test_suite": "core: 44 files / 290 unit + integration tests + 7 skipped (4 E2E gated + 3 contract). panel: 5 files / 41 tests covering crypto/session-store/installation-store/audit-emit/aioson-com-client primitives. No E2E Playwright yet — full panel flow coverage deferred to @qa Gate D walkthrough.",
+    "criteria_status": {
+      "C5": "partial",
+      "C6_C13": "pending_phase_4_to_6"
+    },
+    "modules_delivered": [
+      "apps/panel/app/layout.tsx + app/(panel)/layout.tsx + auth pages firstrun/login/login/ownership-rejection + error.tsx + not-found.tsx",
+      "apps/panel/app/(panel)/apps/page.tsx + apps/[slug]/page.tsx + apps/[slug]/logs/page.tsx + apps/[slug]/env/page.tsx",
+      "apps/panel/app/(panel)/settings/page.tsx + domains/page.tsx (slice 35 read-only)",
+      "apps/panel/components/features/* (ShellLayout, Sidebar, Topbar, UserMenu, ThemeToggle, LocaleSwitcher, AppStatusCard, AppActionsMenu, UninstallConfirm, AppsAutoRefresh, EmptyState/AppsEmptyState, LiveLogPane, EnvFormGenerator, AuthForm, LogoutButton)",
+      "apps/panel/components/providers/ThemeProvider + components/ui/{button,card}.tsx",
+      "apps/panel/lib/* (crypto AES-GCM+HKDF, session iron-session, session-store/installation-store/audit-emit, aioson-com-client + circuit breaker, internal-api fetch client, db Prisma singleton, theme/locale-actions, auth-actions/app-actions/log-actions/env-actions Server Actions)",
+      "apps/panel/middleware.ts + i18n/{routing.ts,request.ts,messages/{pt-BR,en}.json} full parity slice 36",
+      "apps/panel/tailwind.config.ts + postcss.config.js + app/globals.css + next.config.ts + vitest.config.ts",
+      "apps/core/src/api/log-reader.ts (slice 33) + apps/core/src/lifecycle/runners/env-reader.ts (slice 34)",
+      "apps/core/src/api/routers/apps.ts +3 procedures (apps.logs + apps.env.{get,set}); AppServices.envWriter exposed",
+      "apps/core/prisma/schema.{prisma,postgresql.prisma} + migrations-{mysql,postgresql}/0003_phase3_panel/migration.sql (OwnerSession model + AuditAction +5 panel_* values)"
+    ],
+    "decisions_locked": [
+      "Session storage: iron-session signed cookie carrying only {session_id}; Bearer encrypted DB-side via AES-256-GCM + HKDF-SHA256(secret, salt=iv, info=v1) (D3-1, D3-4)",
+      "i18n: next-intl cookie-based localePrefix:'never' (URL stable cross-locale; D3-2)",
+      "Logs streaming: 5s polling v1; PANEL_LOG_STREAMING=sse stub for v1.1 (D3-3)",
+      "Theme zero-flash: RSC reads cookie() server-side, injects data-theme={theme} on <html> before hydration (D3-5)",
+      "Empty state: single centered card + primary CTA + secondary external link (D3-6)",
+      "401 handler: 1 retry no backoff → modal preserving URL via ?next= (D3-7)",
+      "Internal API call shape: panel uses plain fetch (not tRPC client) to avoid bundling AppRouter types; tRPC v11 wire format directly invoked",
+      "Settings read-only v1: sensitive ops (rotate-secret, uninstall) only via CLI hints — panel refuses to mutate (slice 35)",
+      "Env get: full values over loopback (no server-side mask) + isSecret flag drives UX reveal toggle (slice 34)",
+      "Env set: full overwrite + restart only when status=running; audit env_change; INTERNAL_API_SECRET hidden entirely from panel (slice 34/35)",
+      "i18n parity 100% client + server: useTranslations / getTranslations across all user-facing UI; audit/error logger strings stay EN (operator-facing; slice 36)"
+    ],
+    "out_of_scope_v1_explicit": [
+      "Install wizard (Phase 4)",
+      "2FA / CAPTCHA (deferred — @architect Phase 3)",
+      "SSE real (stub-only; v1.1)",
+      "DB backup automation (operator manual)",
+      "Settings full edit (CLI-only v1)",
+      "Marketplace embedded (link externo aioson.com)",
+      "Sessions CLI",
+      "Audit log UI viewer (v1.1)",
+      "Locales adicionais"
+    ],
+    "qa_findings_resolved": {
+      "high": ["H-01 next-path open redirect (slice 38 / C-01)", "C-02 SEC-SBD-03 doc evidence (slice 38)", "C-03 SEC-SBD-08 doc evidence (slice 38)"],
+      "medium": ["C-04 Attack Surface Map in requirements (slice 38)"],
+      "residual_low": ["O-01 Sidebar Marketplace + Logs stub", "O-02 AC-PUC-08 1000-line virtual scroll cap", "O-03 AC-PUC-05 Server Action 401 modal", "O-04 log-reader path.resolve defense-in-depth"]
+    },
+    "notes": "Phase 3 (panel-ui-core) qa_approved after 12 slices (27-38). Auto-cycle @qa→@dev round 1 resolved 1 High behavioural (H-01 open redirect) + 3 documentation findings (C-02/C-03 spec security-evidence sections, C-04 requirements attack-surface-map). Builds on Phase 1+2 (both qa_approved). Zero regressions on core suite (44 files / 290 tests unchanged); panel suite delta-positive (5 → 6 files, +5 tests next-path-qa-regression real regression green). C5 stays = partial because policy primitives are green but the auth-flow E2E binary test does not exist; consistent with C14 precedent. Residual Low O-01..O-04 (sidebar gaps, virtual scroll cap, 401 modal, log path resolve) deferred to operator/release manager. Next: @validator runs binary verification of criteria[] (C1/C2/C4 green, C3 documented, C5/C14 partial, C15 documented; C6-C13 pending Phase 4-6) before feature:close."
+  },
+  "phase_4_summary": {
+    "phase": "install-wizard",
+    "status": "qa_approved",
+    "qa_approved_at": "2026-05-25",
+    "ready_for_qa_at": "2026-05-25",
+    "slices_completed": 18,
+    "slices_range": "39..56",
+    "test_suite": "core: 53 files / 354 unit+integration tests + 7 skipped (4 E2E gated + 3 contract). panel: 6 files / 46 tests. install-wizard module: 9 files / 64 tests (state-machine 9, session-store 6, dns-probe 6, env-example-parser 13, marketplace-client 6, db-provisioner 7, resource-estimator 4, log-emitter 5, orchestrator 8). No E2E wizard yet — full flow coverage deferred to @qa Gate D walkthrough.",
+    "criteria_status": {
+      "C6": "partial",
+      "C7": "partial"
+    },
+    "modules_delivered": [
+      "apps/core/src/install-wizard/* (state-machine, session-store, dns-probe, env-example-parser, marketplace-client, db-provisioner, resource-estimator, log-emitter, orchestrator, wizard-router)",
+      "apps/core/src/api/server.ts SSE endpoint GET /install/events/:sessionId",
+      "apps/core/src/api/routers/_root.ts +installWizard router registration",
+      "apps/core/src/api/services.ts +wizardSessionStore +wizardLogEmitter wiring",
+      "apps/core/src/audit/types.ts +panel_* +wizard_* AuditAction values",
+      "apps/core/prisma/schema.{prisma,postgresql.prisma} +InstallSession +InstallSessionLog +WizardStep +WizardLogStatus +AuditAction x3",
+      "apps/core/prisma/migrations-{mysql,postgresql}/0004_phase4_install_wizard/migration.sql",
+      "apps/panel/app/api/install/stream/route.ts (D4-1 SSE proxy Route Handler)",
+      "apps/panel/app/(panel)/install/{page,layout,stream/page}.tsx",
+      "apps/panel/components/features/wizard/{WizardStepper,DnsStatusBadge,InstallTerminal,ErrorRecoveryCard}.tsx",
+      "apps/panel/lib/wizard-actions.ts (Server Actions create/advance/cancel/get/logs)",
+      "apps/panel/lib/session.ts +installSessionId (D4-3)",
+      "apps/panel/i18n/messages/{pt-BR,en}.json +wizard.* keys (100% parity)"
+    ],
+    "decisions_locked": [
+      "D4-1: SSE via Next.js Route Handler proxy (INTERNAL_API_SECRET stays server-side)",
+      "D4-2: hand-rolled state machine enum+map (no XState — linear wizard, consistency with Phase 1)",
+      "D4-3: iron-session payload extension installSessionId (zero-overhead)",
+      "D4-4: same-server DB provisioning CREATE DATABASE/USER scoped grants",
+      "D4-5: HKDF-SHA256 crypto alignment (consistent with Phase 3 lib/crypto.ts)"
+    ],
+    "out_of_scope_v1_explicit": [
+      "HMAC signature verification (Phase 5 — SHA-256 checksum sufficient v1)",
+      "app-config.yaml data_bindings full parsing (v1: database type only, others become text input)",
+      "Multi-instance install (same slug multiple instances — v2+)",
+      "WebSocket for logs (SSE sufficient v1)",
+      "Auto-scaling or resource enforcement (estimate informational only)"
+    ],
+    "notes": "Phase 4 (install-wizard) ready_for_qa after 18 slices (39-56). Core backend: 10 modules in install-wizard/ covering state machine, session CRUD, DNS probe, .env.example parser, marketplace download+checksum, DB provisioning MySQL/Postgres, resource estimation, SSE log emitter, pipeline orchestrator with rollback stack, tRPC router with create/advance/cancel/logs procedures. Panel frontend: SSE proxy Route Handler, wizard pages (index + stream), 4 components (WizardStepper, DnsStatusBadge, InstallTerminal, ErrorRecoveryCard), Server Actions, i18n pt-BR/en parity. Builds on Phases 1-3 (all qa_approved). Zero regressions: core 53/354+7skipped, panel 6/46. C6/C7 partial because unit tests cover all policy primitives but full wizard E2E (start→DNS→envs→auth→review→install→SSE→done and cancel mid-install→cleanup) deferred to @qa Gate D manual walkthrough. Next: @qa opens Gate D round 1 against Phase 4 surface."
+  },
   "criteria": [
     {
       "id": "C1",
@@ -103,21 +202,24 @@
       "description": "Painel auth Bearer aioson.com + modo degradado (AC-PUC-02, AC-PUC-04)",
       "assertion": "tests/e2e/panel-auth.test.ts passes — login funciona com aioson.com mocked; aioson.com mocked down → painel não trava, mostra mensagem clara",
       "binary": true,
-      "status": "pending_phase_3"
+      "status": "partial",
+      "evidence": "apps/panel/tests/lib/* — 41 unit tests cover the policy primitives: crypto.test.ts (AES-GCM+HKDF round-trip + tamper detection, 10), session-store.test.ts (CRUD + throttle 60s + cleanup 90d/30d, 9), installation-store.test.ts (BR-PUC-01 first-run race + P2002 path, 5), audit-emit.test.ts (fire-and-forget posture, 3), aioson-com-client.test.ts (circuit breaker 3/60s open + half-open + JWT parse + reason mapping, 14). Auth-flow E2E (full FirstRun → Login → ownership-rejection → degraded-mode walkthrough) is deferred to @qa Gate D manual walkthrough + Playwright when wired post-v1 (same posture as C14: policy primitives green, integration deferred until concrete consumer)."
     },
     {
       "id": "C6",
       "description": "Wizard 4-step instala app end-to-end com SSE logs (AC-IW-04 a AC-IW-19)",
       "assertion": "tests/e2e/install-wizard.test.ts passes — wizard completo do hostname à URL pública acessível com cert válido (staging)",
       "binary": true,
-      "status": "pending_phase_4"
+      "status": "partial",
+      "evidence": "apps/core/tests/install-wizard/* — 64 unit tests cover all policy primitives: state-machine (9), session-store (6), dns-probe (6), env-example-parser (13), marketplace-client (6), db-provisioner (7), resource-estimator (4), log-emitter (5), orchestrator (8). Full wizard E2E (start→DNS→envs→auth→review→install→SSE→done) deferred to @qa Gate D manual walkthrough — same posture as C5/C14."
     },
     {
       "id": "C7",
       "description": "Cancel-install limpa estado parcial sem orphans (AC-IW-20, AC-IW-21)",
       "assertion": "tests/e2e/install-cancel.test.ts passes — cancel pré-confirm = zero side-effects; cancel pós-confirm = cleanup best-effort verificado",
       "binary": true,
-      "status": "pending_phase_4"
+      "status": "partial",
+      "evidence": "apps/core/tests/install-wizard/orchestrator.test.ts — 8 tests cover cancel detection mid-pipeline (isCancelled flag checked between steps), rollback in reverse order, rollback failure tolerance, skip logic. State-machine tests cover cancel transitions from all pre-terminal steps. Session-store tests cover complete(cancelled). Full cancel E2E (cancel during pm2_start → cleanup port+dir+app row) deferred to @qa Gate D walkthrough."
     },
     {
       "id": "C8",

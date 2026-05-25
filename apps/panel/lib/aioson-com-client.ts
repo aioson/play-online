@@ -1,0 +1,273 @@
+// Phase 3 (panel-ui-core, slice 29) — aioson.com auth client.
+//
+// Architect Phase 3 BR-PUC-05: timeout 30s + circuit breaker (3 failures
+// in a row → open 60s; half-open one trial after; close on success).
+// Architect Phase 3 round 2: NO JWT signature validation (trust aioson.com
+// as the only issuer; no public key fetch v1).
+
+export interface BearerPayload {
+  /** seconds-since-epoch. Required for session.expiresAt mapping. */
+  exp: number;
+  /** Aioson.com user id. */
+  user_id: string;
+  /** Owner email for the UI (saves a round-trip). */
+  email: string;
+  /** Optional — present in newer aioson.com Bearers. */
+  iat?: number;
+}
+
+export type ExchangeResult =
+  | { ok: true; bearer: string; payload: BearerPayload }
+  | {
+      ok: false;
+      reason: 'invalid_credentials' | 'aioson_com_unavailable' | 'unknown';
+      errorMessage: string;
+    };
+
+export interface AiosonComClient {
+  exchangeCredentials(email: string, password: string): Promise<ExchangeResult>;
+  /** Inspect circuit breaker state — useful for the degraded-mode banner. */
+  health(): { isOpen: boolean; failures: number; openedAtMs: number | null };
+}
+
+export type FetchLike = (
+  input: string | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
+export interface HttpAiosonComClientOptions {
+  baseURL?: string;
+  /** Per-request timeout in ms. Default 30_000 (BR-PUC-05). */
+  timeoutMs?: number;
+  /** Consecutive failures before the breaker opens. Default 3. */
+  openThreshold?: number;
+  /** How long the breaker stays open before half-open. Default 60_000. */
+  openDurationMs?: number;
+  /** Injectable fetch + clock for tests. */
+  fetch?: FetchLike;
+  now?: () => number;
+}
+
+const DEFAULT_BASE_URL = 'https://aioson.com';
+const DEFAULT_TIMEOUT_MS = 30_000;
+const DEFAULT_OPEN_THRESHOLD = 3;
+const DEFAULT_OPEN_DURATION_MS = 60_000;
+
+export class HttpAiosonComClient implements AiosonComClient {
+  private readonly baseURL: string;
+  private readonly timeoutMs: number;
+  private readonly openThreshold: number;
+  private readonly openDurationMs: number;
+  private readonly doFetch: FetchLike;
+  private readonly now: () => number;
+
+  private failures = 0;
+  private openedAtMs: number | null = null;
+
+  constructor(opts: HttpAiosonComClientOptions = {}) {
+    this.baseURL = (opts.baseURL ?? DEFAULT_BASE_URL).replace(/\/+$/, '');
+    this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    this.openThreshold = opts.openThreshold ?? DEFAULT_OPEN_THRESHOLD;
+    this.openDurationMs = opts.openDurationMs ?? DEFAULT_OPEN_DURATION_MS;
+    this.doFetch = opts.fetch ?? ((input, init) => globalThis.fetch(input, init));
+    this.now = opts.now ?? (() => Date.now());
+  }
+
+  async exchangeCredentials(
+    email: string,
+    password: string,
+  ): Promise<ExchangeResult> {
+    if (this.isOpen()) {
+      return {
+        ok: false,
+        reason: 'aioson_com_unavailable',
+        errorMessage: 'aioson.com circuit breaker is open',
+      };
+    }
+
+    const url = `${this.baseURL}/api/app-auth/token`;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), this.timeoutMs);
+
+    let res: Response;
+    try {
+      res = await this.doFetch(url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+        signal: ctl.signal,
+      });
+    } catch (err) {
+      clearTimeout(timer);
+      const reason = isAbort(err) ? 'timeout' : 'network';
+      this.recordFailure();
+      return {
+        ok: false,
+        reason: 'aioson_com_unavailable',
+        errorMessage: `aioson.com ${reason}: ${describe(err)}`,
+      };
+    }
+    clearTimeout(timer);
+
+    if (res.status >= 500) {
+      this.recordFailure();
+      const body = await safeText(res);
+      return {
+        ok: false,
+        reason: 'aioson_com_unavailable',
+        errorMessage: `aioson.com ${res.status}: ${truncate(body)}`,
+      };
+    }
+    if (res.status === 401 || res.status === 403 || res.status === 400) {
+      // 4xx is a successful round-trip from aioson.com (not infra failure)
+      // → do NOT count toward the breaker. Operator just entered bad creds.
+      const body = await safeText(res);
+      return {
+        ok: false,
+        reason: 'invalid_credentials',
+        errorMessage: parseErrorMessage(body) ?? 'invalid credentials',
+      };
+    }
+    if (!res.ok) {
+      // Other unexpected 4xx — neither breaker fault nor obvious creds issue.
+      this.recordFailure();
+      const body = await safeText(res);
+      return {
+        ok: false,
+        reason: 'unknown',
+        errorMessage: `aioson.com ${res.status}: ${truncate(body)}`,
+      };
+    }
+
+    const json = (await res.json().catch(() => null)) as
+      | { bearer?: string }
+      | null;
+    const bearer = json?.bearer;
+    if (typeof bearer !== 'string' || bearer.length === 0) {
+      this.recordFailure();
+      return {
+        ok: false,
+        reason: 'unknown',
+        errorMessage: 'aioson.com response missing bearer',
+      };
+    }
+    const payload = parseBearerPayload(bearer);
+    if (!payload) {
+      this.recordFailure();
+      return {
+        ok: false,
+        reason: 'unknown',
+        errorMessage: 'aioson.com bearer payload unparseable',
+      };
+    }
+
+    this.recordSuccess();
+    return { ok: true, bearer, payload };
+  }
+
+  health(): { isOpen: boolean; failures: number; openedAtMs: number | null } {
+    return {
+      isOpen: this.isOpen(),
+      failures: this.failures,
+      openedAtMs: this.openedAtMs,
+    };
+  }
+
+  private isOpen(): boolean {
+    if (this.openedAtMs === null) return false;
+    const elapsed = this.now() - this.openedAtMs;
+    if (elapsed >= this.openDurationMs) {
+      // Half-open window — let the next call probe. We do NOT reset
+      // failures here; only `recordSuccess` does. If the probe fails the
+      // breaker re-opens via `recordFailure` resetting openedAtMs.
+      return false;
+    }
+    return true;
+  }
+
+  private recordFailure(): void {
+    this.failures++;
+    if (this.failures >= this.openThreshold) {
+      this.openedAtMs = this.now();
+    }
+  }
+
+  private recordSuccess(): void {
+    this.failures = 0;
+    this.openedAtMs = null;
+  }
+}
+
+/**
+ * Decode the payload of a JWT-shaped Bearer WITHOUT validating the signature.
+ * Architect Phase 3: panel trusts aioson.com as the only issuer; signature
+ * validation would require fetching aioson.com's public key per token —
+ * out-of-scope v1.
+ *
+ * Returns null when the token is malformed.
+ */
+export function parseBearerPayload(bearer: string): BearerPayload | null {
+  const parts = bearer.split('.');
+  if (parts.length !== 3) return null;
+  try {
+    const json = Buffer.from(parts[1]!, 'base64url').toString('utf8');
+    const parsed = JSON.parse(json) as Partial<BearerPayload>;
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      typeof parsed.exp !== 'number' ||
+      typeof parsed.user_id !== 'string' ||
+      typeof parsed.email !== 'string'
+    ) {
+      return null;
+    }
+    const result: BearerPayload = {
+      exp: parsed.exp,
+      user_id: parsed.user_id,
+      email: parsed.email,
+    };
+    if (typeof parsed.iat === 'number') result.iat = parsed.iat;
+    return result;
+  } catch {
+    return null;
+  }
+}
+
+function isAbort(err: unknown): boolean {
+  if (err instanceof Error && err.name === 'AbortError') return true;
+  if (
+    typeof err === 'object' &&
+    err !== null &&
+    'name' in err &&
+    (err as { name?: unknown }).name === 'AbortError'
+  ) {
+    return true;
+  }
+  return false;
+}
+
+async function safeText(res: Response): Promise<string> {
+  try {
+    return await res.text();
+  } catch {
+    return '';
+  }
+}
+
+function describe(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function truncate(s: string, max = 200): string {
+  return s.length > max ? `${s.slice(0, max)}…` : s;
+}
+
+function parseErrorMessage(body: string): string | null {
+  if (!body) return null;
+  try {
+    const parsed = JSON.parse(body) as { error?: string; message?: string };
+    return parsed.error ?? parsed.message ?? null;
+  } catch {
+    return null;
+  }
+}

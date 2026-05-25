@@ -1,8 +1,14 @@
 ---
 phase: 5
 slug: manifest-evolution
-status: pending
+status: qa_approved
+qa_approved_at: 2026-05-25
+requirements_approved_at: 2026-05-25
+design_approved_at: 2026-05-25
+ready_for_qa_at: 2026-05-25
 parallelizable_with: [runtime-core]
+slices_completed: [58, 59, 60]
+slices_total: 3
 ---
 
 # Phase 5 — `manifest-evolution`

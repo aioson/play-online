@@ -21,7 +21,17 @@ export type AuditAction =
   | 'cert_issued'
   | 'cert_failed'
   | 'cert_renewed'
-  | 'cert_abandoned';
+  | 'cert_abandoned'
+  // Phase 3 (panel-ui-core).
+  | 'panel_first_run'
+  | 'panel_login'
+  | 'panel_login_rejected'
+  | 'panel_logout'
+  | 'panel_session_expired'
+  // Phase 4 (install-wizard).
+  | 'wizard_started'
+  | 'wizard_completed'
+  | 'wizard_cancelled';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

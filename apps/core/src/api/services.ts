@@ -23,6 +23,12 @@ import {
   type CertLister,
 } from '../cert-jobs/index.js';
 import {
+  PrismaLogEmitter,
+  PrismaWizardSessionStore,
+  type LogEmitterLike,
+  type SessionStoreLike,
+} from '../install-wizard/index.js';
+import {
   LifecycleInstall,
   LifecycleResurrect,
   LifecycleRestart,
@@ -66,6 +72,12 @@ export interface AppServices {
   restart: LifecycleRestart;
   update: LifecycleUpdate;
   resurrect: LifecycleResurrect;
+  /**
+   * Phase 3 slice 34 — exposed on the bundle so the apps.env.set tRPC
+   * procedure can overwrite an installed app's `.env`. Same instance the
+   * install/update orchestrators use.
+   */
+  envWriter: EnvWriter;
   /** Filesystem root for installs + ecosystem + logs. */
   installRoot: string;
   /**
@@ -74,6 +86,10 @@ export interface AppServices {
    * null and surface a clear "Caddy not configured" error to the operator.
    */
   caddy: CaddyServices | null;
+  /** Phase 4 — wizard session CRUD. */
+  wizardSessionStore: SessionStoreLike;
+  /** Phase 4 — wizard SSE log emitter. */
+  wizardLogEmitter: LogEmitterLike;
 }
 
 export interface BuildServicesOptions {
@@ -185,6 +201,9 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   });
   const resurrect = new LifecycleResurrect({ prisma: opts.prisma, pm2, audit });
 
+  const wizardSessionStore = new PrismaWizardSessionStore(opts.prisma);
+  const wizardLogEmitter = new PrismaLogEmitter(opts.prisma);
+
   return {
     prisma: opts.prisma,
     audit,
@@ -196,8 +215,11 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     restart,
     update,
     resurrect,
+    envWriter,
     installRoot: opts.installRoot,
     caddy,
+    wizardSessionStore,
+    wizardLogEmitter,
   };
 }
 

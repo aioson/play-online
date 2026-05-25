@@ -1,0 +1,111 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { revalidatePath } from 'next/cache';
+
+import { prisma } from './db.js';
+import { mutationCall, queryCall, type InternalApiResult } from './internal-api.js';
+import { getSession } from './session.js';
+import { PrismaOwnerSessionStore } from './session-store.js';
+
+async function getOwnerUserId(): Promise<string | null> {
+  const session = await getSession();
+  if (!session.sessionId) return null;
+  const store = new PrismaOwnerSessionStore(prisma);
+  const active = await store.findActiveBySessionId(session.sessionId, new Date());
+  return active?.ownerUserId ?? null;
+}
+
+export interface WizardCreateResult {
+  ok: boolean;
+  sessionId?: string;
+  errorMessage?: string;
+}
+
+export async function createWizardSession(
+  appSlug: string,
+  manifestVersion: string,
+  requiresAuthEmbedded: boolean,
+): Promise<WizardCreateResult> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await mutationCall<{ sessionId: string; step: string }>(
+    'installWizard.create',
+    { appSlug, manifestVersion, ownerUserId: actor, requiresAuthEmbedded },
+  );
+
+  if (!result.ok) {
+    return { ok: false, errorMessage: result.errorMessage };
+  }
+
+  const session = await getSession();
+  session.installSessionId = result.data.sessionId;
+  await session.save();
+
+  return { ok: true, sessionId: result.data.sessionId };
+}
+
+export interface WizardAdvanceResult {
+  ok: boolean;
+  step?: string;
+  errorMessage?: string;
+}
+
+export async function advanceWizardStep(
+  sessionId: string,
+  action: 'advance' | 'skip_auth' | 'start_install' | 'retry',
+  data?: Record<string, unknown>,
+): Promise<WizardAdvanceResult> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await mutationCall<{ sessionId: string; step: string }>(
+    'installWizard.advance',
+    { sessionId, action, ...(data ? { data } : {}) },
+  );
+
+  if (!result.ok) {
+    return { ok: false, errorMessage: result.errorMessage };
+  }
+
+  if (result.data.step === 'installing') {
+    revalidatePath('/apps');
+  }
+
+  return { ok: true, step: result.data.step };
+}
+
+export async function cancelWizardSession(
+  sessionId: string,
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await mutationCall(
+    'installWizard.cancel',
+    { sessionId, actorUserId: actor },
+  );
+
+  if (!result.ok) {
+    return { ok: false, errorMessage: result.errorMessage };
+  }
+
+  const session = await getSession();
+  session.installSessionId = undefined;
+  await session.save();
+
+  revalidatePath('/apps');
+  return { ok: true };
+}
+
+export async function getWizardSession(sessionId: string) {
+  return queryCall('installWizard.get', { sessionId });
+}
+
+export async function getWizardLogs(sessionId: string, afterSeq: number = 0) {
+  return queryCall<{ events: Array<{ seq: number; step: string; status: string; message: string }> }>(
+    'installWizard.logs',
+    { sessionId, afterSeq },
+  );
+}

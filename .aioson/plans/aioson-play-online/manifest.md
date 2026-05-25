@@ -22,9 +22,9 @@ Briefing fonte consumido: `.aioson/briefings/aioson-play-online/briefings.md`.
 |---|---|---|---|---|---|---|
 | 1 | `runtime-core` | PortAllocator-Node + PM2 wrapper + DB schema interno + CLI lifecycle (sem UI) | — | Com 5 | qa_approved 2026-05-22 | @analyst → @architect → @dev |
 | 2 | `caddy-proxy` | Caddy admin API + Let's Encrypt + TLS fallback HTTP-only com retry | 1 | — | qa_approved 2026-05-23 | @architect → @dev |
-| 3 | `panel-ui-core` | Next.js painel + Bearer aioson.com auth + dashboard + per-app actions | 1 (HTTP API) | Com 2 | pending | @ux-ui → @dev |
-| 4 | `install-wizard` | Wizard 4-step + form gen de `.env.example` + DNS validation + cancel-install | 2, 3 | — | pending | @ux-ui → @dev |
-| 5 | `manifest-evolution` | Campos novos (`targets`, `vps_partial`, `supports_subpath`, `requires_auth_embedded`, `manifest_schema_version`) + PR em `aioson-com` | — | Com 1 | pending | @analyst → @dev (×2 repos) |
+| 3 | `panel-ui-core` | Next.js painel + Bearer aioson.com auth + dashboard + per-app actions | 1 (HTTP API) | Com 2 | qa_approved 2026-05-23 | @ux-ui → @dev |
+| 4 | `install-wizard` | Wizard 4-step + form gen de `.env.example` + DNS validation + cancel-install | 2, 3 | — | qa_approved 2026-05-25 | @ux-ui → @dev |
+| 5 | `manifest-evolution` | Campos novos (`targets`, `vps_partial`, `supports_subpath`, `requires_auth_embedded`, `manifest_schema_version`) + PR em `aioson-com` | — | Com 1 | qa_approved 2026-05-25 | @analyst → @dev (×2 repos) |
 | 6 | `sdk-embedded-auth` | `@aioson/auth-sdk` ganha `EMBEDDED=true` + backend interno + migrations + 1ª conta admin + recovery sem SMTP | 5 (manifest fields) | — | pending | @architect → @dev (repo `aioson-auth`) |
 | 7 | `hostinger-homologation` | Research + adequação + submissão no Hostinger Apps Catalog | 1-4 estáveis | External-blocked, spike paralelo | pending | @product follow-up + @dev |
 

@@ -1,9 +1,14 @@
 ---
 phase: 3
 slug: panel-ui-core
-status: pending
+status: qa_approved
+started: 2026-05-23
+ready_for_qa_at: 2026-05-23
+qa_approved_at: 2026-05-23
 depends_on: [runtime-core]
 parallelizable_with: [caddy-proxy]
+slices_completed: [27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]
+slices_total: 12
 ---
 
 # Phase 3 — `panel-ui-core`

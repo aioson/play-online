@@ -1,0 +1,17 @@
+import type { NextConfig } from 'next';
+import createNextIntlPlugin from 'next-intl/plugin';
+
+// next-intl wraps the config so getRequestConfig is picked up at build time
+// (see i18n/request.ts). Cookie-based locale resolution lives in
+// middleware.ts (slice 27) per architect Phase 3 D3-2.
+const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
+
+const config: NextConfig = {
+  reactStrictMode: true,
+  experimental: {
+    // Server Actions are stable in Next 15; keeping the flag here explicit
+    // for future tuning.
+  },
+};
+
+export default withNextIntl(config);

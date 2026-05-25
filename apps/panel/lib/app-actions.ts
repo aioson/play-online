@@ -1,0 +1,81 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { prisma } from './db.js';
+import { mutationCall } from './internal-api.js';
+import { getSession } from './session.js';
+import { PrismaOwnerSessionStore } from './session-store.js';
+
+// Phase 3 (panel-ui-core, slice 32) — Per-app actions.
+// Server Actions invoked from AppActionsMenu / UninstallConfirm. Each
+// action:
+//   1. requireSession (BR-PUC-07) — RSC layout already gates, but Server
+//      Actions can be invoked from cached pages, so we re-check.
+//   2. delegate to core tRPC via lib/internal-api.ts.
+//   3. revalidatePath('/apps') and the detail page so the next render
+//      reflects the new status without waiting for the 5s poll.
+
+export interface AppActionState {
+  ok: boolean;
+  errorMessage?: string;
+}
+
+async function getOwnerUserId(): Promise<string | null> {
+  const session = await getSession();
+  if (!session.sessionId) return null;
+  const store = new PrismaOwnerSessionStore(prisma);
+  const active = await store.findActiveBySessionId(session.sessionId, new Date());
+  return active?.ownerUserId ?? null;
+}
+
+async function invoke(
+  slug: string,
+  procedure: 'apps.start' | 'apps.stop' | 'apps.restart' | 'apps.uninstall',
+): Promise<AppActionState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await mutationCall(procedure, { slug, actorUserId: actor });
+  if (!result.ok) {
+    return { ok: false, errorMessage: result.errorMessage };
+  }
+  revalidatePath('/apps');
+  revalidatePath(`/apps/${slug}`);
+  return { ok: true };
+}
+
+export async function startAppAction(slug: string): Promise<AppActionState> {
+  return invoke(slug, 'apps.start');
+}
+
+export async function stopAppAction(slug: string): Promise<AppActionState> {
+  return invoke(slug, 'apps.stop');
+}
+
+export async function restartAppAction(slug: string): Promise<AppActionState> {
+  return invoke(slug, 'apps.restart');
+}
+
+/**
+ * Uninstall — typed-confirm pattern (AC-PUC-07): caller must pass the
+ * slug as `typedConfirmation` matching the app's actual slug. Mismatch
+ * returns an error WITHOUT touching the backend.
+ */
+export async function uninstallAppAction(
+  slug: string,
+  typedConfirmation: string,
+): Promise<AppActionState> {
+  if (typedConfirmation !== slug) {
+    return {
+      ok: false,
+      errorMessage: `confirmation mismatch — type the slug "${slug}" exactly`,
+    };
+  }
+  const state = await invoke(slug, 'apps.uninstall');
+  if (state.ok) {
+    // After uninstall the slug detail page no longer exists.
+    redirect('/apps');
+  }
+  return state;
+}

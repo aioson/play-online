@@ -30,6 +30,12 @@ export type {
   EnvWriteInput,
 } from './ports.js';
 export { FsEnvWriter, serialize as serializeEnv } from './runners/env-writer.js';
+export {
+  parseEnv,
+  readEnvFile,
+  isSecretKey,
+  type ParsedEnv,
+} from './runners/env-reader.js';
 export { ExecFileScriptRunner } from './runners/script-runner.js';
 export {
   LifecycleInstall,

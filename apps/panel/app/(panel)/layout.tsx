@@ -1,0 +1,47 @@
+import type { ReactNode } from 'react';
+import { redirect } from 'next/navigation';
+import { ShellLayout } from '../../components/features/ShellLayout.js';
+import { prisma } from '../../lib/db.js';
+import { PrismaInstallationStore } from '../../lib/installation-store.js';
+import { getSession } from '../../lib/session.js';
+import { PrismaOwnerSessionStore } from '../../lib/session-store.js';
+
+// Phase 3 (panel-ui-core, slice 30) — authenticated route group layout.
+// AC-PUC-13 + AC-PUC-14: header com hostname + UserMenu; sidebar de nav.
+// AC-PUC-07: ações dependem de sessão válida — gate aqui antes de renderizar.
+//
+// Architect Phase 3 round 2: session check em RSC (não middleware) porque
+// Prisma TCP não funciona em Edge runtime. Cacheable via React `cache()`
+// — Next dedup automatico per-request.
+export default async function PanelLayout({ children }: { children: ReactNode }) {
+  const session = await getSession();
+  if (!session.sessionId) redirect('/login');
+
+  const sessionStore = new PrismaOwnerSessionStore(prisma);
+  const active = await sessionStore.findActiveBySessionId(
+    session.sessionId,
+    new Date(),
+  );
+  if (!active) {
+    session.destroy();
+    redirect('/login');
+  }
+
+  const installations = new PrismaInstallationStore(prisma);
+  const installation = await installations.get();
+  if (!installation) redirect('/firstrun');
+
+  // Touch last_seen (throttled to 60s — no write storm under polling).
+  void sessionStore.touchLastSeen(active.id, new Date());
+
+  return (
+    <ShellLayout
+      topbar={{
+        hostname: installation.vpsHostname,
+        ownerEmail: installation.ownerEmail,
+      }}
+    >
+      {children}
+    </ShellLayout>
+  );
+}

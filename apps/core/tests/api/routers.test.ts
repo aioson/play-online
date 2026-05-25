@@ -1,12 +1,17 @@
 // Tests the tRPC routers via appRouter.createCaller — no HTTP layer involved.
 // Verifies auth gating + each procedure's contract with mocked services.
 
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { TRPCError } from '@trpc/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { appRouter } from '../../src/api/routers/_root.js';
 import type { Context } from '../../src/api/trpc.js';
 import type { AppServices } from '../../src/api/services.js';
+import type { EnvWriter, EnvWriteInput } from '../../src/lifecycle/ports.js';
 
 function makeServicesStub(): AppServices {
   return {
@@ -63,7 +68,7 @@ function makeServicesStub(): AppServices {
         ]),
       },
     } as unknown as AppServices['prisma'],
-    audit: {} as AppServices['audit'],
+    audit: { log: vi.fn() } as unknown as AppServices['audit'],
     retentionCron: {} as AppServices['retentionCron'],
     pm2: {} as AppServices['pm2'],
     portAllocator: {} as AppServices['portAllocator'],
@@ -98,8 +103,22 @@ function makeServicesStub(): AppServices {
         toVersion: '1.1.0',
       }),
     } as unknown as AppServices['update'],
+    envWriter: {
+      write: vi.fn().mockResolvedValue(undefined),
+    } as unknown as EnvWriter,
     installRoot: '/opt/aioson/play-online',
-  };
+    wizardSessionStore: {
+      create: vi.fn(),
+      findBySessionId: vi.fn(),
+      findActiveBySlug: vi.fn(),
+      updateStep: vi.fn(),
+      complete: vi.fn(),
+    },
+    wizardLogEmitter: {
+      emit: vi.fn().mockResolvedValue({ sessionId: '', seq: 1, step: '', status: 'done', message: '', emittedAt: new Date() }),
+      readFrom: vi.fn().mockResolvedValue([]),
+    },
+  } as unknown as AppServices;
 }
 
 function makeCtx(authenticated: boolean, services: AppServices = makeServicesStub()): Context {
@@ -232,5 +251,170 @@ describe('audit router', () => {
     const result = await caller.audit.query({});
     expect(result.items[0]!.id).toBe('10');
     expect(result.items[0]!.appId).toBe('1');
+  });
+});
+
+// Phase 3 slice 33 — apps.logs.
+describe('apps.logs', () => {
+  it('returns log chunks from <installRoot>/logs/<slug>/{stdout,stderr}.log', async () => {
+    const services = makeServicesStub();
+    const installRoot = mkdtempSync(join(tmpdir(), 'logs-router-'));
+    services.installRoot = installRoot;
+    const dir = join(installRoot, 'logs', 'demo');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'stdout.log'), 'hello stdout\n', 'utf8');
+    writeFileSync(join(dir, 'stderr.log'), 'oh no stderr\n', 'utf8');
+
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    const result = await caller.apps.logs({ slug: 'demo', stream: 'both' });
+    expect(result.chunks.map((c) => c.stream)).toEqual(['stdout', 'stderr']);
+    expect(result.chunks[0]!.content).toBe('hello stdout\n');
+    expect(result.chunks[1]!.content).toBe('oh no stderr\n');
+  });
+
+  it('respects the stream filter', async () => {
+    const services = makeServicesStub();
+    const installRoot = mkdtempSync(join(tmpdir(), 'logs-router-'));
+    services.installRoot = installRoot;
+    mkdirSync(join(installRoot, 'logs', 'demo'), { recursive: true });
+
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    const result = await caller.apps.logs({ slug: 'demo', stream: 'stderr' });
+    expect(result.chunks).toHaveLength(1);
+    expect(result.chunks[0]!.stream).toBe('stderr');
+  });
+
+  it('returns NOT_FOUND when the app does not exist', async () => {
+    const services = makeServicesStub();
+    (services.prisma.app.findUnique as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    await expect(caller.apps.logs({ slug: 'ghost', stream: 'both' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+});
+
+// Phase 3 slice 34 — apps.env.{get,set}.
+describe('apps.env', () => {
+  function setupEnvStub(): {
+    services: AppServices;
+    installDir: string;
+    envPath: string;
+  } {
+    const services = makeServicesStub();
+    const installDir = mkdtempSync(join(tmpdir(), 'env-router-'));
+    (services.prisma.app.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 1n,
+      slug: 'demo',
+      installDir,
+      status: 'running',
+    });
+    return { services, installDir, envPath: join(installDir, '.env') };
+  }
+
+  it('get parses an existing .env and flags secrets', async () => {
+    const { services, envPath } = setupEnvStub();
+    writeFileSync(envPath, 'PORT=3300\nJWT_SECRET=topsecret\n', 'utf8');
+
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    const result = await caller.apps.env.get({ slug: 'demo' });
+    expect(result.present).toBe(true);
+    expect(result.fields).toEqual([
+      { key: 'PORT', value: '3300', isSecret: false },
+      { key: 'JWT_SECRET', value: 'topsecret', isSecret: true },
+    ]);
+  });
+
+  it('get returns empty fields when .env is absent', async () => {
+    const { services } = setupEnvStub();
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    const result = await caller.apps.env.get({ slug: 'demo' });
+    expect(result.present).toBe(false);
+    expect(result.fields).toEqual([]);
+  });
+
+  it('get returns NOT_FOUND for unknown slug', async () => {
+    const services = makeServicesStub();
+    (services.prisma.app.findUnique as ReturnType<typeof vi.fn>).mockResolvedValueOnce(null);
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    await expect(caller.apps.env.get({ slug: 'ghost' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('set writes .env, audits, and restarts when status=running', async () => {
+    const { services, envPath } = setupEnvStub();
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    const result = await caller.apps.env.set({
+      slug: 'demo',
+      actorUserId: 'usr_1',
+      values: { PORT: '3300', NEW: 'value' },
+      restart: true,
+    });
+    expect(services.envWriter.write).toHaveBeenCalledWith({
+      path: envPath,
+      values: { PORT: '3300', NEW: 'value' },
+    });
+    expect(services.audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        appSlug: 'demo',
+        action: 'env_change',
+        result: 'success',
+        actorUserId: 'usr_1',
+      }),
+    );
+    expect(services.restart.restart).toHaveBeenCalledWith({
+      slug: 'demo',
+      actorUserId: 'usr_1',
+    });
+    expect(result.restarted).toBe('restarted');
+  });
+
+  it('set skips restart when status != running', async () => {
+    const { services } = setupEnvStub();
+    (services.prisma.app.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 1n,
+      slug: 'demo',
+      installDir: '/tmp',
+      status: 'stopped',
+    });
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    const result = await caller.apps.env.set({
+      slug: 'demo',
+      actorUserId: 'usr_1',
+      values: { K: 'v' },
+      restart: true,
+    });
+    expect(services.restart.restart).not.toHaveBeenCalled();
+    expect(result.restarted).toBe('skipped_not_running');
+  });
+
+  it('set skips restart when caller opts out', async () => {
+    const { services } = setupEnvStub();
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    const result = await caller.apps.env.set({
+      slug: 'demo',
+      actorUserId: 'usr_1',
+      values: { K: 'v' },
+      restart: false,
+    });
+    expect(services.restart.restart).not.toHaveBeenCalled();
+    expect(result.restarted).toBe('skipped_by_caller');
+  });
+
+  it('set surfaces writer failures as INTERNAL_SERVER_ERROR', async () => {
+    const { services } = setupEnvStub();
+    (services.envWriter.write as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error('disk full'),
+    );
+    const caller = appRouter.createCaller(makeCtx(true, services));
+    await expect(
+      caller.apps.env.set({
+        slug: 'demo',
+        actorUserId: 'usr_1',
+        values: { K: 'v' },
+        restart: false,
+      }),
+    ).rejects.toMatchObject({ code: 'INTERNAL_SERVER_ERROR' });
   });
 });

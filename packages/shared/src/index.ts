@@ -41,3 +41,18 @@ export type PortKind = (typeof PORT_KINDS)[number];
 
 export const CRASH_STATES = ['ok', 'crash_loop', 'stopped'] as const;
 export type CrashState = (typeof CRASH_STATES)[number];
+
+// Phase 5 — manifest v2.0 schemas + validator.
+export {
+  manifestV1Schema,
+  manifestV2Schema,
+  validateManifest,
+  canInstallOnVps,
+  detectSchemaVersion,
+  type ValidationResult,
+  type Manifest,
+  type ManifestV1,
+  type ManifestV2,
+  type ManifestSchemaVersion,
+  type ManifestTarget,
+} from './manifest/index.js';

@@ -1,0 +1,185 @@
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
+import { prisma } from '../../../../lib/db.js';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '../../../../components/ui/card.js';
+import { AppActionsMenu } from '../../../../components/features/AppActionsMenu.js';
+import { UninstallConfirm } from '../../../../components/features/UninstallConfirm.js';
+import { AppsAutoRefresh } from '../../../../components/features/AppsAutoRefresh.js';
+
+// Phase 3 (panel-ui-core, slice 32) — App detail page.
+// AC-PUC-07: per-app actions visible (start/stop/restart/logs/env/uninstall).
+// 404 page when slug doesn't exist.
+
+export default async function AppDetailPage({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
+  const [app, t] = await Promise.all([
+    prisma.app.findUnique({
+      where: { slug },
+      include: {
+        ports: { orderBy: { boundAt: 'asc' } },
+        runtime: true,
+        domains: {
+          where: { removedAt: null },
+          orderBy: { boundAt: 'desc' },
+        },
+      },
+    }),
+    getTranslations('apps.detail'),
+  ]);
+
+  if (!app) notFound();
+
+  const fmt = (d: Date | null) =>
+    d ? d.toISOString().slice(0, 19).replace('T', ' ') : t('runtime.none');
+
+  return (
+    <>
+      <AppsAutoRefresh />
+      <div className="space-y-6">
+        <header className="flex items-center justify-between">
+          <div>
+            <Link href="/apps" className="inline-flex items-center text-sm text-muted hover:text-fg">
+              <ArrowLeft className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
+              {t('backToApps')}
+            </Link>
+            <h1 className="mt-1 text-2xl font-semibold">{app.slug}</h1>
+            <p className="text-sm text-muted">
+              {t('statusLine', { version: app.version, status: app.status })}
+            </p>
+          </div>
+          <code className="rounded bg-muted/10 px-2 py-1 font-mono text-xs">
+            {t('idLabel', { id: app.id.toString() })}
+          </code>
+        </header>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t('actions')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <AppActionsMenu slug={app.slug} status={app.status} />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t('runtime.title')}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <Row label={t('runtime.installDir')} value={app.installDir} mono />
+            <Row label={t('runtime.installedAt')} value={fmt(app.installedAt)} />
+            <Row label={t('runtime.lastStarted')} value={fmt(app.lastStartedAt)} />
+            <Row
+              label={t('runtime.pm2Process')}
+              value={app.runtime?.pm2ProcessId ?? t('runtime.none')}
+              mono
+            />
+            <Row
+              label={t('runtime.crashState')}
+              value={app.runtime?.crashState ?? t('runtime.none')}
+            />
+            <Row
+              label={t('runtime.restartCount')}
+              value={String(app.runtime?.restartCount60s ?? 0)}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t('ports.title')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {app.ports.length === 0 ? (
+              <p className="text-sm text-muted">{t('ports.empty')}</p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {app.ports.map((p) => (
+                  <li key={`${p.processName}-${p.port}`} className="font-mono">
+                    {p.processName}: 127.0.0.1:{p.port} · {p.kind}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t('domains.title')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {app.domains.length === 0 ? (
+              <p className="text-sm text-muted">
+                {t('domains.empty')}{' '}
+                <code className="rounded bg-muted/10 px-1 py-0.5">
+                  play-online domain-add {app.slug} &lt;hostname&gt;
+                </code>{' '}
+                {t('domains.emptyCliHintSuffix')}
+              </p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {app.domains.map((d) => (
+                  <li key={d.id.toString()} className="font-mono">
+                    {d.scheme}://{d.hostname}{' '}
+                    <span className="text-muted">
+                      · {t('domains.certPrefix')} {d.certStatus}
+                    </span>
+                    {d.expiresAt && (
+                      <span className="text-muted">
+                        {' '}
+                        ·{' '}
+                        {t('domains.expires', {
+                          date: d.expiresAt.toISOString().slice(0, 10),
+                        })}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base text-danger">{t('danger.title')}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <UninstallConfirm slug={app.slug} />
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}
+
+function Row({
+  label,
+  value,
+  mono = false,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <span className="text-muted">{label}</span>
+      <span className={mono ? 'truncate font-mono text-xs' : 'truncate'}>
+        {value}
+      </span>
+    </div>
+  );
+}

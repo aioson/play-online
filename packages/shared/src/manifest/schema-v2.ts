@@ -1,0 +1,32 @@
+import { z } from 'zod';
+
+const slugPattern = /^[a-z][a-z0-9-]{0,62}[a-z0-9]$/;
+
+export const manifestV1Schema = z
+  .object({
+    slug: z.string().min(2).max(64).regex(slugPattern, 'slug must be kebab-case lowercase'),
+    version: z.string().min(1),
+    name: z.string().min(1).max(128),
+    manifest_schema_version: z.literal('1.0').optional().default('1.0'),
+  })
+  .passthrough();
+
+export const manifestV2Schema = z
+  .object({
+    slug: z.string().min(2).max(64).regex(slugPattern, 'slug must be kebab-case lowercase'),
+    version: z.string().min(1),
+    name: z.string().min(1).max(128),
+    manifest_schema_version: z.literal('2.0'),
+    targets: z
+      .array(z.enum(['desktop', 'vps']))
+      .min(1)
+      .default(['desktop']),
+    vps_partial: z.boolean().default(false),
+    vps_partial_notes: z.string().max(1000).optional(),
+    supports_subpath: z.boolean().default(false),
+    requires_auth_embedded: z.boolean().default(false),
+    disable_hsts: z.boolean().default(false),
+    processes: z.number().int().min(1).default(1),
+    requires_services: z.array(z.string()).default([]),
+  })
+  .passthrough();

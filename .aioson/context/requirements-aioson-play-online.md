@@ -1,11 +1,11 @@
 ---
 feature: aioson-play-online
-phase_scope: [1, 2]
-phase_slug: [runtime-core, caddy-proxy]
+phase_scope: [1, 2, 3, 4, 5]
+phase_slug: [runtime-core, caddy-proxy, panel-ui-core, install-wizard, manifest-evolution]
 generated_by: analyst
 generated_at: 2026-05-21
-last_extended_at: 2026-05-22
-last_extended_phase: 2
+last_extended_at: 2026-05-25
+last_extended_phase: 5
 classification: MEDIUM
 score: 6
 plan_path: .aioson/plans/aioson-play-online/
@@ -842,3 +842,517 @@ Plus decisões secundárias:
 ## Harness contract C5 (Phase 3 binary criterion)
 
 `harness-contract.json` já lista C5 (`Painel auth Bearer aioson.com + modo degradado`) como `pending_phase_3`. Esta especificação fornece os campos e regras necessários pra esse teste E2E existir. `@architect` e `@dev` devem mapear ACs Phase 3 → tests E2E correspondentes durante implementação. Test gated por `E2E_PANEL=1` provavelmente; mock aioson.com via MSW (Mock Service Worker) durante CI.
+
+## Attack Surface Map
+
+> Adicionado durante Phase 3 QA Round 2 corrections (C-04 do plano
+> `corrections-phase3-2026-05-23.md`). Lista canônica das superfícies
+> públicas/internas pra que `aioson security:audit` e `@validator`
+> verifiquem ownership/IDOR (SEC-SBD-03) mecanicamente. Owner do patch:
+> `@analyst` (aplicado por `@dev` por ser documentação).
+
+| Surface | Public? | Auth boundary | Per-resource owner | SEC-SBD-03 mode |
+|---|---|---|---|---|
+| `aioson.com` Bearer login (panel) | Yes (HTTPS via Caddy) | external IdP | single-tenant Installation | N/A (single-owner) |
+| Internal tRPC `/trpc/*` API | No (loopback 127.0.0.1:5181) | `X-Internal-Auth` constant-time | single-tenant | N/A (loopback) |
+| CLI `play-online <cmd>` | No (filesystem-local) | aioson user via sudo / pm2 | single-tenant | N/A (sysadmin) |
+| Public app URLs `<hostname>` | Yes (HTTPS via Caddy) | per-app (`@aioson/auth-sdk` if `requires_auth_embedded=true`) | per-app session | covered by Phase 6 |
+| Caddy admin API `:2019` | No (loopback) | network isolation | N/A | N/A |
+| PM2 daemon socket | No (filesystem) | aioson user | N/A | N/A |
+
+**Notas:**
+
+- Single-tenant single-owner per installation (BR-PUC-01) — `Installation`
+  table tem PK=1 constraint; toda sessão autenticada do painel é "o
+  owner". A boundary ownership/IDOR é binária (sessão é do owner ou não),
+  não per-resource (user A vs user B).
+- Phase 6 (`sdk-embedded-auth`) introduz auth per-app dentro do app
+  publicado — surface "Public app URLs" sai do escopo single-tenant e
+  ganha sua própria avaliação SEC-SBD-03 quando wired.
+- Surfaces "loopback" (tRPC, Caddy admin) confiam no perímetro de rede
+  do VPS (127.0.0.1 bind + firewall padrão fechando portas internas);
+  qualquer compromisso filesystem-level já bypassou TLS/Caddy.
+
+---
+
+## Feature summary (Phase 4)
+
+`install-wizard` é o wizard web de 4 steps que instala um app do marketplace aioson.com via painel. Gera form dinâmico lendo `.env.example` + `app-config.yaml::data_bindings`, valida DNS, executa install pipeline (Phase 1) com Caddy bind (Phase 2), e streama logs em tempo real via SSE. Cobre edge cases críticos: DNS não propagado, `npm ci` fail, cancel-install, cert TLS fail. É a primeira UI que o owner interage pra instalar apps — antes desta phase, install era CLI-only.
+
+Dependências diretas: Phase 1 (runtime lifecycle pipeline) + Phase 2 (Caddy proxy bind) + Phase 3 (panel shell layout + auth flow).
+
+## New entities and fields (Phase 4)
+
+### `install_sessions` (state machine transiente do wizard)
+
+| Campo | Tipo | Nulável | Restrições |
+|---|---|---|---|
+| `id` | BIGINT | não | PK auto-increment |
+| `session_id` | VARCHAR(64) | não | UNIQUE; UUID v7 gerado ao criar; identifica o wizard flow |
+| `app_slug` | VARCHAR(64) | não | slug do app do marketplace sendo instalado |
+| `manifest_version` | VARCHAR(32) | não | version do manifest do app |
+| `step` | ENUM | não | `url`, `envs`, `auth`, `review`, `installing`, `done`, `cancelled`, `error` |
+| `hostname` | VARCHAR(253) | sim | hostname escolhido no step 1 (null até step 1 completar) |
+| `dns_status` | ENUM | sim | `resolved`, `wrong_ip`, `unresolved`; resultado do probe DNS step 1 |
+| `form_data_encrypted` | TEXT | sim | JSON cifrado AES-256-GCM com dados do form (envs + auth config); null até step 2 |
+| `form_data_iv` | VARCHAR(32) | sim | IV do form_data_encrypted |
+| `form_data_auth_tag` | VARCHAR(32) | sim | auth tag do form_data_encrypted |
+| `requires_auth_embedded` | BOOLEAN | não | flag do manifest; determina se step 3 é mostrado |
+| `resource_estimate` | JSON | sim | `{ ram_mb, cores, disk_mb }` calculado na revisão |
+| `owner_user_id` | VARCHAR(64) | não | FK lógica → OwnerSession.ownerUserId; quem iniciou o wizard |
+| `tarball_path` | VARCHAR(512) | sim | path do tarball baixado; null até download completar |
+| `tarball_checksum` | VARCHAR(128) | sim | SHA-256 hex do tarball; null até download |
+| `error_message` | TEXT | sim | última mensagem de erro (npm ci fail, migrate fail, etc.) |
+| `error_step` | VARCHAR(32) | sim | step do pipeline onde falhou (`download`, `npm`, `build`, etc.) |
+| `app_id` | BIGINT | sim | FK → apps.id; set após install success; null durante wizard |
+| `started_at` | TIMESTAMPTZ | não | UTC; momento da criação do wizard session |
+| `completed_at` | TIMESTAMPTZ | sim | UTC; momento do done/cancelled/error final |
+| `updated_at` | TIMESTAMPTZ | não | UTC; auto-update |
+
+**Indexes:**
+- UNIQUE(`session_id`)
+- INDEX(`owner_user_id`)
+- INDEX(`app_slug`, `step`) — lookup de sessions ativas por slug
+- INDEX(`step`) WHERE `step NOT IN ('done', 'cancelled', 'error')` — partial (Postgres) ou generated column (MySQL) para sessions ativas
+
+### `install_session_logs` (SSE events persistidos para resume)
+
+| Campo | Tipo | Nulável | Restrições |
+|---|---|---|---|
+| `id` | BIGINT | não | PK auto-increment |
+| `session_id` | VARCHAR(64) | não | FK → install_sessions.session_id ON DELETE CASCADE |
+| `seq` | INT | não | sequence number monotônica por session (offset para resume) |
+| `step` | VARCHAR(32) | não | `download`, `checksum`, `extract`, `npm`, `build`, `migrate`, `env_write`, `pm2_start`, `proxy_bind`, `health_check` |
+| `status` | ENUM | não | `progress`, `done`, `error`, `warning` |
+| `message` | TEXT | não | conteúdo da mensagem (stdout line, error message, etc.) |
+| `emitted_at` | TIMESTAMPTZ | não | UTC; timestamp do evento |
+
+**Indexes:**
+- INDEX(`session_id`, `seq`) — resume a partir do último seq visto
+- FK(`session_id`) → `install_sessions.session_id` ON DELETE CASCADE
+
+## Changes to existing entities (Phase 4)
+
+### `apps` — sem mudança de schema
+
+Apps criados pelo wizard usam o mesmo pipeline `LifecycleInstall.install()` de Phase 1. Nenhum campo novo necessário.
+
+### `AuditAction` enum — +3 valores
+
+- `wizard_started` — owner iniciou wizard
+- `wizard_completed` — install via wizard concluído com sucesso
+- `wizard_cancelled` — owner cancelou (com ou sem side-effects)
+
+### Attack Surface Map — +1 surface
+
+| Surface | Public? | Auth boundary | Per-resource owner | SEC-SBD-03 mode |
+|---|---|---|---|---|
+| Wizard SSE `/api/install/stream` | No (panel-internal, session-gated) | OwnerSession cookie + session_id match | single-tenant | N/A (session-scoped) |
+
+## Relationships (Phase 4 delta)
+
+- `install_sessions` → `apps` : **0..1 hasOne** (set quando install completa; null durante wizard e em cancelled/error)
+- `install_sessions` → `install_session_logs` : **1:N hasMany** (cascade delete)
+- `install_sessions.owner_user_id` correlaciona com `OwnerSession.ownerUserId` (não FK direta — wizard pode sobreviver logout/re-login)
+- `install_sessions.app_slug` é candidato a FK → `apps.slug`, mas NÃO é FK real: session existe antes do app ser criado no DB
+
+## Migration order (Phase 4)
+
+1. `ALTER TABLE` — adicionar 3 valores ao enum `AuditAction` (wizard_started, wizard_completed, wizard_cancelled)
+2. `CREATE TABLE install_sessions` — com indexes
+3. `CREATE TABLE install_session_logs` — com FK cascade + index
+
+Pattern: migration `0004_phase4_install_wizard/migration.sql` em ambos os sets (mysql + postgresql).
+
+## Business rules (Phase 4)
+
+### BR-IW-01 — State machine do wizard
+
+Transições permitidas:
+```
+[start] → url → envs → auth (se requires_auth_embedded) → review → installing → done
+                                                                    ↳ error
+[any pre-installing step] → cancelled (zero side-effects)
+[installing] → cancelled (best-effort cleanup)
+[installing] → error (retry ou rollback disponíveis)
+```
+
+`step` é imutável uma vez em `done`/`cancelled`/`error` (estados terminais). Só `error` permite retry (volta pra `installing`).
+
+### BR-IW-02 — DNS validation (Step 1)
+
+- Lookup A/AAAA record do hostname via `dns.resolve4` / `dns.resolve6` (Node stdlib).
+- Comparar resultado com IP público do VPS (detectado via `https://ifconfig.me/ip` ou `process.env.VPS_PUBLIC_IP` pré-configurado por install.sh).
+- Resultado: `resolved` (match), `wrong_ip` (diverge), `unresolved` (NXDOMAIN ou timeout 10s).
+- `wrong_ip` = bloqueante (não avança).
+- `unresolved` = warning não-bloqueante — owner pode avançar; cert TLS será tentado em background.
+
+### BR-IW-03 — Collision check hostname
+
+- Antes de aceitar hostname no step 1: `SELECT 1 FROM app_domains WHERE hostname = ? AND removed_at IS NULL`.
+- Se existir: rejeitar com mensagem "hostname já em uso pelo app {slug}".
+- Case-insensitive (lowercase no lookup).
+
+### BR-IW-04 — Form generator (Step 2)
+
+Parsing de `.env.example`:
+- Cada linha `KEY=default_value` vira um campo no form.
+- Linhas com comentário `# SECRET` precedendo → campo `type=password`, valor cifrado antes de persistir.
+- Linhas com `# === Section Name ===` → agrupador visual no form.
+- Linhas com `# Description text` precedendo uma key → tooltip/help text.
+- Campos com `required` no comentário → validação client-side antes de avançar.
+- `DATABASE_URL` presente → oferecer preset "banco compartilhado" (cria DB novo no MariaDB/Postgres do Play Online) OU "conexão externa" (string literal).
+
+### BR-IW-05 — Cifragem de form data
+
+- Form data (JSON com todas as keys/values) cifrado AES-256-GCM antes de gravar em `install_sessions.form_data_encrypted`.
+- Chave derivada: HKDF-SHA256(INTERNAL_API_SECRET, salt=iv, info="aioson-play-online/install-session/v1").
+- Pattern idêntico ao `lib/crypto.ts` (session Bearer encryption) — reutilizar módulo.
+- Decifrado apenas no momento do install pipeline (server-side, nunca exposto ao browser).
+
+### BR-IW-06 — Auth embedded setup (Step 3)
+
+- Se `manifest.requires_auth_embedded === true`: step 3 visível.
+- Wizard preenche: email do primeiro admin (default = ownerEmail), role (default `admin`).
+- Gera `JWT_SECRET` (32 bytes base64url via `crypto.randomBytes`).
+- Seta no `.env` final: `AIOSON_AUTH_EMBEDDED=true`, `AIOSON_AUTH_FIRST_ADMIN_EMAIL=<email>`, `JWT_SECRET=<generated>`.
+- Se `requires_auth_embedded` é `false` ou ausente: step 3 é skipped (UI salta direto de envs → review).
+
+### BR-IW-07 — Resource estimation (Step 4)
+
+Heurística:
+- Base: 512MB RAM.
+- +128MB × N processos declarados no manifest (field `processes` ou default 1).
+- +256MB se `requires_auth_embedded: true`.
+- Disco: 500MB base.
+- CPU: 1 core (informativo).
+- Output é apenas informativo (não-bloqueante). Nunca recusa install por resource estimate.
+
+### BR-IW-08 — Tarball download + checksum
+
+- Download do tarball via marketplace API: `GET aioson.com/api/marketplace/apps/{slug}/versions/{version}/download`.
+- Response inclui header `X-Checksum-SHA256` (hex).
+- Verificar: `SHA256(downloaded_file) === header_checksum`.
+- Mismatch = fatal. Audit `wizard_cancelled` com `metadata.reason = checksum_mismatch`.
+- Phase 5 adiciona HMAC signature verification — Phase 4 faz apenas SHA-256 checksum.
+
+### BR-IW-09 — SSE streaming
+
+- Endpoint: Next.js Route Handler `/api/install/stream?sessionId=<id>` (Server-Sent Events).
+- Auth: validar OwnerSession cookie + `install_sessions.owner_user_id` match.
+- Cada step do pipeline emite: `{ step, status, message, seq }`.
+- Client reconecta via `Last-Event-ID: <seq>` → server resume a partir de `install_session_logs WHERE seq > last_seq`.
+- Backpressure: máximo 100 events/segundo no stream; agrupar linhas stdout rápidas em batch de 500ms.
+- Timeout: SSE connection timeout 10 minutos; client reconecta automaticamente.
+
+### BR-IW-10 — Cancel pré-confirm
+
+- Steps `url`, `envs`, `auth`, `review`: cancel = `install_sessions.step = cancelled`, `completed_at = now()`.
+- **Zero side-effects**: nenhum arquivo criado, nenhuma porta alocada, nenhum vhost criado.
+- Tarball baixado (se preview existir) pode ser mantido no cache (não é side-effect perigoso).
+
+### BR-IW-11 — Cancel pós-confirm (during `installing`)
+
+- Seta flag `install_sessions.step = cancelled`.
+- Backend detecta flag entre steps do pipeline e executa rollback parcial:
+  - PM2 stop/remove se startou
+  - rm install_dir se criado
+  - port release
+  - Caddy unbind se bindou
+  - Delete app row (CASCADE limpa ports/runtime)
+- Rollback é **best-effort** (mesmo padrão Phase 1 `LifecycleInstall` rollback stack).
+- Audit: `wizard_cancelled` com `metadata.cleanup_result = full | partial | none`.
+
+### BR-IW-12 — Error recovery
+
+Quando `step = error`:
+- UI mostra 3 opções: **(a) Retry** (re-executa a partir do step que falhou), **(b) Rollback** (cleanup completo), **(c) SSH hint** (mostra comando `ssh aioson@<host>`).
+- Retry é idempotente: cada step do pipeline verifica se já executou antes de re-executar (e.g., `npm ci` skipa se `node_modules/.package-lock.json` timestamp > tarball extract time).
+- Retry limit: 3 tentativas por step; após 3, força opção (b) ou (c).
+
+### BR-IW-13 — Health check pós-install
+
+- Probe `GET /api/health` E `GET /api/aioson-play` (ambos; qualquer 2xx = healthy).
+- Polling: 2s interval, timeout total 120s.
+- Se healthy: `install_sessions.step = done`.
+- Se timeout: `install_sessions.step = done` com warning no SSE (`status: warning`, message: "app started but health endpoint not responding within 120s").
+- App permanece `status = running` independente do health check outcome.
+
+### BR-IW-14 — Idempotência do wizard
+
+- Reload da página recupera `install_sessions` pelo `session_id` (cookie ou query param).
+- Steps já preenchidos mantêm valores.
+- Owner pode fechar browser e voltar: session persiste até 24h (após 24h sem conclusão, step → `cancelled` automaticamente via cleanup job).
+
+### BR-IW-15 — Concorrência de wizards
+
+- Múltiplos wizards podem rodar simultâneos (slugs diferentes → sessions independentes).
+- Mesmo slug + owner: `install_sessions` com `app_slug` + `step NOT IN ('done','cancelled','error')` → rejeitar nova session com "já existe uma instalação em andamento para {slug}".
+- Após cancel/error, owner pode iniciar nova session.
+
+### BR-IW-16 — Database provisioning (preset "banco compartilhado")
+
+- Owner escolhe preset no step 2 → wizard:
+  1. Cria DB novo: `CREATE DATABASE aioson_app_<slug>` no mesmo servidor MariaDB/Postgres.
+  2. Cria user com permissão apenas nesse DB: `GRANT ALL ON aioson_app_<slug>.* TO 'aioson_app_<slug>'@'localhost'`.
+  3. Gera password 24 chars aleatório.
+  4. Seta `DATABASE_URL=mysql://aioson_app_<slug>:<password>@localhost/aioson_app_<slug>` no `.env`.
+- Cleanup: uninstall do app remove o DB e user (se criado por este wizard — flag `managed_db: true` no app metadata/manifest_snapshot).
+
+## Edge cases (Phase 4)
+
+- **DNS propagation lag**: owner avança com `unresolved` → install prossegue sem cert → `http-only-fallback` badge; CertJob background retenta (Phase 2 policy).
+- **Tarball > 500MB**: impor hard limit de 1GB; rejeitar com mensagem clara.
+- **Tarball corrompido (checksum OK mas extract falha)**: step `extract` emite error; retry não resolve; opção rollback ou SSH.
+- **npm ci timeout**: default timeout 5min; step emite progress a cada 10s (npm install logs); timeout emite error + retry.
+- **Prisma migrate fail**: erro do prisma vai completo pro SSE (developer do app precisa ver o SQL que falhou).
+- **Port exhaustion**: `PortPoolExhaustedError` durante install → error com mensagem "sem portas disponíveis; desinstale um app ou expanda o range".
+- **SSE disconnect durante install**: backend continua (não depende do stream); client reconecta via `Last-Event-ID` e recebe eventos perdidos.
+- **Browser crash mid-wizard**: session persiste; owner reabre → volta ao último step válido.
+- **Concurrent FirstRun + wizard**: FirstRun cria Installation; wizard precisa de Installation existente → redirect `/firstrun` se absent.
+- **Owner different from session**: wizard valida `owner_user_id` match com OwnerSession ativa — rejeita session stale.
+
+## Out of scope para Phase 4
+
+- Marketplace search/browse UI dentro do painel (link externo para aioson.com).
+- HMAC signature verification do tarball (Phase 5 — SHA-256 checksum é suficiente v1).
+- Auto-scaling ou resource enforcement (apenas estimativa informativa).
+- Multi-instance install (mesmo slug, múltiplas instances — v2+).
+- Backup automático pré-update via wizard (operator manual).
+- WebSocket para logs (SSE é suficiente v1; WS é upgrade futuro).
+- `app-config.yaml::data_bindings` parsing completo (v1 reconhece apenas `database` type; outros types viram text input genérico).
+
+## Dependências externas (Phase 4)
+
+| Dep | Tipo | Provedor |
+|---|---|---|
+| Phase 1 `LifecycleInstall` | código interno | `apps/core/src/lifecycle/install.ts` |
+| Phase 2 `CaddyProxy.bind` | código interno | `apps/core/src/caddy/proxy.ts` |
+| Phase 3 `ShellLayout + auth` | código interno | `apps/panel/` |
+| `aioson.com` marketplace API | HTTP | `GET /api/marketplace/apps/{slug}/versions/{version}/download` |
+| `dns` (Node stdlib) | runtime | Node 22 |
+| `yaml` npm package | parse | `app-config.yaml` |
+| `node:crypto` | runtime | AES-256-GCM cifragem form data |
+
+## Notes for @architect (próximo agente)
+
+Decisões técnicas pendentes Phase 4:
+
+1. **SSE via Next.js Route Handler vs Fastify endpoint:** painel é Next.js mas logs originam do core (Fastify). Opções: (a) Next.js Route Handler que faz proxy do core event stream, (b) panel chama core tRPC subscription (tRPC v11 suporta SSE), (c) client browser chama core diretamente (requer expor porta ou path no Caddy). Recomendação: (a) proxy via Route Handler — mantém INTERNAL_API_SECRET server-side.
+2. **State machine library:** XState vs hand-rolled enum + transition map. XState é overhead se transitions são simples (linear + cancel). Sugestão: hand-rolled com `canTransition()` puro (pattern já usado em `lifecycle/state-machine.ts`).
+3. **Session ID storage no client:** cookie dedicado vs query param vs iron-session payload extension. Iron-session já existe — adicionar `installSessionId?: string` ao payload é zero-overhead.
+4. **Database provisioning isolation:** CREATE DATABASE no mesmo server vs Docker container separado. Sugestão: mesmo server (simplicidade v1, operator controla backups). Docker é Phase 7 territory.
+
+## Notes for @ux-ui (Phase 4 design pass)
+
+- **Progress stepper:** 4 steps visíveis no topo; step 3 skippable (collapsado quando absent).
+- **DNS status feedback:** 3 estados visuais com ícone + cor (green check, red X, amber clock).
+- **Form generator:** fields agrupados por seção; secret fields com eye toggle; DATABASE_URL com radio "shared/external".
+- **SSE terminal:** dark background, monospace, auto-scroll; copy line button; pause/resume como LiveLogPane.
+- **Cancel button:** sempre visível; cores diferentes pré/pós-confirm (neutro vs danger).
+- **Error recovery card:** 3 options as clickable cards; SSH command copiável com 1 click.
+
+## Notes for @dev (depois do @architect)
+
+- Reutilizar `lib/crypto.ts` (encryptBearer/decryptBearer) para form data — mesmo pattern AES-GCM+HKDF.
+- SSE: `ReadableStream` + `TextEncoder` no Next.js Route Handler; `res.write` no Fastify side.
+- Rollback: `LifecycleInstall` já tem `RollbackStack` — wizard embrulha com steps extras (caddy unbind etc.).
+- `install_session_logs` é append-only durante install; read-heavy no resume (SELECT WHERE seq > X ORDER seq).
+- DNS probe: `dns.resolve4(hostname)` retorna array ou throws `ENOTFOUND`/`ETIMEOUT`.
+
+## Notes for @qa (Phase 4)
+
+- **DNS mocked**: apontar hostname pra IP errado → step 1 bloqueia.
+- **npm ci bomb**: fixture com `package.json` inválido → SSE emite error; 3 opções aparecem.
+- **Cancel mid-install**: cancelar durante pm2 start → rollback limpa port + dir + app row.
+- **Concurrent wizards**: 2 sessions mesmo slug → segunda rejeitada.
+- **Reconnect SSE**: simular disconnect mid-stream → resume com `Last-Event-ID`.
+- **Session expiry 24h**: session abandonada → cron marca cancelled.
+- **Health check ausente**: app sem `/api/health` → done com warning.
+- **Checksum mismatch**: mock response com checksum errado → fatal error.
+
+## Cross-references (Phase 4)
+
+- Harness contract C6 (`Wizard 4-step instala app end-to-end com SSE logs`): test `tests/e2e/install-wizard.test.ts`
+- Harness contract C7 (`Cancel-install limpa estado parcial`): test `tests/e2e/install-cancel.test.ts`
+- PRD source: `.aioson/context/prd-aioson-play-online.md` § Flow 3 (instalar app)
+- Plan file: `.aioson/plans/aioson-play-online/plan-install-wizard.md`
+- Architecture decisions (pending): architect Phase 4 round
+
+---
+
+## Feature summary (Phase 5)
+
+`manifest-evolution` evolui o contrato `manifest.json` com campos VPS (`targets`, `vps_partial`, `requires_auth_embedded`, etc.) + JSON Schema v2.0 + validator cross-field. Escopo cross-cutting: este repo (`aioson-play-online`) recebe parser + validator; repo `aioson-com` recebe PR com migration DB + UI marketplace + filter API. Phase 5 não tem UI no painel — é puro contrato + validação.
+
+## New entities and fields (Phase 5)
+
+### `manifest.json` schema v2.0 (contrato, não DB — vive em `packages/shared`)
+
+| Campo | Tipo | Obrigatório | Default (se ausente) | Restrições |
+|---|---|---|---|---|
+| `manifest_schema_version` | string | não | `"1.0"` | `"1.0"` ou `"2.0"` |
+| `slug` | string | sim | — | kebab-case, 2-64 chars |
+| `version` | string | sim | — | SemVer |
+| `name` | string | sim | — | display name 1-128 chars |
+| `targets` | string[] | não | `["desktop"]` | subset de `["desktop", "vps"]`; ≥1 item |
+| `vps_partial` | boolean | não | `false` | — |
+| `vps_partial_notes` | string | condicional | — | obrigatório se `vps_partial: true`; max 1000 chars |
+| `supports_subpath` | boolean | não | `false` | — |
+| `requires_auth_embedded` | boolean | não | `false` | — |
+| `disable_hsts` | boolean | não | `false` | — |
+| `processes` | number | não | `1` | ≥1, inteiro |
+| `requires_services` | string[] | não | `[]` | nomes de services externos |
+
+Campos existentes do v1.0 (`slug`, `version`, `name`, `description`, etc.) permanecem inalterados. `passthrough()` no Zod preserva campos desconhecidos no snapshot.
+
+### Tarball integrity (protocolo, não DB local)
+
+| Campo (header HTTP response aioson.com) | Tipo | Descrição |
+|---|---|---|
+| `X-Checksum-SHA256` | hex string 64 chars | SHA-256 do tarball; Play Online verifica pós-download |
+| `X-Signature-HMAC` | hex string 128 chars | HMAC-SHA256 com `MARKETPLACE_HMAC_KEY` compartilhada; Play Online verifica opcionalmente (v1: apenas checksum; HMAC é Phase 5 stretch) |
+
+### `aioson.com` DB (PR separado — fora do escopo direto deste repo)
+
+8 colunas novas na tabela `apps` do `aioson-com`. Documentadas no plan file `plan-manifest-evolution.md` § Entities. @dev do `aioson-com` consome como spec.
+
+## Changes to existing entities (Phase 5)
+
+### `apps.manifest_snapshot` (JSON) — sem schema change
+
+O snapshot JSON já aceita qualquer shape (Prisma `Json` type + Zod `passthrough`). Campos v2.0 aparecem automaticamente no snapshot quando o manifest é v2.0. Parser Phase 1 (`lifecycle/manifest.ts`) é estendido pra validar v2.0 fields.
+
+### `apps.manifest_schema_version` (VARCHAR 8) — já existe
+
+Campo criado na Phase 1 (slice 2). Valor `"1.0"` ou `"2.0"` vem do manifest parsed. Sem migration.
+
+## Relationships (Phase 5 delta)
+
+Nenhuma FK nova. Phase 5 é contrato (manifest JSON) + validação (Zod schemas) + docs. Não cria tabelas.
+
+## Migration order (Phase 5)
+
+Nenhuma migration neste repo. A migration vive no repo `aioson-com` (PR separado).
+
+## Business rules (Phase 5)
+
+### BR-ME-01 — Schema version detection
+
+- `manifest_schema_version` ausente → tratar como `"1.0"`.
+- `manifest_schema_version: "1.0"` → campos `targets`, `vps_partial`, etc. ignorados mesmo se presentes (retro-compat).
+- `manifest_schema_version: "2.0"` → todos os campos v2.0 são validados.
+
+### BR-ME-02 — Play Online recusa manifest v1.0
+
+- Manifest `"1.0"` (ou ausente) implica `targets: ["desktop"]`.
+- Play Online RECUSA instalar apps sem `"vps"` no `targets` array.
+- Mensagem clara: "Este app foi publicado para desktop apenas. Peça ao dev pra atualizar o manifest pra v2.0 com `targets: ['vps']`."
+
+### BR-ME-03 — Cross-field: vps + requires_services + !requires_auth_embedded
+
+- `targets ⊇ ["vps"]` E `requires_services` não-vazio E `requires_auth_embedded: false` → REJEITADO.
+- Razão: services externos não são suportados no v1 VPS sem auth embedded como ponte.
+- Mensagem: "App `targets: vps` que requer services não suportados no v1; habilite `requires_auth_embedded` ou remova `requires_services`."
+
+### BR-ME-04 — Cross-field: requires_auth_embedded exige targets vps
+
+- `requires_auth_embedded: true` exige `targets ⊇ ["vps"]`.
+- Auth embedded é VPS-only no v1; desktop continua usando `aioson-auth` Service mode.
+
+### BR-ME-05 — Cross-field: vps_partial exige vps_partial_notes
+
+- `vps_partial: true` exige `vps_partial_notes` não-vazio (max 1000 chars).
+- Forçar dev a declarar explicitamente o que está reduzido.
+
+### BR-ME-06 — JSON Schema publicado
+
+- Schema vive em `https://aioson.com/schemas/manifest-v2.json`.
+- Gerado via `zod-to-json-schema` a partir dos Zod schemas em `packages/shared`.
+- Play Online e Play desktop podem consumir pra validação offline.
+
+### BR-ME-07 — Retro-compat desktop
+
+- Play desktop atualizado pra reconhecer `manifest_schema_version: "2.0"` sem quebrar.
+- Campos `vps_*` são ignorados silenciosamente (Zod `passthrough` ou strip).
+- Apps v2.0 continuam instalando no desktop normalmente (desde que `targets ⊇ ["desktop"]`).
+
+### BR-ME-08 — Tarball checksum verification
+
+- Download do marketplace retorna header `X-Checksum-SHA256`.
+- Play Online calcula SHA-256 do arquivo baixado e compara.
+- Mismatch é fatal: install aborta com audit `wizard_cancelled` + `metadata.reason = checksum_mismatch`.
+- Já implementado na Phase 4 (`marketplace-client.ts`) — Phase 5 formaliza o protocolo server-side.
+
+### BR-ME-09 — HMAC signature (stretch goal v1)
+
+- Header `X-Signature-HMAC` contém HMAC-SHA256 do tarball com `MARKETPLACE_HMAC_KEY`.
+- Play Online verifica se `MARKETPLACE_HMAC_KEY` está configurada no `.env`; se ausente, skip verification (graceful degrade).
+- Rotação da key requer coordenação cross-repo.
+
+### BR-ME-10 — Feature flag targets_v2_enabled
+
+- Flag no `aioson.com` controla exposição dos campos v2.0 na API e UI.
+- Play Online v1 consome campos v2.0 incondicionalmente — a flag é server-side `aioson.com` only.
+- Quando flag OFF: API retorna `targets: ["desktop"]` pra todos os apps (default safe).
+
+## Edge cases (Phase 5)
+
+- **Manifest v1.0 sem `targets`**: tratado como `["desktop"]`; Play Online recusa instalar com mensagem clara.
+- **Manifest v2.0 com `targets: ["desktop"]` only**: Play Online recusa (não tem `vps`).
+- **Manifest v2.0 com `targets: ["vps"]` only**: instala OK; Play desktop ignora (sem `desktop` no targets, não lista).
+- **Manifest v2.0 com `targets: ["desktop", "vps"]`**: aceito em ambos os ambientes.
+- **`vps_partial: true` sem `vps_partial_notes`**: rejeitado pelo validator.
+- **Manifest v2.0 com campo desconhecido futuro (`v3_field`)**: aceito via `passthrough()` — forward-compat.
+- **JSON Schema indisponível em `aioson.com`**: validação local via Zod schema embeddado continua funcionando — JSON Schema é conveniência, não gate.
+- **HMAC key ausente no Play Online**: skip HMAC verification, checksum-only (degrade, não block).
+- **App republicado com `targets` alterado**: webhook notifica Play Online instances ativas — informativo, não bloqueia app já rodando.
+
+## Out of scope para Phase 5
+
+- Implementação do `requires_auth_embedded` runtime (Phase 6).
+- Auditoria de quais apps existentes do marketplace podem virar `vps` (deferred @analyst pós-fase).
+- UI no painel Play Online pra visualizar campos v2.0 (marketplace link externo é suficiente v1).
+- Multi-version manifest coexistence (v1 e v2 do mesmo app em diferentes Play Online instances).
+- Tarball signature rotation automation (manual coordination v1).
+
+## Dependências externas (Phase 5)
+
+| Dep | Tipo | Provedor |
+|---|---|---|
+| `zod` | npm | validação runtime |
+| `zod-to-json-schema` | npm | geração JSON Schema |
+| Repo `aioson-com` | PR separado | migration DB + API + UI marketplace |
+| `aioson-play` desktop | PR separado | retro-compat parser update |
+
+## Notes for @architect (próximo agente)
+
+Decisões técnicas pendentes Phase 5:
+
+1. **Package boundary**: `@aioson/manifest-validator` npm package publicado vs embedded em `packages/shared`. Recomendação analyst: embedded v1 (publicar quando estabilizar cross-repo).
+2. **Compat matrix concreta**: usar `software-update-compatibility.md` como base pra definir o que acontece quando Play Online v1.0 tenta consumir manifest v2.1 (future-proof policy).
+3. **JSON Schema hosting**: static file no `aioson.com` CDN vs endpoint dinâmico. Recomendação: static (cache-friendly, versionado por path).
+4. **HMAC key distribution**: env var `MARKETPLACE_HMAC_KEY` no `.env` do Play Online via install.sh. Rotação = re-run install.sh + update no `aioson.com` admin.
+
+## Notes for @dev (depois do @architect)
+
+- Estender `packages/shared/src/` com `manifest/schema-v1.ts` + `schema-v2.ts` + `validator.ts`.
+- Atualizar `apps/core/src/lifecycle/manifest.ts` pra consumir o validator de `packages/shared`.
+- `zod-to-json-schema` roda build-time e exporta `.json` pra deploy estático.
+- PR `aioson-com` é repo separado — coordenar com dev do marketplace.
+
+## Notes for @qa (Phase 5)
+
+- Manifest v1.0 → recusa com mensagem clara.
+- Manifest v2.0 válido → parse OK.
+- Manifest v2.0 inválido (5 cross-field rules) → rejeitado com erro específico.
+- Retro-compat desktop: v2.0 com campos `vps_*` → desktop não quebra.
+- Checksum: download + SHA-256 verify (já coberto Phase 4 tests; validar protocolo end-to-end).
+- HMAC: key presente → verify; key ausente → skip graceful.
+
+## Cross-references (Phase 5)
+
+- Harness contract C8 (`Manifest v2.0 validation cross-field`): test `tests/unit/manifest-validator.test.ts`
+- Harness contract C9 (`Manifest v1.0 retro-compat`): test `tests/unit/manifest-parser-desktop.test.ts`
+- PRD source: `.aioson/context/prd-aioson-play-online.md` § Manifest evolution
+- Plan file: `.aioson/plans/aioson-play-online/plan-manifest-evolution.md`

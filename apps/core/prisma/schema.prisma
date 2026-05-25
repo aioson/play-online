@@ -1,6 +1,8 @@
 // AIOSON Play Online — internal DB schema.
 // Phase 1 (Slice 2): installations, apps, app_ports, app_runtimes, install_audit_log.
 // Phase 2 (Slice 16): app_domains, cert_jobs, AuditAction +6 values.
+// Phase 3 (Slice 28): owner_sessions, AuditAction +5 panel_* values.
+// Phase 4 (Slice 39): install_sessions, install_session_logs, AuditAction +3 wizard_* values.
 //
 // Source of truth: MariaDB/MySQL provider (committed as schema.prisma).
 // Postgres variant: generated at build time by scripts/gen-postgres-schema.mjs
@@ -61,6 +63,16 @@ enum AuditAction {
   cert_failed
   cert_renewed
   cert_abandoned
+  // Phase 3 (panel-ui-core) — see requirements § Phase 3 / AuditAction expansion.
+  panel_first_run
+  panel_login
+  panel_login_rejected
+  panel_logout
+  panel_session_expired
+  // Phase 4 (install-wizard) — see requirements § Phase 4 / AuditAction expansion.
+  wizard_started
+  wizard_completed
+  wizard_cancelled
 }
 
 enum AuditResult {
@@ -99,6 +111,26 @@ enum CertJobStatus {
   abandoned
 }
 
+// Phase 4 (install-wizard) enums.
+
+enum WizardStep {
+  url
+  envs
+  auth
+  review
+  installing
+  done
+  cancelled
+  error
+}
+
+enum WizardLogStatus {
+  progress
+  done
+  error
+  warning
+}
+
 // ---- Models ---------------------------------------------------------------
 
 /// Singleton: exatamente 1 row em produção (BR-RC-01).
@@ -129,11 +161,12 @@ model App {
   lastStartedAt         DateTime? @map("last_started_at")
   updatedAt             DateTime  @updatedAt @map("updated_at")
 
-  ports     AppPort[]
-  runtime   AppRuntime?
-  auditLogs InstallAuditLog[]
-  domains   AppDomain[]
-  certJobs  CertJob[]
+  ports           AppPort[]
+  runtime         AppRuntime?
+  auditLogs       InstallAuditLog[]
+  domains         AppDomain[]
+  certJobs        CertJob[]
+  installSessions InstallSession[]
 
   @@index([status])
   @@index([updatedAt(sort: Desc)])
@@ -224,6 +257,37 @@ model AppDomain {
   @@map("app_domains")
 }
 
+/// Authenticated panel session (Phase 3 / Slice 28).
+/// Bearer aioson.com is stored encrypted at rest (AES-256-GCM with key
+/// derived via HKDF-SHA256 from INTERNAL_API_SECRET, salt=bearer_iv,
+/// info="aioson-play-online/owner-session/v1"). DB dump does not leak
+/// the Bearer without INTERNAL_API_SECRET. Cookie carries only the
+/// `session_id` (iron-session signed).
+///
+/// Soft-delete via `revoked_at` preserves audit history (mirrors the
+/// app_domains pattern of Phase 2). Retention cleanup runs on the same
+/// 03:00 UTC tick as InstallAuditLog retention.
+model OwnerSession {
+  id              BigInt    @id @default(autoincrement())
+  sessionId       String    @unique @map("session_id") @db.VarChar(64)
+  ownerUserId     String    @map("owner_user_id") @db.VarChar(64)
+  bearerEncrypted String    @map("bearer_encrypted") @db.Text
+  bearerIv        String    @map("bearer_iv") @db.VarChar(32)
+  bearerAuthTag   String    @map("bearer_auth_tag") @db.VarChar(32)
+  expiresAt       DateTime  @map("expires_at")
+  lastSeen        DateTime? @map("last_seen")
+  revokedAt       DateTime? @map("revoked_at")
+  userAgent       String?   @map("user_agent") @db.VarChar(255)
+  ipAddress       String?   @map("ip_address") @db.VarChar(45)
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@index([ownerUserId])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@map("owner_sessions")
+}
+
 /// Retry queue for Let's Encrypt cert issuance attempts (AC-CP-04).
 /// 1 app → many jobs (1 per attempt). Renewal is Caddy-native and does NOT
 /// produce jobs — only initial issuance + retries when HTTP-01/DNS-01 fail.
@@ -251,4 +315,57 @@ model CertJob {
   @@index([appDomainId])
   @@index([createdAt(sort: Desc)])
   @@map("cert_jobs")
+}
+
+/// Install wizard state machine (Phase 4 / Slice 39).
+/// Tracks the 4-step wizard flow. Form data is encrypted at rest
+/// (AES-256-GCM + HKDF, same pattern as OwnerSession bearer).
+/// Sessions are transient — 24h TTL for abandoned flows.
+model InstallSession {
+  id                    BigInt       @id @default(autoincrement())
+  sessionId             String       @unique @map("session_id") @db.VarChar(64)
+  appSlug               String       @map("app_slug") @db.VarChar(64)
+  manifestVersion       String       @map("manifest_version") @db.VarChar(32)
+  step                  WizardStep   @default(url)
+  hostname              String?      @db.VarChar(253)
+  dnsStatus             String?      @map("dns_status") @db.VarChar(16)
+  formDataEncrypted     String?      @map("form_data_encrypted") @db.Text
+  formDataIv            String?      @map("form_data_iv") @db.VarChar(32)
+  formDataAuthTag       String?      @map("form_data_auth_tag") @db.VarChar(32)
+  requiresAuthEmbedded  Boolean      @default(false) @map("requires_auth_embedded")
+  resourceEstimate      Json?        @map("resource_estimate")
+  ownerUserId           String       @map("owner_user_id") @db.VarChar(64)
+  tarballPath           String?      @map("tarball_path") @db.VarChar(512)
+  tarballChecksum       String?      @map("tarball_checksum") @db.VarChar(128)
+  errorMessage          String?      @map("error_message") @db.Text
+  errorStep             String?      @map("error_step") @db.VarChar(32)
+  appId                 BigInt?      @map("app_id")
+  startedAt             DateTime     @default(now()) @map("started_at")
+  completedAt           DateTime?    @map("completed_at")
+  updatedAt             DateTime     @updatedAt @map("updated_at")
+
+  app  App?                 @relation(fields: [appId], references: [id], onDelete: SetNull)
+  logs InstallSessionLog[]
+
+  @@index([ownerUserId])
+  @@index([appSlug, step])
+  @@index([step])
+  @@map("install_sessions")
+}
+
+/// SSE events persisted for wizard resume (Phase 4 / Slice 39).
+/// Append-only during install; read-heavy on reconnect (SELECT WHERE seq > X).
+model InstallSessionLog {
+  id        BigInt          @id @default(autoincrement())
+  sessionId String          @map("session_id") @db.VarChar(64)
+  seq       Int
+  step      String          @db.VarChar(32)
+  status    WizardLogStatus
+  message   String          @db.Text
+  emittedAt DateTime        @default(now()) @map("emitted_at")
+
+  session InstallSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+
+  @@index([sessionId, seq])
+  @@map("install_session_logs")
 }

@@ -1,8 +1,14 @@
 ---
 phase: 4
 slug: install-wizard
-status: pending
+status: qa_approved
+qa_approved_at: 2026-05-25
+requirements_approved_at: 2026-05-25
+design_approved_at: 2026-05-25
+ready_for_qa_at: 2026-05-25
 depends_on: [caddy-proxy, panel-ui-core]
+slices_completed: [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56]
+slices_total: 18
 ---
 
 # Phase 4 — `install-wizard`

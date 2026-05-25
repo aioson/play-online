@@ -44,6 +44,73 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
   // operator can probe without auth.
   fastify.get('/health', async () => ({ ok: true }));
 
+  // Phase 4 — SSE endpoint for wizard install logs. Outside tRPC because SSE
+  // is not a query/mutation (tRPC v11 subscriptions are WebSocket-only).
+  // Protected by X-Internal-Auth (same as tRPC routes).
+  fastify.get<{ Params: { sessionId: string }; Querystring: { lastSeq?: string } }>(
+    '/install/events/:sessionId',
+    async (req, reply) => {
+      const secret = req.headers['x-internal-auth'];
+      if (!secret || secret !== opts.sharedSecret) {
+        return reply.code(401).send({ error: 'unauthorized' });
+      }
+
+      const { sessionId } = req.params;
+      const lastSeq = Number(req.query.lastSeq || '0') || 0;
+
+      reply.raw.writeHead(200, {
+        'content-type': 'text/event-stream',
+        'cache-control': 'no-cache',
+        connection: 'keep-alive',
+      });
+
+      const emitter = opts.services.wizardLogEmitter;
+      const sessionStore = opts.services.wizardSessionStore;
+
+      // Send any events the client missed (reconnect via Last-Event-ID).
+      const missed = await emitter.readFrom(sessionId, lastSeq);
+      for (const event of missed) {
+        reply.raw.write(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
+      }
+
+      let currentSeq = missed.length > 0 ? missed[missed.length - 1]!.seq : lastSeq;
+
+      // Poll for new events until the session reaches a terminal state.
+      const interval = setInterval(async () => {
+        try {
+          const session = await sessionStore.findBySessionId(sessionId);
+          if (!session) {
+            clearInterval(interval);
+            reply.raw.write(`event: error\ndata: {"message":"session not found"}\n\n`);
+            reply.raw.end();
+            return;
+          }
+
+          const fresh = await emitter.readFrom(sessionId, currentSeq);
+          for (const event of fresh) {
+            reply.raw.write(`id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`);
+          }
+          if (fresh.length > 0) {
+            currentSeq = fresh[fresh.length - 1]!.seq;
+          }
+
+          if (session.step === 'done' || session.step === 'cancelled' || session.step === 'error') {
+            reply.raw.write(`event: end\ndata: {"step":"${session.step}"}\n\n`);
+            clearInterval(interval);
+            reply.raw.end();
+          }
+        } catch {
+          clearInterval(interval);
+          reply.raw.end();
+        }
+      }, 1000);
+
+      req.raw.on('close', () => {
+        clearInterval(interval);
+      });
+    },
+  );
+
   await fastify.listen({
     host: opts.host ?? INTERNAL_API_HOST,
     port: opts.port ?? INTERNAL_API_PORT,
