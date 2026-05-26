@@ -1,4 +1,4 @@
-import { Terminal, KeyRound, Server, Clock, GitBranch } from 'lucide-react';
+import { Terminal, KeyRound, Server, Clock, GitBranch, Building2, Users, Crown, Shield } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '../../../lib/db.js';
 import {
@@ -67,6 +67,8 @@ export default async function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <WorkspaceCard />
 
       <Card>
         <CardHeader>
@@ -214,6 +216,111 @@ function CliHint({
         {command}
       </code>
       <p className="text-xs text-muted">{note}</p>
+    </div>
+  );
+}
+
+const ROLE_ICONS: Record<string, typeof Crown> = {
+  OWNER: Crown,
+  ADMIN: Shield,
+};
+
+function WorkspaceCard() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Building2 className="h-4 w-4" aria-hidden="true" />
+          Workspace
+        </CardTitle>
+        <CardDescription>
+          Workspace do aioson.com vinculado a esta instalação. Membros com role ADMIN podem acessar o painel.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <WorkspaceMembers />
+      </CardContent>
+    </Card>
+  );
+}
+
+async function WorkspaceMembers() {
+  // Fetch workspace data server-side
+  const { getSession } = await import('../../../lib/session.js');
+  const { PrismaOwnerSessionStore } = await import('../../../lib/session-store.js');
+  const { decryptBearer } = await import('../../../lib/crypto.js');
+  const { fetchWorkspaces } = await import('../../../lib/aioson-com-client.js');
+
+  const session = await getSession();
+  if (!session.sessionId) {
+    return <p className="text-muted">Sessão não encontrada.</p>;
+  }
+
+  const store = new PrismaOwnerSessionStore(prisma);
+  const active = await store.findActiveBySessionId(session.sessionId, new Date());
+  if (!active) {
+    return <p className="text-muted">Sessão expirada.</p>;
+  }
+
+  const secret = process.env.INTERNAL_API_SECRET;
+  if (!secret) {
+    return <p className="text-muted">Configuração incompleta.</p>;
+  }
+
+  let workspaces: Array<{ id: string; name: string; slug: string }> = [];
+  try {
+    const bearer = decryptBearer(
+      { ciphertext: active.bearerEncrypted, iv: active.bearerIv, authTag: active.bearerAuthTag },
+      secret,
+    );
+    const baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com';
+    workspaces = await fetchWorkspaces(bearer, baseUrl);
+  } catch {
+    return (
+      <p className="text-muted">
+        Não foi possível carregar workspaces do aioson.com.
+      </p>
+    );
+  }
+
+  if (workspaces.length === 0) {
+    return (
+      <div className="space-y-2">
+        <p className="text-muted">Nenhum workspace vinculado.</p>
+        <a
+          href="https://aioson.com/dashboard/workspaces"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+        >
+          Criar workspace no aioson.com
+        </a>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2">
+      {workspaces.map((ws) => (
+        <div key={ws.id} className="flex items-center gap-3 rounded-sm border border-border p-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-sm font-bold text-primary">
+            {ws.name.charAt(0).toUpperCase()}
+          </div>
+          <div>
+            <div className="font-medium">{ws.name}</div>
+            <div className="flex items-center gap-1 text-xs text-muted">
+              <Users className="h-3 w-3" />
+              {ws.slug}
+            </div>
+          </div>
+        </div>
+      ))}
+      <p className="text-xs text-muted">
+        Gerencie membros e convites em{' '}
+        <a href="https://aioson.com/dashboard/workspaces" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+          aioson.com/dashboard/workspaces
+        </a>
+      </p>
     </div>
   );
 }
