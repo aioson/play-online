@@ -34,17 +34,28 @@ export function AppLauncherTile({ slug, version, status, domain, port }: AppLaun
       ? `http://localhost:${port}`
       : null;
 
+  const displayUrl = domain
+    ? domain
+    : port
+      ? `localhost:${port}`
+      : null;
+
   const initial = slug.charAt(0).toUpperCase();
+  const isClickable = appUrl !== null;
 
   return (
     <div className="group relative flex flex-col items-center rounded-lg border border-border bg-card p-5 transition-all hover:border-border-hover hover:bg-card-hover hover:shadow-md">
       {/* App icon / initial */}
-      {appUrl && status === 'running' ? (
+      {isClickable ? (
         <a
-          href={appUrl}
+          href={appUrl!}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex h-16 w-16 items-center justify-center rounded-lg bg-primary/10 text-2xl font-bold text-primary transition-transform group-hover:scale-105"
+          className={`flex h-16 w-16 items-center justify-center rounded-lg text-2xl font-bold transition-transform group-hover:scale-105 ${
+            status === 'running'
+              ? 'bg-primary/10 text-primary'
+              : 'bg-subtle text-secondary'
+          }`}
         >
           {initial}
         </a>
@@ -55,10 +66,17 @@ export function AppLauncherTile({ slug, version, status, domain, port }: AppLaun
       )}
 
       {/* App name */}
-      <h3 className="mt-3 text-sm font-semibold truncate max-w-full">{slug}</h3>
+      <h3 className="mt-3 max-w-full truncate text-sm font-semibold">{slug}</h3>
+
+      {/* URL */}
+      {displayUrl && (
+        <span className="mt-0.5 max-w-full truncate font-mono text-[10px] text-muted">
+          {displayUrl}
+        </span>
+      )}
 
       {/* Version */}
-      <span className="mt-0.5 font-mono text-[10px] text-muted">v{version}</span>
+      <span className="font-mono text-[10px] text-label">v{version}</span>
 
       {/* Status */}
       <div className="mt-2 flex items-center gap-1.5">
@@ -66,13 +84,17 @@ export function AppLauncherTile({ slug, version, status, domain, port }: AppLaun
         <span className="text-[11px] text-secondary">{STATUS_LABEL[status] ?? status}</span>
       </div>
 
-      {/* Open link */}
-      {appUrl && status === 'running' && (
+      {/* Action button */}
+      {isClickable && (
         <a
-          href={appUrl}
+          href={appUrl!}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-3 flex items-center gap-1 rounded-sm bg-primary px-3 py-1.5 text-xs font-medium text-primary-fg transition-opacity hover:opacity-90"
+          className={`mt-3 flex items-center gap-1 rounded-sm px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 ${
+            status === 'running'
+              ? 'bg-primary text-primary-fg'
+              : 'border border-border bg-card text-secondary hover:bg-card-hover'
+          }`}
         >
           <ExternalLink className="h-3 w-3" />
           Abrir

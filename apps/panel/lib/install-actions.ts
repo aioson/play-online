@@ -9,6 +9,9 @@ import { getGitHubAccessToken } from './github-client.js';
 
 const execFileAsync = promisify(execFile);
 
+const PORT_RANGE_START = 3300;
+const PORT_RANGE_END = 3499;
+
 export async function installFromGitHub(data: {
   repoUrl: string;
   branch: string;
@@ -35,10 +38,12 @@ export async function installFromGitHub(data: {
     const { stdout: hashOut } = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: installDir });
     const commitHash = hashOut.trim().slice(0, 40);
 
-    // Create AppBinding in aioson-auth if auth URL is configured
+    // Allocate a port from the marketplace range (3300-3499)
+    const port = await allocatePort();
+
+    // Create AppBinding in aioson-auth if configured
     const authUrl = process.env.AIOSON_AUTH_URL;
     let bindingId: string | null = null;
-
     if (authUrl) {
       try {
         bindingId = await createAuthBinding(authUrl, data.slug);
@@ -47,23 +52,23 @@ export async function installFromGitHub(data: {
       }
     }
 
-    // Write .env with auth vars
-    const envVars: Record<string, string> = {};
+    // Build .env for the app
+    const playDomain = process.env.PLAY_ONLINE_DOMAIN;
+    const envVars: Record<string, string> = {
+      PORT: String(port),
+    };
     if (authUrl) {
       envVars['VITE_AIOSON_AUTH_URL'] = authUrl;
-      if (bindingId) {
-        envVars['VITE_AIOSON_AUTH_BINDING_ID'] = bindingId;
-      }
+      if (bindingId) envVars['VITE_AIOSON_AUTH_BINDING_ID'] = bindingId;
     }
 
-    if (Object.keys(envVars).length > 0) {
-      await mkdir(installDir, { recursive: true });
-      const envContent = Object.entries(envVars)
-        .map(([k, v]) => `${k}=${v}`)
-        .join('\n') + '\n';
-      await writeFile(join(installDir, '.env'), envContent, { mode: 0o600 });
-    }
+    await mkdir(installDir, { recursive: true });
+    const envContent = Object.entries(envVars)
+      .map(([k, v]) => `${k}=${v}`)
+      .join('\n') + '\n';
+    await writeFile(join(installDir, '.env'), envContent, { mode: 0o600 });
 
+    // Create app row
     const app = await prisma.app.create({
       data: {
         slug: data.slug,
@@ -79,6 +84,16 @@ export async function installFromGitHub(data: {
       },
     });
 
+    // Allocate port row
+    await prisma.appPort.create({
+      data: {
+        appId: app.id,
+        processName: 'default',
+        port,
+        kind: 'marketplace',
+      },
+    });
+
     await prisma.appRuntime.create({
       data: { appId: app.id, crashState: 'ok', restartCount60s: 0 },
     });
@@ -88,6 +103,19 @@ export async function installFromGitHub(data: {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, errorMessage: msg };
   }
+}
+
+async function allocatePort(): Promise<number> {
+  const usedPorts = await prisma.appPort.findMany({
+    select: { port: true },
+    where: { port: { gte: PORT_RANGE_START, lte: PORT_RANGE_END } },
+  });
+  const usedSet = new Set(usedPorts.map((p) => p.port));
+
+  for (let p = PORT_RANGE_START; p <= PORT_RANGE_END; p++) {
+    if (!usedSet.has(p)) return p;
+  }
+  throw new Error('No ports available in range 3300-3499');
 }
 
 async function createAuthBinding(authUrl: string, appSlug: string): Promise<string> {
@@ -100,11 +128,7 @@ async function createAuthBinding(authUrl: string, appSlug: string): Promise<stri
       accepted_roles: ['admin', 'user'],
     }),
   });
-
-  if (!res.ok) {
-    throw new Error(`auth binding creation failed: ${res.status}`);
-  }
-
+  if (!res.ok) throw new Error(`auth binding creation failed: ${res.status}`);
   const data = (await res.json()) as { binding_id: string };
   return data.binding_id;
 }
