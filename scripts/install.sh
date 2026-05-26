@@ -45,6 +45,10 @@ SKIP_CADDY="0"
 CADDY_RELEASE_BASE_URL="https://github.com/aioson/play-online/releases/download"
 CADDY_ADMIN_URL="http://127.0.0.1:2019"
 CADDY_STATE_DIR="/var/lib/caddy/.local/share/caddy"
+AUTH_SRC="/opt/aioson/auth-service"
+AUTH_REPO="https://github.com/aioson/auth.git"
+AUTH_PORT="3001"
+PLAY_DOMAIN=""
 
 # ---------- arg parsing ----------
 usage() {
@@ -64,6 +68,9 @@ while [[ $# -gt 0 ]]; do
     --caddy-release) CADDY_RELEASE="$2"; shift 2 ;;
     --caddy-binary)  CADDY_BINARY="$2";  shift 2 ;;
     --skip-caddy)    SKIP_CADDY="1";     shift   ;;
+    --domain)     PLAY_DOMAIN="$2";   shift 2 ;;
+    --auth-repo)  AUTH_REPO="$2";     shift 2 ;;
+    --auth-port)  AUTH_PORT="$2";     shift 2 ;;
     --help|-h)    usage; exit 0 ;;
     *) echo "[install] unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -455,11 +462,144 @@ smoke() {
   warn "API did not answer /health within 8s — check 'journalctl -u aioson-play-online.service'"
 }
 
+# ---------- aioson-auth (Phase 8 — built-in auth service) ----------
+
+clone_or_update_auth() {
+  if [[ -d "$AUTH_SRC/.git" ]]; then
+    log "updating aioson-auth source at $AUTH_SRC"
+    sudo -u "$USER_NAME" git -C "$AUTH_SRC" pull --ff-only --quiet 2>/dev/null || true
+  else
+    log "cloning aioson-auth into $AUTH_SRC"
+    mkdir -p "$AUTH_SRC"
+    chown "$USER_NAME:$USER_NAME" "$AUTH_SRC"
+    sudo -u "$USER_NAME" git clone --quiet --depth 1 "$AUTH_REPO" "$AUTH_SRC"
+  fi
+}
+
+build_auth() {
+  log "building aioson-auth"
+  sudo -u "$USER_NAME" bash -lc "cd '$AUTH_SRC' && npm ci --silent && npm run build 2>/dev/null || npm run build:server 2>/dev/null || true"
+}
+
+write_auth_env() {
+  if [[ -f "$AUTH_SRC/.env" ]] && grep -q '^JWT_SECRET=' "$AUTH_SRC/.env"; then
+    log "aioson-auth .env already exists — preserving"
+    return
+  fi
+  log "generating aioson-auth .env"
+  local jwt_secret
+  jwt_secret="$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")"
+  local auth_db_path="$ROOT/auth.db"
+  local allowed_origins=""
+  if [[ -n "$PLAY_DOMAIN" ]]; then
+    allowed_origins="https://play.${PLAY_DOMAIN},https://*.${PLAY_DOMAIN}"
+  else
+    allowed_origins="*"
+  fi
+
+  install -o "$USER_NAME" -g "$USER_NAME" -m 0600 /dev/null "$AUTH_SRC/.env"
+  cat > "$AUTH_SRC/.env" <<EOF
+PORT=${AUTH_PORT}
+DATABASE_URL=file:${auth_db_path}
+JWT_SECRET=${jwt_secret}
+ALLOWED_ORIGINS=${allowed_origins}
+NODE_ENV=production
+EOF
+  chown "$USER_NAME:$USER_NAME" "$AUTH_SRC/.env"
+}
+
+setup_auth_prisma() {
+  log "running aioson-auth database setup"
+  sudo -u "$USER_NAME" bash -lc "cd '$AUTH_SRC' && npx prisma generate 2>/dev/null && npx prisma migrate deploy 2>/dev/null || npx prisma db push 2>/dev/null || true"
+}
+
+install_auth_systemd() {
+  log "installing aioson-auth systemd unit"
+  cat > /etc/systemd/system/aioson-auth.service <<EOF
+[Unit]
+Description=AIOSON Auth — centralized auth service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$USER_NAME
+Group=$USER_NAME
+WorkingDirectory=$AUTH_SRC
+EnvironmentFile=$AUTH_SRC/.env
+ExecStart=$(which node) $AUTH_SRC/dist/server/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now aioson-auth.service
+}
+
+setup_caddy_auth_route() {
+  if [[ "$SKIP_CADDY" == "1" ]] || [[ -z "$PLAY_DOMAIN" ]]; then
+    log "skipping Caddy auth route (no domain or caddy skipped)"
+    return
+  fi
+  log "adding Caddy route for auth.${PLAY_DOMAIN}"
+  # Add auth subdomain route via Caddy admin API
+  local route_json
+  route_json=$(cat <<ROUTEJSON
+{
+  "@id": "aioson-auth-route",
+  "match": [{"host": ["auth.${PLAY_DOMAIN}"]}],
+  "handle": [{
+    "handler": "reverse_proxy",
+    "upstreams": [{"dial": "127.0.0.1:${AUTH_PORT}"}]
+  }]
+}
+ROUTEJSON
+)
+  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
+    -H "Content-Type: application/json" \
+    -d "$route_json" >/dev/null 2>&1 || warn "could not add Caddy auth route — add manually"
+}
+
+backfill_auth_env() {
+  # Add auth-related vars to the Play Online .env
+  if [[ -f "$ROOT/.env" ]] && grep -q '^AIOSON_AUTH_URL=' "$ROOT/.env"; then
+    return
+  fi
+  local auth_url="http://127.0.0.1:${AUTH_PORT}"
+  if [[ -n "$PLAY_DOMAIN" ]]; then
+    auth_url="https://auth.${PLAY_DOMAIN}"
+  fi
+  log "backfilling AIOSON_AUTH_URL into Play Online .env"
+  printf 'AIOSON_AUTH_URL=%s\n' "$auth_url" >> "$ROOT/.env"
+  if [[ -n "$PLAY_DOMAIN" ]]; then
+    if ! grep -q '^PLAY_ONLINE_DOMAIN=' "$ROOT/.env"; then
+      printf 'PLAY_ONLINE_DOMAIN=%s\n' "$PLAY_DOMAIN" >> "$ROOT/.env"
+    fi
+  fi
+}
+
+smoke_auth() {
+  log "smoke check aioson-auth (127.0.0.1:$AUTH_PORT/health)"
+  local i
+  for i in 1 2 3 4 5 6; do
+    if curl -fsSL "http://127.0.0.1:$AUTH_PORT/health" >/dev/null 2>&1; then
+      log "✔ aioson-auth responded"
+      return
+    fi
+    sleep 1
+  done
+  warn "aioson-auth did not answer /health — check 'journalctl -u aioson-auth.service'"
+}
+
 # ---------- run ----------
 need_root "$@"
 log "AIOSON Play Online installer"
 log "  db=$DB  root=$ROOT  src=$SRC  release=$RELEASE  user=$USER_NAME  port=$PORT"
 log "  caddy=$([[ "$SKIP_CADDY" == 1 ]] && echo skip || echo "$CADDY_RELEASE")"
+log "  domain=${PLAY_DOMAIN:-<not set>}"
 
 check_port_conflicts
 ensure_apt_basics
@@ -483,6 +623,17 @@ configure_pm2_startup
 enable_services
 smoke
 
+# Phase 8 — aioson-auth as built-in service
+clone_or_update_auth
+build_auth
+write_auth_env
+setup_auth_prisma
+install_auth_systemd
+setup_caddy_auth_route
+backfill_auth_env
+smoke_auth
+
 log "✔ install complete."
-log "  panel will live at the host you proxy to 127.0.0.1:$PORT (Phase 2 wires Caddy)"
-log "  CLI: sudo -u $USER_NAME node $SRC/apps/core/dist/cli/index.js list"
+log "  panel: 127.0.0.1:$PORT (proxy via Caddy)"
+log "  auth:  127.0.0.1:$AUTH_PORT${PLAY_DOMAIN:+ (https://auth.${PLAY_DOMAIN})}"
+log "  CLI:   sudo -u $USER_NAME node $SRC/apps/core/dist/cli/index.js list"
