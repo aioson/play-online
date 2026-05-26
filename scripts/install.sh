@@ -328,7 +328,7 @@ ensure_database_role() {
 CREATE DATABASE IF NOT EXISTS aioson_play_online CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER IF NOT EXISTS 'aioson'@'localhost' IDENTIFIED BY '${pwd}';
 ALTER USER 'aioson'@'localhost' IDENTIFIED BY '${pwd}';
-GRANT ALL PRIVILEGES ON aioson_play_online.* TO 'aioson'@'localhost';
+GRANT ALL PRIVILEGES ON *.* TO 'aioson'@'localhost' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL
       DB_URL="mysql://aioson:${pwd}@127.0.0.1:3306/aioson_play_online"
