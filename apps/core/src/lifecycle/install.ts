@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
@@ -106,6 +107,7 @@ export type InstallStep =
   | 'download'
   | 'extract'
   | 'npm_ci'
+  | 'auth_embedded'
   | 'npm_build'
   | 'prisma_migrate'
   | 'write_env'
@@ -200,6 +202,28 @@ export class LifecycleInstall {
         if (result.exitCode !== 0) {
           throw new Error(`npm ci failed (exit=${result.exitCode}): ${truncate(result.stderr)}`);
         }
+      }
+
+      // Step 7.5 — auth embedded: install SDK + generate JWT_SECRET.
+      // When manifest.requires_auth_embedded is true, inject auth deps and
+      // env vars so the app boots with embedded auth ready (Phase 6).
+      currentStep = 'auth_embedded';
+      const requiresAuth = Boolean(manifest.snapshot['requires_auth_embedded']);
+      if (requiresAuth && await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
+        const authResult = await this.deps.scripts.run({
+          cwd: installDir,
+          command: 'npm',
+          args: ['install', '@aioson/auth-sdk', 'bcryptjs'],
+          env: input.env,
+        });
+        if (authResult.exitCode !== 0) {
+          throw new Error(`npm install @aioson/auth-sdk failed (exit=${authResult.exitCode}): ${truncate(authResult.stderr)}`);
+        }
+        if (!input.env['JWT_SECRET']) {
+          input.env['JWT_SECRET'] = randomBytes(32).toString('hex');
+        }
+        input.env['VITE_AIOSON_AUTH_EMBEDDED'] = 'true';
+        input.env['VITE_AIOSON_AUTH_BINDING_ID'] = input.env['VITE_AIOSON_AUTH_BINDING_ID'] ?? slug;
       }
 
       // Step 8 — npm run build (AC-RC-13: skip silently when script missing).
