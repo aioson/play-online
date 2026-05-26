@@ -38,8 +38,10 @@ export async function installFromGitHub(data: {
     const { stdout: hashOut } = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: installDir });
     const commitHash = hashOut.trim().slice(0, 40);
 
-    // Allocate a port from the marketplace range (3300-3499)
     const port = await allocatePort();
+
+    // Create dedicated database for this app
+    const appDbUrl = await createAppDatabase(data.slug);
 
     // Create AppBinding in aioson-auth if configured
     const authUrl = process.env.AIOSON_AUTH_URL;
@@ -53,10 +55,12 @@ export async function installFromGitHub(data: {
     }
 
     // Build .env for the app
-    const playDomain = process.env.PLAY_ONLINE_DOMAIN;
     const envVars: Record<string, string> = {
       PORT: String(port),
     };
+    if (appDbUrl) {
+      envVars['DATABASE_URL'] = appDbUrl;
+    }
     if (authUrl) {
       envVars['VITE_AIOSON_AUTH_URL'] = authUrl;
       if (bindingId) envVars['VITE_AIOSON_AUTH_BINDING_ID'] = bindingId;
@@ -68,14 +72,15 @@ export async function installFromGitHub(data: {
       .join('\n') + '\n';
     await writeFile(join(installDir, '.env'), envContent, { mode: 0o600 });
 
-    // Create app row
+    const dbName = appDbUrl ? `app_${sanitizeDbName(data.slug)}` : null;
+
     const app = await prisma.app.create({
       data: {
         slug: data.slug,
         version: commitHash.slice(0, 7),
         manifestSchemaVersion: '2.0',
         installDir,
-        manifestSnapshot: { slug: data.slug, git: true },
+        manifestSnapshot: { slug: data.slug, git: true, database: dbName },
         status: 'stopped',
         installSource: 'github',
         gitRepoUrl: data.repoUrl,
@@ -84,14 +89,8 @@ export async function installFromGitHub(data: {
       },
     });
 
-    // Allocate port row
     await prisma.appPort.create({
-      data: {
-        appId: app.id,
-        processName: 'default',
-        port,
-        kind: 'marketplace',
-      },
+      data: { appId: app.id, processName: 'default', port, kind: 'marketplace' },
     });
 
     await prisma.appRuntime.create({
@@ -105,13 +104,70 @@ export async function installFromGitHub(data: {
   }
 }
 
+function sanitizeDbName(slug: string): string {
+  return slug.replace(/[^a-z0-9_]/g, '_').slice(0, 48);
+}
+
+async function createAppDatabase(slug: string): Promise<string | null> {
+  const playDbUrl = process.env.DATABASE_URL;
+  if (!playDbUrl) return null;
+
+  const parsed = parseDbUrl(playDbUrl);
+  if (!parsed) return null;
+
+  const dbName = `app_${sanitizeDbName(slug)}`;
+
+  try {
+    if (parsed.provider === 'mysql') {
+      await prisma.$executeRawUnsafe(
+        `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+      );
+      await prisma.$executeRawUnsafe(
+        `GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO '${parsed.user}'@'%'`
+      );
+    } else if (parsed.provider === 'postgresql') {
+      try {
+        await prisma.$executeRawUnsafe(`CREATE DATABASE "${dbName}" OWNER "${parsed.user}"`);
+      } catch {
+        // Database might already exist
+      }
+    }
+
+    return `${parsed.provider}://${parsed.user}:${parsed.password}@${parsed.host}:${parsed.port}/${dbName}`;
+  } catch (err) {
+    console.error(`[install] failed to create database ${dbName}:`, err);
+    return null;
+  }
+}
+
+interface ParsedDbUrl {
+  provider: 'mysql' | 'postgresql';
+  user: string;
+  password: string;
+  host: string;
+  port: string;
+  database: string;
+}
+
+function parseDbUrl(url: string): ParsedDbUrl | null {
+  const match = url.match(/^(mysql|postgresql|postgres):\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)$/);
+  if (!match) return null;
+  return {
+    provider: (match[1] === 'postgres' ? 'postgresql' : match[1]) as 'mysql' | 'postgresql',
+    user: match[2]!,
+    password: match[3]!,
+    host: match[4]!,
+    port: match[5]!,
+    database: match[6]!,
+  };
+}
+
 async function allocatePort(): Promise<number> {
   const usedPorts = await prisma.appPort.findMany({
     select: { port: true },
     where: { port: { gte: PORT_RANGE_START, lte: PORT_RANGE_END } },
   });
   const usedSet = new Set(usedPorts.map((p) => p.port));
-
   for (let p = PORT_RANGE_START; p <= PORT_RANGE_END; p++) {
     if (!usedSet.has(p)) return p;
   }
@@ -122,15 +178,11 @@ async function createAuthBinding(authUrl: string, appSlug: string): Promise<stri
   const res = await fetch(`${authUrl}/api/auth/admin/bindings`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      app_slug: appSlug,
-      app_name: appSlug,
-      accepted_roles: ['admin', 'user'],
-    }),
+    body: JSON.stringify({ app_slug: appSlug, app_name: appSlug, accepted_roles: ['admin', 'user'] }),
   });
   if (!res.ok) throw new Error(`auth binding creation failed: ${res.status}`);
-  const data = (await res.json()) as { binding_id: string };
-  return data.binding_id;
+  const resData = (await res.json()) as { binding_id: string };
+  return resData.binding_id;
 }
 
 function injectToken(repoUrl: string, token: string): string {

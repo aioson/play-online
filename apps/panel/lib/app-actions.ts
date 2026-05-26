@@ -72,10 +72,28 @@ export async function uninstallAppAction(
       errorMessage: `confirmation mismatch — type the slug "${slug}" exactly`,
     };
   }
+
+  // Drop the app's dedicated database before uninstalling
+  await dropAppDatabase(slug);
+
   const state = await invoke(slug, 'apps.uninstall');
   if (state.ok) {
-    // After uninstall the slug detail page no longer exists.
     redirect('/apps');
   }
   return state;
+}
+
+async function dropAppDatabase(slug: string): Promise<void> {
+  const dbName = `app_${slug.replace(/[^a-z0-9_]/g, '_').slice(0, 48)}`;
+  try {
+    const playDbUrl = process.env.DATABASE_URL;
+    if (!playDbUrl) return;
+    if (playDbUrl.startsWith('mysql')) {
+      await prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS \`${dbName}\``);
+    } else if (playDbUrl.startsWith('postgres')) {
+      await prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${dbName}"`);
+    }
+  } catch {
+    // Best-effort — don't fail uninstall if DB drop fails
+  }
 }
