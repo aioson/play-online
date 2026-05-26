@@ -271,3 +271,76 @@ function parseErrorMessage(body: string): string | null {
     return null;
   }
 }
+
+// ─── Workspace helpers (used by FirstRun + Settings) ─────────────────────────
+
+export interface AiosonWorkspace {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export async function fetchWorkspaces(
+  bearer: string,
+  baseUrl = 'https://aioson.com',
+): Promise<AiosonWorkspace[]> {
+  try {
+    const res = await fetch(`${baseUrl}/api/workspaces`, {
+      headers: { Authorization: `Bearer ${bearer}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as Array<{ id: string; name: string; slug: string }>;
+    return data.map((w) => ({ id: w.id, name: w.name, slug: w.slug }));
+  } catch {
+    return [];
+  }
+}
+
+export async function linkPlayToWorkspace(
+  bearer: string,
+  aiosonPlayId: string,
+  projectId: string,
+  baseUrl = 'https://aioson.com',
+): Promise<boolean> {
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/aioson-play/installations/by-id/${aiosonPlayId}`,
+      {
+        method: 'PATCH',
+        headers: {
+          Authorization: `Bearer ${bearer}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ project_id: projectId }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function registerPlayInstallation(
+  bearer: string,
+  input: { aioson_play_id: string; platform?: string; machine_label?: string },
+  baseUrl = 'https://aioson.com',
+): Promise<{ ok: boolean; aiosonPlayId?: string }> {
+  try {
+    const res = await fetch(`${baseUrl}/api/aioson-play/installations`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return { ok: false };
+    const data = (await res.json()) as { record?: { aioson_play_id?: string } };
+    return { ok: true, aiosonPlayId: data.record?.aioson_play_id };
+  } catch {
+    return { ok: false };
+  }
+}

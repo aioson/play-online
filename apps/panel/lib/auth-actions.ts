@@ -159,12 +159,17 @@ export async function loginAction(
     return exchange;
   }
 
-  if (exchange.payload.user_id !== installation.ownerUserId) {
+  const isOwner = exchange.payload.user_id === installation.ownerUserId;
+  const isWorkspaceMember = !isOwner
+    ? await checkWorkspaceMembership(installation.aiosonPlayId, exchange.bearer, exchange.payload.user_id)
+    : false;
+
+  if (!isOwner && !isWorkspaceMember) {
     await audit.emit({
       action: 'panel_login_rejected',
       actorUserId: exchange.payload.user_id,
       result: 'fail',
-      errorMessage: 'ownership mismatch',
+      errorMessage: 'not owner or workspace member',
       metadata: {
         reason: 'ownership_mismatch',
         attempted_user: exchange.payload.user_id,
@@ -242,4 +247,31 @@ async function createSession(input: {
   const session = await getSession();
   session.sessionId = sessionId;
   await session.save();
+}
+
+async function checkWorkspaceMembership(
+  aiosonPlayId: string,
+  bearer: string,
+  userId: string,
+): Promise<boolean> {
+  const baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com';
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/aioson-play/installations/by-id/${aiosonPlayId}/members`,
+      {
+        headers: { Authorization: `Bearer ${bearer}` },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!res.ok) return false;
+    const data = (await res.json()) as {
+      members?: Array<{ user_id: string; role: string }>;
+    };
+    if (!data.members) return false;
+    return data.members.some(
+      (m) => m.user_id === userId && (m.role === 'OWNER' || m.role === 'ADMIN'),
+    );
+  } catch {
+    return false;
+  }
 }
