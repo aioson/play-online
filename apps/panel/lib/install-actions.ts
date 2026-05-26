@@ -1,13 +1,14 @@
 'use server';
 
-import { execFile } from 'node:child_process';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { exec, execFile, spawn } from 'node:child_process';
+import { readFile, writeFile, mkdir, access, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { prisma } from './db.js';
 import { getGitHubAccessToken } from './github-client.js';
 
 const execFileAsync = promisify(execFile);
+const execAsync = promisify(exec);
 
 const PORT_RANGE_START = 3300;
 const PORT_RANGE_END = 3499;
@@ -16,7 +17,10 @@ export async function installFromGitHub(data: {
   repoUrl: string;
   branch: string;
   slug: string;
-}): Promise<{ ok: boolean; errorMessage?: string }> {
+}): Promise<{ ok: boolean; errorMessage?: string; step?: string }> {
+  const steps: string[] = [];
+  let installDir = '';
+
   try {
     const token = await getGitHubAccessToken();
     if (!token) {
@@ -24,10 +28,11 @@ export async function installFromGitHub(data: {
     }
 
     const installRoot = process.env.AIOSON_PLAY_ONLINE_ROOT ?? 'C:/dev/aioson-play-online/.local-runtime';
-    const installDir = join(installRoot, 'apps', data.slug);
+    installDir = join(installRoot, 'apps', data.slug);
 
+    // Step 1 — git clone
+    steps.push('git_clone');
     const cloneUrl = injectToken(data.repoUrl, token);
-
     await execFileAsync('git', [
       'clone', '--branch', data.branch, '--single-branch', '--depth', '1',
       cloneUrl, installDir,
@@ -38,49 +43,65 @@ export async function installFromGitHub(data: {
     const { stdout: hashOut } = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: installDir });
     const commitHash = hashOut.trim().slice(0, 40);
 
+    // Step 2 — allocate port
+    steps.push('allocate_port');
     const port = await allocatePort();
 
-    // Create dedicated database for this app
+    // Step 3 — create database
+    steps.push('create_database');
     const appDbUrl = await createAppDatabase(data.slug);
 
-    // Create AppBinding in aioson-auth if configured
+    // Step 4 — create auth binding
+    steps.push('auth_binding');
     const authUrl = process.env.AIOSON_AUTH_URL;
     let bindingId: string | null = null;
     if (authUrl) {
-      try {
-        bindingId = await createAuthBinding(authUrl, data.slug);
-      } catch {
-        // Auth service unavailable — continue without binding
-      }
+      try { bindingId = await createAuthBinding(authUrl, data.slug); } catch { /* continue */ }
     }
 
-    // Build .env for the app
-    const envVars: Record<string, string> = {
-      PORT: String(port),
-    };
-    if (appDbUrl) {
-      envVars['DATABASE_URL'] = appDbUrl;
-    }
+    // Step 5 — write .env BEFORE npm install (some packages read env at install)
+    steps.push('write_env');
+    const envVars: Record<string, string> = { PORT: String(port) };
+    if (appDbUrl) envVars['DATABASE_URL'] = appDbUrl;
     if (authUrl) {
       envVars['VITE_AIOSON_AUTH_URL'] = authUrl;
       if (bindingId) envVars['VITE_AIOSON_AUTH_BINDING_ID'] = bindingId;
     }
-
     await mkdir(installDir, { recursive: true });
-    const envContent = Object.entries(envVars)
-      .map(([k, v]) => `${k}=${v}`)
-      .join('\n') + '\n';
+    const envContent = Object.entries(envVars).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
     await writeFile(join(installDir, '.env'), envContent, { mode: 0o600 });
 
-    const dbName = appDbUrl ? `app_${sanitizeDbName(data.slug)}` : null;
+    // Step 6 — npm install
+    steps.push('npm_install');
+    if (await fileExists(join(installDir, 'package.json'))) {
+      await runCommand('npm install', installDir, envVars);
+    }
 
+    // Step 7 — prisma generate + migrate
+    steps.push('prisma_migrate');
+    if (await fileExists(join(installDir, 'prisma', 'schema.prisma'))) {
+      await runCommand('npx prisma generate', installDir, envVars);
+      await runCommand('npx prisma migrate deploy', installDir, envVars).catch(async () => {
+        // migrate deploy fails on fresh DB without migrations folder — try db push
+        await runCommand('npx prisma db push --accept-data-loss', installDir, envVars);
+      });
+    }
+
+    // Step 8 — npm run build (skip if no build script)
+    steps.push('npm_build');
+    if (await hasScript(installDir, 'build')) {
+      await runCommand('npm run build', installDir, envVars);
+    }
+
+    // Step 9 — create DB records
+    steps.push('create_records');
     const app = await prisma.app.create({
       data: {
         slug: data.slug,
         version: commitHash.slice(0, 7),
         manifestSchemaVersion: '2.0',
         installDir,
-        manifestSnapshot: { slug: data.slug, git: true, database: dbName },
+        manifestSnapshot: { slug: data.slug, git: true, database: appDbUrl ? `app_${sanitizeDbName(data.slug)}` : null },
         status: 'stopped',
         installSource: 'github',
         gitRepoUrl: data.repoUrl,
@@ -88,20 +109,107 @@ export async function installFromGitHub(data: {
         gitLastCommit: commitHash,
       },
     });
-
     await prisma.appPort.create({
       data: { appId: app.id, processName: 'default', port, kind: 'marketplace' },
     });
-
     await prisma.appRuntime.create({
       data: { appId: app.id, crashState: 'ok', restartCount60s: 0 },
     });
 
+    // Step 10 — start the app process
+    steps.push('start_app');
+    const startScript = (await hasScript(installDir, 'start')) ? 'npm start' : 'npm run dev';
+    startAppProcess(data.slug, installDir, port, envVars, startScript);
+
+    // Wait a bit for the process to bind the port
+    await sleep(3000);
+    const healthy = await checkPort(port);
+
+    await prisma.app.update({
+      where: { id: app.id },
+      data: {
+        status: healthy ? 'running' : 'stopped',
+        lastStartedAt: healthy ? new Date() : undefined,
+      },
+    });
+
+    if (healthy) {
+      await prisma.appRuntime.update({
+        where: { appId: app.id },
+        data: { pm2ProcessId: `pid-${data.slug}`, lastSeen: new Date() },
+      });
+    }
+
     return { ok: true };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    return { ok: false, errorMessage: msg };
+    const lastStep = steps[steps.length - 1] ?? 'unknown';
+    return { ok: false, errorMessage: `[${lastStep}] ${msg}`, step: lastStep };
   }
+}
+
+// ─── helpers ──────────────────────────────────────────────────────────────────
+
+async function runCommand(cmd: string, cwd: string, env: Record<string, string>): Promise<string> {
+  const mergedEnv = { ...process.env, ...env };
+  const { stdout, stderr } = await execAsync(cmd, {
+    cwd,
+    env: mergedEnv,
+    timeout: 300_000, // 5 min max
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  if (stderr && stderr.includes('ERR!')) {
+    console.error(`[install] ${cmd} stderr:`, stderr.slice(0, 500));
+  }
+  return stdout;
+}
+
+function startAppProcess(
+  slug: string,
+  cwd: string,
+  port: number,
+  env: Record<string, string>,
+  startCmd: string,
+): void {
+  const [cmd, ...args] = startCmd.split(' ');
+  const child = spawn(cmd!, args, {
+    cwd,
+    env: { ...process.env, ...env, PORT: String(port) },
+    stdio: 'ignore',
+    detached: true,
+    shell: true,
+  });
+  child.unref();
+  console.log(`[install] started ${slug} (pid=${child.pid}) on port ${port} via "${startCmd}"`);
+}
+
+async function checkPort(port: number): Promise<boolean> {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(5000) });
+    return true;
+  } catch {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(3000) });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function fileExists(path: string): Promise<boolean> {
+  try { await access(path); return true; } catch { return false; }
+}
+
+async function hasScript(cwd: string, name: string): Promise<boolean> {
+  try {
+    const pkg = JSON.parse(await readFile(join(cwd, 'package.json'), 'utf8'));
+    return !!pkg.scripts?.[name];
+  } catch { return false; }
 }
 
 function sanitizeDbName(slug: string): string {
@@ -111,66 +219,35 @@ function sanitizeDbName(slug: string): string {
 async function createAppDatabase(slug: string): Promise<string | null> {
   const playDbUrl = process.env.DATABASE_URL;
   if (!playDbUrl) return null;
-
   const parsed = parseDbUrl(playDbUrl);
   if (!parsed) return null;
-
   const dbName = `app_${sanitizeDbName(slug)}`;
-
   try {
     if (parsed.provider === 'mysql') {
       await prisma.$executeRawUnsafe(
         `CREATE DATABASE IF NOT EXISTS \`${dbName}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
       );
-      await prisma.$executeRawUnsafe(
-        `GRANT ALL PRIVILEGES ON \`${dbName}\`.* TO '${parsed.user}'@'%'`
-      );
-    } else if (parsed.provider === 'postgresql') {
-      try {
-        await prisma.$executeRawUnsafe(`CREATE DATABASE "${dbName}" OWNER "${parsed.user}"`);
-      } catch {
-        // Database might already exist
-      }
+    } else {
+      try { await prisma.$executeRawUnsafe(`CREATE DATABASE "${dbName}" OWNER "${parsed.user}"`); } catch { /* exists */ }
     }
-
     return `${parsed.provider}://${parsed.user}:${parsed.password}@${parsed.host}:${parsed.port}/${dbName}`;
   } catch (err) {
-    console.error(`[install] failed to create database ${dbName}:`, err);
+    console.error(`[install] CREATE DATABASE ${dbName} failed:`, err);
     return null;
   }
 }
 
-interface ParsedDbUrl {
-  provider: 'mysql' | 'postgresql';
-  user: string;
-  password: string;
-  host: string;
-  port: string;
-  database: string;
-}
-
+interface ParsedDbUrl { provider: 'mysql' | 'postgresql'; user: string; password: string; host: string; port: string; database: string; }
 function parseDbUrl(url: string): ParsedDbUrl | null {
-  const match = url.match(/^(mysql|postgresql|postgres):\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)$/);
-  if (!match) return null;
-  return {
-    provider: (match[1] === 'postgres' ? 'postgresql' : match[1]) as 'mysql' | 'postgresql',
-    user: match[2]!,
-    password: match[3]!,
-    host: match[4]!,
-    port: match[5]!,
-    database: match[6]!,
-  };
+  const m = url.match(/^(mysql|postgresql|postgres):\/\/([^:]+):([^@]+)@([^:]+):(\d+)\/(.+)$/);
+  if (!m) return null;
+  return { provider: (m[1] === 'postgres' ? 'postgresql' : m[1]) as 'mysql' | 'postgresql', user: m[2]!, password: m[3]!, host: m[4]!, port: m[5]!, database: m[6]! };
 }
 
 async function allocatePort(): Promise<number> {
-  const usedPorts = await prisma.appPort.findMany({
-    select: { port: true },
-    where: { port: { gte: PORT_RANGE_START, lte: PORT_RANGE_END } },
-  });
-  const usedSet = new Set(usedPorts.map((p) => p.port));
-  for (let p = PORT_RANGE_START; p <= PORT_RANGE_END; p++) {
-    if (!usedSet.has(p)) return p;
-  }
+  const used = await prisma.appPort.findMany({ select: { port: true }, where: { port: { gte: PORT_RANGE_START, lte: PORT_RANGE_END } } });
+  const set = new Set(used.map((p) => p.port));
+  for (let p = PORT_RANGE_START; p <= PORT_RANGE_END; p++) { if (!set.has(p)) return p; }
   throw new Error('No ports available in range 3300-3499');
 }
 
@@ -180,14 +257,10 @@ async function createAuthBinding(authUrl: string, appSlug: string): Promise<stri
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ app_slug: appSlug, app_name: appSlug, accepted_roles: ['admin', 'user'] }),
   });
-  if (!res.ok) throw new Error(`auth binding creation failed: ${res.status}`);
-  const resData = (await res.json()) as { binding_id: string };
-  return resData.binding_id;
+  if (!res.ok) throw new Error(`auth binding failed: ${res.status}`);
+  return ((await res.json()) as { binding_id: string }).binding_id;
 }
 
 function injectToken(repoUrl: string, token: string): string {
-  if (repoUrl.startsWith('https://')) {
-    return repoUrl.replace('https://', `https://x-access-token:${token}@`);
-  }
-  return repoUrl;
+  return repoUrl.startsWith('https://') ? repoUrl.replace('https://', `https://x-access-token:${token}@`) : repoUrl;
 }
