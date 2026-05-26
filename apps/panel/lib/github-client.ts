@@ -13,28 +13,74 @@ export interface GitHubRepo {
 }
 
 export interface GitHubConnectionInfo {
+  id: string;
   login: string;
   avatarUrl: string | null;
+  isActive: boolean;
   connectedAt: Date;
 }
 
-export async function getGitHubConnection(): Promise<GitHubConnectionInfo | null> {
-  const conn = await prisma.gitHubConnection.findFirst();
-  if (!conn) return null;
+export async function getGitHubConnections(): Promise<GitHubConnectionInfo[]> {
+  const rows = await prisma.gitHubConnection.findMany({
+    orderBy: { connectedAt: 'desc' },
+  });
+  return rows.map((r) => ({
+    id: r.id.toString(),
+    login: r.githubLogin,
+    avatarUrl: r.avatarUrl,
+    isActive: r.isActive,
+    connectedAt: r.connectedAt,
+  }));
+}
+
+export async function getActiveGitHubConnection(): Promise<GitHubConnectionInfo | null> {
+  const row = await prisma.gitHubConnection.findFirst({
+    where: { isActive: true },
+    orderBy: { connectedAt: 'desc' },
+  });
+  if (!row) return null;
   return {
-    login: conn.githubLogin,
-    avatarUrl: conn.avatarUrl,
-    connectedAt: conn.connectedAt,
+    id: row.id.toString(),
+    login: row.githubLogin,
+    avatarUrl: row.avatarUrl,
+    isActive: row.isActive,
+    connectedAt: row.connectedAt,
   };
 }
 
-export async function getGitHubAccessToken(): Promise<string | null> {
-  const conn = await prisma.gitHubConnection.findFirst();
+export async function getGitHubAccessToken(login?: string): Promise<string | null> {
+  const conn = login
+    ? await prisma.gitHubConnection.findFirst({ where: { githubLogin: login } })
+    : await prisma.gitHubConnection.findFirst({ where: { isActive: true }, orderBy: { connectedAt: 'desc' } });
   return conn?.accessToken ?? null;
 }
 
-export async function listGitHubRepos(): Promise<GitHubRepo[]> {
-  const token = await getGitHubAccessToken();
+export async function switchActiveAccount(login: string): Promise<void> {
+  await prisma.$transaction([
+    prisma.gitHubConnection.updateMany({ data: { isActive: false } }),
+    prisma.gitHubConnection.update({
+      where: { githubLogin: login },
+      data: { isActive: true },
+    }),
+  ]);
+}
+
+export async function disconnectGitHub(login: string): Promise<void> {
+  await prisma.gitHubConnection.delete({ where: { githubLogin: login } });
+  // If we deleted the active one, activate the most recent remaining
+  const remaining = await prisma.gitHubConnection.findFirst({
+    orderBy: { connectedAt: 'desc' },
+  });
+  if (remaining && !remaining.isActive) {
+    await prisma.gitHubConnection.update({
+      where: { id: remaining.id },
+      data: { isActive: true },
+    });
+  }
+}
+
+export async function listGitHubRepos(login?: string): Promise<GitHubRepo[]> {
+  const token = await getGitHubAccessToken(login);
   if (!token) return [];
 
   const repos: GitHubRepo[] = [];
@@ -50,19 +96,12 @@ export async function listGitHubRepos(): Promise<GitHubRepo[]> {
         },
       },
     );
-
     if (!res.ok) break;
-
     const batch = (await res.json()) as GitHubRepo[];
     repos.push(...batch);
-
     if (batch.length < 100) break;
     page++;
   }
 
   return repos;
-}
-
-export async function disconnectGitHub(): Promise<void> {
-  await prisma.gitHubConnection.deleteMany();
 }

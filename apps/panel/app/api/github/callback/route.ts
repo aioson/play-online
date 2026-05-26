@@ -50,21 +50,29 @@ export async function GET(request: NextRequest) {
       avatar_url?: string;
     };
 
-    await prisma.gitHubConnection.upsert({
-      where: { id: BigInt(1) },
-      create: {
-        accessToken: tokenData.access_token,
-        githubLogin: userData.login ?? 'unknown',
-        avatarUrl: userData.avatar_url ?? null,
-      },
-      update: {
-        accessToken: tokenData.access_token,
-        githubLogin: userData.login ?? 'unknown',
-        avatarUrl: userData.avatar_url ?? null,
-      },
-    });
+    const login = userData.login ?? 'unknown';
 
-    return NextResponse.redirect(new URL('/install?github=connected', request.url));
+    // Upsert by github_login (unique) — reconnect existing or add new account.
+    // Set new account as active, deactivate others.
+    await prisma.$transaction([
+      prisma.gitHubConnection.updateMany({ data: { isActive: false } }),
+      prisma.gitHubConnection.upsert({
+        where: { githubLogin: login },
+        create: {
+          accessToken: tokenData.access_token,
+          githubLogin: login,
+          avatarUrl: userData.avatar_url ?? null,
+          isActive: true,
+        },
+        update: {
+          accessToken: tokenData.access_token,
+          avatarUrl: userData.avatar_url ?? null,
+          isActive: true,
+        },
+      }),
+    ]);
+
+    return NextResponse.redirect(new URL(`/install?github=connected&account=${login}`, request.url));
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'unknown_error';
     return NextResponse.redirect(new URL(`/install?error=${encodeURIComponent(msg)}`, request.url));

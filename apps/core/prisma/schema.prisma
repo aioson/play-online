@@ -416,14 +416,15 @@ model SshKeyPair {
   @@map("ssh_key_pair")
 }
 
-// Phase 8 (github-deploy) — GitHub OAuth connection per installation.
-// Stores the access token from GitHub OAuth flow so the panel can
-// list repos and clone via HTTPS without SSH keys.
+// Phase 8 (github-deploy) — GitHub OAuth connections (multi-account).
+// Supports multiple GitHub accounts connected simultaneously so the
+// owner can install apps from different repos/orgs.
 model GitHubConnection {
-  id            BigInt   @id @default(1)
+  id            BigInt   @id @default(autoincrement())
   accessToken   String   @map("access_token") @db.VarChar(255)
-  githubLogin   String   @map("github_login") @db.VarChar(64)
+  githubLogin   String   @unique @map("github_login") @db.VarChar(64)
   avatarUrl     String?  @map("avatar_url") @db.VarChar(512)
+  isActive      Boolean  @default(true) @map("is_active")
   connectedAt   DateTime @default(now()) @map("connected_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
 

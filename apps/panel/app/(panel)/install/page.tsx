@@ -1,11 +1,12 @@
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { getSession } from '../../../lib/session.js';
-import { getGitHubConnection, listGitHubRepos } from '../../../lib/github-client.js';
+import { getGitHubConnections, getActiveGitHubConnection, listGitHubRepos } from '../../../lib/github-client.js';
 import { GitHubRepoList } from '../../../components/features/GitHubRepoList.js';
 import { GitHubConnectButton } from '../../../components/features/GitHubConnectButton.js';
+import { GitHubAccountSwitcher } from '../../../components/features/GitHubAccountSwitcher.js';
 import { installFromGitHub } from '../../../lib/install-actions.js';
-import { disconnectGitHubAction } from '../../../lib/github-actions.js';
+import { disconnectGitHubAction, switchGitHubAccountAction } from '../../../lib/github-actions.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,8 +24,9 @@ export default async function InstallIndexPage({
 
   const t = await getTranslations('wizard');
   const params = await searchParams;
-  const connection = await getGitHubConnection();
-  const repos = connection ? await listGitHubRepos() : [];
+  const connections = await getGitHubConnections();
+  const activeConnection = await getActiveGitHubConnection();
+  const repos = activeConnection ? await listGitHubRepos(activeConnection.login) : [];
 
   const playDomain = process.env.PLAY_ONLINE_DOMAIN;
   const callbackBase = playDomain
@@ -49,15 +51,25 @@ export default async function InstallIndexPage({
 
       {params.github === 'connected' && (
         <div className="rounded-sm border border-success/30 bg-success/5 p-3 text-sm text-success">
-          GitHub conectado com sucesso!
+          Conta GitHub @{params.account ?? ''} conectada!
         </div>
       )}
 
-      {!connection ? (
+      {connections.length > 0 && (
+        <GitHubAccountSwitcher
+          connections={connections}
+          activeLogin={activeConnection?.login ?? null}
+          oauthUrl={oauthUrl}
+          switchAction={switchGitHubAccountAction}
+          disconnectAction={disconnectGitHubAction}
+        />
+      )}
+
+      {connections.length === 0 ? (
         <GitHubConnectButton oauthUrl={oauthUrl} />
-      ) : (
+      ) : activeConnection ? (
         <GitHubRepoList
-          connection={{ login: connection.login, avatarUrl: connection.avatarUrl }}
+          connection={{ login: activeConnection.login, avatarUrl: activeConnection.avatarUrl }}
           repos={repos.map((r) => ({
             id: r.id,
             name: r.name,
@@ -69,9 +81,8 @@ export default async function InstallIndexPage({
             language: r.language,
           }))}
           installAction={installFromGitHub}
-          disconnectAction={disconnectGitHubAction}
         />
-      )}
+      ) : null}
     </div>
   );
 }
