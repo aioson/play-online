@@ -56,3 +56,13 @@ export {
   type ManifestSchemaVersion,
   type ManifestTarget,
 } from './manifest/index.js';
+
+// Portal widget contract — apps expose GET /api/aioson-play/widget
+export {
+  widgetMetricSchema,
+  widgetQuickActionSchema,
+  widgetDataSchema,
+  type WidgetMetric,
+  type WidgetQuickAction,
+  type WidgetData,
+} from './widget.js';

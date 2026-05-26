@@ -170,6 +170,11 @@ model App {
   gitRepoUrl            String?          @map("git_repo_url") @db.VarChar(512)
   gitBranch             String?          @default("main") @map("git_branch") @db.VarChar(128)
   gitLastCommit         String?          @map("git_last_commit") @db.VarChar(40)
+  isSiteApp             Boolean          @default(false) @map("is_site_app")
+  widgetEnabled         Boolean          @default(true) @map("widget_enabled")
+  displayOrder          Int              @default(0) @map("display_order")
+  displayIcon           String?          @map("display_icon") @db.VarChar(64)
+  displayColor          String?          @map("display_color") @db.VarChar(7)
   installedAt           DateTime         @default(now()) @map("installed_at")
   lastStartedAt         DateTime?        @map("last_started_at")
   updatedAt             DateTime         @updatedAt @map("updated_at")
@@ -429,4 +434,20 @@ model GitHubConnection {
   updatedAt     DateTime @updatedAt @map("updated_at")
 
   @@map("github_connections")
+}
+
+// Portal dashboard configuration (singleton).
+// Stores company branding, site app election, and portal settings.
+model PortalConfig {
+  id             BigInt   @id @default(1)
+  companyName    String?  @map("company_name") @db.VarChar(128)
+  companyLogo    String?  @map("company_logo") @db.VarChar(512)
+  primaryColor   String   @default("#22c55e") @map("primary_color") @db.VarChar(7)
+  portalPort     Int      @default(3100) @map("portal_port")
+  siteAppId      BigInt?  @map("site_app_id")
+  landingEnabled Boolean  @default(true) @map("landing_enabled")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("portal_config")
 }
