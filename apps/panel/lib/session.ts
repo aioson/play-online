@@ -13,6 +13,8 @@ import { redirect } from 'next/navigation';
 //   sameSite=lax — Server Actions origin check + cross-tab navigation OK
 //   secure    — HTTPS only em produção (NODE_ENV=production)
 //   maxAge    — 30 days (renovado a cada login)
+//   domain    — when PLAY_ONLINE_DOMAIN is set, cookie uses `.domain.com`
+//               so login on play.domain.com works on app.domain.com (SSO)
 
 export interface PanelSessionData {
   /** Empty until login; set to OwnerSession.sessionId after auth-actions.ts loginAction. */
@@ -32,15 +34,18 @@ export function getSessionOptions(): SessionOptions {
         'install.sh generates a 32-byte base64url secret; verify $ROOT/.env.',
     );
   }
+  const domain = process.env.PLAY_ONLINE_DOMAIN;
+
   return {
     cookieName: SESSION_COOKIE_NAME,
     password: secret,
     cookieOptions: {
       httpOnly: true,
-      sameSite: 'lax',
+      sameSite: 'lax' as const,
       secure: process.env.NODE_ENV === 'production',
       path: '/',
       maxAge: SESSION_TTL_SECONDS,
+      ...(domain ? { domain: `.${domain}` } : {}),
     },
   };
 }

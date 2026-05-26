@@ -49,10 +49,10 @@ const STATUS_TOKENS: Record<
   AppStatusCardStatus,
   { dot: string; label: string }
 > = {
-  running: { dot: 'bg-success', label: 'text-success' },
-  installing: { dot: 'bg-primary animate-pulse', label: 'text-primary' },
-  uninstalling: { dot: 'bg-muted animate-pulse', label: 'text-muted' },
-  stopped: { dot: 'bg-muted', label: 'text-muted' },
+  running: { dot: 'bg-app-running', label: 'text-app-running' },
+  installing: { dot: 'bg-install-pending animate-pulse', label: 'text-install-pending' },
+  uninstalling: { dot: 'bg-install-pending animate-pulse', label: 'text-install-pending' },
+  stopped: { dot: 'bg-app-idle', label: 'text-app-idle' },
   error: { dot: 'bg-danger', label: 'text-danger' },
 };
 

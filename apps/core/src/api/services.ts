@@ -28,6 +28,9 @@ import {
   type LogEmitterLike,
   type SessionStoreLike,
 } from '../install-wizard/index.js';
+import { DeployPipeline } from '../lifecycle/deploy.js';
+import { GitSourceProvider } from '../lifecycle/runners/git-source-provider.js';
+import { SshKeyManager } from '../ssh/index.js';
 import {
   LifecycleInstall,
   LifecycleResurrect,
@@ -90,6 +93,10 @@ export interface AppServices {
   wizardSessionStore: SessionStoreLike;
   /** Phase 4 — wizard SSE log emitter. */
   wizardLogEmitter: LogEmitterLike;
+  /** Phase 8 — deploy pipeline (git pull + build + restart). */
+  deploy: DeployPipeline | null;
+  /** Phase 8 — SSH key management for git operations. */
+  sshKeyManager: SshKeyManager | null;
 }
 
 export interface BuildServicesOptions {
@@ -204,6 +211,16 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   const wizardSessionStore = new PrismaWizardSessionStore(opts.prisma);
   const wizardLogEmitter = new PrismaLogEmitter(opts.prisma);
 
+  const sshKeyManager = new SshKeyManager(opts.prisma);
+  const gitProvider = new GitSourceProvider(scripts);
+  const deploy = new DeployPipeline({
+    prisma: opts.prisma,
+    pm2,
+    audit,
+    scripts,
+    git: gitProvider,
+  });
+
   return {
     prisma: opts.prisma,
     audit,
@@ -220,6 +237,8 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     caddy,
     wizardSessionStore,
     wizardLogEmitter,
+    deploy,
+    sshKeyManager,
   };
 }
 

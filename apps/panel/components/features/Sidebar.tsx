@@ -17,7 +17,7 @@ export function Sidebar() {
 
   return (
     <nav
-      className="flex h-full w-56 shrink-0 flex-col border-r border-border bg-bg p-3"
+      className="flex h-full w-56 shrink-0 flex-col border-r border-border bg-card p-3"
       aria-label="Primary"
     >
       <ul className="space-y-1">
@@ -25,7 +25,7 @@ export function Sidebar() {
           <li key={href}>
             <Link
               href={href}
-              className="flex items-center gap-2 rounded px-3 py-2 text-sm hover:bg-muted/10"
+              className="flex items-center gap-2 rounded-sm px-3 py-2 text-sm text-secondary hover:bg-card-hover hover:text-fg transition-colors"
             >
               <Icon className="h-4 w-4" aria-hidden="true" />
               <span>{label}</span>

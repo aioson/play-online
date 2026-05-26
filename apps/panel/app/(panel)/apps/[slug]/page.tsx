@@ -12,6 +12,8 @@ import {
 import { AppActionsMenu } from '../../../../components/features/AppActionsMenu.js';
 import { UninstallConfirm } from '../../../../components/features/UninstallConfirm.js';
 import { AppsAutoRefresh } from '../../../../components/features/AppsAutoRefresh.js';
+import { DeploySection } from '../../../../components/features/DeploySection.js';
+import { triggerDeploy } from '../../../../lib/deploy-actions.js';
 
 // Phase 3 (panel-ui-core, slice 32) — App detail page.
 // AC-PUC-07: per-app actions visible (start/stop/restart/logs/env/uninstall).
@@ -39,6 +41,14 @@ export default async function AppDetailPage({
   ]);
 
   if (!app) notFound();
+
+  const deployHistory = app.installSource === 'github'
+    ? await prisma.deployLog.findMany({
+        where: { appId: app.id },
+        orderBy: { startedAt: 'desc' },
+        take: 5,
+      })
+    : [];
 
   const fmt = (d: Date | null) =>
     d ? d.toISOString().slice(0, 19).replace('T', ' ') : t('runtime.none');
@@ -71,6 +81,27 @@ export default async function AppDetailPage({
             <AppActionsMenu slug={app.slug} status={app.status} />
           </CardContent>
         </Card>
+
+        {app.installSource === 'github' && app.gitRepoUrl && (
+          <DeploySection
+            slug={app.slug}
+            gitRepoUrl={app.gitRepoUrl}
+            gitBranch={app.gitBranch ?? 'main'}
+            gitLastCommit={app.gitLastCommit}
+            deployHistory={deployHistory.map((l) => ({
+              id: l.id.toString(),
+              commitHash: l.commitHash,
+              commitMsg: l.commitMsg,
+              trigger: l.trigger,
+              status: l.status,
+              startedAt: l.startedAt.toISOString(),
+              finishedAt: l.finishedAt?.toISOString() ?? null,
+              durationMs: l.durationMs,
+              errorStep: l.errorStep,
+            }))}
+            deployAction={triggerDeploy}
+          />
+        )}
 
         <Card>
           <CardHeader>

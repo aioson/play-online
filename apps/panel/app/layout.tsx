@@ -28,7 +28,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
 
   return (
     <html lang={locale} data-theme={theme} suppressHydrationWarning>
-      <body className="min-h-screen bg-bg text-fg antialiased">
+      <body className="min-h-screen bg-bg text-fg antialiased" suppressHydrationWarning>
         <ThemeProvider defaultTheme={theme}>
           <NextIntlClientProvider locale={locale} messages={messages}>
             {children}

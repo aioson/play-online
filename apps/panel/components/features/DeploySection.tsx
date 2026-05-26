@@ -1,0 +1,123 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { Rocket, GitCommit, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { Button } from '../ui/button.js';
+import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.js';
+
+export interface DeployLogEntry {
+  id: string;
+  commitHash: string;
+  commitMsg: string | null;
+  trigger: string;
+  status: string;
+  startedAt: string;
+  finishedAt: string | null;
+  durationMs: number | null;
+  errorStep: string | null;
+}
+
+interface DeploySectionProps {
+  slug: string;
+  gitRepoUrl: string;
+  gitBranch: string;
+  gitLastCommit: string | null;
+  deployHistory: DeployLogEntry[];
+  deployAction: (slug: string) => Promise<{ ok: boolean; commitHash?: string; errorMessage?: string }>;
+}
+
+export function DeploySection({
+  slug,
+  gitRepoUrl,
+  gitBranch,
+  gitLastCommit,
+  deployHistory,
+  deployAction,
+}: DeploySectionProps) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+
+  const handleDeploy = () => {
+    setResult(null);
+    startTransition(async () => {
+      const res = await deployAction(slug);
+      if (res.ok) {
+        setResult({ ok: true, message: `Deploy concluído: ${res.commitHash?.slice(0, 7)}` });
+      } else {
+        setResult({ ok: false, message: res.errorMessage ?? 'Deploy falhou' });
+      }
+      router.refresh();
+    });
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base">Deploy</CardTitle>
+          <Button onClick={handleDeploy} disabled={isPending} size="sm">
+            {isPending ? (
+              <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Deploying...</>
+            ) : (
+              <><Rocket className="mr-1.5 h-3.5 w-3.5" /> Deploy</>
+            )}
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex flex-wrap gap-4 text-sm">
+          <div>
+            <span className="text-muted">Repo</span>
+            <p className="font-mono text-xs">{gitRepoUrl}</p>
+          </div>
+          <div>
+            <span className="text-muted">Branch</span>
+            <p className="font-mono text-xs">{gitBranch}</p>
+          </div>
+          {gitLastCommit && (
+            <div>
+              <span className="text-muted">Commit atual</span>
+              <p className="font-mono text-xs">{gitLastCommit.slice(0, 7)}</p>
+            </div>
+          )}
+        </div>
+
+        {result && (
+          <div className={`rounded-sm border p-2 text-sm ${result.ok ? 'border-success/30 bg-success/5 text-success' : 'border-danger/30 bg-danger/5 text-danger'}`}>
+            {result.message}
+          </div>
+        )}
+
+        {deployHistory.length > 0 && (
+          <div>
+            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-label">Histórico</h4>
+            <ul className="space-y-1.5">
+              {deployHistory.map((entry) => (
+                <li key={entry.id} className="flex items-center gap-2 text-xs">
+                  <StatusIcon status={entry.status} />
+                  <GitCommit className="h-3 w-3 text-muted" />
+                  <span className="font-mono">{entry.commitHash.slice(0, 7)}</span>
+                  {entry.commitMsg && (
+                    <span className="truncate text-secondary">{entry.commitMsg}</span>
+                  )}
+                  <span className="ml-auto flex items-center gap-1 text-muted">
+                    <Clock className="h-3 w-3" />
+                    {entry.durationMs ? `${(entry.durationMs / 1000).toFixed(1)}s` : '—'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function StatusIcon({ status }: { status: string }) {
+  if (status === 'success') return <CheckCircle className="h-3.5 w-3.5 text-success" />;
+  if (status === 'failed') return <XCircle className="h-3.5 w-3.5 text-danger" />;
+  return <Loader2 className="h-3.5 w-3.5 animate-spin text-install-pending" />;
+}

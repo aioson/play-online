@@ -6,5 +6,6 @@ export * from './lifecycle/index.js';
 export * from './pm2-wrapper/index.js';
 export * from './port-allocator/index.js';
 export * from './audit/index.js';
+export * from './ssh/index.js';
 
 export const VERSION = '0.0.0';

@@ -1,4 +1,4 @@
-import { Terminal, KeyRound, Server, Clock } from 'lucide-react';
+import { Terminal, KeyRound, Server, Clock, GitBranch } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '../../../lib/db.js';
 import {
@@ -21,11 +21,12 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
-  const [installation, appCount, domainCount, auditCount, t] = await Promise.all([
+  const [installation, appCount, domainCount, auditCount, sshKey, t] = await Promise.all([
     prisma.installation.findFirst(),
     prisma.app.count(),
     prisma.appDomain.count({ where: { removedAt: null } }),
     prisma.installAuditLog.count(),
+    prisma.sshKeyPair.findFirst(),
     getTranslations('settings'),
   ]);
 
@@ -105,6 +106,34 @@ export default async function SettingsPage() {
             mono
           />
           <Row label={t('runtime.auditRetention')} value={t('runtime.auditRetentionValue')} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <GitBranch className="h-4 w-4" aria-hidden="true" />
+            SSH Deploy Key
+          </CardTitle>
+          <CardDescription>
+            Adicione esta chave pública como Deploy Key no seu repositório GitHub para habilitar o deploy via git.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          {sshKey ? (
+            <>
+              <div className="overflow-x-auto rounded-sm border border-border bg-subtle p-3 font-mono text-xs leading-relaxed break-all">
+                {sshKey.publicKey}
+              </div>
+              <Row label="Fingerprint" value={sshKey.fingerprint} mono />
+              <Row label="Criado em" value={sshKey.createdAt.toISOString().slice(0, 19).replace('T', ' ')} />
+            </>
+          ) : (
+            <p className="text-muted">
+              Nenhuma chave SSH gerada ainda. A chave será criada automaticamente no primeiro deploy via GitHub,
+              ou via CLI: <code className="rounded-sm bg-subtle px-1.5 py-0.5 font-mono text-xs">play-online ssh-key show</code>
+            </p>
+          )}
         </CardContent>
       </Card>
 

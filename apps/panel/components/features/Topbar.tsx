@@ -14,7 +14,7 @@ export function Topbar({ hostname, ownerEmail }: TopbarProps) {
 
   return (
     <header
-      className="flex h-14 items-center justify-between border-b border-border bg-bg px-4"
+      className="flex h-14 items-center justify-between border-b border-border bg-card px-4"
       role="banner"
     >
       <div className="flex items-center gap-2">

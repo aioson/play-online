@@ -1,13 +1,22 @@
-import createMiddleware from 'next-intl/middleware';
-import { routing } from './i18n/routing.js';
+import { NextResponse, type NextRequest } from 'next/server';
 
-// Phase 3 (panel-ui-core) — Next.js Edge middleware.
-// SCOPE: locale resolution only. Session check stays in the RSC layout
-// `app/(panel)/layout.tsx` (Node.js runtime — Prisma TCP unsupported in
-// Edge runtime — architect Phase 3 round 2 decision).
-export default createMiddleware(routing);
+const SUPPORTED_LOCALES = ['pt-BR', 'en'];
+const DEFAULT_LOCALE = 'pt-BR';
+
+export default function middleware(request: NextRequest) {
+  const response = NextResponse.next();
+  const cookie = request.cookies.get('aioson_locale');
+  if (!cookie || !SUPPORTED_LOCALES.includes(cookie.value)) {
+    const domain = process.env.PLAY_ONLINE_DOMAIN;
+    response.cookies.set('aioson_locale', DEFAULT_LOCALE, {
+      path: '/',
+      sameSite: 'lax',
+      ...(domain ? { domain: `.${domain}` } : {}),
+    });
+  }
+  return response;
+}
 
 export const config = {
-  // Skip API routes + Next.js internals + static assets.
   matcher: ['/((?!api|_next|_vercel|.*\\..*).*)'],
 };

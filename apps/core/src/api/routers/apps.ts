@@ -303,6 +303,78 @@ export const appsRouter = router({
       }),
   }),
 
+  installFromGitHub: protectedProcedure
+    .input(
+      z.object({
+        repoUrl: z.string().min(1),
+        branch: z.string().min(1).default('main'),
+        slug,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { sshKeyManager } = ctx.services;
+      if (!sshKeyManager) {
+        throw new TRPCError({
+          code: 'PRECONDITION_FAILED',
+          message: 'SSH key manager not configured',
+        });
+      }
+
+      const keyInfo = await sshKeyManager.ensureKeyPair(ctx.services.installRoot);
+      const gitProvider = new (await import('../../lifecycle/runners/git-source-provider.js')).GitSourceProvider(
+        new (await import('../../lifecycle/runners/script-runner.js')).ExecFileScriptRunner(),
+      );
+
+      const installDir = join(ctx.services.installRoot, 'apps', input.slug);
+
+      const gitResult = await gitProvider.clone({
+        repoUrl: input.repoUrl,
+        branch: input.branch,
+        targetDir: installDir,
+        sshKeyPath: keyInfo.keyPath,
+      });
+
+      const app = await ctx.services.prisma.app.create({
+        data: {
+          slug: input.slug,
+          version: gitResult.commitHash.slice(0, 7),
+          manifestSchemaVersion: '2.0',
+          installDir,
+          manifestSnapshot: { slug: input.slug, git: true },
+          status: 'stopped',
+          installSource: 'github',
+          gitRepoUrl: input.repoUrl,
+          gitBranch: input.branch,
+          gitLastCommit: gitResult.commitHash,
+        },
+      });
+
+      await ctx.services.prisma.appRuntime.create({
+        data: { appId: app.id, crashState: 'ok', restartCount60s: 0 },
+      });
+
+      ctx.services.audit.log({
+        appId: app.id,
+        appSlug: input.slug,
+        action: 'install',
+        actorUserId: 'panel',
+        result: 'success',
+        metadata: {
+          install_source: 'github',
+          repo_url: input.repoUrl,
+          branch: input.branch,
+          commit: gitResult.commitHash,
+        },
+      });
+
+      return {
+        ok: true as const,
+        appId: app.id.toString(),
+        slug: input.slug,
+        commitHash: gitResult.commitHash,
+      };
+    }),
+
   update: protectedProcedure.input(updateInput).mutation(async ({ ctx, input }) => {
     const result = await ctx.services.update.update({
       slug: input.slug,

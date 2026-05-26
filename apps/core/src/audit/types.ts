@@ -31,7 +31,11 @@ export type AuditAction =
   // Phase 4 (install-wizard).
   | 'wizard_started'
   | 'wizard_completed'
-  | 'wizard_cancelled';
+  | 'wizard_cancelled'
+  // Phase 8 (github-deploy).
+  | 'deploy_triggered'
+  | 'deploy_success'
+  | 'deploy_failed';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

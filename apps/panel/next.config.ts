@@ -12,6 +12,13 @@ const config: NextConfig = {
     // Server Actions are stable in Next 15; keeping the flag here explicit
     // for future tuning.
   },
+  webpack: (config) => {
+    config.resolve.extensionAlias = {
+      '.js': ['.ts', '.tsx', '.js', '.jsx'],
+      '.mjs': ['.mts', '.mjs'],
+    };
+    return config;
+  },
 };
 
 export default withNextIntl(config);

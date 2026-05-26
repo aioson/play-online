@@ -38,7 +38,7 @@ export function AuthForm({ action, submitLabel, nextPath }: AuthFormProps) {
           name="email"
           required
           autoComplete="email"
-          className="mt-1 block w-full rounded border border-border bg-bg px-3 py-2 text-sm"
+          className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
         />
       </label>
       <label className="block">
@@ -48,7 +48,7 @@ export function AuthForm({ action, submitLabel, nextPath }: AuthFormProps) {
           name="password"
           required
           autoComplete="current-password"
-          className="mt-1 block w-full rounded border border-border bg-bg px-3 py-2 text-sm"
+          className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
         />
       </label>
       {state && !state.ok && 'errorMessage' in state && (

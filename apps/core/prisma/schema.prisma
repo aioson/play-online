@@ -40,6 +40,11 @@ enum AppPortKind {
   marketplace
 }
 
+enum AppInstallSource {
+  marketplace
+  github
+}
+
 enum CrashState {
   ok
   crash_loop
@@ -73,6 +78,10 @@ enum AuditAction {
   wizard_started
   wizard_completed
   wizard_cancelled
+  // Phase 8 (github-deploy)
+  deploy_triggered
+  deploy_success
+  deploy_failed
 }
 
 enum AuditResult {
@@ -156,10 +165,14 @@ model App {
   manifestSchemaVersion String    @map("manifest_schema_version") @db.VarChar(8)
   installDir            String    @map("install_dir") @db.VarChar(512)
   manifestSnapshot      Json      @map("manifest_snapshot")
-  status                AppStatus @default(installing)
-  installedAt           DateTime  @default(now()) @map("installed_at")
-  lastStartedAt         DateTime? @map("last_started_at")
-  updatedAt             DateTime  @updatedAt @map("updated_at")
+  status                AppStatus        @default(installing)
+  installSource         AppInstallSource @default(marketplace) @map("install_source")
+  gitRepoUrl            String?          @map("git_repo_url") @db.VarChar(512)
+  gitBranch             String?          @default("main") @map("git_branch") @db.VarChar(128)
+  gitLastCommit         String?          @map("git_last_commit") @db.VarChar(40)
+  installedAt           DateTime         @default(now()) @map("installed_at")
+  lastStartedAt         DateTime?        @map("last_started_at")
+  updatedAt             DateTime         @updatedAt @map("updated_at")
 
   ports           AppPort[]
   runtime         AppRuntime?
@@ -167,6 +180,7 @@ model App {
   domains         AppDomain[]
   certJobs        CertJob[]
   installSessions InstallSession[]
+  deployLogs      DeployLog[]
 
   @@index([status])
   @@index([updatedAt(sort: Desc)])
@@ -368,4 +382,50 @@ model InstallSessionLog {
 
   @@index([sessionId, seq])
   @@map("install_session_logs")
+}
+
+// Phase 8 (github-deploy) — deploy history per app. Append-only; tracks
+// every git pull + build cycle with commit hash, status, and timing.
+model DeployLog {
+  id         BigInt    @id @default(autoincrement())
+  appId      BigInt    @map("app_id")
+  commitHash String    @map("commit_hash") @db.VarChar(40)
+  commitMsg  String?   @map("commit_msg") @db.VarChar(255)
+  trigger    String    @db.VarChar(16)
+  status     String    @db.VarChar(16)
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+  errorStep  String?   @map("error_step") @db.VarChar(32)
+  errorMsg   String?   @map("error_msg") @db.Text
+  durationMs Int?      @map("duration_ms")
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@index([appId, startedAt(sort: Desc)])
+  @@map("deploy_logs")
+}
+
+// Phase 8 (github-deploy) — singleton SSH key pair for git operations.
+// Private key lives on filesystem ($ROOT/ssh/id_ed25519), never in DB.
+model SshKeyPair {
+  id          BigInt   @id @default(1)
+  publicKey   String   @map("public_key") @db.Text
+  fingerprint String   @db.VarChar(64)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("ssh_key_pair")
+}
+
+// Phase 8 (github-deploy) — GitHub OAuth connection per installation.
+// Stores the access token from GitHub OAuth flow so the panel can
+// list repos and clone via HTTPS without SSH keys.
+model GitHubConnection {
+  id            BigInt   @id @default(1)
+  accessToken   String   @map("access_token") @db.VarChar(255)
+  githubLogin   String   @map("github_login") @db.VarChar(64)
+  avatarUrl     String?  @map("avatar_url") @db.VarChar(512)
+  connectedAt   DateTime @default(now()) @map("connected_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("github_connections")
 }
