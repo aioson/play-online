@@ -77,14 +77,14 @@ export async function installFromGitHub(data: {
       await runCommand('npm install', installDir, envVars);
     }
 
-    // Step 7 — prisma generate + migrate
+    // Step 7 — prisma generate + migrate + db push
     steps.push('prisma_migrate');
     if (await fileExists(join(installDir, 'prisma', 'schema.prisma'))) {
       await runCommand('npx prisma generate', installDir, envVars);
-      await runCommand('npx prisma migrate deploy', installDir, envVars).catch(async () => {
-        // migrate deploy fails on fresh DB without migrations folder — try db push
-        await runCommand('npx prisma db push --accept-data-loss', installDir, envVars);
-      });
+      // migrate deploy applies existing migrations; db push ensures all
+      // schema tables exist even when the app has no migrations folder
+      await runCommand('npx prisma migrate deploy', installDir, envVars).catch(() => {});
+      await runCommand('npx prisma db push --skip-generate', installDir, envVars).catch(() => {});
     }
 
     // Step 8 — npm run build (skip if no build script)
