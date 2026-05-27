@@ -1,4 +1,5 @@
 import { Terminal, KeyRound, Server, Clock, GitBranch, Building2, Users, Crown, Shield, Globe } from 'lucide-react';
+import { updatePortalConfigAction } from '../../../lib/portal-actions.js';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '../../../lib/db.js';
 import {
@@ -99,7 +100,7 @@ export default async function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form action={(await import('../../../lib/portal-actions.js')).updatePortalConfigAction} className="space-y-3">
+          <form action={updatePortalConfigAction} className="space-y-3">
             <div className="space-y-1">
               <label htmlFor="companyName" className="text-xs text-muted">Nome da empresa</label>
               <input

@@ -24,7 +24,6 @@ export default async function HomePage(): Promise<never> {
     new Date(),
   );
   if (!active) {
-    session.destroy();
     redirect('/login');
   }
 

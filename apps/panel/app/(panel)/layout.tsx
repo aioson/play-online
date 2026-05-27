@@ -23,7 +23,6 @@ export default async function PanelLayout({ children }: { children: ReactNode })
     new Date(),
   );
   if (!active) {
-    session.destroy();
     redirect('/login');
   }
 
