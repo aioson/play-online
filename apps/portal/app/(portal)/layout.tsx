@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react';
 import { prisma } from '../../lib/db.js';
+import { getSsoUser } from '../../lib/sso-session.js';
 import { ShellRoot } from '../../components/shell/ShellRoot.js';
 
 export default async function PortalLayout({ children }: { children: ReactNode }) {
   const domain = process.env.PLAY_ONLINE_DOMAIN || undefined;
 
-  const [apps, portalConfig] = await Promise.all([
+  const [apps, portalConfig, user] = await Promise.all([
     prisma.app.findMany({
       orderBy: [{ displayOrder: 'asc' }, { updatedAt: 'desc' }],
       include: {
@@ -13,6 +14,7 @@ export default async function PortalLayout({ children }: { children: ReactNode }
       },
     }),
     prisma.portalConfig.findFirst().catch(() => null),
+    getSsoUser(),
   ]);
 
   const shellApps = apps.map((a) => ({
@@ -24,13 +26,13 @@ export default async function PortalLayout({ children }: { children: ReactNode }
   }));
 
   const companyName = portalConfig?.companyName || 'AIOSON';
-  const userName = 'Admin';
 
   return (
     <ShellRoot
       apps={shellApps}
       companyName={companyName}
-      userName={userName}
+      userName={user.name}
+      userEmail={user.email}
       domain={domain}
     />
   );

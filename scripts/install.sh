@@ -48,6 +48,8 @@ CADDY_STATE_DIR="/var/lib/caddy/.local/share/caddy"
 AUTH_SRC="/opt/aioson/auth-service"
 AUTH_REPO="https://github.com/aioson/auth.git"
 AUTH_PORT="3001"
+PANEL_PORT="3003"
+PORTAL_PORT="3100"
 PLAY_DOMAIN=""
 
 # ---------- arg parsing ----------
@@ -71,6 +73,8 @@ while [[ $# -gt 0 ]]; do
     --domain)     PLAY_DOMAIN="$2";   shift 2 ;;
     --auth-repo)  AUTH_REPO="$2";     shift 2 ;;
     --auth-port)  AUTH_PORT="$2";     shift 2 ;;
+    --panel-port) PANEL_PORT="$2";   shift 2 ;;
+    --portal-port) PORTAL_PORT="$2"; shift 2 ;;
     --help|-h)    usage; exit 0 ;;
     *) echo "[install] unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -594,6 +598,158 @@ smoke_auth() {
   warn "aioson-auth did not answer /health — check 'journalctl -u aioson-auth.service'"
 }
 
+# ---------- portal (apps/portal — user-facing dashboard) ----------
+
+install_portal_systemd() {
+  log "installing portal systemd unit (port $PORTAL_PORT)"
+  cat > /etc/systemd/system/aioson-portal.service <<EOF
+[Unit]
+Description=AIOSON Portal — user-facing dashboard
+After=network-online.target aioson-play-online.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$USER_NAME
+Group=$USER_NAME
+WorkingDirectory=$SRC/apps/portal
+EnvironmentFile=$ROOT/.env
+Environment=PORT=$PORTAL_PORT
+ExecStart=$(which node) $SRC/apps/portal/.next/standalone/apps/portal/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now aioson-portal.service
+}
+
+install_panel_systemd() {
+  log "installing panel systemd unit (port $PANEL_PORT)"
+  cat > /etc/systemd/system/aioson-panel.service <<EOF
+[Unit]
+Description=AIOSON Panel — admin dashboard
+After=network-online.target aioson-play-online.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=$USER_NAME
+Group=$USER_NAME
+WorkingDirectory=$SRC/apps/panel
+EnvironmentFile=$ROOT/.env
+Environment=PORT=$PANEL_PORT
+ExecStart=$(which node) $SRC/apps/panel/.next/standalone/apps/panel/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable --now aioson-panel.service
+}
+
+setup_caddy_full_routing() {
+  if [[ "$SKIP_CADDY" == "1" ]] || [[ -z "$PLAY_DOMAIN" ]]; then
+    log "skipping Caddy full routing (no domain or caddy skipped)"
+    return
+  fi
+
+  log "configuring Caddy routes for ${PLAY_DOMAIN}"
+
+  # play.domain → panel admin
+  local panel_route
+  panel_route=$(cat <<ROUTEJSON
+{
+  "@id": "aioson-panel-route",
+  "match": [{"host": ["play.${PLAY_DOMAIN}"]}],
+  "handle": [{
+    "handler": "reverse_proxy",
+    "upstreams": [{"dial": "127.0.0.1:${PANEL_PORT}"}]
+  }]
+}
+ROUTEJSON
+)
+  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
+    -H "Content-Type: application/json" \
+    -d "$panel_route" >/dev/null 2>&1 || warn "could not add Caddy panel route"
+
+  # domain.com → portal dashboard
+  local portal_route
+  portal_route=$(cat <<ROUTEJSON
+{
+  "@id": "aioson-portal-route",
+  "match": [{"host": ["${PLAY_DOMAIN}"]}],
+  "handle": [{
+    "handler": "reverse_proxy",
+    "upstreams": [{"dial": "127.0.0.1:${PORTAL_PORT}"}]
+  }]
+}
+ROUTEJSON
+)
+  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
+    -H "Content-Type: application/json" \
+    -d "$portal_route" >/dev/null 2>&1 || warn "could not add Caddy portal route"
+
+  # *.domain.com → dynamic app routing (handled by core API)
+  local wildcard_route
+  wildcard_route=$(cat <<ROUTEJSON
+{
+  "@id": "aioson-wildcard-route",
+  "match": [{"host": ["*.${PLAY_DOMAIN}"]}],
+  "handle": [
+    {
+      "handler": "reverse_proxy",
+      "dynamic_upstreams": {
+        "source": "a",
+        "name": "apps.${PLAY_DOMAIN}",
+        "refresh": "5s"
+      },
+      "upstreams": [{"dial": "127.0.0.1:${PORT}"}]
+    }
+  ]
+}
+ROUTEJSON
+)
+  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
+    -H "Content-Type: application/json" \
+    -d "$wildcard_route" >/dev/null 2>&1 || warn "could not add Caddy wildcard route — app subdomain routing needs manual config"
+
+  log "✔ Caddy routes configured"
+}
+
+backfill_portal_env() {
+  if [[ -f "$ROOT/.env" ]] && grep -q '^PORTAL_PORT=' "$ROOT/.env"; then
+    return
+  fi
+  log "backfilling portal env vars into Play Online .env"
+  printf 'PORTAL_PORT=%s\n' "$PORTAL_PORT" >> "$ROOT/.env"
+  printf 'PANEL_PORT=%s\n' "$PANEL_PORT" >> "$ROOT/.env"
+  if [[ -n "$PLAY_DOMAIN" ]]; then
+    if ! grep -q '^PORTAL_BINDING_ID=' "$ROOT/.env"; then
+      printf 'PORTAL_BINDING_ID=portal\n' >> "$ROOT/.env"
+    fi
+  fi
+}
+
+smoke_portal() {
+  log "smoke check portal (127.0.0.1:$PORTAL_PORT)"
+  local i
+  for i in 1 2 3 4 5 6 7 8; do
+    if curl -fsSL "http://127.0.0.1:$PORTAL_PORT/" >/dev/null 2>&1; then
+      log "✔ portal responded"
+      return
+    fi
+    sleep 1
+  done
+  warn "portal did not answer within 8s — check 'journalctl -u aioson-portal.service'"
+}
+
 # ---------- run ----------
 need_root "$@"
 log "AIOSON Play Online installer"
@@ -633,7 +789,16 @@ setup_caddy_auth_route
 backfill_auth_env
 smoke_auth
 
+# Portal + Panel as Next.js services
+install_panel_systemd
+install_portal_systemd
+backfill_portal_env
+setup_caddy_full_routing
+smoke_portal
+
 log "✔ install complete."
-log "  panel: 127.0.0.1:$PORT (proxy via Caddy)"
-log "  auth:  127.0.0.1:$AUTH_PORT${PLAY_DOMAIN:+ (https://auth.${PLAY_DOMAIN})}"
-log "  CLI:   sudo -u $USER_NAME node $SRC/apps/core/dist/cli/index.js list"
+log "  core API: 127.0.0.1:$PORT"
+log "  panel:    127.0.0.1:$PANEL_PORT${PLAY_DOMAIN:+ (https://play.${PLAY_DOMAIN})}"
+log "  portal:   127.0.0.1:$PORTAL_PORT${PLAY_DOMAIN:+ (https://${PLAY_DOMAIN})}"
+log "  auth:     127.0.0.1:$AUTH_PORT${PLAY_DOMAIN:+ (https://auth.${PLAY_DOMAIN})}"
+log "  CLI:      sudo -u $USER_NAME node $SRC/apps/core/dist/cli/index.js list"

@@ -1,4 +1,4 @@
-import { Terminal, KeyRound, Server, Clock, GitBranch, Building2, Users, Crown, Shield } from 'lucide-react';
+import { Terminal, KeyRound, Server, Clock, GitBranch, Building2, Users, Crown, Shield, Globe } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '../../../lib/db.js';
 import {
@@ -21,12 +21,13 @@ import {
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
-  const [installation, appCount, domainCount, auditCount, sshKey, t] = await Promise.all([
+  const [installation, appCount, domainCount, auditCount, sshKey, portalConfig, t] = await Promise.all([
     prisma.installation.findFirst(),
     prisma.app.count(),
     prisma.appDomain.count({ where: { removedAt: null } }),
     prisma.installAuditLog.count(),
     prisma.sshKeyPair.findFirst(),
+    prisma.portalConfig.findFirst().catch(() => null),
     getTranslations('settings'),
   ]);
 
@@ -84,6 +85,52 @@ export default async function SettingsPage() {
             <Stat label={t('counts.activeDomains')} value={domainCount} />
             <Stat label={t('counts.auditEntries')} value={auditCount} />
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Globe className="h-4 w-4" aria-hidden="true" />
+            Portal Dashboard
+          </CardTitle>
+          <CardDescription>
+            Configuração do portal público ({process.env.PLAY_ONLINE_DOMAIN ? `https://${process.env.PLAY_ONLINE_DOMAIN}` : 'localhost:3100'}). Nome e cor da empresa que aparecem no dashboard.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form action={(await import('../../../lib/portal-actions.js')).updatePortalConfigAction} className="space-y-3">
+            <div className="space-y-1">
+              <label htmlFor="companyName" className="text-xs text-muted">Nome da empresa</label>
+              <input
+                id="companyName"
+                name="companyName"
+                type="text"
+                defaultValue={portalConfig?.companyName ?? ''}
+                placeholder="Nome da empresa"
+                className="w-full rounded-sm border border-border bg-bg px-3 py-2 text-sm focus:border-primary focus:outline-none"
+              />
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="primaryColor" className="text-xs text-muted">Cor primária</label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="primaryColor"
+                  name="primaryColor"
+                  type="color"
+                  defaultValue={portalConfig?.primaryColor ?? '#22c55e'}
+                  className="h-9 w-12 cursor-pointer rounded-sm border border-border"
+                />
+                <span className="font-mono text-xs text-muted">{portalConfig?.primaryColor ?? '#22c55e'}</span>
+              </div>
+            </div>
+            <button
+              type="submit"
+              className="rounded-sm bg-primary px-4 py-2 text-sm font-medium text-primary-fg transition-opacity hover:opacity-90"
+            >
+              Salvar
+            </button>
+          </form>
         </CardContent>
       </Card>
 

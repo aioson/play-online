@@ -1,0 +1,29 @@
+import { cookies } from 'next/headers';
+
+export interface SsoUser {
+  name: string;
+  email?: string;
+  authenticated: boolean;
+}
+
+export async function getSsoUser(): Promise<SsoUser> {
+  const store = await cookies();
+  const token = store.get('aioson_sso_token')?.value;
+
+  if (!token) {
+    return { name: 'Admin', authenticated: false };
+  }
+
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return { name: 'Admin', authenticated: true };
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+    return {
+      name: payload.name || payload.email?.split('@')[0] || 'User',
+      email: payload.email,
+      authenticated: true,
+    };
+  } catch {
+    return { name: 'User', authenticated: true };
+  }
+}

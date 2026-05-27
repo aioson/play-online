@@ -8,6 +8,7 @@ const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
 const config: NextConfig = {
   reactStrictMode: true,
+  output: 'standalone',
   experimental: {
     // Server Actions are stable in Next 15; keeping the flag here explicit
     // for future tuning.
