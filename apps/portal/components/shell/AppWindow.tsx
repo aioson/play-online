@@ -1,16 +1,10 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import type { ShellWindow, WindowBounds, SnapZone } from './shell-types.js';
 import { boundsForZone, detectEdgeSnapZone, TASKBAR_OFFSET, workspaceRect } from './snap-zones.js';
 import { useShell } from './ShellRoot.js';
-
-const SNAP_LAYOUT_OPTIONS: { zone: SnapZone; cols: string; cells: number; label: string }[] = [
-  { zone: 'left-half', cols: '1fr 1fr', cells: 2, label: '½' },
-  { zone: 'left-third', cols: '1fr 1fr 1fr', cells: 3, label: '⅓' },
-  { zone: 'maximize', cols: '1fr', cells: 1, label: 'Full' },
-];
 
 type ResizeEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
 
@@ -22,13 +16,29 @@ const EDGE_CURSORS: Record<ResizeEdge, string> = {
   ne: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize', sw: 'nesw-resize',
 };
 
+interface SnapLayoutOption {
+  zone: SnapZone;
+  cols: string;
+  cells: number;
+  label: string;
+}
+
+const SNAP_LAYOUTS: SnapLayoutOption[] = [
+  { zone: 'left-half', cols: '1fr 1fr', cells: 2, label: '50 / 50' },
+  { zone: 'left-two-thirds', cols: '2fr 1fr', cells: 2, label: '66 / 33' },
+  { zone: 'left-third', cols: '1fr 1fr 1fr', cells: 3, label: '⅓ ⅓ ⅓' },
+  { zone: 'top-left', cols: '1fr 1fr', cells: 4, label: '4 quadros' },
+  { zone: 'maximize', cols: '1fr', cells: 1, label: 'Tela cheia' },
+];
+
 export function AppWindow({ win }: { win: ShellWindow }) {
   const { state, dispatch } = useShell();
   const [snapPreview, setSnapPreview] = useState<WindowBounds | null>(null);
   const [interacting, setInteracting] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [showSnapLayouts, setShowSnapLayouts] = useState(false);
-  const [hoveredSnapZone, setHoveredSnapZone] = useState<SnapZone | null>(null);
+  const [hoveredLayoutIdx, setHoveredLayoutIdx] = useState<number | null>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
 
   const isFocused = state.focusedWindowId === win.id;
   const isFullscreen = win.isMaximized || !!win.snapZone;
@@ -58,6 +68,19 @@ export function AppWindow({ win }: { win: ShellWindow }) {
     dispatch({ type: 'maximize-window', id: win.id });
   }, [dispatch, win.id]);
 
+  const hitTestOverlay = useCallback((clientX: number, clientY: number): number | null => {
+    const el = overlayRef.current;
+    if (!el) return null;
+    const items = el.querySelectorAll<HTMLElement>('.os-snap-overlay-item');
+    for (let i = 0; i < items.length; i++) {
+      const rect = items[i].getBoundingClientRect();
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        return i;
+      }
+    }
+    return null;
+  }, []);
+
   const startDrag = useCallback(
     (e: React.PointerEvent) => {
       if ((e.target as HTMLElement).closest('.os-control')) return;
@@ -70,6 +93,21 @@ export function AppWindow({ win }: { win: ShellWindow }) {
       setInteracting(true);
 
       const onMove = (ev: PointerEvent) => {
+        const nearTop = (ev.clientY - TASKBAR_OFFSET) <= 16;
+
+        if (nearTop) {
+          setShowSnapLayouts(true);
+          const idx = hitTestOverlay(ev.clientX, ev.clientY);
+          setHoveredLayoutIdx(idx);
+          if (idx !== null) {
+            setSnapPreview(boundsForZone(SNAP_LAYOUTS[idx].zone));
+            return;
+          }
+        } else {
+          setShowSnapLayouts(false);
+          setHoveredLayoutIdx(null);
+        }
+
         const dx = ev.clientX - startX;
         const dy = ev.clientY - startY;
         const newBounds: WindowBounds = {
@@ -78,16 +116,11 @@ export function AppWindow({ win }: { win: ShellWindow }) {
           width: startBounds.width,
           height: startBounds.height,
         };
+
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
-
-        const nearTop = (ev.clientY - TASKBAR_OFFSET) <= 12;
-        setShowSnapLayouts(nearTop);
-
         if (zone && !nearTop) {
           setSnapPreview(boundsForZone(zone));
-        } else if (hoveredSnapZone) {
-          setSnapPreview(boundsForZone(hoveredSnapZone));
-        } else {
+        } else if (!nearTop) {
           setSnapPreview(null);
         }
 
@@ -96,17 +129,24 @@ export function AppWindow({ win }: { win: ShellWindow }) {
 
       const onUp = (ev: PointerEvent) => {
         setInteracting(false);
-        setShowSnapLayouts(false);
         setSnapPreview(null);
-        setHoveredSnapZone(null);
+
+        const wasShowingLayouts = (ev.clientY - TASKBAR_OFFSET) <= 16;
+        setShowSnapLayouts(false);
+
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
 
-        if (hoveredSnapZone) {
-          dispatch({ type: 'snap-window', id: win.id, zone: hoveredSnapZone });
-          return;
+        if (wasShowingLayouts) {
+          const idx = hitTestOverlay(ev.clientX, ev.clientY);
+          if (idx !== null) {
+            dispatch({ type: 'snap-window', id: win.id, zone: SNAP_LAYOUTS[idx].zone });
+            setHoveredLayoutIdx(null);
+            return;
+          }
         }
 
+        setHoveredLayoutIdx(null);
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
         if (zone) dispatch({ type: 'snap-window', id: win.id, zone });
       };
@@ -114,7 +154,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
       document.addEventListener('pointermove', onMove);
       document.addEventListener('pointerup', onUp);
     },
-    [dispatch, win.id, bounds],
+    [dispatch, win.id, bounds, hitTestOverlay],
   );
 
   const startResize = useCallback(
@@ -180,30 +220,28 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         />
       )}
 
-      {/* Snap layout picker — appears when dragging to top */}
+      {/* Snap layout picker — coordinate-based hit detection during drag */}
       {showSnapLayouts && (
-        <div className="os-snap-overlay" style={{ zIndex: win.zIndex + 1 }}>
+        <div className="os-snap-overlay" ref={overlayRef} style={{ zIndex: 999 }}>
           <div className="os-snap-overlay-card">
-            {SNAP_LAYOUT_OPTIONS.map((opt) => (
-              <button
-                key={opt.zone}
-                className={`os-snap-overlay-item ${hoveredSnapZone === opt.zone ? 'active' : ''}`}
-                onPointerEnter={() => {
-                  setHoveredSnapZone(opt.zone);
-                  setSnapPreview(boundsForZone(opt.zone));
-                }}
-                onPointerLeave={() => {
-                  setHoveredSnapZone(null);
-                  setSnapPreview(null);
-                }}
+            {SNAP_LAYOUTS.map((opt, i) => (
+              <div
+                key={i}
+                className={`os-snap-overlay-item ${hoveredLayoutIdx === i ? 'active' : ''}`}
               >
-                <div className="os-snap-overlay-grid" style={{ gridTemplateColumns: opt.cols }}>
-                  {Array.from({ length: opt.cells }).map((_, i) => (
-                    <div key={i} className="os-snap-overlay-cell" />
+                <div
+                  className="os-snap-overlay-grid"
+                  style={{
+                    gridTemplateColumns: opt.cols,
+                    gridTemplateRows: opt.cells === 4 ? '1fr 1fr' : '1fr',
+                  }}
+                >
+                  {Array.from({ length: opt.cells }).map((_, j) => (
+                    <div key={j} className="os-snap-overlay-cell" />
                   ))}
                 </div>
                 <span className="os-snap-overlay-label">{opt.label}</span>
-              </button>
+              </div>
             ))}
           </div>
         </div>
@@ -220,7 +258,6 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         }}
         onPointerDown={handleFocus}
       >
-        {/* Resize handles — only when floating */}
         {showResize && (
           <>
             {(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as ResizeEdge[]).map((edge) => (
@@ -234,7 +271,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
           </>
         )}
 
-        {/* Header — only when floating (not maximized/snapped) */}
+        {/* Header — only when floating */}
         {!isFullscreen && (
           <div
             className="os-window-header"
@@ -271,7 +308,6 @@ export function AppWindow({ win }: { win: ShellWindow }) {
           </div>
         )}
 
-        {/* Iframe */}
         <div className="os-window-content">
           {!iframeLoaded && (
             <div className="os-window-loading">

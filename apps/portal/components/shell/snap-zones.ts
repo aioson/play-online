@@ -35,8 +35,10 @@ export function boundsForZone(zone: SnapZone, rect: WorkspaceRect = workspaceRec
     case 'bottom-right':  return { x: halfW, y: halfH, width: width - halfW, height: height - halfH };
     case 'left-third':    return { x: 0, y: 0, width: thirdW, height };
     case 'center-third':  return { x: thirdW, y: 0, width: thirdW, height };
-    case 'right-third':   return { x: thirdW * 2, y: 0, width: width - thirdW * 2, height };
-    case 'maximize':      return { x: 0, y: 0, width, height };
+    case 'right-third':       return { x: thirdW * 2, y: 0, width: width - thirdW * 2, height };
+    case 'left-two-thirds':   return { x: 0, y: 0, width: thirdW * 2, height };
+    case 'right-one-third':   return { x: thirdW * 2, y: 0, width: width - thirdW * 2, height };
+    case 'maximize':          return { x: 0, y: 0, width, height };
   }
 }
 

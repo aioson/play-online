@@ -17,6 +17,8 @@ export type SnapZone =
   | 'left-third'
   | 'center-third'
   | 'right-third'
+  | 'left-two-thirds'
+  | 'right-one-third'
   | 'maximize';
 
 export interface ShellWindow {
