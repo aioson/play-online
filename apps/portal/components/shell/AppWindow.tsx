@@ -19,17 +19,46 @@ const EDGE_CURSORS: Record<ResizeEdge, string> = {
 interface SnapLayoutOption {
   zone: SnapZone;
   cols: string;
+  rows: string;
   cells: number;
   label: string;
 }
 
 const SNAP_LAYOUTS: SnapLayoutOption[] = [
-  { zone: 'left-half', cols: '1fr 1fr', cells: 2, label: '50 / 50' },
-  { zone: 'left-two-thirds', cols: '2fr 1fr', cells: 2, label: '66 / 33' },
-  { zone: 'left-third', cols: '1fr 1fr 1fr', cells: 3, label: '⅓ ⅓ ⅓' },
-  { zone: 'top-left', cols: '1fr 1fr', cells: 4, label: '4 quadros' },
-  { zone: 'maximize', cols: '1fr', cells: 1, label: 'Tela cheia' },
+  { zone: 'left-half', cols: '1fr 1fr', rows: '1fr', cells: 2, label: '50 / 50' },
+  { zone: 'left-two-thirds', cols: '2fr 1fr', rows: '1fr', cells: 2, label: '66 / 33' },
+  { zone: 'left-third', cols: '1fr 1fr 1fr', rows: '1fr', cells: 3, label: '⅓ ⅓ ⅓' },
+  { zone: 'top-left', cols: '1fr 1fr', rows: '1fr 1fr', cells: 4, label: '4 quadros' },
+  { zone: 'maximize', cols: '1fr', rows: '1fr', cells: 1, label: 'Tela cheia' },
 ];
+
+const ITEM_W = 72;
+const ITEM_GAP = 8;
+const CARD_PAD = 14;
+const OVERLAY_TOP = 56;
+const OVERLAY_H = 80;
+const TOTAL_W = SNAP_LAYOUTS.length * ITEM_W + (SNAP_LAYOUTS.length - 1) * ITEM_GAP + CARD_PAD * 2;
+
+function hitTestLayoutByCoords(clientX: number, clientY: number): number | null {
+  if (typeof window === 'undefined') return null;
+  const overlayLeft = (window.innerWidth - TOTAL_W) / 2;
+  const overlayRight = overlayLeft + TOTAL_W;
+
+  if (clientY < OVERLAY_TOP || clientY > OVERLAY_TOP + OVERLAY_H) return null;
+  if (clientX < overlayLeft || clientX > overlayRight) return null;
+
+  const relX = clientX - overlayLeft - CARD_PAD;
+  if (relX < 0) return null;
+
+  const idx = Math.floor(relX / (ITEM_W + ITEM_GAP));
+  if (idx >= SNAP_LAYOUTS.length) return null;
+
+  const itemStart = idx * (ITEM_W + ITEM_GAP);
+  const itemEnd = itemStart + ITEM_W;
+  if (relX > itemEnd) return null;
+
+  return idx;
+}
 
 export function AppWindow({ win }: { win: ShellWindow }) {
   const { state, dispatch } = useShell();
@@ -38,7 +67,6 @@ export function AppWindow({ win }: { win: ShellWindow }) {
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [showSnapLayouts, setShowSnapLayouts] = useState(false);
   const [hoveredLayoutIdx, setHoveredLayoutIdx] = useState<number | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
 
   const isFocused = state.focusedWindowId === win.id;
   const isFullscreen = win.isMaximized || !!win.snapZone;
@@ -68,19 +96,6 @@ export function AppWindow({ win }: { win: ShellWindow }) {
     dispatch({ type: 'maximize-window', id: win.id });
   }, [dispatch, win.id]);
 
-  const hitTestOverlay = useCallback((clientX: number, clientY: number): number | null => {
-    const el = overlayRef.current;
-    if (!el) return null;
-    const items = el.querySelectorAll<HTMLElement>('.os-snap-overlay-item');
-    for (let i = 0; i < items.length; i++) {
-      const rect = items[i].getBoundingClientRect();
-      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
-        return i;
-      }
-    }
-    return null;
-  }, []);
-
   const startDrag = useCallback(
     (e: React.PointerEvent) => {
       if ((e.target as HTMLElement).closest('.os-control')) return;
@@ -92,20 +107,33 @@ export function AppWindow({ win }: { win: ShellWindow }) {
       const startBounds = { ...bounds };
       setInteracting(true);
 
-      const onMove = (ev: PointerEvent) => {
-        const nearTop = (ev.clientY - TASKBAR_OFFSET) <= 16;
+      let stickyOverlay = false;
 
-        if (nearTop) {
+      const onMove = (ev: PointerEvent) => {
+        const nearTop = (ev.clientY - TASKBAR_OFFSET) <= 20;
+
+        if (nearTop && !stickyOverlay) {
+          stickyOverlay = true;
           setShowSnapLayouts(true);
-          const idx = hitTestOverlay(ev.clientX, ev.clientY);
+        }
+
+        if (stickyOverlay) {
+          const idx = hitTestLayoutByCoords(ev.clientX, ev.clientY);
           setHoveredLayoutIdx(idx);
+
           if (idx !== null) {
             setSnapPreview(boundsForZone(SNAP_LAYOUTS[idx].zone));
             return;
           }
-        } else {
-          setShowSnapLayouts(false);
-          setHoveredLayoutIdx(null);
+
+          if (ev.clientY > OVERLAY_TOP + OVERLAY_H + 40) {
+            stickyOverlay = false;
+            setShowSnapLayouts(false);
+            setHoveredLayoutIdx(null);
+            setSnapPreview(null);
+          } else {
+            return;
+          }
         }
 
         const dx = ev.clientX - startX;
@@ -118,9 +146,9 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         };
 
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
-        if (zone && !nearTop) {
+        if (zone) {
           setSnapPreview(boundsForZone(zone));
-        } else if (!nearTop) {
+        } else {
           setSnapPreview(null);
         }
 
@@ -130,23 +158,20 @@ export function AppWindow({ win }: { win: ShellWindow }) {
       const onUp = (ev: PointerEvent) => {
         setInteracting(false);
         setSnapPreview(null);
-
-        const wasShowingLayouts = (ev.clientY - TASKBAR_OFFSET) <= 16;
         setShowSnapLayouts(false);
+        setHoveredLayoutIdx(null);
 
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
 
-        if (wasShowingLayouts) {
-          const idx = hitTestOverlay(ev.clientX, ev.clientY);
+        if (stickyOverlay) {
+          const idx = hitTestLayoutByCoords(ev.clientX, ev.clientY);
           if (idx !== null) {
             dispatch({ type: 'snap-window', id: win.id, zone: SNAP_LAYOUTS[idx].zone });
-            setHoveredLayoutIdx(null);
             return;
           }
         }
 
-        setHoveredLayoutIdx(null);
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
         if (zone) dispatch({ type: 'snap-window', id: win.id, zone });
       };
@@ -154,7 +179,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
       document.addEventListener('pointermove', onMove);
       document.addEventListener('pointerup', onUp);
     },
-    [dispatch, win.id, bounds, hitTestOverlay],
+    [dispatch, win.id, bounds],
   );
 
   const startResize = useCallback(
@@ -220,9 +245,8 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         />
       )}
 
-      {/* Snap layout picker — coordinate-based hit detection during drag */}
       {showSnapLayouts && (
-        <div className="os-snap-overlay" ref={overlayRef} style={{ zIndex: 999 }}>
+        <div className="os-snap-overlay" style={{ zIndex: 999 }}>
           <div className="os-snap-overlay-card">
             {SNAP_LAYOUTS.map((opt, i) => (
               <div
@@ -231,10 +255,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
               >
                 <div
                   className="os-snap-overlay-grid"
-                  style={{
-                    gridTemplateColumns: opt.cols,
-                    gridTemplateRows: opt.cells === 4 ? '1fr 1fr' : '1fr',
-                  }}
+                  style={{ gridTemplateColumns: opt.cols, gridTemplateRows: opt.rows }}
                 >
                   {Array.from({ length: opt.cells }).map((_, j) => (
                     <div key={j} className="os-snap-overlay-cell" />
@@ -271,7 +292,6 @@ export function AppWindow({ win }: { win: ShellWindow }) {
           </>
         )}
 
-        {/* Header — only when floating */}
         {!isFullscreen && (
           <div
             className="os-window-header"
