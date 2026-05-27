@@ -6,10 +6,10 @@ import type { ShellWindow, WindowBounds, SnapZone } from './shell-types.js';
 import { boundsForZone, detectEdgeSnapZone, TASKBAR_OFFSET, workspaceRect } from './snap-zones.js';
 import { useShell } from './ShellRoot.js';
 
-const SNAP_LAYOUTS: { label: string; zones: SnapZone[]; grid: string }[] = [
-  { label: '50 / 50', zones: ['left-half', 'right-half'], grid: '1fr 1fr' },
-  { label: '33 / 33 / 33', zones: ['left-third', 'center-third', 'right-third'], grid: '1fr 1fr 1fr' },
-  { label: 'Full', zones: ['maximize'], grid: '1fr' },
+const SNAP_LAYOUT_OPTIONS: { zone: SnapZone; cols: string; cells: number; label: string }[] = [
+  { zone: 'left-half', cols: '1fr 1fr', cells: 2, label: '½' },
+  { zone: 'left-third', cols: '1fr 1fr 1fr', cells: 3, label: '⅓' },
+  { zone: 'maximize', cols: '1fr', cells: 1, label: 'Full' },
 ];
 
 type ResizeEdge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -27,9 +27,11 @@ export function AppWindow({ win }: { win: ShellWindow }) {
   const [snapPreview, setSnapPreview] = useState<WindowBounds | null>(null);
   const [interacting, setInteracting] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
-  const [snapMenuOpen, setSnapMenuOpen] = useState(false);
+  const [showSnapLayouts, setShowSnapLayouts] = useState(false);
+  const [hoveredSnapZone, setHoveredSnapZone] = useState<SnapZone | null>(null);
 
   const isFocused = state.focusedWindowId === win.id;
+  const isFullscreen = win.isMaximized || !!win.snapZone;
 
   const bounds = win.isMaximized
     ? { x: 0, y: 0, ...workspaceRect() }
@@ -77,15 +79,34 @@ export function AppWindow({ win }: { win: ShellWindow }) {
           height: startBounds.height,
         };
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
-        setSnapPreview(zone ? boundsForZone(zone) : null);
+
+        const nearTop = (ev.clientY - 48) <= 12;
+        setShowSnapLayouts(nearTop);
+
+        if (zone && !nearTop) {
+          setSnapPreview(boundsForZone(zone));
+        } else if (hoveredSnapZone) {
+          setSnapPreview(boundsForZone(hoveredSnapZone));
+        } else {
+          setSnapPreview(null);
+        }
+
         dispatch({ type: 'move-window', id: win.id, bounds: newBounds });
       };
 
       const onUp = (ev: PointerEvent) => {
         setInteracting(false);
+        setShowSnapLayouts(false);
         setSnapPreview(null);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
+
+        if (hoveredSnapZone) {
+          dispatch({ type: 'snap-window', id: win.id, zone: hoveredSnapZone });
+          setHoveredSnapZone(null);
+          return;
+        }
+
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
         if (zone) dispatch({ type: 'snap-window', id: win.id, zone });
       };
@@ -143,7 +164,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
   if (win.isMinimized) return null;
 
   const initial = win.title.charAt(0).toUpperCase();
-  const showResize = !win.isMaximized && !win.snapZone;
+  const showResize = !isFullscreen;
 
   return (
     <>
@@ -159,6 +180,35 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         />
       )}
 
+      {/* Snap layout picker — appears when dragging to top */}
+      {showSnapLayouts && (
+        <div className="os-snap-overlay" style={{ zIndex: win.zIndex + 1 }}>
+          <div className="os-snap-overlay-card">
+            {SNAP_LAYOUT_OPTIONS.map((opt) => (
+              <button
+                key={opt.zone}
+                className={`os-snap-overlay-item ${hoveredSnapZone === opt.zone ? 'active' : ''}`}
+                onPointerEnter={() => {
+                  setHoveredSnapZone(opt.zone);
+                  setSnapPreview(boundsForZone(opt.zone));
+                }}
+                onPointerLeave={() => {
+                  setHoveredSnapZone(null);
+                  setSnapPreview(null);
+                }}
+              >
+                <div className="os-snap-overlay-grid" style={{ gridTemplateColumns: opt.cols }}>
+                  {Array.from({ length: opt.cells }).map((_, i) => (
+                    <div key={i} className="os-snap-overlay-cell" />
+                  ))}
+                </div>
+                <span className="os-snap-overlay-label">{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div
         className={`os-app-window ${isFocused ? 'focused' : ''} ${win.isMaximized ? 'maximized' : ''} ${win.snapZone ? 'snapped' : ''}`}
         style={{
@@ -170,7 +220,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         }}
         onPointerDown={handleFocus}
       >
-        {/* Resize handles */}
+        {/* Resize handles — only when floating */}
         {showResize && (
           <>
             {(['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'] as ResizeEdge[]).map((edge) => (
@@ -184,72 +234,42 @@ export function AppWindow({ win }: { win: ShellWindow }) {
           </>
         )}
 
-        {/* Header */}
-        <div
-          className="os-window-header"
-          onPointerDown={startDrag}
-          onDoubleClick={handleMaximize}
-        >
-          <div className="os-controls">
-            <button className="os-control close" onClick={handleClose} title="Fechar" />
-            <button className="os-control minimize" onClick={handleMinimize} title="Minimizar" />
-            <div className="os-control-max-wrap">
-              <button
-                className="os-control maximize"
-                onClick={handleMaximize}
-                onPointerEnter={() => setSnapMenuOpen(true)}
-                title="Maximizar"
-              />
-              {snapMenuOpen && (
-                <div
-                  className="os-snap-menu"
-                  onPointerLeave={() => setSnapMenuOpen(false)}
-                >
-                  {SNAP_LAYOUTS.map((layout) => (
-                    <button
-                      key={layout.label}
-                      className="os-snap-menu-item"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSnapMenuOpen(false);
-                        dispatch({ type: 'snap-window', id: win.id, zone: layout.zones[0] });
-                      }}
-                    >
-                      <div className="os-snap-menu-grid" style={{ gridTemplateColumns: layout.grid }}>
-                        {layout.zones.map((z) => (
-                          <div key={z} className="os-snap-menu-cell" />
-                        ))}
-                      </div>
-                      <span className="os-snap-menu-label">{layout.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="os-window-title">
-            <div
-              className="os-window-icon"
-              style={{ backgroundColor: win.color || 'rgb(var(--color-primary))' }}
-            >
-              {initial}
-            </div>
-            <span className="os-window-title-text">{win.title}</span>
-            {win.subtitle && <span className="os-window-subtitle">· {win.subtitle}</span>}
-          </div>
-
-          <a
-            href={win.appUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="os-window-action"
-            title="Abrir em nova aba"
-            onClick={(e) => e.stopPropagation()}
+        {/* Header — only when floating (not maximized/snapped) */}
+        {!isFullscreen && (
+          <div
+            className="os-window-header"
+            onPointerDown={startDrag}
+            onDoubleClick={handleMaximize}
           >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </div>
+            <div className="os-controls">
+              <button className="os-control maximize" onClick={handleMaximize} title="Maximizar" />
+              <button className="os-control minimize" onClick={handleMinimize} title="Minimizar" />
+              <button className="os-control close" onClick={handleClose} title="Fechar" />
+            </div>
+
+            <div className="os-window-title">
+              <div
+                className="os-window-icon"
+                style={{ backgroundColor: win.color || 'rgb(var(--color-primary))' }}
+              >
+                {initial}
+              </div>
+              <span className="os-window-title-text">{win.title}</span>
+              {win.subtitle && <span className="os-window-subtitle">· {win.subtitle}</span>}
+            </div>
+
+            <a
+              href={win.appUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="os-window-action"
+              title="Abrir em nova aba"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        )}
 
         {/* Iframe */}
         <div className="os-window-content">

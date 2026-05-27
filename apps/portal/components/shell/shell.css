@@ -83,9 +83,9 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 36px;
-  min-width: 140px;
+  min-width: 120px;
   max-width: 240px;
   flex-shrink: 0;
   margin-bottom: -1px;
@@ -96,7 +96,7 @@
   color: rgb(var(--color-secondary));
   cursor: pointer;
   font: 500 12px/1 'Inter', system-ui, sans-serif;
-  padding: 0 8px 1px 12px;
+  padding: 0 10px 1px 6px;
   white-space: nowrap;
   user-select: none;
   transition: background 140ms, border-color 140ms, color 140ms;
@@ -121,9 +121,42 @@
   font-style: italic;
 }
 
+/* Traffic lights inside tab: green → yellow → red */
+.os-tab-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.os-tab-dot {
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: filter 100ms, transform 100ms;
+  opacity: 0.45;
+}
+
+.os-taskbar-entry:hover .os-tab-dot,
+.os-taskbar-entry.active .os-tab-dot {
+  opacity: 1;
+}
+
+.os-tab-dot:hover {
+  filter: brightness(0.85);
+  transform: scale(1.2);
+}
+
+.os-tab-dot.maximize { background: #57c95f; }
+.os-tab-dot.minimize { background: #f5bf4f; }
+.os-tab-dot.close { background: #f45f5f; }
+
 .os-taskbar-entry-dot {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -135,41 +168,6 @@
   flex: 1;
   min-width: 0;
 }
-
-.os-taskbar-entry-controls {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 120ms;
-}
-
-.os-taskbar-entry:hover .os-taskbar-entry-controls,
-.os-taskbar-entry.active .os-taskbar-entry-controls {
-  opacity: 1;
-}
-
-.os-taskbar-entry-control {
-  display: grid;
-  place-items: center;
-  width: 14px;
-  height: 14px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  color: transparent;
-  transition: color 100ms, transform 100ms;
-}
-
-.os-taskbar-entry-control:hover {
-  color: rgba(0, 0, 0, 0.7);
-  transform: scale(1.15);
-}
-
-.os-taskbar-entry-control.minimize { background: #f5bf4f; }
-.os-taskbar-entry-control.close { background: #f45f5f; }
 
 /* ── Tray ───────────────────────────────────────────────────────────── */
 .os-tray {
@@ -622,67 +620,6 @@
   text-align: center;
 }
 
-/* ── Snap layouts menu ──────────────────────────────────────────────── */
-.os-control-max-wrap {
-  position: relative;
-}
-
-.os-snap-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 20;
-  display: flex;
-  gap: 6px;
-  padding: 8px;
-  border: 1px solid rgb(var(--color-border-hover));
-  border-radius: 10px;
-  background: rgb(var(--color-card));
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
-  animation: os-fade-in 100ms ease-out;
-}
-
-.os-snap-menu-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 8px;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-  transition: background 100ms, border-color 100ms;
-}
-
-.os-snap-menu-item:hover {
-  background: rgb(var(--color-subtle));
-  border-color: rgb(var(--color-primary) / 0.3);
-}
-
-.os-snap-menu-grid {
-  display: grid;
-  gap: 2px;
-  width: 40px;
-  height: 28px;
-}
-
-.os-snap-menu-cell {
-  border-radius: 3px;
-  background: rgb(var(--color-border-strong));
-  transition: background 100ms;
-}
-
-.os-snap-menu-item:hover .os-snap-menu-cell {
-  background: rgb(var(--color-primary) / 0.5);
-}
-
-.os-snap-menu-label {
-  font-size: 9px;
-  color: rgb(var(--color-muted));
-  white-space: nowrap;
-}
 
 /* ── Home header refresh ────────────────────────────────────────────── */
 .os-home-header {
@@ -742,6 +679,70 @@
   color: rgb(var(--color-danger));
   border-color: rgb(var(--color-danger) / 0.3);
   background: rgb(var(--color-danger) / 0.08);
+}
+
+/* ── Snap layout overlay (drag to top) ──────────────────────────────── */
+.os-snap-overlay {
+  position: fixed;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 350;
+  pointer-events: auto;
+  animation: os-fade-in 100ms ease-out;
+}
+
+.os-snap-overlay-card {
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid rgb(var(--color-border-hover));
+  border-radius: 12px;
+  background: rgb(var(--color-card));
+  box-shadow: 0 8px 32px rgb(0 0 0 / 0.25);
+}
+
+.os-snap-overlay-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  transition: background 100ms, border-color 100ms;
+}
+
+.os-snap-overlay-item:hover,
+.os-snap-overlay-item.active {
+  background: rgb(var(--color-primary) / 0.08);
+  border-color: rgb(var(--color-primary) / 0.4);
+}
+
+.os-snap-overlay-grid {
+  display: grid;
+  gap: 2px;
+  width: 48px;
+  height: 32px;
+}
+
+.os-snap-overlay-cell {
+  border-radius: 4px;
+  background: rgb(var(--color-border-strong));
+  transition: background 100ms;
+}
+
+.os-snap-overlay-item:hover .os-snap-overlay-cell,
+.os-snap-overlay-item.active .os-snap-overlay-cell {
+  background: rgb(var(--color-primary) / 0.5);
+}
+
+.os-snap-overlay-label {
+  font-size: 10px;
+  font-weight: 500;
+  color: rgb(var(--color-muted));
 }
 
 /* ── App window ─────────────────────────────────────────────────────── */

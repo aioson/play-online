@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { X, Minus, Moon, Sun, LogOut, Settings, ExternalLink, ChevronDown, Search, XCircle } from 'lucide-react';
+import { Moon, Sun, LogOut, Settings, ExternalLink, ChevronDown, Search, XCircle } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useShell } from './ShellRoot.js';
 
@@ -59,31 +59,37 @@ export function ShellTaskbar({
       <div className="os-taskbar-apps">
         {state.windows.map((win) => {
           const isActive = state.focusedWindowId === win.id;
+          const isFullscreen = win.isMaximized || !!win.snapZone;
           return (
             <div
               key={win.id}
-              className={`os-taskbar-entry ${isActive ? 'active' : ''} ${win.isMinimized ? 'minimized' : ''}`}
+              className={`os-taskbar-entry ${isActive ? 'active' : ''} ${win.isMinimized ? 'minimized' : ''} ${isActive && isFullscreen ? 'fullscreen' : ''}`}
               onClick={() => dispatch({ type: 'focus-window', id: win.id })}
             >
+              {/* Traffic lights in tab — order: green (restore), yellow (minimize), red (close) */}
+              <div className="os-tab-controls">
+                <button
+                  className="os-tab-dot maximize"
+                  onClick={(e) => { e.stopPropagation(); dispatch({ type: 'maximize-window', id: win.id }); }}
+                  title={win.isMaximized || win.snapZone ? 'Restaurar' : 'Maximizar'}
+                />
+                <button
+                  className="os-tab-dot minimize"
+                  onClick={(e) => { e.stopPropagation(); dispatch({ type: 'minimize-window', id: win.id }); }}
+                  title="Minimizar"
+                />
+                <button
+                  className="os-tab-dot close"
+                  onClick={(e) => { e.stopPropagation(); dispatch({ type: 'close-window', id: win.id }); }}
+                  title="Fechar"
+                />
+              </div>
+
               <span
                 className="os-taskbar-entry-dot"
                 style={{ backgroundColor: win.color || 'rgb(var(--color-app-running))' }}
               />
               <span className="os-taskbar-entry-title">{win.title}</span>
-              <div className="os-taskbar-entry-controls">
-                <button
-                  className="os-taskbar-entry-control minimize"
-                  onClick={(e) => { e.stopPropagation(); dispatch({ type: 'minimize-window', id: win.id }); }}
-                >
-                  <Minus className="h-2 w-2" />
-                </button>
-                <button
-                  className="os-taskbar-entry-control close"
-                  onClick={(e) => { e.stopPropagation(); dispatch({ type: 'close-window', id: win.id }); }}
-                >
-                  <X className="h-2 w-2" />
-                </button>
-              </div>
             </div>
           );
         })}
@@ -100,7 +106,6 @@ export function ShellTaskbar({
 
       {/* Tray */}
       <div className="os-tray">
-        {/* Cmd+K */}
         <button
           className="os-icon-button"
           onClick={() => dispatch({ type: 'toggle-command-palette' })}
@@ -110,7 +115,6 @@ export function ShellTaskbar({
           <kbd className="os-kbd">⌘K</kbd>
         </button>
 
-        {/* Theme */}
         <button
           className="os-icon-button"
           onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
@@ -119,7 +123,6 @@ export function ShellTaskbar({
           {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
         </button>
 
-        {/* Account */}
         <div className="os-account-wrap" ref={menuRef}>
           <button
             className="os-account-button"
@@ -145,7 +148,7 @@ export function ShellTaskbar({
                   Administração
                   <ExternalLink className="ml-auto h-3 w-3 opacity-50" />
                 </a>
-                <button className="os-account-menu-item" onClick={() => { setMenuOpen(false); }}>
+                <button className="os-account-menu-item" onClick={() => setMenuOpen(false)}>
                   <LogOut className="h-4 w-4" />
                   Sair
                 </button>
