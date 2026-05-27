@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ExternalLink, Loader2 } from 'lucide-react';
 import type { ShellWindow, WindowBounds, SnapZone } from './shell-types.js';
 import { boundsForZone, detectEdgeSnapZone, TASKBAR_OFFSET, workspaceRect } from './snap-zones.js';
@@ -16,48 +16,115 @@ const EDGE_CURSORS: Record<ResizeEdge, string> = {
   ne: 'nesw-resize', nw: 'nwse-resize', se: 'nwse-resize', sw: 'nesw-resize',
 };
 
-interface SnapLayoutOption {
-  zone: SnapZone;
-  cols: string;
-  rows: string;
-  cells: number;
+// Each layout card has cells, each cell maps to a specific snap zone
+interface SnapLayoutCard {
   label: string;
+  cols: number;
+  rows: number;
+  colTemplate: string;
+  rowTemplate: string;
+  cells: SnapZone[];
 }
 
-const SNAP_LAYOUTS: SnapLayoutOption[] = [
-  { zone: 'left-half', cols: '1fr 1fr', rows: '1fr', cells: 2, label: '50 / 50' },
-  { zone: 'left-two-thirds', cols: '2fr 1fr', rows: '1fr', cells: 2, label: '66 / 33' },
-  { zone: 'left-third', cols: '1fr 1fr 1fr', rows: '1fr', cells: 3, label: '⅓ ⅓ ⅓' },
-  { zone: 'top-left', cols: '1fr 1fr', rows: '1fr 1fr', cells: 4, label: '4 quadros' },
-  { zone: 'maximize', cols: '1fr', rows: '1fr', cells: 1, label: 'Tela cheia' },
+const SNAP_CARDS: SnapLayoutCard[] = [
+  {
+    label: '50 / 50', cols: 2, rows: 1,
+    colTemplate: '1fr 1fr', rowTemplate: '1fr',
+    cells: ['left-half', 'right-half'],
+  },
+  {
+    label: '66 / 33', cols: 2, rows: 1,
+    colTemplate: '2fr 1fr', rowTemplate: '1fr',
+    cells: ['left-two-thirds', 'right-one-third'],
+  },
+  {
+    label: '⅓ ⅓ ⅓', cols: 3, rows: 1,
+    colTemplate: '1fr 1fr 1fr', rowTemplate: '1fr',
+    cells: ['left-third', 'center-third', 'right-third'],
+  },
+  {
+    label: '4 quadros', cols: 2, rows: 2,
+    colTemplate: '1fr 1fr', rowTemplate: '1fr 1fr',
+    cells: ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+  },
+  {
+    label: 'Tela cheia', cols: 1, rows: 1,
+    colTemplate: '1fr', rowTemplate: '1fr',
+    cells: ['maximize'],
+  },
 ];
 
-const ITEM_W = 72;
-const ITEM_GAP = 8;
-const CARD_PAD = 14;
+// Layout geometry constants
+const CARD_W = 72;
+const CARD_GAP = 8;
+const OVERLAY_PAD = 14;
 const OVERLAY_TOP = 56;
-const OVERLAY_H = 80;
-const TOTAL_W = SNAP_LAYOUTS.length * ITEM_W + (SNAP_LAYOUTS.length - 1) * ITEM_GAP + CARD_PAD * 2;
+const GRID_INSET_X = 12; // padding from card edge to inner grid
+const GRID_INSET_TOP = 6;
+const GRID_W = 48; // inner grid width
+const GRID_H = 32; // inner grid height
+const GRID_GAP = 2;
+const CARD_TOTAL_H = GRID_INSET_TOP + GRID_H + 20; // grid + label
+const OVERLAY_H = OVERLAY_PAD + CARD_TOTAL_H + OVERLAY_PAD;
+const TOTAL_W = SNAP_CARDS.length * CARD_W + (SNAP_CARDS.length - 1) * CARD_GAP + OVERLAY_PAD * 2;
 
-function hitTestLayoutByCoords(clientX: number, clientY: number): number | null {
+interface HitResult {
+  cardIdx: number;
+  cellIdx: number;
+  zone: SnapZone;
+}
+
+function hitTestSnapCell(clientX: number, clientY: number): HitResult | null {
   if (typeof window === 'undefined') return null;
   const overlayLeft = (window.innerWidth - TOTAL_W) / 2;
-  const overlayRight = overlayLeft + TOTAL_W;
 
   if (clientY < OVERLAY_TOP || clientY > OVERLAY_TOP + OVERLAY_H) return null;
-  if (clientX < overlayLeft || clientX > overlayRight) return null;
+  if (clientX < overlayLeft || clientX > overlayLeft + TOTAL_W) return null;
 
-  const relX = clientX - overlayLeft - CARD_PAD;
+  const relX = clientX - overlayLeft - OVERLAY_PAD;
   if (relX < 0) return null;
 
-  const idx = Math.floor(relX / (ITEM_W + ITEM_GAP));
-  if (idx >= SNAP_LAYOUTS.length) return null;
+  const cardIdx = Math.floor(relX / (CARD_W + CARD_GAP));
+  if (cardIdx >= SNAP_CARDS.length) return null;
 
-  const itemStart = idx * (ITEM_W + ITEM_GAP);
-  const itemEnd = itemStart + ITEM_W;
-  if (relX > itemEnd) return null;
+  const card = SNAP_CARDS[cardIdx];
+  const cardLeft = cardIdx * (CARD_W + CARD_GAP);
+  const inCardX = relX - cardLeft;
+  const inCardY = clientY - OVERLAY_TOP - OVERLAY_PAD;
 
-  return idx;
+  // Check if within the grid area of the card
+  const gridX = inCardX - GRID_INSET_X;
+  const gridY = inCardY - GRID_INSET_TOP;
+
+  if (gridX < 0 || gridX > GRID_W || gridY < 0 || gridY > GRID_H) {
+    // Outside grid but inside card — return first cell as fallback
+    return { cardIdx, cellIdx: 0, zone: card.cells[0] };
+  }
+
+  // Determine which column and row
+  const colWidths = computeColWidths(card);
+  let col = 0;
+  let accX = 0;
+  for (let c = 0; c < card.cols; c++) {
+    if (gridX < accX + colWidths[c]) { col = c; break; }
+    accX += colWidths[c] + GRID_GAP;
+    col = c;
+  }
+
+  const rowH = (GRID_H - (card.rows - 1) * GRID_GAP) / card.rows;
+  const row = Math.min(Math.floor(gridY / (rowH + GRID_GAP)), card.rows - 1);
+
+  const cellIdx = row * card.cols + col;
+  if (cellIdx >= card.cells.length) return null;
+
+  return { cardIdx, cellIdx, zone: card.cells[cellIdx] };
+}
+
+function computeColWidths(card: SnapLayoutCard): number[] {
+  const parts = card.colTemplate.split(' ');
+  const totalFr = parts.reduce((sum, p) => sum + parseFloat(p), 0);
+  const available = GRID_W - (card.cols - 1) * GRID_GAP;
+  return parts.map((p) => (parseFloat(p) / totalFr) * available);
 }
 
 export function AppWindow({ win }: { win: ShellWindow }) {
@@ -66,7 +133,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
   const [interacting, setInteracting] = useState(false);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [showSnapLayouts, setShowSnapLayouts] = useState(false);
-  const [hoveredLayoutIdx, setHoveredLayoutIdx] = useState<number | null>(null);
+  const [hoveredHit, setHoveredHit] = useState<HitResult | null>(null);
 
   const isFocused = state.focusedWindowId === win.id;
   const isFullscreen = win.isMaximized || !!win.snapZone;
@@ -118,18 +185,18 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         }
 
         if (stickyOverlay) {
-          const idx = hitTestLayoutByCoords(ev.clientX, ev.clientY);
-          setHoveredLayoutIdx(idx);
+          const hit = hitTestSnapCell(ev.clientX, ev.clientY);
+          setHoveredHit(hit);
 
-          if (idx !== null) {
-            setSnapPreview(boundsForZone(SNAP_LAYOUTS[idx].zone));
+          if (hit) {
+            setSnapPreview(boundsForZone(hit.zone));
             return;
           }
 
           if (ev.clientY > OVERLAY_TOP + OVERLAY_H + 40) {
             stickyOverlay = false;
             setShowSnapLayouts(false);
-            setHoveredLayoutIdx(null);
+            setHoveredHit(null);
             setSnapPreview(null);
           } else {
             return;
@@ -159,19 +226,20 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         setInteracting(false);
         setSnapPreview(null);
         setShowSnapLayouts(false);
-        setHoveredLayoutIdx(null);
 
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
 
         if (stickyOverlay) {
-          const idx = hitTestLayoutByCoords(ev.clientX, ev.clientY);
-          if (idx !== null) {
-            dispatch({ type: 'snap-window', id: win.id, zone: SNAP_LAYOUTS[idx].zone });
+          const hit = hitTestSnapCell(ev.clientX, ev.clientY);
+          if (hit) {
+            dispatch({ type: 'snap-window', id: win.id, zone: hit.zone });
+            setHoveredHit(null);
             return;
           }
         }
 
+        setHoveredHit(null);
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
         if (zone) dispatch({ type: 'snap-window', id: win.id, zone });
       };
@@ -248,20 +316,27 @@ export function AppWindow({ win }: { win: ShellWindow }) {
       {showSnapLayouts && (
         <div className="os-snap-overlay" style={{ zIndex: 999 }}>
           <div className="os-snap-overlay-card">
-            {SNAP_LAYOUTS.map((opt, i) => (
-              <div
-                key={i}
-                className={`os-snap-overlay-item ${hoveredLayoutIdx === i ? 'active' : ''}`}
-              >
+            {SNAP_CARDS.map((card, ci) => (
+              <div key={ci} className="os-snap-overlay-item">
                 <div
                   className="os-snap-overlay-grid"
-                  style={{ gridTemplateColumns: opt.cols, gridTemplateRows: opt.rows }}
+                  style={{
+                    gridTemplateColumns: card.colTemplate,
+                    gridTemplateRows: card.rowTemplate,
+                  }}
                 >
-                  {Array.from({ length: opt.cells }).map((_, j) => (
-                    <div key={j} className="os-snap-overlay-cell" />
+                  {card.cells.map((zone, cellIdx) => (
+                    <div
+                      key={cellIdx}
+                      className={`os-snap-overlay-cell ${
+                        hoveredHit?.cardIdx === ci && hoveredHit?.cellIdx === cellIdx
+                          ? 'active'
+                          : ''
+                      }`}
+                    />
                   ))}
                 </div>
-                <span className="os-snap-overlay-label">{opt.label}</span>
+                <span className="os-snap-overlay-label">{card.label}</span>
               </div>
             ))}
           </div>
