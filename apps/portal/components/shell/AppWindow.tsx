@@ -80,7 +80,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         };
         const zone = detectEdgeSnapZone(ev.clientX, ev.clientY);
 
-        const nearTop = (ev.clientY - 48) <= 12;
+        const nearTop = (ev.clientY - TASKBAR_OFFSET) <= 12;
         setShowSnapLayouts(nearTop);
 
         if (zone && !nearTop) {
@@ -98,12 +98,12 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         setInteracting(false);
         setShowSnapLayouts(false);
         setSnapPreview(null);
+        setHoveredSnapZone(null);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);
 
         if (hoveredSnapZone) {
           dispatch({ type: 'snap-window', id: win.id, zone: hoveredSnapZone });
-          setHoveredSnapZone(null);
           return;
         }
 
@@ -213,7 +213,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
         className={`os-app-window ${isFocused ? 'focused' : ''} ${win.isMaximized ? 'maximized' : ''} ${win.snapZone ? 'snapped' : ''}`}
         style={{
           left: bounds.x,
-          top: bounds.y + TASKBAR_OFFSET,
+          top: bounds.y,
           width: bounds.width,
           height: bounds.height,
           zIndex: win.zIndex,

@@ -66,17 +66,23 @@ export function ShellTaskbar({
               className={`os-taskbar-entry ${isActive ? 'active' : ''} ${win.isMinimized ? 'minimized' : ''} ${isActive && isFullscreen ? 'fullscreen' : ''}`}
               onClick={() => dispatch({ type: 'focus-window', id: win.id })}
             >
-              {/* Traffic lights in tab — order: green (restore), yellow (minimize), red (close) */}
+              <span
+                className="os-taskbar-entry-dot"
+                style={{ backgroundColor: win.color || 'rgb(var(--color-app-running))' }}
+              />
+              <span className="os-taskbar-entry-title">{win.title}</span>
+
+              {/* Traffic lights — right side, order: yellow (min), green (max), red (close) */}
               <div className="os-tab-controls">
-                <button
-                  className="os-tab-dot maximize"
-                  onClick={(e) => { e.stopPropagation(); dispatch({ type: 'maximize-window', id: win.id }); }}
-                  title={win.isMaximized || win.snapZone ? 'Restaurar' : 'Maximizar'}
-                />
                 <button
                   className="os-tab-dot minimize"
                   onClick={(e) => { e.stopPropagation(); dispatch({ type: 'minimize-window', id: win.id }); }}
                   title="Minimizar"
+                />
+                <button
+                  className="os-tab-dot maximize"
+                  onClick={(e) => { e.stopPropagation(); dispatch({ type: 'maximize-window', id: win.id }); }}
+                  title={win.isMaximized || win.snapZone ? 'Restaurar' : 'Maximizar'}
                 />
                 <button
                   className="os-tab-dot close"
@@ -84,12 +90,6 @@ export function ShellTaskbar({
                   title="Fechar"
                 />
               </div>
-
-              <span
-                className="os-taskbar-entry-dot"
-                style={{ backgroundColor: win.color || 'rgb(var(--color-app-running))' }}
-              />
-              <span className="os-taskbar-entry-title">{win.title}</span>
             </div>
           );
         })}
