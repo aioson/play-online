@@ -88,6 +88,7 @@ function hitTestSnapCell(clientX: number, clientY: number): HitResult | null {
   if (cardIdx >= SNAP_CARDS.length) return null;
 
   const card = SNAP_CARDS[cardIdx];
+  if (!card) return null;
   const cardLeft = cardIdx * (CARD_W + CARD_GAP);
   const inCardX = relX - cardLeft;
   const inCardY = clientY - OVERLAY_TOP - OVERLAY_PAD;
@@ -98,7 +99,8 @@ function hitTestSnapCell(clientX: number, clientY: number): HitResult | null {
 
   if (gridX < 0 || gridX > GRID_W || gridY < 0 || gridY > GRID_H) {
     // Outside grid but inside card — return first cell as fallback
-    return { cardIdx, cellIdx: 0, zone: card.cells[0] };
+    const zone = card.cells[0];
+    return zone ? { cardIdx, cellIdx: 0, zone } : null;
   }
 
   // Determine which column and row
@@ -106,8 +108,9 @@ function hitTestSnapCell(clientX: number, clientY: number): HitResult | null {
   let col = 0;
   let accX = 0;
   for (let c = 0; c < card.cols; c++) {
-    if (gridX < accX + colWidths[c]) { col = c; break; }
-    accX += colWidths[c] + GRID_GAP;
+    const colWidth = colWidths[c] ?? 0;
+    if (gridX < accX + colWidth) { col = c; break; }
+    accX += colWidth + GRID_GAP;
     col = c;
   }
 
@@ -117,7 +120,8 @@ function hitTestSnapCell(clientX: number, clientY: number): HitResult | null {
   const cellIdx = row * card.cols + col;
   if (cellIdx >= card.cells.length) return null;
 
-  return { cardIdx, cellIdx, zone: card.cells[cellIdx] };
+  const zone = card.cells[cellIdx];
+  return zone ? { cardIdx, cellIdx, zone } : null;
 }
 
 function computeColWidths(card: SnapLayoutCard): number[] {

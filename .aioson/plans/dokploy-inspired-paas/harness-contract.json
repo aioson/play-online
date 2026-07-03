@@ -1,0 +1,137 @@
+{
+  "feature": "dokploy-inspired-paas",
+  "contract_mode": "URGENT",
+  "governor": {
+    "max_steps": 25,
+    "cost_ceiling_usd": 1,
+    "error_streak_limit": 3
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Existing PM2/Caddy AIOSON app lifecycle remains green after Docker runtime foundation.",
+      "assertion": "Existing PM2 lifecycle and Caddy proxy test suite passes without regressions.",
+      "binary": true,
+      "dev_status": "passed",
+      "evidence": "pnpm --filter @aioson-play-online/core test passed existing PM2/Caddy suites on 2026-06-03"
+    },
+    {
+      "id": "C2",
+      "description": "Docker runtime health reports daemon, internal network and volume root status.",
+      "assertion": "Runtime health command/API returns explicit healthy/unhealthy fields for daemon, network and volume root.",
+      "binary": true,
+      "dev_status": "passed_with_concerns",
+      "evidence": "tests/docker/runtime-checks.test.ts and tests/api/paas-routers.test.ts passed with fake Docker runner; live Docker daemon validation pending"
+    },
+    {
+      "id": "C3",
+      "description": "Project, Environment and Service records enforce ownership hierarchy.",
+      "assertion": "A Service cannot exist without exactly one Environment and every Environment belongs to one Project.",
+      "binary": true,
+      "dev_status": "passed_with_concerns",
+      "evidence": "Prisma schema validates and orphan rejection router tests passed; live MySQL/Postgres migration application pending"
+    },
+    {
+      "id": "C4",
+      "description": "Generic app deploy from GitHub records branch, commit, build logs and deployed runtime reference.",
+      "assertion": "Fixture deploy from GitHub completes and persists branch, commit SHA, logs and container/image reference.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "apps/core/tests/api/paas-routers.test.ts verifies createFromGitHub persists branch, commit SHA, deployment logs, imageRef and containerRef via fake Docker runner; live fixture deploy pending"
+    },
+    {
+      "id": "C5",
+      "description": "Generic Git URL deploy supports Dockerfile fallback.",
+      "assertion": "Fixture deploy from generic Git URL with Dockerfile completes without GitHub-specific APIs.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "apps/core/tests/api/paas-routers.test.ts verifies createFromGenericGit uses repositoryUrl, null GitHub owner/name, dockerfile buildType and Dockerfile fallback via fake Docker runner; live fixture deploy pending"
+    },
+    {
+      "id": "C6",
+      "description": "Managed Postgres database is created with encrypted credentials and persistent volume.",
+      "assertion": "Postgres service creation stores encrypted secret and creates a persistent Docker volume.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "apps/core/tests/api/paas-routers.test.ts verifies Postgres Docker volume creation, encrypted credential fields and persisted database service metadata via fake Docker runner; live Docker fixture pending because local Docker daemon is unavailable"
+    },
+    {
+      "id": "C7",
+      "description": "Managed MySQL or MariaDB database is created with encrypted credentials and persistent volume.",
+      "assertion": "MySQL/MariaDB service creation stores encrypted secret and creates a persistent Docker volume.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "apps/core/tests/api/paas-routers.test.ts verifies MariaDB Docker volume/container args, encrypted credential persistence path and no public port via fake Docker runner; live Docker fixture pending because local Docker daemon is unavailable"
+    },
+    {
+      "id": "C8",
+      "description": "Managed databases are not publicly exposed by default.",
+      "assertion": "Created managed database has no public host port binding unless explicitly configured by a future feature.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "ManagedDatabaseProvisioner never emits docker '-p' bindings and persists database_services.public_port as null; covered by apps/core/tests/api/paas-routers.test.ts"
+    },
+    {
+      "id": "C9",
+      "description": "Application service connects to managed database through internal hostname.",
+      "assertion": "App fixture successfully connects to DB using internal hostname on Play Online Docker network.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "databases.connectApplication persists service_network_bindings with database internalHostname and DATABASE_URL env var name; unit-covered in apps/core/tests/api/paas-routers.test.ts; live app-to-DB connectivity pending"
+    },
+    {
+      "id": "C10",
+      "description": "Docker application can be routed with custom domain and certificate state.",
+      "assertion": "Domain binding for Docker app creates route and exposes certificate state as pending/active/failed/retrying.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "domains.bindDocker validates Docker application service, requires a succeeded deployment with containerRef, posts a Caddy route to containerRef:targetPort, persists DomainBinding + CertificateState(pending), and rejects hostnames already active in legacy AppDomain; covered by apps/core/tests/api/paas-routers.test.ts"
+    },
+    {
+      "id": "C11",
+      "description": "Webhook-triggered deploy validates source authenticity before queueing.",
+      "assertion": "Unsigned or invalid webhook request is rejected and valid signed/shared-secret request queues a deploy.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "deployments.triggerWebhook verifies HMAC-SHA256 signature against encrypted WebhookEndpoint secret before DeploymentQueue is called; invalid signatures persist rejected WebhookEvent and return UNAUTHORIZED; valid signatures persist accepted/queued events and trigger webhook deploy; covered by apps/core/tests/api/paas-routers.test.ts"
+    },
+    {
+      "id": "C12",
+      "description": "Per-service deploy concurrency is prevented.",
+      "assertion": "Two deploy jobs for the same service cannot mutate runtime concurrently.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "DeploymentQueue.runExistingService checks for an existing running DeploymentJob for the same service before creating a new job and raises DeploymentConcurrencyError, mapped to tRPC CONFLICT; covered by apps/core/tests/api/paas-routers.test.ts"
+    },
+    {
+      "id": "C13",
+      "description": "Failed deploy does not replace previously healthy service.",
+      "assertion": "Unhealthy deploy fixture leaves previous healthy container/route active.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "DeploymentQueue.runExistingService records previous Service.status, marks building only during attempt, and restores previous status on Docker/build failure while persisting failed DeploymentJob; covered by apps/core/tests/api/paas-routers.test.ts; live container/route fixture pending"
+    },
+    {
+      "id": "C14",
+      "description": "Destructive operations require high-friction confirmation and audit log.",
+      "assertion": "Database reset/delete and cleanup operations fail without confirmation and write audit log when executed.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "databases.destructiveAction requires exact confirmation text, writes failed/success audit records, executes Docker container/volume cleanup through the runner and updates service status to archived/stopped; covered by apps/core/tests/api/paas-routers.test.ts"
+    },
+    {
+      "id": "C15",
+      "description": "Manual database backup produces visible job result.",
+      "assertion": "Manual backup command/API creates backup artifact or explicit failure record visible in panel/API.",
+      "binary": true,
+      "dev_status": "implemented_with_unit_evidence",
+      "evidence": "databases.backup creates BackupJob records, runs provider-specific pg_dump/mysqldump command through Docker exec, returns visible succeeded artifactPath or failed errorMessage DTO and writes audit records; covered by apps/core/tests/api/paas-routers.test.ts"
+    },
+    {
+      "id": "A1",
+      "description": "UI conveys operational state clearly across running, building, failed, queued, degraded and stopped.",
+      "assertion": "QA visual review confirms state vocabulary and empty/error states are understandable.",
+      "binary": false
+    }
+  ]
+}

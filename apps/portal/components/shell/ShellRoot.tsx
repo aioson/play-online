@@ -50,7 +50,7 @@ export function ShellRoot({
   const hasWindows = state.windows.some((w) => !w.isMinimized);
 
   return (
-    <ShellContext value={{ state, dispatch, openApp }}>
+    <ShellContext.Provider value={{ state, dispatch, openApp }}>
       <div className="os-shell">
         <ShellTaskbar
           companyName={companyName}
@@ -66,6 +66,6 @@ export function ShellRoot({
         <CommandPalette apps={apps} domain={domain} />
         <AppSwitcher />
       </div>
-    </ShellContext>
+    </ShellContext.Provider>
   );
 }

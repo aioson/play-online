@@ -82,6 +82,16 @@ enum AuditAction {
   deploy_triggered
   deploy_success
   deploy_failed
+  // Dokploy-inspired PaaS.
+  docker_runtime_enable
+  docker_runtime_check
+  paas_project_create
+  paas_service_create
+  paas_database_create
+  paas_database_destructive_action
+  paas_database_backup
+  paas_deployment_create
+  paas_webhook_deploy
 }
 
 enum AuditResult {
@@ -140,6 +150,134 @@ enum WizardLogStatus {
   warning
 }
 
+// Dokploy-inspired PaaS enums.
+
+enum ProjectStatus {
+  active
+  archived
+}
+
+enum EnvironmentKind {
+  production
+  staging
+  development
+  custom
+}
+
+enum ServiceType {
+  application
+  database
+  internal
+}
+
+enum ServiceRuntime {
+  pm2
+  docker
+  external
+}
+
+enum ServiceStatus {
+  draft
+  queued
+  building
+  running
+  stopped
+  failed
+  degraded
+  archived
+}
+
+enum ServiceSourceKind {
+  aioson_marketplace
+  github
+  generic_git
+  dockerfile
+  internal
+}
+
+enum BuildType {
+  auto
+  dockerfile
+}
+
+enum DeploymentJobStatus {
+  queued
+  running
+  succeeded
+  failed
+  canceled
+}
+
+enum DeploymentTrigger {
+  manual
+  webhook
+  retry
+}
+
+enum DeploymentLogStream {
+  system
+  stdout
+  stderr
+}
+
+enum RuntimeKind {
+  pm2
+  docker
+}
+
+enum RuntimeStatus {
+  missing
+  installing
+  healthy
+  unhealthy
+  unsupported
+  disabled
+}
+
+enum RuntimeHealthComponent {
+  daemon
+  socket_permissions
+  internal_network
+  volume_root
+  proxy_reachability
+}
+
+enum RuntimeHealthStatus {
+  healthy
+  unhealthy
+  unknown
+}
+
+enum DatabaseEngine {
+  postgres
+  mysql
+  mariadb
+}
+
+enum DatabaseCredentialKind {
+  primary
+}
+
+enum CertificateBindingStatus {
+  pending
+  active
+  failed
+  retrying
+  http_only
+}
+
+enum WebhookEventStatus {
+  accepted
+  rejected
+  queued
+}
+
+enum BackupJobStatus {
+  running
+  succeeded
+  failed
+}
+
 // ---- Models ---------------------------------------------------------------
 
 /// Singleton: exatamente 1 row em produção (BR-RC-01).
@@ -186,10 +324,335 @@ model App {
   certJobs        CertJob[]
   installSessions InstallSession[]
   deployLogs      DeployLog[]
+  service         Service?
 
   @@index([status])
   @@index([updatedAt(sort: Desc)])
   @@map("apps")
+}
+
+model Project {
+  id                   BigInt        @id @default(autoincrement())
+  slug                 String        @unique @db.VarChar(64)
+  name                 String        @db.VarChar(120)
+  description          String?       @db.Text
+  status               ProjectStatus @default(active)
+  defaultEnvironmentId BigInt?       @map("default_environment_id")
+  createdAt            DateTime      @default(now()) @map("created_at")
+  updatedAt            DateTime      @updatedAt @map("updated_at")
+  archivedAt           DateTime?     @map("archived_at")
+
+  environments       Environment[] @relation("ProjectEnvironments")
+  defaultEnvironment Environment?  @relation("ProjectDefaultEnvironment", fields: [defaultEnvironmentId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@map("projects")
+}
+
+model Environment {
+  id         BigInt          @id @default(autoincrement())
+  projectId  BigInt          @map("project_id")
+  slug       String          @db.VarChar(64)
+  name       String          @db.VarChar(120)
+  kind       EnvironmentKind @default(production)
+  status     ProjectStatus   @default(active)
+  createdAt  DateTime        @default(now()) @map("created_at")
+  updatedAt  DateTime        @updatedAt @map("updated_at")
+  archivedAt DateTime?       @map("archived_at")
+
+  project            Project   @relation("ProjectEnvironments", fields: [projectId], references: [id], onDelete: Cascade)
+  defaultForProjects Project[] @relation("ProjectDefaultEnvironment")
+  services           Service[]
+
+  @@unique([projectId, slug])
+  @@index([projectId])
+  @@index([status])
+  @@map("environments")
+}
+
+model Service {
+  id            BigInt             @id @default(autoincrement())
+  environmentId BigInt             @map("environment_id")
+  slug          String             @db.VarChar(64)
+  name          String             @db.VarChar(120)
+  type          ServiceType
+  runtime       ServiceRuntime
+  status        ServiceStatus      @default(draft)
+  sourceKind    ServiceSourceKind? @map("source_kind")
+  appId         BigInt?            @unique @map("app_id")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+  archivedAt    DateTime?          @map("archived_at")
+
+  environment Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  app         App?        @relation(fields: [appId], references: [id], onDelete: SetNull)
+  gitSource   GitRepositorySource?
+  buildConfig BuildConfig?
+  deployments DeploymentJob[]
+  databaseService DatabaseService?
+  databaseBindingsAsApp ServiceNetworkBinding[] @relation("ApplicationServiceNetworkBindings")
+  databaseBindingsAsDatabase ServiceNetworkBinding[] @relation("DatabaseServiceNetworkBindings")
+  domainBindings DomainBinding[]
+  webhookEndpoint WebhookEndpoint?
+
+  @@unique([environmentId, slug])
+  @@index([environmentId])
+  @@index([type, runtime])
+  @@index([status])
+  @@map("services")
+}
+
+model GitRepositorySource {
+  id              BigInt            @id @default(autoincrement())
+  serviceId       BigInt            @unique @map("service_id")
+  sourceKind      ServiceSourceKind @map("source_kind")
+  repositoryUrl   String            @map("repository_url") @db.VarChar(512)
+  repositoryOwner String?           @map("repository_owner") @db.VarChar(120)
+  repositoryName  String?           @map("repository_name") @db.VarChar(120)
+  branch          String            @default("main") @db.VarChar(128)
+  lastCommitSha   String?           @map("last_commit_sha") @db.VarChar(40)
+  createdAt       DateTime          @default(now()) @map("created_at")
+  updatedAt       DateTime          @updatedAt @map("updated_at")
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([sourceKind])
+  @@index([branch])
+  @@map("git_repository_sources")
+}
+
+model BuildConfig {
+  id            BigInt    @id @default(autoincrement())
+  serviceId     BigInt    @unique @map("service_id")
+  buildType     BuildType @default(auto) @map("build_type")
+  dockerfilePath String   @default("Dockerfile") @map("dockerfile_path") @db.VarChar(256)
+  buildCommand   String?  @map("build_command") @db.VarChar(512)
+  startCommand   String?  @map("start_command") @db.VarChar(512)
+  outputDirectory String? @map("output_directory") @db.VarChar(256)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@index([buildType])
+  @@map("build_configs")
+}
+
+model DeploymentJob {
+  id           BigInt              @id @default(autoincrement())
+  serviceId    BigInt              @map("service_id")
+  status       DeploymentJobStatus @default(queued)
+  trigger      DeploymentTrigger   @default(manual)
+  sourceKind   ServiceSourceKind   @map("source_kind")
+  buildType    BuildType           @map("build_type")
+  branch       String              @db.VarChar(128)
+  commitSha    String              @map("commit_sha") @db.VarChar(40)
+  imageRef     String?             @map("image_ref") @db.VarChar(512)
+  containerRef String?             @map("container_ref") @db.VarChar(128)
+  errorMessage String?             @map("error_message") @db.Text
+  queuedAt     DateTime            @default(now()) @map("queued_at")
+  startedAt    DateTime?           @map("started_at")
+  finishedAt   DateTime?           @map("finished_at")
+
+  service Service             @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  logLines DeploymentLogLine[]
+
+  @@index([serviceId, queuedAt])
+  @@index([status])
+  @@index([commitSha])
+  @@map("deployment_jobs")
+}
+
+model DeploymentLogLine {
+  id              BigInt              @id @default(autoincrement())
+  deploymentJobId BigInt              @map("deployment_job_id")
+  sequence        Int
+  stream          DeploymentLogStream @default(system)
+  message         String              @db.Text
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  deploymentJob DeploymentJob @relation(fields: [deploymentJobId], references: [id], onDelete: Cascade)
+
+  @@unique([deploymentJobId, sequence])
+  @@index([deploymentJobId])
+  @@map("deployment_log_lines")
+}
+
+model DatabaseService {
+  id               BigInt         @id @default(autoincrement())
+  serviceId        BigInt         @unique @map("service_id")
+  engine           DatabaseEngine
+  databaseName     String         @map("database_name") @db.VarChar(64)
+  username         String         @db.VarChar(64)
+  internalHostname String         @map("internal_hostname") @db.VarChar(128)
+  internalPort     Int            @map("internal_port")
+  volumeName       String         @map("volume_name") @db.VarChar(128)
+  containerRef     String?        @map("container_ref") @db.VarChar(128)
+  publicPort       Int?           @map("public_port")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  service     Service              @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  credentials DatabaseCredential[]
+  bindings    ServiceNetworkBinding[] @relation("DatabaseServiceRecordBindings")
+  backupJobs  BackupJob[]
+
+  @@index([engine])
+  @@index([internalHostname])
+  @@map("database_services")
+}
+
+model DatabaseCredential {
+  id                  BigInt                 @id @default(autoincrement())
+  databaseServiceId   BigInt                 @map("database_service_id")
+  kind                DatabaseCredentialKind @default(primary)
+  secretName          String                 @map("secret_name") @db.VarChar(64)
+  secretEncrypted     String                 @map("secret_encrypted") @db.Text
+  secretIv            String                 @map("secret_iv") @db.VarChar(32)
+  secretAuthTag       String                 @map("secret_auth_tag") @db.VarChar(32)
+  createdAt           DateTime               @default(now()) @map("created_at")
+  rotatedAt           DateTime?              @map("rotated_at")
+
+  databaseService DatabaseService @relation(fields: [databaseServiceId], references: [id], onDelete: Cascade)
+
+  @@unique([databaseServiceId, kind])
+  @@index([databaseServiceId])
+  @@map("database_credentials")
+}
+
+model ServiceNetworkBinding {
+  id                   BigInt   @id @default(autoincrement())
+  applicationServiceId BigInt   @map("application_service_id")
+  databaseServiceId    BigInt   @map("database_service_id")
+  databaseRecordId     BigInt   @map("database_record_id")
+  internalHostname     String   @map("internal_hostname") @db.VarChar(128)
+  envVarName           String   @default("DATABASE_URL") @map("env_var_name") @db.VarChar(64)
+  createdAt            DateTime @default(now()) @map("created_at")
+
+  applicationService Service         @relation("ApplicationServiceNetworkBindings", fields: [applicationServiceId], references: [id], onDelete: Cascade)
+  databaseService    Service         @relation("DatabaseServiceNetworkBindings", fields: [databaseServiceId], references: [id], onDelete: Cascade)
+  databaseRecord     DatabaseService @relation("DatabaseServiceRecordBindings", fields: [databaseRecordId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationServiceId, databaseServiceId], map: "service_network_bindings_app_db_key")
+  @@index([databaseServiceId])
+  @@index([databaseRecordId])
+  @@map("service_network_bindings")
+}
+
+model DomainBinding {
+  id            BigInt    @id @default(autoincrement())
+  serviceId     BigInt    @map("service_id")
+  hostname      String    @db.VarChar(253)
+  caddyRouteId  String?   @map("caddy_route_id") @db.VarChar(128)
+  targetHost    String    @map("target_host") @db.VarChar(128)
+  targetPort    Int       @map("target_port")
+  boundAt       DateTime  @default(now()) @map("bound_at")
+  removedAt     DateTime? @map("removed_at")
+  updatedAt     DateTime  @updatedAt @map("updated_at")
+
+  service          Service           @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  certificateState CertificateState?
+
+  @@index([serviceId])
+  @@index([hostname])
+  @@map("domain_bindings")
+}
+
+model CertificateState {
+  id              BigInt                   @id @default(autoincrement())
+  domainBindingId BigInt                   @unique @map("domain_binding_id")
+  status          CertificateBindingStatus @default(pending)
+  issuer          String?                  @db.VarChar(64)
+  lastCheckedAt   DateTime?                @map("last_checked_at")
+  lastError       String?                  @map("last_error") @db.Text
+  createdAt       DateTime                 @default(now()) @map("created_at")
+  updatedAt       DateTime                 @updatedAt @map("updated_at")
+
+  domainBinding DomainBinding @relation(fields: [domainBindingId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("certificate_states")
+}
+
+model WebhookEndpoint {
+  id              BigInt   @id @default(autoincrement())
+  serviceId       BigInt   @unique @map("service_id")
+  secretEncrypted String   @map("secret_encrypted") @db.Text
+  secretIv        String   @map("secret_iv") @db.VarChar(32)
+  secretAuthTag   String   @map("secret_auth_tag") @db.VarChar(32)
+  createdAt       DateTime @default(now()) @map("created_at")
+  rotatedAt       DateTime? @map("rotated_at")
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  events  WebhookEvent[]
+
+  @@map("webhook_endpoints")
+}
+
+model WebhookEvent {
+  id                BigInt             @id @default(autoincrement())
+  webhookEndpointId BigInt             @map("webhook_endpoint_id")
+  serviceId         BigInt             @map("service_id")
+  deliveryId        String             @map("delivery_id") @db.VarChar(128)
+  status            WebhookEventStatus
+  errorMessage      String?            @map("error_message") @db.Text
+  createdAt         DateTime           @default(now()) @map("created_at")
+
+  webhookEndpoint WebhookEndpoint @relation(fields: [webhookEndpointId], references: [id], onDelete: Cascade)
+
+  @@unique([webhookEndpointId, deliveryId])
+  @@index([serviceId, createdAt])
+  @@map("webhook_events")
+}
+
+model BackupJob {
+  id                BigInt          @id @default(autoincrement())
+  databaseServiceId BigInt          @map("database_service_id")
+  status            BackupJobStatus @default(running)
+  artifactPath      String?         @map("artifact_path") @db.VarChar(512)
+  errorMessage      String?         @map("error_message") @db.Text
+  startedAt         DateTime        @default(now()) @map("started_at")
+  finishedAt        DateTime?       @map("finished_at")
+
+  databaseService DatabaseService @relation(fields: [databaseServiceId], references: [id], onDelete: Cascade)
+
+  @@index([databaseServiceId, startedAt])
+  @@index([status])
+  @@map("backup_jobs")
+}
+
+model RuntimeState {
+  id            BigInt          @id @default(autoincrement())
+  runtime       RuntimeKind
+  status        RuntimeStatus   @default(missing)
+  version       String?         @db.VarChar(64)
+  enabledAt     DateTime?       @map("enabled_at")
+  disabledAt    DateTime?       @map("disabled_at")
+  lastCheckedAt DateTime?       @map("last_checked_at")
+  lastError     String?         @map("last_error") @db.Text
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  healthChecks RuntimeHealthCheck[]
+
+  @@unique([runtime])
+  @@index([status])
+  @@map("runtime_states")
+}
+
+model RuntimeHealthCheck {
+  id             BigInt                 @id @default(autoincrement())
+  runtimeStateId BigInt                 @map("runtime_state_id")
+  component      RuntimeHealthComponent
+  status         RuntimeHealthStatus
+  detail         String?                @db.Text
+  checkedAt      DateTime               @default(now()) @map("checked_at")
+
+  runtimeState RuntimeState @relation(fields: [runtimeStateId], references: [id], onDelete: Cascade)
+
+  @@index([runtimeStateId, component])
+  @@index([checkedAt(sort: Desc)])
+  @@map("runtime_health_checks")
 }
 
 model AppPort {

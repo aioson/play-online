@@ -94,6 +94,7 @@ class InMemoryAppDomainStore implements AppDomainStoreLike {
   async updateCertStatus(_: bigint, __: UpdateCertStatusPatch): Promise<void> {}
 }
 
+// Legacy Caddy proxy/domain regression suite — evidência de não-regressão pós-Docker (AC-dip-001, AC-dip-PM-01).
 describe('QA regression — Phase 2 corrections plan 2026-05-23', () => {
   let lockDir: string;
   beforeEach(() => {

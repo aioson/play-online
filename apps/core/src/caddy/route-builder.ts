@@ -17,6 +17,14 @@ export interface ReverseProxyRouteInput {
   disableHsts?: boolean;
 }
 
+export interface DockerReverseProxyRouteInput {
+  slug: string;
+  hostname: string;
+  targetHost: string;
+  targetPort: number;
+  disableHsts?: boolean;
+}
+
 // Deterministic @id for a (slug, hostname) pair. Same pair → same id across
 // runs; different hostnames for the same slug → different ids (a future
 // multi-domain-per-app slice won't collide on the route registry).
@@ -54,6 +62,27 @@ export function buildReverseProxyRoute(input: ReverseProxyRouteInput): CaddyRout
       {
         handler: 'reverse_proxy',
         upstreams: [{ dial: `127.0.0.1:${input.port}` }],
+      },
+    ],
+    terminal: true,
+  };
+}
+
+export function buildDockerReverseProxyRoute(input: DockerReverseProxyRouteInput): CaddyRoute {
+  if (!Number.isInteger(input.targetPort) || input.targetPort <= 0 || input.targetPort > 65_535) {
+    throw new RangeError(`Invalid targetPort: ${input.targetPort}`);
+  }
+  const headerOpts: SecurityHeadersOptions = {};
+  if (input.disableHsts !== undefined) headerOpts.disableHsts = input.disableHsts;
+
+  return {
+    '@id': buildRouteId(input.slug, input.hostname),
+    match: [{ host: [input.hostname.toLowerCase()] }],
+    handle: [
+      buildSecurityHeaders(headerOpts),
+      {
+        handler: 'reverse_proxy',
+        upstreams: [{ dial: `${input.targetHost}:${input.targetPort}` }],
       },
     ],
     terminal: true,

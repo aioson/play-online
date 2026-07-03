@@ -25,10 +25,17 @@ export interface CliConfig {
    * after every ACME success. C-02 slice 26 — see docs/installation.md.
    */
   caddyStateDir: string;
+  /**
+   * Internal API bind port. Default 5181 (AC-RC-11). INTERNAL_API_PORT no
+   * .env/process.env permite desviar em dev local (ex.: 5182 quando o Play
+   * desktop ocupa 5181).
+   */
+  internalApiPort: number;
 }
 
 const DEFAULT_ROOT = '/opt/aioson/play-online';
 const DEFAULT_CADDY_ADMIN_URL = 'http://127.0.0.1:2019';
+const DEFAULT_INTERNAL_API_PORT = 5181;
 
 export function loadCliConfig(opts: {
   root?: string;
@@ -45,6 +52,7 @@ export function loadCliConfig(opts: {
   const databaseProvider = pickProvider(databaseUrl, merged.DATABASE_PROVIDER);
   const caddyAdminUrl = merged.CADDY_ADMIN_URL ?? DEFAULT_CADDY_ADMIN_URL;
   const caddyStateDir = merged.CADDY_STATE_DIR ?? '';
+  const internalApiPort = Number(merged.INTERNAL_API_PORT ?? '') || DEFAULT_INTERNAL_API_PORT;
 
   return {
     installRoot,
@@ -53,6 +61,7 @@ export function loadCliConfig(opts: {
     databaseProvider,
     caddyAdminUrl,
     caddyStateDir,
+    internalApiPort,
   };
 }
 

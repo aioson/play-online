@@ -35,7 +35,17 @@ export type AuditAction =
   // Phase 8 (github-deploy).
   | 'deploy_triggered'
   | 'deploy_success'
-  | 'deploy_failed';
+  | 'deploy_failed'
+  // Dokploy-inspired PaaS.
+  | 'docker_runtime_enable'
+  | 'docker_runtime_check'
+  | 'paas_project_create'
+  | 'paas_service_create'
+  | 'paas_database_create'
+  | 'paas_database_destructive_action'
+  | 'paas_database_backup'
+  | 'paas_deployment_create'
+  | 'paas_webhook_deploy';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

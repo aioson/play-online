@@ -122,6 +122,7 @@ function startHealthyServer(): Promise<number> {
 // `start` script as a proxy is wrong.
 // =============================================================================
 
+// Legacy PM2 lifecycle regression suite — evidência de não-regressão pós-Docker (AC-dip-001, AC-dip-PM-01).
 describe('H-01 — npm ci must run when package.json exists, even without `start` script', () => {
   it(
     'invokes scripts.run with npm ci when package.json exists but `start` script is absent',

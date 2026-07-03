@@ -309,6 +309,7 @@ export const appsRouter = router({
         repoUrl: z.string().min(1),
         branch: z.string().min(1).default('main'),
         slug,
+        actorUserId: z.string().min(1),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -357,7 +358,7 @@ export const appsRouter = router({
         appId: app.id,
         appSlug: input.slug,
         action: 'install',
-        actorUserId: 'panel',
+        actorUserId: input.actorUserId,
         result: 'success',
         metadata: {
           install_source: 'github',

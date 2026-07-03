@@ -14,6 +14,20 @@
 const INTERNAL_API_PORT = process.env.INTERNAL_API_PORT ?? '5181';
 const INTERNAL_API_BASE = `http://127.0.0.1:${INTERNAL_API_PORT}`;
 
+// SF-04: atribuição de ator derivada da sessão server-side, nunca de payload
+// vindo do browser. `session:<sessionId>` resolve 1:1 para o usuário via
+// owner_sessions. Fora de request scope (ex.: build) o header é omitido —
+// mutations PaaS sem atribuição são rejeitadas pelo core com BAD_REQUEST.
+async function resolveActorUser(): Promise<string | undefined> {
+  try {
+    const { getSession } = await import('./session.js');
+    const session = await getSession();
+    return session.sessionId ? `session:${session.sessionId}` : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface InternalApiOk<T> {
   ok: true;
   data: T;
@@ -69,6 +83,8 @@ async function call<T>(
       ? `${INTERNAL_API_BASE}/trpc/${procedure}?input=${encodeURIComponent(JSON.stringify(input))}`
       : `${INTERNAL_API_BASE}/trpc/${procedure}`;
 
+  const actorUser = await resolveActorUser();
+
   let res: Response;
   try {
     res = await fetch(url, {
@@ -76,6 +92,7 @@ async function call<T>(
       headers: {
         'content-type': 'application/json',
         'x-internal-auth': secret,
+        ...(actorUser ? { 'x-actor-user': actorUser } : {}),
       },
       ...(method === 'POST' ? { body: JSON.stringify(input) } : {}),
       cache: 'no-store',

@@ -30,6 +30,15 @@ export const AUDIT_ACTIONS = [
   'env_change',
   'status_change',
   'crash_loop_triggered',
+  'docker_runtime_enable',
+  'docker_runtime_check',
+  'paas_project_create',
+  'paas_service_create',
+  'paas_database_create',
+  'paas_database_destructive_action',
+  'paas_database_backup',
+  'paas_deployment_create',
+  'paas_webhook_deploy',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -66,3 +75,5 @@ export {
   type WidgetQuickAction,
   type WidgetData,
 } from './widget.js';
+
+export * from './paas/index.js';

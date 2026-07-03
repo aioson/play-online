@@ -1,43 +1,72 @@
 'use server';
 
 import { exec, execFile, spawn } from 'node:child_process';
-import { readFile, writeFile, mkdir, access, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { redirect } from 'next/navigation';
+import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { prisma } from './db.js';
 import { getGitHubAccessToken } from './github-client.js';
+import { getSession } from './session.js';
+import { PrismaOwnerSessionStore } from './session-store.js';
 
 const execFileAsync = promisify(execFile);
 const execAsync = promisify(exec);
 
 const PORT_RANGE_START = 3300;
 const PORT_RANGE_END = 3499;
+const APP_SLUG_PATTERN = /^[a-z][a-z0-9-]{0,62}[a-z0-9]$/;
+
+async function getOwnerUserId(): Promise<string | null> {
+  const session = await getSession();
+  if (!session.sessionId) return null;
+  const store = new PrismaOwnerSessionStore(prisma);
+  const active = await store.findActiveBySessionId(session.sessionId, new Date());
+  return active?.ownerUserId ?? null;
+}
 
 export async function installFromGitHub(data: {
   repoUrl: string;
   branch: string;
   slug: string;
 }): Promise<{ ok: boolean; errorMessage?: string; step?: string }> {
+  const actorUserId = await getOwnerUserId();
+  if (!actorUserId) {
+    redirect('/login');
+  }
+
   const steps: string[] = [];
   let installDir = '';
+  let tokenForSanitization: string | null = null;
+  let appId: bigint | null = null;
+  let safeSlug = data.slug;
 
   try {
     const token = await getGitHubAccessToken();
+    tokenForSanitization = token;
     if (!token) {
       return { ok: false, errorMessage: 'GitHub não conectado. Conecte sua conta primeiro.' };
     }
 
     const installRoot = process.env.AIOSON_PLAY_ONLINE_ROOT ?? 'C:/dev/aioson-play-online/.local-runtime';
-    installDir = join(installRoot, 'apps', data.slug);
+    safeSlug = normalizeSlug(data.slug);
+    const appsRoot = resolve(installRoot, 'apps');
+    installDir = resolve(appsRoot, safeSlug);
+
+    const slugRel = relative(appsRoot, installDir);
+    if (!slugRel || slugRel.startsWith('..') || isAbsolute(slugRel)) {
+      return { ok: false, errorMessage: 'Slug inválido.' };
+    }
 
     // Step 1 — git clone
     steps.push('git_clone');
     const cloneUrl = injectToken(data.repoUrl, token);
-    await execFileAsync('git', [
-      'clone', '--branch', data.branch, '--single-branch', '--depth', '1',
-      cloneUrl, installDir,
-    ], { timeout: 120_000 }).catch((err) => {
-      throw new Error(`git clone failed: ${err.stderr || err.message}`);
+    await execFileAsync(
+      'git',
+      ['clone', '--branch', data.branch, '--single-branch', '--depth', '1', cloneUrl, installDir],
+      { timeout: 120_000 },
+    ).catch((err) => {
+      throw new Error(`git clone failed: ${sanitizeCommandError(extractErrorMessage(err), token)}`);
     });
 
     const { stdout: hashOut } = await execFileAsync('git', ['rev-parse', 'HEAD'], { cwd: installDir });
@@ -49,14 +78,14 @@ export async function installFromGitHub(data: {
 
     // Step 3 — create database
     steps.push('create_database');
-    const appDbUrl = await createAppDatabase(data.slug);
+    const appDbUrl = await createAppDatabase(safeSlug);
 
     // Step 4 — create auth binding
     steps.push('auth_binding');
     const authUrl = process.env.AIOSON_AUTH_URL;
     let bindingId: string | null = null;
     if (authUrl) {
-      try { bindingId = await createAuthBinding(authUrl, data.slug); } catch { /* continue */ }
+      try { bindingId = await createAuthBinding(authUrl, safeSlug); } catch { /* continue */ }
     }
 
     // Step 5 — write .env BEFORE npm install (some packages read env at install)
@@ -97,11 +126,11 @@ export async function installFromGitHub(data: {
     steps.push('create_records');
     const app = await prisma.app.create({
       data: {
-        slug: data.slug,
+        slug: safeSlug,
         version: commitHash.slice(0, 7),
         manifestSchemaVersion: '2.0',
         installDir,
-        manifestSnapshot: { slug: data.slug, git: true, database: appDbUrl ? `app_${sanitizeDbName(data.slug)}` : null },
+        manifestSnapshot: { slug: safeSlug, git: true, database: appDbUrl ? `app_${sanitizeDbName(safeSlug)}` : null },
         status: 'stopped',
         installSource: 'github',
         gitRepoUrl: data.repoUrl,
@@ -109,6 +138,7 @@ export async function installFromGitHub(data: {
         gitLastCommit: commitHash,
       },
     });
+    appId = app.id;
     await prisma.appPort.create({
       data: { appId: app.id, processName: 'default', port, kind: 'marketplace' },
     });
@@ -119,7 +149,7 @@ export async function installFromGitHub(data: {
     // Step 10 — start the app process
     steps.push('start_app');
     const startScript = (await hasScript(installDir, 'start')) ? 'npm start' : 'npm run dev';
-    startAppProcess(data.slug, installDir, port, envVars, startScript);
+    startAppProcess(safeSlug, installDir, port, envVars, startScript);
 
     // Wait a bit for the process to bind the port
     await sleep(3000);
@@ -136,19 +166,72 @@ export async function installFromGitHub(data: {
     if (healthy) {
       await prisma.appRuntime.update({
         where: { appId: app.id },
-        data: { pm2ProcessId: `pid-${data.slug}`, lastSeen: new Date() },
+        data: { pm2ProcessId: `pid-${safeSlug}`, lastSeen: new Date() },
       });
     }
 
+    await logInstallAudit({
+      actorUserId,
+      appId,
+      appSlug: safeSlug,
+      result: 'success',
+      metadata: {
+        source: 'github',
+        repoUrl: data.repoUrl,
+        branch: data.branch,
+        commit: commitHash,
+        healthy,
+      },
+    });
+
     return { ok: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
+    const msg = sanitizeCommandError(
+      err instanceof Error ? err.message : String(err),
+      tokenForSanitization,
+    );
     const lastStep = steps[steps.length - 1] ?? 'unknown';
+    await logInstallAudit({
+      actorUserId,
+      appId,
+      appSlug: safeSlug,
+      result: steps.length > 0 ? 'partial' : 'fail',
+      errorMessage: `[${lastStep}] ${msg}`,
+      metadata: {
+        source: 'github',
+        failedStep: lastStep,
+      },
+    });
     return { ok: false, errorMessage: `[${lastStep}] ${msg}`, step: lastStep };
   }
 }
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
+
+async function logInstallAudit(input: {
+  actorUserId: string;
+  appId: bigint | null;
+  appSlug: string;
+  result: 'success' | 'partial' | 'fail';
+  errorMessage?: string;
+  metadata: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    await prisma.installAuditLog.create({
+      data: {
+        ...(input.appId !== null ? { appId: input.appId } : {}),
+        appSlug: input.appSlug,
+        action: 'install',
+        actorUserId: input.actorUserId,
+        result: input.result,
+        ...(input.errorMessage !== undefined ? { errorMessage: input.errorMessage } : {}),
+        metadata: input.metadata as object,
+      },
+    });
+  } catch {
+    // Install audit logging is best-effort.
+  }
+}
 
 async function runCommand(cmd: string, cwd: string, env: Record<string, string>): Promise<string> {
   const mergedEnv = { ...process.env, ...env };
@@ -263,4 +346,31 @@ async function createAuthBinding(authUrl: string, appSlug: string): Promise<stri
 
 function injectToken(repoUrl: string, token: string): string {
   return repoUrl.startsWith('https://') ? repoUrl.replace('https://', `https://x-access-token:${token}@`) : repoUrl;
+}
+
+function normalizeSlug(slug: string): string {
+  const normalized = slug.trim();
+  if (!APP_SLUG_PATTERN.test(normalized)) {
+    throw new Error('Slug inválido. Use letras minúsculas, números e hífens (2-64 caracteres).');
+  }
+  return normalized;
+}
+
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof Error) {
+    const stderr = (error as { stderr?: unknown }).stderr;
+    if (typeof stderr === 'string') {
+      return stderr;
+    }
+    return error.message;
+  }
+  return String(error);
+}
+
+function sanitizeCommandError(message: string, token: string | null): string {
+  if (!token) return message;
+  const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return message
+    .replaceAll(new RegExp(escaped, 'g'), '[REDACTED_TOKEN]')
+    .replaceAll(/https:\/\/x-access-token:[^@]+@/g, 'https://x-access-token:[REDACTED]@');
 }

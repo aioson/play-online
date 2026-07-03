@@ -22,8 +22,9 @@ Group=aioson
 WorkingDirectory=/opt/aioson/play-online
 EnvironmentFile=/opt/aioson/play-online/.env
 
-# Run the compiled API bootstrap. `dist/api/server.js` boots Fastify + tRPC.
-ExecStart=/usr/bin/node /opt/aioson/play-online-src/apps/core/dist/api/server.js
+# Run the compiled API bootstrap. `dist/api/server-boot.js` loads the .env,
+# wires production services and boots Fastify + tRPC (server.js only exports).
+ExecStart=/usr/bin/node /opt/aioson/play-online-src/apps/core/dist/api/server-boot.js
 
 Restart=on-failure
 RestartSec=5

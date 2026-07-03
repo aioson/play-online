@@ -16,8 +16,8 @@ export {
 } from './admin-client.js';
 export type { SecurityHeadersOptions } from './headers.js';
 export { buildSecurityHeaders } from './headers.js';
-export type { ReverseProxyRouteInput } from './route-builder.js';
-export { buildReverseProxyRoute, buildRouteId } from './route-builder.js';
+export type { DockerReverseProxyRouteInput, ReverseProxyRouteInput } from './route-builder.js';
+export { buildDockerReverseProxyRoute, buildReverseProxyRoute, buildRouteId } from './route-builder.js';
 export {
   listCertificatesFromState,
   parseIssuerCN,

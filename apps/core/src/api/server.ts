@@ -7,6 +7,7 @@ import {
 import { makeCreateContext } from './context.js';
 import type { AppServices } from './services.js';
 import { appRouter, type AppRouter } from './routers/_root.js';
+import { SHARED_SECRET_HEADER, verifySharedSecret } from './middleware/shared-secret.js';
 
 // AC-RC-11: bind 127.0.0.1:5181 only — never expose externally.
 export const INTERNAL_API_HOST = '127.0.0.1';
@@ -50,8 +51,8 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
   fastify.get<{ Params: { sessionId: string }; Querystring: { lastSeq?: string } }>(
     '/install/events/:sessionId',
     async (req, reply) => {
-      const secret = req.headers['x-internal-auth'];
-      if (!secret || secret !== opts.sharedSecret) {
+      const secret = pickHeader(req.headers, SHARED_SECRET_HEADER);
+      if (!verifySharedSecret(secret, opts.sharedSecret)) {
         return reply.code(401).send({ error: 'unauthorized' });
       }
 
@@ -116,4 +117,10 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
     port: opts.port ?? INTERNAL_API_PORT,
   });
   return fastify;
+}
+
+function pickHeader(headers: Record<string, string | string[] | undefined>, key: string): string | undefined {
+  const value = headers[key];
+  if (Array.isArray(value)) return value[0];
+  return value;
 }

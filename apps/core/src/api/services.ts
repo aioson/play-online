@@ -22,6 +22,7 @@ import {
   type CertJobStoreLike,
   type CertLister,
 } from '../cert-jobs/index.js';
+import { DockerClient, DockerRuntimeChecker, type DockerCommandRunner } from '../docker/index.js';
 import {
   PrismaLogEmitter,
   PrismaWizardSessionStore,
@@ -97,6 +98,9 @@ export interface AppServices {
   deploy: DeployPipeline | null;
   /** Phase 8 — SSH key management for git operations. */
   sshKeyManager: SshKeyManager | null;
+  /** Dokploy-inspired PaaS — Docker command adapter and runtime health checks. */
+  dockerRunner: DockerCommandRunner;
+  dockerRuntime: DockerRuntimeChecker;
 }
 
 export interface BuildServicesOptions {
@@ -144,6 +148,8 @@ export interface BuildServicesOptions {
    * (works fine in tests with mock admin clients).
    */
   caddyStateDir?: string;
+  /** Test override for Docker runtime checks. Production uses the docker CLI. */
+  dockerRunner?: DockerCommandRunner;
 }
 
 export function buildServices(opts: BuildServicesOptions): AppServices {
@@ -220,6 +226,8 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     scripts,
     git: gitProvider,
   });
+  const dockerRunner = opts.dockerRunner ?? new DockerClient();
+  const dockerRuntime = new DockerRuntimeChecker(dockerRunner);
 
   return {
     prisma: opts.prisma,
@@ -239,6 +247,8 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     wizardLogEmitter,
     deploy,
     sshKeyManager,
+    dockerRunner,
+    dockerRuntime,
   };
 }
 

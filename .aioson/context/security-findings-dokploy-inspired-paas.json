@@ -1,0 +1,92 @@
+{
+  "schema_version": "1.0.0",
+  "slug": "dokploy-inspired-paas",
+  "generated_at": "2026-07-03T02:33:20.540Z",
+  "generator": "aioson security:audit@1.0.0",
+  "review_contract": {
+    "scope_mode": "feature",
+    "evidence_policy": "high_critical_require_reproduction",
+    "findings_artifact_path": ".aioson/context/security-findings-dokploy-inspired-paas.json"
+  },
+  "summary": {
+    "critical": 0,
+    "high": 0,
+    "medium": 1,
+    "low": 0,
+    "inconclusive": 0
+  },
+  "findings": [
+    {
+      "finding_id": "security-audit-SEC-SBD-03-56cd88",
+      "source": "security-audit",
+      "control_id": "SEC-SBD-03",
+      "severity": "medium",
+      "status": "open",
+      "scope": "dokploy-inspired-paas:attack-surface-map",
+      "affected_artifacts": [
+        "C:\\dev\\aioson-play-online\\.aioson\\context\\requirements-dokploy-inspired-paas.md"
+      ],
+      "preconditions": [
+        "requirements artifact present"
+      ],
+      "reproduction_steps": [
+        "Search requirements for \"Attack Surface Map\" section"
+      ],
+      "evidence": [
+        "No Attack Surface Map section found in requirements."
+      ],
+      "impact": "Without an Attack Surface Map, ownership/IDOR coverage cannot be verified.",
+      "suggested_fix": "Add an Attack Surface Map section to requirements (analyst).",
+      "recommended_owner": "analyst",
+      "recommended_gate_status": "review",
+      "safe_to_reproduce": true,
+      "detected_by": "aioson security:audit@1.0.0"
+    },
+    {
+      "id": "SF-dokploy-inspired-paas-04",
+      "feature_slug": "dokploy-inspired-paas",
+      "surface": "app_target_logging_monitoring",
+      "asvs_ids": [
+        "V7.1.1",
+        "V16.1.1",
+        "V16.2.1"
+      ],
+      "severity": "medium",
+      "title": "PaaS audit actor identity is supplied by request input instead of authenticated context",
+      "hypothesis": "Protected procedures authenticate the internal shared-secret header, but PaaS mutations trust actorUserId from the request body for audit records.",
+      "attack_path": "Call a protected PaaS mutation with a valid X-Internal-Auth header and actorUserId set to another user or system value.",
+      "preconditions": [
+        "Caller can reach the internal API from the VPS or panel server context.",
+        "Caller has or can reuse the X-Internal-Auth shared secret."
+      ],
+      "reproduction_steps": [
+        "Inspect protectedProcedure and confirm it only checks ctx.auth.authenticated.",
+        "Inspect PaaS mutations and confirm each logs input.actorUserId."
+      ],
+      "evidence": [
+        "apps/core/src/api/trpc.ts only gates on ctx.auth.authenticated.",
+        "packages/shared/src/paas/schema.ts includes actorUserId on PaaS mutation inputs.",
+        "apps/core/src/api/routers/deployments.ts logs input.actorUserId for deployment actions.",
+        "apps/core/src/api/routers/databases.ts logs input.actorUserId for destructive and backup flows."
+      ],
+      "impact": "Audit trails for privileged Docker, deploy, database, domain and backup operations can be forged by any component that can call the internal API with the shared secret.",
+      "affected_artifacts": [
+        "apps/core/src/api/trpc.ts",
+        "apps/core/src/api/context.ts",
+        "packages/shared/src/paas/schema.ts",
+        "apps/core/src/api/routers/projects.ts",
+        "apps/core/src/api/routers/services.ts",
+        "apps/core/src/api/routers/deployments.ts",
+        "apps/core/src/api/routers/databases.ts",
+        "apps/core/src/api/routers/domains.ts",
+        "apps/core/prisma/schema.prisma"
+      ],
+      "suggested_fix": "Derive actor identity from authenticated server-side session/context where available, or constrain internal callers to a typed actor enum such as owner/system/webhook and attach provenance metadata.",
+      "recommended_owner": "architect",
+      "recommended_gate_status": "review",
+      "status": "fixed",
+      "resolution_design": "architecture.md § SF-04 (2026-07-03): transport-derived ctx.actor + x-actor-user session header + typed actor_kind; implemented by @dev 2026-07-03 (schemas dropped body actorUserId, requireActorUserId gate, panel session header, regression tests); @qa owns closure",
+      "safe_to_reproduce": true
+    }
+  ]
+}

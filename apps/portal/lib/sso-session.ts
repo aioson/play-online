@@ -17,7 +17,9 @@ export async function getSsoUser(): Promise<SsoUser> {
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return { name: 'Admin', authenticated: true };
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
+    const payloadPart = parts[1];
+    if (!payloadPart) return { name: 'Admin', authenticated: true };
+    const payload = JSON.parse(Buffer.from(payloadPart, 'base64url').toString());
     return {
       name: payload.name || payload.email?.split('@')[0] || 'User',
       email: payload.email,
