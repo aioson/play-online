@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { LayoutGrid, Globe, Settings, ScrollText } from 'lucide-react';
+import { LayoutGrid, FolderKanban, Globe, Settings, ScrollText } from 'lucide-react';
 
 // Phase 3 (panel-ui-core, slice 27) — left nav.
 // Routes pintam stub paths que serão preenchidos nas slices 31 (apps), 33
@@ -10,6 +10,7 @@ export function Sidebar() {
 
   const items = [
     { href: '/apps', label: t('apps'), icon: LayoutGrid },
+    { href: '/projects', label: t('projects'), icon: FolderKanban },
     { href: '/domains', label: t('domains'), icon: Globe },
     { href: '/settings', label: t('settings'), icon: Settings },
     { href: '/apps?view=logs', label: t('logs'), icon: ScrollText },
