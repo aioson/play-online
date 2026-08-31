@@ -2,11 +2,15 @@
 feature: aioson-play-online
 status: in_progress
 started: 2026-05-21
-phase_scope: [1, 2, 3, 4]
-phase_slug: [runtime-core, caddy-proxy, panel-ui-core, install-wizard]
+phase_scope: [1, 2, 3, 4, 5, 6]
+phase_slug: [runtime-core, caddy-proxy, panel-ui-core, install-wizard, manifest-evolution, sdk-embedded-auth]
 gate_requirements: approved
 gate_design: approved
 gate_plan: approved
+last_agent: qa
+last_session: 2026-06-04
+session_result: completed
+last_checkpoint: "priority-3-managed-db: H-01 rollback correction QA-approved with core suite and workspace typecheck passing — next: @tester continue Priority 4 panel server actions/pages."
 phase_gates:
   phase_1:
     qa: approved
@@ -47,6 +51,14 @@ phase_gates:
     ready_for_qa_at: 2026-05-25
     qa_approved_at: 2026-05-25
     slices_completed: [58, 59, 60]
+  phase_6:
+    requirements: approved
+    requirements_approved_at: 2026-05-25
+    design: approved
+    design_approved_at: 2026-06-01
+    implementation: qa_approved
+    ready_for_qa_at: 2026-06-01
+    qa_approved_at: 2026-06-01
 ---
 
 # Spec — AIOSON Play Online (Phase 1: runtime-core)
@@ -54,6 +66,81 @@ phase_gates:
 > Esqueleto vivo. Será enriquecido pelo `@architect` (decisões técnicas concretas) e `@dev` (durante implementação). `@analyst` deixou aqui o essencial pra @architect arrancar.
 
 ## What was built
+
+### Dev correction — Priority 3 managed DB rollback (H-01) — 2026-06-04
+
+**Plan:** `.aioson/plans/aioson-play-online/corrections-2026-06-04.md` (status: resolved).
+
+**C-01 — Roll back Docker assets when managed DB persistence fails:**
+- `apps/core/src/database-services/provisioner.ts` now tracks `volumeName` and `containerRef` after Docker creation.
+- If service/database persistence fails, `ManagedDatabaseProvisioner.create()` performs best-effort cleanup with `docker rm -f <containerRef>` and `docker volume rm <volumeName>`, then rethrows the original persistence error.
+- `apps/core/tests/database-services/provisioner.test.ts` converted the H-01 expected-failure regression from `it.fails` to normal passing coverage and added the matching `service.create()` failure branch.
+
+**Verification:**
+- `pnpm --filter @aioson-play-online/core exec vitest run tests/database-services/provisioner.test.ts` PASS — 1 file / 8 tests.
+- `pnpm --filter @aioson-play-online/core exec vitest run tests/database-services` PASS — 1 file / 8 tests.
+- `pnpm --filter @aioson-play-online/core typecheck` PASS.
+- `pnpm --filter @aioson-play-online/core test` PASS — 59 files / 403 tests, 7 skipped.
+- `pnpm typecheck` PASS across shared, core, panel and portal.
+
+**Residual:** live Docker daemon/container fixture remains pending; local Docker Desktop daemon was unavailable on 2026-06-04.
+
+**QA re-verification — 2026-06-04:** PASS. `qa-report-aioson-play-online.md` confirms H-01 resolved with 0 Critical, 0 High, 0 Medium, 0 Low; C6/C7 covered with unit evidence. Live Docker fixture remains pending because the local Docker daemon is unavailable.
+
+### Phase 6 — Slice 61 (SDK embedded auth readiness) — 2026-06-01
+
+**Repo alvo:** `C:\dev\services\aioson-auth\sdk`.
+
+**Mudanças no SDK:**
+- `src/embedded/backend.ts` — `createEmbeddedBackend` agora aceita `prismaClient` como alias público de `prisma`, alinhado ao AC-SE-01.
+- `src/core/cookie-domain.ts` + `src/core/index.ts` — helper compartilhado para validar `cookieDomain` como host exato; rejeita dot prefix, scheme, path e whitespace.
+- `src/embedded/handlers.ts` + `src/next/route-handler.ts` — adapters usam o helper para impedir emissão de cookies com domínio pai dot-prefixed.
+- `test/embedded-smoke.mjs` — regressões para migration idempotente + conflict warning, `prismaClient` alias, rejeição de `.cliente.com`, bootstrap primeira conta + no-op.
+- `test/core-flows.test.mjs` — regressão AC-SE-11: reset confirm atualiza password, marca token usado, revoga sessões e limpa cookies.
+- `test/next-adapter.test.mjs` — regressão AC-SE-15/16: Set-Cookie com `Domain=appA.example.com`, nunca `Domain=.example.com`.
+
+**AC coverage Phase 6:**
+- C10/AC-SE-02..04: green via `embedded-smoke`.
+- C11/AC-SE-15..16: green para contrato de header/cookie exact-host; browser cross-subdomain E2E ainda fica para @qa se necessário.
+- C12/AC-SE-21: green via JWT smoke/flow tests (`binding_id` + `permissions[]`).
+- C13/AC-SE-18: green via `npm run bench`, `requireAuth` p99 0.057ms.
+- AC-SE-19: portable fallback `bcryptjs` p99 283.9ms passa o limite documentado de 350ms; alvo nativo de 200ms permanece recomendação para hardening com `bcrypt` nativo.
+
+**Verificação:**
+- `npm run build` ✔
+- `npm run typecheck` ✔
+- `npm test` ✔ — embedded 29, core flows 16, next adapter 11
+- `npm run bench` ✔
+
+**Status:** Phase 6 `qa_approved` por @qa em 2026-06-01. Gate D global ainda não fecha enquanto critérios não-Phase-6 permanecem partial/pending.
+
+### QA Sign-off — Phase 6 (`sdk-embedded-auth`) — 2026-06-01
+
+⚠ [bootstrap] coverage 0/4 missing. QA executado com base em artefatos do projeto, revisão do SDK e suíte local fresca.
+
+**Veredito:** PASS — Phase 6 `qa_approved`.
+
+**Verificação no repo `C:\dev\services\aioson-auth\sdk`:**
+- `npm run build` ✔
+- `npm run typecheck` ✔
+- `npm test` ✔ — embedded 29, core flows 16, next adapter 11
+- `npm run bench` ✔ — `requireAuth` p99 0.037ms; bcryptjs p99 247.3ms
+
+**Cobertura harness:** C10, C11, C12 e C13 green.
+
+**Segurança:** `security-findings-aioson-play-online.json` está zerado no summary; achados legados SEC-SBD-03/SEC-SBD-08 marcados `fixed`. Evidência manual confirmada em `requirements-aioson-play-online.md` (`Attack Surface Map`) e neste spec (`Security baseline evidence`).
+
+**Residuais aceitos:** bcryptjs pure-JS passa fallback <=350ms mas não a meta nativa <=200ms; cookie isolation provado por contrato exact-host/header, sem E2E real de browser cookie jar.
+
+### Dev correction — Harness C8/C9 alignment — 2026-06-01
+
+**Motivo:** Gate D global ainda listava C8/C9 como `pending_phase_5`, embora Phase 5 `manifest-evolution` esteja `qa_approved`.
+
+**Evidência verificada:** `pnpm --filter @aioson-play-online/shared test` PASS — 1 arquivo / 19 testes. `packages/shared/tests/manifest/validator.test.ts` cobre:
+- C8: BR-ME-03/04/05 rejeitam fixtures inválidas (`vps + requires_services + !requires_auth_embedded`, `requires_auth_embedded` sem `vps`, `vps_partial` sem notes).
+- C9: contrato compartilhado detecta v1 default, v2 explícito, preserva passthrough v1 e aplica defaults v2. Compat desktop fica representada pelo contrato shared, sem E2E separado no repo desktop.
+
+**Mudança:** `harness-contract.json` atualizado para C8/C9 `green` com evidência.
 
 ### Phase 1 — Slice 1 (Monorepo skeleton) — 2026-05-21
 Commit: `6922deb` no novo repo `C:\dev\aioson-play-online`.

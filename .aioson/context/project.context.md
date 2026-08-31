@@ -62,7 +62,7 @@ generated_at: "2026-05-21T00:00:00Z"
 - ✅ Gate B (design)
 - ✅ Gate C (plan)
 - ✅ UX design (light mode default + dark toggle)
-- 🚧 Implementation — Phase 1 em execução
+- 🚧 Implementation — Phases 1-5 `qa_approved`; Phase 6 `sdk-embedded-auth` pending; Phase 7 `hostinger-homologation` pending/external-blocked
 
 ## Convenções
 

@@ -1,12 +1,47 @@
 ---
 phase: 6
 slug: sdk-embedded-auth
-status: pending
+status: qa_approved
+ready_for_qa_at: 2026-06-01
+qa_approved_at: 2026-06-01
 depends_on: [manifest-evolution]
 target_repo: C:\dev\services\aioson-auth\sdk
 ---
 
 # Phase 6 — `sdk-embedded-auth`
+
+## Dev implementation status — 2026-06-01
+
+Status: `qa_approved`.
+
+Implemented/verified in `C:\dev\services\aioson-auth\sdk`:
+- `createEmbeddedBackend` accepts both `prisma` and the AC-SE-01 alias `prismaClient`.
+- Embedded migrations are idempotent and warn on non-prefixed conflict tables without overwrite.
+- Bootstrap creates the first admin with 16-char temp password + 15min reset token and no-ops on second call.
+- Cookie domain validation rejects dot-prefixed parent domains; Next route handler emits exact-host `Domain=appA.example.com`.
+- Password reset confirm updates password, marks reset token used, revokes prior sessions, and clears cookies.
+- JWT/access/refresh/reset constants and payload shape remain compatible with service mode.
+- Benchmarks: `requireAuth` p99 0.057ms (target <=5ms); bcryptjs p99 283.9ms (portable fallback passes <=350ms, native bcrypt target <=200ms remains recommended for production hardening).
+
+Verification:
+- `npm run build` PASS
+- `npm run typecheck` PASS
+- `npm test` PASS: embedded 29, core flows 16, next adapter 11
+- `npm run bench` PASS
+
+## QA sign-off — 2026-06-01
+
+@qa approved Phase 6 after source review and fresh SDK verification.
+
+Verification:
+- `npm run build` PASS
+- `npm run typecheck` PASS
+- `npm test` PASS: embedded 29, core flows 16, next adapter 11
+- `npm run bench` PASS: `requireAuth` p99 0.037ms; bcryptjs p99 247.3ms
+
+Residuals accepted for v1:
+- Native bcrypt target <=200ms is not met by pure-JS bcryptjs, but portable fallback <=350ms passes.
+- Cookie isolation is covered at exact-host Set-Cookie contract level; real browser cookie-jar E2E remains optional hardening.
 
 ## Scope
 

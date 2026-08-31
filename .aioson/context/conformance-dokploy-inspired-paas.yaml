@@ -1,0 +1,174 @@
+feature: dokploy-inspired-paas
+classification: MEDIUM
+gate: A
+status: approved
+source_requirements: .aioson/context/requirements-dokploy-inspired-paas.md
+criteria:
+  - id: AC-dip-001
+    requirement: REQ-dip-001
+    preconditions: [existing PM2/Caddy tests available]
+    actions: [run PM2 app lifecycle tests, run Caddy domain tests]
+    expected: existing tests pass without regression
+    negative_cases: [Docker runtime enabled must not alter existing PM2 route behavior]
+  - id: AC-dip-002
+    requirement: REQ-dip-002
+    preconditions: [Docker runtime check endpoint or command exists]
+    actions: [check daemon, socket permission, internal network, volume root]
+    expected: each component returns explicit status
+    negative_cases: [stopped daemon returns unhealthy, permission denied returns unhealthy]
+  - id: AC-dip-003
+    requirement: REQ-dip-005
+    preconditions: [Service persistence exists]
+    actions: [attempt to create Service without Environment]
+    expected: creation is rejected
+    negative_cases: [orphan Service cannot be persisted]
+  - id: AC-dip-004
+    requirement: REQ-dip-004
+    preconditions: [Environment persistence exists]
+    actions: [attempt to create Environment without Project]
+    expected: creation is rejected
+    negative_cases: [orphan Environment cannot be persisted]
+  - id: AC-dip-005
+    requirement: REQ-dip-001
+    preconditions: [existing App records exist]
+    actions: [run migration/backfill]
+    expected: App, domain, port and runtime data remain accessible
+    negative_cases: [migration cannot delete existing App rows]
+  - id: AC-dip-006
+    requirement: REQ-dip-008
+    preconditions: [GitHub connection valid]
+    actions: [create application service from GitHub repo]
+    expected: service has GitRepositorySource and BuildConfig
+    negative_cases: [revoked GitHub token blocks creation with actionable error]
+  - id: AC-dip-007
+    requirement: REQ-dip-008
+    preconditions: [public generic Git URL reachable]
+    actions: [create application service from generic Git URL]
+    expected: service creation does not require GitHub provider API
+    negative_cases: [unreachable URL fails without creating runnable service]
+  - id: AC-dip-008
+    requirement: REQ-dip-009
+    preconditions: [BuildConfig exists]
+    actions: [set build_type to auto, set build_type to dockerfile]
+    expected: both values accepted
+    negative_cases: [unsupported build_type rejected]
+  - id: AC-dip-009
+    requirement: REQ-dip-010
+    preconditions: [priority fixture repositories available]
+    actions: [run build fixture matrix]
+    expected: each fixture passes or fails with actionable error
+    negative_cases: [generic "build failed" without cause is non-conformant]
+  - id: AC-dip-010
+    requirement: REQ-dip-011
+    preconditions: [DeploymentJob running]
+    actions: [stream logs, finish job, reload job detail]
+    expected: logs are visible during and after deploy
+    negative_cases: [secret-like values are redacted]
+  - id: AC-dip-011
+    requirement: REQ-dip-011
+    preconditions: [successful deploy]
+    actions: [inspect DeploymentJob]
+    expected: branch, commit SHA and runtime artifact reference are stored
+    negative_cases: [successful deploy without commit metadata is non-conformant]
+  - id: AC-dip-012
+    requirement: REQ-dip-013
+    preconditions: [WebhookEndpoint exists]
+    actions: [send invalid webhook, send valid webhook]
+    expected: invalid rejected, valid queued
+    negative_cases: [unsigned webhook cannot queue DeploymentJob]
+  - id: AC-dip-013
+    requirement: REQ-dip-014
+    preconditions: [two deploy jobs for same Service]
+    actions: [start jobs concurrently]
+    expected: jobs are serialized or one is blocked
+    negative_cases: [both mutate runtime concurrently is non-conformant]
+  - id: AC-dip-014
+    requirement: REQ-dip-015
+    preconditions: [previous healthy service exists]
+    actions: [deploy unhealthy candidate]
+    expected: previous healthy runtime remains active
+    negative_cases: [route switches to unhealthy candidate]
+  - id: AC-dip-015
+    requirement: REQ-dip-012
+    preconditions: [failed DeploymentJob exists]
+    actions: [trigger retry]
+    expected: new queued DeploymentJob is created
+    negative_cases: [retry unavailable for failed job]
+  - id: AC-dip-016
+    requirement: REQ-dip-017
+    preconditions: [Docker runtime healthy]
+    actions: [create Postgres DatabaseService]
+    expected: encrypted credential and persistent volume exist
+    negative_cases: [raw password visible in logs or DB]
+  - id: AC-dip-017
+    requirement: REQ-dip-017
+    preconditions: [Docker runtime healthy]
+    actions: [create MySQL or MariaDB DatabaseService]
+    expected: encrypted credential and persistent volume exist
+    negative_cases: [raw password visible in logs or DB]
+  - id: AC-dip-018
+    requirement: REQ-dip-016
+    preconditions: [DatabaseService created]
+    actions: [inspect Docker port bindings]
+    expected: no public host port binding by default
+    negative_cases: [public DB port created without explicit future feature]
+  - id: AC-dip-019
+    requirement: REQ-dip-018
+    preconditions: [application and database services in same network]
+    actions: [connect using internal hostname]
+    expected: app reaches database
+    negative_cases: [connection requires public host port]
+  - id: AC-dip-020
+    requirement: REQ-dip-011
+    preconditions: [DatabaseService running]
+    actions: [open database logs]
+    expected: logs visible with secrets redacted
+    negative_cases: [logs inaccessible after service restart]
+  - id: AC-dip-021
+    requirement: REQ-dip-020
+    preconditions: [Docker app exposes port]
+    actions: [create DomainBinding]
+    expected: proxy route is created through provider contract
+    negative_cases: [provider-specific data leaks into product entity]
+  - id: AC-dip-022
+    requirement: REQ-dip-022
+    preconditions: [DomainBinding exists]
+    actions: [inspect certificate state]
+    expected: status is one of pending, active, failed, retrying, http_only
+    negative_cases: [unknown blank state]
+  - id: AC-dip-023
+    requirement: REQ-dip-020
+    preconditions: [proxy route creation fails]
+    actions: [attempt route activation]
+    expected: no orphan active route state remains
+    negative_cases: [route marked active after provider failure]
+  - id: AC-dip-024
+    requirement: REQ-dip-023
+    preconditions: [DatabaseService exists]
+    actions: [run manual backup]
+    expected: visible BackupJob success or failure record
+    negative_cases: [backup exits silently]
+  - id: AC-dip-025
+    requirement: REQ-dip-019
+    preconditions: [destructive action available]
+    actions: [execute without confirmation, execute with confirmation]
+    expected: first rejected, second audit logged
+    negative_cases: [destructive action succeeds without confirmation]
+  - id: AC-dip-026
+    requirement: REQ-dip-024
+    preconditions: [cleanup task available]
+    actions: [run dry-run]
+    expected: expected impact is shown before execution
+    negative_cases: [cleanup executes without impact preview]
+  - id: AC-dip-027
+    requirement: REQ-dip-024
+    preconditions: [active service volume exists]
+    actions: [run cleanup]
+    expected: active volume remains
+    negative_cases: [active volume is deleted]
+  - id: AC-dip-028
+    requirement: REQ-dip-025
+    preconditions: [resource snapshot available]
+    actions: [simulate low disk or high resource condition]
+    expected: panel/API surfaces warning
+    negative_cases: [resource pressure remains invisible]

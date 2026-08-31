@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "slug": "aioson-play-online",
-  "generated_at": "2026-05-23T18:10:56.201Z",
+  "generated_at": "2026-06-04T07:08:10.225Z",
   "generator": "aioson security:audit@1.0.0",
   "review_contract": {
     "scope_mode": "feature",
@@ -10,115 +10,43 @@
   },
   "summary": {
     "critical": 0,
-    "high": 3,
-    "medium": 1,
+    "high": 0,
+    "medium": 0,
     "low": 0,
     "inconclusive": 0
   },
   "findings": [
     {
-      "finding_id": "security-audit-SEC-SBD-03-21d554",
-      "source": "security-audit",
-      "control_id": "SEC-SBD-03",
-      "severity": "medium",
-      "status": "open",
-      "scope": "aioson-play-online:attack-surface-map",
-      "affected_artifacts": [
-        "C:\\dev\\aioson-play-online\\.aioson\\context\\requirements-aioson-play-online.md"
-      ],
+      "id": "SF-aioson-play-online-04",
+      "feature_slug": "aioson-play-online",
+      "surface": "tool_invocation",
+      "severity": "low",
+      "title": "Install-from-GitHub route records fixed actor identity in audit log",
+      "hypothesis": "`actorUserId` is hardcoded to `'panel'`, preventing true actor attribution and complicating abuse detection.",
+      "attack_path": "apps.router.installFromGitHub mutation -> ctx.services.prisma.app.create -> ctx.services.audit.log(actorUserId from caller). | panel install action -> getOwnerUserId(session) -> logged install audit rows with resolved owner.",
       "preconditions": [
-        "requirements artifact present"
+        "Any installFromGitHub execution path used in production"
       ],
       "reproduction_steps": [
-        "Search requirements for \"Attack Surface Map\" section"
+        "Run `/apps.installFromGitHub` and the panel install action from two different operator sessions.",
+        "Check audit records: each write carries the correct session owner `actorUserId`."
       ],
       "evidence": [
-        "No Attack Surface Map section found in requirements."
+        "apps/core/src/api/routers/apps.ts:312 `actorUserId: z.string().min(1),`",
+        "apps/core/src/api/routers/apps.ts:361 `actorUserId: input.actorUserId,`",
+        "apps/panel/lib/install-actions.ts:23 `const actorUserId = await getOwnerUserId();`",
+        "apps/panel/lib/install-actions.ts:154 `await logInstallAudit({ actorUserId, appId, appSlug: safeSlug, result: 'success', ... })`"
       ],
-      "impact": "Without an Attack Surface Map, ownership/IDOR coverage cannot be verified.",
-      "suggested_fix": "Add an Attack Surface Map section to requirements (analyst).",
-      "recommended_owner": "analyst",
-      "recommended_gate_status": "review",
-      "safe_to_reproduce": true,
-      "detected_by": "aioson security:audit@1.0.0"
-    },
-    {
-      "finding_id": "security-audit-SEC-SBD-03-5cee7b",
-      "source": "security-audit",
-      "control_id": "SEC-SBD-03",
-      "severity": "high",
-      "status": "open",
-      "scope": "aioson-play-online:ownership:SEC-SBD-03",
+      "impact": "Loss of accountability and reduced incident traceability; audit-based detection/remediation becomes ambiguous.",
       "affected_artifacts": [
-        "C:\\dev\\aioson-play-online\\.aioson\\context\\spec-aioson-play-online.md"
+        "C:\\dev\\aioson-play-online\\apps\\core\\src\\api\\routers\\apps.ts",
+        "C:\\dev\\aioson-play-online\\apps\\panel\\lib\\install-actions.ts"
       ],
-      "preconditions": [
-        "Surface \"ownership\" present in requirements"
-      ],
-      "reproduction_steps": [
-        "Search spec-aioson-play-online.md for SEC-SBD-03 evidence or N/A rationale"
-      ],
-      "evidence": [
-        "Surface \"ownership\" present but no SEC-SBD-03 evidence or N/A rationale found in spec."
-      ],
-      "impact": "Control SEC-SBD-03 is required for surface \"ownership\" but its evidence is missing.",
-      "suggested_fix": "Add evidence (or explicit N/A rationale) for SEC-SBD-03 in spec-aioson-play-online.md.",
+      "suggested_fix": "Propagate authenticated actor from context/session into installFromGitHub input and validate authorization boundaries.",
       "recommended_owner": "dev",
-      "recommended_gate_status": "block",
-      "safe_to_reproduce": true,
-      "detected_by": "aioson security:audit@1.0.0"
-    },
-    {
-      "finding_id": "security-audit-SEC-SBD-03-65188d",
-      "source": "security-audit",
-      "control_id": "SEC-SBD-03",
-      "severity": "high",
-      "status": "open",
-      "scope": "aioson-play-online:auth:SEC-SBD-03",
-      "affected_artifacts": [
-        "C:\\dev\\aioson-play-online\\.aioson\\context\\spec-aioson-play-online.md"
-      ],
-      "preconditions": [
-        "Surface \"auth\" present in requirements"
-      ],
-      "reproduction_steps": [
-        "Search spec-aioson-play-online.md for SEC-SBD-03 evidence or N/A rationale"
-      ],
-      "evidence": [
-        "Surface \"auth\" present but no SEC-SBD-03 evidence or N/A rationale found in spec."
-      ],
-      "impact": "Control SEC-SBD-03 is required for surface \"auth\" but its evidence is missing.",
-      "suggested_fix": "Add evidence (or explicit N/A rationale) for SEC-SBD-03 in spec-aioson-play-online.md.",
-      "recommended_owner": "dev",
-      "recommended_gate_status": "block",
-      "safe_to_reproduce": true,
-      "detected_by": "aioson security:audit@1.0.0"
-    },
-    {
-      "finding_id": "security-audit-SEC-SBD-08-7d509b",
-      "source": "security-audit",
-      "control_id": "SEC-SBD-08",
-      "severity": "high",
-      "status": "open",
-      "scope": "aioson-play-online:auth:SEC-SBD-08",
-      "affected_artifacts": [
-        "C:\\dev\\aioson-play-online\\.aioson\\context\\spec-aioson-play-online.md"
-      ],
-      "preconditions": [
-        "Surface \"auth\" present in requirements"
-      ],
-      "reproduction_steps": [
-        "Search spec-aioson-play-online.md for SEC-SBD-08 evidence or N/A rationale"
-      ],
-      "evidence": [
-        "Surface \"auth\" present but no SEC-SBD-08 evidence or N/A rationale found in spec."
-      ],
-      "impact": "Control SEC-SBD-08 is required for surface \"auth\" but its evidence is missing.",
-      "suggested_fix": "Add evidence (or explicit N/A rationale) for SEC-SBD-08 in spec-aioson-play-online.md.",
-      "recommended_owner": "dev",
-      "recommended_gate_status": "block",
-      "safe_to_reproduce": true,
-      "detected_by": "aioson security:audit@1.0.0"
+      "recommended_gate_status": "note",
+      "status": "fixed",
+      "safe_to_reproduce": true
     }
   ]
 }

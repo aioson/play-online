@@ -760,6 +760,31 @@ files:
   coupling_risk: low
   added_by: dev
   added_at: 2026-05-23T05:05:00.000Z
+- path: C:\dev\services\aioson-auth\sdk\src\embedded
+  role: core-module
+  coupling_risk: high
+  added_by: architect
+  added_at: 2026-06-01T20:19:07.882Z
+- path: C:\dev\services\aioson-auth\sdk\src\core
+  role: core-module
+  coupling_risk: medium
+  added_by: architect
+  added_at: 2026-06-01T20:19:08.276Z
+- path: C:\dev\services\aioson-auth\sdk\src\express\index.ts
+  role: integration
+  coupling_risk: medium
+  added_by: architect
+  added_at: 2026-06-01T20:19:08.646Z
+- path: C:\dev\services\aioson-auth\sdk\src\core\cookie-domain.ts
+  role: schema
+  coupling_risk: low
+  added_by: dev
+  added_at: 2026-06-01T20:31:55.779Z
+- path: apps/core/src/deploy-queue/log-writer.ts
+  role: core-module
+  coupling_risk: medium
+  added_by: dev
+  added_at: 2026-06-04T02:54:02.640Z
 modules: []
 patterns: []
 ```
@@ -904,6 +929,66 @@ Phase 4 architecture refined: D4-1 SSE via Route Handler proxy, D4-2 hand-rolled
 **2026-05-25T18:18:23.193Z** | @ux-ui | _Agent Trail_
 
 UI spec Phase 4 refined. +3 components (ErrorRecoveryCard, WizardCancelConfirm, InstallTerminal). Session resume UX, cancel pre/post-confirm UX, error recovery 3-card pattern defined. Design skill: aioson-play-os-ui (parcial).
+
+<!-- sha256:35eb80af61f0c7035babaf7435e8a48f9341d7f603406f2c41073d2c561ea1f0 -->
+**2026-06-01T20:19:09.012Z** | @architect | _Agent Trail_
+
+Arquitetura Phase 6 definida: usar SDK existente @aioson/auth-sdk/embedded em C:\dev\services\aioson-auth\sdk; @dev deve validar/completar AC-SE-01..22 sem criar pacote paralelo.
+
+<!-- sha256:c4420c048be5566a239c24b0533c2e8b68020d2616b3e7d296e38d6d0d03178b -->
+**2026-06-01T20:31:56.132Z** | @dev | _Agent Trail_
+
+Phase 6 ready_for_qa: SDK embedded auth completed in C:\dev\services\aioson-auth\sdk. Verified build/typecheck/test/bench; C10-C13 marked green in harness. Next: @qa Gate D.
+
+<!-- sha256:7b43bee3bb20eceb9a733616574c6620eb4686ed1c37ba0bb0b36c4b60cf1e38 -->
+**2026-06-01T20:37:45.799Z** | @qa | _Agent Trail_
+
+2026-06-01 @qa: Phase 6 sdk-embedded-auth qa_approved. SDK build/typecheck/test/bench pass; C10-C13 green. Gate D global remains pending non-Phase-6 criteria.
+
+<!-- sha256:515a3bd906d13c8f5056cdc2f3c92a86f35f6807ba80e961ba4ffd42c67ccc53 -->
+**2026-06-01T21:05:43.108Z** | @dev | _Agent Trail_
+
+2026-06-01 @dev: Harness C8/C9 aligned to green based on packages/shared manifest validator suite PASS (1 file / 19 tests). Remaining Gate D posture: C5/C6/C7/C14 partial, C15 documented.
+
+<!-- sha256:4c03ae490de1e1dc4cf52bcdd659e37e7c11497884b36e482a4d9c6c12b4639c -->
+**2026-06-04T01:08:09.911Z** | @tester | _Agent Trail_
+
+Tester: 12 tests written, 58 panel tests passing, 0 failing. Tier 1 auth/session/ownership: pass. Coverage: line coverage not run; panel typecheck blocked by existing lib/deploy-actions.ts internalApi export error. Next: @tester Priority 2 deploy queue/webhook auth or @dev for typecheck fix.
+
+<!-- sha256:01e4fee161c7b6d427470ac6ff0002345bbb7a0c065f5cfcd67bb4b83a96cb1e -->
+**2026-06-04T01:46:21.368Z** | @dev | _Agent Trail_
+
+Dev: fixed panel typecheck blocker by replacing stale internalApi usage in apps/panel/lib/deploy-actions.ts with mutationCall. Also fixed portal TypeScript null-safety/provider issues exposed by root typecheck. Verification: pnpm typecheck passed; panel tests 58 passed. Next: @tester Priority 2 deploy queue/webhook auth.
+
+<!-- sha256:8d6bcb46773579d6a2375156f93181c6e6cc8cfcd17ba045834ca1c5ebe77b7a -->
+**2026-06-04T02:49:27.050Z** | @tester | _Agent Trail_
+
+Tester: Priority 2 deploy queue/webhook auth added 8 tests; core suite 386 passing + 7 skipped; pnpm typecheck passing. Tier 1 deploy queue/webhook: partial pass; concurrency and webhook rejection covered, log redaction policy gap remains for @dev. Next: @dev for redaction helper or @tester Priority 3 Docker/runtime DB.
+
+<!-- sha256:b5e5a352f6af5c06a87eff1b3c113ac1774015b6aa39993f150b075b844240a8 -->
+**2026-06-04T02:54:02.973Z** | @dev | _Agent Trail_
+
+Dev: closed deploy-log redaction gap. DeploymentLogWriter now redacts secrets before persistence; DeploymentQueue stores redacted failed-job errorMessage values. Added log-writer regression tests and extended queue tests. Verification: deploy-queue 13 passing, core 391 passing + 7 skipped, pnpm typecheck passing.
+
+<!-- sha256:59475888f45b91f69069fd31b1038a8d95231922952f2e479f5e28c6043fa90d -->
+**2026-06-04T03:04:12.101Z** | @tester | _Agent Trail_
+
+Tester: Priority 3 Docker/runtime DB tests added; 12 targeted tests passing, core suite 401 passing + 7 skipped, typecheck passing. Tier 1 must-haves for fake-runner Docker/DB contracts pass. Residual: live Docker fixture pending. Next: @tester Priority 4 or @qa review.
+
+<!-- sha256:48dc51adef99bc76fb4eb269081fae8e11dbfb22bd285122b1579e1ea9f50d78 -->
+**2026-06-04T03:24:31.646Z** | @qa | _Agent Trail_
+
+QA Priority 3 review completed. Verdict: FAIL. Issues: 1 High (H-01 managed DB create can orphan Docker container/volume when DB persistence fails). Regression added as it.fails in apps/core/tests/database-services/provisioner.test.ts. Corrections plan: .aioson/plans/aioson-play-online/corrections-2026-06-04.md. Verification: core 402 passing + 7 skipped; typecheck passing.
+
+<!-- sha256:0dde83415fb72d321ac92e0f3414d8044c7fdd330c6225cd1d003b20f059a75c -->
+**2026-06-04T07:11:49.417Z** | @qa | _Agent Trail_
+
+QA completed. Verdict: PASS. Coverage: Priority 3 H-01 re-verification passed; issues: none Critical/High. Residual: live Docker fixture pending because local daemon unavailable.
+
+<!-- sha256:90b27e87f408f441dc2784d890e127f535a487115a8acda94e1de932ba986701 -->
+**2026-06-04T18:32:07.749Z** | @tester | _Agent Trail_
+
+Tester: Priority 4 app-actions coverage added. 6 tests written, 6 passing with 1 expected-failure for H-01 uninstall DB cleanup before auth. Tier 1 must-haves: blocked pending @dev fix. Coverage: panel suite 64 passing; workspace typecheck passing. Next: @dev.
 
 ## Revision Requests
 

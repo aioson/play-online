@@ -2,8 +2,9 @@
 
 | slug | status | started | completed |
 |------|--------|---------|-----------|
-| aioson-play-online | in_progress | 2026-05-21 | — |
-| app-auth-embedded | in_progress | 2026-05-22 | — |
+| aioson-play-online | paused | 2026-05-21 | — |
+| app-auth-embedded | paused | 2026-05-22 | — |
+| dokploy-inspired-paas | in_progress | 2026-06-03 | — |
 
 > Esta feature é o **projeto inteiro** (umbrella). Phases são sub-features dentro:
 > Phase 1 `runtime-core`, Phase 2 `caddy-proxy`, ..., Phase 7 `hostinger-homologation`.

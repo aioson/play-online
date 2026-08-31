@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "generated_at": "2026-06-03T19:28:18.676Z",
+  "project_name": "AIOSON Play Online",
+  "classification": "MEDIUM",
+  "workers": 3,
+  "lane_strategy": "isolated-lanes",
+  "merge_strategy": "lane-index-asc",
+  "source_file": null,
+  "lanes": [
+    {
+      "lane": 1,
+      "lane_key": "lane-1",
+      "owner": "lane-1",
+      "status_file": ".aioson/context/parallel/lane-1.status.md",
+      "scope_keys": [
+        "implement-docker-runtime-adapter-and-health-checks",
+        "validate-daemon-socket-permissions-internal-network-and-volume-root",
+        "add-owner-authenticated-runtime-api-surface",
+        "add-audit-coverage-for-docker-runtime-operations",
+        "preserve-pm2-caddy-lifecycle-compatibility-while-docker-is-introduced"
+      ],
+      "write_paths": [
+        "apps/core/src/docker/**",
+        "apps/core/src/api/routers/runtimes.ts",
+        "apps/core/src/audit/**"
+      ],
+      "merge_rank": 1,
+      "depends_on": []
+    },
+    {
+      "lane": 2,
+      "lane_key": "lane-2",
+      "owner": "lane-2",
+      "status_file": ".aioson/context/parallel/lane-2.status.md",
+      "scope_keys": [
+        "add-provider-aware-prisma-model-changes-and-migrations",
+        "backfill-existing-aioson-apps-into-the-service-taxonomy-without-data-loss",
+        "add-project-service-repositories-validators-and-api-routers",
+        "add-shared-paas-schemas-and-dtos-needed-by-core-and-panel"
+      ],
+      "write_paths": [
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/migrations-mysql/**",
+        "apps/core/prisma/migrations-postgresql/**",
+        "apps/core/src/projects/**",
+        "apps/core/src/services/**",
+        "apps/core/src/api/routers/projects.ts",
+        "apps/core/src/api/routers/services.ts",
+        "packages/shared/src/paas/**"
+      ],
+      "merge_rank": 2,
+      "depends_on": []
+    },
+    {
+      "lane": 3,
+      "lane_key": "lane-3",
+      "owner": "lane-3",
+      "status_file": ".aioson/context/parallel/lane-3.status.md",
+      "scope_keys": [
+        "implement-github-generic-git-sources-nixpacks-first-builder-and-dockerfile-fallback",
+        "implement-deploy-queue-persistent-logs-webhook-validation-and-failed-deploy-preservation",
+        "implement-managed-postgres-and-mariadb-mysql-provisioning-with-internal-networking",
+        "extend-caddy-domain-ssl-adapter-for-docker-backed-services",
+        "add-manual-backup-cleanup-dry-run-destructive-confirmation-and-panel-finish"
+      ],
+      "write_paths": [
+        "apps/core/src/git-sources/**",
+        "apps/core/src/builders/**",
+        "apps/core/src/deploy-queue/**",
+        "apps/core/src/databases/**",
+        "apps/core/src/domains/**",
+        "apps/core/src/maintenance/**",
+        "apps/core/src/api/routers/deployments.ts",
+        "apps/core/src/api/routers/databases.ts",
+        "apps/core/src/api/routers/domains.ts",
+        "apps/core/src/api/routers/backups.ts",
+        "apps/core/src/api/routers/maintenance.ts",
+        "apps/panel/app/(panel)/projects/**",
+        "apps/panel/app/(panel)/databases/**",
+        "apps/panel/app/(panel)/domains/**",
+        "apps/panel/app/(panel)/runtime/**",
+        "apps/panel/components/features/paas/**",
+        "apps/panel/lib/paas-actions.ts",
+        "apps/panel/lib/paas-client.ts"
+      ],
+      "merge_rank": 3,
+      "depends_on": [
+        "lane-1",
+        "lane-2"
+      ]
+    }
+  ]
+}

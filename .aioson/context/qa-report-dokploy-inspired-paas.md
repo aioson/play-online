@@ -92,13 +92,9 @@ C-07 applied by @dev and re-verified by QA first-hand: `ac:test-audit` reports 3
 
 File: `.aioson/context/requirements-dokploy-inspired-paas.md` — owner @analyst. `security:audit` artifact keeps SEC-SBD-03 open, gate `review`.
 
-**[M-03] SF-04 audit actor identity — artifact/code discrepancy (carried over + updated)**
+**[M-03] SF-04 audit actor identity — RESOLVED 2026-07-03**
 
-File: `apps/core/src/api/trpc.ts:31`
-
-Risk: `security-findings-dokploy-inspired-paas.json` now marks SF-04 as `fixed`, but the code is unchanged: `protectedProcedure` still gates only on the shared secret and PaaS mutations still trust request-supplied `actorUserId`. QA treats SF-04 as **open** (evidence beats artifact status). Architect-owned design decision (O-02).
-
-Fix: @architect decides server-side actor provenance; then @dev applies; then the artifact status can legitimately flip to fixed.
+@architect decided (architecture.md § SF-04) and @dev implemented: `ctx.actor` derived from transport, `x-actor-user` header injected by the panel's server-side client from the session, PaaS input schemas no longer accept body `actorUserId`, mutations without attribution are rejected (BAD_REQUEST), audit metadata gains `actor_kind`/`actor_transport`, webhook deploys audit as `webhook:<endpointId>`. QA re-verified first-hand 2026-07-03: SF-04 regression tests pass (forged body attribution discarded; unattributed mutation rejected) inside the 38-test `paas-routers` suite. SF-04 is **fixed and QA-validated**. Committed in `88971d7`.
 
 **[M-04] DNS rebinding protection remains a pre-live-clone requirement (carried over)**
 
@@ -119,7 +115,7 @@ Fix: framework-level (aioson CLI); report upstream. Not a feature defect.
 | SF-dokploy-inspired-paas-01 | Fixed and QA-validated (2026-06-17). |
 | SF-dokploy-inspired-paas-02 | Fixed for literal host/IP forms; DNS pinning residual before live clone/fetch (M-04). |
 | SF-dokploy-inspired-paas-03 | Fixed and QA-validated (2026-06-17). |
-| SF-dokploy-inspired-paas-04 | **Open** — artifact says `fixed` but code unchanged (M-03). Architect-owned. |
+| SF-dokploy-inspired-paas-04 | **Fixed and QA-validated (2026-07-03)** — transport-derived actor provenance implemented + regression tests (M-03 resolved). |
 | security-audit-SEC-SBD-03-56cd88 | Open, Medium, analyst-owned (M-02). |
 
 ## Verification (fresh, 2026-07-02)
@@ -149,4 +145,4 @@ Fix: framework-level (aioson CLI); report upstream. Not a feature defect.
 
 ## Summary
 
-0 Critical, 1 High (H-01 live evidence / C-06), 4 Medium, 0 Low. `ac:test-audit`: 35/36 ACs with test evidence (AC-dip-009 live-only, → @tester). C-01..C-05 and C-07: all verified fixed. Remaining Gate D blockers are exclusively environment-bound (Docker-capable host) plus two agent-owned residuals (SF-04 @architect, Attack Surface Map @analyst).
+0 Critical, 1 High (H-01 live evidence / C-06), 3 Medium, 0 Low. `ac:test-audit`: 35/36 ACs with test evidence (AC-dip-009 live-only, → @tester). C-01..C-05, C-07 and SF-04 (M-03): all verified fixed. Remaining Gate D blockers are exclusively environment-bound (Docker-capable host / C-06) plus one agent-owned residual (Attack Surface Map @analyst). Partial live evidence already collected locally on 2026-07-03: 13 MySQL migrations applied + idempotent with backfill verified, API boot, panel dev-login end-to-end.

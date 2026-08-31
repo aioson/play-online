@@ -20,6 +20,16 @@ last_checkpoint: "2026-07-03: SF-04 IMPLEMENTADO (ctx.actor por transporte, x-ac
 
 ## What was built
 
+### UI PaaS — slice 1: área Projects — 2026-07-03
+
+- `apps/panel/lib/paas-data.ts` — leituras via API interna (`projects.list`, `services.listByEnvironment`), nunca Prisma direto (contrato PaaS/SF-04).
+- `apps/panel/lib/paas-actions.ts` — `createProjectAction` (server action): valida com `paasSlugSchema`/`paasNameSchema` do shared, chama `projects.create`, mapeia CONFLICT→`slug_taken`, revalida e redireciona com banner.
+- `apps/panel/app/(panel)/projects/page.tsx` — lista Project → env default → Services (status pills com tons operacionais), form de criação nativo (details/summary, sem JS obrigatório), banners de erro/sucesso via searchParams, empty states.
+- Sidebar ganha item "Projetos"; i18n completo pt-BR + en (namespace `projects`).
+- Testes: `apps/panel/tests/lib/paas-actions.test.ts` — 5 testes (happy path, **SF-04: body nunca contém actorUserId**, slug inválido não chama API, CONFLICT→slug_taken, falha genérica).
+- **Runtime smoke real**: projeto `demo-loja` criado via API (com `x-actor-user`) contra o MySQL local e renderizado na página `/projects` autenticada (dev-login). Panel typecheck PASS; suite panel 69 testes PASS.
+- Próximas slices UI: Create Service (Application GitHub/Git + Database gerenciado), deploy history + logs, domínios Docker, manutenção/backups.
+
 ### SF-04 + local runtime slice — 2026-07-03
 
 - **SF-04 implementado** (design em `architecture.md § SF-04`):
