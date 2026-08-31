@@ -1,5 +1,7 @@
 ---
 description: "site-forge Phase 4 — Build Layer: component implementation, interactions, video, asset wiring, assembly"
+task_types: [site-clone, build]
+triggers: [building site, scaffolding pages]
 agents: [site-forge]
 ---
 
@@ -180,7 +182,7 @@ import Image from 'next/image'
 If not downloaded (> 2MB or blocked): placeholder + note in QA report as ⚠️ with original URL.
 
 **Asset lifecycle notice (display once before assembly):**
-> "As imagens em `public/images/<hostname>/` são referências de desenvolvimento. Substitua-as pelos seus próprios assets antes de publicar."
+> "Images in `public/images/<hostname>/` are development references. Replace them with your own assets before publishing."
 
 ## 4.6 Assembly
 

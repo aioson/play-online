@@ -3,6 +3,12 @@ name: data-format-convention
 description: Which file format to use when producing or consuming structured data — YAML for agent-readable reference data, Markdown for narrative, JSON for machine-consumed data
 priority: 8
 version: 1.0.0
+modes: [executing]
+task_types: [artifact-write, data-format]
+load_tier: trigger
+guard: true
+triggers: [choosing format, structured data, writing yaml, writing json, producing output, data file]
+paths: [output/**, .aioson/squads/**]
 ---
 
 # Data Format Convention
@@ -28,15 +34,15 @@ Use for: ICP profiles, persona profiles, audience segments, offer sheets, pricin
 **Example (`icp-primary.yaml`):**
 ```yaml
 profile:
-  name: "Empreendedor Refém"
-  description: "Dono de negócio que depende de agências ou devs externos"
+  name: "Agency-Dependent Founder"
+  description: "Business owner dependent on agencies or external developers"
 pain_points:
-  - Perda de controle sobre o produto
-  - Atrasos e custos imprevisíveis
-desired_outcome: "Autonomia e velocidade"
-buying_trigger: "Prazo vencendo ou fatura chegando de dev que atrasou"
+  - Loss of control over the product
+  - Unpredictable delays and costs
+desired_outcome: "Autonomy and speed"
+buying_trigger: "Deadline approaching or delayed developer invoice arriving"
 messaging:
-  primary: "Retome o controle do seu produto"
+  primary: "Take back control of your product"
 channels: [instagram, linkedin, youtube]
 ```
 

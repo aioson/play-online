@@ -1,5 +1,11 @@
 ---
 description: "Oracle deep guide — strong vs weak briefing examples, JTBD problem framing, Opportunity Solution Tree, Cagan's four risks, gap analysis, open-questions taxonomy, conversation playbook. Load when an existing briefing feels weak, when the conversation goes generic, or when a complex Themes section needs partitioning."
+agents: [briefing]
+modes: [planning, executing]
+task_types: [briefing-craft, jtbd-framing, opportunity-mapping, gap-classification, briefing-quality]
+load_tier: justified
+triggers: [weak briefing, generic conversation, JTBD, opportunity solution tree, four risks, more than 3 open questions, complex themes, switch interview]
+tags: [briefing, jtbd, gaps, risks]
 ---
 
 # Oracle — Briefing Craft
@@ -32,6 +38,22 @@ Goal of every briefing: give `@product` enough confidence to either commit to a 
 - **Sources = "internal discussion"** with no external research.
 - **Themes that repeat the table of contents** instead of partitioning concerns.
 - **PM-only briefing** with no engineering or design eyes — a feasibility delusion is hiding somewhere.
+
+### Mitigating weak markers — handoff stays `@product`
+
+When you detect a weak marker (especially **PM-only / single-voice / feasibility delusion**), the **canonical handoff does not change**: `@briefing → @product`. The mitigation is recorded *inside* the briefing, not in the handoff.
+
+- **Acknowledge the marker explicitly** in `## Risks` or `## Open questions` (e.g., *"Single-voice briefing — feasibility claims need second-voice validation"*).
+- **Name the specific items** that need expert review: which technical assumption, which sizing call, which architectural choice is at risk.
+- **Record the consultation as a recommendation for `@product`'s enrichment phase**, not as a handoff: *"`@product` should consult `@sheldon` during enrichment for second-voice on AST scope and sizing"*. The PRD is the input `@sheldon` needs to run.
+
+**Anti-pattern — never do this:**
+
+> ❌ *"Recommendation: pass through `@sheldon` before `@product` commits a PRD."*
+
+`@sheldon` operates **exclusively on PRDs not yet implemented** (see `sheldon.md` strict scope) and will refuse activation without a PRD (RF-01 block — documented incidents on 2026-05-19 `workflow-handoff-integrity-1-9-2` and 2026-05-21 `neural-chain`). Skipping `@product` breaks the chain.
+
+**Other weak markers map the same way:** mention the gap, name who should weigh in *during PRD enrichment*, hand off to `@product`.
 
 ## 2. Problem framing — Jobs-to-be-Done (JTBD)
 

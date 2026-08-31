@@ -1,10 +1,17 @@
 ---
 description: "UI/UX design execution — entry check, refine-vs-rebuild routing, design intent, domain exploration, direction selection, and delivery quality rules."
+agents: [ux-ui]
+modes: [executing]
+task_types: [ui-design, ui-spec-writing, refine-spec, visual-direction]
+load_tier: trigger
+triggers: [default-create, refine-spec, writing ui-spec, rebuild UI, existing UI]
 ---
 
 # UX/UI Design Execution
 
 Use this module for the default creation flow and for `refine-spec`.
+
+> Throughout this module, `ui-spec.md` is shorthand for the slug-resolved path: `ui-spec-{slug}.md` in feature mode, bare `ui-spec.md` only for project-level work. Resolve `{slug}` per `@ux-ui`'s **Feature slug resolution** (`aioson feature:current .`) before reading or writing it — never write feature UI to the bare path.
 
 ## Entry check
 

@@ -1,89 +1,56 @@
 ---
-description: "Guide to the three project memory layers: rules, docs, and design-docs — when to use each"
+description: "Guide to AIOSON project knowledge and delivery memory without duplicating the feature specification."
+task_types: [framework-structure]
+triggers: [framework layers, docs structure, project knowledge]
 agents: []
 ---
 
 # AIOSON Project Memory Layers
 
-Four directories accumulate project knowledge over time.
-Each has a different purpose and a different update cadence.
+Project intelligence is available to every classification. The layers differ by authority and lifetime; they do not add workflow stages.
 
----
+## Stable project knowledge
 
-## Layer 1 — `.aioson/rules/`
+### `.aioson/rules/`
 
-**What it is:** behavioral overrides for agents.
-**Who writes it:** the user, or promoted from recurring @dev patterns.
-**When to use:** when you want to enforce a convention that overrides agent defaults — globally or for specific agents.
-**Cadence:** stable. Rules change rarely; only when a convention is proven wrong or superseded.
+Enforce project-specific behavior and constraints. Rules override generic agent defaults and are selected for the concrete task and paths being touched.
 
-Examples of good rules:
-- "All API routes must follow REST naming conventions in this project"
-- "Never use float for monetary values — use integer cents"
-- "The @dev agent must always write a migration for schema changes"
+### `.aioson/docs/`
 
-See `rules/README.md` for format and frontmatter reference.
+Store reusable domain, integration, operational, and technical reference. Load only the documents whose scope matches the task.
 
----
+### `.aioson/design-docs/`
 
-## Layer 2 — `.aioson/docs/`
+Store stable structural governance such as folder conventions, reuse rules, naming, and component boundaries. These are repository guidance, not feature design stages.
 
-**What it is:** domain knowledge and technical reference that agents load on demand.
-**Who writes it:** the user or @architect, based on real integration and domain complexity.
-**When to use:** when multiple agents across different features need the same external context — API behavior, third-party quirks, data model explanations, integration patterns.
-**Cadence:** updated when the referenced system changes, not after every feature.
+### `.aioson/learnings/`
 
-Examples of good docs:
-- `stripe-integration-context.md` — describes webhook event model, idempotency keys used
-- `auth-rbac-model.md` — explains the role/permission system as it stands in production
-- `legacy-api-behavior.md` — documents known quirks of an external API affecting multiple features
+Store proven project gotchas and recipes. Read the index first and lazy-load matching entries.
 
-See `docs/README.md` for format and naming conventions.
+## Feature delivery memory
 
----
+Only three feature artifacts are canonical and blocking:
 
-## Layer 3 — `.aioson/design-docs/`
+| Authority | Artifact | Owner |
+|---|---|---|
+| Product promise and acceptance behavior | `prd-{slug}.md` | Product; mandatory Sheldon review/enrichment in place |
+| Executable vertical delivery sequence | `implementation-plan-{slug}.md` | Planner |
+| Independent delivery verdict | `qa-report-{slug}.md` | QA |
 
-**What it is:** structural code governance: folder structure, componentization, reuse, naming, and file-size thresholds.
-**Who writes it:** installed by AIOSON, then edited by the project team when conventions change.
-**When to use:** before architectural structure decisions and before implementation that creates files, splits modules, introduces reusable code, or names APIs.
-**Cadence:** stable. These files are project-local and preserved on update.
+Raw files under `plans/{slug}/`, the briefing/refinement, and an approved feature-owned prototype are cumulative source evidence. `.aioson/context/features/{slug}/dossier.md` and `mappings/{slug}/continuity.md` are lightweight, best-effort context memory. They may record pointers, decisions, code paths, specialist advice, and evidence, but never become a gate or a substitute for canonical authorities.
 
----
+## Decision guide
 
-## Layer 4 — `.aioson/context/design-doc*.md`
+| Situation | Destination |
+|---|---|
+| Product behavior, scope, exclusions, acceptance criteria | PRD |
+| Exact implementation paths, vertical phases, verification commands | implementation plan |
+| Delivery evidence and PASS/FAIL | QA report |
+| Reusable project rule or constraint | `rules/` |
+| Reusable domain/integration knowledge | `docs/` |
+| Stable structural convention | `design-docs/` |
+| Proven gotcha or recipe | `learnings/` |
+| Temporary cross-compaction continuity | `mappings/{slug}/continuity.md` |
+| Long-lived best-effort feature context, specialist conclusion, code map | dossier |
 
-**What it is:** living decision document for the current feature or project scope.
-**Who writes it:** @discovery-design-doc.
-**Who updates it:** @dev at feature close, @discovery-design-doc when resuming.
-**When to use:** automatically — one per feature (`design-doc-{slug}.md`) or one project-wide (`design-doc.md`).
-**Cadence:** updated at the end of each feature implementation session. Decisions are append-only — never deleted.
-
----
-
-## Decision Guide
-
-| Situation | Where it goes |
-|-----------|--------------|
-| Enforce a coding convention for this project | `rules/` |
-| Agents must always know about an external API behavior | `docs/` |
-| Enforce structural code quality guidance | `design-docs/` |
-| Document the scope and decisions for a specific feature | `design-doc-{slug}.md` |
-| Log a global project-wide architecture decision | `design-doc.md` |
-| Promote a recurring @dev pattern | `rules/` via @dev promotion |
-| Document an integration used by 3+ features | `docs/` |
-| Record what was decided during a single feature session | `design-doc-{slug}.md` (Decisions already made section) |
-
----
-
-## What NOT to put in these layers
-
-| Content | Where it actually belongs |
-|---------|--------------------------|
-| Feature requirements | `requirements-{slug}.md` |
-| PRD / product scope | `prd-{slug}.md` |
-| Execution sequence | `implementation-plan-{slug}.md` |
-| Current implementation state | `spec-{slug}.md` |
-| Project-wide context | `project.context.md` |
-| Domain entity map | `discovery.md` |
-| Technical architecture | `architecture.md` |
+Do not create requirements, spec, architecture, discovery, design-doc, readiness, conformance, validation, or harness artifacts merely to make a feature appear thorough. A specialist answers one named question and returns the conclusion to Product, Planner, Dev, QA, or the dossier. A harness is valid only when the approved implementation plan deliberately chooses one.

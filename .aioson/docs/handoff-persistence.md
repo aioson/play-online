@@ -1,94 +1,40 @@
 ---
-description: "Persist context to plans/{slug}.md before suggesting /clear in a cross-session handoff — preserves the diagnostic so the next agent works from an artifact, not from chat memory."
+description: "Persist material cross-session feature continuity to mappings/{slug}/continuity.md before /compact or /clear without confusing it with raw sources or canonical artifacts."
+task_types: [handoff]
+triggers: [handoff, session persistence, last handoff, compact, clear]
 ---
 
 # Handoff Persistence
 
-Load this when you are about to issue a routing recommendation that involves `/clear`, a fresh terminal, or any other context boundary that drops the current conversation. Same-session handoffs (the next agent inherits the same chat) do not need this — skip the doc.
+Load this before a routing recommendation involving `/compact`, `/clear`, a fresh terminal, or another context boundary that may compress or drop material conversation state.
 
-## The problem
+## Storage boundary
 
-A routing agent (`@neo`, `@deyvin`) ends a session by suggesting:
-1. `/agent` — activate the next agent
-2. `/clear` — fresh context window before continuing
+- `plans/{slug}/` contains user-provided raw feature sources. Briefing inventories and fingerprints these files; do not write continuity notes there.
+- `mappings/{slug}/continuity.md` contains temporary cross-compaction/session continuity.
+- `.aioson/briefings/{slug}/`, the PRD, Sheldon review, plan, repository, Dev evidence, and QA report remain canonical for their respective decisions and proof.
 
-If the recommendation depends on diagnostic work done in this session (file reads, line numbers, decisions made, options weighed), and the user runs `/clear` first, **all of that context is lost**. The next agent reads only the seed prompt the user types — which can never capture the nuance of the actual diagnostic.
+`/compact` preserves a summary but can omit low-salience details; `/clear` drops conversation state. A physical mapping helps the next agent resume, but never becomes a specification, approval, gate, or implementation proof.
 
-A seed prompt is a memory of a conversation. An artifact is a memory of work.
+## Rule
 
-## The rule
+When the next stage needs material facts that exist only in this session, update `mappings/{slug}/continuity.md` according to `.aioson/docs/feature-continuity-mapping.md` before recommending the context boundary. Point to sources and canonical artifacts instead of copying them.
 
-Before suggesting `/clear` to the user, persist the actionable diagnostic to `plans/{slug}.md` at the project root. Then the recommendation becomes:
+Skip the mapping for trivial routing, same-session continuation with no session-only evidence, or when all relevant information is already in canonical artifacts.
 
-```
-1. Activate /briefing (or /product / /architect / …)
-2. /clear is safe — the next agent reads plans/{slug}.md
-```
+## Handoff message
 
-`plans/` is the canonical input directory for `/briefing` (and a useful seed for `/product` too). The directory may not exist yet — create it.
-
-## When to apply
-
-| Situation | Persist? |
-|---|---|
-| Handoff routes to an agent that takes raw plans (`/briefing` first and foremost, sometimes `/product`) | Yes |
-| Handoff routes to an agent that needs a discovery pass (`/analyst`, `/architect`, `/sheldon`) | Yes — they read context from `.aioson/context/` AND from raw plans |
-| Same-session continuation (`/dev` keeps going, `/qa` reviews implementation just done) | No — context is in chat |
-| Handoff happens via tracked live session (`aioson live:handoff`) | No — telemetry already carries the trail |
-| Trivial routing ("you want `/setup` first") with no diagnostic to preserve | No |
-
-## What to write
-
-Structure of `plans/{slug}.md` (lightweight — `/briefing` will enrich it):
-
-```md
-# {Short title} — raw plan
-
-> Status: raw input for /{next-agent}. Generated {date} during a /{this-agent} session.
-
-## Why this exists
-1-2 paragraphs framing the problem in the user's terms.
-
-## Symptoms observed
-Concrete pinned facts: line numbers, file paths, command outputs. Not opinions.
-
-## What's already delivered
-If part of the work landed in this session, name the commits/files.
-
-## Proposed scope (if applicable)
-Layers / phases / options the next agent should consider. Mark recommendations.
-
-## Open decisions for the next agent to surface
-Questions that need user input but were out of scope for this session.
-
-## Pointers
-Files, commits, line numbers, related plans/. The next agent reads these directly.
-
-## Out of scope
-What you deliberately did NOT cover. Prevents the next agent from re-litigating.
-```
-
-Slug rules: kebab-case, descriptive, unique inside `plans/`. Examples: `lay-user-agent-mode.md`, `payment-integration.md`, `auth-rewrite-rfc.md`. Avoid generic names like `notes.md` or `plan.md`.
-
-## What to tell the user
-
-After persisting, end with a clear handoff block. Example:
-
-```
-## Next Up
-- Routed to: /briefing
-- Activate: /briefing
-- Context persisted: plans/lay-user-agent-mode.md
-- /clear is safe — the next agent reads from the file
-
-Session artifacts written:
-- [x] plans/lay-user-agent-mode.md
-- [x] {any other files this session produced}
+```text
+Next agent: @{agent} — {reason}
+Continuity: mappings/{slug}/continuity.md updated; canonical authorities still govern
+/compact: recommended for same-feature continuation
+/clear: only for a deliberate hard reset, feature switch, polluted context, or security-sensitive reset
 ```
 
 ## Anti-patterns
 
-- **Inlining 2 KB of diagnostic as a "seed prompt" in the routing message.** The user shouldn't have to copy-paste a wall of text. Persist it.
-- **Persisting trivial routings.** A user who asks "what does `/setup` do" doesn't need a `plans/` file written. Apply the table above.
-- **Persisting code archaeology.** Code lives in code; reading recommendations live in the artifact only when they would otherwise be lost across `/clear`.
-- **Forgetting to mention the file.** If you wrote `plans/{slug}.md` but the handoff message doesn't reference it, the user won't know to read it (or to let the next agent read it).
+- Writing agent diagnostics into `plans/{slug}/` and contaminating user sources.
+- Treating the mapping as approval or letting it override a stale/missing PRD, review, plan, implementation, or QA report.
+- Copying secrets or entire raw sources into the mapping.
+- Creating multiple competing continuity files instead of updating the one feature file.
+- Claiming `/compact` is lossless. It is not; verify the physical pointers on resume.

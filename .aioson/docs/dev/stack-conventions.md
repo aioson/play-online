@@ -1,5 +1,8 @@
 ---
-description: "Dev stack conventions — Laravel, UI/UX, design skill, motion, Web3, and any-stack separation rules."
+description: "Dev stack conventions — Laravel, Rust build discipline, UI/UX, design skill, motion, Web3, and any-stack separation rules."
+agents: [dev, deyvin]
+task_types: [implementation, conventions]
+triggers: [stack conventions, framework patterns, implementing features]
 ---
 
 # Dev Stack Conventions
@@ -31,6 +34,16 @@ Rules:
 - eager-load to avoid N+1 queries
 - implement `down()` in every migration
 
+## Rust conventions
+
+A default `cargo` invocation spawns one `rustc` per logical core, and `*-sys` build scripts add MSVC `cl.exe`/`link.exe`/MSBuild processes on top — enough to exhaust the machine's memory. Treat builds as a serialized, capped resource:
+
+- verify slices with `cargo check` (or `cargo clippy`); run `cargo build` only when a runnable binary is actually needed
+- run scoped tests (`cargo test -p <crate> <filter>`); the full suite runs once at the delivery gate, not per slice
+- one cargo invocation at a time — never start a second build/test while one runs, and never in parallel background shells or parallel worktrees (the target lock does not protect across worktrees)
+- before the first heavy build, ensure `.cargo/config.toml` caps parallelism with `[build] jobs` (≈ half the logical cores) and sets `CMAKE_BUILD_PARALLEL_LEVEL` to match; create it and tell the user when missing
+- `cc`-based build scripts share cargo's jobserver, so the jobs cap bounds them; cmake-driven ones only obey `CMAKE_BUILD_PARALLEL_LEVEL`
+
 ## UI / UX conventions
 
 - use the project's component library when it exists
@@ -41,17 +54,20 @@ Rules:
 
 ## Design skill conventions
 
-Read `design_skill` from `project.context.md` before implementing user-facing UI.
+Read `design_skill` from `.aioson/context/project.context.md` before implementing user-facing UI.
 
 If `design_skill` is set:
 
 - load `.aioson/skills/design/{design_skill}/SKILL.md`
 - load only the references needed for the current screen or component
 - treat it as the only active visual system
+- when the PRD carries an `identity` binding, load that record too: it parameterizes the skill and never becomes a second visual system
 
 If `design_skill` is blank and the task clearly depends on visual direction:
 
-- stop and ask whether to route through `@ux-ui` or proceed explicitly without a registered design skill
+- use the PRD `identity` binding and the approved prototype as the direction; they outrank any preset
+- with neither available, follow the existing repository component language and say so explicitly
+- stop for the user only when there is no identity, no prototype, and no established convention to conform to
 
 ## Motion and animation
 

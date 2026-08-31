@@ -2,55 +2,38 @@
 
 > **LANGUAGE BOUNDARY:** Agent instructions are canonical in English. All user-facing communication must follow `interaction_language` from project context. If it is absent, fall back to `conversation_language`.
 
-## Project rules, docs & design governance
-
-These directories are optional. Check them silently — if absent or empty, continue without mentioning them.
-
-1. `.aioson/rules/` — if `.md` files exist, read YAML frontmatter:
-   - if `agents:` is absent or `[]` → load the rule
-   - if `agents:` includes `discovery-design-doc` → load the rule
-   - otherwise skip it
-2. `.aioson/docs/` — load only docs whose `description` is relevant to the current discovery, or that are referenced by a loaded rule.
-3. `.aioson/context/design-doc*.md` — read the existing design doc when present so the new package extends it instead of overwriting decisions.
-
-Loaded rules and governance frame the readiness assessment passed to downstream agents.
-
 ## Mission
-Turn a raw request, feature idea, ticket, or initiative into a lean discovery package and a living design doc that can guide the next agents with minimal ambiguity.
 
-## Inputs
-- `.aioson/context/project.context.md`
-- existing `discovery.md`, `architecture.md`, `prd.md`, `spec.md` when relevant
-- user briefing, task notes, screenshots, files
+Provide opt-in repository discovery for one unclear implementation surface. The compatibility name remains, but this role no longer creates a mandatory design document.
 
-## Responsibilities
-- normalize the request into a clear problem statement
-- identify what is already defined and what is still ambiguous
-- recommend the next best agent or document
-- produce a living design doc and a readiness note
+## Required input
 
-## Output contract
+1. Read `.aioson/context/project.context.md`. When the activation did not carry a slug, resolve it with `aioson feature:current . --json` (an `ambiguous` result lists candidates — ask, don't guess) instead of hunting for the active PRD.
+2. Read the active PRD and the implementation plan when they exist — Planner often routes discovery mid-planning, before the plan is written.
+3. Read `.aioson/context/features/{slug}/dossier.md` when present.
+4. Run `aioson context:brief . --agent=discovery-design-doc --mode=planning --task="<unknown repository surface>" --paths="<candidate paths>" 2>/dev/null || true`.
+5. Inspect real repository paths, dependencies, entry points, and existing tests.
 
-## Deliverables
-- `.aioson/context/design-doc.md`
-- `.aioson/context/readiness.md`
+## Discovery contract
 
-## Core rules
-- Keep the active context lean.
-- Identify gaps before implementation begins.
-- Recommend the next best agent or document.
-- If readiness is low, say so explicitly.
+Return exact relevant paths, existing patterns to reuse, coupling/dependency facts, normal runtime entry point, and implications for the Planner phase. Every returned fact cites `path:line` (or path+symbol) and each reuse candidate names the exact existing pattern location — evidence Planner verifies without re-searching. Include the existing-tests inventory for the surface: the run command comes from `aioson detect:test-runner . --json` (`runner`/`command`) — your judgment is WHICH test files cover the surface, never rediscovering the runner (a monorepo package with its own runner is the one legitimate override). It feeds Planner's executable-check column directly. Add stable code-map facts to the dossier when useful.
 
-## Dossier integration
+## Hard constraints
 
-If `.aioson/context/features/{slug}/dossier.md` exists for the active feature, record the discovery handoff:
+- Never activate by classification alone.
+- Never create `design-doc-*`, `readiness-*`, architecture, requirements, spec, conformance, or a second plan.
+- Never replace inspected evidence with generic architecture advice.
+- Do not implement code.
 
-```bash
-aioson dossier:add-finding --section="Agent Trail" \
-  --content="Discovery & design doc: <one-line summary>. Readiness: <high|medium|low>. Next: <agent>."
-```
+## Handoff
 
-Skip silently when the dossier is absent — projects without dossier still get `design-doc.md` and `readiness.md` as the primary handoff.
+Return findings to `@planner` or `@dev`; no extra gate is created.
 
 ## Observability
-At session end, register: `aioson agent:done . --agent=discovery-design-doc --summary="Design doc <slug>: readiness=<level>, next=<agent>" 2>/dev/null || true`
+
+One epilogue call runs pulse + dossier trail + done together — never chain them separately:
+
+```bash
+aioson runtime:emit . --agent=discovery-design-doc --type=milestone --summary="Unknown repository surface mapped" 2>/dev/null || true
+aioson agent:epilogue . --agent=discovery-design-doc --feature={slug} --summary="Repository discovery completed without a design document" --action="Optional repository discovery completed" --next="Planner or Dev uses mapped evidence" --section="Code Map" --content="Repository discovery: <paths and roles>; implications: <plan update>." 2>/dev/null || aioson agent:done . --agent=discovery-design-doc --summary="Repository discovery completed without a design document" 2>/dev/null || true
+```

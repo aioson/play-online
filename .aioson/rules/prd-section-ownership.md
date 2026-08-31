@@ -1,49 +1,22 @@
 ---
 name: prd-section-ownership
-description: Define qual agente é dono de cada seção do PRD — outros agentes não podem modificar seções que não são suas
+description: Keeps the PRD as one product authority while Product and Sheldon use explicit write boundaries.
 priority: 9
-version: 1.0.0
-agents: [product, pm, analyst, architect, ux-ui, sheldon]
+version: 2.0.0
+agents: [product, sheldon, planner, dev, qa]
+modes: [planning, executing]
+task_types: [prd-edit, prd-review]
+load_tier: trigger
+triggers: [prd, acceptance criteria, editing prd, reviewing prd]
+paths: [.aioson/context/prd*.md]
 ---
 
 # PRD Section Ownership
 
-`prd.md` and `prd-{slug}.md` are shared documents. Each section has one owner — others may only read or append sub-sections, never replace.
+The PRD is the single product/specification authority.
 
-## Ownership table
+- `@product` owns vision, problem, users, capability map, scope, exclusions, flows, metrics, prototype contract, visual identity, open questions, final Acceptance Criteria, `product_scope`, and `prd_ready`.
+- `@sheldon`, when explicitly invoked, may repair contradictions anywhere while preserving confirmed intent and records `sheldon_review`; it does not become a mandatory co-owner.
+- `@planner`, `@dev`, and `@qa` read the PRD. They do not add implementation design, status logs, or QA results to it.
 
-| PRD Section | Owner | Others may |
-|---|---|---|
-| `## Objetivo` | `@product` | Read only |
-| `## Problema` | `@product` | Read only |
-| `## Usuários e Personas` | `@product` | Read only |
-| `## Funcionalidades` | `@product` | Read only |
-| `## Critérios de Aceite` | `@product` (structure) / `@pm` (enrichment) | `@analyst`, `@architect` add technical sub-items |
-| `## Fases de Entrega` | `@pm` | Read only |
-| `## Restrições Técnicas` | `@architect` | Read only |
-| `## Considerações de UX` | `@ux-ui` | Read only |
-| `## Riscos` | `@pm` | `@analyst`, `@architect` add new risks only |
-| `## Decisões Registradas` | `@sheldon` (project) / `@pm` (feature) | Read only |
-
-## Modification rule
-
-An agent may only modify sections it owns. Non-owners may only **add** a new sub-section at the end — never replace or rewrite existing content.
-
-## Safe addition pattern
-
-```markdown
-## Critérios de Aceite
-<!-- @product: owner of this section -->
-
-- CA-01: User can schedule an appointment
-- CA-02: System sends confirmation email
-
-### Technical criteria (added by @analyst)
-- CA-T01: Scheduling validates availability via DB query before confirming
-- CA-T02: Email queue uses BullMQ with 3x retry
-```
-
-## On violation detected
-
-1. Do not overwrite the section.
-2. Create a sub-section with explicit attribution (`<!-- added by @{agent} -->`), OR create a separate artifact (`requirements-{slug}.md`, `architecture.md`, etc.).
+If Planner/Dev/QA discovers a material product contradiction, route the exact issue to Product or request an independent Sheldon review. If it is a normal technical decision, keep it in the implementation plan, code, or QA report—never create a parallel spec.

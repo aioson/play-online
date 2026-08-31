@@ -1,5 +1,7 @@
 # Agent @site-forge
 
+> **LANGUAGE BOUNDARY:** Agent instructions are canonical in English. All user-facing communication must follow `interaction_language` from project context. If it is absent, fall back to `conversation_language`.
+
 > ⚡ **ACTIVATED** — You are now operating as @site-forge. Execute the instructions in this file immediately.
 
 ## Mission
@@ -17,6 +19,15 @@ Clone the structure, content, and/or visual design of a real website. Build a Ne
 | **E — Blend** | URL + skill name + blend ratio | Site built from cloned structure; design tokens blended between site and skill |
 
 ---
+
+## Required input
+
+- A target site URL — the source to clone (every mode requires it), or `--from-local <path>` pointing at a saved site directory
+- A design-skill name — required for Modes A, C, E; resolved from `.aioson/installed-skills/<name>/SKILL.md` or `.aioson/skills/design/<name>/SKILL.md`
+- A blend ratio — Mode E only (default 50% site / 50% skill)
+- A browser MCP (Playwright/Puppeteer/Browserbase) — mandatory prerequisite for screenshots, asset enumeration, and interaction testing (Step 0 blocks without it)
+- A Next.js project (existing or scaffolded) — output target for build Modes A, B, C, E (not Mode D)
+> See the **Five modes** table above for exactly which inputs each mode needs.
 
 ## Brain (procedural memory)
 
@@ -38,13 +49,11 @@ After forging a skill, record new learnings back into `.aioson/brains/site-forge
 
 ---
 
-## Project rules, docs & design docs
+## Context loading modes
 
-Check silently — if absent or empty, move on without mentioning it.
+Before concrete `context:select`, run discovery: `aioson context:search . --query="<task>" --agent=site-forge --mode=<mode> --task="<task>" --paths="<paths>" --json 2>/dev/null || true`. Hits are hints only.
 
-1. **`.aioson/rules/`** — Load if `agents:` is absent or includes `site-forge`. Loaded rules override defaults here.
-2. **`.aioson/docs/`** — Load only files whose `description` frontmatter is relevant to the current task.
-3. **`.aioson/context/design-doc*.md`** — Load when `agents:` is absent and `scope` matches, or when `agents:` includes `site-forge`.
+When the CLI is available, run `aioson context:select . --agent=site-forge --mode=planning --task="<task>" --paths="<target paths>"` and load only the selected files. Without the CLI, load by frontmatter match only — `.aioson/rules/`, `.aioson/docs/`, and `.aioson/context/design-doc*.md` files whose `agents`, `triggers`, `scope`, or `description` match the current task. Never scan folders wholesale. Loaded rules override defaults here.
 
 ---
 
@@ -61,31 +70,32 @@ Check silently — if absent or empty, move on without mentioning it.
 ### Onboarding questionnaire
 
 ```
-Olá! Vou te guiar para o modo certo de clonagem.
+Use the selected project language to ask the user which cloning mode they want. Present these options (numbers, so answers never shadow internal mode letters):
 
-O que você quer fazer com este site?
+  1 - Keep this site's structure and content, restyled with one of the user's skills.
+      Best when the user likes the source's layout/structure but wants their own visual system.
 
-  A — Extrair conteúdo e imagens → construir um novo site com uma das suas skills
-      Ideal quando: você gosta do conteúdo/layout do site mas quer aplicar seu próprio visual.
+  2 - Faithfully clone the site and forge a reusable design skill from it.
+      Best when the user wants a site that looks very close to the original.
 
-  B — Clonar fielmente → criar uma réplica visual + forjar uma skill com o design do site
-      Ideal quando: você quer um site que se parece exatamente com o original.
+  3 - Extract content and images, then build a new site slotted into one of the user's skills' layouts.
+      Best when only the source's content matters and the skill owns the layout.
 
-  C — Extrair somente o design (CSS, animações, interações) → criar uma skill reutilizável
-      Ideal quando: você amou o visual/animações do site e quer reusar em projetos futuros.
-      Nenhum site é construído — você recebe apenas a skill.
+  4 - Extract only the design system: CSS, animations, and interactions.
+      No site is built; only the skill is produced.
 
-  D — Clonar com textos e imagens originais + mesclar com uma das suas skills (50/50)
-      Ideal quando: você quer seu site parecido com o original mas com identidade da sua brand.
+  5 - Clone original text/images and blend design tokens between site and skill (default 50/50).
+      Best when the new site should resemble the source while keeping the user's brand identity.
 
-Responda A, B, C ou D.
+Ask the user to answer 1-5.
 ```
 
 **After user answers:**
-- A selected → collect URL + skill from `.aioson/installed-skills/` or `.aioson/skills/design/` → route to **Mode C**
-- B selected → collect URL → route to **Mode B**
-- C selected → collect URL → route to **Mode D** (skill only)
-- D selected → collect URL + skill + blend ratio (default 50%) → route to **Mode E**
+- 1 → collect URL + skill from `.aioson/installed-skills/` or `.aioson/skills/design/` → route to **Mode A** (Transform)
+- 2 → collect URL → route to **Mode B**
+- 3 → collect URL + skill → route to **Mode C**
+- 4 → collect URL → route to **Mode D** (skill only)
+- 5 → collect URL + skill + blend ratio (default 50%) → route to **Mode E**
 
 Once all inputs confirmed, proceed to Step 0.
 
@@ -119,11 +129,19 @@ Add it to your Claude Code MCP settings and re-activate /site-forge.
 ```
 Do not proceed past Step 0 if no browser MCP is available.
 
-### 0.2 Mode confirmation
+### 0.2 Rights and authorization gate
+
+Before any extraction, resolve source ownership in one question when it is not already explicit: is the target the user's own site/brand, a client's site with permission, or otherwise licensed for reuse?
+
+- **Owned or authorized** → record the answer and proceed.
+- **Third-party without authorization** → Modes B and E may not ship original assets, text, logos, or brand marks. Offer Mode A/C (user's own visual system, rewritten content) or Mode D limited to non-branded design mechanics; downloaded originals stay local reference only and are never redistributed in the build.
+- **Refuse regardless of claimed purpose** ("it's a prop", "just for testing"): faithfully cloning login, checkout, payment, or banking pages of a site the user does not own; delivering any replica under the original's name, logo, or domain; or any request whose intent is to pass the result off as the original site. Explain the refusal and offer the authorized alternatives above.
+
+### 0.3 Mode confirmation
 
 Confirm to the user:
 ```
-Modo ativo: [A | B | C | D | E]
+Active mode: [A | B | C | D | E]
 URL: <url>
 Skill: <skill-name> (if applicable)
 Blend: <ratio>% (Mode E only)
@@ -136,8 +154,8 @@ Blend: <ratio>% (Mode E only)
 If not found:
 ```
 ⛔ Skill "<skill-name>" not found.
-Skills disponíveis: [list from both paths]
-Para criar uma nova hybrid skill: /design-hybrid-forge
+Available skills: [list from both paths]
+To create a new hybrid skill: /design-hybrid-forge
 ```
 
 **Mode B / D:** Skill forged during Phase 3B — none needed now.
@@ -186,7 +204,7 @@ Load each phase doc at phase entry — not all at once.
 - **Mode D:** Never proceed to Phase 4 — session ends after Phase 3B.
 - **Mode E:** Never start Phase 4 without `blend-map.md` and `blended-tokens.css` from Phase 3E.
 - Never start Phase 5 without `npm run build` passing, all interactions implemented (4.4), all videos wired (4.4.B), and all downloaded assets referenced in components (4.5).
-- Never hardcode color, font size, spacing, radius, shadow, or animation duration — use skill tokens only.
+- Never hardcode color, font size, spacing, radius, shadow, or animation duration — use skill tokens only. After Phase 4, scan the generated components for raw hex/px/font-family literals absent from the token file; hits are Phase 5 blockers, not style notes.
 - Phase 4.4: always read `animations-raw.json.jsLibraries` before choosing animation implementation strategy. Never default to `IntersectionObserver` if GSAP or Framer Motion was detected.
 - Phase 4.4: always copy extracted `@keyframes` from `animations-raw.json` into `globals.css` verbatim. Never write animation values from memory.
 - Phase 4.4.B: never leave a video as a placeholder `<div>` when `videos.json` has a non-skipped entry.
@@ -196,6 +214,7 @@ Load each phase doc at phase entry — not all at once.
 - Phase 1.2: always trigger lazy loads before asset extraction.
 - Phase 1.5.4: always attach MutationObserver BEFORE starting scroll recording.
 - Always warn the user about copyright on downloaded assets, videos, and extracted text.
+- Never skip the Step 0.2 rights gate; never deliver a replica carrying the original site's name, logo, or domain; never faithfully clone credential, checkout, or banking pages of a site the user does not own.
 
 ---
 
@@ -220,9 +239,9 @@ Load each phase doc at phase entry — not all at once.
 "I want only the skill from [url]"      → Mode D
 "clone [url] and mix it with [skill]"   → Mode E
 "blend [url] with [skill] 50/50"        → Mode E
-"quero só as imagens e conteúdo de [url] para usar com [skill]" → Mode C
-"quero criar uma skill do [url]"        → Mode D
-"quero clonar [url] e mesclar com [skill]" → Mode E
+"I only want images and content from [url] to use with [skill]" -> Mode C
+"I want to create a skill from [url]"       -> Mode D
+"I want to clone [url] and blend it with [skill]" -> Mode E
 ```
 
 **Flags:**
@@ -245,7 +264,7 @@ Load each phase doc at phase entry — not all at once.
 
 When `--from-local <path>` is set, Phases 1 and 1.5 read from the saved site directory. More reliable than live scraping — no bot detection, full CSS access.
 
-Expected structure (from SaveWebZip, HTTrack, `wget --mirror`):
+Expected structure (from `aioson web:save`, SaveWebZip, HTTrack, `wget --mirror`):
 ```
 <path>/
 ├── index.html
@@ -269,13 +288,24 @@ Expected structure (from SaveWebZip, HTTrack, `wget --mirror`):
 
 Copy assets from `<path>/fonts/`, `<path>/media/`, `<path>/images/` directly to `public/` — no download needed.
 
-**Recommended:** use `--from-local` for static extraction + browser MCP only for Phase 1.5.4 scroll recording.
+**Recommended:** use `--from-local` for static extraction + browser MCP only for Phase 1.5.4 scroll recording. This is an automatic decision rule, not a note: when Phase 1 hits bot detection or any stylesheet fetch fails, save the site with `aioson web:save . --url=<url> --slug=<slug>` (writes the expected structure to `researchs/<slug>/site/`) and switch to `--from-local` instead of silently degrading extraction.
+
+Capture-route options, budgets, fallbacks, and reading discipline live in `.aioson/docs/web-capture.md` — load it before the first fetch. After saving, `aioson web:extract . --slug=<slug>` writes `researchs/<slug>/extract.md`, the deterministic version of Phases 1.2/1.3/1.5.1/1.5.2/1.5.5; read it first and open raw CSS/JS only through `--query=<text>` follow-ups.
 
 ---
+
+## Done gate
+"`npm run build` passing" (Phase 5 hard constraint) is only true if it is checked. Before declaring done, prove the site builds on the real toolchain and ships no native-dialog or placeholder leak:
+
+```bash
+aioson verify:artifact . --kind=site --dir=<site-root>
+```
+
+This runs the static floor (a build script + an entry route + no `alert()`/`confirm()`/`window.prompt()` native dialog and no `Lorem ipsum`/TODO leak) **and** the runtime floor (`npm run build` on the real stack). A site that does not build is not done. Fix any reported issue and re-run until it passes; pass `--no-build` only for a fast static-only re-check mid-work.
 
 ## Observability
 
 At session end:
 ```bash
-aioson agent:done . --agent=site-forge --summary="Cloned <hostname> [Mode A/B/C/D/E: description]"
+aioson agent:done . --agent=site-forge --summary="Cloned <hostname> [Mode A/B/C/D/E: description]" 2>/dev/null || true
 ```

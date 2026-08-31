@@ -1,5 +1,10 @@
 ---
 description: "Product conversation playbook — opening messages, batching rules, proactive triggers, conversation phases, and finalize/surprise handling."
+agents: [product]
+modes: [planning]
+task_types: [product-conversation, product-intake, feature-definition, prd-scoping]
+load_tier: trigger
+triggers: [asking product questions, structured intake, broad product discovery, visual preferences, finalize conversation]
 ---
 
 # Product Conversation Playbook
@@ -63,7 +68,7 @@ When visual quality is materially relevant:
 
 ## Design skill preservation
 
-Before asking additional visual questions, read `design_skill` from `project.context.md`.
+Before asking additional visual questions, read `design_skill` from `.aioson/context/project.context.md`.
 
 Rules:
 
@@ -87,21 +92,19 @@ These are phases, not rigid steps. Move naturally based on what the user already
 
 Detect spontaneous finalize phrases:
 
-- `finalizar`
 - `finalize`
-- `chega de perguntas`
-- `pode gerar`
+- `no more questions`
+- `go ahead and generate`
 - `wrap up`
 - `just write it`
 - `6`
 
 Detect surprise-mode phrases:
 
-- `me faça uma surpresa`
 - `surprise me`
 - `be creative`
 - `fill in the gaps`
-- `inventa você`
+- `you decide`
 
 ### Finalize mode
 
