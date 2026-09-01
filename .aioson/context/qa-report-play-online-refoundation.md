@@ -1,7 +1,7 @@
 ---
 feature: play-online-refoundation
 verdict: fail
-verified_at: 2026-09-01T18:05:00Z
+verified_at: 2026-09-01T19:35:00Z
 production_entry: "VPS /opt/aioson/play-online/ sob PM2 — API interna do core (apps/core/dist/api/server-boot.js, 127.0.0.1:5182 neste host) + painel Next a partir do build (npx next start --port 3003), painel em http://127.0.0.1:3003"
 ---
 
@@ -11,16 +11,28 @@ production_entry: "VPS /opt/aioson/play-online/ sob PM2 — API interna do core 
 
 ## Veredito e achados bloqueantes
 
-**FAIL** — por um único motivo, e ele não é código deste repo.
+**FAIL** — e, após o terceiro pass, **não** por um único motivo externo.
 
-As seis ACs de superfície estão observáveis no painel real e o walkthrough gravado passa 74/74 passos. O que impede o Gate D é que **AC-refound-02 não tem caminho de produção**: `aioson.com` não expõe o endpoint de catálogo que o plano deu como entregue, e a metade "app instala e fica `running` em URL própria com HTTPS" nunca foi exercida. Isso não é limitação de teste: contra a `AIOSON_COM_URL` de produção o canal Catálogo abre em "Catálogo indisponível".
+As seis ACs de superfície seguem observáveis no painel real e o walkthrough gravado passa 74/74 passos. O que mudou é o que o smoke no VPS simulado revelou: a metade de runtime não estava só "não testada" — **o instalador não funcionava**, e a suíte que deveria provar isso não pode passar.
+
+Três bloqueios abertos, agora majoritariamente **dentro** deste repo:
+
+1. **QA-FINDING-06** — quatro testes E2E lançam `TypeError` no caminho de sucesso; **C2 e C4 estão marcados `green` no `harness-contract.json` sobre evidência de CI que não pode ser verdadeira**. Enquanto isso não for resolvido, o contrato do harness não é fonte confiável para o Gate D.
+2. **QA-FINDING-08** — `<slug>.<domínio>`, a promessa central do produto, entra em loop de proxy e sombreia toda vinculação de domínio de app.
+3. **QA-FINDING-04** (reescrito) — a dependência do `aioson.com` continua real e do dono/@product, mas menor e mais precisa do que o pass anterior afirmou; a metade de runtime que ele culpava o Windows **foi fechada**.
+
+QA-FINDING-05 (4 defeitos do instalador) foi corrigido e verificado ao vivo nesta sessão.
 
 | # | Severidade | AC | Estado |
 |---|---|---|---|
 | QA-FINDING-01 | Critical | AC-refound-06 | **Corrigido e re-verificado.** O ciclo criar→remover→criar de novo roda inteiro no painel real. |
 | QA-FINDING-02 | High | AC-refound-05 | **Corrigido e re-verificado.** `firstRunAction` passou a ser limitado antes do exchange, com 5 testes focados novos. |
 | QA-FINDING-03 | Medium | AC-refound-04 | **Corrigido e re-verificado.** Os estados vazios apontam para o guia; nada manda o operador para a CLI. |
-| QA-FINDING-04 | **High — bloqueante** | AC-refound-02 (e a metade de runtime de AC-refound-03/08) | **Aberto.** Dependência externa + smoke no VPS. Owner: dono / @product, não @dev. |
+| QA-FINDING-04 | **High — bloqueante** | AC-refound-02 (e a metade de runtime de AC-refound-03/08) | **Reescrito** após o smoke no VPS simulado — o diagnóstico original era parcialmente errado. Ver § Terceiro pass. |
+| QA-FINDING-05 | **Critical** | C15, C2, C3, C4 — instalador | **Corrigido (4 defeitos encadeados).** O `install.sh` nunca subia o Caddy nem a CLI. Anterior a esta onda. |
+| QA-FINDING-06 | **Critical** | C2, C4 do harness-contract | **Aberto.** 4 testes E2E não podem passar em ambiente nenhum; dois `green` binários do contrato não se sustentam. |
+| QA-FINDING-07 | High | AC-CP-04 / cert lifecycle | **Aberto.** `listCertificates()` lança em VPS recém-instalada — o Caddy responde 400, não o 404 que o cliente antecipa. |
+| QA-FINDING-08 | **Critical** | AC-refound-02 (URL própria) | **Aberto.** A rota wildcard entra em loop de proxy e sombreia toda vinculação de domínio de app. |
 
 `rules:check --changed` = `RULES=OK`. Os 8 achados `MED` são de docs/skills (limites de linhas lógicas em páginas e componentes) e ficam como conselho de craft. A correção não adicionou nenhum: o aviso que ela criou em `firstRunAction` foi zerado extraindo `claimInstallation`/`registerClaimedInstallation`.
 
@@ -128,9 +140,130 @@ grep -rE "targets=vps|marketplace/apps" /c/dev/aioson-com/app/api   # nenhum res
 
 Enquanto isso não acontecer, AC-refound-02/03/08 seguem sem evidência de produção e o Gate D não pode ser aprovado.
 
+## Terceiro pass — smoke no VPS simulado (2026-09-01, 19:00–19:35Z)
+
+Ambiente: `docker/dev-vps` — Ubuntu 22.04 com systemd real, rodando o `scripts/install.sh`
+de produção **sem patch**, instalando o HEAD commitado via `git clone`. É o ambiente que o
+próprio `harness-contract.json` designa para produzir as evidências live de C2–C15 e que o
+`docs/e2e-smoke.md` descreve como "Option B: Docker with systemd".
+
+O pass anterior atribuiu a metade de runtime não testada ao host Windows (`execFile npm` →
+ENOENT). **Estava errado.** O host Windows escondia a causa, mas não era a causa: o
+instalador não funcionava.
+
+### QA-FINDING-05 — Critical — o `install.sh` nunca completou num host limpo — CORRIGIDO
+
+Quatro defeitos encadeados, cada um só visível depois de corrigir o anterior. Nenhum é
+regressão desta onda: a unit do Caddy é de `d0aa3f3`, o stub idem, e nenhum dos 9 commits
+tocou `scripts/` ou `apps/core/package.json`. Passaram porque **C15 estava como
+`documented`** — a asserção nunca foi executada, só descrita.
+
+| # | Defeito | Efeito | Correção |
+|---|---|---|---|
+| 1 | `caddy.service` sem `HOME` gravável | `--resume` não escreve `autosave.json`; Caddy nunca sobe | `Environment=HOME=/var/lib/caddy` (`135755c`) |
+| 2 | `_comment` no `caddy.json.stub` | parser JSON estrito do Caddy aborta o boot | chave removida (`135755c`) |
+| 3 | bloco `oclif` ausente no `package.json` | **CLI inteira morta** — 14 comandos, 0 alcançáveis; derruba o boot no `resurrect` | `oclif.commands` registrado (`0ee5f56`) |
+| 4 | `check_port_conflicts` acusa o próprio Caddy | instalador nunca pode ser reexecutado | filtro pelo MainPID da unit (`5070072`) |
+
+O #3 é o mais grave: o binário `play-online` — toda a superfície de operador de
+`docs/e2e-smoke.md` e `docs/installation.md` — não executava um único comando. Passou
+despercebido porque `tests/e2e/cli-install.test.ts` chama `services.install.install()`
+direto, nunca o binário. O motor tinha teste; a ignição não.
+
+### Evidência live obtida
+
+| Critério | Antes | Agora |
+|---|---|---|
+| **C15** | `documented` | `✔ install complete` exit 0 · idempotente na 2ª passada · pós-restart todas as units `active`, `resurrect Result: success`, `pm2 online: 1 (demo)` |
+| **C2** (via CLI de produção) | skipado | install → `status: running` → `{"ok":true,"slug":"demo"}` → uninstall completo → **auditoria preservada** (`app_id NULL`, `app_slug` mantido) |
+| **C3** | `documented` | bind pela admin API real do Caddy; `caddy_route_id` criado; app servindo **200 em 27ms** na URL própria |
+| Roteamento público | nunca exercitado | portal 200 · painel 307 · **íntegro após reboot limpo** |
+
+Cadeia de uninstall observada:
+`mark_uninstalling → pm2_stop → pm2_remove → caddy_unbind → cert_jobs_abandoned → rm_install_dir → apps_row_deleted`.
+
+### QA-FINDING-06 — Critical — quatro testes E2E não podem passar; dois `green` do contrato não se sustentam
+
+`expect(value, JSON.stringify(payload)).toBe(true)` — o segundo argumento é chamada de
+função comum, **avaliada antes** do `expect` rodar. Os payloads de **sucesso** carregam
+`bigint` do Prisma (`proxy.ts:58` → `{ ok: true; appDomainId: bigint }`), então o
+`JSON.stringify` lança `TypeError: Do not know how to serialize a BigInt` exatamente no
+caminho em que a asserção passaria.
+
+Afetados: `tests/e2e/cli-install.test.ts` (1), `tests/e2e/caddy-fallback.test.ts` (1),
+`tests/e2e/caddy-bind.test.ts` (2).
+
+Prova de que o produto funciona e só o teste quebra: rodando `cli-install` em instalação
+limpa, o teste falha em 1018ms **e o app fica instalado e `running`** — `play-online list`
+mostra `demo-1788291044252 … running`. A instalação completou inteira.
+
+Consequência de governança: **C2 e C4 estão marcados `status: green`** no
+`harness-contract.json`, ambos com evidência declarada de CI (`ci.yml:169` e `:179`, sem
+`continue-on-error`). Esses verdes não podem ser verdadeiros. C3 e C15 estavam como
+`documented`, então não carregavam afirmação falsa.
+
+### QA-FINDING-07 — High — `listCertificates()` lança em VPS recém-instalada
+
+`admin-client.ts:124` antecipa "path ausente → 404" e devolve `[]`. O Caddy responde
+**400 `invalid traversal path at: config/apps/tls/certificates`** quando não há cert algum
+— que é o estado de toda instalação nova. O teste de contrato exige "returns an array
+(possibly empty) without throwing"; o código lança. Qualquer caminho que consulte estado de
+certificado (reconciliação, status no painel) quebra junto. Reproduzido em instalação limpa.
+
+### QA-FINDING-08 — Critical — a rota wildcard sombreia e trava `<slug>.<domínio>`
+
+`setup_caddy_full_routing` monta `aioson-wildcard-route` com `dynamic_upstreams`
+(`source: "a"`, `name: apps.$PLAY_DOMAIN`) **e** um upstream estático. No Caddy o dinâmico
+vence e o estático vira config morta; o A-record resolve para o próprio host e a requisição
+volta ao Caddy. Um subdomínio **sem app nenhum** também trava — confirmado.
+
+Segunda camada: `POST /config/.../routes` **anexa**, então toda rota criada por
+`domain-add` cai depois da wildcard e nunca é alcançada.
+
+Diagnóstico confirmado ao vivo: removendo `dynamic_upstreams`, a resposta cai de 8s de
+timeout para **0.09s**; removendo a wildcard, o app responde **200 em 27ms** na URL própria.
+
+Não corrigido de propósito. A primeira camada é bug inequívoco; a segunda exige decisão de
+design (ou `domain-add` passa a inserir antes da wildcard, ou a API core passa a rotear por
+Host) e é do @sheldon/@planner, não minha.
+
+### QA-FINDING-04 — reescrito
+
+O que o pass anterior afirmou: "`aioson.com` não tem nenhuma rota `/api/marketplace/*`".
+Verdadeiro mas incompleto, e a conclusão operacional estava mal dimensionada.
+
+O que existe de fato: `aioson-com` **tem** catálogo publicado em
+`/api/catalog/apps` (+ `/[slug]`, releases, artifacts). O painel chama
+`/api/marketplace/apps?targets=vps` (`aioson-com-client.ts:373`). São duas lacunas
+distintas: **path descasado** e **capacidade ausente** — `targets` não aceito pelo endpoint
+e **inexistente no schema Prisma** do `aioson-com`. Não é renomear rota: é campo de dados,
+migration e filtro.
+
+Segue owner do dono/@product e fora deste repo. Mas a segunda metade do achado — "a metade
+de runtime nunca foi exercida" — **está fechada**: install→`running`→URL própria→uninstall
+com auditoria preservada, tudo verificado acima. O que resta sem evidência é HTTPS real
+(exige domínio apontado ao VPS; sslip.io não tem ACME sem DNS-01) e o deploy Git fim a fim
+(o `aioson-auth` deste ambiente é stub que não emite token).
+
+### Limites honestos deste pass
+
+- **Auth é stub** — login real e OAuth de deploy Git não foram exercitados.
+- **Sem HTTPS** — não há ACME para sslip.io sem DNS-01. O fallback HTTP-only foi observado
+  (Caddy pedindo cert na Let's Encrypt de produção e não obtendo), mas a promoção
+  `pending → issued` não.
+- **Duas falhas foram minhas, não do produto**, e estão registradas para não poluir o
+  histórico: (a) copiei um `package.json` para dentro do clone e o `git pull --ff-only`
+  corretamente recusou; (b) patchei rotas do Caddy ao vivo pela admin API, o que entrou no
+  autosave e fez o `--resume` restaurar `listen: [":0"]` com zero rotas no boot seguinte —
+  **o reboot limpo, sem intervenção, preserva a config íntegra.**
+
 ## Roteamento
 
-- Nenhum defeito de implementação em aberto: QA-FINDING-01/02/03 foram corrigidos e re-verificados de forma independente neste pass. O ciclo QA→DEV está consumido (1/1).
-- QA-FINDING-04 → **dono / @product**, com o smoke no VPS Linux como condição de fechamento.
-- Gate D **não** aprovado. Sem `feature:close`, commit ou publish.
-- Recomendação operacional pendente desde antes do QA: a árvore continua não commitada (120 arquivos autorais) — o congelamento F2 segue esperando o @committer.
+- QA-FINDING-01/02/03 corrigidos e re-verificados no segundo pass. O ciclo QA→DEV está consumido (1/1) — os achados novos do terceiro pass **não** cabem nesse ciclo e precisam de decisão de roteamento.
+- **QA-FINDING-06 → @planner + @dev, prioridade máxima.** Não é só corrigir 4 testes: dois critérios binários do `harness-contract.json` estão verdes sobre evidência impossível. O contrato precisa ser reauditado antes de servir de base para qualquer gate.
+- **QA-FINDING-08 → @sheldon** (decisão de design da ordenação de rotas) **e depois @dev**. A primeira camada — `dynamic_upstreams` em loop — é bug inequívoco e pode ir direto ao @dev.
+- **QA-FINDING-07 → @dev.** Correção pequena e bem delimitada: aceitar 400 `invalid traversal path` como "sem certificados", ao lado do 404 já tratado.
+- **QA-FINDING-04 → dono / @product**, escopo reduzido: `targets` no schema do `aioson-com` + endpoint, ou reescrita de AC-refound-02 via @product + @sheldon.
+- QA-FINDING-05 corrigido nesta sessão em 3 commits (`135755c`, `0ee5f56`, `5070072`), verificados ao vivo. Recomendo revisão do @dev sobre eles — foram feitos sob o chapéu de QA, para destravar a verificação.
+- Gate D **não** aprovado. Sem `feature:close` ou publish.
+- Recomendação ao @planner: **C15 nunca deveria ter ficado em `documented`**. Os quatro defeitos do instalador estavam a uma execução de distância, e a execução custa ~6 min num container. O mesmo vale para C3.
