@@ -69,3 +69,19 @@ body {
 * {
   border-color: rgb(var(--color-border));
 }
+
+/* Refoundation Phase 5 — o painel usa animação como feedback de estado
+   (`animate-pulse` nos status installing/pending, `animate-spin` nos botões em
+   andamento) e não tinha nenhuma cobertura de movimento reduzido. Quem pediu
+   menos movimento no sistema operacional continua vendo o estado: a animação
+   para num quadro visível em vez de sumir. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
