@@ -714,7 +714,14 @@ ROUTEJSON
     -H "Content-Type: application/json" \
     -d "$portal_route" >/dev/null 2>&1 || warn "could not add Caddy portal route"
 
-  # *.domain.com → dynamic app routing (handled by core API)
+  # *.domain.com → catch-all for subdomains no app has bound.
+  #
+  # It must not reverse-proxy. The previous version dialled an A-record lookup
+  # of apps.${PLAY_DOMAIN}, which resolves to this very host, so every app
+  # subdomain looped back into Caddy and timed out; its static fallback pointed
+  # at 127.0.0.1:${PORT}, the internal control-plane API, which is never public.
+  # Apps get their own exact-host route, inserted ahead of this one by the core
+  # API (Caddy admin PUT .../routes/0). QA-FINDING-08.
   local wildcard_route
   wildcard_route=$(cat <<ROUTEJSON
 {
@@ -722,21 +729,19 @@ ROUTEJSON
   "match": [{"host": ["*.${PLAY_DOMAIN}"]}],
   "handle": [
     {
-      "handler": "reverse_proxy",
-      "dynamic_upstreams": {
-        "source": "a",
-        "name": "apps.${PLAY_DOMAIN}",
-        "refresh": "5s"
-      },
-      "upstreams": [{"dial": "127.0.0.1:${PORT}"}]
+      "handler": "static_response",
+      "status_code": 404,
+      "headers": {"Content-Type": ["text/plain; charset=utf-8"]},
+      "body": "No app is bound to this subdomain.\n"
     }
-  ]
+  ],
+  "terminal": true
 }
 ROUTEJSON
 )
   curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
     -H "Content-Type: application/json" \
-    -d "$wildcard_route" >/dev/null 2>&1 || warn "could not add Caddy wildcard route — app subdomain routing needs manual config"
+    -d "$wildcard_route" >/dev/null 2>&1 || warn "could not add Caddy wildcard catch-all — unbound subdomains will fall through to Caddy's default"
 
   log "✔ Caddy routes configured"
 }

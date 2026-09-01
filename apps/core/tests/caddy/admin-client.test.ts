@@ -93,24 +93,35 @@ const SAMPLE_ROUTE: CaddyRoute = {
 };
 
 describe('HttpCaddyAdminClient.postRoute', () => {
-  it('POSTs to the default server routes path and returns the @id as routeId', async () => {
+  it('inserts at index 0 of the default server route list and returns the @id', async () => {
     const { client, calls } = makeClient({ status: 200, body: '' });
     const result = await client.postRoute(SAMPLE_ROUTE);
     expect(result).toEqual({ routeId: 'play-online-demo-route' });
     expect(calls).toHaveLength(1);
-    expect(calls[0].method).toBe('POST');
+    expect(calls[0].method).toBe('PUT');
     expect(calls[0].url).toBe(
-      'http://127.0.0.1:2019/config/apps/http/servers/srv0/routes',
+      'http://127.0.0.1:2019/config/apps/http/servers/srv0/routes/0',
     );
     expect(calls[0].contentType).toBe('application/json');
     expect(calls[0].body).toEqual(SAMPLE_ROUTE);
+  });
+
+  // QA-FINDING-08 regression. Appending (POST to `.../routes`) put every app
+  // route behind the `*.<domain>` catch-all that install.sh publishes last, so
+  // the catch-all answered the app's own hostname and `<slug>.<domain>` never
+  // reached the app.
+  it('never appends to the route collection — an appended route sits behind the catch-all', async () => {
+    const { client, calls } = makeClient({ status: 200, body: '' });
+    await client.postRoute(SAMPLE_ROUTE);
+    expect(calls[0].method).not.toBe('POST');
+    expect(calls[0].url).not.toMatch(/\/routes$/);
   });
 
   it('honors a custom server name', async () => {
     const { client, calls } = makeClient({ status: 200, body: '' });
     await client.postRoute(SAMPLE_ROUTE, { server: 'aioson' });
     expect(calls[0].url).toBe(
-      'http://127.0.0.1:2019/config/apps/http/servers/aioson/routes',
+      'http://127.0.0.1:2019/config/apps/http/servers/aioson/routes/0',
     );
   });
 
@@ -125,7 +136,7 @@ describe('HttpCaddyAdminClient.postRoute', () => {
     await expect(client.postRoute(SAMPLE_ROUTE)).rejects.toMatchObject({
       name: 'CaddyApiError',
       status: 400,
-      method: 'POST',
+      method: 'PUT',
       body: '{"error":"bad route"}',
     });
   });
@@ -250,6 +261,51 @@ describe('HttpCaddyAdminClient.listCertificates', () => {
   it('returns [] for unparseable response without throwing', async () => {
     const { client } = makeClient({ status: 200, body: '{not-json' });
     expect(await client.listCertificates()).toEqual([]);
+  });
+
+  // QA-FINDING-07 regression. A freshly installed VPS has no `certificates`
+  // key under the tls app at all, so Caddy rejects the traversal with 400
+  // instead of the 404 this client anticipated — and every cert-state reader
+  // (CertJobScheduler probe, CertWatcher reconcile) threw on a brand new host.
+  it('returns [] when Caddy rejects the traversal with 400 (no certs on a fresh VPS)', async () => {
+    const { client } = makeClient({
+      status: 400,
+      body: '{"error":"invalid traversal path at: config/apps/tls/certificates"}',
+    });
+    expect(await client.listCertificates()).toEqual([]);
+  });
+
+  // The other shape a real Caddy returns for "no certificates": when the tls
+  // app *is* configured but carries no `certificates` key, the traversal
+  // succeeds and the body is the JSON literal `null`, HTTP 200. Verified
+  // against caddy:2-alpine while reproducing QA-FINDING-07.
+  it('returns [] when Caddy answers 200 with a null body (tls app present, no certs key)', async () => {
+    const { client } = makeClient({ status: 200, body: 'null' });
+    expect(await client.listCertificates()).toEqual([]);
+  });
+
+  it('matches the traversal error regardless of case or surrounding text', async () => {
+    const { client } = makeClient({
+      status: 400,
+      body: 'Invalid Traversal Path at: config/apps/tls/certificates',
+    });
+    expect(await client.listCertificates()).toEqual([]);
+  });
+
+  it('still throws on any other 400 — a real misuse stays loud', async () => {
+    const { client } = makeClient({ status: 400, body: '{"error":"malformed request"}' });
+    await expect(client.listCertificates()).rejects.toMatchObject({
+      name: 'CaddyApiError',
+      status: 400,
+    });
+  });
+
+  it('still throws on 500 — an unhealthy admin is not "no certificates"', async () => {
+    const { client } = makeClient({ status: 500, body: 'internal error' });
+    await expect(client.listCertificates()).rejects.toMatchObject({
+      name: 'CaddyApiError',
+      status: 500,
+    });
   });
 });
 

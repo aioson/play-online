@@ -12,7 +12,11 @@ export interface CaddyCertificate {
 }
 
 export interface CaddyAdminClient {
-  /** Append a route to a configured HTTP server. Returns the route's @id. */
+  /**
+   * Insert a route at the front of a configured HTTP server's route list.
+   * Returns the route's @id. Front, not back: `install.sh` publishes a
+   * `*.<domain>` catch-all, and an appended app route would sit behind it.
+   */
   postRoute(route: CaddyRoute, opts?: { server?: string }): Promise<{ routeId: string }>;
   /** Remove a route by its @id. Idempotent if 404. */
   deleteRoute(routeId: string): Promise<void>;
@@ -87,8 +91,13 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
       throw new TypeError('CaddyAdminClient.postRoute: route must include @id');
     }
     const server = opts.server ?? this.defaultServer;
-    const path = `/config/apps/http/servers/${encodeURIComponent(server)}/routes`;
-    const res = await this.request('POST', path, route);
+    // Index 0, not the collection endpoint. POSTing to `.../routes` appends,
+    // and `install.sh` publishes a `*.<domain>` catch-all as its last route —
+    // an appended app route lands behind it and is never reached, so the
+    // catch-all answers the app's own hostname. Caddy's PUT on an array index
+    // inserts and shifts, putting every app route ahead of it. QA-FINDING-08.
+    const path = `/config/apps/http/servers/${encodeURIComponent(server)}/routes/0`;
+    const res = await this.request('PUT', path, route);
     await discardBody(res);
     return { routeId: route['@id'] };
   }
@@ -124,7 +133,19 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
 
   async listCertificates(): Promise<CaddyCertificate[]> {
     const path = `/config/apps/tls/certificates`;
-    const res = await this.requestAllow404('GET', path);
+    let res: Response;
+    try {
+      res = await this.requestAllow404('GET', path);
+    } catch (err) {
+      // Caddy reports an absent config path two different ways. When the
+      // parent object exists it answers 404; when an *ancestor* is missing —
+      // the state of every freshly installed VPS, whose tls app carries no
+      // `certificates` key at all — it answers 400 `invalid traversal path`.
+      // Both mean "no certificates yet", and this method's contract is to
+      // return an array without throwing. QA-FINDING-07.
+      if (isMissingConfigPathError(err)) return [];
+      throw err;
+    }
     if (res.status === 404) {
       await discardBody(res);
       return [];
@@ -192,6 +213,17 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
       clearTimeout(timer);
     }
   }
+}
+
+// Narrow on purpose: only Caddy's traversal error for an absent ancestor
+// counts as "path not there". Any other 400 (malformed request, bad JSON
+// body) still surfaces as a CaddyApiError so real misuse stays loud.
+function isMissingConfigPathError(err: unknown): boolean {
+  return (
+    err instanceof CaddyApiError &&
+    err.status === 400 &&
+    err.body.toLowerCase().includes('invalid traversal path')
+  );
 }
 
 function requireId(routeId: string): void {
