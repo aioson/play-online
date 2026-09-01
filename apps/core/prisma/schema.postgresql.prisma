@@ -96,6 +96,10 @@ enum AuditAction {
   paas_database_backup
   paas_deployment_create
   paas_webhook_deploy
+  // Refoundation Phase 3 (CAP-refound-panel-security).
+  panel_2fa_enrolled
+  panel_2fa_disabled
+  panel_login_throttled
 }
 
 enum AuditResult {
@@ -297,7 +301,51 @@ model Installation {
   installedAt    DateTime @default(now()) @map("installed_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
+  // Refoundation Phase 3 (CAP-refound-panel-security) — 2FA TOTP opcional do
+  // owner. O segredo fica cifrado em repouso (AES-256-GCM, chave derivada do
+  // INTERNAL_API_SECRET) e `totpEnabledAt` só é preenchido depois que o owner
+  // confirma o primeiro código, para não trancar ninguém fora do painel.
+  totpSecretEncrypted String?   @map("totp_secret_encrypted") @db.VarChar(255)
+  totpSecretIv        String?   @map("totp_secret_iv") @db.VarChar(64)
+  totpSecretAuthTag   String?   @map("totp_secret_auth_tag") @db.VarChar(64)
+  totpEnabledAt       DateTime? @map("totp_enabled_at")
+
+  recoveryCodes PanelRecoveryCode[]
+
   @@map("installations")
+}
+
+// Refoundation Phase 3 (AC-refound-05, BR-refound-05) — janela deslizante de
+// tentativas de login do painel. Fonte única do rate-limit: contamos as linhas
+// da janela por IP e por e-mail. Nunca há lockout permanente — a janela expira
+// sozinha.
+model PanelLoginAttempt {
+  id          BigInt   @id @default(autoincrement())
+  /// E-mail tentado, normalizado em minúsculas.
+  identifier  String   @db.VarChar(320)
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  success     Boolean  @default(false)
+  attemptedAt DateTime @default(now()) @map("attempted_at")
+
+  @@index([identifier, attemptedAt])
+  @@index([ipAddress, attemptedAt])
+  @@map("panel_login_attempts")
+}
+
+// Códigos de recuperação do 2FA: exibidos uma única vez no enrolamento e
+// guardados apenas como hash. Cada código é de uso único (`usedAt`).
+model PanelRecoveryCode {
+  id             BigInt    @id @default(autoincrement())
+  installationId BigInt    @map("installation_id")
+  codeHash       String    @map("code_hash") @db.VarChar(64)
+  usedAt         DateTime? @map("used_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  installation Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
+
+  @@unique([installationId, codeHash])
+  @@index([installationId, usedAt])
+  @@map("panel_recovery_codes")
 }
 
 model App {
@@ -329,6 +377,8 @@ model App {
   installSessions InstallSession[]
   deployLogs      DeployLog[]
   service         Service?
+  // Refoundation Phase 4 (CAP-refound-managed-db).
+  databases       DatabaseService[]
 
   @@index([status])
   @@index([updatedAt(sort: Desc)])
@@ -496,13 +546,23 @@ model DatabaseService {
   createdAt        DateTime       @default(now()) @map("created_at")
   updatedAt        DateTime       @updatedAt @map("updated_at")
 
+  // Refoundation Phase 4 (CAP-refound-managed-db) — o banco gerenciado passa a
+  // servir os apps dos dois canais, não só os services da PaaS. `appId` é o
+  // vínculo direto com o App; nulo nos registros que nasceram pela PaaS.
+  appId BigInt? @map("app_id")
+
   service     Service              @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  // SET NULL, não Cascade: desinstalar o app não pode apagar silenciosamente o
+  // registro do banco, senão o container e o volume ficam órfãos sem nenhuma
+  // superfície para removê-los. Mesmo padrão do audit log (`app_id = NULL`).
+  app         App?                 @relation(fields: [appId], references: [id], onDelete: SetNull)
   credentials DatabaseCredential[]
   bindings    ServiceNetworkBinding[] @relation("DatabaseServiceRecordBindings")
   backupJobs  BackupJob[]
 
   @@index([engine])
   @@index([internalHostname])
+  @@index([appId])
   @@map("database_services")
 }
 
