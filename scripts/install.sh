@@ -204,6 +204,21 @@ check_port_conflicts() {
   log "checking for processes already bound to :80 / :443"
   local conflicts
   conflicts="$(ss -tlnpH 'sport = :80 or sport = :443' 2>/dev/null || true)"
+
+  # Reinstalar por cima de uma instalacao que ja funciona e caminho suportado
+  # (upgrade, ou retomada apos falha parcial). Nesse caso quem ocupa :80/:443
+  # e o Caddy que este mesmo script subiu, e ele nao e conflito de terceiro.
+  # Filtramos pelo MainPID da unit em vez do nome do processo para nao
+  # engolir por acaso um outro caddy que o operador tenha de pe.
+  local own_pid=''
+  if systemctl is-active --quiet caddy.service 2>/dev/null; then
+    own_pid="$(systemctl show -p MainPID --value caddy.service 2>/dev/null || true)"
+  fi
+  if [[ -n "$own_pid" && "$own_pid" != "0" ]]; then
+    conflicts="$(printf '%s\n' "$conflicts" | grep -v "pid=${own_pid}," || true)"
+    conflicts="$(printf '%s\n' "$conflicts" | sed '/^[[:space:]]*$/d')"
+  fi
+
   if [[ -n "$conflicts" ]]; then
     printf '[install] ERROR: another process is listening on :80 and/or :443\n' >&2
     printf '%s\n' "$conflicts" >&2
