@@ -16,6 +16,14 @@ export {
 
 export { probeDns, type DnsProbeResult, type DnsResult } from './dns-probe.js';
 
+export {
+  detectPublicIp,
+  isPublicIpv4,
+  type PublicIpResult,
+  type PublicIpSource,
+  type DetectPublicIpOptions,
+} from './public-ip.js';
+
 export { estimateResources, type ResourceEstimate, type EstimateInput } from './resource-estimator.js';
 
 export { parseEnvExample, type EnvExampleField, type EnvExampleResult } from './env-example-parser.js';
@@ -41,6 +49,17 @@ export {
   type LogEvent,
   type LogStatus,
 } from './log-emitter.js';
+
+export {
+  prepareWizardSession,
+  runWizardInstall,
+  readTarballEntries,
+  encryptWizardFormData,
+  decryptWizardFormData,
+  type WizardRunnerDeps,
+  type PrepareResult,
+  type EncryptedWizardFormData,
+} from './install-runner.js';
 
 export {
   orchestrate,
