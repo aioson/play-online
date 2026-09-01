@@ -1,0 +1,92 @@
+# AIOSON Play Online — VPS simulado (Ubuntu 22.04 + systemd).
+#
+# Reproduz o alvo de produção descrito em docs/e2e-smoke.md § C15 Option B:
+# um host Linux com systemd real, para que as units de scripts/systemd/
+# sejam exercitadas de verdade (enable/start/resurrect no boot) em vez de
+# mockadas.
+#
+# Diferença deliberada em relação a um VPS real: o daemon Docker NÃO roda
+# aqui dentro. O socket do host é montado (ver docker-compose.yml), então os
+# containers que a camada PaaS cria (bancos gerenciados, apps genéricos)
+# nascem como *irmãos* deste container, não como filhos. É o mesmo modelo que
+# Dokploy e Coolify usam em produção, e evita o custo e a fragilidade de
+# Docker-in-Docker.
+
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV container=docker
+ENV LANG=C.UTF-8
+
+# ---------- systemd + toolchain base ----------
+# mariadb-server vem pré-instalado para que `ensure_database` do install.sh
+# seja um no-op rápido: sem isso, todo `docker compose up` refaz o apt.
+RUN apt-get update -qq \
+ && apt-get install -y --no-install-recommends \
+      systemd systemd-sysv dbus dbus-user-session \
+      ca-certificates curl gnupg git build-essential openssl \
+      iproute2 rsync sudo tar xz-utils procps less nano jq \
+      mariadb-server mariadb-client postgresql-client \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---------- poda de units que não fazem sentido em container ----------
+# Receita padrão (jrei/systemd-ubuntu): getty, udev e initctl não têm o que
+# fazer aqui e só produzem ruído/falha no journal.
+RUN find /lib/systemd/system/sysinit.target.wants/ \
+      ! -name 'systemd-tmpfiles-setup.service' -type l -exec rm -f {} + \
+ && rm -f /lib/systemd/system/multi-user.target.wants/* \
+ && rm -f /etc/systemd/system/*.wants/* \
+ && rm -f /lib/systemd/system/local-fs.target.wants/* \
+ && rm -f /lib/systemd/system/sockets.target.wants/*udev* \
+ && rm -f /lib/systemd/system/sockets.target.wants/*initctl* \
+ && rm -f /lib/systemd/system/basic.target.wants/*
+
+# ---------- Node 22 LTS ----------
+# Pinado em 22 de propósito: o host de desenvolvimento pode estar em 24, mas
+# o alvo declarado em package.json engines e no CI é 22.
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+ && apt-get install -y --no-install-recommends nodejs \
+ && rm -rf /var/lib/apt/lists/* \
+ && node --version
+
+# ---------- pnpm 9 + PM2 ----------
+RUN npm install -g pnpm@9 pm2 \
+ && pnpm --version && pm2 --version
+
+# ---------- docker CLI (cliente apenas — o daemon é o do host) ----------
+RUN install -m 0755 -d /etc/apt/keyrings \
+ && curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+      -o /etc/apt/keyrings/docker.asc \
+ && chmod a+r /etc/apt/keyrings/docker.asc \
+ && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu jammy stable" \
+      > /etc/apt/sources.list.d/docker.list \
+ && apt-get update -qq \
+ && apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin \
+ && rm -rf /var/lib/apt/lists/*
+
+# ---------- Caddy ----------
+# O install.sh baixa um build custom (plugins DNS Cloudflare/Route53/Hetzner)
+# de um release do GitHub. Localmente não há DNS-01 para resolver, então o
+# binário oficial basta — provision.sh o entrega via --caddy-binary.
+ARG CADDY_VERSION=2.7.6
+RUN curl -fsSL \
+      "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz" \
+      -o /tmp/caddy.tgz \
+ && mkdir -p /usr/local/share/aioson \
+ && tar -xzf /tmp/caddy.tgz -C /tmp caddy \
+ && install -m 0755 /tmp/caddy /usr/local/share/aioson/caddy \
+ && rm -f /tmp/caddy.tgz /tmp/caddy \
+ && /usr/local/share/aioson/caddy version
+
+# O repo chega por bind mount vindo do Windows; sem isto o git recusa
+# operar nele ("detected dubious ownership").
+RUN git config --system --add safe.directory '*'
+
+COPY provision.sh /usr/local/bin/vps-provision
+COPY sync.sh      /usr/local/bin/vps-sync
+RUN chmod +x /usr/local/bin/vps-provision /usr/local/bin/vps-sync
+
+EXPOSE 80 443 5181 3003 3100
+
+STOPSIGNAL SIGRTMIN+3
+CMD ["/lib/systemd/systemd"]

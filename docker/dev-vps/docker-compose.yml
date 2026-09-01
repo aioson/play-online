@@ -1,0 +1,102 @@
+# AIOSON Play Online — stack de VPS simulado.
+#
+#   docker compose up -d --build      # sobe o "VPS"
+#   docker compose exec vps vps-provision   # roda o install.sh dentro dele
+#
+# Ver README.md para o passo a passo completo.
+
+name: aioson-dev-vps
+
+services:
+  # O "VPS": Ubuntu 22.04 com systemd real, onde o scripts/install.sh roda
+  # exatamente como rodaria num Hostinger/Hetzner.
+  vps:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: aioson/dev-vps:22.04
+    container_name: aioson-vps
+    hostname: aioson-vps
+
+    # systemd precisa de privileged + cgroup do host. Só vale porque isto é
+    # um ambiente de desenvolvimento local descartável.
+    privileged: true
+    cgroup: host
+    stop_signal: SIGRTMIN+3
+
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+
+      # Socket do daemon do host. É assim que a camada PaaS cria containers
+      # (bancos gerenciados, apps genéricos) — como irmãos deste, não filhos.
+      - /var/run/docker.sock:/var/run/docker.sock
+
+      # O repositório do Windows, somente leitura. O install.sh clona daqui
+      # (`--repo /mnt/repo`), então o VPS recebe o HEAD **commitado** — igual
+      # a um deploy real. Para iterar sobre a árvore de trabalho suja use
+      # `vps-sync` (ver README § Iteração rápida).
+      - ../..:/mnt/repo:ro
+
+      # Runtime e código vivem em volumes nomeados: node_modules e engines do
+      # Prisma são binários nativos de Linux e não podem sair de um bind mount
+      # do Windows.
+      - vps_runtime:/opt/aioson/play-online
+      - vps_src:/opt/aioson/play-online-src
+      - vps_caddy:/var/lib/caddy
+      - vps_mysql:/var/lib/mysql
+
+    ports:
+      # Caddy — a porta de entrada de verdade. Portal em <domínio>, painel em
+      # play.<domínio>, apps em *.<domínio>.
+      - "${VPS_HTTP_PORT:-80}:80"
+      - "${VPS_HTTPS_PORT:-443}:443"
+      # Acesso direto para depuração, deslocado para não colidir com um
+      # `pnpm dev:panel`/`dev:portal` rodando no Windows ao mesmo tempo.
+      - "${VPS_PANEL_PORT:-13003}:3003"
+      - "${VPS_PORTAL_PORT:-13100}:3100"
+
+    environment:
+      # Resolve wildcard sem mexer no hosts do Windows: qualquer coisa sob
+      # 127-0-0-1.sslip.io aponta para 127.0.0.1.
+      PLAY_DOMAIN: ${PLAY_DOMAIN:-127-0-0-1.sslip.io}
+      VPS_DB: ${VPS_DB:-mariadb}
+
+  # Provider secundário. O contrato exige que as migrations rodem em MariaDB
+  # *e* Postgres (BR-RC-13); o MariaDB é o operacional, dentro do VPS.
+  postgres:
+    image: postgres:16
+    container_name: aioson-vps-postgres
+    environment:
+      POSTGRES_DB: play_online
+      POSTGRES_USER: play
+      POSTGRES_PASSWORD: playpw
+    ports:
+      - "${VPS_POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - vps_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U play -d play_online"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  vps_runtime:
+  vps_src:
+  vps_caddy:
+  vps_mysql:
+  vps_postgres:
+
+networks:
+  # O nome importa: ManagedDatabaseProvisioner faz
+  # `docker run --network aioson-play-online`, com o nome fixo em
+  # apps/core/src/database-services/provisioner.ts. Sem o `name:` explícito o
+  # compose prefixaria com o nome do projeto e os containers provisionados
+  # não encontrariam a rede.
+  default:
+    name: aioson-play-online
