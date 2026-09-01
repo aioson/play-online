@@ -108,6 +108,37 @@ export interface CreateManagedDatabaseDto {
   database: PaasDatabaseServiceDto;
 }
 
+/**
+ * Refoundation Phase 4 (CAP-refound-managed-db, AC-refound-06) — resultado da
+ * criação a partir do detalhe do app. A senha e a connection string viajam
+ * UMA única vez, na resposta da criação: depois disso só existem cifradas.
+ */
+export interface CreateManagedDatabaseForAppDto {
+  database: PaasDatabaseServiceDto;
+  appSlug: string;
+  /** Exibida uma única vez ao operador. */
+  password: string;
+  /** Pronta para colar no .env do app — sempre loopback (RULE-refound-05). */
+  connectionString: string;
+  /** Nome de env sugerido para injetar no app. */
+  envVarName: string;
+}
+
+/** Linha da listagem de bancos de um app — nunca inclui a senha. */
+export interface AppManagedDatabaseDto {
+  id: string;
+  serviceId: string;
+  engine: PaasDatabaseEngine;
+  databaseName: string;
+  username: string;
+  internalHostname: string;
+  internalPort: number;
+  /** Porta loopback publicada; null significa acessível só pela rede Docker. */
+  publicPort: number | null;
+  containerRef: string | null;
+  createdAt: Date;
+}
+
 export interface ServiceNetworkBindingDto {
   id: string;
   applicationServiceId: string;

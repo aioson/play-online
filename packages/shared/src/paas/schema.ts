@@ -123,6 +123,28 @@ export const createManagedDatabaseInputSchema = z.object({
     .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, 'username must be a SQL identifier'),
 });
 
+// Refoundation Phase 4 (CAP-refound-managed-db, AC-refound-06) — criação do
+// banco a partir do detalhe do app. O painel só conhece o slug do app; o core
+// resolve o Project/Environment interno e a porta loopback.
+export const createManagedDatabaseForAppInputSchema = z.object({
+  appSlug: paasSlugSchema,
+  engine: paasDatabaseEngineSchema,
+  databaseName: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, 'databaseName must be a SQL identifier'),
+  username: z
+    .string()
+    .min(1)
+    .max(64)
+    .regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/, 'username must be a SQL identifier'),
+});
+
+export const listDatabasesForAppInputSchema = z.object({
+  appSlug: paasSlugSchema,
+});
+
 export const connectServiceToDatabaseInputSchema = z.object({
   applicationServiceId: z.string().regex(/^\d+$/, 'applicationServiceId must be a bigint string'),
   databaseServiceId: z.string().regex(/^\d+$/, 'databaseServiceId must be a bigint string'),});
@@ -186,6 +208,8 @@ export type DockerRuntimeHealthInput = z.infer<typeof dockerRuntimeHealthInputSc
 export type CreateGitHubDeploymentInput = z.infer<typeof createGitHubDeploymentInputSchema>;
 export type CreateGenericGitDeploymentInput = z.infer<typeof createGenericGitDeploymentInputSchema>;
 export type CreateManagedDatabaseInput = z.infer<typeof createManagedDatabaseInputSchema>;
+export type CreateManagedDatabaseForAppInput = z.infer<typeof createManagedDatabaseForAppInputSchema>;
+export type ListDatabasesForAppInput = z.infer<typeof listDatabasesForAppInputSchema>;
 export type ConnectServiceToDatabaseInput = z.infer<typeof connectServiceToDatabaseInputSchema>;
 export type BindDockerDomainInput = z.infer<typeof bindDockerDomainInputSchema>;
 export type TriggerWebhookDeploymentInput = z.infer<typeof triggerWebhookDeploymentInputSchema>;

@@ -172,6 +172,8 @@ function makeServicesStub(): AppServices {
       },
       environment: {
         findUnique: vi.fn().mockResolvedValue({ id: 10n }),
+        // Refoundation Phase 4: the internal anchor already exists in these tests.
+        findFirst: vi.fn().mockResolvedValue({ id: 10n }),
         create: vi.fn().mockResolvedValue(environment),
       },
       service: {
@@ -235,10 +237,24 @@ function makeServicesStub(): AppServices {
           return Promise.resolve(service);
         }),
         update: vi.fn().mockResolvedValue(runningDockerService),
+        // Refoundation Phase 4 (AC-refound-06): remover o banco de um app apaga
+        // o service, e o cascade leva o DatabaseService junto.
+        delete: vi.fn().mockResolvedValue(databaseService),
       },
       databaseService: {
-        create: vi.fn().mockResolvedValue(databaseRecord),
+        create: vi.fn().mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+          Promise.resolve({ ...databaseRecord, ...data, id: databaseRecord.id }),
+        ),
         findUnique: vi.fn().mockResolvedValue(databaseRecordWithService),
+        // Refoundation Phase 4: listByApp + loopback port allocation.
+        findMany: vi.fn(async ({ where }: { where?: { appId?: bigint } } = {}) =>
+          where?.appId === 7n ? [{ ...databaseRecord, appId: 7n, publicPort: 3500 }] : [],
+        ),
+      },
+      app: {
+        findUnique: vi.fn(async ({ where }: { where: { slug?: string } }) =>
+          where.slug === 'demo-app' ? { id: 7n, slug: 'demo-app' } : null,
+        ),
       },
       serviceNetworkBinding: {
         create: vi.fn().mockResolvedValue(databaseBinding),
@@ -1174,5 +1190,142 @@ describe('SF-04 actor provenance', () => {
     expect(event.actorUserId).toBe('usr_1');
     expect(event.metadata.actor_kind).toBe('panel');
     expect(event.metadata.actor_transport).toBe('http');
+  });
+});
+
+describe('managed databases for apps (Refoundation Phase 4)', () => {
+  it('AC-refound-06: createForApp returns the credential once and a loopback connection string', async () => {
+    const services = makeServicesStub();
+    const caller = appRouter.createCaller(makeCtx(true, services));
+
+    const result = await caller.databases.createForApp({
+      appSlug: 'demo-app',
+      engine: 'postgres',
+      databaseName: 'appdb',
+      username: 'appuser',
+    });
+
+    expect(result.appSlug).toBe('demo-app');
+    expect(result.envVarName).toBe('DATABASE_URL');
+    expect(result.password).toBeTruthy();
+    // RULE-refound-05: never a public address.
+    expect(result.connectionString.startsWith('postgresql://')).toBe(true);
+    expect(result.connectionString).toContain('@127.0.0.1:');
+    expect(result.connectionString).not.toContain('0.0.0.0');
+    expect(result.connectionString).toContain(encodeURIComponent(result.password));
+    // The listing DTO never carries the secret back.
+    expect(JSON.stringify(result.database)).not.toContain(result.password);
+
+    const audit = (services.audit.log as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0];
+    expect(audit.action).toBe('paas_database_create');
+    expect(audit.metadata.scope).toBe('app');
+    expect(audit.appSlug).toBe('demo-app');
+  });
+
+  it('AC-refound-06: an unknown app is rejected before any Docker work', async () => {
+    const services = makeServicesStub();
+    const caller = appRouter.createCaller(makeCtx(true, services));
+
+    await expect(
+      caller.databases.createForApp({
+        appSlug: 'ghost-app',
+        engine: 'postgres',
+        databaseName: 'appdb',
+        username: 'appuser',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+    expect(services.dockerRunner.run).not.toHaveBeenCalled();
+  });
+
+  it('AC-refound-06: listByApp returns the app databases without any credential', async () => {
+    const caller = appRouter.createCaller(makeCtx(true));
+
+    const rows = await caller.databases.listByApp({ appSlug: 'demo-app' });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ engine: 'postgres', publicPort: 3500 });
+    expect(JSON.stringify(rows)).not.toContain('password');
+    expect(JSON.stringify(rows)).not.toContain('secret');
+  });
+
+  it('AC-refound-06: listByApp rejects an unknown app', async () => {
+    const caller = appRouter.createCaller(makeCtx(true));
+
+    await expect(caller.databases.listByApp({ appSlug: 'ghost-app' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+
+  it('AC-refound-06: removing an app database deletes the record, so the app can create another one', async () => {
+    const services = makeServicesStub();
+    // Um banco criado por createForApp: tem appId e porta loopback publicada.
+    (services.prisma.databaseService.findUnique as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 70n,
+      serviceId: 23n,
+      engine: 'postgres',
+      databaseName: 'appdb',
+      username: 'appuser',
+      internalHostname: 'main-db.db.internal',
+      internalPort: 5432,
+      volumeName: 'aioson-db-main-db-data',
+      containerRef: 'container-main-db',
+      publicPort: 3500,
+      appId: 7n,
+      service: { id: 23n, slug: 'main-db', status: 'running' },
+    });
+    const caller = appRouter.createCaller(makeCtx(true, services));
+
+    const result = await caller.databases.destructiveAction({
+      databaseServiceId: '70',
+      action: 'delete',
+      confirmation: 'DELETE main-db',
+      actorUserId: 'usr_1',
+    });
+
+    expect(result).toEqual({ ok: true, status: 'archived' });
+    expect(services.dockerRunner.run).toHaveBeenCalledWith(['rm', '-f', 'container-main-db'], { timeoutMs: 60_000 });
+    expect(services.dockerRunner.run).toHaveBeenCalledWith(['volume', 'rm', 'aioson-db-main-db-data'], { timeoutMs: 60_000 });
+    // O container e o volume já não existem: manter a linha faria o detalhe do
+    // app listar um banco fantasma, prenderia a porta 3500 e ocuparia o slug
+    // `main-db`, bloqueando qualquer criação seguinte.
+    expect(services.prisma.service.delete).toHaveBeenCalledWith({ where: { id: 23n } });
+    expect(services.prisma.service.update).not.toHaveBeenCalled();
+
+    const audit = (services.audit.log as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0];
+    expect(audit.metadata.recordRemoved).toBe(true);
+    expect(audit.metadata.appId).toBe('7');
+  });
+
+  it('AC-refound-06: a PaaS database without an app keeps the archive semantics', async () => {
+    const services = makeServicesStub();
+    const caller = appRouter.createCaller(makeCtx(true, services));
+
+    await caller.databases.destructiveAction({
+      databaseServiceId: '70',
+      action: 'delete',
+      confirmation: 'DELETE main-db',
+      actorUserId: 'usr_1',
+    });
+
+    expect(services.prisma.service.delete).not.toHaveBeenCalled();
+    expect(services.prisma.service.update).toHaveBeenCalledWith({
+      where: { id: 23n },
+      data: { status: 'archived' },
+    });
+  });
+
+  it('AC-refound-06: both procedures reject unauthenticated callers', async () => {
+    const caller = appRouter.createCaller(makeCtx(false));
+
+    await expect(
+      caller.databases.createForApp({
+        appSlug: 'demo-app',
+        engine: 'postgres',
+        databaseName: 'appdb',
+        username: 'appuser',
+      }),
+    ).rejects.toBeInstanceOf(TRPCError);
+    await expect(caller.databases.listByApp({ appSlug: 'demo-app' })).rejects.toBeInstanceOf(TRPCError);
   });
 });

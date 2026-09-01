@@ -5,6 +5,8 @@ import {
   decryptDatabaseSecret,
   encryptDatabaseSecret,
   generateDatabasePassword,
+  MANAGED_DB_PORT_RANGE,
+  ManagedDatabasePortExhaustedError,
   ManagedDatabaseProvisioner,
 } from '../../src/database-services/index.js';
 import type { DockerCommandRunner } from '../../src/docker/index.js';
@@ -79,7 +81,25 @@ function makePrismaStub(opts: { environmentExists?: boolean } = {}) {
         Promise.resolve({ id: 40n, ...data, createdAt: now }),
       ),
     },
+    app: {
+      findUnique: vi.fn(async ({ where }: { where: { slug?: string } }) =>
+        where.slug === 'demo-app' ? { id: 7n, slug: 'demo-app' } : null,
+      ),
+    },
+    project: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({ id: 5n }),
+    },
   } as unknown as PrismaClient;
+}
+
+/** Prisma stub whose databaseService.findMany reports the ports already taken. */
+function withTakenPorts(prisma: PrismaClient, ports: number[]): PrismaClient {
+  const target = prisma as unknown as { databaseService: Record<string, unknown> };
+  target.databaseService.findMany = vi
+    .fn()
+    .mockResolvedValue(ports.map((publicPort) => ({ publicPort })));
+  return prisma;
 }
 
 describe('managed database secret crypto', () => {
@@ -281,5 +301,144 @@ describe('ManagedDatabaseProvisioner', () => {
     await expect(provisioner.connectApplication({ applicationServiceId: 21n, databaseServiceId: 99n })).resolves.toBeNull();
 
     expect(prisma.serviceNetworkBinding.create).toHaveBeenCalledOnce();
+  });
+  // --- Refoundation Phase 4: banco gerenciado a serviço dos apps -----------
+  // AC-refound-06 / RULE-refound-05.
+
+  it('AC-refound-06 / RULE-refound-05: an app database publishes only on 127.0.0.1', async () => {
+    const prisma = withTakenPorts(makePrismaStub(), []);
+    const dockerRunner = makeDockerRunner();
+
+    const result = await new ManagedDatabaseProvisioner(prisma, dockerRunner, async () => true).create({
+      environmentId: 10n,
+      slug: 'demo-app-db',
+      name: 'Banco de demo-app',
+      engine: 'postgres',
+      databaseName: 'appdb',
+      username: 'appuser',
+      appId: 7n,
+    });
+
+    expect(result).not.toBeNull();
+    const runArgs = (dockerRunner.run as unknown as { mock: { calls: [string[]][] } }).mock.calls
+      .map(([args]) => args)
+      .find((args) => args[0] === 'run')!;
+
+    const publishIndex = runArgs.indexOf('-p');
+    expect(publishIndex).toBeGreaterThan(-1);
+    const publishSpec = runArgs[publishIndex + 1]!;
+    expect(publishSpec.startsWith('127.0.0.1:')).toBe(true);
+    expect(publishSpec).toMatch(/^127\.0\.0\.1:35\d\d:5432$/);
+    // Never a wildcard bind — that would put the database on the public internet.
+    expect(runArgs.join(' ')).not.toContain('0.0.0.0');
+    expect(result!.database.publicPort).toBe(MANAGED_DB_PORT_RANGE.start);
+    expect(result!.database.appId).toBe(7n);
+  });
+
+  it('AC-refound-06: a PaaS database (no appId) keeps publishing no port at all', async () => {
+    const prisma = withTakenPorts(makePrismaStub(), []);
+    const dockerRunner = makeDockerRunner();
+
+    const result = await new ManagedDatabaseProvisioner(prisma, dockerRunner, async () => true).create({
+      environmentId: 10n,
+      slug: 'main-db',
+      name: 'Main DB',
+      engine: 'postgres',
+      databaseName: 'appdb',
+      username: 'appuser',
+    });
+
+    const runArgs = (dockerRunner.run as unknown as { mock: { calls: [string[]][] } }).mock.calls
+      .map(([args]) => args)
+      .find((args) => args[0] === 'run')!;
+
+    expect(runArgs).not.toContain('-p');
+    expect(result!.database.publicPort).toBeNull();
+  });
+
+  it('AC-refound-06: an occupied loopback port is skipped by the bind-check', async () => {
+    const prisma = withTakenPorts(makePrismaStub(), [MANAGED_DB_PORT_RANGE.start]);
+    const dockerRunner = makeDockerRunner();
+    const probed: number[] = [];
+
+    const result = await new ManagedDatabaseProvisioner(prisma, dockerRunner, async (port) => {
+      probed.push(port);
+      // 3501 is bound by something outside our records; 3502 is free.
+      return port !== MANAGED_DB_PORT_RANGE.start + 1;
+    }).create({
+      environmentId: 10n,
+      slug: 'demo-app-db',
+      name: 'Banco de demo-app',
+      engine: 'mariadb',
+      databaseName: 'appdb',
+      username: 'appuser',
+      appId: 7n,
+    });
+
+    // The persisted port was never probed; the occupied one was rejected.
+    expect(probed).toEqual([MANAGED_DB_PORT_RANGE.start + 1, MANAGED_DB_PORT_RANGE.start + 2]);
+    expect(result!.database.publicPort).toBe(MANAGED_DB_PORT_RANGE.start + 2);
+  });
+
+  it('AC-refound-06: an exhausted range fails before touching Docker', async () => {
+    const prisma = withTakenPorts(makePrismaStub(), []);
+    const dockerRunner = makeDockerRunner();
+
+    await expect(
+      new ManagedDatabaseProvisioner(prisma, dockerRunner, async () => false).create({
+        environmentId: 10n,
+        slug: 'demo-app-db',
+        name: 'Banco de demo-app',
+        engine: 'postgres',
+        databaseName: 'appdb',
+        username: 'appuser',
+        appId: 7n,
+      }),
+    ).rejects.toBeInstanceOf(ManagedDatabasePortExhaustedError);
+
+    expect(dockerRunner.run).not.toHaveBeenCalled();
+  });
+
+  it('AC-refound-06: the H-01 rollback still removes container and volume for an app database', async () => {
+    const prisma = withTakenPorts(makePrismaStub(), []);
+    (prisma.databaseService.create as unknown as { mockRejectedValueOnce: (e: Error) => void })
+      .mockRejectedValueOnce(new Error('database row write failed'));
+    const dockerRunner = makeDockerRunner();
+
+    await expect(
+      new ManagedDatabaseProvisioner(prisma, dockerRunner, async () => true).create({
+        environmentId: 10n,
+        slug: 'demo-app-db',
+        name: 'Banco de demo-app',
+        engine: 'postgres',
+        databaseName: 'appdb',
+        username: 'appuser',
+        appId: 7n,
+      }),
+    ).rejects.toThrow('database row write failed');
+
+    expect(dockerRunner.run).toHaveBeenCalledWith(['rm', '-f', 'container-ref-from-docker'], {
+      timeoutMs: 60_000,
+    });
+    expect(dockerRunner.run).toHaveBeenCalledWith(['volume', 'rm', 'aioson-db-demo-app-db-data'], {
+      timeoutMs: 60_000,
+    });
+  });
+
+  it('AC-refound-06: the internal anchor is created once and reused afterwards', async () => {
+    const prisma = makePrismaStub();
+    const environment = (prisma as unknown as { environment: Record<string, unknown> }).environment;
+    environment.findFirst = vi
+      .fn()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValue({ id: 11n });
+    environment.create = vi.fn().mockResolvedValue({ id: 11n });
+
+    const provisioner = new ManagedDatabaseProvisioner(prisma, makeDockerRunner(), async () => true);
+
+    await expect(provisioner.ensureInternalEnvironment()).resolves.toBe(11n);
+    await expect(provisioner.ensureInternalEnvironment()).resolves.toBe(11n);
+
+    expect(environment.create).toHaveBeenCalledOnce();
   });
 });

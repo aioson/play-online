@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
 import type { DockerCommandRunner } from '../docker/index.js';
+import { isPortFree } from '../port-allocator/bind-check.js';
 import { encryptDatabaseSecret, generateDatabasePassword } from './secret-crypto.js';
 
 export type DatabaseEngine = 'postgres' | 'mysql' | 'mariadb';
@@ -12,14 +13,59 @@ export interface CreateManagedDatabaseInput {
   engine: DatabaseEngine;
   databaseName: string;
   username: string;
+  /**
+   * Refoundation Phase 4 (CAP-refound-managed-db) — quando presente, o banco
+   * pertence a um App dos dois canais. Apps v1 rodam em PM2 no host e não
+   * alcançam o alias da rede Docker, então o container também publica uma
+   * porta em 127.0.0.1 (NUNCA 0.0.0.0 — RULE-refound-05).
+   */
+  appId?: bigint;
 }
 
 const INTERNAL_NETWORK = 'aioson-play-online';
+
+/** Faixa de portas loopback reservada aos bancos gerenciados dos apps. */
+export const MANAGED_DB_PORT_RANGE = { start: 3500, end: 3599 } as const;
+
+export class ManagedDatabasePortExhaustedError extends Error {
+  constructor(range: { start: number; end: number }) {
+    super(`no free loopback port for a managed database in ${range.start}-${range.end}`);
+    this.name = 'ManagedDatabasePortExhaustedError';
+  }
+}
+
+/**
+ * Escolhe a primeira porta loopback livre da faixa: descarta as já persistidas
+ * e confirma com bind-check imediatamente antes do `docker run`, o mesmo
+ * critério do PortAllocator dos apps.
+ */
+export async function allocateLoopbackPort(
+  prisma: PrismaClient,
+  probe: (port: number) => Promise<boolean> = (port) => isPortFree(port),
+  range: { start: number; end: number } = MANAGED_DB_PORT_RANGE,
+): Promise<number> {
+  const taken = new Set(
+    (
+      await prisma.databaseService.findMany({
+        where: { publicPort: { not: null } },
+        select: { publicPort: true },
+      })
+    ).map((row) => row.publicPort as number),
+  );
+
+  for (let port = range.start; port <= range.end; port++) {
+    if (taken.has(port)) continue;
+    if (await probe(port)) return port;
+  }
+  throw new ManagedDatabasePortExhaustedError(range);
+}
 
 export class ManagedDatabaseProvisioner {
   constructor(
     private readonly prisma: PrismaClient,
     private readonly dockerRunner: DockerCommandRunner,
+    /** Injectable bind-check, so tests can simulate an occupied port. */
+    private readonly probePort: (port: number) => Promise<boolean> = (port) => isPortFree(port),
   ) {}
 
   async create(input: CreateManagedDatabaseInput) {
@@ -29,9 +75,23 @@ export class ManagedDatabaseProvisioner {
     });
     if (!environment) return null;
 
+    // Banco de um App precisa de porta loopback: o app roda em PM2 no host e
+    // não enxerga o alias da rede Docker. Escolhida ANTES do docker run e
+    // confirmada por bind-check (RULE-refound-05: sempre 127.0.0.1).
+    const loopbackPort = input.appId
+      ? await allocateLoopbackPort(this.prisma, this.probePort)
+      : null;
+
     const password = generateDatabasePassword();
     const encrypted = encryptDatabaseSecret(password);
-    const runtime = runtimeFor(input.engine, input.slug, input.databaseName, input.username, password);
+    const runtime = runtimeFor(
+      input.engine,
+      input.slug,
+      input.databaseName,
+      input.username,
+      password,
+      loopbackPort,
+    );
 
     let volumeName: string | null = null;
     let containerRef: string | null = null;
@@ -65,7 +125,8 @@ export class ManagedDatabaseProvisioner {
           internalPort: runtime.internalPort,
           volumeName: runtime.volumeName,
           containerRef,
-          publicPort: null,
+          publicPort: loopbackPort,
+          ...(input.appId ? { appId: input.appId } : {}),
           credentials: {
             create: {
               kind: 'primary',
@@ -78,11 +139,45 @@ export class ManagedDatabaseProvisioner {
         },
       });
 
-      return { service, database };
+      return { service, database, password };
     } catch (error) {
       await cleanupManagedDatabaseRuntime(this.dockerRunner, { containerRef, volumeName });
       throw error;
     }
+  }
+
+  /**
+   * Cria (ou reusa) o Project/Environment interno onde ficam os bancos dos
+   * apps. A PaaS genérica saiu do painel, mas o modelo Project→Environment→
+   * Service segue sendo a casa dos services no core — a âncora evita
+   * duplicar o modelo só para os apps.
+   */
+  async ensureInternalEnvironment(): Promise<bigint> {
+    const projectSlug = 'aioson-apps-internal';
+    const environmentSlug = 'production';
+
+    const existing = await this.prisma.environment.findFirst({
+      where: { slug: environmentSlug, project: { slug: projectSlug } },
+      select: { id: true },
+    });
+    if (existing) return existing.id;
+
+    const project =
+      (await this.prisma.project.findUnique({ where: { slug: projectSlug }, select: { id: true } })) ??
+      (await this.prisma.project.create({
+        data: {
+          slug: projectSlug,
+          name: 'Apps do Play (interno)',
+          description: 'Âncora interna dos bancos gerenciados dos apps. Não aparece no painel.',
+        },
+        select: { id: true },
+      }));
+
+    const environment = await this.prisma.environment.create({
+      data: { projectId: project.id, slug: environmentSlug, name: 'production' },
+      select: { id: true },
+    });
+    return environment.id;
   }
 
   async connectApplication(input: { applicationServiceId: bigint; databaseServiceId: bigint }) {
@@ -134,12 +229,22 @@ async function cleanupManagedDatabaseRuntime(
   }
 }
 
+/**
+ * RULE-refound-05 — quando há porta loopback, ela é publicada explicitamente
+ * em `127.0.0.1`. `-p <porta>:<interna>` sem host faria o Docker escutar em
+ * 0.0.0.0 e expor o banco na internet.
+ */
+function loopbackPublishArgs(loopbackPort: number | null, internalPort: number): string[] {
+  return loopbackPort === null ? [] : ['-p', `127.0.0.1:${loopbackPort}:${internalPort}`];
+}
+
 function runtimeFor(
   engine: DatabaseEngine,
   slug: string,
   databaseName: string,
   username: string,
   password: string,
+  loopbackPort: number | null = null,
 ): {
   containerName: string;
   internalHostname: string;
@@ -152,10 +257,11 @@ function runtimeFor(
   const volumeName = `aioson-db-${slug}-data`;
 
   if (engine === 'postgres') {
+    const internalPort = 5432;
     return {
       containerName,
       internalHostname,
-      internalPort: 5432,
+      internalPort,
       volumeName,
       runArgs: [
         'run',
@@ -166,6 +272,7 @@ function runtimeFor(
         INTERNAL_NETWORK,
         '--network-alias',
         internalHostname,
+        ...loopbackPublishArgs(loopbackPort, internalPort),
         '-v',
         `${volumeName}:/var/lib/postgresql/data`,
         '-e',
@@ -180,10 +287,11 @@ function runtimeFor(
   }
 
   const image = engine === 'mariadb' ? 'mariadb:11' : 'mysql:8';
+  const internalPort = 3306;
   return {
     containerName,
     internalHostname,
-    internalPort: 3306,
+    internalPort,
     volumeName,
     runArgs: [
       'run',
@@ -194,6 +302,7 @@ function runtimeFor(
       INTERNAL_NETWORK,
       '--network-alias',
       internalHostname,
+      ...loopbackPublishArgs(loopbackPort, internalPort),
       '-v',
       `${volumeName}:/var/lib/mysql`,
       '-e',
