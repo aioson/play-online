@@ -16,6 +16,13 @@ export interface InstallationRow {
   version: string;
   installedAt: Date;
   updatedAt: Date;
+  // Refoundation Phase 3 (CAP-refound-panel-security) — 2FA TOTP opcional.
+  // `totpEnabledAt` só é preenchido depois que o owner confirma o primeiro
+  // código; até lá o enrolamento não bloqueia o login.
+  totpSecretEncrypted: string | null;
+  totpSecretIv: string | null;
+  totpSecretAuthTag: string | null;
+  totpEnabledAt: Date | null;
 }
 
 export interface FirstRunInput {

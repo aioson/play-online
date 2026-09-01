@@ -14,7 +14,12 @@ export type PanelAuditAction =
   | 'panel_login'
   | 'panel_login_rejected'
   | 'panel_logout'
-  | 'panel_session_expired';
+  | 'panel_session_expired'
+  // Refoundation Phase 3 (CAP-refound-panel-security) — migration 0015 adiciona
+  // estes valores ao enum AuditAction do banco.
+  | 'panel_login_throttled'
+  | 'panel_2fa_enrolled'
+  | 'panel_2fa_disabled';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

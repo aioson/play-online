@@ -9,15 +9,18 @@ import {
   CardTitle,
   CardDescription,
 } from '../../../components/ui/card.js';
+import { TwoFactorCard } from '../../../components/features/TwoFactorCard.js';
 
 // Phase 3 (panel-ui-core, slice 35) — Settings.
-// Architect Phase 3 round 2: Settings is **read-only in v1** (operator
+// Architect Phase 3 round 2: Settings started **read-only in v1** (operator
 // edits happen via CLI / install.sh / direct VPS). The page exists so the
 // sidebar link goes somewhere meaningful and the owner has a single place
 // to see installation identity + counts.
 //
-// Out-of-scope v1: edit Installation row, CAPTCHA / 2FA, password recovery
-// UI, DB backup automation. Each surface has a CLI hint instead.
+// Refoundation Phase 3 (CAP-refound-panel-security, F5) promoted 2FA out of
+// out-of-scope: the Security card below enrolls/disables TOTP. Still out of
+// scope: CAPTCHA and IP allowlist (F5), editing the Installation row and
+// password recovery UI — each keeps its CLI hint instead.
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +45,11 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted">{t('subtitle')}</p>
       </header>
+
+      <TwoFactorCard
+        enabled={installation?.totpEnabledAt != null}
+        enabledAt={installation?.totpEnabledAt?.toISOString().slice(0, 10) ?? null}
+      />
 
       <Card>
         <CardHeader>

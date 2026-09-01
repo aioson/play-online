@@ -5,7 +5,25 @@ import { randomBytes, createCipheriv, randomUUID } from 'node:crypto';
 import { getSessionOptions, type PanelSessionData } from '../../lib/session.js';
 import { prisma } from '../../lib/db.js';
 
+// Atalho de desenvolvimento: cria a Installation e uma OwnerSession sem
+// credencial nenhuma.
+//
+// Refoundation Phase 3 (CAP-refound-panel-security, PROM-12) — esta rota é
+// FECHADA por padrão. Um GET não autenticado que reivindica a instalação e
+// emite sessão de owner por 30 dias anula por completo o rate-limit e o 2FA
+// que o login de verdade aplica: quem alcançasse `/dev-login` num VPS viraria
+// dono do painel. Abrir exige `PANEL_DEV_LOGIN=1` explicitamente no ambiente,
+// o que nenhum `.env` de produção tem.
+export function isDevLoginEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.PANEL_DEV_LOGIN === '1';
+}
+
 export async function GET() {
+  if (!isDevLoginEnabled()) {
+    // 404, não 403: a rota simplesmente não existe em produção.
+    return new NextResponse('Not Found', { status: 404 });
+  }
+
   const DEV_SESSION_ID = 'dev-session-local-' + randomUUID().slice(0, 20);
   const DEV_USER_ID = 'dev-user-local';
   const DEV_EMAIL = 'dev@localhost';

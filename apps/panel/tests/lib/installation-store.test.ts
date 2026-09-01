@@ -30,6 +30,10 @@ function makeFake() {
         version: data.version!,
         installedAt: new Date(),
         updatedAt: new Date(),
+        totpSecretEncrypted: null,
+        totpSecretIv: null,
+        totpSecretAuthTag: null,
+        totpEnabledAt: null,
       };
       return row;
     },
@@ -83,6 +87,10 @@ describe('PrismaInstallationStore', () => {
       version: '0.1.0',
       installedAt: new Date(),
       updatedAt: new Date(),
+      totpSecretEncrypted: null,
+      totpSecretIv: null,
+      totpSecretAuthTag: null,
+      totpEnabledAt: null,
     });
     const store = new PrismaInstallationStore(prisma);
     const result = await store.firstRun({

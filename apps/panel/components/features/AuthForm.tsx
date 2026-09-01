@@ -9,6 +9,11 @@ import type { AuthActionState } from '../../lib/auth-actions.js';
 // Server Action é injetada via `action` prop. useActionState capta erros
 // retornados; sucesso normalmente redirect (action joga via next/navigation,
 // nunca chega a state ok=true em prática).
+//
+// Refoundation Phase 3 (AC-refound-05): quando a action responde
+// `totp_required`, o formulário passa a pedir o código do segundo fator. As
+// credenciais ficam no DOM (campos controlados pelo browser) e são reenviadas
+// junto com o código — a validação é sempre no servidor.
 export interface AuthFormProps {
   action: (
     state: AuthActionState,
@@ -25,6 +30,11 @@ export function AuthForm({ action, submitLabel, nextPath }: AuthFormProps) {
     null,
   );
   const t = useTranslations('common');
+  const tAuth = useTranslations('auth.login');
+
+  const reason = state && !state.ok && 'reason' in state ? state.reason : null;
+  const needsSecondFactor = reason === 'totp_required' || reason === 'totp_invalid';
+  const throttled = reason === 'rate_limited';
 
   return (
     <form action={formAction} className="space-y-4">
@@ -51,13 +61,36 @@ export function AuthForm({ action, submitLabel, nextPath }: AuthFormProps) {
           className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
         />
       </label>
+
+      {needsSecondFactor && (
+        <label className="block">
+          <span className="text-sm font-medium">{tAuth('totpLabel')}</span>
+          <input
+            type="text"
+            name="totpCode"
+            required
+            autoFocus
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={14}
+            placeholder={tAuth('totpPlaceholder')}
+            className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 font-mono text-sm focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+          />
+          <span className="mt-1 block text-xs text-muted">{tAuth('totpHint')}</span>
+        </label>
+      )}
+
       {state && !state.ok && 'errorMessage' in state && (
-        <p className="text-sm text-danger" role="alert">
+        <p
+          className={`text-sm ${throttled ? 'text-warning' : 'text-danger'}`}
+          role="alert"
+        >
           {state.errorMessage}
         </p>
       )}
-      <Button type="submit" disabled={isPending} className="w-full">
-        {isPending ? t('loading') : submitLabel}
+
+      <Button type="submit" disabled={isPending || throttled} className="w-full">
+        {isPending ? t('loading') : needsSecondFactor ? tAuth('verify') : submitLabel}
       </Button>
     </form>
   );
