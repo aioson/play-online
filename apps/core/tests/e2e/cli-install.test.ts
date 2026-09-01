@@ -30,6 +30,7 @@ import { createPm2Client, type Pm2ClientLike } from '../../src/pm2-wrapper/clien
 import { LocalSourceDownloader } from '../../src/cli/runners/local-source-downloader.js';
 import { TarExtractor } from '../../src/cli/runners/tar-extractor.js';
 import { buildDemoTarball } from '../fixtures/build-fixture.mjs';
+import { describeResult } from '../helpers/describe-result.js';
 
 const ENABLED = process.env.E2E_DB === '1';
 const DATABASE_URL = process.env.DATABASE_URL ?? '';
@@ -85,7 +86,7 @@ describe.skipIf(!ENABLED)('E2E — CLI install lifecycle (C2)', () => {
       installRoot,
       readyTimeoutMs: 15_000,
     });
-    expect(installed.ok, JSON.stringify(installed)).toBe(true);
+    expect(installed.ok, describeResult(installed)).toBe(true);
     if (!installed.ok) return;
     expect(installed.slug).toBe(SLUG);
     expect(installed.port).toBeGreaterThanOrEqual(3300);
@@ -117,13 +118,17 @@ describe.skipIf(!ENABLED)('E2E — CLI install lifecycle (C2)', () => {
 
     // 6. Uninstall — destructive: row gone, install_dir gone, audit preserved.
     const removed = await services.uninstall.uninstall({ slug: SLUG, actorUserId: ACTOR });
-    expect(removed.ok, JSON.stringify(removed)).toBe(true);
+    expect(removed.ok, describeResult(removed)).toBe(true);
     if (!removed.ok) return;
 
     const afterRemove = await prisma.app.findUnique({ where: { slug: SLUG } });
     expect(afterRemove).toBeNull();
 
     // Audit row should still be there with app_id = null and app_slug preserved.
+    // Flush first: `AuditLogger.log()` is fire-and-forget by spec, so the
+    // uninstall entry can still be in flight here. Same race that made the C4
+    // test fail on its cert_issued assertion. QA-FINDING-06.
+    await services.audit.flush();
     const auditRows = await prisma.installAuditLog.findMany({
       where: { appSlug: SLUG },
       orderBy: { timestamp: 'asc' },

@@ -37,6 +37,7 @@ import {
   PrismaAppDomainStore,
 } from '../../src/caddy/index.js';
 import { AuditLogger, PrismaAuditAdapter } from '../../src/audit/index.js';
+import { describeResult } from '../helpers/describe-result.js';
 
 const ENABLED = process.env.E2E_CADDY === '1' && process.env.E2E_DB === '1';
 const DATABASE_URL = process.env.DATABASE_URL ?? '';
@@ -108,7 +109,7 @@ describe.skipIf(!ENABLED)('E2E — Caddy bind/unbind round-trip (C3)', () => {
       port: 3300,
       actorUserId: 'usr_e2e',
     });
-    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(result.ok, describeResult(result)).toBe(true);
     if (!result.ok) return;
 
     // DB: row persisted with caddy_route_id matching our deterministic @id.
@@ -132,7 +133,7 @@ describe.skipIf(!ENABLED)('E2E — Caddy bind/unbind round-trip (C3)', () => {
       hostname: HOSTNAME,
       actorUserId: 'usr_e2e',
     });
-    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(result.ok, describeResult(result)).toBe(true);
 
     // DB: row still exists (soft-delete preserves history) but removed_at != null.
     const row = await prisma.appDomain.findFirst({

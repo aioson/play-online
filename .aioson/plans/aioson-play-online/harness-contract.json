@@ -211,8 +211,8 @@
       "description": "CLI install lifecycle completo end-to-end (AC-RC-08)",
       "assertion": "tests/e2e/cli-install.test.ts passes — `play-online install <fixture-app>` executa download+npm+build+migrate+start sem orphan state",
       "binary": true,
-      "status": "green",
-      "evidence": "apps/core/tests/e2e/cli-install.test.ts — runs against real MariaDB + real PM2 in CI e2e-smoke job; covers install → HTTP /api/health → stop → uninstall + audit preservation"
+      "status": "documented",
+      "evidence": "REAUDITADO 2026-09-01 (QA-FINDING-06). O `green` anterior era falso: o teste lançava TypeError no caminho de sucesso (`JSON.stringify` de um bigint do Prisma na mensagem de `expect`), logo o step de CI que o contrato citava não podia passar. Corrigido — serializer bigint-safe (`tests/helpers/describe-result.ts`) mais `services.audit.flush()` antes das asserções de auditoria. NÃO executado como teste: exige PM2 e `npm` real, e o host de dev é Windows (`execFile npm` → ENOENT). O que a assertion descreve foi verificado ao vivo pelo @qa em `docker/dev-vps` pela CLI de produção no commit 5070072: install → status running → GET /api/health {\"ok\":true,\"slug\":\"demo\"} → uninstall completo com auditoria preservada (app_id NULL, app_slug mantido). Volta a `green` na primeira execução observada do próprio teste (CI e2e-smoke ou operador com E2E_DB=1)."
     },
     {
       "id": "C3",
@@ -220,7 +220,7 @@
       "assertion": "tests/e2e/caddy-bind.test.ts passes contra um Caddy admin real — proxy.bind() persiste app_domains row + admin.getRoute round-trip + proxy.unbind soft-remove. Cert issuance real (Let's Encrypt staging) é operator-verified separately em docs/e2e-smoke.md § Caddy E2E.",
       "binary": true,
       "status": "documented",
-      "evidence": "apps/core/tests/e2e/caddy-bind.test.ts gated por E2E_CADDY=1 + E2E_DB=1. Operator boota caddy local com scripts/caddy.json.stub + roda 2 testes contra MariaDB real. Cert issuance Let's Encrypt staging exige DNS real + ACME staging credentials — out-of-scope CI runner, documentado em docs/e2e-smoke.md como pre-release operator checklist (alinhado com Phase 1 C15 posture)."
+      "evidence": "REAUDITADO 2026-09-01 (QA-FINDING-06): as duas asserções deste arquivo carregavam o mesmo TypeError de bigint do C2 e também não podiam passar; corrigidas. Segue `documented` — não executado como teste (exige Caddy real + MariaDB juntos). O contrato de admin API que ele exercita foi verificado ao vivo pelo @dev contra um caddy:2-alpine descartável em 2026-09-01: insert em `PUT /config/apps/http/servers/srv0/routes/0` põe a rota do app à frente da wildcard, `GET /id/<routeId>` faz round-trip, `DELETE /id/<routeId>` remove por @id e o subdomínio volta ao catch-all. apps/core/tests/e2e/caddy-bind.test.ts gated por E2E_CADDY=1 + E2E_DB=1. Operator boota caddy local com scripts/caddy.json.stub + roda 2 testes contra MariaDB real. Cert issuance Let's Encrypt staging exige DNS real + ACME staging credentials— out-of-scope CI runner, documentado em docs/e2e-smoke.md como pre-release operator checklist (alinhado com Phase 1 C15 posture)."
     },
     {
       "id": "C4",
@@ -228,7 +228,7 @@
       "assertion": "tests/e2e/caddy-fallback.test.ts passes — mock admin retorna 0 certs → CertJobScheduler.runNow marca attempts=1 + reschedule via policy[1]=5min + cert_status fica pending; mock muda → next runNow promove pra issued + AppDomain.cert_status=issued + audit cert_issued.",
       "binary": true,
       "status": "green",
-      "evidence": "apps/core/tests/e2e/caddy-fallback.test.ts gated por E2E_DB=1 (mesmo gate do C2; sem Caddy real — mock admin client). CI e2e-smoke job (Ubuntu 22.04 + mariadb:10.11) roda em paralelo com C2 step. Cobre retry policy slice 18 + AppDomain promotion slice 17/20 + audit cert_failed/cert_issued chain slice 18."
+      "evidence": "REAUDITADO 2026-09-01 (QA-FINDING-06) e agora green por execução observada, não por afirmação. O `green` anterior era falso pelo mesmo TypeError de bigint do C2; corrigido esse, o teste ainda falhava de verdade na última asserção (`cert_issued`/`success` ausente na auditoria) porque `AuditLogger.log()` é fire-and-forget por spec e a linha do tick 2 seguia em voo — fechado com `await audit.flush()`, que é a API que o próprio logger expõe para isto. Execução real do @dev em 2026-09-01: banco descartável `aioson_play_online_c4verify` no MariaDB local, `prisma migrate deploy` do zero, `E2E_DB=1 npx vitest run tests/e2e/caddy-fallback.test.ts` → 1/1 PASS em 439ms, banco derrubado ao fim. Cobre retry policy slice 18 + AppDomain promotion slice 17/20 + cadeia de auditoria cert_failed/cert_issued slice 18."
     },
     {
       "id": "C5",
@@ -313,7 +313,7 @@
       "assertion": "tests/integration/standalone-install.test.sh passes em container Ubuntu 22.04 limpo — `curl ... | sh` instala Node+PM2+Caddy+MariaDB+Play Online sem erro; resurrect funciona após restart",
       "binary": true,
       "status": "documented",
-      "evidence": "scripts/install.sh shipped + lints clean via bash -n + shellcheck in CI. systemd units lint clean via systemd-analyze verify. Operator-verified smoke procedure in docs/e2e-smoke.md (Multipass / Docker w/ systemd / Vagrant). Caddy is Phase 2 — current install covers Node + PM2 + MariaDB|Postgres + Play Online + systemd."
+      "evidence": "REAUDITADO 2026-09-01. Executado ao vivo pelo @qa em docker/dev-vps (Ubuntu 22.04 com systemd real, install.sh de produção sem patch, HEAD commitado via git clone): '✔ install complete' exit 0, idempotente na 2ª passada, units active pós-restart, resurrect Result success, pm2 online 1. Foi essa execução que revelou os quatro defeitos encadeados do QA-FINDING-05, corrigidos em 135755c, 0ee5f56 e 5070072 — os mesmos que 'documented' escondia. PENDENTE de uma re-execução: a rota wildcard de setup_caddy_full_routing mudou depois desse run (QA-FINDING-08), então a evidência acima é do install.sh anterior a essa alteração. scripts/install.sh shipped + lints clean via bash -n + shellcheck in CI. systemd units lint clean via systemd-analyze verify. Operator-verified smoke procedure in docs/e2e-smoke.md (Multipass / Docker w/ systemd / Vagrant). Caddy is Phase 2 — current install covers Node + PM2 + MariaDB|Postgres + Play Online + systemd."
     }
   ],
   "advisory": [

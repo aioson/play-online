@@ -40,6 +40,7 @@ import {
   type CertJobRecord,
 } from '../../src/cert-jobs/index.js';
 import { AuditLogger, PrismaAuditAdapter } from '../../src/audit/index.js';
+import { describeResult } from '../helpers/describe-result.js';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -99,6 +100,7 @@ describe.skipIf(!ENABLED)('E2E — Caddy fallback + cert-job retry (C4)', () => 
   let appDomainStore: AppDomainStoreLike;
   let proxy: CaddyProxy;
   let scheduler: CertJobScheduler;
+  let audit: AuditLogger;
   let nowRef = new Date();
 
   beforeAll(async () => {
@@ -108,7 +110,7 @@ describe.skipIf(!ENABLED)('E2E — Caddy fallback + cert-job retry (C4)', () => 
     // Clean state for re-runs.
     await prisma.app.deleteMany({ where: { slug: { startsWith: 'e2e-fallback-' } } });
 
-    const audit = new AuditLogger({ adapter: new PrismaAuditAdapter(prisma) });
+    audit = new AuditLogger({ adapter: new PrismaAuditAdapter(prisma) });
     admin = new MockAdmin();
     appDomainStore = new PrismaAppDomainStore(prisma);
     proxy = new CaddyProxy({
@@ -171,7 +173,7 @@ describe.skipIf(!ENABLED)('E2E — Caddy fallback + cert-job retry (C4)', () => 
       port: 3300,
       actorUserId: 'usr_e2e',
     });
-    expect(bindResult.ok, JSON.stringify(bindResult)).toBe(true);
+    expect(bindResult.ok, describeResult(bindResult)).toBe(true);
     if (!bindResult.ok) return;
     expect(bindResult.certStatus).toBe('pending');
 
@@ -249,6 +251,11 @@ describe.skipIf(!ENABLED)('E2E — Caddy fallback + cert-job retry (C4)', () => 
     expect(domainAfterTick2!.lastRenewAt).not.toBeNull();
 
     // ----------- Audit chain has cert_failed (tick 1) + cert_issued (tick 2) -----------
+    // `AuditLogger.log()` is fire-and-forget by spec ("audit fail silently se
+    // DB cair"), so the cert_issued row from tick 2 is still in flight when we
+    // query — tick 1's row only landed in time because a dozen awaits followed
+    // it. Flush is the API the logger exposes for exactly this. QA-FINDING-06.
+    await audit.flush();
     const auditRows = await prisma.installAuditLog.findMany({
       where: { appSlug: SLUG, action: { in: ['cert_failed', 'cert_issued'] } },
       orderBy: { timestamp: 'asc' },
