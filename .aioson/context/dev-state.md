@@ -1,24 +1,28 @@
 ---
-last_updated: 2026-07-03
-active_feature: dokploy-inspired-paas
-next_step: "UI PaaS slice 2: Create Service — form Application (GitHub via github-actions existente + generic Git URL) chamando deployments.createFromGitHub/createFromGenericGit, e form Database (engine postgres/mysql/mariadb) chamando databases.create; exibir resultado do deploy job; seguir padroes de apps/panel/lib/paas-actions.ts e page.tsx de /projects"
+last_updated: 2026-09-01
+active_feature: play-online-refoundation
+active_phase: 5
+next_step: "Retorno ao @qa para o pass final do ciclo de correcao"
 status: in_progress
 ---
 
 # Dev State
 
-**Feature:** dokploy-inspired-paas
+**Feature:** play-online-refoundation
+**Phase:** 5
 **Status:** in_progress
-**Next step:** UI PaaS slice 2: Create Service — form Application (GitHub via github-actions existente + generic Git URL) chamando deployments.createFromGitHub/createFromGenericGit, e form Database (engine postgres/mysql/mariadb) chamando databases.create; exibir resultado do deploy job; seguir padroes de apps/panel/lib/paas-actions.ts e page.tsx de /projects
+**Next step:** Retorno ao @qa para o pass final do ciclo de correcao
 
 ## Context package
 
 1. project.context.md
-2. spec-dokploy-inspired-paas.md
-3. prd-dokploy-inspired-paas.md
+2. prd-play-online-refoundation.md
+3. implementation-plan-play-online-refoundation.md
 
 ## History
 
-- 2026-07-03: phase ? — Apply C-07 from .aioson/plans/dokploy-inspired-paas/corrections-2026-06-17.md (annotate tests with AC-dip-* IDs until 'aioson ac:test-audit . --feature=dokploy-inspired-paas' passes), then return to @qa. C-06 live validation still needs a Docker-capable host.
-- 2026-07-03: phase ? — UI PaaS no painel (Flows 1-5 do PRD): area Projects (criar projeto/environment), Create Service (Application via GitHub/Git generico + Database gerenciado), deploy history com logs, dominios Docker e acoes de manutencao — backend tRPC completo em projects/services/deployments/databases/domains/runtimes routers; usar mutationCall/queryCall de apps/panel/lib/internal-api.ts (x-actor-user ja injetado). Design: aioson-play-os-ui parcial, light default, tabelas densas estilo Vercel/Railway (PRD § Visual identity).
-- 2026-07-03: phase ? — UI PaaS slice 2: Create Service — form Application (GitHub via github-actions existente + generic Git URL) chamando deployments.createFromGitHub/createFromGenericGit, e form Database (engine postgres/mysql/mariadb) chamando databases.create; exibir resultado do deploy job; seguir padroes de apps/panel/lib/paas-actions.ts e page.tsx de /projects
+- 2026-09-01: phase 3 — Phase 4 banco gerenciado 1-clique: migration DatabaseService.appId, provisioner com ancora por app + publish loopback com bind-check, schemas/DTO shared, procedures createForApp/listByApp, database-actions + ManagedDatabaseCard no detalhe do app
+- 2026-09-01: phase 4 — Phase 5 integracao: harness-contract.json com 4 criterios RG-*, walkthrough de browser e regressao completa
+- 2026-09-01: phase 5 — Handoff para @qa: verificacao independente contra PRD, plano e app real
+- 2026-09-01: phase 5 — Handoff para @qa; arvore nao commitada — rotear ao @committer com o congelamento F2
+- 2026-09-01: phase 5 — Retorno ao @qa para o pass final do ciclo de correcao

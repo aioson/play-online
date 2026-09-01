@@ -1,0 +1,78 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:51670e2c26d378eb7f2f3321405c4422b207826cceaf30e2cc998384d085da40",
+  "feature_slug": "play-online-refoundation",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/play-online-refoundation/briefings.md",
+    "sha256": "e698e3be7772e17d22456a4ea9f24108e7951981e3ee2819b47781f7f061098c"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Independent refiner audit of the refoundation briefing, two passes plus a bounded fresh-evidence web pass (3 queries persisted to researchs/agency-client-deploy-2026/summary.md at the owner's invitation). The source gate reconciles cleanly (1/1 sources present with valid fingerprint, 14 promises, 9 required, none dropped or unpinned). The briefing correctly separates owner-stated direction from approved scope. The audit produced 11 structured findings in refinement-findings.json and a deterministic browser review (round 1). Three findings are blocking for approval: anchor confirmation (F1), disposition of the in-flight PaaS (F2), and the prototype declaration (F8). Fresh research strengthened the direct-publish options: Dokploy/Coolify 2026 both use SSH control-plane models, while Play Online's structural advantage (panel already on the client VPS plus workspace deploy permission already designed in auth-hierarchy) makes workspace-triggered pull the evidence-backed recommendation.",
+  "findings": [
+    {
+      "id": "REFINER-001",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Three blocking decisions gate approval and are the owner's: anchor confirmation (Option E vs alternatives), in-flight PaaS disposition (absorb managed DBs vs finish vs freeze), and prototype declaration (not_applicable vs curation prototype). All are presented as structured option cards in the generated review with evidence references.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-refoundation/refinement-findings.json",
+          "detail": "F1, F2, F8 marked blocking: true; F3-F7, F9-F11 non-blocking with recommendations."
+        }
+      ],
+      "impact": "briefing:approve stays refused until the prototype declaration resolves; Product cannot write a responsible PRD until F1/F2 resolve.",
+      "recommendation": "Owner answers via the browser review (review.html) or chat; recommended path: confirm-option-e + absorb-managed-dbs + prototype-not-applicable.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "None beyond the decisions themselves; every option card carries real trade-offs."
+    },
+    {
+      "id": "REFINER-002",
+      "lens": "assumptions",
+      "status": "open",
+      "severity": "info",
+      "description": "Fresh web evidence (2026) confirms the briefing's competitive assumption: neither Dokploy nor Coolify offers a curated signed-build app catalog, an agency-to-client workspace flow, or a desktop-IDE integration; both do multi-server via SSH control-plane. The 03/jun cached research remains directionally valid; the new capture updates it for the PRD.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "researchs/agency-client-deploy-2026/summary.md",
+          "detail": "3-query bounded pass: Dokploy vs Coolify 2026 state; Dokploy Cloud control-plane/data-plane SSH architecture; DeployHQ central-push model."
+        }
+      ],
+      "impact": "Strengthens Option E's differentiation claim and grounds the three direct-publish mechanism options with real prior art.",
+      "recommendation": "Product cites this research slug in the PRD's source coverage for the agency-to-client phase.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Low; sources are secondary-market comparisons, adequate for positioning, not for implementation detail."
+    },
+    {
+      "id": "REFINER-003",
+      "lens": "scope",
+      "status": "open",
+      "severity": "info",
+      "description": "Terminology drift found and filed (F11): the Problem JTBD speaks only to the product owner while Themes 7-8 introduce the business-owner/agency and end-client personas; a one-line-per-persona standardization keeps Product from mis-deriving actors. Non-blocking; applied via the feedback flow, never by hand-editing.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-refoundation/refinement-findings.json",
+          "detail": "F11 (ambiguity, medium) with concrete three-persona taxonomy recommendation."
+        }
+      ],
+      "impact": "Low; clarity of actor derivation in the PRD capability map.",
+      "recommendation": "Accept F11 in the review; the apply step folds the taxonomy into the Problem section's current_text.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Low."
+    }
+  ],
+  "completed_at": "2026-09-01T06:20:00.000Z"
+}

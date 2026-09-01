@@ -1,30 +1,41 @@
 ---
-updated_at: 2026-06-03
+updated_at: 2026-09-01
 briefings:
   - slug: aioson-play-online
     status: implemented
     source_plans: ["conversational"]
-    created_at: 2026-05-21
-    approved_at: 2026-05-21
-    prd_generated: true
+    created_at: "2026-05-21"
+    approved_at: "2026-05-21"
+    prd_generated: "true"
   - slug: play-online-studio
     status: draft
     source_plans: ["conversational"]
-    created_at: 2026-05-28
+    created_at: "2026-05-28"
     approved_at: null
     prd_generated: null
   - slug: dokploy-inspired-paas
     status: implemented
     source_plans: ["researchs/dokploy/summary.md", "researchs/dokploy/docs/01-dokploy-complete-analysis.md", "researchs/dokploy/docs/02-aioson-current-state.md", "researchs/dokploy/docs/03-gap-analysis.md", "researchs/dokploy/docs/04-implementation-roadmap.md", "researchs/dokploy/docs/05-gaps-adicionais.md", "researchs/dokploy/docs/06-analise-video-fonte.md"]
-    created_at: 2026-06-03
-    approved_at: 2026-06-03
+    created_at: "2026-06-03"
+    approved_at: "2026-06-03"
     prd_generated: ".aioson/context/prd-dokploy-inspired-paas.md"
+  - slug: play-online-refoundation
+    status: approved
+    source_plans: ["plans/auth-online-subdomain.md", ".aioson/briefings/aioson-play-online/briefings.md", ".aioson/briefings/play-online-studio/briefings.md", ".aioson/briefings/dokploy-inspired-paas/briefings.md", ".aioson/plans/aioson-play-online/manifest.md", ".aioson/plans/dokploy-inspired-paas/manifest.md"]
+    created_at: "2026-09-01"
+    approved_at: "2026-09-01"
+    prd_generated: null
+    refinement_status: "applied"
+    refinement_updated_at: "2026-09-01T06:07:07.554Z"
+    review_html: ".aioson/briefings/play-online-refoundation/review.html"
+    refinement_report: ".aioson/briefings/play-online-refoundation/refinement-report.md"
 ---
 
 # Briefings Registry
 
-| slug | status | source_plans | created | approved | prd |
-|------|--------|-------------|---------|----------|-----|
-| aioson-play-online | implemented | conversational | 2026-05-21 | 2026-05-21 | sim |
-| play-online-studio | draft | conversational | 2026-05-28 | — | — |
-| dokploy-inspired-paas | implemented | researchs/dokploy/* | 2026-06-03 | 2026-06-03 | .aioson/context/prd-dokploy-inspired-paas.md |
+| slug | status | source_plans | created | approved | prd | refinement |
+|------|--------|-------------|---------|----------|-----|------------|
+| aioson-play-online | implemented | conversational | 2026-05-21 | 2026-05-21 | true | not_started |
+| play-online-studio | draft | conversational | 2026-05-28 | - | - | not_started |
+| dokploy-inspired-paas | implemented | researchs/dokploy/summary.md, researchs/dokploy/docs/01-dokploy-complete-analysis.md, researchs/dokploy/docs/02-aioson-current-state.md, researchs/dokploy/docs/03-gap-analysis.md, researchs/dokploy/docs/04-implementation-roadmap.md, researchs/dokploy/docs/05-gaps-adicionais.md, researchs/dokploy/docs/06-analise-video-fonte.md | 2026-06-03 | 2026-06-03 | .aioson/context/prd-dokploy-inspired-paas.md | not_started |
+| play-online-refoundation | approved | plans/auth-online-subdomain.md, .aioson/briefings/aioson-play-online/briefings.md, .aioson/briefings/play-online-studio/briefings.md, .aioson/briefings/dokploy-inspired-paas/briefings.md, .aioson/plans/aioson-play-online/manifest.md, .aioson/plans/dokploy-inspired-paas/manifest.md | 2026-09-01 | 2026-09-01 | - | applied |

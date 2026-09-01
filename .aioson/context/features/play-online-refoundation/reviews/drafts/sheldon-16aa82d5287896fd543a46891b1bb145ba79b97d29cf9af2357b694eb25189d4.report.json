@@ -1,0 +1,78 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:16aa82d5287896fd543a46891b1bb145ba79b97d29cf9af2357b694eb25189d4",
+  "feature_slug": "play-online-refoundation",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-play-online-refoundation.md",
+    "sha256": "6d45febd8f7f15cc0579e78c0ae0041e82125e96d3f2385fa5818e9130882ec8"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent two-pass specification review of the MEDIUM refoundation PRD, sealed after in-place repairs. Coverage pass: all 14 briefing PROM-* rows traced exactly once through Source Coverage; every required-promise downgrade (PROM-02 processual, PROM-13/14 deferred to phase 2) now cites the exact user approval from the applied round-1 archive (F1 selected option 'confirm-option-e' explicitly names the agency-to-client floor as a later phase). Six required CAPs each carry a repository-backed fit row; the security row's 'new' decision was independently verified (grep found only the v1 out-of-scope comment for CAPTCHA/2FA in the panel Settings page; no TOTP/rate-limit code exists). Future-state pass produced seven in-place repairs: dashboard empty-state and managed-db carve-out added to AC-refound-01 and the two-channel fit delta; BR-refound-08 covers public-IP detection failure with manual fallback (AC-refound-04); rate-limit target sharpened to login/session-issuing routes with no permanent lockout (AC-refound-05); a phase note resolves the actor ambiguity of the git channel in the single-owner core (agency/client role separation is explicitly phase 2); the PaaS freeze is declared code-only with no data-migration promise. Mechanical contract measures clean: kind=prd OK (no issues), kind=sources OK (fingerprint valid, no dropped promise), prototype:check strict pass (explicit no-binding), classify --apply confirms MEDIUM (score 5). One provenance note recorded for QA: the briefing was mechanically repaired after the round-1 apply (classification tags restored on resolved open questions; prototype: not_applicable recorded in frontmatter per accepted F8), so the current briefings.md hash postdates the report's applied_hash; the user's briefing:approve ratified the repaired state and verify kind=sources reconciles cleanly against it.",
+  "findings": [
+    {
+      "id": "SHELDON-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Required-promise downgrades (PROM-02, PROM-13, PROM-14) initially lacked the explicit user-approval citation the completeness contract demands; repaired in place by citing the round-1 selected option F1 'confirm-option-e' (which names the agency-to-client floor as a later phase) and the user's own in-session slug confirmation for the processual PROM-02.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "Source Coverage rows PROM-02/13/14 now carry the approval citation; verify kind=sources returns OK."
+        }
+      ],
+      "impact": "Without the citation, phase-2 deferral of the agency-publish promises would be nonbinding scope reduction.",
+      "recommendation": "Planner carries CAP-refound-agency-publish as deferred with the F1/F3 binding trace; no action before phase 2.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None; the downgrade is now traceable to the exact applied archive."
+    },
+    {
+      "id": "SHELDON-002",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Actor ambiguity in the core phase: personas describe the business owner publishing via Git while the panel is single-owner. Repaired with an explicit phase note (the Repository channel is operated by whoever holds the panel in the core; role separation arrives in phase 2) and AC-refound-01 gained the empty-state and the managed-db carve-out so retiring generic PaaS surfaces cannot be read as removing the databases surface CAP-refound-managed-db depends on.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "Phase note under personas; AC-refound-01 and the CAP-refound-two-channel-ui fit delta name the carve-out."
+        }
+      ],
+      "impact": "Two capable implementers could previously have produced incompatible behavior (removing the databases router; blocking git deploys for the owner persona).",
+      "recommendation": "None further; Planner sequences from the repaired text.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "SHELDON-003",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Missing failure fork found and added: public-IP autodetection can fail on NAT/IPv6-only/blocked-egress VPSes; BR-refound-08 now defines the manual-entry fallback and AC-refound-04 binds it. Rate-limit behavior sharpened to temporary block with no permanent lockout on login/session-issuing routes.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "BR-refound-08 row; AC-refound-04/05 updated observable behavior."
+        }
+      ],
+      "impact": "Onboarding guide would dead-end on a common VPS network shape; security lockout semantics were unspecified.",
+      "recommendation": "None further.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low; DNS propagation verification remains honestly manual in evidence."
+    }
+  ],
+  "completed_at": "2026-09-01T06:40:00.000Z"
+}

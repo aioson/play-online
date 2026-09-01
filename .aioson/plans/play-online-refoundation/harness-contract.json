@@ -1,0 +1,57 @@
+{
+  "feature": "play-online-refoundation",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Inventário de arquivos da refundação: o que foi criado existe, as superfícies PaaS retiradas não existem, as migrations estão nos três conjuntos e os locales parseiam com paridade de chaves",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "bash .aioson/context/features/play-online-refoundation/harness/c1-structure.sh"
+    },
+    {
+      "id": "RG-build",
+      "description": "Typecheck e build do workspace inteiro passam",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "bash .aioson/context/features/play-online-refoundation/harness/rg-build.sh"
+    },
+    {
+      "id": "RG-test",
+      "description": "A suite completa do workspace passa — e ela que carrega a evidencia de AC-refound-02/03/05/06/07/08 (rollbacks, checksum invalido, rate-limit e TOTP, bind loopback, paridade create-edit, contrato das migrations)",
+      "assertion": "test suite exits 0",
+      "binary": true,
+      "verification": "bash .aioson/context/features/play-online-refoundation/harness/rg-test.sh"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "As 16 migrations aplicam do zero num banco limpo e criam toda coluna que o client lê (o drift 0014 provou que este critério não é decorativo)",
+      "assertion": "migrations apply cleanly",
+      "binary": true,
+      "verification": "bash .aioson/context/features/play-online-refoundation/harness/rg-migrate.sh"
+    },
+    {
+      "id": "RG-boot",
+      "description": "API interna do core e painel Next sobem do build e respondem, sem erro de servidor",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "bash .aioson/context/features/play-online-refoundation/harness/rg-boot.sh"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "Núcleo da refundação no stack real: dois canais nomeados e /projects em 404 (AC-refound-01), Catálogo e Repositório respondendo (AC-refound-02/03), guia de domínio com probe de propagação (AC-refound-04), 2FA em Settings e TOTP escondido até o servidor pedir (AC-refound-05), banco gerenciado sem porta pública no detalhe do app (AC-refound-06)",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "bash .aioson/context/features/play-online-refoundation/harness/rg-smoke.sh"
+    }
+  ]
+}

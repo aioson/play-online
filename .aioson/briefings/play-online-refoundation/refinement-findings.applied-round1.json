@@ -1,0 +1,334 @@
+[
+  {
+    "id": "F1",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A âncora da refundação está com evidência forte mas sem confirmação formal. As duas mensagens do dono em 01/set descrevem a Option E (dois canais: marketplace build + Git deploy com desktop como IDE, mais o andar agência→cliente), e ambos os canais do núcleo já estão QA-approved no repo (apps/core/src/install-wizard/marketplace-client.ts com checksum SHA-256; espinha GitHub deploy com DeployLog/rollback). O briefing trata a descrição como evidência, não aprovação — Product não pode escrever o PRD sem a âncora cravada.",
+    "question": "Qual identidade ancora a ideia total do Play Online?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "confirm-option-e",
+        "label": "Confirmar Option E — dois canais, desktop-IDE first",
+        "description": "Painel de publicação com canal marketplace (build, oficiais/terceiros) + canal Git (apps próprios, IDE no desktop), com o fluxo agência→cliente como fase própria posterior.",
+        "impact": "PRD da camada-núcleo pode começar imediatamente sobre código QA-approved; PaaS genérica e studio ficam explicitamente fora do núcleo.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/solution-options.md", "apps/core/src/install-wizard/marketplace-client.ts", ".aioson/context/architecture-auth-hierarchy.md"]
+      },
+      {
+        "id": "shrink-to-option-a",
+        "label": "Encolher para Option A — só apps AIOSON",
+        "description": "Voltar ao núcleo host de apps do marketplace; canal Git e fluxo agência→cliente saem do escopo.",
+        "impact": "Escopo mínimo, mas contraria o fluxo Git/agência que o próprio dono descreveu nesta sessão.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/solution-options.md"]
+      },
+      {
+        "id": "reopen-other-shape",
+        "label": "Outra forma (B/C/D ou nova)",
+        "description": "Reabrir a escolha entre studio-first, PaaS enxuta, camadas, ou descrever uma quinta forma não capturada.",
+        "impact": "Reabre a discussão de posicionamento; adia o PRD até nova rodada de framing.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/solution-options.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+  },
+  {
+    "id": "F2",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A PaaS em voo (dokploy-inspired-paas) está com fases 3–7 apenas em evidência unitária, 28 itens abertos na fila de impacto (regenerada em 01/set) e trabalho não-commitado na árvore (delivery:parity acusa 33 arquivos fora do git). Sem disposição declarada, a árvore segue carregando trabalho sem dono e o workflow pode rotear sessões futuras pra feature antiga.",
+    "question": "Qual o destino imediato da PaaS em voo?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "absorb-managed-dbs",
+        "label": "Absorver bancos gerenciados; congelar o resto",
+        "description": "Manter apenas o módulo de bancos gerenciados (provisioner com rollback H-01 já corrigido e testado) a serviço dos dois canais; congelar o restante em branch/tag documentado e fechar a fila de impacto.",
+        "impact": "Preserva o único módulo PaaS que serve a Option E; libera a árvore; o resto fica recuperável mas fora do caminho.",
+        "recommended": true,
+        "evidence_refs": ["apps/core/src/database-services/provisioner.ts", ".aioson/plans/dokploy-inspired-paas/manifest.md", ".aioson/context/noises/dokploy-inspired-paas.md"]
+      },
+      {
+        "id": "finish-core-loop",
+        "label": "Terminar o core loop mínimo antes",
+        "description": "Concluir fases 3–7 num recorte mínimo (git genérico → build → deploy → domínio → webhook) antes de refundar.",
+        "impact": "Semanas de trabalho numa direção que a âncora E declara fora do núcleo; risco de sunk cost.",
+        "recommended": false,
+        "evidence_refs": [".aioson/plans/dokploy-inspired-paas/manifest.md"]
+      },
+      {
+        "id": "freeze-everything",
+        "label": "Congelar tudo agora",
+        "description": "Branch/tag documentado com todo o estado PaaS (inclusive bancos gerenciados); decisão de absorção fica pro PRD.",
+        "impact": "Mais simples e rápido; adia a única absorção com valor claro (bancos) e o PRD terá que reabrir o tema.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/noises/dokploy-inspired-paas.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/plans/dokploy-inspired-paas/manifest.md"]
+  },
+  {
+    "id": "F3",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": false,
+    "text": "O mecanismo da publicação direta agência→cliente (PROM-14) é a maior peça net-new. Pesquisa fresca (researchs/agency-client-deploy-2026/) mapeou o prior art: Dokploy Cloud usa control plane → data plane via SSH; DeployHQ usa push central. O Play Online tem uma vantagem estrutural: o painel já roda NO VPS do cliente com pipeline git deploy pronto, e o design de auth-hierarchy (Gates A/B/C) já dá a membros do workspace permissão de deploy. Não bloqueia o PRD do núcleo se o andar agência→cliente for fase própria (condição 3 da recomendação).",
+    "question": "Como a agência publica diretamente no VPS do cliente?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "workspace-triggered-pull",
+        "label": "Pull disparado por membro do workspace",
+        "description": "O Play Online do cliente expõe o gatilho de deploy autorizado; a agência, como membro do workspace vinculado (co-admin com permissão de deploy no auth-hierarchy), dispara o pipeline git existente remotamente.",
+        "impact": "Sem transporte novo e sem chaves SSH centralizadas; autorização e auditoria caem no modelo de workspace já desenhado. Requer implementar o vínculo workspace↔installation.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/architecture-auth-hierarchy.md", "researchs/agency-client-deploy-2026/summary.md"]
+      },
+      {
+        "id": "central-push-ssh",
+        "label": "Push central via aioson.com (modelo Dokploy Cloud)",
+        "description": "aioson.com atua como control plane e executa o deploy no VPS do cliente via SSH/agente, como Dokploy Cloud e DeployHQ fazem.",
+        "impact": "Mais poder (provisioning, servidores sem Play instalado), porém concentra chaves SSH de clientes num serviço central — superfície de confiança e responsabilidade bem maior.",
+        "recommended": false,
+        "evidence_refs": ["researchs/agency-client-deploy-2026/summary.md"]
+      },
+      {
+        "id": "private-marketplace-package",
+        "label": "Pacote privado de workspace no marketplace",
+        "description": "A agência publica o build como pacote privado do workspace; o cliente instala/atualiza pelo canal marketplace existente (checksum, LifecycleUpdate).",
+        "impact": "Reusa 100% do canal build com integridade já provada; ótimo para entregas versionadas, fraco para iteração contínua (cada publish é um release).",
+        "recommended": false,
+        "evidence_refs": ["apps/core/src/install-wizard/marketplace-client.ts"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["researchs/agency-client-deploy-2026/summary.md"]
+  },
+  {
+    "id": "F4",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Onboarding DNS (PROM-11): o wizard já valida propagação DNS, mas o token Cloudflare atual serve só ao challenge de certificado — criar registro é capacidade nova. O procedimento 'pego o IP e aponto no Cloudflare' precisa de formato definido.",
+    "question": "O onboarding DNS do cliente é guiado ou automático?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "guided-manual-first",
+        "label": "Guia assistido primeiro",
+        "description": "Painel mostra o IP do VPS, instrui a criação do registro no Cloudflare (ou outro DNS) e valida a propagação com o validador do wizard até ficar verde.",
+        "impact": "Zero capacidade nova; funciona com qualquer provedor DNS; um passo manual para o cliente.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+      },
+      {
+        "id": "cloudflare-api-auto",
+        "label": "Criação automática via API Cloudflare",
+        "description": "Token com escopo DNS:Edit cria o registro apontando pro IP do VPS automaticamente.",
+        "impact": "Onboarding 1-clique, porém só cobre Cloudflare, exige novo escopo de token e ciclo de vida do registro (criar/remover).",
+        "recommended": false,
+        "evidence_refs": ["researchs/agency-client-deploy-2026/summary.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F5",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "'Precisa ser seguro' (PROM-12) promove a decisão deferida da v1 (CAPTCHA/rate-limit/2FA, owner @architect) a requisito. Falta escolher o que entra no primeiro PRD do cenário cliente-VPS — o painel é a porta de entrada do VPS inteiro (risco 7 do briefing original).",
+    "question": "Quais proteções do painel entram no primeiro PRD? (múltipla escolha)",
+    "selection_mode": "multiple",
+    "options": [
+      {
+        "id": "rate-limit-login",
+        "label": "Rate-limit no login/API do painel",
+        "description": "Limite de tentativas por IP/conta no login e nas rotas sensíveis.",
+        "impact": "Barato, sem atrito de UX; corta força-bruta básica.",
+        "recommended": true,
+        "evidence_refs": [".aioson/plans/aioson-play-online/manifest.md"]
+      },
+      {
+        "id": "2fa-optional",
+        "label": "2FA opcional (TOTP)",
+        "description": "Segundo fator opcional para o owner e co-admins.",
+        "impact": "Proteção forte de conta; implementação moderada; opcional evita atrito no onboarding.",
+        "recommended": true,
+        "evidence_refs": [".aioson/plans/aioson-play-online/manifest.md"]
+      },
+      {
+        "id": "ip-allowlist-optional",
+        "label": "IP allowlist opcional",
+        "description": "Owner pode restringir o painel a IPs/ranges confiáveis.",
+        "impact": "Efetivo para clientes com IP fixo/VPN; inútil para acesso móvel.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "captcha-login",
+        "label": "CAPTCHA no login",
+        "description": "Desafio anti-bot na tela de login.",
+        "impact": "Redundante se houver rate-limit; adiciona dependência externa e atrito.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F6",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Com a IDE declarada no Play desktop (PROM-09), o briefing play-online-studio (draft de 28/mai, nunca aprovado) perde a premissa central de urgência. Ele segue no registry como draft e precisa de destino declarado para não virar a quarta identidade pendurada.",
+    "question": "Qual o destino do briefing play-online-studio?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "park-draft",
+        "label": "Estacionar como draft",
+        "description": "Permanece no registry como draft, citado pela refundação como fase futura possível, sem compromisso.",
+        "impact": "Zero esforço agora; a ideia fica recuperável; registry carrega um draft dormente.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/config.md"]
+      },
+      {
+        "id": "retire-briefing",
+        "label": "Aposentar explicitamente",
+        "description": "Marcar como superseded pela refundação (nota no próprio briefing), sem removê-lo.",
+        "impact": "Registry limpo e intenção explícita; reabrir exigiria novo briefing.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/config.md"]
+      },
+      {
+        "id": "declare-future-phase",
+        "label": "Declarar fase futura da ideia total",
+        "description": "A refundação assume o studio como fase N nomeada do roadmap (com PRD próprio quando chegar).",
+        "impact": "Dá destino nobre ao diferencial, mas cria compromisso de roadmap que o dono talvez não queira agora.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/play-online-studio/briefings.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F7",
+    "section_id": "context",
+    "category": "pending-decision",
+    "severity": "low",
+    "blocking": false,
+    "text": "O gatilho formal da refundação (OQ 1) está parcialmente respondido: o dono descreveu o modelo-alvo, mas não disse se o gatilho é só 'alinhar o produto ao modelo' ou se há motivação adicional (rumo da PaaS, cliente real novo).",
+    "question": "O gatilho da refundação é o alinhamento ao modelo descrito, ou há motivação adicional?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "confirm-alignment-trigger",
+        "label": "É o alinhamento ao modelo",
+        "description": "O gatilho é fazer o produto refletir o modelo dois-canais + agência→cliente descrito em 01/set.",
+        "impact": "O Problem do briefing fica fechado como está.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+      },
+      {
+        "id": "add-motivation",
+        "label": "Há motivação adicional",
+        "description": "Existe um gatilho extra (descrever em nota) que deve entrar no Problem.",
+        "impact": "O Problem é re-ancorado com a motivação nova antes do PRD.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F8",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": true,
+    "text": "O gate de aprovação exige protótipo ou declaração prototype: not_applicable. Esta refundação é um artefato de posicionamento: as superfícies do núcleo (dashboard, wizard, deploy, domínios) já existem QA-approved como baseline visual, e cada PRD de camada terá seu próprio passe visual. Um protótipo aqui não teria contrato novo pra fixar.",
+    "question": "Protótipo para este briefing?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "prototype-not-applicable",
+        "label": "Declarar not_applicable",
+        "description": "Registrar prototype: not_applicable — posicionamento sem superfície nova; o baseline visual é o painel v1 existente.",
+        "impact": "Desbloqueia briefing:approve; o trabalho visual real acontece nos PRDs de camada (curadoria dos dois canais na UI incluída).",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/spec-aioson-play-online.md"]
+      },
+      {
+        "id": "build-curation-prototype",
+        "label": "Prototipar a curadoria dois-canais",
+        "description": "Protótipo HTML do painel evidenciando os dois canais (marketplace × Git) antes da aprovação.",
+        "impact": "Fixa cedo o contrato visual da curadoria, ao custo de adiar a aprovação e prototipar sobre âncora ainda não confirmada.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F9",
+    "section_id": "identified-gaps",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A última evidência verde do acervo é de 04/jun (spec: 403 testes core + typecheck workspace-wide). A refundação assume esse acervo como fundação da Option E sem confirmação fresca — e a árvore tem 33 arquivos não-commitados que podem ter quebrado algo.",
+    "recommendation": "Antes do PRD, rodar a suite completa (pnpm typecheck && pnpm build && pnpm test) e registrar o resultado; rotear a árvore suja para @committer junto com a decisão F2 (a disposição escolhida define o que entra no commit).",
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/spec-aioson-play-online.md"]
+  },
+  {
+    "id": "F10",
+    "section_id": "open-questions",
+    "category": "gap",
+    "severity": "low",
+    "blocking": false,
+    "text": "PROM-13 (workspace com colaboradores) depende do que já existe implementado no repo aioson-com versus o que é só design no architecture-auth-hierarchy.md. O briefing registra a dúvida (OQ 12) mas ninguém tem a resposta ainda.",
+    "recommendation": "Logo após a âncora confirmada, @analyst faz um passe de evidência curto no repo aioson-com (workspaces/members/roles: o que existe de API e schema) e registra no requirements do PRD; a pesquisa fresca researchs/agency-client-deploy-2026/summary.md entra como fonte do PRD.",
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/architecture-auth-hierarchy.md", "researchs/agency-client-deploy-2026/summary.md"]
+  },
+  {
+    "id": "F11",
+    "section_id": "problem",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O briefing usa três personas com nomes próximos: 'dono do produto' (JTBD do Problem), 'dono do negócio/agência' (quem desenvolve e publica) e 'cliente' (quem contrata o VPS e opera o painel). Nos Themes 7-8 os papéis estão claros, mas o JTBD do Problem ainda fala só com o 'dono (orquestrador do produto)' — Product pode tropeçar ao derivar atores.",
+    "recommendation": "Padronizar a taxonomia de personas no Problem: (1) dono do produto = quem refunda (decisor); (2) dono do negócio/agência = desenvolve no Play desktop, colabora via workspace, publica; (3) cliente final = contrata o VPS, opera o painel, instala do marketplace. Uma frase por persona no JTBD basta.",
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+  }
+]
