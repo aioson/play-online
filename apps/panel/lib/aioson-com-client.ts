@@ -322,6 +322,88 @@ export async function linkPlayToWorkspace(
   }
 }
 
+// ─── Marketplace catalog (canal Catálogo — AC-refound-02) ───────────────────
+
+export interface MarketplaceCatalogEntry {
+  slug: string;
+  name: string;
+  version: string;
+  description: string | null;
+  vpsPartial: boolean;
+  vpsPartialNotes: string | null;
+  requiresAuthEmbedded: boolean;
+}
+
+export type CatalogResult =
+  | { ok: true; apps: MarketplaceCatalogEntry[] }
+  | { ok: false; reason: 'unavailable' | 'invalid_response'; errorMessage: string };
+
+function normalizeCatalogEntry(raw: unknown): MarketplaceCatalogEntry | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const row = raw as Record<string, unknown>;
+  const slug = row.slug;
+  const version = row.version ?? row.latest_version;
+  if (typeof slug !== 'string' || slug.length === 0) return null;
+  if (typeof version !== 'string' || version.length === 0) return null;
+
+  return {
+    slug,
+    name: typeof row.name === 'string' && row.name.length > 0 ? row.name : slug,
+    version,
+    description: typeof row.description === 'string' ? row.description : null,
+    vpsPartial: row.vps_partial === true,
+    vpsPartialNotes:
+      typeof row.vps_partial_notes === 'string' && row.vps_partial_notes.length > 0
+        ? row.vps_partial_notes
+        : null,
+    requiresAuthEmbedded: row.requires_auth_embedded === true,
+  };
+}
+
+/**
+ * Lista os apps publicados elegíveis a VPS (AC-ME-13: `targets=vps`).
+ * O painel degrada com estado de erro explícito quando o marketplace está
+ * fora do ar ou responde num shape inesperado — nunca com lista vazia
+ * silenciosa, que o operador leria como "catálogo sem apps".
+ */
+export async function fetchMarketplaceCatalog(
+  baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com',
+  fetchImpl: FetchLike = (input, init) => globalThis.fetch(input, init),
+): Promise<CatalogResult> {
+  const url = `${baseUrl.replace(/\/+$/, '')}/api/marketplace/apps?targets=vps`;
+
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    return { ok: false, reason: 'unavailable', errorMessage: describe(err) };
+  }
+
+  if (!res.ok) {
+    return { ok: false, reason: 'unavailable', errorMessage: `marketplace ${res.status}` };
+  }
+
+  const json = (await res.json().catch(() => null)) as unknown;
+  const rows = Array.isArray(json)
+    ? json
+    : typeof json === 'object' && json !== null && Array.isArray((json as { apps?: unknown }).apps)
+      ? ((json as { apps: unknown[] }).apps)
+      : null;
+
+  if (!rows) {
+    return { ok: false, reason: 'invalid_response', errorMessage: 'unexpected catalog payload' };
+  }
+
+  const apps = rows
+    .map(normalizeCatalogEntry)
+    .filter((entry): entry is MarketplaceCatalogEntry => entry !== null);
+
+  return { ok: true, apps };
+}
+
 export async function registerPlayInstallation(
   bearer: string,
   input: { aioson_play_id: string; platform?: string; machine_label?: string },

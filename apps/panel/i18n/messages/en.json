@@ -1,49 +1,4 @@
 {
-  "projects": {
-    "title": "Projects",
-    "subtitle": "Group generic apps and managed databases by project and environment.",
-    "count": "{count, plural, =0 {no projects} one {# project} other {# projects}}",
-    "createdBanner": "Project {slug} created with the production environment.",
-    "errors": {
-      "invalid_input": "Invalid name or slug — slug must be lowercase kebab-case (e.g. my-store).",
-      "slug_taken": "A project with this slug already exists.",
-      "create_failed": "Could not create the project. Check the internal API and try again."
-    },
-    "create": {
-      "cta": "New project",
-      "name": "Name",
-      "namePlaceholder": "My Store",
-      "slug": "Slug",
-      "description": "Description (optional)",
-      "descriptionPlaceholder": "Client X online store",
-      "submit": "Create project",
-      "hint": "The production environment is created automatically."
-    },
-    "empty": {
-      "title": "No projects yet",
-      "body": "Create your first project to organize generic apps and managed databases."
-    },
-    "project": {
-      "noDescription": "No description",
-      "serviceCount": "{count, plural, =0 {no services} one {# service} other {# services}}",
-      "noServices": "No services in this project yet — generic app deploys and managed databases arrive in the next screens."
-    },
-    "serviceType": {
-      "application": "Application",
-      "database": "Database",
-      "internal": "Internal"
-    },
-    "serviceStatus": {
-      "draft": "draft",
-      "queued": "queued",
-      "building": "building",
-      "running": "running",
-      "stopped": "stopped",
-      "failed": "failed",
-      "degraded": "degraded",
-      "archived": "archived"
-    }
-  },
   "common": {
     "appName": "AIOSON Play Online",
     "loading": "Loading…",
@@ -56,7 +11,8 @@
   "shell": {
     "nav": {
       "apps": "Apps",
-      "projects": "Projects",
+      "catalog": "Catalog",
+      "repository": "Repository",
       "domains": "Domains",
       "settings": "Settings",
       "logs": "Logs"
@@ -94,7 +50,11 @@
     },
     "login": {
       "title": "Log in",
-      "submit": "Sign in"
+      "submit": "Sign in",
+      "totpLabel": "Verification code",
+      "totpPlaceholder": "000000",
+      "totpHint": "Enter the 6-digit code from your authenticator app, or a recovery code.",
+      "verify": "Verify"
     },
     "degraded": {
       "banner": "aioson.com is unavailable. Try again in a few minutes."
@@ -107,11 +67,40 @@
   "apps": {
     "title": "Installed apps",
     "countLabel": "{count, plural, =0 {no apps} =1 {1 app} other {# apps}}",
+    "channels": {
+      "catalog": {
+        "title": "Install from Catalog",
+        "body": "Official and third-party apps published on aioson.com, installed from the verified build — the same one that runs on Play desktop.",
+        "cta": "Install from Catalog"
+      },
+      "repository": {
+        "title": "Connect Repository",
+        "body": "Your own apps, built in Play desktop and published over Git. Every push replays the deploy pipeline.",
+        "cta": "Connect Repository"
+      }
+    },
     "empty": {
       "title": "You have not installed any app yet",
       "body": "Pick one from the AIOSON marketplace to get started.",
       "primaryCta": "Install your first app",
       "secondaryCta": "Browse marketplace"
+    },
+    "update": {
+      "title": "Update",
+      "cta": "Update",
+      "reinstall": "Reinstall current version",
+      "updating": "Updating…",
+      "available": "Installed v{current} · published v{target}.",
+      "upToDate": "You are on the published version (v{version}).",
+      "unknownTarget": "Could not read the published version right now. Try again once the catalog responds.",
+      "succeeded": "Updated to v{version}.",
+      "failed": "update failed",
+      "restoredNote": "The previous version was restored and keeps serving on the same port.",
+      "confirm": {
+        "title": "Update {slug} to v{version}?",
+        "consequence": "The app stops while the build is swapped and migrations run. If anything fails, the previous version is restored automatically.",
+        "cta": "Update now"
+      }
     },
     "status": {
       "running": "Running",
@@ -127,6 +116,46 @@
       "statusLine": "v{version} · status {status}",
       "idLabel": "id #{id}",
       "actions": "Actions",
+      "update": {
+        "title": "Catalog updates"
+      },
+      "database": {
+        "title": "Managed database",
+        "description": "A database dedicated to this app, reachable only from inside the VPS. No public port.",
+        "empty": "This app has no managed database yet.",
+        "engineLabel": "Engine",
+        "createCta": "Create managed database",
+        "creating": "Creating…",
+        "removeCta": "Remove",
+        "removed": "Database removed.",
+        "injected": "Connection string written to {key} and the app was restarted.",
+        "reachableLoopback": "127.0.0.1:{port} · no public port",
+        "reachableInternal": "{host} · internal network only",
+        "credentials": {
+          "title": "Database credentials",
+          "onceWarning": "The password is shown only now. Copy the connection string or inject it into the app .env before closing.",
+          "database": "Database",
+          "username": "Username",
+          "password": "Password",
+          "connectionString": "Connection string",
+          "copy": "Copy",
+          "injectCta": "Inject into {key} and restart",
+          "dismiss": "I copied it"
+        },
+        "remove": {
+          "title": "Remove the {name} database?",
+          "consequence": "The container and the volume are deleted with all their data. This cannot be undone.",
+          "typePrompt": "Type",
+          "ariaLabel": "Type {confirmation} to confirm removal",
+          "confirmCta": "Remove permanently",
+          "removing": "Removing…"
+        },
+        "errors": {
+          "createFailed": "could not create the database",
+          "removeFailed": "could not remove the database",
+          "injectFailed": "could not write the connection string into .env"
+        }
+      },
       "runtime": {
         "title": "Runtime",
         "installDir": "Install dir",
@@ -143,8 +172,8 @@
       },
       "domains": {
         "title": "Domains",
-        "empty": "No public hostname bound. Use",
-        "emptyCliHintSuffix": "on the VPS to add one.",
+        "empty": "No public hostname bound yet.",
+        "connectCta": "Connect domain",
         "expires": "expires {date}",
         "certPrefix": "cert"
       },
@@ -219,8 +248,62 @@
   },
   "domains": {
     "title": "Domains",
-    "subtitlePrefix": "Active hostnames bound across all apps. Read-only — use",
-    "subtitleSuffix": "on the VPS to add more.",
+    "subtitle": "Active hostnames bound to your apps, with the certificate state of each one.",
+    "connectCta": "Connect domain",
+    "connect": {
+      "back": "Domains",
+      "title": "Connect domain",
+      "subtitle": "Point your domain at this VPS, validate propagation and get HTTPS — no SSH and no editing files on the server.",
+      "probeFailed": "could not query DNS right now",
+      "noApps": {
+        "title": "No app installed yet",
+        "body": "Install an app before connecting a domain — the domain has to point at one.",
+        "cta": "Install from Catalog"
+      },
+      "step1": {
+        "title": "Point the domain at this VPS",
+        "body": "Create an A record at your DNS provider with the address below.",
+        "ipLabel": "VPS public IP",
+        "ipPlaceholder": "203.0.113.10",
+        "copy": "Copy IP",
+        "detectionFailed": "We could not detect the public IP automatically (common behind NAT or on IPv6-only hosts). Check it in your VPS provider panel and type it above.",
+        "recordTitle": "Record to create",
+        "recordType": "Type",
+        "recordName": "Name",
+        "recordNamePlaceholder": "(fill in the domain in step 2)",
+        "recordValue": "Value",
+        "recordTtl": "TTL",
+        "recordTtlValue": "auto",
+        "providerHint": "On Cloudflare, keep the proxy (orange cloud) OFF until the certificate is issued."
+      },
+      "step2": {
+        "title": "Validate propagation",
+        "body": "Propagation takes from a few minutes up to an hour. Revalidate until it turns green.",
+        "hostnameLabel": "Domain",
+        "hostnamePlaceholder": "app.yourdomain.com",
+        "appLabel": "App that will answer on this domain",
+        "noApps": "No app available",
+        "noPort": "no port",
+        "appHasNoPort": "This app has no port allocated — start it before connecting the domain.",
+        "revalidate": "Revalidate",
+        "checking": "Checking…",
+        "connect": "Connect domain"
+      },
+      "step3": {
+        "title": "HTTPS",
+        "body": "Once the domain is connected, the certificate is issued automatically.",
+        "waiting": "Finish step 2 for the certificate to be issued.",
+        "issuing": "Domain connected. The certificate for {hostname} is being issued — the page will be available over HTTPS shortly.",
+        "httpOnly": "The certificate could not be issued yet, so the site is live over HTTP. Retries happen automatically for up to 24h.",
+        "retryNow": "Retry now",
+        "checkNow": "Check now"
+      },
+      "errors": {
+        "hostnameTaken": "{hostname} is already bound to another app.",
+        "bindFailed": "could not connect the domain",
+        "retryFailed": "could not force issuance right now"
+      }
+    },
     "activeCount": "{count} active",
     "stats": {
       "issued": "Issued",
@@ -243,15 +326,78 @@
     },
     "empty": {
       "title": "No public domains yet",
-      "body": "Bind a hostname to one of your apps via the CLI to expose it over HTTPS.",
-      "primaryCta": "Open Apps",
+      "body": "Point a domain at this VPS and get HTTPS. The guide shows the public IP, validates propagation and issues the certificate — no SSH needed.",
+      "primaryCta": "Connect domain",
       "secondaryCta": "Domain binding guide"
     }
+  },
+  "catalog": {
+    "title": "Catalog",
+    "subtitle": "Official and third-party apps published on aioson.com with VPS support. The build is downloaded and checksum-verified before installing.",
+    "install": "Install",
+    "installing": "Opening install…",
+    "installFailed": "could not start the installation",
+    "badges": {
+      "vpsPartial": "VPS partial",
+      "vpsPartialFallback": "This app runs on the VPS with reduced functionality.",
+      "authEmbedded": "Ships embedded authentication"
+    },
+    "unavailable": {
+      "title": "Catalog unavailable",
+      "body": "Could not read the apps published on aioson.com. The Repository channel keeps working."
+    },
+    "empty": {
+      "title": "No app published for VPS yet",
+      "body": "Apps show up here once they are published on aioson.com with VPS support.",
+      "browseCta": "Open the marketplace"
+    }
+  },
+  "repository": {
+    "title": "Connect Repository",
+    "subtitle": "Publish your own apps straight from Git — built in Play desktop, served by this VPS.",
+    "error": "Error: {message}",
+    "connected": "GitHub account @{account} connected!"
   },
   "wizard": {
     "title": "Install app",
     "subtitle": "Pick an app from the AIOSON marketplace to publish as an online site.",
+    "installTitle": "Install {app}",
     "browseCta": "Browse marketplace",
+    "next": "Continue",
+    "prepareFailed": "could not prepare the installation",
+    "advanceFailed": "could not move to the next step",
+    "url": {
+      "title": "Public address",
+      "body": "Set the domain that will serve this app. You can leave it empty and connect a domain later under Domains.",
+      "hostnameLabel": "Domain (optional)",
+      "hostnamePlaceholder": "app.yourdomain.com",
+      "hostnameHint": "No http:// and no trailing slash. The HTTPS certificate is issued once DNS points at this VPS."
+    },
+    "envs": {
+      "title": "Environment variables",
+      "body": "Fields read from the app .env.example. Secrets stay encrypted in the panel database until the install runs.",
+      "preparing": "Downloading and verifying the published build…",
+      "noFields": "This app declares no environment variables.",
+      "vpsPartialFallback": "This app runs on the VPS with reduced functionality.",
+      "missingRequired": "Fill in the required fields: {keys}",
+      "reveal": "Reveal value",
+      "hide": "Hide value"
+    },
+    "auth": {
+      "title": "Embedded authentication",
+      "body": "This app uses AIOSON Auth in embedded mode: the schema and the JWT secret are created automatically during the install."
+    },
+    "review": {
+      "title": "Review",
+      "body": "Check everything before installing. The install log streams live on the next screen.",
+      "app": "App",
+      "hostname": "Domain",
+      "noHostname": "— (configure later)",
+      "envCount": "Variables filled",
+      "checksum": "SHA-256 checksum",
+      "startInstall": "Install now",
+      "starting": "Starting…"
+    },
     "steps": {
       "url": "URL",
       "envs": "Envs",
@@ -292,6 +438,49 @@
     }
   },
   "settings": {
+    "security": {
+      "title": "Security",
+      "description": "Two-factor authentication (2FA) for the panel login. Optional but recommended: the panel is the front door to the whole VPS.",
+      "enabledSince": "2FA active since {date}.",
+      "cancel": "Cancel",
+      "idle": {
+        "body": "With 2FA on, the login asks for a code from your authenticator app (Google Authenticator, 1Password, Authy and friends) on top of the password.",
+        "cta": "Enable 2FA",
+        "starting": "Generating…"
+      },
+      "enabled": {
+        "body": "Logging into this panel requires the code from your authenticator app.",
+        "disableCta": "Disable 2FA"
+      },
+      "enroll": {
+        "scan": "1. Scan the QR code with your authenticator app.",
+        "qrAlt": "QR code to set up two-factor authentication",
+        "manualEntry": "Or type this secret manually:",
+        "codeLabel": "2. Enter the generated code",
+        "codeHint": "6 digits, refreshed every 30 seconds.",
+        "confirmCta": "Confirm and enable",
+        "confirming": "Confirming…"
+      },
+      "codes": {
+        "enabled": "2FA enabled.",
+        "title": "Recovery codes",
+        "body": "Store these somewhere safe. They are shown once, and each one gets you in a single time if you lose your phone.",
+        "savedCta": "I saved the codes"
+      },
+      "disable": {
+        "title": "Disable two-factor authentication?",
+        "consequence": "The login will go back to email and password only, and the current recovery codes are deleted. This is reversible: you can enable it again whenever you want.",
+        "codeLabel": "Current code from your authenticator app",
+        "codeHint": "Required to confirm it is really you turning it off.",
+        "confirmCta": "Disable 2FA",
+        "disabling": "Disabling…"
+      },
+      "errors": {
+        "enrollFailed": "could not start enrollment",
+        "confirmFailed": "could not confirm the code",
+        "disableFailed": "could not disable 2FA"
+      }
+    },
     "title": "Settings",
     "subtitle": "Read-only view of this Play Online's identity, runtime config and counts. Mutations happen via the play-online CLI on the VPS.",
     "installation": {

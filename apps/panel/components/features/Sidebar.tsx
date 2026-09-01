@@ -1,20 +1,30 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { LayoutGrid, FolderKanban, Globe, Settings, ScrollText } from 'lucide-react';
+import {
+  LayoutGrid,
+  Store,
+  GitBranch,
+  Globe,
+  Settings,
+  ScrollText,
+  type LucideIcon,
+} from 'lucide-react';
 
-// Phase 3 (panel-ui-core, slice 27) — left nav.
-// Routes pintam stub paths que serão preenchidos nas slices 31 (apps), 33
-// (logs), 35 (settings + domains).
+import { NAV_ITEMS, type NavIconName } from '../../lib/nav-items.js';
+
+// Refoundation Phase 1 (AC-refound-01) — nav curada dos dois canais.
+// Os itens vivem em lib/nav-items.ts para serem verificáveis por teste.
+const ICONS: Record<NavIconName, LucideIcon> = {
+  apps: LayoutGrid,
+  catalog: Store,
+  repository: GitBranch,
+  domains: Globe,
+  settings: Settings,
+  logs: ScrollText,
+};
+
 export function Sidebar() {
   const t = useTranslations('shell.nav');
-
-  const items = [
-    { href: '/apps', label: t('apps'), icon: LayoutGrid },
-    { href: '/projects', label: t('projects'), icon: FolderKanban },
-    { href: '/domains', label: t('domains'), icon: Globe },
-    { href: '/settings', label: t('settings'), icon: Settings },
-    { href: '/apps?view=logs', label: t('logs'), icon: ScrollText },
-  ];
 
   return (
     <nav
@@ -22,17 +32,20 @@ export function Sidebar() {
       aria-label="Primary"
     >
       <ul className="space-y-1">
-        {items.map(({ href, label, icon: Icon }) => (
-          <li key={href}>
-            <Link
-              href={href}
-              className="flex items-center gap-2 rounded-sm px-3 py-2 text-sm text-secondary hover:bg-card-hover hover:text-fg transition-colors"
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span>{label}</span>
-            </Link>
-          </li>
-        ))}
+        {NAV_ITEMS.map((item) => {
+          const Icon = ICONS[item.icon];
+          return (
+            <li key={item.href}>
+              <Link
+                href={item.href}
+                className="flex items-center gap-2 rounded-sm px-3 py-2 text-sm text-secondary hover:bg-card-hover hover:text-fg transition-colors"
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{t(item.labelKey)}</span>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </nav>
   );

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   HttpAiosonComClient,
+  fetchMarketplaceCatalog,
   parseBearerPayload,
   type FetchLike,
   type BearerPayload,
@@ -270,5 +271,108 @@ describe('HttpAiosonComClient — malformed responses', () => {
     if (r.ok) return;
     expect(r.reason).toBe('unknown');
     expect(r.errorMessage).toMatch(/unparseable/);
+  });
+});
+
+// AC-refound-02 — canal Catálogo: a lista de apps `targets: vps` alimenta a
+// entrada "Instalar do Catálogo". Marketplace fora do ar precisa aparecer
+// como erro explícito, nunca como catálogo vazio (que o operador leria como
+// "nenhum app publicado").
+describe('fetchMarketplaceCatalog', () => {
+  const CATALOG_ROW = {
+    slug: 'demo-app',
+    name: 'Demo App',
+    version: '1.2.0',
+    description: 'App de demonstração',
+    vps_partial: true,
+    vps_partial_notes: 'Sem envio de e-mail no VPS.',
+    requires_auth_embedded: true,
+  };
+
+  it('requests targets=vps and normalizes the published rows', async () => {
+    const seen: string[] = [];
+    const result = await fetchMarketplaceCatalog('https://aioson.test/', async (input) => {
+      seen.push(String(input));
+      return new Response(JSON.stringify({ apps: [CATALOG_ROW] }), { status: 200 });
+    });
+
+    expect(seen).toEqual(['https://aioson.test/api/marketplace/apps?targets=vps']);
+    expect(result).toEqual({
+      ok: true,
+      apps: [
+        {
+          slug: 'demo-app',
+          name: 'Demo App',
+          version: '1.2.0',
+          description: 'App de demonstração',
+          vpsPartial: true,
+          vpsPartialNotes: 'Sem envio de e-mail no VPS.',
+          requiresAuthEmbedded: true,
+        },
+      ],
+    });
+  });
+
+  it('accepts a bare array payload and defaults the optional compatibility flags', async () => {
+    const result = await fetchMarketplaceCatalog(
+      'https://aioson.test',
+      async () => new Response(JSON.stringify([{ slug: 'plain', version: '0.1.0' }]), { status: 200 }),
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      apps: [
+        {
+          slug: 'plain',
+          name: 'plain',
+          version: '0.1.0',
+          description: null,
+          vpsPartial: false,
+          vpsPartialNotes: null,
+          requiresAuthEmbedded: false,
+        },
+      ],
+    });
+  });
+
+  it('reports an HTTP failure as unavailable instead of an empty catalog', async () => {
+    const result = await fetchMarketplaceCatalog(
+      'https://aioson.test',
+      async () => new Response('nope', { status: 503 }),
+    );
+
+    expect(result).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+
+  it('reports a network failure as unavailable', async () => {
+    const result = await fetchMarketplaceCatalog('https://aioson.test', async () => {
+      throw new Error('ECONNREFUSED');
+    });
+
+    expect(result).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+
+  it('rejects an unexpected payload shape', async () => {
+    const result = await fetchMarketplaceCatalog(
+      'https://aioson.test',
+      async () => new Response(JSON.stringify({ unexpected: true }), { status: 200 }),
+    );
+
+    expect(result).toMatchObject({ ok: false, reason: 'invalid_response' });
+  });
+
+  it('drops rows without a usable slug/version instead of rendering broken cards', async () => {
+    const result = await fetchMarketplaceCatalog(
+      'https://aioson.test',
+      async () =>
+        new Response(
+          JSON.stringify({ apps: [{ name: 'no slug' }, { slug: 'ok', version: '1.0.0' }] }),
+          { status: 200 },
+        ),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.apps.map((a) => a.slug)).toEqual(['ok']);
   });
 });

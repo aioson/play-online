@@ -2,7 +2,36 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
 import { protectedProcedure, router } from '../api/trpc.js';
+import {
+  encryptWizardFormData,
+  prepareWizardSession,
+  runWizardInstall,
+  type WizardRunnerDeps,
+} from './install-runner.js';
 import { canTransition, isTerminal, type WizardStep } from './state-machine.js';
+
+// Refoundation Phase 1 (AC-refound-02) — desvio documentado no dossiê: o plano
+// listava este router como reuso sem mudança, mas nada disparava o install
+// real na transição para `installing`. Mudanças aditivas: procedure `prepare`
+// (download + parse do tarball), aceite de `data.env` no advance (cifrado
+// at-rest core-side) e o fire-and-forget de `runWizardInstall` em
+// `start_install`/`retry`. State machine, create/get/cancel/logs intocados.
+
+interface WizardServices {
+  wizardSessionStore: WizardRunnerDeps['sessionStore'];
+  wizardLogEmitter: WizardRunnerDeps['logEmitter'];
+  install: WizardRunnerDeps['install'];
+  installRoot: string;
+}
+
+function runnerDeps(services: WizardServices): WizardRunnerDeps {
+  return {
+    sessionStore: services.wizardSessionStore,
+    logEmitter: services.wizardLogEmitter,
+    install: services.install,
+    installRoot: services.installRoot,
+  };
+}
 
 const slug = z
   .string()
@@ -88,7 +117,38 @@ export const installWizardRouter = router({
       const updateFields = input.data ? extractUpdateFields(input.data) : undefined;
       await ctx.services.wizardSessionStore.updateStep(input.sessionId, nextStep, updateFields);
 
+      // AC-refound-02 — a transição para `installing` dispara o pipeline real
+      // (fire-and-forget: o painel acompanha via SSE /install/events).
+      if (nextStep === 'installing') {
+        void runWizardInstall(runnerDeps(ctx.services), input.sessionId).catch(() => undefined);
+      }
+
       return { sessionId: input.sessionId, step: nextStep };
+    }),
+
+  prepare: protectedProcedure
+    .input(z.object({ sessionId: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await prepareWizardSession(runnerDeps(ctx.services), input.sessionId);
+      if (!result.ok) {
+        throw new TRPCError({
+          code: result.reason === 'session_not_found' ? 'NOT_FOUND' : 'BAD_REQUEST',
+          message: result.errorMessage,
+        });
+      }
+      const manifest = result.manifest as {
+        vps_partial?: boolean;
+        vps_partial_notes?: string;
+        requires_auth_embedded?: boolean;
+      };
+      return {
+        checksum: result.checksum,
+        envFields: result.envExample.fields,
+        envSections: result.envExample.sections,
+        vpsPartial: manifest.vps_partial ?? false,
+        vpsPartialNotes: manifest.vps_partial_notes ?? null,
+        requiresAuthEmbedded: manifest.requires_auth_embedded ?? false,
+      };
     }),
 
   cancel: protectedProcedure
@@ -161,5 +221,17 @@ function extractUpdateFields(data: Record<string, unknown>): Record<string, unkn
   for (const key of allowed) {
     if (key in data) result[key] = data[key];
   }
+
+  // AC-refound-02 — o painel envia os envs coletados como objeto plano pela
+  // API loopback (shared-secret); a cifra at-rest acontece aqui, core-side,
+  // com chave derivada do INTERNAL_API_SECRET (mesmo padrão secret-crypto).
+  if ('env' in data && data.env && typeof data.env === 'object' && !Array.isArray(data.env)) {
+    const env: Record<string, string> = {};
+    for (const [k, v] of Object.entries(data.env as Record<string, unknown>)) {
+      if (typeof v === 'string') env[k] = v;
+    }
+    Object.assign(result, encryptWizardFormData(env));
+  }
+
   return result;
 }

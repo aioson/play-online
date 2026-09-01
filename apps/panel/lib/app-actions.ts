@@ -49,6 +49,42 @@ export async function startAppAction(slug: string): Promise<AppActionState> {
   return invoke(slug, 'apps.start');
 }
 
+export interface UpdateAppState extends AppActionState {
+  /** True quando o update falhou e a versão anterior voltou a servir. */
+  restored?: boolean;
+}
+
+/**
+ * Refoundation Phase 1 (AC-refound-02) — "Atualizar" do canal Catálogo.
+ * O core busca o build publicado da versão-alvo (checksum verificado), roda
+ * o LifecycleUpdate preservando a porta e, em falha, restaura o backup —
+ * `restored` sinaliza isso na UI (BR-refound-03).
+ */
+export async function updateAppAction(
+  slug: string,
+  version: string,
+): Promise<UpdateAppState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await mutationCall<{ ok: true; slug: string }>(
+    'apps.updateFromMarketplace',
+    { slug, version, actorUserId: actor },
+  );
+
+  if (!result.ok) {
+    return {
+      ok: false,
+      errorMessage: result.errorMessage,
+      restored: result.errorMessage.includes('versão anterior restaurada'),
+    };
+  }
+
+  revalidatePath('/apps');
+  revalidatePath(`/apps/${slug}`);
+  return { ok: true };
+}
+
 export async function stopAppAction(slug: string): Promise<AppActionState> {
   return invoke(slug, 'apps.stop');
 }

@@ -13,7 +13,11 @@ import { AppActionsMenu } from '../../../../components/features/AppActionsMenu.j
 import { UninstallConfirm } from '../../../../components/features/UninstallConfirm.js';
 import { AppsAutoRefresh } from '../../../../components/features/AppsAutoRefresh.js';
 import { DeploySection } from '../../../../components/features/DeploySection.js';
+import { UpdateAppButton } from '../../../../components/features/UpdateAppButton.js';
+import { ManagedDatabaseCard } from '../../../../components/features/ManagedDatabaseCard.js';
 import { triggerDeploy } from '../../../../lib/deploy-actions.js';
+import { fetchMarketplaceCatalog } from '../../../../lib/aioson-com-client.js';
+import { listDatabasesForAppAction } from '../../../../lib/database-actions.js';
 
 // Phase 3 (panel-ui-core, slice 32) — App detail page.
 // AC-PUC-07: per-app actions visible (start/stop/restart/logs/env/uninstall).
@@ -50,6 +54,22 @@ export default async function AppDetailPage({
       })
     : [];
 
+  // Canal Catálogo (AC-refound-02): a versão-alvo do "Atualizar" vem do build
+  // publicado. Marketplace fora do ar não quebra o detalhe do app — o card
+  // aparece dizendo que a versão-alvo é desconhecida.
+  let catalogVersion: string | null = null;
+  if (app.installSource === 'marketplace') {
+    const catalog = await fetchMarketplaceCatalog();
+    if (catalog.ok) {
+      catalogVersion = catalog.apps.find((entry) => entry.slug === app.slug)?.version ?? null;
+    }
+  }
+
+  // Banco gerenciado (AC-refound-06) — serve apps dos dois canais. A API
+  // interna fora do ar não pode derrubar o detalhe do app.
+  const databases = await listDatabasesForAppAction(app.slug);
+  const managedDatabases = databases.ok ? (databases.databases ?? []) : [];
+
   const fmt = (d: Date | null) =>
     d ? d.toISOString().slice(0, 19).replace('T', ' ') : t('runtime.none');
 
@@ -82,6 +102,21 @@ export default async function AppDetailPage({
           </CardContent>
         </Card>
 
+        {app.installSource === 'marketplace' && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">{t('update.title')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <UpdateAppButton
+                slug={app.slug}
+                currentVersion={app.version}
+                targetVersion={catalogVersion}
+              />
+            </CardContent>
+          </Card>
+        )}
+
         {app.installSource === 'github' && app.gitRepoUrl && (
           <DeploySection
             slug={app.slug}
@@ -103,85 +138,28 @@ export default async function AppDetailPage({
           />
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t('runtime.title')}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <Row label={t('runtime.installDir')} value={app.installDir} mono />
-            <Row label={t('runtime.installedAt')} value={fmt(app.installedAt)} />
-            <Row label={t('runtime.lastStarted')} value={fmt(app.lastStartedAt)} />
-            <Row
-              label={t('runtime.pm2Process')}
-              value={app.runtime?.pm2ProcessId ?? t('runtime.none')}
-              mono
-            />
-            <Row
-              label={t('runtime.crashState')}
-              value={app.runtime?.crashState ?? t('runtime.none')}
-            />
-            <Row
-              label={t('runtime.restartCount')}
-              value={String(app.runtime?.restartCount60s ?? 0)}
-            />
-          </CardContent>
-        </Card>
+        <RuntimeCard
+          installDir={app.installDir}
+          installedAt={fmt(app.installedAt)}
+          lastStartedAt={fmt(app.lastStartedAt)}
+          pm2ProcessId={app.runtime?.pm2ProcessId ?? null}
+          crashState={app.runtime?.crashState ?? null}
+          restartCount={app.runtime?.restartCount60s ?? 0}
+        />
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t('ports.title')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {app.ports.length === 0 ? (
-              <p className="text-sm text-muted">{t('ports.empty')}</p>
-            ) : (
-              <ul className="space-y-1 text-sm">
-                {app.ports.map((p) => (
-                  <li key={`${p.processName}-${p.port}`} className="font-mono">
-                    {p.processName}: 127.0.0.1:{p.port} · {p.kind}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <ManagedDatabaseCard appSlug={app.slug} databases={managedDatabases} />
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t('domains.title')}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {app.domains.length === 0 ? (
-              <p className="text-sm text-muted">
-                {t('domains.empty')}{' '}
-                <code className="rounded bg-muted/10 px-1 py-0.5">
-                  play-online domain-add {app.slug} &lt;hostname&gt;
-                </code>{' '}
-                {t('domains.emptyCliHintSuffix')}
-              </p>
-            ) : (
-              <ul className="space-y-1 text-sm">
-                {app.domains.map((d) => (
-                  <li key={d.id.toString()} className="font-mono">
-                    {d.scheme}://{d.hostname}{' '}
-                    <span className="text-muted">
-                      · {t('domains.certPrefix')} {d.certStatus}
-                    </span>
-                    {d.expiresAt && (
-                      <span className="text-muted">
-                        {' '}
-                        ·{' '}
-                        {t('domains.expires', {
-                          date: d.expiresAt.toISOString().slice(0, 10),
-                        })}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <PortsCard ports={app.ports.map((p) => ({ processName: p.processName, port: p.port, kind: p.kind }))} />
+
+        <DomainsCard
+          domains={app.domains.map((d) => ({
+            id: d.id.toString(),
+            scheme: d.scheme,
+            hostname: d.hostname,
+            certStatus: d.certStatus,
+            expiresOn: d.expiresAt ? d.expiresAt.toISOString().slice(0, 10) : null,
+          }))}
+        />
 
         <Card>
           <CardHeader>
@@ -193,6 +171,109 @@ export default async function AppDetailPage({
         </Card>
       </div>
     </>
+  );
+}
+
+async function RuntimeCard(props: {
+  installDir: string;
+  installedAt: string;
+  lastStartedAt: string;
+  pm2ProcessId: string | null;
+  crashState: string | null;
+  restartCount: number;
+}) {
+  const t = await getTranslations('apps.detail.runtime');
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t('title')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2 text-sm">
+        <Row label={t('installDir')} value={props.installDir} mono />
+        <Row label={t('installedAt')} value={props.installedAt} />
+        <Row label={t('lastStarted')} value={props.lastStartedAt} />
+        <Row label={t('pm2Process')} value={props.pm2ProcessId ?? t('none')} mono />
+        <Row label={t('crashState')} value={props.crashState ?? t('none')} />
+        <Row label={t('restartCount')} value={String(props.restartCount)} />
+      </CardContent>
+    </Card>
+  );
+}
+
+async function PortsCard({
+  ports,
+}: {
+  ports: Array<{ processName: string; port: number; kind: string }>;
+}) {
+  const t = await getTranslations('apps.detail.ports');
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t('title')}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {ports.length === 0 ? (
+          <p className="text-sm text-muted">{t('empty')}</p>
+        ) : (
+          <ul className="space-y-1 text-sm">
+            {ports.map((p) => (
+              <li key={`${p.processName}-${p.port}`} className="font-mono">
+                {p.processName}: 127.0.0.1:{p.port} · {p.kind}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+async function DomainsCard({
+  domains,
+}: {
+  domains: Array<{
+    id: string;
+    scheme: string;
+    hostname: string;
+    certStatus: string;
+    expiresOn: string | null;
+  }>;
+}) {
+  const t = await getTranslations('apps.detail.domains');
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t('title')}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {domains.length === 0 ? (
+          // AC-refound-04 / PROM-11: o caminho é o guia assistido, não a CLI.
+          <div className="space-y-3">
+            <p className="text-sm text-muted">{t('empty')}</p>
+            <Link
+              href="/domains/connect"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-fg transition-opacity hover:opacity-90"
+            >
+              {t('connectCta')}
+            </Link>
+          </div>
+        ) : (
+          <ul className="space-y-1 text-sm">
+            {domains.map((d) => (
+              <li key={d.id} className="font-mono">
+                {d.scheme}://{d.hostname}{' '}
+                <span className="text-muted">
+                  · {t('certPrefix')} {d.certStatus}
+                </span>
+                {d.expiresOn && (
+                  <span className="text-muted"> · {t('expires', { date: d.expiresOn })}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

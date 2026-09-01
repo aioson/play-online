@@ -1,49 +1,4 @@
 {
-  "projects": {
-    "title": "Projetos",
-    "subtitle": "Agrupe apps genéricos e bancos gerenciados por projeto e ambiente.",
-    "count": "{count, plural, =0 {nenhum projeto} one {# projeto} other {# projetos}}",
-    "createdBanner": "Projeto {slug} criado com o ambiente production.",
-    "errors": {
-      "invalid_input": "Nome ou slug inválido — slug em kebab-case minúsculo (ex.: minha-loja).",
-      "slug_taken": "Já existe um projeto com esse slug.",
-      "create_failed": "Não foi possível criar o projeto. Verifique a API interna e tente de novo."
-    },
-    "create": {
-      "cta": "Novo projeto",
-      "name": "Nome",
-      "namePlaceholder": "Minha Loja",
-      "slug": "Slug",
-      "description": "Descrição (opcional)",
-      "descriptionPlaceholder": "Loja virtual do cliente X",
-      "submit": "Criar projeto",
-      "hint": "O ambiente production é criado automaticamente."
-    },
-    "empty": {
-      "title": "Nenhum projeto ainda",
-      "body": "Crie o primeiro projeto para organizar apps genéricos e bancos gerenciados."
-    },
-    "project": {
-      "noDescription": "Sem descrição",
-      "serviceCount": "{count, plural, =0 {nenhum service} one {# service} other {# services}}",
-      "noServices": "Nenhum service neste projeto ainda — o deploy de apps genéricos e bancos gerenciados chega nas próximas telas."
-    },
-    "serviceType": {
-      "application": "Aplicação",
-      "database": "Banco de dados",
-      "internal": "Interno"
-    },
-    "serviceStatus": {
-      "draft": "rascunho",
-      "queued": "na fila",
-      "building": "build em andamento",
-      "running": "rodando",
-      "stopped": "parado",
-      "failed": "falhou",
-      "degraded": "degradado",
-      "archived": "arquivado"
-    }
-  },
   "common": {
     "appName": "AIOSON Play Online",
     "loading": "Carregando…",
@@ -56,7 +11,8 @@
   "shell": {
     "nav": {
       "apps": "Apps",
-      "projects": "Projetos",
+      "catalog": "Catálogo",
+      "repository": "Repositório",
       "domains": "Domínios",
       "settings": "Configurações",
       "logs": "Logs"
@@ -94,7 +50,11 @@
     },
     "login": {
       "title": "Login",
-      "submit": "Entrar"
+      "submit": "Entrar",
+      "totpLabel": "Código de verificação",
+      "totpPlaceholder": "000000",
+      "totpHint": "Digite o código de 6 dígitos do seu app autenticador, ou um código de recuperação.",
+      "verify": "Verificar"
     },
     "degraded": {
       "banner": "aioson.com está indisponível. Tente novamente em alguns minutos."
@@ -107,11 +67,40 @@
   "apps": {
     "title": "Apps instalados",
     "countLabel": "{count, plural, =0 {nenhum app} =1 {1 app} other {# apps}}",
+    "channels": {
+      "catalog": {
+        "title": "Instalar do Catálogo",
+        "body": "Apps oficiais e de terceiros publicados no aioson.com, instalados pelo build verificado — o mesmo que roda no Play desktop.",
+        "cta": "Instalar do Catálogo"
+      },
+      "repository": {
+        "title": "Conectar Repositório",
+        "body": "Seus próprios apps, desenvolvidos no Play desktop e publicados via Git. Cada push repete o pipeline de deploy.",
+        "cta": "Conectar Repositório"
+      }
+    },
     "empty": {
       "title": "Você ainda não instalou nenhum app",
       "body": "Escolha um do marketplace AIOSON para começar.",
       "primaryCta": "Instalar primeiro app",
       "secondaryCta": "Explorar marketplace"
+    },
+    "update": {
+      "title": "Atualizar",
+      "cta": "Atualizar",
+      "reinstall": "Reinstalar versão atual",
+      "updating": "Atualizando…",
+      "available": "Instalada v{current} · publicada v{target}.",
+      "upToDate": "Você está na versão publicada (v{version}).",
+      "unknownTarget": "Não foi possível consultar a versão publicada agora. Tente de novo quando o catálogo responder.",
+      "succeeded": "Atualizado para v{version}.",
+      "failed": "falha na atualização",
+      "restoredNote": "A versão anterior foi restaurada e segue rodando na mesma porta.",
+      "confirm": {
+        "title": "Atualizar {slug} para v{version}?",
+        "consequence": "O app para durante a troca do build e as migrations rodam. Em caso de falha, a versão anterior é restaurada automaticamente.",
+        "cta": "Atualizar agora"
+      }
     },
     "status": {
       "running": "Rodando",
@@ -127,6 +116,46 @@
       "statusLine": "v{version} · status {status}",
       "idLabel": "id #{id}",
       "actions": "Ações",
+      "update": {
+        "title": "Atualizações do Catálogo"
+      },
+      "database": {
+        "title": "Banco gerenciado",
+        "description": "Um banco de dados dedicado a este app, acessível apenas de dentro do VPS. Sem porta pública.",
+        "empty": "Este app ainda não tem banco gerenciado.",
+        "engineLabel": "Motor",
+        "createCta": "Criar banco gerenciado",
+        "creating": "Criando…",
+        "removeCta": "Remover",
+        "removed": "Banco removido.",
+        "injected": "Connection string gravada em {key} e o app foi reiniciado.",
+        "reachableLoopback": "127.0.0.1:{port} · sem porta pública",
+        "reachableInternal": "{host} · apenas rede interna",
+        "credentials": {
+          "title": "Credenciais do banco",
+          "onceWarning": "A senha aparece só agora. Copie a connection string ou injete no .env do app antes de fechar.",
+          "database": "Banco",
+          "username": "Usuário",
+          "password": "Senha",
+          "connectionString": "Connection string",
+          "copy": "Copiar",
+          "injectCta": "Injetar em {key} e reiniciar",
+          "dismiss": "Já copiei"
+        },
+        "remove": {
+          "title": "Remover o banco {name}?",
+          "consequence": "O container e o volume são apagados com todos os dados. Esta ação não pode ser desfeita.",
+          "typePrompt": "Digite",
+          "ariaLabel": "Digite {confirmation} para confirmar a remoção",
+          "confirmCta": "Remover permanentemente",
+          "removing": "Removendo…"
+        },
+        "errors": {
+          "createFailed": "não foi possível criar o banco",
+          "removeFailed": "não foi possível remover o banco",
+          "injectFailed": "não foi possível gravar a connection string no .env"
+        }
+      },
       "runtime": {
         "title": "Runtime",
         "installDir": "Diretório de instalação",
@@ -143,8 +172,8 @@
       },
       "domains": {
         "title": "Domínios",
-        "empty": "Nenhum hostname público vinculado. Use",
-        "emptyCliHintSuffix": "no VPS para adicionar.",
+        "empty": "Nenhum hostname público vinculado ainda.",
+        "connectCta": "Conectar domínio",
         "expires": "expira em {date}",
         "certPrefix": "cert"
       },
@@ -219,8 +248,62 @@
   },
   "domains": {
     "title": "Domínios",
-    "subtitlePrefix": "Hostnames ativos vinculados em todos os apps. Read-only — use",
-    "subtitleSuffix": "no VPS para adicionar mais.",
+    "subtitle": "Hostnames ativos vinculados aos seus apps, com o estado do certificado de cada um.",
+    "connectCta": "Conectar domínio",
+    "connect": {
+      "back": "Domínios",
+      "title": "Conectar domínio",
+      "subtitle": "Aponte seu domínio para este VPS, valide a propagação e receba HTTPS — sem SSH e sem editar arquivo no servidor.",
+      "probeFailed": "não foi possível consultar o DNS agora",
+      "noApps": {
+        "title": "Nenhum app instalado ainda",
+        "body": "Instale um app antes de conectar um domínio — o domínio precisa apontar para algum app.",
+        "cta": "Instalar do Catálogo"
+      },
+      "step1": {
+        "title": "Aponte o domínio para este VPS",
+        "body": "Crie um registro A no seu provedor de DNS com o endereço abaixo.",
+        "ipLabel": "IP público do VPS",
+        "ipPlaceholder": "203.0.113.10",
+        "copy": "Copiar IP",
+        "detectionFailed": "Não conseguimos detectar o IP público automaticamente (comum em NAT ou IPv6-only). Confira o endereço no painel do seu provedor de VPS e digite-o acima.",
+        "recordTitle": "Registro a criar",
+        "recordType": "Tipo",
+        "recordName": "Nome",
+        "recordNamePlaceholder": "(preencha o domínio no passo 2)",
+        "recordValue": "Valor",
+        "recordTtl": "TTL",
+        "recordTtlValue": "automático",
+        "providerHint": "No Cloudflare, deixe o proxy (nuvem laranja) DESLIGADO até o certificado ser emitido."
+      },
+      "step2": {
+        "title": "Valide a propagação",
+        "body": "A propagação leva de alguns minutos até 1 hora. Revalide até ficar verde.",
+        "hostnameLabel": "Domínio",
+        "hostnamePlaceholder": "app.seudominio.com",
+        "appLabel": "App que responderá neste domínio",
+        "noApps": "Nenhum app disponível",
+        "noPort": "sem porta",
+        "appHasNoPort": "Este app não tem porta alocada — inicie o app antes de conectar o domínio.",
+        "revalidate": "Revalidar",
+        "checking": "Consultando…",
+        "connect": "Conectar domínio"
+      },
+      "step3": {
+        "title": "HTTPS",
+        "body": "Com o domínio conectado, o certificado é emitido automaticamente.",
+        "waiting": "Conclua o passo 2 para o certificado ser emitido.",
+        "issuing": "Domínio conectado. O certificado de {hostname} está sendo emitido — a página fica disponível em HTTPS em instantes.",
+        "httpOnly": "O certificado ainda não pôde ser emitido, então o site está no ar por HTTP. Novas tentativas acontecem automaticamente por até 24h.",
+        "retryNow": "Tentar agora",
+        "checkNow": "Verificar agora"
+      },
+      "errors": {
+        "hostnameTaken": "{hostname} já está vinculado a outro app.",
+        "bindFailed": "não foi possível conectar o domínio",
+        "retryFailed": "não foi possível forçar a emissão agora"
+      }
+    },
     "activeCount": "{count} ativos",
     "stats": {
       "issued": "Emitido",
@@ -243,15 +326,78 @@
     },
     "empty": {
       "title": "Nenhum domínio público ainda",
-      "body": "Vincule um hostname a um dos seus apps via CLI para expô-lo via HTTPS.",
-      "primaryCta": "Abrir Apps",
+      "body": "Aponte um domínio para este VPS e receba HTTPS. O guia mostra o IP público, valida a propagação e emite o certificado — sem SSH.",
+      "primaryCta": "Conectar domínio",
       "secondaryCta": "Guia de binding de domínios"
     }
+  },
+  "catalog": {
+    "title": "Catálogo",
+    "subtitle": "Apps oficiais e de terceiros publicados no aioson.com com suporte a VPS. O build é baixado e verificado por checksum antes de instalar.",
+    "install": "Instalar",
+    "installing": "Abrindo instalação…",
+    "installFailed": "não foi possível iniciar a instalação",
+    "badges": {
+      "vpsPartial": "VPS parcial",
+      "vpsPartialFallback": "Este app roda no VPS com funcionalidade reduzida.",
+      "authEmbedded": "Traz autenticação embutida"
+    },
+    "unavailable": {
+      "title": "Catálogo indisponível",
+      "body": "Não foi possível consultar os apps publicados no aioson.com. O canal Repositório continua funcionando."
+    },
+    "empty": {
+      "title": "Nenhum app publicado para VPS ainda",
+      "body": "Apps aparecem aqui quando são publicados no aioson.com com suporte a VPS.",
+      "browseCta": "Ver o marketplace"
+    }
+  },
+  "repository": {
+    "title": "Conectar Repositório",
+    "subtitle": "Publique seus próprios apps direto do Git — desenvolvidos no Play desktop, servidos por este VPS.",
+    "error": "Erro: {message}",
+    "connected": "Conta GitHub @{account} conectada!"
   },
   "wizard": {
     "title": "Instalar app",
     "subtitle": "Escolha um app do marketplace AIOSON para publicar como site online.",
+    "installTitle": "Instalar {app}",
     "browseCta": "Explorar marketplace",
+    "next": "Continuar",
+    "prepareFailed": "não foi possível preparar a instalação",
+    "advanceFailed": "não foi possível avançar",
+    "url": {
+      "title": "Endereço público",
+      "body": "Informe o domínio que servirá este app. Você pode deixar em branco e conectar o domínio depois em Domínios.",
+      "hostnameLabel": "Domínio (opcional)",
+      "hostnamePlaceholder": "app.seudominio.com",
+      "hostnameHint": "Sem http:// e sem barra final. O certificado HTTPS é emitido após o DNS apontar para este VPS."
+    },
+    "envs": {
+      "title": "Variáveis de ambiente",
+      "body": "Campos lidos do .env.example do app. Segredos ficam cifrados no banco do painel até a instalação.",
+      "preparing": "Baixando e verificando o build publicado…",
+      "noFields": "Este app não declara variáveis de ambiente.",
+      "vpsPartialFallback": "Este app roda no VPS com funcionalidade reduzida.",
+      "missingRequired": "Preencha os campos obrigatórios: {keys}",
+      "reveal": "Revelar valor",
+      "hide": "Esconder valor"
+    },
+    "auth": {
+      "title": "Autenticação embutida",
+      "body": "Este app usa o modo embedded do AIOSON Auth: o schema e o segredo JWT são criados automaticamente durante a instalação."
+    },
+    "review": {
+      "title": "Revisão",
+      "body": "Confira antes de instalar. O log da instalação aparece em tempo real no próximo passo.",
+      "app": "App",
+      "hostname": "Domínio",
+      "noHostname": "— (configurar depois)",
+      "envCount": "Variáveis preenchidas",
+      "checksum": "Checksum SHA-256",
+      "startInstall": "Instalar agora",
+      "starting": "Iniciando…"
+    },
     "steps": {
       "url": "URL",
       "envs": "Envs",
@@ -292,6 +438,49 @@
     }
   },
   "settings": {
+    "security": {
+      "title": "Segurança",
+      "description": "Verificação em duas etapas (2FA) para o login do painel. Opcional, mas recomendada: o painel é a porta de entrada do VPS inteiro.",
+      "enabledSince": "2FA ativo desde {date}.",
+      "cancel": "Cancelar",
+      "idle": {
+        "body": "Com o 2FA ativo, além da senha o login pede um código do seu app autenticador (Google Authenticator, 1Password, Authy e afins).",
+        "cta": "Ativar 2FA",
+        "starting": "Gerando…"
+      },
+      "enabled": {
+        "body": "O login deste painel exige o código do seu app autenticador.",
+        "disableCta": "Desativar 2FA"
+      },
+      "enroll": {
+        "scan": "1. Escaneie o QR code com seu app autenticador.",
+        "qrAlt": "QR code para configurar a verificação em duas etapas",
+        "manualEntry": "Ou digite este segredo manualmente:",
+        "codeLabel": "2. Digite o código gerado",
+        "codeHint": "6 dígitos, renovados a cada 30 segundos.",
+        "confirmCta": "Confirmar e ativar",
+        "confirming": "Confirmando…"
+      },
+      "codes": {
+        "enabled": "2FA ativado.",
+        "title": "Códigos de recuperação",
+        "body": "Guarde estes códigos em local seguro. Eles aparecem uma única vez e cada um serve para um login se você perder o celular.",
+        "savedCta": "Guardei os códigos"
+      },
+      "disable": {
+        "title": "Desativar a verificação em duas etapas?",
+        "consequence": "O login voltará a exigir apenas e-mail e senha, e os códigos de recuperação atuais serão apagados. É reversível: você pode ativar de novo quando quiser.",
+        "codeLabel": "Código atual do app autenticador",
+        "codeHint": "Exigido para confirmar que é você desativando.",
+        "confirmCta": "Desativar 2FA",
+        "disabling": "Desativando…"
+      },
+      "errors": {
+        "enrollFailed": "não foi possível iniciar o enrolamento",
+        "confirmFailed": "não foi possível confirmar o código",
+        "disableFailed": "não foi possível desativar o 2FA"
+      }
+    },
     "title": "Configurações",
     "subtitle": "Visualização read-only da identidade, configuração de runtime e contagens deste Play Online. Mutations acontecem via CLI play-online no VPS.",
     "installation": {

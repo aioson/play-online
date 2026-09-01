@@ -4,6 +4,7 @@ import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
 import { isSecretKey, readEnvFile } from '../../lifecycle/runners/env-reader.js';
+import { downloadTarball, readTarballEntries } from '../../install-wizard/index.js';
 import { readAppLogs, type LogStream } from '../log-reader.js';
 import { protectedProcedure, router } from '../trpc.js';
 
@@ -396,4 +397,75 @@ export const appsRouter = router({
     }
     return result;
   }),
+
+  /**
+   * Refoundation Phase 1 (AC-refound-02) — "Atualizar" do canal Catálogo.
+   * `update` exige manifest + tarball já resolvidos pelo chamador (contrato
+   * da CLI); o painel só conhece slug + versão-alvo, então esta procedure
+   * busca o build publicado (checksum SHA-256 verificado no downloadTarball),
+   * lê o manifest de dentro do tarball e delega ao LifecycleUpdate — que
+   * preserva a porta e restaura o backup em falha (`restored: true`).
+   */
+  updateFromMarketplace: protectedProcedure
+    .input(
+      z.object({
+        slug,
+        version: z.string().min(1),
+        actorUserId: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const app = await ctx.services.prisma.app.findUnique({
+        where: { slug: input.slug },
+        select: { id: true, installDir: true },
+      });
+      if (!app) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: `app '${input.slug}' not found` });
+      }
+
+      const baseURL = process.env.AIOSON_COM_URL ?? 'https://aioson.com';
+      const download = await downloadTarball(
+        input.slug,
+        input.version,
+        join(ctx.services.installRoot, 'tarballs'),
+        { baseURL },
+      );
+      if (!download.ok) {
+        throw new TRPCError({
+          code: download.reason === 'checksum_mismatch' ? 'BAD_REQUEST' : 'INTERNAL_SERVER_ERROR',
+          message: `marketplace download failed (${download.reason}): ${download.errorMessage}`,
+        });
+      }
+
+      const entries = await readTarballEntries(download.tarballPath, ['manifest.json']);
+      const manifestRaw = entries['manifest.json'];
+      if (!manifestRaw) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'tarball does not contain manifest.json',
+        });
+      }
+
+      // Preserva o .env atual — update reescreve o arquivo com o que recebe.
+      const parsedEnv = await readEnvFile(join(app.installDir, '.env')).catch(() => null);
+      const env = parsedEnv?.values ?? {};
+
+      const result = await ctx.services.update.update({
+        slug: input.slug,
+        manifest: manifestRaw,
+        source: download.tarballPath,
+        actorUserId: input.actorUserId,
+        env,
+        installRoot: ctx.services.installRoot,
+      });
+
+      if (!result.ok) {
+        throw new TRPCError({
+          code: 'INTERNAL_SERVER_ERROR',
+          message: `update failed at ${result.failedStep}: ${result.errorMessage}${result.restored ? ' (versão anterior restaurada)' : ''}`,
+          cause: result,
+        });
+      }
+      return result;
+    }),
 });

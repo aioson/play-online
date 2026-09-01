@@ -71,6 +71,7 @@ import {
   startAppAction,
   stopAppAction,
   uninstallAppAction,
+  updateAppAction,
 } from '../../lib/app-actions.js';
 
 describe('panel app server actions', () => {
@@ -146,6 +147,56 @@ describe('panel app server actions', () => {
     expect(mocks.state.rawQueries).toEqual([]);
     expect(mocks.mutationCall).not.toHaveBeenCalled();
     expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  // AC-refound-02 — "Atualizar" do canal Catálogo. O painel só conhece slug +
+  // versão publicada; o core busca o build (checksum verificado), preserva a
+  // porta e, em falha, restaura a versão anterior (BR-refound-03).
+  it('AC-refound-02: updateAppAction targets the published version through the marketplace procedure', async () => {
+    await expect(updateAppAction('demo-app', '1.3.0')).resolves.toEqual({ ok: true });
+
+    expect(mocks.state.mutations).toEqual([
+      {
+        procedure: 'apps.updateFromMarketplace',
+        input: { slug: 'demo-app', version: '1.3.0', actorUserId: 'usr_owner' },
+      },
+    ]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/apps');
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/apps/demo-app');
+  });
+
+  it('AC-refound-02: a failed update surfaces the restored previous version and keeps pages stale-free', async () => {
+    mocks.state.mutationResult = {
+      ok: false,
+      errorMessage: 'update failed at npm_build: exit 1 (versão anterior restaurada)',
+    };
+
+    await expect(updateAppAction('demo-app', '1.3.0')).resolves.toMatchObject({
+      ok: false,
+      restored: true,
+    });
+
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('AC-refound-02: a checksum failure reports the error without claiming a restore', async () => {
+    mocks.state.mutationResult = {
+      ok: false,
+      errorMessage: 'marketplace download failed (checksum_mismatch): expected abc, got def',
+    };
+
+    await expect(updateAppAction('demo-app', '1.3.0')).resolves.toMatchObject({
+      ok: false,
+      restored: false,
+    });
+  });
+
+  it('AC-refound-02: update requires an owner session before reaching the internal API', async () => {
+    mocks.state.sessionId = undefined;
+
+    await expect(updateAppAction('demo-app', '1.3.0')).rejects.toMatchObject({ path: '/login' });
+
+    expect(mocks.mutationCall).not.toHaveBeenCalled();
   });
 
   it.fails(

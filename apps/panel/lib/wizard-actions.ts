@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 
 import { prisma } from './db.js';
-import { mutationCall, queryCall, type InternalApiResult } from './internal-api.js';
+import { mutationCall, queryCall } from './internal-api.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
 
@@ -99,8 +99,76 @@ export async function cancelWizardSession(
   return { ok: true };
 }
 
+/**
+ * Refoundation Phase 1 (AC-refound-02) — "Instalar" no card do Catálogo:
+ * abre a sessão do wizard e leva o operador para os steps. Um install já em
+ * andamento (CONFLICT do core) reaproveita a sessão ativa da própria sessão
+ * de painel em vez de travar o operador num erro sem saída.
+ */
+export async function startCatalogInstall(
+  slug: string,
+  version: string,
+  requiresAuthEmbedded: boolean,
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  const result = await createWizardSession(slug, version, requiresAuthEmbedded);
+  if (!result.ok) {
+    return { ok: false, ...(result.errorMessage ? { errorMessage: result.errorMessage } : {}) };
+  }
+  redirect(`/install/wizard?sessionId=${result.sessionId}`);
+}
+
+export interface WizardPrepareResult {
+  ok: boolean;
+  errorMessage?: string;
+  data?: {
+    checksum: string;
+    envFields: Array<{
+      key: string;
+      defaultValue: string;
+      description: string | null;
+      section: string | null;
+      isSecret: boolean;
+      isRequired: boolean;
+    }>;
+    envSections: string[];
+    vpsPartial: boolean;
+    vpsPartialNotes: string | null;
+    requiresAuthEmbedded: boolean;
+  };
+}
+
+/**
+ * Baixa o build publicado (checksum SHA-256 verificado core-side), lê o
+ * manifest e o `.env.example` de dentro do tarball e devolve o formulário de
+ * envs do step 2. Falha aqui nunca instala nada (BR-refound-02).
+ */
+export async function prepareWizardSession(sessionId: string): Promise<WizardPrepareResult> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await mutationCall<NonNullable<WizardPrepareResult['data']>>(
+    'installWizard.prepare',
+    { sessionId },
+  );
+  if (!result.ok) {
+    return { ok: false, errorMessage: result.errorMessage };
+  }
+  return { ok: true, data: result.data };
+}
+
 export async function getWizardSession(sessionId: string) {
-  return queryCall('installWizard.get', { sessionId });
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  return queryCall<{
+    sessionId: string;
+    appSlug: string;
+    manifestVersion: string;
+    step: string;
+    hostname: string | null;
+    requiresAuthEmbedded: boolean;
+    errorMessage: string | null;
+    errorStep: string | null;
+  }>('installWizard.get', { sessionId });
 }
 
 export async function getWizardLogs(sessionId: string, afterSeq: number = 0) {
