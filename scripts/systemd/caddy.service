@@ -21,6 +21,17 @@ Before=aioson-play-online.service
 Type=notify
 User=caddy
 Group=caddy
+
+# Caddy deriva autosave.json de AppConfigDir() e os certificados de
+# AppDataDir(), ambos a partir de $HOME. O install.sh cria o usuário com
+# --no-create-home, então o HOME do passwd (/home/caddy) não existe — e
+# ProtectHome=true abaixo mascararia /home de qualquer forma. Sem esta linha
+# o `--resume` do ExecStart aborta o boot com
+# "open /home/caddy/.config/caddy/autosave.json: permission denied".
+# /var/lib/caddy já é criado e chownado pelo install.sh e já está em
+# ReadWritePaths; é o mesmo layout que o pacote oficial do Caddy usa.
+Environment=HOME=/var/lib/caddy
+
 ExecStart=/usr/local/bin/caddy run --environ --config /etc/caddy/caddy.json --resume
 ExecReload=/usr/local/bin/caddy reload --config /etc/caddy/caddy.json --force
 TimeoutStopSec=5s

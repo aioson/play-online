@@ -264,6 +264,9 @@ ensure_caddy_binary() {
 
 ensure_caddy_config() {
   if [[ "$SKIP_CADDY" == "1" ]]; then return; fi
+  # O stub não pode carregar chave de documentação: o parser JSON do Caddy é
+  # estrito e aborta o boot inteiro com `unknown field "..."`. O que aquele
+  # arquivo faz está documentado no cabeçalho de scripts/systemd/caddy.service.
   log "writing Caddy stub config + data dirs"
   install -d -m 0755 -o caddy -g caddy /etc/caddy /var/lib/caddy /var/log/caddy
   if [[ -f /etc/caddy/caddy.json ]]; then
