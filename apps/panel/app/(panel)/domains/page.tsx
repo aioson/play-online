@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Globe, ExternalLink } from 'lucide-react';
+import { Globe, ExternalLink, Plus } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '../../../lib/db.js';
 import {
@@ -60,7 +60,7 @@ export default async function DomainsPage() {
         <EmptyState
           title={t('empty.title')}
           body={t('empty.body')}
-          primaryCta={{ href: '/apps', label: t('empty.primaryCta') }}
+          primaryCta={{ href: '/domains/connect', label: t('empty.primaryCta') }}
           secondaryCta={{
             href: 'https://aioson.com/docs/play-online/domains',
             label: t('empty.secondaryCta'),
@@ -83,18 +83,21 @@ export default async function DomainsPage() {
     <>
       <AppsAutoRefresh />
       <div className="space-y-4">
-        <header className="flex items-baseline justify-between">
+        <header className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
             <h1 className="text-2xl font-semibold">{t('title')}</h1>
-            <p className="text-sm text-muted">
-              {t('subtitlePrefix')}{' '}
-              <code className="rounded bg-muted/10 px-1 py-0.5 font-mono text-xs">
-                play-online domain-add
-              </code>{' '}
-              {t('subtitleSuffix')}
-            </p>
+            <p className="text-sm text-muted">{t('subtitle')}</p>
           </div>
-          <span className="text-sm text-muted">{t('activeCount', { count: counts.total })}</span>
+          <div className="flex items-baseline gap-4">
+            <span className="text-sm text-muted">{t('activeCount', { count: counts.total })}</span>
+            <Link
+              href="/domains/connect"
+              className="inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-fg transition-opacity hover:opacity-90"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {t('connectCta')}
+            </Link>
+          </div>
         </header>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

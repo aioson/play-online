@@ -1,7 +1,9 @@
 import { TRPCError } from '@trpc/server';
+import { z } from 'zod';
 import { bindDockerDomainInputSchema, type PaasDomainBindingDto } from '@aioson-play-online/shared';
 
 import { buildDockerReverseProxyRoute } from '../../caddy/index.js';
+import { detectPublicIp, probeDns } from '../../install-wizard/index.js';
 import { actorAuditMetadata, protectedProcedure, requireActorUserId, router } from '../trpc.js';
 import type { CaddyServices } from '../services.js';
 
@@ -18,6 +20,44 @@ function requireCaddy(caddy: CaddyServices | null): CaddyServices {
 }
 
 export const domainsRouter = router({
+  /**
+   * Refoundation Phase 2 (AC-refound-04) — o IP para onde o cliente aponta o
+   * registro DNS. `ip: null` é resposta válida (BR-refound-08): o painel pede
+   * o endereço ao operador em vez de exibir um palpite.
+   */
+  publicIp: protectedProcedure.query(() => {
+    const detected = detectPublicIp();
+    return { ip: detected.ip, source: detected.source };
+  }),
+
+  /**
+   * Valida a propagação do registro: o hostname resolve para o IP do VPS?
+   * Handler fino sobre o probeDns já testado do wizard.
+   */
+  probe: protectedProcedure
+    .input(
+      z.object({
+        hostname: z.string().min(1).max(253),
+        expectedIp: z.string().min(1).max(45),
+      }),
+    )
+    .query(async ({ input }) => {
+      const hostname = input.hostname.trim().toLowerCase();
+      if (!FQDN_REGEX.test(hostname)) {
+        throw new TRPCError({
+          code: 'BAD_REQUEST',
+          message: 'invalid hostname: must be lowercase FQDN',
+        });
+      }
+      const result = await probeDns(hostname, input.expectedIp.trim());
+      return {
+        hostname,
+        status: result.status,
+        resolvedIps: result.resolvedIps,
+        expectedIp: result.expectedIp,
+      };
+    }),
+
   bindDocker: protectedProcedure
     .input(bindDockerDomainInputSchema)
     .mutation(async ({ ctx, input }): Promise<PaasDomainBindingDto> => {
