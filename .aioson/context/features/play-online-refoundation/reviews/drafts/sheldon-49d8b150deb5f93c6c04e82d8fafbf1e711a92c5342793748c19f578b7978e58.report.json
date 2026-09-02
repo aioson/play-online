@@ -1,0 +1,118 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:49d8b150deb5f93c6c04e82d8fafbf1e711a92c5342793748c19f578b7978e58",
+  "feature_slug": "play-online-refoundation",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-play-online-refoundation.md",
+    "sha256": "06d4d9e7ea1d40572385ba9b033399ee6cbf5834ae8635b0278a44ac3b8c8934"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Second bounded review, opened because the owner's 02/set/2026 decision made the VPS catalog subscription-bound and AC-refound-02 had been written on the opposite premise. Coverage pass: the 14 briefing PROM-* rows still resolve exactly once; PROM-08 and PROM-10 now also cite AC-refound-09, so the listing half of the Catalog channel stops riding implicitly on an install-focused criterion. No promise changed status, no capability was added, and the two questions Product had left open were closed against repository evidence rather than passed downstream: server-side plan filtering matches what /api/catalog/apps already does through resolveCatalogSubscriberPlan and canAccessCatalogVisibility, and no targets backfill is possible because backfilling would offer installs that manifest validator.ts:89 would then reject. Both are recorded as explicit out-of-scope with their rationale, not as silence. Future-state pass produced the finding that justified this review: SH-01, a material state that exists in the running product and appeared in no artifact. The app detail page is a second consumer of the catalog, and when the consultation fails the panel does not degrade as its own code comment claims. Mechanical contract measures clean after repair: kind=prd OK, kind=sources OK, prototype:check strict not_applicable with identity none, classify --apply confirms MEDIUM. OQ-5 is blocking only for the populated-list half of AC-refound-09; the identity, entitlement and update-card states are verifiable in this repository without the aioson-com endpoint, so no blocking open question stands between this PRD and Planner.",
+  "findings": [
+    {
+      "id": "SHELDON-004",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "SH-01, the most severe finding of this review. The catalog has a second consumer that no artifact mentioned, and it fails open. apps/panel/app/(panel)/apps/[slug]/page.tsx:60 calls fetchMarketplaceCatalog() to resolve the published version of an installed app; when the call fails, catalogVersion stays null. UpdateAppButton.tsx:35 then computes upToDate = targetVersion === currentVersion, which is false for null, so the card renders apps.update.available as 'Instalada v1.0.0 · publicada v.' and offers 'Atualizar' as the primary action against a target it never resolved. The source comment above that call asserts the card 'aparece dizendo que a versão-alvo é desconhecida'; no i18n string does this, and grep for an unknown/indeterminate key returns nothing. The defect predates the auth decision, but binding the catalog to the owner's identity turns it from rare into every expired session. Repaired in the PRD: AC-refound-09 now covers both consuming surfaces, BR-refound-11 defines the indeterminate-version fork, and RULE-refound-08 states the invariant that the panel never offers an update whose target version it could not name.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/panel/components/features/UpdateAppButton.tsx",
+          "detail": "Line 35 computes upToDate by equality against a nullable target; lines 57-66 render the available copy and the primary CTA on the false branch."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+          "detail": "Lines 57-66: the comment promises an unknown-version card that the components do not implement; catalogVersion is left null on any catalog failure."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "AC-refound-09 covers both surfaces; BR-refound-11 and RULE-refound-08 added; Fluxo 3 and the marketplace fit row record the inspected boundary."
+        }
+      ],
+      "impact": "The owner is invited to run an update whose target the panel never resolved, on a card that also silently misreports version state. QA missed it because the catalog was unreachable in every environment tested, so nobody checked what the app detail did with the degradation.",
+      "recommendation": "Planner sequences the update-card state with the catalog states; they share one consultation and must not be split across phases.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low. The fix is a rendering fork over an existing nullable value; no new boundary is introduced."
+    },
+    {
+      "id": "SHELDON-005",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "SH-02. The first draft of BR-refound-09 collapsed three causes with different exits into one state: expired session, unrecognised installation, and a subscription without catalog entitlement. The first two are resolved by re-authenticating; the third is not, and offering a login there returns the owner to the same state, which reads as a loop and hides the real cause. Split in place into BR-refound-09 (identity not accepted, exit is re-authentication) and BR-refound-10 (entitlement absent, explicitly not a re-authentication exit, Repository channel announced as the alternative). AC-refound-09 carries both as distinct observable states.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "Decision Branches BR-refound-09 and BR-refound-10; AC-refound-09 states (c) and (d)."
+        }
+      ],
+      "impact": "A single merged state would have told the owner to log in again in the one case where logging in again cannot help.",
+      "recommendation": "None further.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "SHELDON-006",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A claim written into Fluxo 3 during this same review did not survive verification and was corrected before sealing. The text stated that reinstalling the current version stays available when the published version cannot be determined, 'porque não depende do Catálogo'. Inspection of apps/core/src/lifecycle/update.ts shows the update path takes a source descriptor and downloads the build (line 165, downloader.download), so reinstall depends on reaching aioson.com exactly as update does. Neither is a fallback for the other. Fluxo 3 and BR-refound-11 now say so, and the installed app continues running untouched in that state.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/core/src/lifecycle/update.ts",
+          "detail": "Step 'download' at line 159-165 fetches the tarball for the target version; the path is common to update and reinstall."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "Fluxo 3 and BR-refound-11 state that neither action is offered while the published version is indeterminable."
+        }
+      ],
+      "impact": "The PRD would have promised a fallback action that fails for the same reason as the action it replaces.",
+      "recommendation": "None further.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "SHELDON-007",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Resolved as a review finding by being bounded and pinned, while the underlying provider work stays open and external. OQ-5 is owned outside this repository: the aioson-com side has neither the route the panel calls nor a targets field in its Prisma schema. It is scoped, not vague: the consumer contract is pinned field by field, including failure modes and the rule that an empty catalog is 200 with an empty array rather than a 404, in .aioson/docs/integrations/play-online-vps-catalog.md. It blocks only state (a) of AC-refound-09, the populated list verified end to end. States (c), (d) and the update card are implementable and testable in this repository now.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/play-online-vps-catalog.md",
+          "detail": "Request shape, row shape, failure modes, and the per-side change list."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "Open question 5 records the blocking boundary and its owner."
+        }
+      ],
+      "impact": "Gate D cannot close on the populated-list half of AC-refound-09 until the provider ships.",
+      "recommendation": "Planner phases AC-refound-09 so the three exception states and the update card land independently of the provider.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "The provider work itself remains open and is tracked as PRD open question 5 with a named owner. What this review resolved is its shape: contract pinned, blocking surface reduced to one of five states, and the rest made verifiable without it."
+    }
+  ],
+  "completed_at": "2026-09-02T01:10:00.000Z"
+}
