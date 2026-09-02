@@ -87,3 +87,20 @@ squad-searches/
 !.codex/
 !.codex/**
 mappings/
+
+# AIOSON — stray state written wherever the CLI happens to be invoked
+# The `.aioson/runtime/` rule above contains a slash, so Git anchors it to the
+# repo root. Running the CLI from a subdirectory creates a whole second
+# .aioson/ tree there — runtime sqlite plus a dead copy of workflow state.
+# Only the repo-root .aioson/ is the real knowledge tree; these are noise.
+/apps/**/.aioson/
+/packages/**/.aioson/
+**/.aioson/runtime/
+.local-runtime/
+
+# Local smoke scratch — never committed
+# curl cookie jar: carries a live aioson_session token
+cookies.txt
+# rendered-page dumps and stub fixtures dropped at the repo root
+/*.html
+/manifest.json
