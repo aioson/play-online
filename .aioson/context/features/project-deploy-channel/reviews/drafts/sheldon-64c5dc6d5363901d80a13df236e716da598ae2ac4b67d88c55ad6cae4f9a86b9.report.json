@@ -1,0 +1,158 @@
+{
+ "schema_version": "review-report/v1",
+ "packet_id": "sha256:64c5dc6d5363901d80a13df236e716da598ae2ac4b67d88c55ad6cae4f9a86b9",
+ "feature_slug": "project-deploy-channel",
+ "agent": "sheldon",
+ "profile": "specification",
+ "review_mode": "independent_review",
+ "artifact": {
+  "path": ".aioson/context/prd-project-deploy-channel.md",
+  "sha256": "55fff5cfd529b6e829503baff538a54820143ce1957a01e087d107832344baf9"
+ },
+ "passes_completed": 2,
+ "review_status": "pass",
+ "summary": "Independent two-pass review of the Canal Projetos PRD, with every cited path reopened in this repository and in the two sibling repositories the feature crosses (aioson-com, aioson-play desktop). Seven findings; six repaired in place. Three were product-level errors rather than wording: the PRD promised a panel listing several workspaces while an installation binds to at most one, it classified the migrate gate as new when that concept is already built on the desktop and the owner asked for parity with it, and it described the feature as if one repository could deliver it. Two of the three blocking open questions dissolved under evidence; the third was decided by the owner. One risk stays open by design and is recorded with its route: the new visible surface has no resolved visual authority.",
+ "findings": [
+  {
+   "id": "REVIEW-SPEC-001",
+   "lens": "coverage",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "The PRD promised that a user would see every project they are associated with inside the Play Online panel. The data model cannot serve that: AiosonPlayInstallation.projectId is singular and optional, with a master or satellite role per installation, so one installation binds to at most one workspace.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": "apps/panel/lib/aioson-com-client.ts",
+     "detail": "linkPlayToWorkspace sends one project_id per installation. Confirmed in the external repository aioson-com, prisma/schema.prisma line 1046: AiosonPlayInstallation.projectId is String? with installationRole master|satellite."
+    }
+   ],
+   "impact": "Planner would have specified a multi-workspace listing no query can back, and the contracted-dev use case would have been designed around the wrong object.",
+   "recommendation": "Reframed: membership in the single bound workspace is what admits the contracted dev to that panel, and the surface lists the projects of that workspace. Added RULE-pdc-07 and rewrote AC-pdc-10, which had been contradicting the corrected model.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "product",
+   "residual_risk": "None. The invariant is stated and cited by AC-pdc-10."
+  },
+  {
+   "id": "REVIEW-SPEC-002",
+   "lens": "coverage",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "CAP-pdc-migration-notice carried fit decision new, on the grounds that nothing models a delivery prerequisite. The concept exists in the product already: the desktop app implements a deploy gate with irreversible steps, status output, a backup command and artifact, a checked-backup flag and a classification. The owner explicitly asked the Play Online button to perform the same operation as the desktop one.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/context/prd-project-deploy-channel.md",
+     "detail": "External repository aioson-play (desktop), src/services/remote-deploy.ts: DeployGate with statusOutput, backup {command, artifactPath}, backupChecked, classificationHeadline and classificationItems; DeployStep.irreversible per step. Fit row for CAP-pdc-migration-notice now cites it."
+    }
+   ],
+   "impact": "The PRD would have authorised a bespoke confirmation dialog poorer than the gate the product already has, breaking the parity the owner asked for.",
+   "recommendation": "Fit corrected to extend. AC-pdc-08 now promises the same gate elements, rendered in the project design system modal as the status-change rule requires. Added RULE-pdc-08.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "product",
+   "residual_risk": "Low. The desktop gate is the reference, and divergence surfaces as an AC-pdc-08 failure."
+  },
+  {
+   "id": "REVIEW-SPEC-003",
+   "lens": "ownership",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "The PRD read as a single-repository feature. Two required capabilities cannot close with delivery from this repository alone: the signal and the migrate declaration originate in the desktop app, while project registration and the membership listing are served by aioson-com.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/context/prd-project-deploy-channel.md",
+     "detail": "MVP scope carried no cross-repository boundary before this review"
+    }
+   ],
+   "impact": "Planner would have sized external work as local and produced stages that cannot finish.",
+   "recommendation": "Added an explicit three-repository constraint to MVP scope, naming which capabilities depend on external delivery.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "planner",
+   "residual_risk": "Medium: the external halves need their own features in their own repositories, and this PRD cannot schedule them."
+  },
+  {
+   "id": "REVIEW-SPEC-004",
+   "lens": "verifiability",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "Two acceptance criteria declared visual smoke as the only evidence for behaviour an automated test can assert: the derivation of which commits count as entering since the last production publish, and which empty state gets chosen.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/context/prd-project-deploy-channel.md",
+     "detail": "AC-pdc-05 and AC-pdc-12 before repair"
+    }
+   ],
+   "impact": "Durable regression coverage traded for one manual pass, on the two pieces of logic most likely to drift.",
+   "recommendation": "Both rows now split the assertable half (automated test) from the rendering half (smoke).",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "qa",
+   "residual_risk": "None."
+  },
+  {
+   "id": "REVIEW-SPEC-005",
+   "lens": "edge-cases",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "No permission-denied state existed, although the actor that motivates the feature is a contracted dev who is a workspace member and not its owner.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/context/prd-project-deploy-channel.md",
+     "detail": "External repository aioson-com, prisma/schema.prisma line 111: WorkspaceRole is OWNER, ADMIN, MEMBER, and ProjectMember.role defaults to MEMBER. Recorded as RULE-pdc-06."
+    }
+   ],
+   "impact": "A silent loss: the member would either receive production power by omission or hit an unexplained missing button.",
+   "recommendation": "Added RULE-pdc-06 (production belongs to OWNER and ADMIN; MEMBER deploys to test and signals), branch BR-pdc-08 and AC-pdc-13. This also resolved OQ-pdc-3 by declared inference, matching the division the owner described.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "product",
+   "residual_risk": "Low. Reversing the role split is a product decision and is recorded as one."
+  },
+  {
+   "id": "REVIEW-SPEC-006",
+   "lens": "failure-modes",
+   "status": "resolved",
+   "severity": "info",
+   "description": "OQ-pdc-2, whether the build travels through aioson.com or the VPS pulls from the origin repository, was blocking and could not be settled from evidence: the owner had stated both shapes in one sentence.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/docs/integrations/play-online-vps-catalog.md",
+     "detail": "The catalog contract already routes builds through aioson.com with checksum verification before install. Storage precedent in the external repository aioson-com: SystemVersionArtifact with sha256, storagePath and one artifact per kind per release."
+    }
+   ],
+   "impact": "Infrastructure, artifact custody and traffic cost all hang on it; Planner cannot stage the feature without an answer.",
+   "recommendation": "Owner decided on 2026-09-02 that the artifact travels through aioson.com. Recorded as RULE-pdc-09 with the security property it buys (the client VPS never holds a credential to the dev's private repository), plus branch BR-pdc-09 and AC-pdc-14 for checksum verification. The delta explicitly keeps artifact delivery to the VPS as unbuilt, since the storage precedent does not cover it.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "user",
+   "residual_risk": "Low."
+  },
+  {
+   "id": "REVIEW-SPEC-007",
+   "lens": "ambiguity",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "The feature adds a visible surface (project page, two tabs, accumulated pending state, two empty states) with no resolved visual authority, and the PRD closed that gap with three equivalent routes rather than one. Three candidate routes is an undecided gap wearing the appearance of a decision.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/rules/visual-exploration-contract.md",
+     "detail": "The canonical prototype is born feature-owned through the Briefing and Refiner lane; an exploration is non-canonical until then. Combined with the routing kernel requiring an approved owned prototype for visual scope, this fixes the route rather than leaving three."
+    }
+   ],
+   "impact": "Layout and hierarchy would be originated during implementation with no recorded intent, which is where visual drift enters.",
+   "recommendation": "Repaired in place by fixing a single route, which the project already dictates rather than leaving to preference: the routing kernel requires an approved feature-owned prototype for visual scope, and visual-exploration-contract requires that prototype to be born feature-owned through the Briefing and Refiner lane. The PRD now names one path and one artifact, and states the consequence for staging: the capabilities without a new surface can be staged now, CAP-pdc-project-surface cannot.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "planner",
+   "residual_risk": "Low. The route is fixed and its staging consequence is written into the PRD, so a Planner that schedules the project page before the prototype contradicts the document instead of merely omitting it."
+  }
+ ],
+ "completed_at": "2026-09-03T02:25:00Z"
+}

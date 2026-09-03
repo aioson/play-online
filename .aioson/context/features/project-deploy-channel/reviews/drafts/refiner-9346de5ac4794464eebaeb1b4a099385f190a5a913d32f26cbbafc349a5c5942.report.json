@@ -1,0 +1,178 @@
+{
+ "schema_version": "review-report/v1",
+ "packet_id": "sha256:9346de5ac4794464eebaeb1b4a099385f190a5a913d32f26cbbafc349a5c5942",
+ "feature_slug": "project-deploy-channel",
+ "agent": "refiner",
+ "profile": "framing",
+ "review_mode": "independent_review",
+ "artifact": {
+  "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+  "sha256": "435c9140b18ab1e8d9c002edb87339a3bae569feb392dbfc71eb13857cdc242b"
+ },
+ "passes_completed": 2,
+ "review_status": "pass",
+ "completed_at": "2026-09-03T05:40:00Z",
+ "summary": "Two refinement rounds on a briefing that exists to unblock a Planner, plus the prototype route. Round 1 raised six findings, three blocking, and the owner answered all six in the browser; the decisive one was that the briefing carried two opposite verdicts on the surface form and the owner settled it on a Deploy card inside the app detail. Round 2 repaired a formatting defect the first apply introduced. The prototype was then built, measured, and failed its own briefing's promise on first pass at 39% token adherence with 16 off-grid values; it was reworked to 99% and zero, the hand-rolled modal was replaced by a native dialog that actually traps focus, and the card breakpoint moved from the viewport to the card itself. A project identity record was persisted because none existed anywhere, which is what a new surface needs to stop looking like origination when it is faithfully copying the shipped panel. Everything this review opened is closed; what remains is one PRD-side gap already recorded as a decided item.",
+ "findings": [
+  {
+   "id": "REVIEW-FRAMING-001",
+   "lens": "scope",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "The briefing carried two opposite verdicts on the same question. One section of solution-options.md rejected form D outright, and a later appended section reopened it and argued it was the answer. A reader took away whichever verdict they stopped at, and this was the question the whole briefing existed to prepare.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/briefings/project-deploy-channel/solution-options.md",
+     "detail": "Leitura do briefing rejected D; Releitura apos o refinamento reopened it. Both were live in the same document."
+    }
+   ],
+   "impact": "The Refiner would have prototyped whichever reading it landed on, and the owner would only have seen the divergence after the build.",
+   "recommendation": "Raised as F1 with three real options and the repository evidence for the fit. The owner chose the Deploy card in the app detail. Proposed solution now records the decision, and the five forms stay in solution-options.md as history rather than as a live menu.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "user",
+   "residual_risk": "None. The decision is recorded with its consequence for staging."
+  },
+  {
+   "id": "REVIEW-FRAMING-002",
+   "lens": "future-state",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "The briefing named the reachable states as a theme and a risk but never bound them to a form. Two mattered concretely: RULE-pdc-02 makes pendency cumulative by contract, so several deliveries before one publish is the normal case, and an empty card had no defined behaviour.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/context/prd-project-deploy-channel.md",
+     "detail": "RULE-pdc-02 makes accumulation contractual; AC-pdc-12 requires an own empty state that is not presented as an error"
+    }
+   ],
+   "impact": "A prototype drawn for one pending delivery and an owner account would pass a glance and break in use.",
+   "recommendation": "Raised as F3 and F5. The owner chose a summary of the two or three most recent with the total and an expander, and chose to keep the card visible when nothing is pending. Both are rendered in the prototype rather than described.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "user",
+   "residual_risk": "Low. The long-pendency case is drawn, not assumed."
+  },
+  {
+   "id": "REVIEW-FRAMING-003",
+   "lens": "assumptions",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "PROM-pdc-08 sat as deferred while describing a page with two tabs. After the owner's refinement the form that promise names was actively discarded, not postponed, and deferred stopped describing the real state.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+     "detail": "Source Promise Map row for PROM-pdc-08, now not_applicable with the reason recorded"
+    }
+   ],
+   "impact": "Product would have read a decision as still pending when it had been taken in the opposite direction.",
+   "recommendation": "Raised as F4 and moved to not_applicable. No acceptance criterion cites tabs, so the PRD loses no promise; what is dropped is an interaction description the prose had run ahead with.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "product",
+   "residual_risk": "None."
+  },
+  {
+   "id": "REVIEW-FRAMING-004",
+   "lens": "ownership",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "The briefing recorded five items contradicting the sealed PRD without saying how they reach it, and briefing approval is the trigger that unblocks that reopening.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/context/prd-project-deploy-channel.md",
+     "detail": "Sealed with sheldon_review approved; Product is barred while this briefing is draft, so the five items had nowhere to land"
+    }
+   ],
+   "impact": "Applying only the blocking half would leave the Planner working against a PRD still saying the push registers the project and the surface is its own page.",
+   "recommendation": "Raised as F6. The owner chose a single block: Product reopens once and applies all five, with Sheldon resealing. Recorded in the dated refinement section together with the rejected alternative.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "product",
+   "residual_risk": "Medium until Product executes it. The decision is made; the act is pending and is the next step after approval."
+  },
+  {
+   "id": "REVIEW-FRAMING-005",
+   "lens": "assumptions",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "The prototype's first build broke a promise the briefing itself makes. The risk table says the prototype must be born on tokens and on the 4px grid rather than inheriting the panel's measured debt. Measured, it came out at 39% token adherence with 16 off-grid values, which is worse than the 38% the briefing cites as the debt to avoid.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/briefings/project-deploy-channel/prototype.html",
+     "detail": "verify:artifact --kind=visual moved from tokens 39% / off-grid 16 to tokens 99% / off-grid 0 after the rework"
+    }
+   ],
+   "impact": "A prototype that ships the debt it was written to avoid teaches the implementation to ship it too.",
+   "recommendation": "Reworked with an explicit spacing, radius, type and weight scale. Caught by the measurement rather than by review, which is the argument for measuring before approval instead of after.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "refiner",
+   "residual_risk": "None. Measured at 99% and zero."
+  },
+  {
+   "id": "REVIEW-FRAMING-006",
+   "lens": "future-state",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "Two structural defects in the first prototype build, neither cosmetic. The production gate was a hand-rolled scrim with no focus trap, on a dialog that gates an irreversible act. And the card recomposed on a viewport media query, when what constrains that grid is the width of the card's own column.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/briefings/project-deploy-channel/prototype.html",
+     "detail": "Native dialog with showModal gives focus trap, Escape and an inert background; a container query on the card is the correct basis for the notification grid"
+    }
+   ],
+   "impact": "A keyboard user could tab out of the gate that guards a migration, and the card would keep a wide grid inside a narrow column.",
+   "recommendation": "Replaced with a native dialog element and a container query. Both were adopted because they are correct here, not to satisfy a breadth metric.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "refiner",
+   "residual_risk": "None."
+  },
+  {
+   "id": "REVIEW-FRAMING-007",
+   "lens": "ownership",
+   "status": "resolved",
+   "severity": "warning",
+   "description": "No identity record existed at feature or project level, so the measurement read a faithful copy of the shipped panel as unanchored origination and flagged the accent as a model prior resembling another project.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/context/identity.md",
+     "detail": "The accent comes verbatim from apps/panel/app/globals.css as --color-primary 34 197 94, which carries the running state of an installed app"
+    }
+   ],
+   "impact": "Of the three routes the warning offered, a seed draw would have produced a diversified palette, which is the opposite of what a card living inside the panel needs, and reference extraction needs images the owner does not have.",
+   "recommendation": "Took the third route and persisted the established system as a project record with scope brand and source intent. It is deliberately project-scoped rather than feature-scoped, because every future surface needed it and its absence was going to reproduce this finding each time.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "refiner",
+   "residual_risk": "Low. The record documents what already ships and invents nothing; its own known-debt section states that the current base does not yet meet it."
+  },
+  {
+   "id": "REVIEW-FRAMING-008",
+   "lens": "problem",
+   "status": "resolved",
+   "severity": "info",
+   "description": "Two visual-verifier findings do not apply to this surface and were rejected rather than obeyed: a drag-and-drop charge and a management-widgets charge, both matched on mock copy about a kanban app rather than on this card's behaviour.",
+   "evidence": [
+    {
+     "type": "artifact",
+     "path": ".aioson/briefings/project-deploy-channel/prototype-manifest.md",
+     "detail": "Rejections recorded with reasons; the deploy card has no reorderable status flow and is not a management home"
+    }
+   ],
+   "impact": "Complying would have added a KPI row that the manifest's own anti-goal 2 forbids, and a drag affordance over nothing.",
+   "recommendation": "Recorded in the manifest with the reason for each. Obeying a keyword match against the surface's actual behaviour is how a checklist degrades a design.",
+   "alternatives": [],
+   "confidence": "high",
+   "owner": "refiner",
+   "residual_risk": "None. The rejections are written down and arguable rather than silent."
+  }
+ ]
+}

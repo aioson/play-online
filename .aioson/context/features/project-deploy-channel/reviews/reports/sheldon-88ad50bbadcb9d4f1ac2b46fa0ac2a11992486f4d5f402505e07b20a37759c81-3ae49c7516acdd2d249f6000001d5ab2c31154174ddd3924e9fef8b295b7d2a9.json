@@ -1,0 +1,158 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:88ad50bbadcb9d4f1ac2b46fa0ac2a11992486f4d5f402505e07b20a37759c81",
+  "feature_slug": "project-deploy-channel",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-project-deploy-channel.md",
+    "sha256": "58ce01083ce860f119d2a28a08eec2faf30b5ae73f8165661c0cd5603640946d"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "completed_at": "2026-09-03T07:45:00Z",
+  "summary": "Second review of this PRD, now covering the reopening that applied six items as one block after the briefing was approved. Every repository citation was reopened rather than taken on the artifact's word, and three of them were wrong or imprecise: a line number off by one, a conditional described as direct when the code reaches it indirectly, and a fit decision that overcorrected. The most consequential finding is a promise erosion the reopening introduced: half of PROM-pdc-06 lost its surface when the form changed to a card, and the Source Coverage row claimed full coverage. Two reachable states the PRD never defined were added. The authority chain was verified by hash rather than accepted from the note that explains it. A third pass was forced by the Planner: aioson feature:trace rejected the Source Coverage decision this review had written for PROM-pdc-06, because the partial-coverage wording is not one of the five values the vocabulary admits. The decision is now the plain required the promise deserves, and the named deferral of its second half moved into the rationale where it is still read but no longer breaks the machine contract.",
+  "findings": [
+    {
+      "id": "REVIEW-SPEC-101",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The reopening eroded half a promise without saying so. PROM-pdc-06 in the approved briefing promises an own state for both an up-to-date project and an empty workspace. Rewriting AC-pdc-12 for the card form kept the first half and dropped the second, while the Source Coverage row still declared the promise fully required and covered.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+          "detail": "Source Promise Map, PROM-pdc-06: an own state for an up-to-date project AND for a workspace with no project, neither presented as an error"
+        }
+      ],
+      "impact": "A promise from an approved briefing would have disappeared under a coverage row asserting the opposite, which is the exact failure Source Coverage exists to prevent.",
+      "recommendation": "The second half is not lost by accident: the chosen form is a card inside each app detail, and there is no channel listing where an empty workspace could present itself. Recorded as partial coverage with a named deferral, traced to OQ-pdc-7 and to gap 4 of the briefing, which already registers the collective view as a conscious absence.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low. The deferral is named and traceable; restoring it means giving the channel a listing surface, which is the open question it now points at."
+    },
+    {
+      "id": "REVIEW-SPEC-102",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The fit decision for CAP-pdc-staged-deploy was wrong twice. The original said reuse, read off the schema without checking whether the layer runs. The reopening corrected it to create, which overshoots in the other direction.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/core/prisma/schema.prisma",
+          "detail": "Line 432: Service.appId BigInt? @unique already declares the app-to-service bridge; EnvironmentKind at 164 and Environment at 402 already carry test and production. Verified line by line."
+        }
+      ],
+      "impact": "create tells Planner to expect new models. It should expect none: the delta is population and wiring, and sizing it as model work inflates the stage.",
+      "recommendation": "Corrected to extend, with the reasoning written into the row so neither earlier verdict can return. No new model is needed; what is missing is inhabiting a declared and uninhabited layer, plus the consumption rule.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "None. The row now states which models exist and what populating them means."
+    },
+    {
+      "id": "REVIEW-SPEC-103",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Two cited pieces of evidence did not survive being reopened. linkPlayToWorkspace is at line 313, not 312. And the Update card was described as rendering when app.installSource is marketplace, when the code reaches that indirectly: line 69 computes updateAvailability only for marketplace, and the card renders on that value.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/panel/lib/aioson-com-client.ts",
+          "detail": "linkPlayToWorkspace declared at line 313; the app detail page gates the computation at line 69 and renders the card on the resulting value"
+        }
+      ],
+      "impact": "Planner reads that row to know where to hook the sibling card. Following a wrong line number or expecting a direct conditional that is not there costs a detour at exactly the wrong moment.",
+      "recommendation": "Both corrected, and the row now states the useful consequence: the Deploy card can condition directly on installSource because, unlike Update, it depends on no external lookup.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "None. Every cited line number in the PRD was reopened in this pass."
+    },
+    {
+      "id": "REVIEW-SPEC-104",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "The PRD carries a note explaining that the current refinement report declares nonbinding authority while the scope decisions came from round 1. A note that explains an inconsistency is not the same as an inconsistency that was checked, so the chain was verified independently instead of read.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/project-deploy-channel/refinement-report.md",
+          "detail": "Report describes round 2 with authority nonbinding; its applied_hash 435c9140... matches the current briefings.md byte for byte, and the round-1 archive holds F1 to F6 all accepted, mode single, one selection each"
+        }
+      ],
+      "impact": "Had the hash not matched, the approved briefing would not be the artifact those decisions were applied to, and the whole Source Coverage mapping would rest on nothing.",
+      "recommendation": "Verified and upheld. The decisions are binding as briefing content rather than as review authority: they were folded in by a confirmed apply and the owner then approved that exact file. The note is accurate; it now also carries the archive path so the trace is followable after the round-1 report was overwritten.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low, and structural rather than about this feature: regenerating a review report overwrites the previous round's human-readable record, leaving only the JSON archive. Worth knowing before the next multi-round refinement."
+    },
+    {
+      "id": "REVIEW-SPEC-105",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Two states the feature can reach had no definition. A github app whose channel was never enabled has no described surface, and enabling has no inverse: nothing says what happens to accumulated pendency if the owner turns the channel off.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-project-deploy-channel.md",
+          "detail": "CAP-pdc-project-registration describes enabling as an owner act; no branch, criterion or exclusion covered the pre-enabled state or the disable path"
+        }
+      ],
+      "impact": "The pre-enabled state is where the enabling act has to be offered, so leaving it undefined leaves the capability without an entry point. And enable-without-disable is a trap: whoever enables the wrong app has no way back through the panel.",
+      "recommendation": "Added BR-pdc-13 for the pre-enabled surface, bound to AC-pdc-01. Disabling was not invented: it is recorded as out of scope with the trap named, plus OQ-pdc-8, because deciding what happens to accumulated pendency on disable is Product's call and not a repair.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Medium and named: the MVP can ship enable-only, but the trap should be answered before the first client, not after."
+    },
+    {
+      "id": "REVIEW-SPEC-106",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "The remaining four items of the reopening were checked against their sources and hold. The channel restriction, the registration-as-owner-act correction, the card surface and the prototype binding each trace to the approved briefing and to verified repository evidence.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/panel/lib/install-actions.ts",
+          "detail": "Line 135 sets installSource github with gitRepoUrl and gitBranch, which is what lets a push be matched to an installed app without inventing repository identity; AppInstallSource at schema line 43 is marketplace or github and nothing else"
+        }
+      ],
+      "impact": "None; recorded so the next reader knows these were reopened rather than carried.",
+      "recommendation": "Upheld as written. The registration correction additionally closes the authorization hole the push-created variant left open, and that reasoning is now in the capability rationale rather than only in conversation.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-SPEC-107",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The repair this review made for the eroded half of PROM-pdc-06 wrote its decision as required with a parenthetical about partial coverage. Source Coverage admits exactly five values, so the parser read no decision at all and feature:trace failed the product stage.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-project-deploy-channel.md",
+          "detail": "aioson feature:trace reported source_coverage_decision_invalid for PROM-pdc-06; the row now reads required with the deferral in the rationale"
+        }
+      ],
+      "impact": "Gate C would have blocked on a product-stage gap created by the review itself, and the Planner would have been the one to discover it.",
+      "recommendation": "Routed back rather than repaired in the plan: Planner does not edit the PRD. The decision is required, which is honest because the promise is required; what is deferred is the second half of its surface, and that stays written in the rationale with its OQ trace. A prose qualifier does not belong in a controlled-vocabulary cell.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None. The trace now passes the product stage, and the deferral is still legible."
+    }
+  ]
+}

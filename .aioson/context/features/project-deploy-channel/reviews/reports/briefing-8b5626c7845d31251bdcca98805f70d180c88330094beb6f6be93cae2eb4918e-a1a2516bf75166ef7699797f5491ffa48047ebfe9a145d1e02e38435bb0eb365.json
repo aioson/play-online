@@ -1,0 +1,158 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:8b5626c7845d31251bdcca98805f70d180c88330094beb6f6be93cae2eb4918e",
+  "feature_slug": "project-deploy-channel",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+    "sha256": "854a8f743e6e52fd6ec840e19a3bc7bd3b4dc47a4887eb2b5a57bc5b08cab2f7"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "completed_at": "2026-09-03T03:05:00Z",
+  "summary": "Framing self-review of a briefing that deliberately runs after its own sealed PRD, because the feature's visible surface has no approved prototype and the Planner could not cut a vertical slice without one. The briefing keeps product scope out of scope and frames exactly one thing: what shape the project surface should take. Five materially different forms are preserved with a non-binding reading, three of which avoid inventing a tabs primitive in a design system that currently holds two components. Two decisions stay open and gate the next stage: which form the prototype materialises, and whether Product reopens the sealed PRD to add the Source Coverage the authority chain now demands. A late owner observation was folded in during the second pass: the channel describes a development team, with a tech lead at the Play Online end and invited devs on the workspace. That reading needs no new model, since WorkspaceRole and ProjectInvite already carry it, but the linked idea of a commit pointing at a task has a shape consequence the prototype must absorb now.",
+  "findings": [
+    {
+      "id": "REVIEW-FRAMING-001",
+      "lens": "scope",
+      "status": "open",
+      "severity": "warning",
+      "description": "The sealed PRD carries no Source Coverage section, because it was written with no briefing to cover. This briefing introduces nine PROM-* rows, so the authority chain now requires one coverage decision per promise in the PRD, and verify:artifact reports source_coverage_missing.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+          "detail": "Source Promise Map carries nine PROM-* rows; the advisory verdict on this artifact reports source_coverage_missing against the PRD"
+        }
+      ],
+      "impact": "The chain stays incomplete until repaired, and the Planner will meet the same gap at Gate C. Repair is a Product act and reopens the Sheldon seal.",
+      "recommendation": "Recorded as gap 5 and open question 7, classified decision-required. No promise here contradicts the sealed scope, so coverage is expected without a scope change, but the call is Product's and this briefing must not presume it.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low while visible. It is the predicted cost of running the lane out of order, not a defect of either artifact."
+    },
+    {
+      "id": "REVIEW-FRAMING-002",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "The PRD describes the surface as a page with a deploy tab and a commits tab. That phrasing is prose describing an outcome, not an interaction decision anyone took, and no acceptance criterion cites tabs.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/panel/components/ui/button.tsx",
+          "detail": "The panel design system holds two primitives, button and card. No tabs primitive exists, so the PRD prose would silently mandate inventing one."
+        }
+      ],
+      "impact": "Left unexamined, prose becomes layout and the project gains a permanent primitive nobody chose, in a design system already carrying measured token debt.",
+      "recommendation": "PROM-pdc-08 is recorded as deferred with the reason stated, and five forms are preserved. If the Refiner picks form A, the promise becomes required with no scope change; if not, no acceptance criterion is lost.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Low. The deferral is explicit and reversible in either direction."
+    },
+    {
+      "id": "REVIEW-FRAMING-003",
+      "lens": "problem",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A first framing of the problem read as list the commits and offer a deploy button, which is a description of widgets rather than of the job.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+          "detail": "Problem section as written: the surface exists to carry someone who did not write the code to an informed judgement about publishing"
+        }
+      ],
+      "impact": "A widget-shaped problem statement produces a screen of three equal blocks, which loses the ordering the decision actually has.",
+      "recommendation": "Reframed around the judgement being built, with the explicit note that three equal-weight blocks is already a failure. This is what makes form B a candidate rather than a preference.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "briefing",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-FRAMING-004",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The states that decide whether this surface works were at risk of surviving only as prose: a long accumulated pendency, the MEMBER role with no production action, a failed checksum, and the two empty states.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-project-deploy-channel.md",
+          "detail": "RULE-pdc-02 makes pendency cumulative, so twenty commits before one publish is permitted by contract"
+        }
+      ],
+      "impact": "A prototype drawn only for the happy path with one commit and an owner account would pass review and fail in use.",
+      "recommendation": "Each state is carried as a theme and as a risk with its mitigation, and the MEMBER state is named a first-class state rather than a variation. The Refiner must render them, not describe them.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Medium until the prototype exists, which is the whole point of the next stage."
+    },
+    {
+      "id": "REVIEW-FRAMING-005",
+      "lens": "ownership",
+      "status": "open",
+      "severity": "warning",
+      "description": "No visual identity record resolves for this feature, at feature or project level, so the prototype will originate hierarchy with no recorded intent behind it.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/project.context.md",
+          "detail": "design_skill aioson-play-os-ui governs tokens and primitives; it does not decide hierarchy for a screen that does not exist"
+        }
+      ],
+      "impact": "Without a record, the next surface has nothing to be consistent with, and the existing token debt reproduces itself.",
+      "recommendation": "Recorded as gap 1. The Refiner either extracts an identity record alongside the prototype or declares intent-first origination with anti-goals; the briefing does not choose for it.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Medium. Recorded rather than silent."
+    },
+    {
+      "id": "REVIEW-FRAMING-006",
+      "lens": "user-value",
+      "status": "decision_required",
+      "severity": "info",
+      "description": "Nobody has measured how often the delivery history is consulted relative to how often the publish decision is made. That ratio is the only evidence that would justify paying for a tabs primitive.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+          "detail": "Recorded as gap 3 and open question 6, classified research-able"
+        }
+      ],
+      "impact": "Without it, form A can only be chosen on taste, which is how a design system acquires a component it did not need.",
+      "recommendation": "Left open and classified. The briefing recommends B and C provisionally and says plainly that A needs this measurement first.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "user",
+      "residual_risk": "Low. Choosing B or C costs nothing that A would have saved."
+    },
+    {
+      "id": "REVIEW-FRAMING-007",
+      "lens": "future-state",
+      "status": "open",
+      "severity": "warning",
+      "description": "The owner observed on 2026-09-03 that the channel maps onto a development team, the tech lead being the Play Online operator and the invited devs being workspace members, and asked whether commits could carry task links to Trello, Jira or Flow Deck. The team reading requires no model change; the task link is new product scope.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/project-deploy-channel/briefings.md",
+          "detail": "Theme 7 records that WorkspaceRole already carries OWNER, ADMIN and MEMBER and ProjectInvite already covers the invitation, so tech lead reads as ADMIN and dev as MEMBER, matching RULE-pdc-06"
+        }
+      ],
+      "impact": "Treating it as scope would breach the sealed PRD; ignoring it would let the prototype close the commit row anatomy around author, message and date, leaving no room for a task identifier without a redesign.",
+      "recommendation": "Split deliberately. The team reading is recorded as a theme with the evidence that it needs no new model. The task link is recorded as open question 8, decision-required and owned by Product. The only thing the prototype commits to now is anatomy: the commit row is drawn with declared room for a task identifier and rendered both with and without one.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low. No scope was assumed, and the shape stays open in the direction the idea would need."
+    }
+  ]
+}
