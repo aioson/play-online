@@ -55,14 +55,41 @@ docker version --format '{{.Server.Version}}' >/dev/null 2>&1 \
   || fail 'o daemon do host não respondeu pelo socket montado'
 log "daemon do host: $(docker version --format '{{.Server.Version}}')"
 
-# ---------- 3. stub do aioson-auth ----------
+# ---------- 3. aioson-auth ----------
 # O install.sh clona o serviço de auth de um repositório separado que este
-# ambiente não tem. Sem isto o `git clone` aborta o instalador inteiro
-# (set -e). O stub responde /health para que o resto da instalação siga o
-# caminho normal em vez de um caminho de erro.
+# ambiente não alcança. Sem isto o `git clone` aborta o instalador inteiro
+# (set -e).
 #
-# É um STUB: não emite nem valida token nenhum. Autenticação de verdade exige
-# o repo aioson-auth.
+# Com o tree montado em /upstream/aioson-auth (ver docker-compose.yml), semeamos
+# o serviço DE VERDADE: `npm ci` refaz os binários nativos no Linux e o
+# install.sh liga o Prisma no MariaDB. Sem o tree, cai no stub, que responde
+# /health e nada mais — não emite nem valida token nenhum.
+AUTH_UPSTREAM="${AUTH_UPSTREAM:-/upstream/aioson-auth}"
+
+if [[ ! -d "$AUTH_SRC/.git" && -f "$AUTH_UPSTREAM/package.json" ]]; then
+  log "semeando o aioson-auth real a partir de $AUTH_UPSTREAM"
+  # O install.sh cria este usuário mais adiante, mas o `npm ci` do auth roda
+  # como ele — o diretório precisa nascer com o dono certo. Mesma linha do
+  # `ensure_user` do instalador, para não divergir.
+  id -u "$USER_NAME" >/dev/null 2>&1 \
+    || useradd --system --create-home --shell /bin/bash --home-dir "$ROOT" "$USER_NAME"
+  mkdir -p "$AUTH_SRC"
+  # node_modules e .git ficam de fora: os binários nativos são do Windows e o
+  # histórico não interessa. `dist/` entra — é JS puro e serve de rede de
+  # segurança caso o build dentro do container falhe.
+  rsync -a --delete \
+    --exclude '.git' \
+    --exclude 'node_modules' \
+    --exclude '.env' \
+    --exclude '*.db' \
+    "$AUTH_UPSTREAM/" "$AUTH_SRC/"
+  # `clone_or_update_auth` só checa a existência de .git; sem remote, o
+  # `git pull` dele falha em silêncio, que é o comportamento desejado.
+  git -C "$AUTH_SRC" init --quiet
+  chown -R "$USER_NAME:$USER_NAME" "$AUTH_SRC"
+  log 'aioson-auth real semeado'
+fi
+
 if [[ ! -d "$AUTH_SRC/.git" ]]; then
   log 'semeando stub do aioson-auth (repo real indisponível neste ambiente)'
   mkdir -p "$AUTH_SRC/dist/server"

@@ -42,6 +42,11 @@ services:
       # `vps-sync` (ver README § Iteração rápida).
       - ../..:/mnt/repo:ro
 
+      # O aioson-auth. O install.sh o clona de um repositório privado que este
+      # ambiente não alcança; montando o tree, o `vps-provision` semeia o
+      # serviço de verdade em vez do stub que só responde /health.
+      - ${AIOSON_AUTH_SRC:-../../../services/aioson-auth}:/upstream/aioson-auth:ro
+
       # Runtime e código vivem em volumes nomeados: node_modules e engines do
       # Prisma são binários nativos de Linux e não podem sair de um bind mount
       # do Windows.
@@ -65,6 +70,42 @@ services:
       # 127-0-0-1.sslip.io aponta para 127.0.0.1.
       PLAY_DOMAIN: ${PLAY_DOMAIN:-127-0-0-1.sslip.io}
       VPS_DB: ${VPS_DB:-mariadb}
+      # Onde o painel busca o Catálogo e o core baixa o build. `vps-simulate`
+      # grava isto no .env do runtime; o serviço `marketplace` responde pelo
+      # nome, na rede compartilhada.
+      AIOSON_COM_URL: ${AIOSON_COM_URL:-http://marketplace:8080}
+
+  # O aioson.com de mentira. O painel busca o Catálogo e o core baixa o build
+  # dele; nenhuma das duas rotas existe no aioson.com de verdade ainda
+  # (QA-FINDING-04 / OQ-5). Sem imagem própria: node:22-alpine + o diretório
+  # montado, porque o servidor não tem dependência nenhuma.
+  marketplace:
+    image: node:22-alpine
+    container_name: aioson-marketplace
+    working_dir: /srv
+    command: ["node", "/srv/server.mjs"]
+    restart: unless-stopped
+    volumes:
+      - ./marketplace:/srv:ro
+      # O tree do app publicado. O `dist/` daqui vira a interface servida no
+      # VPS — é o que faz a simulação instalar a UI de verdade. Ausente, o
+      # marketplace empacota uma página de aviso e segue.
+      - ${FLOW_DECK_SRC:-../../../playapps/flow-deck}:/upstream/flow-deck:ro
+      # Os tarballs empacotados. Fora do bind read-only de propósito.
+      - marketplace_pack:/var/lib/marketplace
+    environment:
+      MARKETPLACE_PORT: 8080
+      PACK_DIR: /var/lib/marketplace
+      UPSTREAM_DIR: /upstream
+    ports:
+      # Só para inspeção do host: o VPS fala com ele por `marketplace:8080`,
+      # pelo nome do serviço na rede compartilhada.
+      - "${VPS_MARKETPLACE_PORT:-15080}:8080"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   # Provider secundário. O contrato exige que as migrations rodem em MariaDB
   # *e* Postgres (BR-RC-13); o MariaDB é o operacional, dentro do VPS.
@@ -91,6 +132,7 @@ volumes:
   vps_caddy:
   vps_mysql:
   vps_postgres:
+  marketplace_pack:
 
 networks:
   # O nome importa: ManagedDatabaseProvisioner faz

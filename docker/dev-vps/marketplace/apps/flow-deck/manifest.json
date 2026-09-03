@@ -1,0 +1,30 @@
+{
+  "manifest_schema_version": "2.0",
+  "slug": "flow-deck",
+  "name": "Flow Deck",
+  "version": "0.1.5-vps.1",
+  "description": "Kanban para equipes com workspaces, boards e memória em Markdown.",
+  "targets": ["desktop", "vps"],
+  "vps_partial": true,
+  "vps_partial_notes": "Build de simulação: serve a interface e conversa com o AIOSON Auth deste VPS, mas sem o backend Express + Prisma. Workspaces, boards e cartões não persistem nesta instalação.",
+  "supports_subpath": false,
+  "requires_auth_embedded": false,
+  "disable_hsts": false,
+  "processes": 1,
+  "requires_services": [],
+  "accepted_roles": ["admin", "manager", "operator", "viewer"],
+  "auth": {
+    "version": 1,
+    "permissions": [
+      { "name": "workspaces:read", "label": "Ler workspaces" },
+      { "name": "workspaces:write", "label": "Gerenciar workspaces" },
+      { "name": "members:manage", "label": "Gerenciar membros" },
+      { "name": "cards:write", "label": "Gerenciar cards" },
+      { "name": "archive:write", "label": "Arquivar e restaurar" },
+      { "name": "export:read", "label": "Exportar Markdown" }
+    ],
+    "policies": [
+      { "id": "page:workspace", "kind": "route", "path": "/", "requires": ["workspaces:read"] }
+    ]
+  }
+}

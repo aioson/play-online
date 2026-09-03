@@ -50,7 +50,11 @@ RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
  && node --version
 
 # ---------- pnpm 9 + PM2 ----------
-RUN npm install -g pnpm@9 pm2 \
+# PM2 pinado na mesma major que o scripts/install.sh usa. Sem o pin a imagem
+# pegava a 7.x, e a troca de major substitui o daemon — que sobe com a lista de
+# processos vazia. Foi assim que um app instalado sumiu do `pm2 list` aqui,
+# enquanto o banco seguia dizendo `running` e o subdomínio devolvia 502.
+RUN npm install -g pnpm@9 pm2@5 \
  && pnpm --version && pm2 --version
 
 # ---------- docker CLI (cliente apenas — o daemon é o do host) ----------
@@ -84,7 +88,11 @@ RUN git config --system --add safe.directory '*'
 
 COPY provision.sh /usr/local/bin/vps-provision
 COPY sync.sh      /usr/local/bin/vps-sync
-RUN chmod +x /usr/local/bin/vps-provision /usr/local/bin/vps-sync
+COPY simulate.sh  /usr/local/bin/vps-simulate
+COPY seed-auth.sh /usr/local/bin/vps-seed-auth
+COPY seed-auth-operator.mjs /usr/local/share/aioson/seed-auth-operator.mjs
+RUN chmod +x /usr/local/bin/vps-provision /usr/local/bin/vps-sync \
+             /usr/local/bin/vps-simulate /usr/local/bin/vps-seed-auth
 
 EXPOSE 80 443 5181 3003 3100
 

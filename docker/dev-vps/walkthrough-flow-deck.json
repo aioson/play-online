@@ -1,0 +1,61 @@
+{
+  "name": "flow-deck-vps-install",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    { "do": "goto", "url": "/dev-login", "note": "PRÉ-CONDIÇÃO: o flow-deck não pode estar instalado (o slug é único). Desinstale antes: play-online uninstall flow-deck --actor dev-user-local. Aqui a sessão de dono do ambiente simulado é emitida (PANEL_DEV_LOGIN=1)" },
+    { "do": "expect", "url": "/apps", "note": "o redirect da rota é relativo: cai em /apps na mesma origem, não num host fixo" },
+    { "do": "expect", "url": "/apps", "note": "precondição: painel autenticado, não a parede de login" },
+
+    { "do": "goto", "url": "/install", "note": "canal Catálogo, sob a identidade do dono" },
+    { "do": "expect", "text": "Flow Deck" },
+    { "do": "expect", "text": "VPS parcial", "note": "manifest declara vps_partial: true" },
+    { "do": "snapshot", "max_lines": 40 },
+
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>first" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Instalar flow-deck", "note": "step 1 do wizard" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "flow-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    { "do": "wait", "ms": 12000, "note": "prepare: baixa o tarball do marketplace e confere o checksum" },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "expect", "contains": "FLOW_DECK_BOARD_TITLE", "note": "campos vindos do .env.example de dentro do tarball" },
+    { "do": "fill", "target": "role=textbox[name=\"FLOW_DECK_BOARD_TITLE\"]", "value": "Quadro do time" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Revisão" },
+    { "do": "expect", "contains": "flow-deck.127-0-0-1.sslip.io" },
+    { "do": "snapshot", "max_lines": 50, "note": "checksum SHA-256 do build que será instalado" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+
+    { "do": "wait", "ms": 45000, "note": "pipeline real: extract, npm ci, env, PM2, Caddy, healthcheck" },
+    { "do": "snapshot", "max_lines": 80, "note": "log SSE da instalação" },
+    { "do": "screenshot", "name": "install-stream" },
+
+    { "do": "goto", "url": "/apps" },
+    { "do": "wait", "ms": 2000 },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "expect", "contains": "flow-deck", "note": "app listado como serviço" },
+    { "do": "screenshot", "name": "apps-list" },
+
+    { "do": "goto", "url": "/apps/flow-deck" },
+    { "do": "wait", "ms": 2000 },
+    { "do": "snapshot", "max_lines": 80, "note": "detalhe: status, porta, domínio ligado" },
+    { "do": "screenshot", "name": "app-detail" },
+
+    { "do": "goto", "url": "/domains" },
+    { "do": "wait", "ms": 1500 },
+    { "do": "expect", "contains": "flow-deck.127-0-0-1.sslip.io", "note": "o domínio aparece na lista de domínios do painel" },
+    { "do": "screenshot", "name": "domains" },
+
+    { "do": "goto", "url": "/install", "note": "regressão: uma instalação concluída não pode trancar o canal Catálogo" },
+    { "do": "expect", "url": "/install" },
+    { "do": "expect", "text": "Flow Deck" },
+    { "do": "goto", "url": "/repository", "note": "regressão: nem o canal Repositório" },
+    { "do": "expect", "url": "/repository" }
+  ]
+}
