@@ -1,4 +1,9 @@
-import { buildEcosystem, writeEcosystem, type EcosystemAppInput } from './ecosystem-builder.js';
+import {
+  buildEcosystem,
+  rewriteEcosystemEnv,
+  writeEcosystem,
+  type EcosystemAppInput,
+} from './ecosystem-builder.js';
 import { CrashPolicy, type RestartOutcome } from './crash-policy.js';
 import type { Pm2ClientLike, Pm2Process } from './client.js';
 import { waitUntilReady } from './tcp-ready.js';
@@ -68,21 +73,82 @@ export class Pm2AppWrapper {
     const ready = await waitUntilReady(input.port, {
       timeoutMs: input.readyTimeoutMs ?? 30_000,
     });
+    await this.persist();
 
     return { pm2ProcessName: input.slug, ecosystemPath, ready };
   }
 
+  /**
+   * Entrega um ambiente novo a um app que já está rodando.
+   *
+   * `pm2 restart` reusa o ambiente do *start*, montado no ecosystem da
+   * instalação — é por isso que editar o `.env` pelo painel gravava o arquivo,
+   * reiniciava, e o processo seguia com os valores antigos enquanto a tela
+   * dizia que salvou. Reescrever o ecosystem e subir de novo é o mesmo caminho
+   * que a troca de versão já usa em `lifecycle/update.ts`.
+   *
+   * `ready` só é reportado quando o chamador informa a porta; sem ela o
+   * resultado diz apenas que o PM2 aceitou o novo ecosystem.
+   */
+  async applyEnv(input: {
+    slug: string;
+    rootDir: string;
+    env: Record<string, string>;
+    port?: number;
+    readyTimeoutMs?: number;
+  }): Promise<{ ok: boolean; ready?: boolean; errorMessage?: string }> {
+    const ecosystemPath = rewriteEcosystemEnv(input.rootDir, input.slug, input.env);
+    if (!ecosystemPath) {
+      return {
+        ok: false,
+        errorMessage: `no ecosystem file for '${input.slug}' — reinstall the app to regenerate it`,
+      };
+    }
+
+    // stop + start, e não restart: só o start relê o arquivo de ecosystem.
+    await this.client.stop(input.slug).catch(() => undefined);
+    await this.client.startEcosystem({ config: ecosystemPath });
+    await this.persist();
+
+    if (input.port === undefined) return { ok: true };
+    const ready = await waitUntilReady(input.port, {
+      timeoutMs: input.readyTimeoutMs ?? 30_000,
+    });
+    return { ok: true, ready };
+  }
+
   async stop(slug: string): Promise<void> {
     await this.client.stop(slug);
+    await this.persist();
   }
 
   async restart(slug: string): Promise<void> {
     await this.client.restart(slug);
+    await this.persist();
   }
 
   /** Remove from PM2 entirely — used by the uninstall lifecycle. */
   async remove(slug: string): Promise<void> {
     await this.client.delete(slug);
+    await this.persist();
+  }
+
+  /**
+   * Grava o dump que o `pm2 resurrect` do boot lê (AC-RC-15). Toda mudança na
+   * lista de processos precisa passar por aqui — sem isso o dump não existe e
+   * um reboot não devolve app nenhum.
+   *
+   * Falha aqui não derruba a operação que acabou de dar certo: o app está no
+   * ar, e só a sobrevivência ao próximo boot fica em risco. O
+   * `resurrect --actor system` reconcilia o estado divergente no boot
+   * seguinte, então propagar o erro custaria mais do que resolve.
+   */
+  private async persist(): Promise<void> {
+    try {
+      await this.client.dump();
+    } catch {
+      /* dump é best-effort — ver comentário acima */
+    }
   }
 
   describe(slug: string): Promise<Pm2Process | null> {

@@ -308,7 +308,11 @@ describe('apps.env', () => {
       slug: 'demo',
       installDir,
       status: 'running',
+      ports: [{ port: 3300 }],
     });
+    services.pm2 = {
+      applyEnv: vi.fn().mockResolvedValue({ ok: true, ready: true }),
+    } as unknown as AppServices['pm2'];
     return { services, installDir, envPath: join(installDir, '.env') };
   }
 
@@ -363,10 +367,17 @@ describe('apps.env', () => {
         actorUserId: 'usr_1',
       }),
     );
-    expect(services.restart.restart).toHaveBeenCalledWith({
-      slug: 'demo',
-      actorUserId: 'usr_1',
-    });
+    // P1: `pm2 restart` reusa o ambiente do start e o processo ficaria com os
+    // valores antigos enquanto esta procedure reportasse `restarted`. O que
+    // entrega de verdade e reescrever o ecosystem e subir de novo.
+    expect(services.pm2.applyEnv).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slug: 'demo',
+        env: { PORT: '3300', NEW: 'value' },
+        port: 3300,
+      }),
+    );
+    expect(services.restart.restart).not.toHaveBeenCalled();
     expect(result.restarted).toBe('restarted');
   });
 

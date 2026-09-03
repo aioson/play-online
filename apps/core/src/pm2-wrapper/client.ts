@@ -28,6 +28,15 @@ export interface Pm2ClientLike {
   delete(identifier: string): Promise<void>;
   describe(identifier: string): Promise<Pm2Process | null>;
   list(): Promise<Pm2Process[]>;
+  /**
+   * Persist the current process list to PM2's dump file (`pm2 save`).
+   *
+   * AC-RC-15 depende disto: `aioson-play-online-resurrect.service` roda
+   * `pm2 resurrect` no boot, e o resurrect só replaya o que estiver no dump.
+   * Sem uma chamada explícita, o arquivo nunca existe e um reboot derruba
+   * todos os apps instalados em definitivo.
+   */
+  dump(): Promise<void>;
 }
 
 // Minimal shape of the pm2 npm API surface we touch. Kept private to this
@@ -41,6 +50,8 @@ interface RawPm2Module {
   delete(id: string, cb: (err: unknown) => void): void;
   describe(id: string, cb: (err: unknown, list: RawPm2Process[]) => void): void;
   list(cb: (err: unknown, list: RawPm2Process[]) => void): void;
+  /** `pm2 save` na API programática. */
+  dump(cb: (err: unknown) => void): void;
 }
 
 interface RawPm2Process {
@@ -142,6 +153,10 @@ export class Pm2Client implements Pm2ClientLike {
 
   list(): Promise<Pm2Process[]> {
     return promisifyListLike(this.raw.list.bind(this.raw))();
+  }
+
+  dump(): Promise<void> {
+    return promisify0(this.raw.dump.bind(this.raw))();
   }
 }
 

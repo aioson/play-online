@@ -97,6 +97,7 @@ function makePm2Client(extra: Partial<Pm2ClientLike> = {}): Pm2ClientLike {
     delete: vi.fn().mockResolvedValue(undefined),
     describe: vi.fn().mockResolvedValue(null),
     list: vi.fn().mockResolvedValue([]),
+    dump: vi.fn().mockResolvedValue(undefined),
     ...extra,
   };
 }
@@ -227,6 +228,64 @@ describe('LifecycleInstall — happy path', () => {
       appSlug: 'demo',
       metadata: { port, healthcheck_healthy: true, healthcheck_status: 200 },
     });
+  });
+});
+
+describe('LifecycleInstall — endereço do aioson-auth no .env do app', () => {
+  it('entrega AIOSON_AUTH_URL como VITE_AIOSON_AUTH_URL', async () => {
+    // Um build publicado no Catálogo é congelado antes do VPS existir, então o
+    // app só descobre o auth desta instalação pelo .env que a instalação
+    // escreve. O canal Repositório já entrega essa variável.
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+    vi.stubEnv('AIOSON_AUTH_URL', 'https://auth.exemplo.test');
+
+    const { deps, envWriter } = makeDeps({
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      installRoot,
+      env: { FOO: 'bar' },
+    });
+
+    expect(result.ok).toBe(true);
+    expect(envWriter.write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: expect.objectContaining({
+          FOO: 'bar',
+          VITE_AIOSON_AUTH_URL: 'https://auth.exemplo.test',
+        }),
+      }),
+    );
+    vi.unstubAllEnvs();
+  });
+
+  it('preserva o valor que veio do wizard', async () => {
+    // O operador que digitou um endereço apontou para outro lugar de propósito.
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+    vi.stubEnv('AIOSON_AUTH_URL', 'https://auth.exemplo.test');
+
+    const { deps, envWriter } = makeDeps({
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    await new LifecycleInstall(deps).install({
+      ...baseInput,
+      installRoot,
+      env: { VITE_AIOSON_AUTH_URL: 'https://auth.proprio.test' },
+    });
+
+    expect(envWriter.write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        values: expect.objectContaining({
+          VITE_AIOSON_AUTH_URL: 'https://auth.proprio.test',
+        }),
+      }),
+    );
+    vi.unstubAllEnvs();
   });
 });
 

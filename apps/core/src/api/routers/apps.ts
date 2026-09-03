@@ -247,7 +247,12 @@ export const appsRouter = router({
       .mutation(async ({ ctx, input }) => {
         const app = await ctx.services.prisma.app.findUnique({
           where: { slug: input.slug },
-          select: { slug: true, installDir: true, status: true },
+          select: {
+            slug: true,
+            installDir: true,
+            status: true,
+            ports: { select: { port: true }, take: 1 },
+          },
         });
         if (!app) {
           throw new TRPCError({
@@ -281,15 +286,26 @@ export const appsRouter = router({
           if (app.status !== 'running') {
             restarted = 'skipped_not_running';
           } else {
-            const result = await ctx.services.restart.restart({
+            // Gravar o `.env` e chamar `pm2 restart` não entrega nada: o PM2
+            // reusa o ambiente do *start*, montado no ecosystem da instalação.
+            // O processo seguia com os valores antigos enquanto esta procedure
+            // devolvia `restarted` — a tela dizia que salvou e o app não via a
+            // mudança. `applyEnv` reescreve o ecosystem e sobe de novo, que é
+            // o caminho que a troca de versão já usava.
+            const result = await ctx.services.pm2.applyEnv({
               slug: app.slug,
-              actorUserId: input.actorUserId,
+              rootDir: ctx.services.installRoot,
+              env: input.values,
+              ...(app.ports[0] ? { port: app.ports[0].port } : {}),
             });
             if (result.ok) {
               restarted = 'restarted';
+              if (result.ready === false) {
+                restartError = 'app did not bind its port after the env change';
+              }
             } else {
               restarted = 'skipped_not_running';
-              restartError = result.errorMessage ?? 'restart failed';
+              restartError = result.errorMessage ?? 'env apply failed';
             }
           }
         }

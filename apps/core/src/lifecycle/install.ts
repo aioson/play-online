@@ -255,7 +255,20 @@ export class LifecycleInstall {
       }
 
       // Step 10 — write .env.
+      //
+      // O endereço do aioson-auth entra como variável de ambiente, não como
+      // campo de formulário: o serviço é instalado pelo mesmo install.sh que
+      // instalou o Play Online e anunciado em AIOSON_AUTH_URL, então o operador
+      // não tem o que decidir. O canal Repositório já entrega esta variável ao
+      // app (`install-actions.ts`); sem ela aqui, um app publicado no Catálogo
+      // não tem como descobrir o auth deste VPS — o build dele foi congelado
+      // antes de o VPS existir. Um valor vindo do wizard vence, porque aí o
+      // operador apontou para outro lugar de propósito.
       currentStep = 'write_env';
+      const ambientAuthUrl = process.env['AIOSON_AUTH_URL'];
+      if (ambientAuthUrl && !input.env['VITE_AIOSON_AUTH_URL']) {
+        input.env['VITE_AIOSON_AUTH_URL'] = ambientAuthUrl;
+      }
       await this.deps.envWriter.write({
         path: join(installDir, '.env'),
         values: input.env,

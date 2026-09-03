@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { buildEcosystem, writeEcosystem } from '../../src/pm2-wrapper/ecosystem-builder.js';
+import {
+  buildEcosystem,
+  rewriteEcosystemEnv,
+  writeEcosystem,
+} from '../../src/pm2-wrapper/ecosystem-builder.js';
 
 const baseInput = {
   slug: 'demo',
@@ -75,5 +79,48 @@ describe('writeEcosystem', () => {
     expect(body).toContain("'demo'");
     expect(body).toContain('module.exports =');
     expect(body).toContain('512M');
+  });
+});
+
+describe('rewriteEcosystemEnv (P1 — o env editado precisa chegar ao processo)', () => {
+  function installed() {
+    const root = mkdtempSync(join(tmpdir(), 'eco-rw-'));
+    writeEcosystem(root, 'demo', buildEcosystem(baseInput, root));
+    return root;
+  }
+
+  it('troca o env preservando o que a instalação decidiu', () => {
+    const root = installed();
+    const path = rewriteEcosystemEnv(root, 'demo', { NODE_ENV: 'production', FOO: 'bar' });
+
+    expect(path).not.toBeNull();
+    const eco = JSON.parse(
+      readFileSync(path!, 'utf8').split('module.exports =')[1]!.trim().replace(/;$/, ''),
+    ) as { apps: Array<Record<string, unknown>> };
+
+    expect(eco.apps[0]!.env).toMatchObject({ NODE_ENV: 'production', FOO: 'bar' });
+    // script, args, memória e logs vieram da instalação e não são do formulário
+    expect(eco.apps[0]!.script).toBe('npm');
+    expect(eco.apps[0]!.args).toEqual(['run', 'start']);
+    expect(eco.apps[0]!.max_memory_restart).toBe('512M');
+  });
+
+  it('preserva PORT mesmo quando o formulário não a envia', () => {
+    // A porta vem do PortAllocator, não do operador. Reescrever a partir só do
+    // que ele digitou apagaria a porta alocada e o app subiria no lugar errado.
+    const root = installed();
+    const path = rewriteEcosystemEnv(root, 'demo', { FOO: 'bar' });
+    const eco = JSON.parse(
+      readFileSync(path!, 'utf8').split('module.exports =')[1]!.trim().replace(/;$/, ''),
+    ) as { apps: Array<{ env: Record<string, string> }> };
+
+    expect(eco.apps[0]!.env.PORT).toBe('3300');
+    expect(eco.apps[0]!.env.FOO).toBe('bar');
+    expect(eco.apps[0]!.env.NODE_ENV).toBeUndefined();
+  });
+
+  it('devolve null quando não há ecosystem para o app', () => {
+    const root = mkdtempSync(join(tmpdir(), 'eco-none-'));
+    expect(rewriteEcosystemEnv(root, 'inexistente', { FOO: 'bar' })).toBeNull();
   });
 });

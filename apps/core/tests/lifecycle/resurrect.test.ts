@@ -59,6 +59,7 @@ function makePm2Client(online: string[] = []): Pm2ClientLike {
         : null;
     }),
     list: vi.fn().mockResolvedValue([]),
+    dump: vi.fn().mockResolvedValue(undefined),
   };
 }
 

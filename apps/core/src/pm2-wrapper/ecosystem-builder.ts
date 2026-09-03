@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 // AC-RC-06: default --max-memory-restart 512M; per-app override via env
@@ -65,6 +65,57 @@ export function buildEcosystem(input: EcosystemAppInput, rootDir: string): Ecosy
     app.args = input.args;
   }
   return { apps: [app] };
+}
+
+/**
+ * Chaves do ambiente que a plataforma decide, não o operador.
+ *
+ * `PORT` vem do PortAllocator na instalação e não aparece no formulário de
+ * envs do painel. Reescrever o ecosystem a partir só do que o operador digitou
+ * apagaria a porta alocada e o app subiria na porta errada — ou em nenhuma.
+ */
+const PLATFORM_OWNED_ENV_KEYS = ['PORT'] as const;
+
+/**
+ * Troca **apenas** o `env` do ecosystem já gerado para um app instalado.
+ *
+ * Existe porque `pm2 restart` reusa o ambiente do start: editar o `.env` pelo
+ * painel escrevia o arquivo e reiniciava, mas o processo seguia com os valores
+ * antigos. Reescrever aqui preserva o que a instalação decidiu — script, args,
+ * limite de memória, caminhos de log — e troca só o que mudou.
+ *
+ * Devolve o caminho do arquivo, ou `null` quando não há ecosystem para este
+ * app (instalação anterior à convenção, ou app removido pela metade).
+ */
+export function rewriteEcosystemEnv(
+  rootDir: string,
+  slug: string,
+  env: Record<string, string>,
+): string | null {
+  const path = join(rootDir, 'ecosystem', `${slug}.config.js`);
+  let current: EcosystemFile;
+  try {
+    const raw = readFileSync(path, 'utf8');
+    const start = raw.indexOf('module.exports =');
+    if (start === -1) return null;
+    const json = raw.slice(start + 'module.exports ='.length).trim().replace(/;\s*$/, '');
+    current = JSON.parse(json) as EcosystemFile;
+  } catch {
+    return null;
+  }
+
+  const app = current.apps?.[0];
+  if (!app) return null;
+
+  const merged: Record<string, string> = { ...env };
+  for (const key of PLATFORM_OWNED_ENV_KEYS) {
+    const owned = app.env?.[key];
+    if (owned !== undefined) merged[key] = owned;
+  }
+  app.env = merged;
+
+  writeEcosystem(rootDir, slug, current);
+  return path;
 }
 
 export function writeEcosystem(rootDir: string, slug: string, ecosystem: EcosystemFile): string {

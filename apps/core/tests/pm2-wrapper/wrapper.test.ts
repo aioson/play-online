@@ -28,6 +28,7 @@ function makeMockClient(overrides: Partial<Pm2ClientLike> = {}): Pm2ClientLike {
     delete: vi.fn().mockResolvedValue(undefined),
     describe: vi.fn().mockResolvedValue(null as Pm2Process | null),
     list: vi.fn().mockResolvedValue([]),
+    dump: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   };
 }
@@ -172,6 +173,63 @@ describe('Pm2AppWrapper lifecycle delegators', () => {
     expect(client.delete).toHaveBeenCalledWith('x');
     expect(client.describe).toHaveBeenCalledWith('x');
     expect(desc?.status).toBe('online');
+  });
+});
+
+describe('Pm2AppWrapper — persistência do dump (AC-RC-15)', () => {
+  let rootDir: string;
+
+  beforeEach(() => {
+    rootDir = mkdtempSync(join(tmpdir(), 'pm2w-dump-'));
+  });
+
+  it('grava o dump depois de cada mudança na lista de processos', async () => {
+    // `pm2 resurrect` no boot só replaya o que está no dump. Sem uma chamada
+    // explícita a `pm2 save`, o arquivo nunca existe e um reboot do VPS derruba
+    // todos os apps instalados em definitivo.
+    const port = await pickFreePort();
+    const client = makeMockClient({
+      startEcosystem: vi.fn().mockImplementation(async () => {
+        await openServer(port);
+      }),
+    });
+    const wrapper = new Pm2AppWrapper({ client });
+
+    await wrapper.start({
+      slug: 'dumpy',
+      port,
+      rootDir,
+      ecosystem: { cwd: rootDir, script: 'npm', args: ['start'], env: {} },
+    });
+    expect(client.dump).toHaveBeenCalledTimes(1);
+
+    await wrapper.restart('dumpy');
+    await wrapper.stop('dumpy');
+    await wrapper.remove('dumpy');
+    expect(client.dump).toHaveBeenCalledTimes(4);
+  });
+
+  it('não derruba a operação quando o dump falha', async () => {
+    // O app já está no ar; só a sobrevivência ao próximo boot fica em risco, e
+    // o `resurrect --actor system` reconcilia o estado divergente.
+    const port = await pickFreePort();
+    const client = makeMockClient({
+      startEcosystem: vi.fn().mockImplementation(async () => {
+        await openServer(port);
+      }),
+      dump: vi.fn().mockRejectedValue(new Error('pm2 daemon busy')),
+    });
+    const wrapper = new Pm2AppWrapper({ client });
+
+    const result = await wrapper.start({
+      slug: 'dumpy',
+      port,
+      rootDir,
+      ecosystem: { cwd: rootDir, script: 'npm', args: ['start'], env: {} },
+    });
+
+    expect(result.ready).toBe(true);
+    await expect(wrapper.remove('dumpy')).resolves.toBeUndefined();
   });
 });
 

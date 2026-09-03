@@ -71,6 +71,7 @@ function makePm2(): Pm2ClientLike {
     delete: vi.fn().mockResolvedValue(undefined),
     describe: vi.fn().mockResolvedValue(null),
     list: vi.fn().mockResolvedValue([]),
+    dump: vi.fn().mockResolvedValue(undefined),
   };
 }
 
