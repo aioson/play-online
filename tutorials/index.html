@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simular a instalação do Flow Deck</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --surface-alt: #f4f4f7;
+    --fg: #17181d;
+    --muted: #63666f;
+    --border: #e2e3e9;
+    --accent: #0f7b4f;
+    --accent-soft: #e8f5ee;
+    --warn: #a4620a;
+    --warn-soft: #fdf5e6;
+    --danger: #b3261e;
+    --danger-soft: #fdeceb;
+    --code-bg: #14161b;
+    --code-fg: #e6e8ee;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0e0f13;
+      --surface: #16181e;
+      --surface-alt: #1c1f26;
+      --fg: #e7e9ef;
+      --muted: #9ba1ad;
+      --border: #282c35;
+      --accent: #4ade9b;
+      --accent-soft: #14261e;
+      --warn: #e3ac5b;
+      --warn-soft: #2a2115;
+      --danger: #f0837b;
+      --danger-soft: #2c1817;
+      --code-bg: #0a0b0e;
+      --code-fg: #e6e8ee;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0e0f13;
+    --surface: #16181e;
+    --surface-alt: #1c1f26;
+    --fg: #e7e9ef;
+    --muted: #9ba1ad;
+    --border: #282c35;
+    --accent: #4ade9b;
+    --accent-soft: #14261e;
+    --warn: #e3ac5b;
+    --warn-soft: #2a2115;
+    --danger: #f0837b;
+    --danger-soft: #2c1817;
+    --code-bg: #0a0b0e;
+    --code-fg: #e6e8ee;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 60rem; margin: 0 auto; padding: 3.5rem 1.5rem 6rem; }
+
+  header.hero { border-bottom: 1px solid var(--border); padding-bottom: 2rem; margin-bottom: 2.5rem; }
+  .eyebrow {
+    font: 600 0.72rem/1 var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 .9rem;
+  }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; margin: 0 0 .8rem; letter-spacing: -.02em; }
+  .lede { font-size: 1.08rem; color: var(--muted); margin: 0; max-width: 46rem; }
+
+  h2 {
+    font-size: 1.35rem; letter-spacing: -.01em;
+    margin: 3.2rem 0 .5rem; padding-top: 1.6rem;
+    border-top: 1px solid var(--border);
+  }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h2 .num {
+    display: inline-block; min-width: 1.7rem;
+    font: 600 .95rem/1.7 var(--mono); color: var(--accent);
+  }
+  h3 { font-size: 1.02rem; margin: 2rem 0 .4rem; }
+  p { margin: .7rem 0; }
+  a { color: var(--accent); }
+  ul, ol { padding-left: 1.3rem; }
+  li { margin: .35rem 0; }
+  strong { font-weight: 650; }
+
+  code {
+    font: 0.875em/1.5 var(--mono);
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: .1em .35em;
+    word-break: break-word;
+  }
+  pre {
+    position: relative;
+    background: var(--code-bg); color: var(--code-fg);
+    border-radius: 8px; padding: 1rem 1.1rem;
+    overflow-x: auto; margin: 1rem 0;
+    font: .845rem/1.65 var(--mono);
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: 1em; }
+  pre .c { color: #7f8794; }
+  .copy {
+    position: absolute; top: .5rem; right: .5rem;
+    background: rgba(255,255,255,.08); color: #cbd0d9;
+    border: 1px solid rgba(255,255,255,.14); border-radius: 5px;
+    font: 500 .7rem/1 var(--mono); padding: .38rem .55rem;
+    cursor: pointer; opacity: 0; transition: opacity .12s;
+  }
+  pre:hover .copy, .copy:focus-visible { opacity: 1; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1.1rem 1.25rem; margin: 1.2rem 0;
+  }
+  .note { border-left: 3px solid var(--accent); background: var(--accent-soft); }
+  .warn { border-left: 3px solid var(--warn); background: var(--warn-soft); }
+  .bug  { border-left: 3px solid var(--danger); background: var(--danger-soft); }
+  .card > :first-child { margin-top: 0; }
+  .card > :last-child { margin-bottom: 0; }
+  .card h4 { margin: 0 0 .4rem; font-size: .95rem; }
+
+  figure { margin: 1.5rem 0; }
+  figure img {
+    display: block; width: 100%; height: auto;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: .55rem; }
+
+  .scroll { overflow-x: auto; margin: 1.2rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; min-width: 34rem; }
+  th, td { border-bottom: 1px solid var(--border); padding: .6rem .7rem; text-align: left; vertical-align: top; }
+  th { font-weight: 620; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+  td code { font-size: .82em; }
+
+  .diagram {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 1.25rem; overflow-x: auto; margin: 1.4rem 0;
+  }
+  .diagram pre { background: none; color: var(--fg); padding: 0; margin: 0; font-size: .8rem; line-height: 1.55; }
+
+  .steps { list-style: none; padding: 0; counter-reset: step; }
+  .steps > li {
+    counter-increment: step; position: relative;
+    padding-left: 2.6rem; margin: 1.6rem 0;
+  }
+  .steps > li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: .05rem;
+    width: 1.75rem; height: 1.75rem; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid var(--accent);
+    font: 600 .82rem/1.65rem var(--mono); text-align: center;
+  }
+  .steps > li > :first-child { margin-top: 0; }
+
+  .kv { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: .35rem 1.1rem; font-size: .92rem; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+  .kv dd code { font-size: .85em; }
+
+  footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .87rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="eyebrow">AIOSON Play Online · ambiente local</p>
+  <h1>Simular a instalação do Flow Deck num VPS</h1>
+  <p class="lede">
+    Como subir um VPS Linux de mentira no Docker, publicar o Flow Deck num
+    marketplace de mentira, instalá-lo pelo painel e vê-lo servindo num
+    subdomínio — sem instalar PM2, Caddy ou MariaDB no Windows, e sem
+    contratar servidor nenhum.
+  </p>
+</header>
+
+<h2><span class="num">1</span> O que este ambiente é</h2>
+
+<p>
+  Não é um mock. É um Ubuntu 22.04 com <strong>systemd de verdade</strong>
+  rodando dentro de um container, no qual o <code>scripts/install.sh</code> de
+  produção é executado sem nenhum patch — o mesmo script que um cliente roda
+  por <code>curl … | sudo bash</code> num Hostinger ou Hetzner. PM2, Caddy,
+  MariaDB, os units systemd, o painel e a API interna sobem exatamente como
+  subiriam lá.
+</p>
+
+<p>
+  A pergunta "no local preciso de PM2?" se resolve sozinha: <strong>o PM2 roda,
+  mas dentro do container</strong>. Nada é instalado na sua máquina além do
+  Docker. E por rodar de verdade, o que a simulação prova vale para o VPS real.
+</p>
+
+<div class="diagram">
+<pre>
+  Windows
+  └── Docker Desktop
+      │
+      ├── container  aioson-vps ················ Ubuntu 22.04 + systemd
+      │     ├── Caddy          :80 / :443 ····· porta de entrada
+      │     ├── painel Next    :3003 ·········· play.&lt;domínio&gt;
+      │     ├── portal Next    :3100 ·········· &lt;domínio&gt;
+      │     ├── aioson-auth    :3001 ·········· auth.&lt;domínio&gt;
+      │     ├── API interna    :5181 ·········· tRPC, só loopback
+      │     ├── MariaDB ······················· aioson_play_online + aioson_auth
+      │     └── PM2 ··········································· cada app instalado
+      │           └── flow-deck  :3300 ········ flow-deck.&lt;domínio&gt;
+      │
+      ├── container  aioson-marketplace ······· o "aioson.com" de mentira
+      │     ├── GET /api/aioson-play/apps?targets=vps
+      │     └── GET /api/marketplace/apps/&lt;slug&gt;/versions/&lt;v&gt;/download
+      │
+      └── container  aioson-vps-postgres ······ provider secundário
+</pre>
+</div>
+
+<div class="card note">
+  <h4>Por que existe um marketplace de mentira</h4>
+  <p>
+    O painel busca o Catálogo em <code>/api/aioson-play/apps?targets=vps</code>
+    e o core baixa o build em
+    <code>/api/marketplace/apps/&lt;slug&gt;/versions/&lt;v&gt;/download</code>, ambos
+    sob a identidade do dono. <strong>Nenhuma das duas rotas existe no
+    aioson.com ainda</strong> — é o QA-FINDING-04 / OQ-5, com o contrato escrito
+    em <code>.aioson/docs/integrations/play-online-vps-catalog.md</code>. O
+    container <code>marketplace</code> fala exatamente esse contrato, então o
+    painel roda o caminho de produção inteiro e só o outro lado do fio é
+    controlado.
+  </p>
+</div>
+
+<p>
+  Os endereços usam <code>sslip.io</code>, que resolve qualquer
+  <code>*.127-0-0-1.sslip.io</code> para <code>127.0.0.1</code>. Roteamento por
+  subdomínio funciona sem editar o <code>hosts</code> do Windows.
+</p>
+
+<h2><span class="num">2</span> Antes de começar</h2>
+
+<ul>
+  <li>Docker Desktop com integração WSL2 ligada.</li>
+  <li>Portas <strong>80</strong> e <strong>443</strong> livres no Windows (o Caddy do container as publica).</li>
+  <li>Uns 4&nbsp;GB de disco e o primeiro <code>up</code> demorando alguns minutos.</li>
+  <li>Internet: o container baixa Node, pnpm, PM2 e as dependências do workspace.</li>
+</ul>
+
+<p>
+  A interface do Flow Deck servida aqui vem do build real do app, montado por
+  bind mount a partir de <code>C:/dev/playapps/flow-deck</code>. Se a sua cópia
+  estiver em outro lugar, aponte <code>FLOW_DECK_SRC</code> no
+  <code>docker/dev-vps/.env</code>. Sem esse tree, a simulação continua rodando
+  e o app serve uma página de aviso no lugar da interface.
+</p>
+
+<h2><span class="num">3</span> Subir tudo</h2>
+
+<ol class="steps">
+  <li>
+    <p><strong>Subir os containers.</strong> Na primeira vez a imagem é construída (alguns minutos).</p>
+<pre><code>cd docker/dev-vps
+docker compose up -d --build</code></pre>
+  </li>
+  <li>
+    <p>
+      <strong>Provisionar o VPS.</strong> Roda o <code>install.sh</code> de
+      produção dentro do container. É idempotente — rodar de novo é seguro.
+    </p>
+<pre><code>docker compose exec vps vps-provision</code></pre>
+  </li>
+  <li>
+    <p>
+      <strong>Levar a árvore de trabalho para dentro</strong> — necessário
+      enquanto a Fase 6 da refundação não estiver commitada, porque o
+      <code>vps-provision</code> instala o <strong>HEAD commitado</strong>, e o
+      Catálogo autenticado é código não commitado. Se o seu HEAD já contém a
+      Fase 6, pule este passo.
+    </p>
+<pre><code>docker compose exec vps vps-sync panel</code></pre>
+  </li>
+  <li>
+    <p>
+      <strong>Preparar a simulação.</strong> Aponta o painel para o marketplace,
+      destranca a sessão de desenvolvimento, completa o build do Next e ajusta o
+      Caddy (detalhes na seção 8).
+    </p>
+<pre><code>docker compose exec vps vps-simulate</code></pre>
+  </li>
+</ol>
+
+<div class="card warn">
+  <h4>Use HTTPS, não HTTP</h4>
+  <p>
+    Duas coisas quebram sobre <code>http://</code>, e nenhuma delas dá erro
+    claro. O cookie de sessão do painel é <code>Secure</code>: o navegador nem
+    chega a guardá-lo, e você fica preso na tela de login. E o
+    <code>ALLOWED_ORIGINS</code> do AIOSON Auth lista só origens
+    <code>https</code>, então o login de qualquer app instalado leva 403 de
+    CORS.
+  </p>
+</div>
+
+<h3>O certificado, e por que ele importa mais do que parece</h3>
+
+<p>
+  ACME não valida um domínio que só resolve para <code>127.0.0.1</code>, então o
+  <code>vps-simulate</code> troca o emissor para o CA interno do Caddy. O
+  navegador não conhece esse CA e avisa na primeira visita a cada host.
+</p>
+
+<p>
+  Clicar em "avançar" resolve para <strong>páginas</strong>. Não resolve para
+  <strong>chamadas de fundo</strong>: quando o Flow Deck chama
+  <code>https://auth.…</code>, o navegador derruba a requisição em silêncio, sem
+  interstício nenhum — e o sintoma que chega até você é só "erro ao entrar". Por
+  isso vale ensinar o certificado ao Windows de uma vez:
+</p>
+
+<pre><code><span class="c"># exporta o CA raiz do container (rode em docker/dev-vps)</span>
+docker compose exec vps cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt &gt; aioson-caddy-root.crt
+
+<span class="c"># instala &mdash; PowerShell como administrador, no mesmo diret&oacute;rio</span>
+Import-Certificate -FilePath .\aioson-caddy-root.crt -CertStoreLocation Cert:\LocalMachine\Root</code></pre>
+
+<p>
+  Feche e reabra o navegador. Para desfazer, remova o certificado
+  <em>Caddy Local Authority</em> de <code>certlm.msc</code> → Autoridades de
+  Certificação Raiz Confiáveis. Um <code>docker compose down -v</code> gera um
+  CA novo, então o antigo pode ser removido junto.
+</p>
+
+<div class="card note">
+  <p>
+    Sem instalar o CA também dá: visite <strong>uma vez</strong>
+    <code>https://auth.127-0-0-1.sslip.io/health</code> e
+    <code>https://flow-deck.127-0-0-1.sslip.io</code> e aceite o aviso em cada
+    um. O navegador guarda a exceção por host, e aí as chamadas de fundo
+    passam.
+  </p>
+</div>
+
+<div class="card warn">
+  <h4>O certificado muda a cada <code>docker compose down -v</code></h4>
+  <p>
+    O CA raiz vive no volume do Caddy. Zerar os volumes gera um novo, e o que
+    você importou no Windows deixa de valer <strong>sem aviso nenhum</strong>: o
+    navegador simplesmente volta a dizer
+    <code>ERR_CERT_AUTHORITY_INVALID</code>, e nada na tela indica que foi o
+    certificado que mudou.
+  </p>
+  <p>
+    Por isso o <code>vps-simulate</code> imprime a impressão digital toda vez
+    que roda. Se ela não bate com a do certificado que você importou, reimporte
+    — e remova o antigo em <code>certlm.msc</code>, senão ficam dois
+    "Caddy Local Authority" e você não sabe qual é qual.
+  </p>
+<pre><code>[sim] CA raiz do Caddy — impressão digital EB:81:21:C4:11:F0:…
+[sim]   exportar:  docker compose exec vps cat …/root.crt &gt; aioson-caddy-root.crt</code></pre>
+</div>
+
+<h2><span class="num">4</span> Entrar no painel</h2>
+
+<p>Abra, aceitando o aviso de certificado:</p>
+
+<pre><code>https://play.127-0-0-1.sslip.io/dev-login</code></pre>
+
+<p>
+  Você cai direto em <code>/apps</code>, já autenticado como dono
+  (<code>dev@localhost</code>). Sem digitar nada.
+</p>
+
+<div class="card warn">
+  <h4>Não use a tela <code>/login</code> — não há senha que funcione nela</h4>
+  <p>
+    Abrir a raiz do painel sem sessão joga você em <code>/login</code>, que é o
+    login <strong>de verdade</strong>: ele troca credenciais com o
+    <code>aioson.com</code>, e este ambiente não alcança o aioson.com. Nenhum
+    par de e-mail e senha passa ali. É beco sem saída — volte para
+    <code>/dev-login</code>.
+  </p>
+  <p>
+    O atalho existe só aqui: responde 404 a menos que
+    <code>PANEL_DEV_LOGIN=1</code> esteja no ambiente, e nenhum
+    <code>.env</code> de produção tem essa chave.
+  </p>
+</div>
+
+<p>
+  Já dentro, se precisar trocar de sessão: <strong>Sair</strong> devolve você a
+  <code>/login</code> — e daí é <code>/dev-login</code> de novo, não a tela.
+</p>
+
+<h2><span class="num">5</span> Instalar o Flow Deck</h2>
+
+<p>
+  No menu lateral, <strong>Catálogo</strong>. O card do Flow Deck traz o selo
+  <strong>VPS parcial</strong> e, abaixo, o texto que o próprio manifest declara
+  sobre o que fica reduzido nesta build.
+</p>
+
+<figure>
+  <img src="assets/01-catalogo.png" alt="Página Catálogo do painel mostrando o card do Flow Deck com o selo VPS parcial e o texto explicando o que fica reduzido.">
+  <figcaption>O Catálogo consultado sob a identidade do dono. O selo e o aviso vêm de <code>vps_partial</code> e <code>vps_partial_notes</code> no manifest.</figcaption>
+</figure>
+
+<p>Clique em <strong>Instalar</strong> e siga os quatro passos do wizard:</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Passo</th><th>O que preencher</th><th>O que acontece por baixo</th></tr>
+  <tr>
+    <td><strong>Endereço público</strong></td>
+    <td><code>flow-deck.127-0-0-1.sslip.io</code></td>
+    <td>Guardado na sessão de instalação; vira a rota do Caddy no fim do pipeline.</td>
+  </tr>
+  <tr>
+    <td><strong>Variáveis</strong></td>
+    <td>Deixe os defaults ou troque <code>FLOW_DECK_BOARD_TITLE</code></td>
+    <td>Ao entrar neste passo o core baixa o tarball do marketplace, confere o SHA-256 e lê o <code>.env.example</code> de dentro dele — os campos do formulário são gerados daí. Segredos ficam cifrados no banco do painel até a instalação.</td>
+  </tr>
+  <tr>
+    <td><strong>Revisão</strong></td>
+    <td>Confira o checksum e o domínio</td>
+    <td>Nada ainda foi instalado.</td>
+  </tr>
+  <tr>
+    <td><strong>Instalar agora</strong></td>
+    <td>—</td>
+    <td>Dispara o pipeline: extract → <code>npm ci</code> → build → migrate → escreve <code>.env</code> → PM2 start → bind no Caddy → healthcheck em <code>/api/health</code>. O log aparece ao vivo por SSE.</td>
+  </tr>
+</table>
+</div>
+
+<p>
+  Leva poucos segundos. Ao terminar, o painel leva você para <strong>Apps</strong>.
+</p>
+
+<figure>
+  <img src="assets/02-apps.png" alt="Lista de apps instalados mostrando flow-deck com status Rodando.">
+  <figcaption>O app instalado passa a existir como serviço gerenciado.</figcaption>
+</figure>
+
+<h3>Um operador que consiga entrar no app</h3>
+
+<p>
+  O app já está no ar, mas ninguém consegue entrar nele ainda: o vínculo entre
+  app e AIOSON Auth deveria nascer durante a instalação e não nasce (achado 8).
+  Um comando cobre a lacuna:
+</p>
+
+<pre><code>docker compose exec vps vps-seed-auth</code></pre>
+
+<p>Ele faz o que a instalação faria — e imprime as credenciais no fim:</p>
+
+<ul>
+  <li>roda o seed do próprio <code>aioson-auth</code> (admin da UI de administração + os cinco roles);</li>
+  <li>cria o <strong>vínculo</strong> do app com esta instalação e autoriza a origem pública dele;</li>
+  <li>cria um <strong>operador</strong> com as permissões que o manifest do app declara;</li>
+  <li>entrega o <code>binding_id</code> ao app pelo <code>.env</code> e reinicia o processo.</li>
+</ul>
+
+<p>
+  Para outro app, ou outras credenciais:
+  <code>vps-seed-auth &lt;slug&gt; &lt;email&gt; &lt;senha&gt;</code>.
+</p>
+
+<h2><span class="num">6</span> O que conferir</h2>
+
+<h3>No painel</h3>
+
+<figure>
+  <img src="assets/03-app-detalhe.png" alt="Detalhe do app flow-deck: versão, status running, ações, card de atualizações do Catálogo e bloco de runtime com diretório, processo PM2 e restarts.">
+  <figcaption>
+    <strong>Apps → flow-deck.</strong> O bloco <em>Runtime</em> mostra o diretório
+    de instalação, o nome do processo PM2 e a contagem de restarts. O card
+    <em>Atualizações do Catálogo</em> compara a versão instalada com a publicada
+    — aqui ele diz que você está na versão publicada, porque o marketplace serve
+    a mesma.
+  </figcaption>
+</figure>
+
+<figure>
+  <img src="assets/04-dominios.png" alt="Página Domínios listando https://flow-deck.127-0-0-1.sslip.io vinculado a flow-deck, com estado TLS pendente.">
+  <figcaption>
+    <strong>Domínios.</strong> É aqui que se lê a resposta à pergunta "como ele
+    fica listado como serviço apontando para um subdomínio": o hostname, o app a
+    que está vinculado e o estado do certificado.
+  </figcaption>
+</figure>
+
+<h3>No navegador, no subdomínio do app</h3>
+
+<figure>
+  <img src="assets/05-app-ui.png" alt="Interface do Flow Deck servida em flow-deck.127-0-0-1.sslip.io, exibindo a tela de login do AIOSON Auth com o binding flow-deck e a URL do auth deste VPS.">
+  <figcaption>
+    <code>https://flow-deck.127-0-0-1.sslip.io</code> — a interface de verdade do
+    Flow Deck, servida pelo processo que o PM2 subiu, já apontando para o
+    <code>auth.127-0-0-1.sslip.io</code> desta instalação. O rodapé do card
+    mostra o binding e a URL que o app recebeu em runtime (ver seção 7).
+  </figcaption>
+</figure>
+
+<figure>
+  <img src="assets/07-app-logado.png" alt="Flow Deck autenticado: shell completo com workspaces, boards, equipe e exportação, e um aviso de falha ao carregar o board.">
+  <figcaption>
+    Depois do <code>vps-seed-auth</code>, o mesmo endereço com
+    <code>operador@aioson.test</code> / <code>simulacao123</code>. O shell
+    inteiro carrega autenticado — e o "Falha ao carregar o board" é a fronteira
+    honesta desta build: as chamadas <code>/api/*</code> respondem 501, porque o
+    backend Express + Prisma não vem no pacote. É exatamente o que
+    <code>vps_partial</code> anuncia no Catálogo.
+  </figcaption>
+</figure>
+
+<figure>
+  <img src="assets/06-vps-info.png" alt="Página /_vps do app mostrando slug, porta interna, Host recebido, X-Forwarded-For, container e variáveis de ambiente.">
+  <figcaption>
+    <code>/_vps</code> — página de diagnóstico do pacote. O <code>Host</code> é o
+    subdomínio pelo qual o Caddy encaminhou, e <code>FLOW_DECK_BOARD_TITLE</code>
+    é o valor que você digitou no wizard, provando que o <code>.env</code> escrito
+    na instalação chegou ao processo.
+  </figcaption>
+</figure>
+
+<h3>Pela linha de comando</h3>
+
+<pre><code><span class="c"># o app responde pelo subdomínio, via Caddy</span>
+curl -k https://flow-deck.127-0-0-1.sslip.io/api/health
+curl -k https://flow-deck.127-0-0-1.sslip.io/api/vps-info
+
+<span class="c"># o app existe como registro do Play Online</span>
+docker compose exec vps sudo -u aioson \
+  node /opt/aioson/play-online-src/apps/core/dist/cli/index.js list
+
+<span class="c"># e como processo do PM2</span>
+docker compose exec vps sudo -u aioson pm2 list
+
+<span class="c"># a rota que o Caddy publicou para ele</span>
+docker compose exec vps curl -s http://127.0.0.1:2019/config/apps/http/servers/srv0/routes</code></pre>
+
+<p>Uma saída íntegra do <code>vps-info</code> se parece com isto:</p>
+
+<pre><code>{"slug":"flow-deck","boardTitle":"Quadro do time","port":3300,
+ "host":"flow-deck.127-0-0-1.sslip.io","container":"aioson-vps",
+ "pm2ProcessName":"flow-deck","timezone":"America/Sao_Paulo"}</code></pre>
+
+<h3>Publicar uma versão nova e atualizar pelo painel</h3>
+
+<p>
+  Este é o ciclo que interessa a quem desenvolve o app. Publique uma versão
+  nova no marketplace simulado e o painel a oferece sozinho:
+</p>
+
+<pre><code><span class="c"># bump em manifest.json, package.json E package-lock.json</span>
+<span class="c"># (npm ci falha se package.json e o lock discordarem)</span>
+curl http://localhost:15080/__repack</code></pre>
+
+<p>
+  Recarregue <code>/apps/flow-deck</code>: o card <em>Atualizações do
+  Catálogo</em> passa de "você está na versão publicada" para
+  <strong>"Instalada v0.1.4-vps.1 · publicada v0.1.5-vps.1"</strong>, com o
+  botão <strong>Atualizar</strong>. Clicar pede confirmação (o app para durante
+  a troca e as migrations rodam) e dispara o pipeline: baixa o build novo,
+  confere o checksum, troca, migra e reinicia. Falhou, restaura a versão
+  anterior na mesma porta.
+</p>
+
+<figure>
+  <img src="assets/08-atualizado.png" alt="Detalhe do app depois da atualização: v0.1.5-vps.1, status running, e o card do Catálogo dizendo que está na versão publicada.">
+  <figcaption>
+    Depois de atualizar: <code>v0.1.5-vps.1</code>, o card volta a "na versão
+    publicada" e o <code>.env</code> sobrevive à troca — o vínculo de auth
+    continua valendo, sem precisar rodar o <code>vps-seed-auth</code> de novo.
+  </figcaption>
+</figure>
+
+<div class="card warn">
+  <p>
+    O que decide isso é a <strong>versão no manifest do build publicado</strong>,
+    comparada com a instalada. Enquanto o número não muda, o painel não oferece
+    nada — publicar código novo sob a mesma versão não produz atualização.
+  </p>
+</div>
+
+<h2><span class="num">7</span> O AIOSON Auth</h2>
+
+<p>
+  O <code>install.sh</code> sobe o <strong>aioson-auth</strong> junto — é ele
+  que autentica os usuários <em>dos apps</em> publicados, não o dono do painel
+  (esse entra pelo aioson.com). Neste ambiente ele roda de verdade, a partir do
+  tree montado em <code>/upstream/aioson-auth</code>.
+</p>
+
+<p>
+  E roda no <strong>MariaDB</strong>, não em SQLite: contas, sessões e
+  permissões de app são dado de servidor. O serviço já suportava os três
+  providers por ADR-F-01 — o instalador é que gravava
+  <code>DATABASE_URL=file:…</code> fixo. Agora ele cria o banco
+  <code>aioson_auth</code> no mesmo motor que o resto da instalação usa e grava
+  <code>DATABASE_PROVIDER</code> (usado ao gerar o schema) e
+  <code>AUTH_DATABASE_PROVIDER</code> (usado pelo registry em runtime).
+</p>
+
+<pre><code><span class="c"># o serviço responde, pelo loopback e pelo subdomínio</span>
+docker compose exec vps curl -s http://127.0.0.1:3001/health
+curl -k https://auth.127-0-0-1.sslip.io/health
+
+<span class="c"># e as tabelas existem no MariaDB, não num arquivo .db</span>
+docker compose exec vps mysql -N -B -e \
+  "select provider, migration_state from aioson_auth.AuthDatabaseMetadata;"</code></pre>
+
+<p>
+  Saída esperada: <code>{"status":"ok"}</code> nas duas primeiras e
+  <code>mysql&nbsp;&nbsp;active</code> na terceira.
+</p>
+
+<h3>Credenciais do ambiente</h3>
+
+<div class="scroll">
+<table>
+  <tr><th>Onde</th><th>Usuário</th><th>Senha</th></tr>
+  <tr>
+    <td><strong>Painel</strong> <code>play.&lt;domínio&gt;</code></td>
+    <td colspan="2">Não tem. <code>/dev-login</code> emite a sessão de dono sem credencial, e a rota é 404 sem <code>PANEL_DEV_LOGIN=1</code>. O login de verdade troca credenciais com o aioson.com, fora do alcance daqui.</td>
+  </tr>
+  <tr>
+    <td><strong>Flow Deck</strong> <code>flow-deck.&lt;domínio&gt;</code></td>
+    <td><code>operador@aioson.test</code></td>
+    <td><code>simulacao123</code></td>
+  </tr>
+  <tr>
+    <td><strong>Administração do AIOSON Auth</strong></td>
+    <td><code>admin@admin.com</code></td>
+    <td><code>12345678</code></td>
+  </tr>
+  <tr>
+    <td><strong>MariaDB</strong> (dentro do container)</td>
+    <td colspan="2"><code>docker compose exec vps mysql</code> entra como root pelo socket. O usuário <code>aioson</code> e a senha estão em <code>/opt/aioson/play-online/.env</code>.</td>
+  </tr>
+  <tr>
+    <td><strong>Postgres</strong> <code>localhost:15432</code></td>
+    <td><code>play</code></td>
+    <td><code>playpw</code></td>
+  </tr>
+</table>
+</div>
+
+<div class="card warn">
+  <p>
+    São credenciais de ambiente descartável, fixas e conhecidas. Não existe
+    caminho em que elas cheguem a um VPS de verdade — o <code>vps-seed-auth</code>
+    só existe no container e a rota <code>/dev-login</code> fica fechada sem a
+    variável de opt-in — mas vale a regra óbvia: nada disso sai daqui.
+  </p>
+</div>
+
+<h3>Como o app descobre o endereço do auth</h3>
+
+<p>
+  Esse foi o ponto mais interessante da simulação. O Flow Deck lia
+  <code>VITE_AIOSON_AUTH_URL</code> por <code>import.meta.env</code>, que o Vite
+  <strong>congela no build</strong>. No desktop isso funciona — o app é
+  construído onde roda. No Play Online não: o build vem pronto do marketplace,
+  congelado antes de o VPS existir, e só o VPS que o instalou sabe o endereço do
+  auth dele.
+</p>
+
+<p>A cadeia agora fecha em dois pontos, um de cada lado:</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Lado</th><th>O que passou a acontecer</th></tr>
+  <tr>
+    <td><strong>Play Online</strong></td>
+    <td>O passo <code>write_env</code> da instalação entrega
+      <code>VITE_AIOSON_AUTH_URL</code> ao app a partir de
+      <code>AIOSON_AUTH_URL</code> — o mesmo que o canal Repositório já fazia.
+      Um valor vindo do wizard vence, porque aí o operador apontou para outro
+      lugar de propósito.</td>
+  </tr>
+  <tr>
+    <td><strong>Flow Deck</strong></td>
+    <td>Antes do primeiro render, o app busca <code>/config.json</code> no
+      processo que o serve e usa o que vier de lá.
+      <code>import.meta.env</code> continua valendo como fallback, então
+      desktop e <code>vite dev</code> não mudam de comportamento.</td>
+  </tr>
+</table>
+</div>
+
+<pre><code>curl -k https://flow-deck.127-0-0-1.sslip.io/config.json
+<span class="c"># {"authUrl":"https://auth.127-0-0-1.sslip.io","bindingId":"flow-deck"}</span></code></pre>
+
+<p>
+  A lição vale para qualquer app do Catálogo: <strong>o que muda por
+  instalação não pode morar no bundle</strong>. Endereço de serviço, id de
+  binding e afins têm que ser lidos em runtime.
+</p>
+
+<h2><span class="num">8</span> Exercitar os estados do Catálogo</h2>
+
+<p>
+  O painel tem cinco desfechos distintos para a consulta do Catálogo, e cada um
+  leva o dono a uma saída diferente. O marketplace de mentira aceita trocar de
+  desfecho sem reiniciar nada — recarregue
+  <code>https://play.127-0-0-1.sslip.io/install</code> depois de cada comando.
+</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Comando</th><th>O que o painel deve mostrar</th></tr>
+  <tr><td><code>curl http://localhost:15080/__mode/list</code></td><td>A lista com o Flow Deck (estado normal).</td></tr>
+  <tr><td><code>curl http://localhost:15080/__mode/empty</code></td><td>"Nenhum app publicado para VPS ainda" — <strong>sem</strong> cara de erro.</td></tr>
+  <tr><td><code>curl http://localhost:15080/__mode/unauthenticated</code></td><td>"Sua identidade não foi aceita", <strong>com</strong> o botão <em>Entrar novamente</em>.</td></tr>
+  <tr><td><code>curl http://localhost:15080/__mode/forbidden</code></td><td>"Sua assinatura não dá acesso ao Catálogo", <strong>sem</strong> oferta de reautenticar — reentrar levaria ao mesmo lugar.</td></tr>
+  <tr><td><code>curl http://localhost:15080/__mode/server_error</code></td><td>"Catálogo indisponível", com o diagnóstico técnico embaixo.</td></tr>
+  <tr><td><code>curl http://localhost:15080/__mode/dead</code></td><td>Idem, pela conexão derrubada no meio.</td></tr>
+</table>
+</div>
+
+<p>
+  A página <a href="http://localhost:15080">http://localhost:15080</a> mostra o
+  estado atual e o que o marketplace está publicando.
+</p>
+
+<h2><span class="num">9</span> O que é real e o que é simulado</h2>
+
+<div class="scroll">
+<table>
+  <tr><th>Peça</th><th>Nesta simulação</th></tr>
+  <tr><td>Instalador, units systemd, PM2, Caddy, MariaDB</td><td><strong>Reais.</strong> O <code>install.sh</code> de produção roda sem patch.</td></tr>
+  <tr><td>Painel, portal e API interna</td><td><strong>Reais.</strong> Builds de produção, servidos pelos units systemd.</td></tr>
+  <tr><td>Pipeline de instalação e rollback</td><td><strong>Real.</strong> Download HTTPS, checksum, extract, npm, env, PM2, Caddy, healthcheck.</td></tr>
+  <tr><td>Interface do Flow Deck</td><td><strong>Real.</strong> É o <code>dist/</code> construído do app.</td></tr>
+  <tr><td>Catálogo e download do aioson.com</td><td><strong>Simulados.</strong> Container <code>marketplace</code> falando o contrato documentado — o provedor real ainda não existe.</td></tr>
+  <tr><td>Backend do Flow Deck (Express + Prisma) e o aioson-auth</td><td><strong>Fora.</strong> Empacotá-los para VPS é trabalho no repositório do Flow Deck: processo único em vez de <code>concurrently</code>, lockfile sem caminho absoluto do Windows, MySQL provisionado. É o que <code>vps_partial: true</code> declara.</td></tr>
+  <tr><td>Sessão do dono</td><td><strong>Atalho.</strong> <code>/dev-login</code>, porque o login real fala com <code>https://aioson.com</code> fixo.</td></tr>
+  <tr><td>Certificado TLS</td><td><strong>CA interno do Caddy.</strong> ACME não valida um domínio que só resolve para 127.0.0.1.</td></tr>
+</table>
+</div>
+
+<h2><span class="num">10</span> Achados abertos</h2>
+
+<p>
+  Montar esta simulação atravessou o caminho de produção inteiro e esbarrou em
+  nove defeitos reais — nenhum deles visível em teste unitário, todos visíveis
+  na primeira vez que alguém instala um app num VPS. O
+  <code>vps-simulate</code> contorna os dois primeiros para o ambiente rodar;
+  cinco já estão corrigidos; os dois últimos pedem decisão de produto.
+</p>
+
+<div class="card bug">
+  <h4>1. Painel e portal subiam sem CSS num VPS de verdade — corrigido</h4>
+  <p>
+    O <code>next.config.ts</code> usa <code>output: 'standalone'</code>, e o Next
+    exige copiar <code>.next/static</code> e <code>public/</code> para dentro de
+    <code>.next/standalone/</code> no deploy. O <code>install.sh</code> não fazia
+    essa cópia, então todo <code>/_next/static/*</code> respondia 404 e as duas
+    interfaces chegavam sem estilo nenhum ao operador.
+    <br><em>Corrigido</em> em <code>build_source</code>. Verificado num provision
+    do zero, sem <code>vps-simulate</code>: o CSS do painel responde 200.
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>2. Caddy sem <code>:443</code> depois de um provision limpo — corrigido</h4>
+  <p>
+    A configuração viva perde o array <code>listen</code> declarado em
+    <code>scripts/caddy.json.stub</code>. Já é achado aberto de QA sobre
+    <code>setup_caddy_full_routing</code>. Sem <code>:443</code> não há HTTPS, e
+    sem HTTPS o cookie <code>Secure</code> do painel não é aceito — o dono não
+    passa da tela de login.
+    <br><em>Corrigido:</em> <code>setup_caddy_full_routing</code> afirma
+    <code>[":80",":443"]</code> antes de publicar as rotas, em vez de confiar no
+    que o <code>--resume</code> trouxe do autosave. Verificado num provision do
+    zero.
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>3. Instalar app não funcionava em VPS nenhum — corrigido</h4>
+  <p>
+    O unit <code>aioson-play-online.service</code> roda com
+    <code>ProtectSystem=strict</code> e não listava <code>/run/lock</code> em
+    <code>ReadWritePaths</code>. O <code>PortAllocator</code> e o
+    <code>HostnameLock</code> escrevem os locks lá — o mesmo diretório que o
+    <code>install.sh</code> já cria com <code>install -d -m 1777 /var/lock</code>.
+    Toda instalação morria em <code>allocate_port</code> com
+    <code>EROFS: read-only file system</code>, e o rollback apagava o app antes
+    que qualquer coisa aparecesse no painel.
+    <br><em>Corrigido</em> no unit: uma entrada a mais em
+    <code>ReadWritePaths</code>.
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>4. Depois de instalar, o Catálogo ficava inalcançável — corrigido</h4>
+  <p>
+    O painel guarda <code>installSessionId</code> no cookie e só o limpava no
+    cancelamento. Terminada uma instalação, <code>/install</code> despachava
+    para o wizard, que despachava para <code>/apps</code>, e
+    <code>/repository</code> caía no stream da instalação antiga: os dois canais
+    de publicação viravam redirect sem saída.
+    <br><em>Corrigido:</em> o desvio passou a ser condicional ao estado real da
+    sessão (só desvia enquanto ela estiver viva), o stream solta o ponteiro ao
+    concluir, e o cancelamento solta mesmo quando o core recusa — recusa que
+    acontece justamente quando a sessão já é terminal.
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>5. Reiniciar o VPS derrubava todos os apps, para sempre — corrigido</h4>
+  <p>
+    O unit <code>aioson-play-online-resurrect.service</code> roda
+    <code>pm2 resurrect</code> no boot — mas <strong>nada no código chama
+    <code>pm2 save</code></strong>, então não existe
+    <code>$ROOT/.pm2/dump.pm2</code> para replay. Observado aqui: depois de
+    recriar o container, o resurrect registrou
+    <code>pm2 online: 0 · reconciled→error: 1 (flow-deck)</code> — ele
+    reconciliou o banco para <em>error</em> em vez de trazer o app de volta, e
+    o subdomínio passou a devolver 502.
+    <br><em>Corrigido:</em> <code>Pm2AppWrapper</code> grava o dump depois de
+    cada <code>start</code>, <code>stop</code>, <code>restart</code> e
+    <code>remove</code>. Falha ao gravar não derruba a operação que deu certo —
+    o app está no ar, e o resurrect do boot seguinte reconcilia. Sem isso,
+    AC-RC-15 não se sustentava num reboot de verdade.
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>6. O aioson-auth não subia, e subia no banco errado — corrigido</h4>
+  <p>
+    O <code>.env</code> que o instalador gerava não tinha
+    <code>MASTER_KEY</code> (o serviço aborta no import de
+    <code>lib/crypto.ts</code>) nem <code>AUTH_DATABASE_PROVIDER</code> (o
+    registry de runtime cai em <code>sqlite</code> mesmo com o schema gerado
+    para outro provider). E gravava <code>DATABASE_URL=file:…</code>: contas,
+    sessões e permissões de app num arquivo SQLite ao lado do código.
+    <br><em>Corrigido:</em> o instalador cria o banco <code>aioson_auth</code>
+    no mesmo motor do VPS, grava as duas chaves de provider, gera a
+    <code>MASTER_KEY</code> e monta o schema pelo provider certo antes do
+    <code>db push</code>.
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>7. O CORS do auth prometia um curinga que ele não entende — corrigido</h4>
+  <p>
+    O instalador gravava
+    <code>ALLOWED_ORIGINS=https://play.dominio,https://*.dominio</code>, mas
+    <code>isOriginAllowedForRequest</code> compara por <strong>igualdade
+    exata</strong>. O segundo item nunca casava com nada: todo app instalado em
+    <code>slug.dominio</code> levava <code>403 cors_origin_not_allowed</code> ao
+    autenticar, e o arquivo parecia certo à leitura.
+    <br><em>Corrigido:</em> ali entram só painel e portal, que existem antes de
+    qualquer app. Origem de app não é configuração global — cada
+    <code>AppBinding</code> tem <code>allowed_origins_json</code>, gravado quando
+    o vínculo do app é criado.
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>8. Falta entregar o operador ao app</h4>
+  <p>
+    A metade da URL está fechada (seção 7): o <code>write_env</code> da
+    instalação entrega <code>VITE_AIOSON_AUTH_URL</code> e o app lê
+    <code>/config.json</code> em runtime. O que ainda não fecha é o vínculo
+    entre app e operador — é o que o <code>vps-seed-auth</code> cobre à mão.
+  </p>
+  <p>
+    Junto disso: <code>createAuthBinding</code> chama
+    <code>POST /api/auth/admin/bindings</code> <strong>sem</strong>
+    <code>Authorization</code>, e essa rota exige
+    <code>validateOwnerBearer</code> (Bearer do aioson.com + ownership). O 401
+    é engolido por um <code>catch</code> e o binding fica <code>null</code> em
+    silêncio — o resolvedor que traria esse Bearer já existe desde a Fase 6
+    (<code>owner-bearer.ts</code>).
+  </p>
+</div>
+
+<div class="card bug">
+  <h4>9. "Editar .env" no painel não chega ao processo</h4>
+  <p>
+    <code>apps.env.set</code> grava o arquivo e chama <code>pm2 restart</code>,
+    mas o PM2 reusa o ambiente do <em>start</em> — que veio do ecosystem
+    montado na instalação. O processo continua com os valores antigos, e a tela
+    diz que salvou. Sobrevivem só os apps que releem o próprio <code>.env</code>
+    no boot, como o <code>server.ts</code> do Flow Deck faz. Ou o passo passa a
+    reescrever o ecosystem, ou o contrato tem que dizer em voz alta que o app é
+    obrigado a reler o arquivo — é decisão de produto.
+  </p>
+</div>
+
+<div class="card">
+  <h4>Observações menores</h4>
+  <p>
+    <code>ensure_pm2</code> roda <code>npm install -g pm2</code> sem pin. Num
+    VPS novo hoje isso instala PM2 7.x, enquanto o stack declarado é "PM2 5+" —
+    salto de major no instalador de produção.
+  </p>
+  <p>
+    No card do Catálogo (primeira captura), "Flow Deck" quebra em duas linhas e
+    <code>flow-deck · v0.1.4-vps.1</code> em três, com apenas um app na grade de
+    três colunas. Vale olhar a largura mínima da coluna.
+  </p>
+</div>
+
+<div class="card note">
+  <h4>O que a simulação atesta</h4>
+  <p>
+    Percurso completo — Catálogo → wizard → download com checksum → extract →
+    <code>npm ci</code> → <code>.env</code> → PM2 → rota no Caddy → healthcheck
+    → app no subdomínio, e os dois canais de publicação ainda abertos no fim —
+    verificado em 43 passos automatizados
+    (<code>walkthrough-flow-deck.json</code>), três vezes: na primeira montagem,
+    depois de recriar o container do zero, e depois das correções.
+  </p>
+</div>
+
+<h2><span class="num">11</span> Operar, repetir, limpar</h2>
+
+<dl class="kv">
+  <dt>Estado dos serviços</dt>
+  <dd><code>docker compose exec vps systemctl status aioson-play-online aioson-panel caddy</code></dd>
+  <dt>Log da API</dt>
+  <dd><code>docker compose exec vps journalctl -u aioson-play-online -f</code></dd>
+  <dt>Log do marketplace</dt>
+  <dd><code>docker compose logs -f marketplace</code></dd>
+  <dt>Desinstalar o app</dt>
+  <dd>Pelo painel, em <strong>Apps → flow-deck → Desinstalar</strong>.</dd>
+  <dt>Trocar o build publicado</dt>
+  <dd>Edite <code>docker/dev-vps/marketplace/apps/flow-deck/</code> e chame <code>curl http://localhost:15080/__repack</code>.</dd>
+  <dt>Parar, preservando tudo</dt>
+  <dd><code>docker compose down</code></dd>
+  <dt>Zerar de vez</dt>
+  <dd><code>docker compose down -v</code> — o próximo <code>vps-provision</code> parte do nada, que é a única prova real da idempotência do instalador.</dd>
+</dl>
+
+<h3>Rodar o percurso inteiro sem clicar</h3>
+
+<p>
+  O mesmo caminho existe como walkthrough automatizado, com 43 passos. Ele
+  instala do zero, então desinstale o app antes de repetir:
+</p>
+
+<pre><code>docker compose exec vps sudo -u aioson   node /opt/aioson/play-online-src/apps/core/dist/cli/index.js   uninstall flow-deck --actor dev-user-local</code></pre>
+
+<pre><code>aioson browser:run . \
+  --script=docker/dev-vps/walkthrough-flow-deck.json \
+  --url=https://play.127-0-0-1.sslip.io</code></pre>
+
+<p>
+  O certificado do CA interno faz o Chromium recusar a conexão. Para rodar sem
+  atrito, suba um Chrome com a checagem desligada e conecte por CDP:
+</p>
+
+<pre><code>chrome --remote-debugging-port=9222 --ignore-certificate-errors \
+  --user-data-dir=%TEMP%\aioson-sim about:blank
+
+aioson browser:run . --script=docker/dev-vps/walkthrough-flow-deck.json \
+  --url=https://play.127-0-0-1.sslip.io --cdp=http://127.0.0.1:9222</code></pre>
+
+<div class="card note">
+  <p>
+    O <code>--cdp</code> existe só por causa do certificado do CA interno: o
+    Chromium do runner recusa a conexão, e um Chrome com a checagem desligada
+    resolve. Nada disso é necessário quando você percorre o tutorial à mão.
+  </p>
+</div>
+
+<footer>
+  <p>
+    Fontes desta simulação: <code>docker/dev-vps/</code> (compose, provision,
+    sync, simulate, marketplace) e <code>tutorials/</code>. Contrato do Catálogo
+    em <code>.aioson/docs/integrations/play-online-vps-catalog.md</code>.
+    Capturas feitas em 2026-09-02, com <code>flow-deck@0.1.4-vps.1</code>.
+  </p>
+</footer>
+
+</div>
+
+<script>
+  // Botão de copiar em cada bloco de comando. Progressivo: sem JS, o bloco
+  // continua selecionável do jeito normal.
+  for (const pre of document.querySelectorAll('pre')) {
+    const button = document.createElement('button');
+    button.className = 'copy';
+    button.type = 'button';
+    button.textContent = 'copiar';
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(pre.querySelector('code').innerText);
+        button.textContent = 'copiado';
+      } catch {
+        button.textContent = 'falhou';
+      }
+      setTimeout(() => { button.textContent = 'copiar'; }, 1400);
+    });
+    pre.appendChild(button);
+  }
+</script>
+</body>
+</html>
