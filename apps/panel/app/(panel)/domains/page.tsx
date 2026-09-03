@@ -38,7 +38,7 @@ const CERT_TONES: Record<
   { dot: string; label: string }
 > = {
   issued: { dot: 'bg-success', label: 'text-success' },
-  pending: { dot: 'bg-primary animate-pulse', label: 'text-primary' },
+  pending: { dot: 'bg-primary animate-pulse', label: 'text-primary-ink' },
   failed: { dot: 'bg-danger', label: 'text-danger' },
   http_only_fallback: { dot: 'bg-warning', label: 'text-warning' },
 };
@@ -135,7 +135,7 @@ export default async function DomainsPage() {
                         href={`${d.scheme}://${d.hostname}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-sm hover:text-primary"
+                        className="inline-flex items-center gap-1 font-mono text-sm hover:text-primary-ink"
                       >
                         {d.scheme}://{d.hostname}
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -187,7 +187,7 @@ function Stat({
   const toneClass = {
     success: 'text-success',
     warning: 'text-warning',
-    primary: 'text-primary',
+    primary: 'text-primary-ink',
     danger: 'text-danger',
   }[tone];
   return (

@@ -62,7 +62,7 @@ export function Dialog({ open, onClose, labelledBy, className, children }: Dialo
       }}
       className={cn(
         'm-auto w-[calc(100%-2rem)] max-w-[520px] rounded-lg border border-border bg-card p-5 text-fg',
-        'shadow-[0_24px_48px_rgb(0_0_0/0.18)] backdrop:bg-overlay/70',
+        'shadow-modal backdrop:bg-overlay/70',
         className,
       )}
     >

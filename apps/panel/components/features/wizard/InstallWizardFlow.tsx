@@ -277,7 +277,7 @@ function UrlStep({
           value={hostname}
           onChange={(e) => onHostnameChange(e.target.value.trim().toLowerCase())}
           placeholder={t('url.hostnamePlaceholder')}
-          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         />
         <span className="mt-1 block text-xs text-muted">{t('url.hostnameHint')}</span>
       </label>
@@ -385,7 +385,7 @@ function EnvFieldInput({
         spellCheck={false}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         aria-label={field.key}
       />
       {field.description && (

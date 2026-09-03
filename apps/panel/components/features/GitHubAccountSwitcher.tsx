@@ -36,7 +36,7 @@ export function GitHubAccountSwitcher({
               type="submit"
               className={`flex items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm transition-colors ${
                 conn.login === activeLogin
-                  ? 'bg-primary/10 text-primary font-medium'
+                  ? 'bg-primary/10 text-primary-ink font-medium'
                   : 'text-secondary hover:bg-card-hover hover:text-fg'
               }`}
             >
@@ -63,7 +63,7 @@ export function GitHubAccountSwitcher({
       {oauthUrl && (
         <a
           href={oauthUrl}
-          className="flex items-center gap-1 rounded-sm border border-dashed border-border-hover px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-primary hover:text-primary"
+          className="flex items-center gap-1 rounded-sm border border-dashed border-border-hover px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-primary-ink hover:text-primary-ink"
           title="Conectar outra conta GitHub"
         >
           <Plus className="h-3 w-3" />

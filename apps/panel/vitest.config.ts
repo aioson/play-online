@@ -5,6 +5,13 @@ import { defineConfig } from 'vitest/config';
 // by design. Component rendering tests (slice 30+) will add @testing-library/
 // react + jsdom env and a dedicated CSS handler.
 export default defineConfig({
+  // `tsconfig.json` mantém `jsx: "preserve"` porque quem compila o painel é o
+  // Next, que usa o runtime automático. O esbuild do Vitest, sem essa
+  // instrução, cai no runtime clássico e um componente que não importa `React`
+  // — o padrão do repositório — explode com `React is not defined` ao ser
+  // renderizado por `renderToStaticMarkup`. Nenhuma dependência é adicionada:
+  // é a mesma escolha de compilação que a produção já faz.
+  esbuild: { jsx: 'automatic' },
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node',

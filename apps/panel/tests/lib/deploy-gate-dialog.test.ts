@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { COLOR_UTILITY_SLOTS, type ColorUtility } from '../../lib/skins.js';
 
 // CAP-pdc-migration-notice — AC-pdc-08, with RULE-pdc-03, RULE-pdc-05 and
 // RULE-pdc-08. The gate is rendered through React's own server renderer, so
@@ -365,27 +366,34 @@ const ARBITRARY_LENGTH = /(\d+(?:\.\d+)?)(rem|px)\b/g;
 
 function readThemeTokens(): Record<'light' | 'dark', (name: string) => RGB> {
   const css = readFileSync(join(PANEL_ROOT, 'app', 'globals.css'), 'utf8');
-  const tokensOf = (selector: string): Record<string, RGB> => {
-    const open = css.indexOf('{', css.indexOf(selector));
+  const slotsOf = (selector: string): Record<string, RGB> => {
+    const at = css.indexOf(selector);
+    if (at < 0) throw new Error(`${selector} is not declared in globals.css`);
+    const open = css.indexOf('{', at);
     const body = css.slice(open + 1, css.indexOf('}', open));
     return Object.fromEntries(
-      [...body.matchAll(/--color-([\w-]+):\s*([\d\s]+);/g)].map(([, name, value]) => [
-        name,
+      [...body.matchAll(/--([\w-]+):\s*(\d+\s+\d+\s+\d+);/g)].map(([, slot, value]) => [
+        slot,
         (value ?? '').trim().split(/\s+/).map(Number) as RGB,
       ]),
     );
   };
 
-  const light = tokensOf(':root,');
-  // The dark block only restates what changes; the rest cascades from :root.
-  const dark = { ...light, ...tokensOf("[data-theme='dark']") };
-  const lookup = (tokens: Record<string, RGB>) => (name: string) => {
-    const value = tokens[name];
-    if (!value) throw new Error(`--color-${name} is not defined in globals.css`);
+  // painel-peles turned the two theme blocks into skin blocks, so the pairs
+  // below are measured on the skin the panel actually ships (CAP-pp-skin-aioson)
+  // and resolved through the same utility-to-slot map the Tailwind config
+  // consumes. Every skin declares both themes in full (RULE-pp-03), so neither
+  // block inherits from the other.
+  const lookup = (theme: 'light' | 'dark') => (utility: string): RGB => {
+    const slots = slotsOf(`[data-skin='aioson'][data-theme='${theme}']`);
+    const slot = COLOR_UTILITY_SLOTS[utility as ColorUtility];
+    if (!slot) throw new Error(`${utility} is not a colour utility of the slot contract`);
+    const value = slots[slot];
+    if (!value) throw new Error(`--${slot} is not defined in the aioson ${theme} block`);
     return value;
   };
 
-  return { light: lookup(light), dark: lookup(dark) };
+  return { light: lookup('light'), dark: lookup('dark') };
 }
 
 /**
@@ -436,10 +444,10 @@ function contrastRatio(ink: RGB, ground: RGB) {
 
 describe('gate visual floor (AC-pdc-15)', () => {
   it('clears 4.5:1 on every text pair the gate paints, in both themes', () => {
-    // The confirm action is solid danger, as the prototype paints it. The
-    // panel has no ink for that ground yet, so the button carries the
-    // `--color-on-danger` the prototype proposes; the pair is measured here so
-    // a later token swap cannot regress it silently.
+    // The confirm action is solid danger, as the prototype paints it. The ink
+    // is now the `--sobre-perigo` slot behind `text-danger-fg`, so the pair is
+    // read from the shipped skin instead of a literal, and a later token swap
+    // cannot regress it silently.
     for (const [theme, token] of Object.entries(readThemeTokens())) {
       const pairs: Array<[string, RGB, RGB]> = [
         ['confirm action', readConfirmInk(token), token('danger')],
@@ -464,9 +472,11 @@ describe('gate visual floor (AC-pdc-15)', () => {
 
     for (const file of ['components/ui/dialog.tsx', 'components/features/DeployGateDialog.tsx']) {
       const source = readFileSync(join(PANEL_ROOT, ...file.split('/')), 'utf8');
-      // `text-muted` is the one panel ink that fails on the light ground
-      // (2.6:1); the contrast pairs above only cover what they enumerate, so
-      // the token stays fenced off here.
+      // `text-muted` used to be the one panel ink that failed on the light
+      // ground (2.6:1). painel-peles moved it onto `--fumaca`, which clears
+      // the floor in every skin by contract (CAP-pp-contrast-floor), so the
+      // fence is no longer the only thing holding the ratio up — it stays
+      // because the pairs above cover only what they enumerate.
       expect(source, `${file} must not paint text in --color-muted`).not.toContain('text-muted');
 
       for (const [utility, step] of source.matchAll(SPACING_UTILITY)) {

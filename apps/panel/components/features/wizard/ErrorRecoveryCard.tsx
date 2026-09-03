@@ -72,7 +72,7 @@ export function ErrorRecoveryCard({
           >
             <span className="font-medium">&gt;_ {t('ssh')}</span>
             <code className="text-xs text-muted">{sshCommand}</code>
-            <span className="text-xs text-primary">
+            <span className="text-xs text-primary-ink">
               {copied ? t('copied') : t('clickToCopy')}
             </span>
           </button>

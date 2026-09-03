@@ -30,7 +30,11 @@ export default async function LandingPage() {
 
   return (
     <div className="flex min-h-screen flex-col" style={{
-      background: 'linear-gradient(115deg, rgba(34,197,94,0.07), transparent 32%), linear-gradient(245deg, rgba(6,182,212,0.055), transparent 36%)',
+      // CAP-pp-portal-skin: a lavagem de ambiente sai dos slots da pele, e não
+        // do verde e do ciano do sistema aposentado, que continuavam pintando
+        // por cima da paleta nova.
+        background:
+          'linear-gradient(115deg, rgb(var(--marca) / 0.07), transparent 32%), linear-gradient(245deg, rgb(var(--produto) / 0.055), transparent 36%)',
     }}>
       {/* Hero */}
       <header className="flex flex-1 flex-col items-center justify-center px-6 py-20">

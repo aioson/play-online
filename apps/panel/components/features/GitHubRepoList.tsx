@@ -70,7 +70,7 @@ export function GitHubRepoList({ connection, repos, installAction }: GitHubRepoL
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Buscar repositório..."
-            className="w-full rounded-sm border border-border bg-subtle py-2 pl-9 pr-3 text-sm focus:border-primary focus:ring-1 focus:ring-primary"
+            className="w-full rounded-sm border border-border bg-subtle py-2 pl-9 pr-3 text-sm focus:border-primary-ink focus:ring-1 focus:ring-focus"
           />
         </div>
 

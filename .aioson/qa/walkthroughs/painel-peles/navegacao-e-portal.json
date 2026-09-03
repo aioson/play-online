@@ -1,0 +1,122 @@
+{
+  "name": "navegacao-e-portal",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "expect", "url": "/apps" },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=aioson; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    { "do": "reload" },
+
+    {
+      "do": "eval",
+      "expression": "document.querySelector('nav[aria-label=Primary] a[aria-current=page]')?.textContent",
+      "equals": "Apps",
+      "ac": "AC-pp-17",
+      "note": "navegacao.estado-ativo: a seção atual é anunciada como atual"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('nav[aria-label=Primary] a[aria-current=page]').length",
+      "equals": 1,
+      "ac": "AC-pp-17",
+      "note": "e só ela"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.querySelector('nav[aria-label=Primary] a[aria-current=page]'), '::before').backgroundColor",
+      "equals": "rgb(216, 137, 91)",
+      "ac": "AC-pp-17",
+      "note": "a barra visível está no metal do produto, não só no papel do leitor de tela"
+    },
+
+    {
+      "do": "eval",
+      "expression": "(() => { const l = document.querySelector('main a[href=\"/apps/flow-deck\"][title=Administrar]'); const s = getComputedStyle(l); const r = l.getBoundingClientRect(); return `${s.opacity}/${Math.round(r.width)}x${Math.round(r.height)}`; })()",
+      "equals": "1/44x44",
+      "ac": "AC-pp-17",
+      "note": "app.abrir-administracao: visível sem ponteiro, com 44px de alvo"
+    },
+    { "do": "screenshot", "name": "navegacao-marcada" },
+
+    {
+      "do": "click",
+      "target": "role=link[name=\"Configurações\"]",
+      "ac": "AC-pp-17"
+    },
+    { "do": "expect", "url": "/settings" },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('nav[aria-label=Primary] a[aria-current=page]')?.textContent",
+      "equals": "Configurações",
+      "ac": "AC-pp-17",
+      "note": "a marca acompanha a navegação"
+    },
+
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=cobalto; path=/', 'ok')",
+      "equals": "ok",
+      "note": "o operador escolhe uma pele bem distante da assinatura"
+    },
+    { "do": "reload" },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "cobalto"
+    },
+
+    {
+      "do": "goto",
+      "url": "https://127-0-0-1.sslip.io/",
+      "ac": "AC-pp-23",
+      "note": "o portal do cliente, com a pele Cobalto aplicada no painel"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.hasAttribute('data-skin')",
+      "equals": false,
+      "ac": "AC-pp-23",
+      "note": "o portal não conhece pele: não há atributo para herdar"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.documentElement).getPropertyValue('--marca').trim()",
+      "equals": "232 186 82",
+      "ac": "AC-pp-23",
+      "note": "e continua no ouro da pele Aioson, não no coral da Cobalto"
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').some((c) => c.startsWith('aioson_skin='))",
+      "equals": false,
+      "ac": "AC-pp-23",
+      "note": "o cookie de pele não atravessou o host: é o que a ausência de `domain` garante (RULE-pp-09)"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.body).backgroundColor",
+      "equals": "rgb(11, 10, 8)",
+      "ac": "AC-pp-23",
+      "note": "o portal abre em tinta, como o resto do produto"
+    },
+    { "do": "screenshot", "name": "portal-na-pele-aioson" },
+
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "note": "devolve o painel ao padrão do produto"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=aioson; path=/', 'ok')",
+      "equals": "ok"
+    },
+    { "do": "reload" }
+  ]
+}

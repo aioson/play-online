@@ -5,7 +5,7 @@ import { cn } from '../../lib/cn.js';
 // shadcn-style Button. Phase 3 stub — variants tighten when @ux-ui ships
 // light skill tokens.
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-sm text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center rounded-sm text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {

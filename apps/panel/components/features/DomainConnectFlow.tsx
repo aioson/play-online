@@ -192,7 +192,7 @@ function PointDomainStep({
             value={ip}
             onChange={(e) => onIpChange(e.target.value.trim())}
             placeholder={t('step1.ipPlaceholder')}
-            className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             aria-label={t('step1.ipLabel')}
           />
           <Button variant="outline" size="md" onClick={copyIp} disabled={!ip} aria-label={t('step1.copy')}>
@@ -270,7 +270,7 @@ function ValidatePropagationStep({
           value={hostname}
           onChange={(e) => onHostnameChange(e.target.value.trim().toLowerCase())}
           placeholder={t('step2.hostnamePlaceholder')}
-          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           aria-label={t('step2.hostnameLabel')}
         />
       </label>
@@ -280,7 +280,7 @@ function ValidatePropagationStep({
         <select
           value={slug}
           onChange={(e) => onSlugChange(e.target.value)}
-          className="block w-full rounded border border-border bg-bg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="block w-full rounded border border-border bg-bg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           aria-label={t('step2.appLabel')}
         >
           {apps.length === 0 && <option value="">{t('step2.noApps')}</option>}
@@ -371,7 +371,7 @@ function StepCard({
   return (
     <section className="space-y-3 rounded-md border border-border bg-card p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary-ink">
           {step}
         </span>
         <div>

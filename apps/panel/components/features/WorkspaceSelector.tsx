@@ -79,7 +79,7 @@ export function WorkspaceSelector({ linkAction }: WorkspaceSelectorProps) {
                 href="https://aioson.com/dashboard/workspaces"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                className="inline-flex items-center gap-1 text-sm text-primary-ink hover:underline"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Criar workspace no aioson.com
@@ -93,7 +93,7 @@ export function WorkspaceSelector({ linkAction }: WorkspaceSelectorProps) {
                     key={ws.id}
                     className={`flex cursor-pointer items-center gap-3 rounded-md border p-3 transition-colors ${
                       selected === ws.id
-                        ? 'border-primary bg-primary/5'
+                        ? 'border-primary-ink bg-primary/5'
                         : 'border-border hover:bg-card-hover'
                     }`}
                   >
@@ -116,7 +116,7 @@ export function WorkspaceSelector({ linkAction }: WorkspaceSelectorProps) {
                       </div>
                     </div>
                     {selected === ws.id && (
-                      <span className="ml-auto text-xs font-medium text-primary">Selecionado</span>
+                      <span className="ml-auto text-xs font-medium text-primary-ink">Selecionado</span>
                     )}
                   </label>
                 ))}

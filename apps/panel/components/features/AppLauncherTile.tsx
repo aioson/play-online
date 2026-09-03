@@ -53,7 +53,7 @@ export function AppLauncherTile({ slug, version, status, domain, port }: AppLaun
           rel="noopener noreferrer"
           className={`flex h-16 w-16 items-center justify-center rounded-lg text-2xl font-bold transition-transform group-hover:scale-105 ${
             status === 'running'
-              ? 'bg-primary/10 text-primary'
+              ? 'bg-primary/10 text-primary-ink'
               : 'bg-subtle text-secondary'
           }`}
         >
@@ -101,10 +101,14 @@ export function AppLauncherTile({ slug, version, status, domain, port }: AppLaun
         </a>
       )}
 
-      {/* Admin link */}
+      {/* Admin link — painel-peles (CAP-pp-nav-active-state, AC-pp-17).
+          Ficava em `opacity-0` até o `group-hover`, o que é o mesmo que não
+          existir para quem navega por teclado ou toca a tela: num celular não
+          há ponteiro que revele. Agora está sempre visível, e o alvo mede 44px
+          no toque mesmo com o ícone pequeno. */}
       <Link
         href={`/apps/${slug}`}
-        className="absolute right-2 top-2 rounded-sm p-1.5 text-muted opacity-0 transition-opacity hover:bg-subtle hover:text-fg group-hover:opacity-100"
+        className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-sm text-muted transition-colors hover:bg-subtle hover:text-fg"
         title="Administrar"
       >
         <Settings className="h-3.5 w-3.5" />

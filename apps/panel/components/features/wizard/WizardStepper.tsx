@@ -31,9 +31,9 @@ export function WizardStepper({ current, skipAuth }: Props) {
               <span
                 className={`inline-block h-3 w-3 rounded-full border-2 ${
                   state === 'current'
-                    ? 'border-primary bg-primary'
+                    ? 'border-primary-ink bg-primary'
                     : state === 'past'
-                      ? 'border-primary bg-primary'
+                      ? 'border-primary-ink bg-primary'
                       : 'border-border bg-transparent'
                 }`}
               />

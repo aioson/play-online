@@ -18,7 +18,7 @@ interface Props {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  progress: 'text-primary',
+  progress: 'text-primary-ink',
   done: 'text-success',
   error: 'text-danger',
   warning: 'text-warning',
@@ -92,7 +92,7 @@ export function InstallTerminal({ sessionId, onComplete, onError }: Props) {
       </div>
       <div
         ref={containerRef}
-        className="max-h-[60vh] overflow-auto rounded border border-border bg-[var(--color-bg)] p-4 font-mono text-xs"
+        className="max-h-[60vh] overflow-auto rounded border border-border bg-bg p-4 font-mono text-xs"
         role="log"
         aria-live="polite"
         aria-label={t('ariaLabel')}

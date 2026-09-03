@@ -1,49 +1,71 @@
 import type { Config } from 'tailwindcss';
+import { COLOR_UTILITY_SLOTS, TRANSLUCENT_SLOTS } from './lib/skins.js';
 
-// Design tokens wired to CSS variables from aioson-play-os-ui skill.
-// Light mode default (PRD), dark toggle via data-theme="dark".
-// Loaded by Tailwind 4 via @config in globals.css (v3 compat mode).
+// CAP-pp-slot-contract — o mapa de utilitários aponta para os slots de pele
+// declarados em `app/globals.css`, e não mais para uma paleta fixa.
+//
+// Nenhum nome de classe muda: a migração é troca de valor, não de markup, e é
+// isso que mantém os 143 usos dos utilitários espalhados por 39 arquivos
+// funcionando sem tocar em nenhuma tela. `data-theme` continua sendo o seletor
+// do modo escuro; `data-skin` escolhe o bloco de valores.
+
+type TranslucentSlot = (typeof TRANSLUCENT_SLOTS)[number];
+
+const isTranslucent = (slot: string): slot is TranslucentSlot =>
+  (TRANSLUCENT_SLOTS as readonly string[]).includes(slot);
+
+/**
+ * O valor de cor de um utilitário.
+ *
+ * Slot opaco vira `rgb(var(--slot) / <alpha-value>)`, a forma que preserva os
+ * modificadores (`bg-primary/10`). Slot com transparência própria multiplica o
+ * alfa da pele pelo modificador, então `border-border` sai na transparência
+ * que o Design-DNA declara e `border-border/50` sai na metade dela — o que a
+ * forma simples não conseguiria, porque sem modificador o Tailwind substitui
+ * `<alpha-value>` por 1 e a borda viraria opaca.
+ */
+function slotColor(slot: string): string {
+  const alpha = isTranslucent(slot) ? `calc(var(--${slot}-a) * <alpha-value>)` : '<alpha-value>';
+  return `rgb(var(--${slot}) / ${alpha})`;
+}
+
+const colors = Object.fromEntries(
+  Object.entries(COLOR_UTILITY_SLOTS).map(([utility, slot]) => [utility, slotColor(slot)]),
+);
+
+const shadow = (layers: string) => layers.replaceAll('%c', 'rgb(var(--sombra) / var(--sombra-a))');
+
 export default {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   darkMode: ['selector', '[data-theme="dark"]'],
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
-        mono: ['JetBrains Mono', 'monospace'],
+        // As três vozes do contrato. A pilha de fallback vive no slot, então
+        // uma face que não chega degrada para a família declarada em vez de
+        // cair no padrão do sistema (AC-pp-11).
+        sans: 'var(--voz-estrutura)',
+        display: 'var(--voz-titulo)',
+        humane: 'var(--voz-humana)',
+        mono: 'var(--voz-maquina)',
       },
-      colors: {
-        bg: 'rgb(var(--color-bg) / <alpha-value>)',
-        fg: 'rgb(var(--color-fg) / <alpha-value>)',
-        muted: 'rgb(var(--color-muted) / <alpha-value>)',
-        secondary: 'rgb(var(--color-secondary) / <alpha-value>)',
-        label: 'rgb(var(--color-label) / <alpha-value>)',
-        border: 'rgb(var(--color-border) / <alpha-value>)',
-        'border-hover': 'rgb(var(--color-border-hover) / <alpha-value>)',
-        'border-strong': 'rgb(var(--color-border-strong) / <alpha-value>)',
-        card: 'rgb(var(--color-card) / <alpha-value>)',
-        'card-hover': 'rgb(var(--color-card-hover) / <alpha-value>)',
-        subtle: 'rgb(var(--color-subtle) / <alpha-value>)',
-        overlay: 'rgb(var(--color-overlay) / <alpha-value>)',
-        primary: 'rgb(var(--color-primary) / <alpha-value>)',
-        'primary-fg': 'rgb(var(--color-primary-fg) / <alpha-value>)',
-        success: 'rgb(var(--color-success) / <alpha-value>)',
-        warning: 'rgb(var(--color-warning) / <alpha-value>)',
-        danger: 'rgb(var(--color-danger) / <alpha-value>)',
-        info: 'rgb(var(--color-info) / <alpha-value>)',
-        'app-idle': 'rgb(var(--color-app-idle) / <alpha-value>)',
-        'install-pending': 'rgb(var(--color-install-pending) / <alpha-value>)',
-        'bridge-connecting': 'rgb(var(--color-bridge-connecting) / <alpha-value>)',
-        'bridge-connected': 'rgb(var(--color-bridge-connected) / <alpha-value>)',
-        'sidecar-active': 'rgb(var(--color-sidecar-active) / <alpha-value>)',
-        'app-running': 'rgb(var(--color-app-running) / <alpha-value>)',
-      },
+      colors,
       borderRadius: {
-        sm: '6px',
-        DEFAULT: '10px',
-        md: '10px',
-        lg: '14px',
-        xl: '18px',
+        sm: 'var(--r-sm)',
+        DEFAULT: 'var(--r-md)',
+        md: 'var(--r-md)',
+        lg: 'var(--r-lg)',
+        xl: 'calc(var(--r-lg) + 4px)',
+        '2xl': 'calc(var(--r-lg) + 10px)',
+      },
+      boxShadow: {
+        // Uma estratégia de profundidade é a borda; a sombra existe em dois
+        // lugares, o modal e o cartão que levanta, sempre no slot da pele.
+        sm: shadow('0 1px 2px 0 %c'),
+        DEFAULT: shadow('0 1px 3px 0 %c, 0 1px 2px -1px %c'),
+        md: shadow('0 4px 6px -1px %c, 0 2px 4px -2px %c'),
+        lg: shadow('0 10px 15px -3px %c, 0 4px 6px -4px %c'),
+        modal: shadow('0 24px 48px %c'),
       },
     },
   },

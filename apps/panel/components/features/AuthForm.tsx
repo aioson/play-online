@@ -48,7 +48,7 @@ export function AuthForm({ action, submitLabel, nextPath }: AuthFormProps) {
           name="email"
           required
           autoComplete="email"
-          className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+          className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary-ink focus:ring-1 focus:ring-focus transition-colors"
         />
       </label>
       <label className="block">
@@ -58,7 +58,7 @@ export function AuthForm({ action, submitLabel, nextPath }: AuthFormProps) {
           name="password"
           required
           autoComplete="current-password"
-          className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+          className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary-ink focus:ring-1 focus:ring-focus transition-colors"
         />
       </label>
 
@@ -74,7 +74,7 @@ export function AuthForm({ action, submitLabel, nextPath }: AuthFormProps) {
             autoComplete="one-time-code"
             maxLength={14}
             placeholder={tAuth('totpPlaceholder')}
-            className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 font-mono text-sm focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+            className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 font-mono text-sm focus:border-primary-ink focus:ring-1 focus:ring-focus transition-colors"
           />
           <span className="mt-1 block text-xs text-muted">{tAuth('totpHint')}</span>
         </label>

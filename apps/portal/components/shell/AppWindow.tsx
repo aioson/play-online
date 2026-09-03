@@ -386,7 +386,7 @@ export function AppWindow({ win }: { win: ShellWindow }) {
             <div className="os-window-title">
               <div
                 className="os-window-icon"
-                style={{ backgroundColor: win.color || 'rgb(var(--color-primary))' }}
+                style={{ backgroundColor: win.color || 'rgb(var(--marca))' }}
               >
                 {initial}
               </div>

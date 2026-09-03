@@ -1,73 +1,650 @@
 @import 'tailwindcss';
 @config '../tailwind.config.ts';
 
-/* Design tokens — aioson-play-os-ui (light default + dark toggle).
- * Source: .aioson/installed-skills/aioson-play-os-ui/references/design-tokens.md
- * Tailwind 4 @config loads v3-style config; rgb(var() / <alpha>) enables
- * alpha modifiers (bg-primary/10, text-danger/40, etc.).
- */
+/* =====================================================================
+   CAP-pp-slot-contract — o painel referencia slot, nunca cor.
+   Uma pele é um bloco de valores para os slots abaixo, trocável em runtime
+   pelo par `data-skin` / `data-theme` que o layout raiz resolve no servidor.
+
+   Contrato: --tinta --tinta-2 --superficie --superficie-2 --solido
+             --marfim --marfim-2 --fumaca --linha --linha-2
+             --marca --sobre-marca --produto --vivo --aviso --perigo
+             --sobre-perigo --neutro --foco --sombra
+             --r-sm --r-md --r-lg
+             --voz-estrutura --voz-titulo --voz-humana --voz-maquina
+
+   Os slots de cor guardam o trio RGB separado por espaço, e não o hexa: é a
+   forma que `rgb(var(--slot) / <alpha-value>)` exige para os modificadores de
+   alfa (`bg-primary/10`, `text-danger/40`) continuarem funcionando nos 143
+   usos que a migração preserva. Os três slots que o Design-DNA declara com
+   transparência (--linha, --linha-2, --sombra) carregam o alfa num slot
+   companheiro `-a`, para a borda continuar se adaptando às cinco camadas
+   tonais em vez de virar um valor opaco só.
+
+   Valores da pele Aioson: Design-DNA v1 Tinta & Ouro, na calibração medida
+   pelo protótipo aprovado da feature (.aioson/briefings/painel-peles/).
+   Fora dos blocos de pele nenhuma cor literal sobrevive (RULE-pp-07).
+   ===================================================================== */
 
 :root,
-[data-theme='light'] {
-  --color-overlay: 234 236 240;
-  --color-bg: 243 245 248;
-  --color-card: 255 255 255;
-  --color-card-hover: 238 241 245;
-  --color-subtle: 228 232 239;
-
-  --color-fg: 17 24 39;
-  --color-secondary: 75 85 99;
-  --color-muted: 156 163 175;
-  --color-label: 107 114 128;
-
-  --color-border: 221 226 234;
-  --color-border-hover: 198 205 216;
-  --color-border-strong: 176 185 198;
-
-  --color-primary: 34 197 94;
-  --color-primary-fg: 255 255 255;
-
-  --color-app-idle: 59 130 246;
-  --color-install-pending: 249 115 22;
-  --color-bridge-connecting: 234 179 8;
-  --color-bridge-connected: 168 85 247;
-  --color-sidecar-active: 34 211 238;
-  --color-app-running: 34 197 94;
-
-  --color-success: 34 197 94;
-  --color-warning: 245 158 11;
-  --color-danger: 239 68 68;
-  --color-info: 34 211 238;
+[data-skin='aioson'][data-theme='dark'] {
+  /* AIOSON · tinta — o padrão do produto (AC-pp-02, decisão F1) */
+  --tinta: 11 10 8;
+  --tinta-2: 15 13 10;
+  --superficie: 22 19 16;
+  --superficie-2: 29 25 20;
+  --solido: 36 32 25;
+  --marfim: 245 241 232;
+  --marfim-2: 205 197 180;
+  --fumaca: 143 134 116;
+  --linha: 224 203 163;
+  --linha-a: 0.14;
+  --linha-2: 233 214 177;
+  --linha-2-a: 0.28;
+  --marca: 232 186 82;
+  --sobre-marca: 28 23 16;
+  --produto: 216 137 91;
+  --vivo: 110 198 162;
+  --aviso: 216 137 91;
+  --perigo: 240 112 112;
+  --sobre-perigo: 28 23 16;
+  --neutro: 179 194 214;
+  --foco: 232 186 82;
+  --sombra: 0 0 0;
+  --sombra-a: 0.35;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --voz-titulo: var(--voz-estrutura);
+  --voz-humana: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  --voz-maquina: var(--font-machine), 'Cascadia Code', Consolas, monospace;
+  color-scheme: dark;
 }
 
-[data-theme='dark'] {
-  --color-overlay: 10 14 19;
-  --color-bg: 13 17 23;
-  --color-card: 22 27 34;
-  --color-card-hover: 28 34 48;
-  --color-subtle: 31 41 55;
+[data-skin='aioson'][data-theme='light'] {
+  /* AIOSON · porcelana — igualmente completa: nenhum slot vive num tema só
+     (RULE-pp-03). A marca escurece porque um ouro claro reprova como texto. */
+  --tinta: 241 237 227;
+  --tinta-2: 233 228 214;
+  --superficie: 249 246 238;
+  --superficie-2: 255 253 247;
+  --solido: 255 253 247;
+  --marfim: 28 23 16;
+  --marfim-2: 76 68 54;
+  --fumaca: 111 101 85;
+  --linha: 92 74 44;
+  --linha-a: 0.14;
+  --linha-2: 92 74 44;
+  --linha-2-a: 0.26;
+  --marca: 138 101 18;
+  --sobre-marca: 255 253 247;
+  --produto: 162 88 47;
+  --vivo: 23 122 88;
+  --aviso: 162 88 47;
+  --perigo: 191 61 71;
+  --sobre-perigo: 255 253 247;
+  --neutro: 92 109 128;
+  --foco: 138 101 18;
+  --sombra: 60 40 10;
+  --sombra-a: 0.12;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --voz-titulo: var(--voz-estrutura);
+  --voz-humana: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  --voz-maquina: var(--font-machine), 'Cascadia Code', Consolas, monospace;
+  color-scheme: light;
+}
 
-  --color-fg: 230 237 243;
-  --color-secondary: 139 148 158;
-  --color-muted: 77 85 98;
-  --color-label: 110 118 129;
+[data-skin='legado'][data-theme='dark'] {
+  /* LEGADO · o painel de hoje, navy e verde do aioson-play-os-ui.
+     Existe para a migração ser reversível, não para ser padrão (CAP-pp-skin-legacy).
+     Preserva os valores anteriores em cada slot que mapeia; onde diverge, é
+     contraste medido, e a fumaça é a divergência que vale nos dois temas: os
+     antigos 77 85 98 mediam 2,3:1 sobre o card. `skin-tokens.test.ts` enumera
+     cada divergência com a razão dela. */
+  --tinta: 13 17 23;
+  --tinta-2: 10 14 19;
+  --superficie: 22 27 34;
+  --superficie-2: 28 34 48;
+  --solido: 31 41 55;
+  --marfim: 230 237 243;
+  --marfim-2: 169 179 190;
+  --fumaca: 139 148 158;
+  --linha: 33 38 45;
+  --linha-a: 1;
+  --linha-2: 61 68 77;
+  --linha-2-a: 1;
+  --marca: 34 197 94;
+  --sobre-marca: 13 17 23;
+  --produto: 34 197 94;
+  --vivo: 34 197 94;
+  --aviso: 245 158 11;
+  --perigo: 248 113 113;
+  --sobre-perigo: 26 11 11;
+  --neutro: 139 148 158;
+  --foco: 34 197 94;
+  --sombra: 0 0 0;
+  --sombra-a: 0.45;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), 'Segoe UI', system-ui, sans-serif;
+  --voz-titulo: var(--voz-estrutura);
+  --voz-humana: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  --voz-maquina: var(--font-machine), 'Cascadia Code', Consolas, monospace;
+  color-scheme: dark;
+}
 
-  --color-border: 33 38 45;
-  --color-border-hover: 48 54 61;
-  --color-border-strong: 61 68 77;
+[data-skin='legado'][data-theme='light'] {
+  /* A correção do botão primário: o texto sobre a marca era branco a 2,30:1 e
+     passa a ser a tinta do painel. O verde também se divide por papel, porque
+     um preenchimento legível não é um texto legível: --marca preenche, e
+     --produto e --vivo escrevem. */
+  --tinta: 243 245 248;
+  --tinta-2: 234 236 240;
+  --superficie: 255 255 255;
+  --superficie-2: 238 241 245;
+  --solido: 255 255 255;
+  --marfim: 17 24 39;
+  --marfim-2: 75 85 99;
+  --fumaca: 95 102 117;
+  --linha: 221 226 234;
+  --linha-a: 1;
+  --linha-2: 176 185 198;
+  --linha-2-a: 1;
+  --marca: 22 163 74;
+  --sobre-marca: 13 17 23;
+  --produto: 21 128 61;
+  --vivo: 21 128 61;
+  --aviso: 180 83 9;
+  --perigo: 185 28 28;
+  --sobre-perigo: 255 255 255;
+  --neutro: 95 102 117;
+  /* O anel usa o verde que escreve, não o que preenche: o 22 163 74 da
+     marca media 2,91:1 sobre a superfície elevada, abaixo do piso de 3:1.
+     --foco é slot novo, sem valor anterior à migração para preservar. */
+  --foco: 21 128 61;
+  --sombra: 17 24 39;
+  --sombra-a: 0.08;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), 'Segoe UI', system-ui, sans-serif;
+  --voz-titulo: var(--voz-estrutura);
+  --voz-humana: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  --voz-maquina: var(--font-machine), 'Cascadia Code', Consolas, monospace;
+  color-scheme: light;
+}
 
-  --color-primary-fg: 13 17 23;
+[data-skin='grafite'][data-theme='dark'] {
+  /* GRAFITE · clássica, neutra, aço como único acento.
+     Deliberadamente fora do DNA: acento azul-aço e cinzas neutros, contra
+     "nenhum azul estrutural" e "cinzas quentes". Marca e produto dividem o aço. */
+  --tinta: 18 19 22;
+  --tinta-2: 14 15 17;
+  --superficie: 26 27 31;
+  --superficie-2: 32 33 38;
+  --solido: 37 38 44;
+  --marfim: 231 232 236;
+  --marfim-2: 180 183 191;
+  --fumaca: 138 142 153;
+  --linha: 255 255 255;
+  --linha-a: 0.10;
+  --linha-2: 255 255 255;
+  --linha-2-a: 0.20;
+  --marca: 110 168 254;
+  --sobre-marca: 11 18 32;
+  --produto: 110 168 254;
+  --vivo: 63 185 80;
+  --aviso: 210 153 34;
+  --perigo: 248 113 113;
+  --sobre-perigo: 26 11 11;
+  --neutro: 139 148 158;
+  --foco: 110 168 254;
+  --sombra: 0 0 0;
+  --sombra-a: 0.4;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-plex-sans), "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-plex-sans), "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-plex-mono), "IBM Plex Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: dark;
+}
+
+[data-skin='grafite'][data-theme='light'] {
+  /* A clássica em claro: branco puro no card, aço escurecido para escrever. */
+  --tinta: 244 245 247;
+  --tinta-2: 236 237 240;
+  --superficie: 255 255 255;
+  --superficie-2: 248 249 251;
+  --solido: 255 255 255;
+  --marfim: 27 29 34;
+  --marfim-2: 74 78 88;
+  --fumaca: 101 106 122;
+  --linha: 20 22 30;
+  --linha-a: 0.12;
+  --linha-2: 20 22 30;
+  --linha-2-a: 0.24;
+  --marca: 42 95 184;
+  --sobre-marca: 255 255 255;
+  --produto: 42 95 184;
+  --vivo: 31 122 58;
+  --aviso: 138 90 0;
+  --perigo: 198 40 40;
+  --sobre-perigo: 255 255 255;
+  --neutro: 95 102 117;
+  --foco: 42 95 184;
+  --sombra: 20 22 30;
+  --sombra-a: 0.10;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-plex-sans), "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-plex-sans), "IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-plex-mono), "IBM Plex Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: light;
+}
+
+[data-skin='papel'][data-theme='dark'] {
+  /* PAPEL · papel e tinta de caneta. Raio quase reto e serif no título:
+     a pele reescreve a escada inteira, que é o que o contrato permite. */
+  --tinta: 26 24 20;
+  --tinta-2: 21 19 15;
+  --superficie: 34 31 26;
+  --superficie-2: 42 38 32;
+  --solido: 46 42 36;
+  --marfim: 239 233 220;
+  --marfim-2: 200 192 176;
+  --fumaca: 154 146 131;
+  --linha: 239 233 220;
+  --linha-a: 0.12;
+  --linha-2: 239 233 220;
+  --linha-2-a: 0.24;
+  --marca: 157 187 232;
+  --sobre-marca: 15 26 43;
+  --produto: 227 154 163;
+  --vivo: 127 203 143;
+  --aviso: 224 178 90;
+  --perigo: 240 128 128;
+  --sobre-perigo: 42 15 15;
+  --neutro: 168 173 184;
+  --foco: 157 187 232;
+  --sombra: 0 0 0;
+  --sombra-a: 0.4;
+  --r-sm: 3px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --voz-estrutura: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-fraunces), Fraunces,Georgia,serif;
+  --voz-humana: var(--font-fraunces), Fraunces,Georgia,serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: dark;
+}
+
+[data-skin='papel'][data-theme='light'] {
+  /* Papel em claro, o tema em que ela abre: azul-nanquim como marca, vinho
+     como metal do produto. */
+  --tinta: 246 243 236;
+  --tinta-2: 239 235 226;
+  --superficie: 252 250 245;
+  --superficie-2: 255 255 255;
+  --solido: 255 255 255;
+  --marfim: 30 27 22;
+  --marfim-2: 79 74 64;
+  --fumaca: 113 106 93;
+  --linha: 60 50 30;
+  --linha-a: 0.14;
+  --linha-2: 60 50 30;
+  --linha-2-a: 0.28;
+  --marca: 31 58 95;
+  --sobre-marca: 252 250 245;
+  --produto: 140 47 57;
+  --vivo: 46 107 63;
+  --aviso: 138 90 0;
+  --perigo: 163 45 45;
+  --sobre-perigo: 252 250 245;
+  --neutro: 98 102 111;
+  --foco: 31 58 95;
+  --sombra: 60 50 30;
+  --sombra-a: 0.12;
+  --r-sm: 3px;
+  --r-md: 4px;
+  --r-lg: 6px;
+  --voz-estrutura: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-fraunces), Fraunces,Georgia,serif;
+  --voz-humana: var(--font-fraunces), Fraunces,Georgia,serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: light;
+}
+
+[data-skin='forja'][data-theme='dark'] {
+  /* FORJA · ousada, brasa e sangue de boi. Quebra o anti-goal de propósito. */
+  --tinta: 23 10 8;
+  --tinta-2: 18 7 6;
+  --superficie: 34 16 13;
+  --superficie-2: 43 21 18;
+  --solido: 51 26 22;
+  --marfim: 251 233 221;
+  --marfim-2: 221 185 168;
+  --fumaca: 176 131 111;
+  --linha: 255 180 140;
+  --linha-a: 0.14;
+  --linha-2: 255 180 140;
+  --linha-2-a: 0.28;
+  --marca: 255 138 61;
+  --sobre-marca: 26 10 5;
+  --produto: 255 176 107;
+  --vivo: 143 217 168;
+  --aviso: 255 200 87;
+  --perigo: 255 123 123;
+  --sobre-perigo: 43 10 10;
+  --neutro: 201 167 154;
+  --foco: 255 138 61;
+  --sombra: 0 0 0;
+  --sombra-a: 0.45;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: dark;
+}
+
+[data-skin='forja'][data-theme='light'] {
+  /* Forja em claro: a brasa vira terracota para escrever sobre papel quente. */
+  --tinta: 251 241 234;
+  --tinta-2: 244 228 217;
+  --superficie: 255 248 243;
+  --superficie-2: 255 255 255;
+  --solido: 255 255 255;
+  --marfim: 42 20 16;
+  --marfim-2: 94 58 49;
+  --fumaca: 137 93 79;
+  --linha: 120 50 30;
+  --linha-a: 0.14;
+  --linha-2: 120 50 30;
+  --linha-2-a: 0.28;
+  --marca: 194 65 12;
+  --sobre-marca: 255 248 243;
+  --produto: 163 58 18;
+  --vivo: 31 122 74;
+  --aviso: 154 91 0;
+  --perigo: 179 38 30;
+  --sobre-perigo: 255 248 243;
+  --neutro: 122 106 102;
+  --foco: 194 65 12;
+  --sombra: 120 50 30;
+  --sombra-a: 0.12;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: light;
+}
+
+[data-skin='aurora'][data-theme='dark'] {
+  /* AURORA · ousada, petróleo com magenta e verde-água.
+     O único bloco em que --foco diverge de --marca no escuro: um magenta
+     claro passa como preenchimento e reprova como marcador de dois pixels. */
+  --tinta: 7 19 26;
+  --tinta-2: 5 14 20;
+  --superficie: 13 29 38;
+  --superficie-2: 18 38 47;
+  --solido: 22 48 57;
+  --marfim: 230 244 247;
+  --marfim-2: 180 206 214;
+  --fumaca: 127 161 172;
+  --linha: 140 220 240;
+  --linha-a: 0.12;
+  --linha-2: 140 220 240;
+  --linha-2-a: 0.26;
+  --marca: 232 121 249;
+  --sobre-marca: 26 6 32;
+  --produto: 232 121 249;
+  --vivo: 45 212 191;
+  --aviso: 251 191 36;
+  --perigo: 251 113 133;
+  --sobre-perigo: 42 10 18;
+  --neutro: 148 163 184;
+  --foco: 45 212 191;
+  --sombra: 0 0 0;
+  --sombra-a: 0.45;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: dark;
+}
+
+[data-skin='aurora'][data-theme='light'] {
+  /* Aurora em claro: magenta escurecido para escrever, foco no verde-água. */
+  --tinta: 242 247 249;
+  --tinta-2: 230 238 242;
+  --superficie: 255 255 255;
+  --superficie-2: 247 250 251;
+  --solido: 255 255 255;
+  --marfim: 15 31 38;
+  --marfim-2: 59 82 92;
+  --fumaca: 85 111 122;
+  --linha: 15 60 80;
+  --linha-a: 0.12;
+  --linha-2: 15 60 80;
+  --linha-2-a: 0.24;
+  --marca: 162 28 175;
+  --sobre-marca: 255 255 255;
+  --produto: 134 25 143;
+  --vivo: 15 118 110;
+  --aviso: 146 88 10;
+  --perigo: 190 18 60;
+  --sobre-perigo: 255 255 255;
+  --neutro: 91 106 128;
+  --foco: 15 118 110;
+  --sombra: 15 60 80;
+  --sombra-a: 0.10;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: light;
+}
+
+[data-skin='cobalto'][data-theme='dark'] {
+  /* COBALTO · ousada, azul-cobalto com coral. Pílula no controle e
+     ícone redondo: outra pele que reescreve a escada de raio. */
+  --tinta: 7 18 51;
+  --tinta-2: 5 12 36;
+  --superficie: 14 28 74;
+  --superficie-2: 20 36 89;
+  --solido: 26 44 102;
+  --marfim: 238 242 255;
+  --marfim-2: 195 204 240;
+  --fumaca: 143 156 209;
+  --linha: 180 200 255;
+  --linha-a: 0.14;
+  --linha-2: 180 200 255;
+  --linha-2-a: 0.28;
+  --marca: 255 138 122;
+  --sobre-marca: 42 10 6;
+  --produto: 255 154 138;
+  --vivo: 94 234 212;
+  --aviso: 255 209 102;
+  --perigo: 255 92 122;
+  --sobre-perigo: 42 6 18;
+  --neutro: 165 180 252;
+  --foco: 255 138 122;
+  --sombra: 0 0 0;
+  --sombra-a: 0.45;
+  --r-sm: 999px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --voz-estrutura: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: dark;
+}
+
+[data-skin='cobalto'][data-theme='light'] {
+  /* Cobalto em claro: o azul assume a marca e o coral vira metal do produto. */
+  --tinta: 243 245 252;
+  --tinta-2: 232 236 248;
+  --superficie: 255 255 255;
+  --superficie-2: 247 248 254;
+  --solido: 255 255 255;
+  --marfim: 11 21 64;
+  --marfim-2: 58 70 117;
+  --fumaca: 93 104 146;
+  --linha: 20 40 120;
+  --linha-a: 0.14;
+  --linha-2: 20 40 120;
+  --linha-2-a: 0.28;
+  --marca: 30 58 138;
+  --sobre-marca: 255 255 255;
+  --produto: 194 65 12;
+  --vivo: 14 116 144;
+  --aviso: 138 90 0;
+  --perigo: 185 28 28;
+  --sobre-perigo: 255 255 255;
+  --neutro: 79 91 147;
+  --foco: 30 58 138;
+  --sombra: 20 40 120;
+  --sombra-a: 0.10;
+  --r-sm: 999px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --voz-estrutura: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-manrope), Manrope,"Segoe UI",system-ui,sans-serif;
+  --voz-humana: Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: light;
+}
+
+[data-skin='solar'][data-theme='dark'] {
+  /* SOLAR · ousada clara, sol e tinta nanquim. */
+  --tinta: 27 22 6;
+  --tinta-2: 21 17 4;
+  --superficie: 37 30 10;
+  --superficie-2: 46 37 13;
+  --solido: 53 43 16;
+  --marfim: 255 244 214;
+  --marfim-2: 226 207 158;
+  --fumaca: 179 154 92;
+  --linha: 255 220 120;
+  --linha-a: 0.14;
+  --linha-2: 255 220 120;
+  --linha-2-a: 0.28;
+  --marca: 255 197 61;
+  --sobre-marca: 27 22 6;
+  --produto: 255 211 107;
+  --vivo: 143 227 165;
+  --aviso: 255 159 67;
+  --perigo: 255 107 107;
+  --sobre-perigo: 42 10 10;
+  --neutro: 203 189 149;
+  --foco: 255 197 61;
+  --sombra: 0 0 0;
+  --sombra-a: 0.45;
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --voz-estrutura: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-humana: var(--font-fraunces), Fraunces,Georgia,serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: dark;
+}
+
+[data-skin='solar'][data-theme='light'] {
+  /* Solar no tema em que ela abre: sol como preenchimento, âmbar escuro
+     como foco e como texto, porque o amarelo não escreve sobre papel claro. */
+  --tinta: 255 247 222;
+  --tinta-2: 251 239 198;
+  --superficie: 255 252 240;
+  --superficie-2: 255 255 255;
+  --solido: 255 255 255;
+  --marfim: 42 31 10;
+  --marfim-2: 92 74 30;
+  --fumaca: 122 102 54;
+  --linha: 120 90 20;
+  --linha-a: 0.16;
+  --linha-2: 120 90 20;
+  --linha-2-a: 0.30;
+  --marca: 242 169 0;
+  --sobre-marca: 42 31 10;
+  --produto: 180 83 9;
+  --vivo: 46 125 79;
+  --aviso: 194 65 12;
+  --perigo: 200 30 30;
+  --sobre-perigo: 255 252 240;
+  --neutro: 110 103 82;
+  --foco: 180 83 9;
+  --sombra: 120 90 20;
+  --sombra-a: 0.12;
+  --r-sm: 8px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --voz-estrutura: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-titulo: var(--font-structure), Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-humana: var(--font-fraunces), Fraunces,Georgia,serif;
+  --voz-maquina: var(--font-machine), "JetBrains Mono","Cascadia Code",Consolas,monospace;
+  color-scheme: light;
 }
 
 html,
 body {
-  background-color: rgb(var(--color-bg));
-  color: rgb(var(--color-fg));
+  background-color: rgb(var(--tinta));
+  color: rgb(var(--marfim));
+  font-family: var(--voz-estrutura);
   min-height: 100vh;
 }
 
 * {
-  border-color: rgb(var(--color-border));
+  border-color: rgb(var(--linha) / var(--linha-a));
+}
+
+/* As três vozes têm assunto próprio, e o título é um deles. Sem esta linha o
+   cabeçalho herda a voz de estrutura do `body`, e a serif que a pele Papel
+   declara para título nunca chega à tela — uma face nomeada e não entregue,
+   que é pior do que não nomear. */
+h1,
+h2,
+h3 {
+  font-family: var(--voz-titulo);
+}
+
+/* Chrome do navegador tematizado pela pele: o anel de foco, a seleção, o
+   cursor e a barra de rolagem são superfície do produto como qualquer outra.
+   O anel usa --foco e nunca --marca (RULE-pp-02): uma marca clara passa como
+   preenchimento com texto escuro e reprova como marcador de dois pixels. */
+:focus-visible {
+  outline: 2px solid rgb(var(--foco));
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: rgb(var(--marca) / 0.38);
+}
+
+html {
+  caret-color: rgb(var(--produto));
+  scrollbar-color: rgb(var(--fumaca) / 0.55) transparent;
 }
 
 /* Refoundation Phase 5 — o painel usa animação como feedback de estado

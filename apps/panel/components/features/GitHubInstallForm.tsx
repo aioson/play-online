@@ -124,7 +124,7 @@ export function GitHubInstallForm({ sshPublicKey, installAction }: GitHubInstall
               value={repoUrl}
               onChange={(e) => handleRepoChange(e.target.value)}
               placeholder="git@github.com:user/meu-app.git"
-              className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 font-mono text-sm focus:border-primary focus:ring-1 focus:ring-primary"
+              className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 font-mono text-sm focus:border-primary-ink focus:ring-1 focus:ring-focus"
             />
             <p className="mt-1 text-[11px] text-muted">
               SSH: git@github.com:user/repo.git — HTTPS: https://github.com/user/repo
@@ -139,7 +139,7 @@ export function GitHubInstallForm({ sshPublicKey, installAction }: GitHubInstall
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
                 placeholder="main"
-                className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary"
+                className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary-ink focus:ring-1 focus:ring-focus"
               />
             </div>
             <div>
@@ -149,7 +149,7 @@ export function GitHubInstallForm({ sshPublicKey, installAction }: GitHubInstall
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder="meu-app"
-                className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary"
+                className="mt-1 block w-full rounded-sm border border-border bg-subtle px-3 py-2 text-sm focus:border-primary-ink focus:ring-1 focus:ring-focus"
               />
             </div>
           </div>

@@ -1,0 +1,57 @@
+{
+  "feature": "painel-peles",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Todo arquivo que o plano nomeia existe, e todo JSON da feature — bundles de i18n e roteiros de navegador — faz parse",
+      "assertion": "every planned file exists and every feature JSON parses",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs');const files=['apps/panel/app/globals.css', 'apps/panel/tailwind.config.ts', 'apps/panel/lib/skins.ts', 'apps/panel/lib/theme.ts', 'apps/panel/lib/appearance-actions.ts', 'apps/panel/app/layout.tsx', 'apps/panel/components/providers/ThemeProvider.tsx', 'apps/panel/components/features/ThemeToggle.tsx', 'apps/panel/components/features/AppearanceCard.tsx', 'apps/panel/components/features/Sidebar.tsx', 'apps/panel/components/features/AppLauncherTile.tsx', 'apps/panel/app/(panel)/settings/page.tsx', 'apps/panel/i18n/messages/pt-BR.json', 'apps/panel/i18n/messages/en.json', 'apps/panel/tests/lib/appearance-actions.test.ts', 'apps/panel/tests/lib/appearance-card.test.ts', 'apps/panel/tests/lib/skin-tokens.test.ts', 'apps/panel/tests/lib/skin-contrast.test.ts', 'apps/panel/tests/lib/nav-active-state.test.ts', 'apps/portal/app/globals.css', 'apps/portal/tailwind.config.ts', 'apps/portal/app/layout.tsx'];for (const f of files) if (!fs.existsSync(f)) throw new Error('missing file: '+f);for (const f of files.filter((n)=>n.endsWith('.json'))) JSON.parse(fs.readFileSync(f,'utf8'));const dir='.aioson/qa/walkthroughs/painel-peles';for (const f of fs.readdirSync(dir)) JSON.parse(fs.readFileSync(dir+'/'+f,'utf8'));console.log('files ok:', files.length)\""
+    },
+    {
+      "id": "C2",
+      "description": "Tipos do painel e do portal continuam válidos depois do remapeamento de utilitários",
+      "assertion": "typecheck exits 0 in both apps",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/panel typecheck && pnpm --filter @aioson-play-online/portal typecheck"
+    },
+    {
+      "id": "C3",
+      "description": "Testes do painel verdes, incluindo o piso de contraste e os atributos do cookie de aparência",
+      "assertion": "panel test suite exits 0",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/panel test"
+    },
+    {
+      "id": "RG-build",
+      "description": "Build real do painel e do portal passa com o contrato de slots",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/panel build && pnpm --filter @aioson-play-online/portal build"
+    },
+    {
+      "id": "RG-boot",
+      "description": "O painel sobe em https://play.127-0-0-1.sslip.io (dev-vps) e a primeira pintura já vem na pele e no tema da preferência, sem troca depois da hidratação",
+      "assertion": "panel boots and the server HTML carries the resolved data-skin and data-theme",
+      "binary": true,
+      "verification": "aioson browser:run . --script=.aioson/qa/walkthroughs/painel-peles/boot.json --url=https://play.127-0-0-1.sslip.io --slug=painel-peles"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "Fluxo central no stack real: pré-visualizar uma pele, aplicar, recarregar e a escolha permanecer",
+      "assertion": "core happy-path walkthrough passes against the running panel",
+      "binary": true,
+      "verification": "aioson browser:run . --script=.aioson/qa/walkthroughs/painel-peles/aparencia.json --url=https://play.127-0-0-1.sslip.io --slug=painel-peles"
+    }
+  ]
+}

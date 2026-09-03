@@ -280,14 +280,14 @@ export function DeployGateForm({
         <Button
           type="button"
           variant="danger"
-          // The prototype paints this action solid, and the panel has no ink
-          // for a solid danger ground yet: the variant's own `text-danger`
-          // over its tint reads 3.3:1. The ink here is the `--color-on-danger`
-          // the prototype proposes (17 24 39), which clears 4.71:1 over
-          // `--color-danger` in both themes — `--color-danger` is not restated
-          // in the dark block — and moves to a token the day globals.css
-          // declares one.
-          className="border-transparent bg-danger text-[rgb(17_24_39)] hover:bg-danger/90"
+          // The prototype paints this action solid, and the panel had no ink
+          // for a solid danger ground: the variant's own `text-danger` over
+          // its tint reads 3.3:1, so the button carried the literal the
+          // prototype proposed. painel-peles declares that ink as a slot —
+          // `--sobre-perigo`, behind `text-danger-fg` — and the literal is
+          // gone (AC-pp-01, RULE-pp-07). Every skin owns the pair, so the
+          // ratio is measured per skin instead of asserted once here.
+          className="border-transparent bg-danger text-danger-fg hover:bg-danger/90"
           disabled={!decision.allowed}
           aria-describedby={decision.blockedBy === 'backup' ? blockedId : undefined}
           onClick={() => requestGatePublication({ backupConfirmed, publishing }, onConfirm)}
@@ -381,7 +381,7 @@ function BackupConfirmation({
       <label className="mt-3 flex items-start gap-2">
         <input
           type="checkbox"
-          className="mt-1 h-4 w-4 accent-primary"
+          className="mt-1 h-4 w-4 accent-focus"
           checked={backupConfirmed}
           disabled={publishing}
           onChange={(event) => onChange(event.target.checked)}

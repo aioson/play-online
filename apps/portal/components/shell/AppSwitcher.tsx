@@ -86,7 +86,7 @@ export function AppSwitcher() {
             >
               <div
                 className="os-switcher-item-icon"
-                style={{ backgroundColor: win.color || 'rgb(var(--color-primary))' }}
+                style={{ backgroundColor: win.color || 'rgb(var(--marca))' }}
               >
                 {initial}
               </div>

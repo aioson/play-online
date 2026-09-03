@@ -6,9 +6,9 @@ import type { InstalledApp } from './shell-types.js';
 import { useShell } from './ShellRoot.js';
 
 const STATUS_DOT: Record<string, string> = {
-  running: 'var(--color-app-running, 34 197 94)',
-  stopped: 'var(--color-app-idle, 59 130 246)',
-  error: 'var(--color-danger, 239 68 68)',
+  running: 'var(--vivo, 34 197 94)',
+  stopped: 'var(--neutro, 59 130 246)',
+  error: 'var(--perigo, 239 68 68)',
 };
 
 export function ShellDock({
@@ -75,7 +75,7 @@ export function ShellDock({
             >
               <div
                 className="os-dock-icon-face"
-                style={{ backgroundColor: app.displayColor || 'rgb(var(--color-primary))' }}
+                style={{ backgroundColor: app.displayColor || 'rgb(var(--marca))' }}
               >
                 {initial}
               </div>

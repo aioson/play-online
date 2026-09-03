@@ -122,7 +122,7 @@ export function LiveLogPane({ slug, initial }: LiveLogPaneProps) {
               type="checkbox"
               checked={autoScroll}
               onChange={(e) => setAutoScroll(e.target.checked)}
-              className="accent-primary"
+              className="accent-focus"
             />
             {t('autoScroll')}
           </label>

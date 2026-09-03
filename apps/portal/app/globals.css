@@ -1,65 +1,136 @@
 @import 'tailwindcss';
 @config '../tailwind.config.ts';
 
+/* =====================================================================
+   CAP-pp-portal-skin — o portal do cliente no mesmo contrato de slots do
+   painel, com a pele Aioson fixa.
+
+   O portal é a marca, não a preferência de quem opera: ele não lê `data-skin`
+   e não tem seletor de pele, e a escolha do operador nunca atravessa para cá
+   (RULE-pp-06). O tema continua vindo do cookie `aioson_theme`, que
+   `apps/portal/lib/theme.ts` lê, e é por isso que o painel grava os cookies de
+   aparência sem `domain` (RULE-pp-09): com domínio compartilhado a pele do
+   operador chegaria aqui.
+
+   Os valores são os mesmos blocos da pele Aioson do painel, copiados e não
+   importados: os dois apps têm build e Tailwind próprios, e um import
+   cruzando a fronteira do workspace só para CSS custaria mais do que a cópia
+   — que `skin-tokens.test.ts` compara.
+   ===================================================================== */
+
 :root,
-[data-theme='light'] {
-  --color-overlay: 234 236 240;
-  --color-bg: 243 245 248;
-  --color-card: 255 255 255;
-  --color-card-hover: 238 241 245;
-  --color-subtle: 228 232 239;
+[data-theme='dark'] {
 
-  --color-fg: 17 24 39;
-  --color-secondary: 75 85 99;
-  --color-muted: 156 163 175;
-  --color-label: 107 114 128;
-
-  --color-border: 221 226 234;
-  --color-border-hover: 198 205 216;
-  --color-border-strong: 176 185 198;
-
-  --color-primary: 34 197 94;
-  --color-primary-fg: 255 255 255;
-
-  --color-app-idle: 59 130 246;
-  --color-install-pending: 249 115 22;
-  --color-bridge-connecting: 234 179 8;
-  --color-bridge-connected: 168 85 247;
-  --color-sidecar-active: 34 211 238;
-  --color-app-running: 34 197 94;
-
-  --color-success: 34 197 94;
-  --color-warning: 245 158 11;
-  --color-danger: 239 68 68;
-  --color-info: 34 211 238;
+  /* AIOSON · tinta — o padrão do produto (AC-pp-02, decisão F1) */
+  --tinta: 11 10 8;
+  --tinta-2: 15 13 10;
+  --superficie: 22 19 16;
+  --superficie-2: 29 25 20;
+  --solido: 36 32 25;
+  --marfim: 245 241 232;
+  --marfim-2: 205 197 180;
+  --fumaca: 143 134 116;
+  --linha: 224 203 163;
+  --linha-a: 0.14;
+  --linha-2: 233 214 177;
+  --linha-2-a: 0.28;
+  --marca: 232 186 82;
+  --sobre-marca: 28 23 16;
+  --produto: 216 137 91;
+  --vivo: 110 198 162;
+  --aviso: 216 137 91;
+  --perigo: 240 112 112;
+  --sobre-perigo: 28 23 16;
+  --neutro: 179 194 214;
+  --foco: 232 186 82;
+  --sombra: 0 0 0;
+  --sombra-a: 0.35;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --voz-titulo: var(--voz-estrutura);
+  --voz-humana: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  --voz-maquina: var(--font-machine), 'Cascadia Code', Consolas, monospace;
+  color-scheme: dark;
 }
 
-[data-theme='dark'] {
-  --color-overlay: 10 14 19;
-  --color-bg: 13 17 23;
-  --color-card: 22 27 34;
-  --color-card-hover: 28 34 48;
-  --color-subtle: 31 41 55;
+[data-theme='light'] {
 
-  --color-fg: 230 237 243;
-  --color-secondary: 139 148 158;
-  --color-muted: 77 85 98;
-  --color-label: 110 118 129;
-
-  --color-border: 33 38 45;
-  --color-border-hover: 48 54 61;
-  --color-border-strong: 61 68 77;
-
-  --color-primary-fg: 13 17 23;
+  /* AIOSON · porcelana — igualmente completa: nenhum slot vive num tema só
+     (RULE-pp-03). A marca escurece porque um ouro claro reprova como texto. */
+  --tinta: 241 237 227;
+  --tinta-2: 233 228 214;
+  --superficie: 249 246 238;
+  --superficie-2: 255 253 247;
+  --solido: 255 253 247;
+  --marfim: 28 23 16;
+  --marfim-2: 76 68 54;
+  --fumaca: 111 101 85;
+  --linha: 92 74 44;
+  --linha-a: 0.14;
+  --linha-2: 92 74 44;
+  --linha-2-a: 0.26;
+  --marca: 138 101 18;
+  --sobre-marca: 255 253 247;
+  --produto: 162 88 47;
+  --vivo: 23 122 88;
+  --aviso: 162 88 47;
+  --perigo: 191 61 71;
+  --sobre-perigo: 255 253 247;
+  --neutro: 92 109 128;
+  --foco: 138 101 18;
+  --sombra: 60 40 10;
+  --sombra-a: 0.12;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --voz-estrutura: var(--font-structure), 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+  --voz-titulo: var(--voz-estrutura);
+  --voz-humana: Georgia, 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  --voz-maquina: var(--font-machine), 'Cascadia Code', Consolas, monospace;
+  color-scheme: light;
 }
 
 html,
 body {
-  background-color: rgb(var(--color-bg));
-  color: rgb(var(--color-fg));
+  background-color: rgb(var(--tinta));
+  color: rgb(var(--marfim));
+  font-family: var(--voz-estrutura);
   min-height: 100vh;
 }
 
 * {
-  border-color: rgb(var(--color-border));
+  border-color: rgb(var(--linha) / var(--linha-a));
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--voz-titulo);
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--foco));
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: rgb(var(--marca) / 0.38);
+}
+
+html {
+  caret-color: rgb(var(--produto));
+  scrollbar-color: rgb(var(--fumaca) / 0.55) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

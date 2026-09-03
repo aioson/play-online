@@ -1,0 +1,295 @@
+{
+  "name": "peles-passagem",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=aioson; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')",
+      "equals": "aioson/dark"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('main a[href^=\"/apps/\"], main h1, nav a').length",
+      "equals": 8
+    },
+    {
+      "do": "screenshot",
+      "name": "01-aioson-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const dot = document.querySelector('main span.rounded-full.h-2, main .h-2.w-2'); const root = getComputedStyle(document.documentElement); const [r,g,b] = root.getPropertyValue('--vivo').trim().split(/\\s+/); return getComputedStyle(dot).backgroundColor === `rgb(${r}, ${g}, ${b})`; })()",
+      "equals": true,
+      "ac": "AC-pp-09",
+      "note": "o app rodando é pintado pelo slot da patina da pele em uso, e não por uma cor fixa"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.fonts].filter((f) => f.status === 'loaded' && /IBM Plex|Fraunces|Manrope/.test(f.family)).length",
+      "equals": 0,
+      "ac": "AC-pp-12",
+      "note": "as faces exclusivas das outras peles sao declaradas mas nao carregadas: preload: false as deixa para quando uma pele que as usa entrar em uso"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('link[rel=preload][as=font]').length",
+      "equals": 2,
+      "ac": "AC-pp-12",
+      "note": "e o documento pre-carrega exatamente as duas faces da pele padrao"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('main a[href^=\"/apps/\"], main h1, nav a').length",
+      "equals": 8
+    },
+    {
+      "do": "screenshot",
+      "name": "02-aioson-light"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=grafite; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('main a[href^=\"/apps/\"], main h1, nav a').length",
+      "equals": 8
+    },
+    {
+      "do": "screenshot",
+      "name": "03-grafite-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "04-grafite-light"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=papel; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "05-papel-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.querySelector('h1')).fontFamily.includes('Fraunces')",
+      "equals": true,
+      "note": "a pele Papel entrega a serif de título de verdade"
+    },
+    {
+      "do": "screenshot",
+      "name": "06-papel-light"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=legado; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "07-legado-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "08-legado-light"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=forja; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "09-forja-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "10-forja-light"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=aurora; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.documentElement).getPropertyValue('--foco').trim() !== getComputedStyle(document.documentElement).getPropertyValue('--marca').trim()",
+      "equals": true,
+      "note": "Aurora separa o foco da marca"
+    },
+    {
+      "do": "screenshot",
+      "name": "11-aurora-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "12-aurora-light"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=cobalto; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "13-cobalto-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const dot = document.querySelector('main span.rounded-full.h-2, main .h-2.w-2'); const root = getComputedStyle(document.documentElement); const [r,g,b] = root.getPropertyValue('--vivo').trim().split(/\\s+/); return getComputedStyle(dot).backgroundColor === `rgb(${r}, ${g}, ${b})`; })()",
+      "equals": true,
+      "ac": "AC-pp-09",
+      "note": "e continua sendo o slot da patina numa pele bem distante da assinatura"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "14-cobalto-light"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=solar; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "screenshot",
+      "name": "15-solar-dark"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('main a[href^=\"/apps/\"], main h1, nav a').length",
+      "equals": 8,
+      "note": "a mesma tela, a mesma navegação, os mesmos alvos, na oitava pele"
+    },
+    {
+      "do": "screenshot",
+      "name": "16-solar-light"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"flow-deck\"][level=1]",
+      "note": "o detalhe do app é o mesmo em qualquer pele"
+    },
+    {
+      "do": "screenshot",
+      "name": "17-solar-light-detalhe"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=aioson; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    }
+  ]
+}

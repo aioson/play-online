@@ -68,7 +68,7 @@ export function ShellTaskbar({
             >
               <span
                 className="os-taskbar-entry-dot"
-                style={{ backgroundColor: win.color || 'rgb(var(--color-app-running))' }}
+                style={{ backgroundColor: win.color || 'rgb(var(--vivo))' }}
               />
               <span className="os-taskbar-entry-title">{win.title}</span>
 

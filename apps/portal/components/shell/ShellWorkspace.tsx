@@ -107,7 +107,7 @@ export function ShellWorkspace({
                 const widget = widgets[app.slug];
                 const isRunning = app.status === 'running';
                 const initial = app.slug.charAt(0).toUpperCase();
-                const color = widget?.color || app.displayColor || 'rgb(var(--color-primary))';
+                const color = widget?.color || app.displayColor || 'rgb(var(--marca))';
                 const title = widget?.title || app.slug;
                 const metrics = widget?.metrics?.slice(0, 4) ?? [];
                 const actions = widget?.quickActions?.slice(0, 3) ?? [];

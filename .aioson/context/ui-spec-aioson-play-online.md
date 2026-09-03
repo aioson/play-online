@@ -72,16 +72,41 @@ Vercel Dashboard / Railway / Coolify / Fly.io / Hetzner Cloud Console — B2B Sa
 
 ## Direction (Design Execution Step 3)
 
-**Precision & Density** + Light default + Dark toggle.
+**Precision & Density** + tinta por padrão + porcelana a um clique.
+
+> Seção de cor reescrita pela feature `painel-peles` em 2026-09-03. A autoridade
+> visual do painel passou a ser o **Design-DNA v1 Tinta & Ouro**, persistido em
+> `.aioson/context/identity.md`, e a paleta deixou de ser fixa: o painel
+> referencia **slots**, e uma pele é um bloco de valores para eles. O que esta
+> seção dizia — cool slate, sem cores quentes, claro por padrão — descrevia o
+> `aioson-play-os-ui`, que sobrevive como a pele **Legado** e não é mais o padrão.
 
 - **Layout density:** compacto. Cards justos (não Vercel-spacious). Tables. Sidebar com items pequenos.
-- **Borders-only:** discipline herdada do skill (1px solid `--border`). Sem shadows extensivas.
-- **Cool slate:** dark navy `#0d1117` (GitHub-dark do skill) ou light `#f3f5f8`. Sem cores quentes (esse é Warmth & Approachability — wrong direction).
-- **Light default:** maioria dos owners B2B prefere light em produtividade. Dark é opt-in.
+- **Borders-only:** uma estratégia de profundidade, a borda (1px em `--linha`,
+  `--linha-2` na borda forte). Sombra em exatamente dois lugares, o modal e o
+  cartão que levanta, sempre em `--sombra`.
+- **Cinzas quentes:** o chão é `--tinta` (`#0B0A08` em tinta, `#F1EDE3` em
+  porcelana). Nenhum azul estrutural: o único frio da família é a prata
+  (`--neutro`), e ela é acento, nunca fundo.
+- **Ouro com dono:** `--marca` fica na identidade, na ação primária e no gate.
+  O anel de foco e todo marcador fino usam `--foco`, que é slot próprio — uma
+  marca clara preenche com texto escuro e reprova como traço de dois pixels.
+- **Tinta por padrão:** o produto abre em tinta, como o aioson.com e o Play do
+  computador. A porcelana fica a um clique e é igualmente completa: nenhum slot
+  existe em um tema só. O operador escolhe entre oito peles em
+  Configurações › Aparência, e a escolha é dele, naquele navegador.
+- **Piso de contraste por contrato:** 4,5:1 em texto sobre fundo e sobre card,
+  3:1 no anel de foco, medido nas dezesseis combinações por
+  `apps/panel/tests/lib/skin-contrast.test.ts`.
 
 ## Token contract (delta sobre o skill)
 
-**Inherit verbatim:** todas as tokens de `aioson-play-os-ui/references/design-tokens.md` (cores dark + light, lifecycle 6-step, typography scale, spacing 4px-base, radius, semantic).
+**Contrato de slots:** as cores vivem em `apps/panel/app/globals.css`, um bloco
+por pele e tema, e `apps/panel/lib/skins.ts` declara o mapa de cada utilitário do
+Tailwind para o slot que o alimenta. As tokens do `aioson-play-os-ui` continuam
+existindo como a pele **Legado**, com o contraste corrigido, para a migração ser
+reversível. A escala de tipo, o espaçamento de base 4px e a escada de raio seguem
+o Design-DNA; uma pele pode reescrever a escada inteira, e duas reescrevem.
 
 **Re-mapping de lifecycle status pra App.status do Play Online** (semantics, não cores novas):
 

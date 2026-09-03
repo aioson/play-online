@@ -1,0 +1,142 @@
+{
+  "name": "estados-e-acesso",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=aioson; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const sheets = [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }); const reduced = sheets.filter((r) => r.conditionText && r.conditionText.includes('prefers-reduced-motion')); const inner = reduced.flatMap((r) => [...r.cssRules]); return inner.some((r) => r.style.animationDuration === '0.01ms' && r.style.animationIterationCount === '1' && r.style.animationName !== 'none' && r.style.display !== 'none'); })()",
+      "equals": true,
+      "ac": "AC-pp-24",
+      "note": "sob movimento reduzido a animação para num quadro visível em vez de sumir: o badge que pulsa fica opaco e o spinner para com a borda inteira. Medido na folha que o painel serve, não no arquivo-fonte"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).filter((r) => r.type === CSSRule.KEYFRAMES_RULE && !['spin','pulse','ping','bounce'].includes(r.name)).length",
+      "equals": 0,
+      "ac": "AC-pp-24",
+      "note": "e nenhuma pele traz dispositivo animado próprio para escapar da regra: só as animações de estado que o painel já tinha"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const main = document.querySelector('main'); return main.textContent.includes('Apps instalados') && getComputedStyle(main).color === `rgb(${getComputedStyle(document.documentElement).getPropertyValue('--marfim').trim().split(/\\s+/).join(', ')})`; })()",
+      "equals": true,
+      "ac": "AC-pp-27",
+      "note": "o conteúdo da rota de estado herda a tinta da pele, e não uma cor própria"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck",
+      "ac": "AC-pp-27",
+      "note": "o detalhe do app carrega os cards de estado do canal de entrega"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"flow-deck\"][level=1]",
+      "ac": "AC-pp-27"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('main [role=status], main h3').length > 0",
+      "equals": true,
+      "ac": "AC-pp-27"
+    },
+    {
+      "do": "screenshot",
+      "name": "estados-aioson-tinta"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=solar; path=/', document.cookie='aioson_theme=light; path=/', 'ok')",
+      "equals": "ok",
+      "note": "a pele mais distante da assinatura, no tema oposto"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"flow-deck\"][level=1]",
+      "ac": "AC-pp-27"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('main [role=status], main h3').length > 0",
+      "equals": true,
+      "ac": "AC-pp-27",
+      "note": "os mesmos estados, na oitava pele: a troca é de pintura"
+    },
+    {
+      "do": "screenshot",
+      "name": "estados-solar-porcelana"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Sair\"]",
+      "ac": "AC-pp-26",
+      "note": "encerra a sessão pelo caminho normal do painel"
+    },
+    {
+      "do": "expect",
+      "url": "/login"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('form') !== null && getComputedStyle(document.body).backgroundColor === 'rgb(255, 247, 222)'",
+      "equals": true,
+      "ac": "AC-pp-27",
+      "note": "a tela de login é uma superfície de estado como outra qualquer, e chega na pele escolhida"
+    },
+    {
+      "do": "goto",
+      "url": "/settings",
+      "ac": "AC-pp-26",
+      "note": "sem sessão válida, Aparência não é alcançável"
+    },
+    {
+      "do": "expect",
+      "url": "/login",
+      "ac": "AC-pp-26"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[role=radiogroup][aria-label=\"Escolha a pele do painel\"]') === null && document.querySelector('main h1')?.textContent !== 'Configurações'",
+      "equals": true,
+      "ac": "AC-pp-26",
+      "note": "a grade de peles nao esta no documento: a rota devolveu o login, como as demais do grupo autenticado"
+    },
+    {
+      "do": "screenshot",
+      "name": "aparencia-sem-sessao"
+    },
+    {
+      "do": "goto",
+      "url": "/dev-login"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=aioson; path=/', document.cookie='aioson_theme=dark; path=/', 'ok')",
+      "equals": "ok"
+    },
+    {
+      "do": "reload"
+    }
+  ]
+}

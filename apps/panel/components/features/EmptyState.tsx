@@ -25,7 +25,7 @@ export function EmptyState({
   return (
     <div className="flex min-h-[24rem] items-center justify-center">
       <div className="w-full max-w-md rounded-md border border-border bg-card p-8 text-center shadow-sm">
-        <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+        <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary-ink">
           <PackagePlus className="h-6 w-6" aria-hidden="true" />
         </div>
         <h2 className="text-xl font-semibold">{title}</h2>

@@ -61,7 +61,8 @@ generated_at: "2026-05-21T00:00:00Z"
 - ✅ Gate A (requirements)
 - ✅ Gate B (design)
 - ✅ Gate C (plan)
-- ✅ UX design (light mode default + dark toggle)
+- ✅ UX design (pele Aioson em tinta por padrão + porcelana a um clique;
+  oito peles em Configurações › Aparência — feature `painel-peles`)
 - 🚧 Implementation — Phases 1-5 `qa_approved`; Phase 6 `sdk-embedded-auth` pending; Phase 7 `hostinger-homologation` pending/external-blocked
 
 ## Convenções

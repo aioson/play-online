@@ -145,7 +145,7 @@ export function EnvFormGenerator({
             type="checkbox"
             checked={restart}
             onChange={(e) => setRestart(e.target.checked)}
-            className="accent-primary"
+            className="accent-focus"
           />
           {t('restartAfterSave')}
         </label>
@@ -189,7 +189,7 @@ function EnvRow({
         onChange={(e) => onUpdate({ key: e.target.value })}
         placeholder={t('keyPlaceholder')}
         aria-label={t('keyAriaLabel')}
-        className="w-48 rounded border border-border bg-transparent px-2 py-1 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+        className="w-48 rounded border border-border bg-transparent px-2 py-1 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-focus"
       />
       <input
         type={inputType}
@@ -201,7 +201,7 @@ function EnvRow({
             ? t('valueAriaLabel', { key: row.key })
             : t('valueAriaLabelEmpty')
         }
-        className="flex-1 rounded border border-border bg-transparent px-2 py-1 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-primary"
+        className="flex-1 rounded border border-border bg-transparent px-2 py-1 font-mono text-sm focus:outline-none focus:ring-2 focus:ring-focus"
       />
       {row.isSecret && (
         <Button

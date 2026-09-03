@@ -218,7 +218,7 @@ function CreateDatabaseForm({
           <select
             value={engine}
             onChange={(e) => onEngineChange(e.target.value as DatabaseEngine)}
-            className="block rounded border border-border bg-bg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            className="block rounded border border-border bg-bg px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             aria-label={t('engineLabel')}
           >
             {ENGINES.map((value) => (
@@ -391,7 +391,7 @@ function RemoveDatabaseDialog({
           maxLength={128}
           value={typed}
           onChange={(e) => onTypedChange(e.target.value)}
-          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           aria-label={t('remove.ariaLabel', { confirmation: expected })}
         />
       </label>

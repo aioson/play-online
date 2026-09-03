@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   LayoutGrid,
@@ -11,9 +14,16 @@ import {
 } from 'lucide-react';
 
 import { NAV_ITEMS, type NavIconName } from '../../lib/nav-items.js';
+import { cn } from '../../lib/cn.js';
 
 // Refoundation Phase 1 (AC-refound-01) — nav curada dos dois canais.
 // Os itens vivem em lib/nav-items.ts para serem verificáveis por teste.
+//
+// painel-peles (CAP-pp-nav-active-state, AC-pp-17): a barra marca a seção
+// atual. Ela não marcava nenhuma — quem navegava perdia o lugar, e um leitor
+// de tela não tinha como saber onde estava. `aria-current` anuncia, e a barra
+// no metal do produto mostra; as duas coisas, porque uma sem a outra deixa
+// alguém de fora.
 const ICONS: Record<NavIconName, LucideIcon> = {
   apps: LayoutGrid,
   catalog: Store,
@@ -25,6 +35,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
 
 export function Sidebar() {
   const t = useTranslations('shell.nav');
+  const pathname = usePathname();
 
   return (
     // Sem `h-full`: o pai é `min-h-screen`, altura mínima e não definida, então
@@ -38,11 +49,19 @@ export function Sidebar() {
       <ul className="space-y-1">
         {NAV_ITEMS.map((item) => {
           const Icon = ICONS[item.icon];
+          const current = isCurrent(pathname, item.href);
           return (
             <li key={item.href}>
               <Link
                 href={item.href}
-                className="flex items-center gap-2 rounded-sm px-3 py-2 text-sm text-secondary hover:bg-card-hover hover:text-fg transition-colors"
+                aria-current={current ? 'page' : undefined}
+                className={cn(
+                  'relative flex items-center gap-2 rounded-sm px-3 py-2 text-sm transition-colors',
+                  'hover:bg-card-hover hover:text-fg',
+                  current
+                    ? "bg-info/10 text-fg before:absolute before:bottom-2 before:left-0 before:top-2 before:w-0.5 before:rounded-sm before:bg-info before:content-['']"
+                    : 'text-secondary',
+                )}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />
                 <span>{t(item.labelKey)}</span>
@@ -53,4 +72,20 @@ export function Sidebar() {
       </ul>
     </nav>
   );
+}
+
+/**
+ * Se um item da navegação é a seção em que a pessoa está.
+ *
+ * A rota atual pode ser mais funda que o item — `/apps/flow-deck/logs` continua
+ * dentro de Apps — então o prefixo conta, e não a igualdade. `/apps?view=logs`
+ * carrega a própria consulta e só é atual quando ela está na URL, senão Apps e
+ * Logs se marcariam juntos.
+ */
+export function isCurrent(pathname: string | null, href: string): boolean {
+  if (!pathname) return false;
+  const [path, query] = href.split('?');
+  if (query) return false;
+  if (path === undefined) return false;
+  return pathname === path || pathname.startsWith(`${path}/`);
 }

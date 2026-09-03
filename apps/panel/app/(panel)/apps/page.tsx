@@ -47,7 +47,7 @@ export default async function AppsPage() {
             </Link>
             <Link
               href={PUBLISH_CHANNELS.repository}
-              className="flex items-center gap-1.5 rounded-sm border border-border px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-primary hover:text-primary"
+              className="flex items-center gap-1.5 rounded-sm border border-border px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-primary-ink hover:text-primary-ink"
             >
               <GitBranch className="h-4 w-4" aria-hidden="true" />
               {t('channels.repository.cta')}
@@ -119,7 +119,7 @@ async function AppsGrid({ apps }: { apps: AppTile[] }) {
 
       <Link
         href={PUBLISH_CHANNELS.catalog}
-        className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-hover bg-transparent p-5 text-muted transition-colors hover:border-primary hover:bg-card hover:text-primary"
+        className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border-hover bg-transparent p-5 text-muted transition-colors hover:border-primary-ink hover:bg-card hover:text-primary-ink"
       >
         <Plus className="h-8 w-8" aria-hidden="true" />
         <span className="mt-2 text-xs font-medium">{t('catalog.cta')}</span>
@@ -146,11 +146,11 @@ function ChannelCard({
   return (
     <Link
       href={href}
-      className="flex flex-col rounded-md border border-border bg-card p-6 transition-colors hover:border-primary"
+      className="flex flex-col rounded-md border border-border bg-card p-6 transition-colors hover:border-primary-ink"
     >
       <span
         className={`flex h-11 w-11 items-center justify-center rounded-lg ${
-          primary ? 'bg-primary/10 text-primary' : 'bg-muted/10 text-secondary'
+          primary ? 'bg-primary/10 text-primary-ink' : 'bg-muted/10 text-secondary'
         }`}
       >
         {icon}

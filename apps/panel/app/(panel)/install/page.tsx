@@ -89,7 +89,7 @@ export default async function CatalogPage() {
               <p className="mt-1 text-sm text-muted">{t('forbidden.body')}</p>
               <Link
                 href={PUBLISH_CHANNELS.repository}
-                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline"
               >
                 {t('forbidden.repositoryCta')}
               </Link>
@@ -115,7 +115,7 @@ export default async function CatalogPage() {
             href="https://aioson.com/apps"
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline"
           >
             {t('empty.browseCta')}
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

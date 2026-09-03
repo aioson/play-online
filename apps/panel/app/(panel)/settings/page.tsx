@@ -10,6 +10,8 @@ import {
   CardDescription,
 } from '../../../components/ui/card.js';
 import { TwoFactorCard } from '../../../components/features/TwoFactorCard.js';
+import { AppearanceCard } from '../../../components/features/AppearanceCard.js';
+import { getAppearance } from '../../../lib/theme.js';
 
 // Phase 3 (panel-ui-core, slice 35) — Settings.
 // Architect Phase 3 round 2: Settings started **read-only in v1** (operator
@@ -21,17 +23,22 @@ import { TwoFactorCard } from '../../../components/features/TwoFactorCard.js';
 // out-of-scope: the Security card below enrolls/disables TOTP. Still out of
 // scope: CAPTCHA and IP allowlist (F5), editing the Installation row and
 // password recovery UI — each keeps its CLI hint instead.
+//
+// painel-peles (CAP-pp-appearance-surface): Aparência abre a pilha. É a única
+// superfície do painel onde a escolha é do operador e não do estado do
+// servidor, e é onde as oito peles deixam de ser inalcançáveis.
 
 export const dynamic = 'force-dynamic';
 
 export default async function SettingsPage() {
-  const [installation, appCount, domainCount, auditCount, sshKey, portalConfig, t] = await Promise.all([
+  const [installation, appCount, domainCount, auditCount, sshKey, portalConfig, appearance, t] = await Promise.all([
     prisma.installation.findFirst(),
     prisma.app.count(),
     prisma.appDomain.count({ where: { removedAt: null } }),
     prisma.installAuditLog.count(),
     prisma.sshKeyPair.findFirst(),
     prisma.portalConfig.findFirst().catch(() => null),
+    getAppearance(),
     getTranslations('settings'),
   ]);
 
@@ -45,6 +52,12 @@ export default async function SettingsPage() {
         <h1 className="text-2xl font-semibold">{t('title')}</h1>
         <p className="text-sm text-muted">{t('subtitle')}</p>
       </header>
+
+      <AppearanceCard
+        skin={appearance.skin}
+        theme={appearance.theme}
+        themeChosen={appearance.themeChosen}
+      />
 
       <TwoFactorCard
         enabled={installation?.totpEnabledAt != null}
@@ -117,7 +130,7 @@ export default async function SettingsPage() {
                 type="text"
                 defaultValue={portalConfig?.companyName ?? ''}
                 placeholder="Nome da empresa"
-                className="w-full rounded-sm border border-border bg-bg px-3 py-2 text-sm focus:border-primary focus:outline-none"
+                className="w-full rounded-sm border border-border bg-bg px-3 py-2 text-sm focus:border-primary-ink focus:outline-none"
               />
             </div>
             <div className="space-y-1">
@@ -352,7 +365,7 @@ async function WorkspaceMembers() {
           href="https://aioson.com/dashboard/workspaces"
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+          className="inline-flex items-center gap-1 text-sm text-primary-ink hover:underline"
         >
           Criar workspace no aioson.com
         </a>
@@ -364,7 +377,7 @@ async function WorkspaceMembers() {
     <div className="space-y-2">
       {workspaces.map((ws) => (
         <div key={ws.id} className="flex items-center gap-3 rounded-sm border border-border p-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-sm font-bold text-primary">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-sm font-bold text-primary-ink">
             {ws.name.charAt(0).toUpperCase()}
           </div>
           <div>
@@ -378,7 +391,7 @@ async function WorkspaceMembers() {
       ))}
       <p className="text-xs text-muted">
         Gerencie membros e convites em{' '}
-        <a href="https://aioson.com/dashboard/workspaces" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+        <a href="https://aioson.com/dashboard/workspaces" target="_blank" rel="noopener noreferrer" className="text-primary-ink hover:underline">
           aioson.com/dashboard/workspaces
         </a>
       </p>

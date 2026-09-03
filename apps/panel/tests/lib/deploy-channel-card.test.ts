@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COLOR_UTILITY_SLOTS, type ColorUtility } from '../../lib/skins.js';
 
 // CAP-pdc-project-surface — AC-pdc-05, AC-pdc-12 and AC-pdc-16.
 // The component is rendered through React's production server renderer so the
@@ -167,28 +168,37 @@ function spacingStepToPixels(step: string | undefined) {
 
 function readThemeTokens(): Record<'light' | 'dark', ThemeTokens> {
   const css = readFileSync(join(PANEL_ROOT, 'app', 'globals.css'), 'utf8');
-  const tokensOf = (selector: string): Record<string, RGB> => {
-    const open = css.indexOf('{', css.indexOf(selector));
+  const slotsOf = (selector: string): Record<string, RGB> => {
+    const at = css.indexOf(selector);
+    if (at < 0) throw new Error(`${selector} is not declared in globals.css`);
+    const open = css.indexOf('{', at);
     const body = css.slice(open + 1, css.indexOf('}', open));
     return Object.fromEntries(
-      [...body.matchAll(/--color-([\w-]+):\s*([\d\s]+);/g)].map(([, name, value]) => [
-        name,
+      [...body.matchAll(/--([\w-]+):\s*(\d+\s+\d+\s+\d+);/g)].map(([, slot, value]) => [
+        slot,
         (value ?? '').trim().split(/\s+/).map(Number) as RGB,
       ]),
     );
   };
 
-  const light = tokensOf(':root,');
-  // The dark block only restates what changes; the rest cascades from :root.
-  const dark = { ...light, ...tokensOf("[data-theme='dark']") };
-  // A renamed token must fail loudly here, not silently measure `undefined`.
-  const lookup = (tokens: Record<string, RGB>): ThemeTokens => (name) => {
-    const value = tokens[name];
-    if (!value) throw new Error(`--color-${name} is not defined in globals.css`);
-    return value;
+  // painel-peles turned the two theme blocks into skin blocks, so the pairs
+  // below are measured on the skin the panel actually ships (CAP-pp-skin-aioson)
+  // and resolved through the same utility-to-slot map the Tailwind config
+  // consumes. Every skin declares both themes in full (RULE-pp-03), so neither
+  // block inherits from the other. A renamed slot or a utility that leaves the
+  // contract fails loudly here instead of silently measuring `undefined`.
+  const lookup = (theme: 'light' | 'dark'): ThemeTokens => {
+    const slots = slotsOf(`[data-skin='aioson'][data-theme='${theme}']`);
+    return (utility) => {
+      const slot = COLOR_UTILITY_SLOTS[utility as ColorUtility];
+      if (!slot) throw new Error(`${utility} is not a colour utility of the slot contract`);
+      const value = slots[slot];
+      if (!value) throw new Error(`--${slot} is not defined in the aioson ${theme} block`);
+      return value;
+    };
   };
 
-  return { light: lookup(light), dark: lookup(dark) };
+  return { light: lookup('light'), dark: lookup('dark') };
 }
 
 function blend(ink: RGB, ground: RGB, alpha: number): RGB {

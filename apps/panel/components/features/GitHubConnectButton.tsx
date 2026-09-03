@@ -52,7 +52,7 @@ export function GitHubConnectButton({
                   href="https://github.com/settings/developers"
                   target="_blank"
                   rel="noreferrer"
-                  className="font-medium text-primary hover:underline"
+                  className="font-medium text-primary-ink hover:underline"
                 >
                   github.com/settings/developers
                 </a>{' '}

@@ -158,7 +158,7 @@ export function CommandPalette({
                 {item.icon === 'app' && (
                   <span
                     className="os-palette-app-dot"
-                    style={{ backgroundColor: item.color || 'rgb(var(--color-primary))' }}
+                    style={{ backgroundColor: item.color || 'rgb(var(--marca))' }}
                   />
                 )}
                 {item.icon === 'dashboard' && <LayoutDashboard className="h-4 w-4" />}

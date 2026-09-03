@@ -1,0 +1,165 @@
+{
+  "name": "aparencia",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login",
+      "note": "sessão de operador no painel do dev-vps (PANEL_DEV_LOGIN=1)"
+    },
+    { "do": "expect", "url": "/apps" },
+    {
+      "do": "eval",
+      "expression": "(document.cookie = 'aioson_skin=; Max-Age=0; path=/', document.cookie = 'aioson_theme=; Max-Age=0; path=/', window.localStorage.removeItem('aioson_theme'), 'limpo')",
+      "equals": "limpo",
+      "note": "parte do padrão do produto, não do resto de uma execução anterior"
+    },
+
+    {
+      "do": "click",
+      "target": "role=link[name=\"Configurações\"]",
+      "ac": "AC-pp-18",
+      "note": "a tela de Aparência é alcançável pela navegação normal do painel"
+    },
+    { "do": "expect", "url": "/settings" },
+    { "do": "expect", "visible": "role=heading[name=\"Aparência\"]", "ac": "AC-pp-18" },
+    {
+      "do": "expect",
+      "visible": "role=radiogroup[name=\"Escolha a pele do painel\"]",
+      "ac": "AC-pp-04"
+    },
+    { "do": "expect", "visible": "role=radio[name=/Aioson/]", "ac": "AC-pp-04" },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Legado/]",
+      "ac": "AC-pp-10",
+      "note": "a paleta anterior à migração sobrevive como pele escolhível"
+    },
+
+    {
+      "do": "eval",
+      "expression": "document.querySelector('button[disabled]')?.textContent",
+      "equals": "Cancelar",
+      "ac": "AC-pp-18",
+      "note": "a barra de pré-visualização existe em repouso, com as duas ações desabilitadas: é o que ensina o mecanismo antes de qualquer clique"
+    },
+
+    {
+      "do": "click",
+      "target": "role=radio[name=/Legado/]",
+      "ac": "AC-pp-18",
+      "note": "aparencia.previsualizar-pele"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "legado",
+      "ac": "AC-pp-18",
+      "note": "o painel inteiro passa a exibir a pele tocada"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.documentElement).getPropertyValue('--marca').trim()",
+      "equals": "34 197 94",
+      "ac": "AC-pp-10",
+      "note": "e são os valores da Legado de verdade, não uma amostra"
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').some((c) => c.startsWith('aioson_skin='))",
+      "equals": false,
+      "ac": "AC-pp-18",
+      "note": "pré-visualizar não grava nada"
+    },
+    { "do": "screenshot", "name": "aparencia-previsualizando-legado" },
+
+    {
+      "do": "click",
+      "target": "role=button[name=\"Cancelar\"]",
+      "ac": "AC-pp-20",
+      "note": "aparencia.cancelar-previsualizacao"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "aioson",
+      "ac": "AC-pp-20",
+      "note": "o painel volta para a pele aplicada"
+    },
+
+    {
+      "do": "click",
+      "target": "role=radio[name=/Legado/]",
+      "note": "pré-visualiza de novo, agora para aplicar"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Aplicar\"]",
+      "boundary": "POST /settings",
+      "ac": "AC-pp-19",
+      "note": "aparencia.aplicar-pele: a gravação é uma escrita no servidor"
+    },
+    { "do": "wait", "ms": 2500 },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').some((c) => c === 'aioson_skin=legado')",
+      "equals": true,
+      "ac": "AC-pp-19"
+    },
+    {
+      "do": "expect",
+      "visible": "text=/Pele Legado aplicada/",
+      "ac": "AC-pp-19",
+      "note": "a confirmação diz de quem é a escolha e onde ela vale"
+    },
+
+    { "do": "reload" },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "legado",
+      "ac": "AC-pp-19",
+      "note": "recarregar mantém a pele aplicada — é a prova de estado real, não de aviso"
+    },
+    {
+      "do": "goto",
+      "url": "/apps",
+      "ac": "AC-pp-19",
+      "note": "e a pele vale no painel inteiro, não só na tela que a escolheu"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "legado",
+      "ac": "AC-pp-19"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('main [role=radio], main h1').length > 0 && document.querySelector('main h1').textContent",
+      "equals": "Apps instalados",
+      "ac": "AC-pp-08",
+      "note": "trocar de pele não trocou a tela: a lista de apps é a mesma"
+    },
+
+    { "do": "goto", "url": "/settings" },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Restaurar o padrão do produto\"]",
+      "boundary": "POST /settings",
+      "ac": "AC-pp-21",
+      "note": "aparencia.restaurar-padrao"
+    },
+    { "do": "wait", "ms": 2500 },
+    { "do": "reload" },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin') + '/' + document.documentElement.getAttribute('data-theme')",
+      "equals": "aioson/dark",
+      "ac": "AC-pp-21",
+      "note": "restaurar devolve a pele Aioson no tema tinta e grava a escolha"
+    },
+    { "do": "screenshot", "name": "aparencia-restaurada" }
+  ]
+}

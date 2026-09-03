@@ -291,7 +291,7 @@ export function DeployChannelCard({
           // density the panel is operated at.
           <button
             type="button"
-            className="mt-2 inline-flex items-center py-1 font-medium text-secondary transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary max-sm:min-h-11"
+            className="mt-2 inline-flex items-center py-1 font-medium text-secondary transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus max-sm:min-h-11"
             aria-expanded={expanded}
             onClick={() => setExpanded((current) => !current)}
           >

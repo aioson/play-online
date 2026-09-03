@@ -351,7 +351,7 @@ function CodeField({
         maxLength={14}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="block w-full max-w-xs rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        className="block w-full max-w-xs rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
         aria-label={label}
       />
       <span className="mt-1 block text-xs text-muted">{hint}</span>
