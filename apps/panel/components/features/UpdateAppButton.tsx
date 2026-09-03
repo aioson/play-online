@@ -6,20 +6,24 @@ import { ArrowUpCircle } from 'lucide-react';
 
 import { Button } from '../ui/button.js';
 import { updateAppAction } from '../../lib/app-actions.js';
+import type { UpdateAvailability } from '../../lib/update-availability.js';
 
 // Refoundation Phase 1 (AC-refound-02, BR-refound-03) — atualizar um app do
 // Catálogo para a versão publicada. Update é hard-to-reverse (para o app,
 // troca o binário e roda migrations), então confirma via modal do design
 // system antes de disparar (RULE-refound-06 / rule status-change-confirmation).
+//
+// Refoundation Phase 6 (RULE-refound-08, BR-refound-11) — a decisão de oferecer
+// ou não vem de `update-availability.ts`, não de um ramo dentro do JSX. Sem
+// versão-alvo determinada o card declara a causa e não oferece atualizar nem
+// reinstalar: as duas baixam o build do aioson.com.
 
 export interface UpdateAppButtonProps {
   slug: string;
-  currentVersion: string;
-  /** Versão publicada no Catálogo; null quando o marketplace não respondeu. */
-  targetVersion: string | null;
+  availability: UpdateAvailability;
 }
 
-export function UpdateAppButton({ slug, currentVersion, targetVersion }: UpdateAppButtonProps) {
+export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
   const t = useTranslations('apps.update');
   const tCommon = useTranslations('common');
   const [open, setOpen] = useState(false);
@@ -28,11 +32,26 @@ export function UpdateAppButton({ slug, currentVersion, targetVersion }: UpdateA
   >(null);
   const [isPending, startTransition] = useTransition();
 
-  if (!targetVersion) {
-    return <p className="text-sm text-muted">{t('unknownTarget')}</p>;
+  if (availability.state === 'target_unknown') {
+    return (
+      <p className="text-sm text-muted">
+        {availability.cause === 'not_listed'
+          ? t('unknownTarget.notListed')
+          : t('unknownTarget.lookupFailed')}
+      </p>
+    );
   }
 
-  const upToDate = targetVersion === currentVersion;
+  const upToDate = availability.state === 'up_to_date';
+  const targetVersion =
+    availability.state === 'up_to_date' ? availability.version : availability.targetVersion;
+  const summary =
+    availability.state === 'up_to_date'
+      ? t('upToDate', { version: availability.version })
+      : t('available', {
+          current: availability.installedVersion,
+          target: availability.targetVersion,
+        });
 
   const handleConfirm = () => {
     setResult(null);
@@ -53,11 +72,7 @@ export function UpdateAppButton({ slug, currentVersion, targetVersion }: UpdateA
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">
-        {upToDate
-          ? t('upToDate', { version: currentVersion })
-          : t('available', { current: currentVersion, target: targetVersion })}
-      </p>
+      <p className="text-sm text-muted">{summary}</p>
 
       {!open ? (
         <Button size="sm" variant={upToDate ? 'outline' : 'default'} onClick={() => setOpen(true)}>

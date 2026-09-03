@@ -254,6 +254,19 @@ async function safeText(res: Response): Promise<string> {
   }
 }
 
+/**
+ * Tira o Bearer de um texto que vai virar mensagem visível.
+ *
+ * Só faz sentido sobre texto que a gente não escreveu — mensagem de exceção de
+ * terceiro. As mensagens próprias deste módulo nunca interpolam o segredo, e é
+ * assim que devem continuar; isto aqui é a rede de segurança do que vem de
+ * fora, não uma licença para relaxar lá.
+ */
+export function redactBearer(message: string, bearer: string): string {
+  if (!bearer) return message;
+  return message.split(bearer).join('[bearer redigido]');
+}
+
 function describe(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
@@ -334,9 +347,19 @@ export interface MarketplaceCatalogEntry {
   requiresAuthEmbedded: boolean;
 }
 
+export type CatalogFailureReason =
+  /** aioson.com recusou a identidade do dono (BR-refound-09). */
+  | 'unauthenticated'
+  /** Identidade aceita, assinatura sem direito ao Catálogo (BR-refound-10). */
+  | 'forbidden'
+  /** Rede, timeout ou qualquer outro status não-2xx. */
+  | 'unavailable'
+  /** Resposta 200 num shape que o normalizador não reconhece. */
+  | 'invalid_response';
+
 export type CatalogResult =
   | { ok: true; apps: MarketplaceCatalogEntry[] }
-  | { ok: false; reason: 'unavailable' | 'invalid_response'; errorMessage: string };
+  | { ok: false; reason: CatalogFailureReason; errorMessage: string };
 
 function normalizeCatalogEntry(raw: unknown): MarketplaceCatalogEntry | null {
   if (typeof raw !== 'object' || raw === null) return null;
@@ -361,29 +384,53 @@ function normalizeCatalogEntry(raw: unknown): MarketplaceCatalogEntry | null {
 }
 
 /**
- * Lista os apps publicados elegíveis a VPS (AC-ME-13: `targets=vps`).
- * O painel degrada com estado de erro explícito quando o marketplace está
- * fora do ar ou responde num shape inesperado — nunca com lista vazia
- * silenciosa, que o operador leria como "catálogo sem apps".
+ * Lista os apps elegíveis a VPS que a assinatura do dono cobre.
+ *
+ * O Catálogo é sempre consultado sob a identidade do dono (RULE-refound-07):
+ * o filtro por plano acontece no aioson.com, então uma chamada anônima
+ * devolveria um catálogo que não é o desta instalação. Contrato do endpoint em
+ * `.aioson/docs/integrations/play-online-vps-catalog.md`.
+ *
+ * Cada modo de falha tem razão própria porque o painel escolhe saídas
+ * diferentes: identidade recusada manda reautenticar, assinatura sem direito
+ * não, e indisponibilidade não é nenhuma das duas. Lista vazia nunca representa
+ * erro — o operador a leria como "catálogo sem apps".
  */
 export async function fetchMarketplaceCatalog(
+  bearer: string,
   baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com',
   fetchImpl: FetchLike = (input, init) => globalThis.fetch(input, init),
 ): Promise<CatalogResult> {
-  const url = `${baseUrl.replace(/\/+$/, '')}/api/marketplace/apps?targets=vps`;
+  const url = `${baseUrl.replace(/\/+$/, '')}/api/aioson-play/apps?targets=vps`;
 
   let res: Response;
   try {
     res = await fetchImpl(url, {
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', authorization: `Bearer ${bearer}` },
       signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
-    return { ok: false, reason: 'unavailable', errorMessage: describe(err) };
+    // `describe(err)` devolve a mensagem da exceção verbatim, e a página
+    // renderiza esse texto como diagnóstico. A mensagem vem de quem lançou —
+    // undici hoje diz só "fetch failed", mas nada nesse contrato impede um
+    // erro de rede de carregar a URL ou o header que a produziu. Redigir aqui
+    // custa uma varredura e fecha a classe inteira, em vez de depender de qual
+    // biblioteca está no caminho.
+    return {
+      ok: false,
+      reason: 'unavailable',
+      errorMessage: redactBearer(describe(err), bearer),
+    };
   }
 
+  if (res.status === 401) {
+    return { ok: false, reason: 'unauthenticated', errorMessage: 'catalog 401' };
+  }
+  if (res.status === 403) {
+    return { ok: false, reason: 'forbidden', errorMessage: 'catalog 403' };
+  }
   if (!res.ok) {
-    return { ok: false, reason: 'unavailable', errorMessage: `marketplace ${res.status}` };
+    return { ok: false, reason: 'unavailable', errorMessage: `catalog ${res.status}` };
   }
 
   const json = (await res.json().catch(() => null)) as unknown;

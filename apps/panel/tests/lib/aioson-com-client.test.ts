@@ -278,7 +278,11 @@ describe('HttpAiosonComClient — malformed responses', () => {
 // entrada "Instalar do Catálogo". Marketplace fora do ar precisa aparecer
 // como erro explícito, nunca como catálogo vazio (que o operador leria como
 // "nenhum app publicado").
+//
+// AC-refound-09 / RULE-refound-07 — a consulta viaja sob a identidade do dono
+// e distingue identidade recusada (401) de assinatura sem direito (403).
 describe('fetchMarketplaceCatalog', () => {
+  const OWNER_BEARER = 'header.payload-do-dono.assinatura';
   const CATALOG_ROW = {
     slug: 'demo-app',
     name: 'Demo App',
@@ -289,14 +293,24 @@ describe('fetchMarketplaceCatalog', () => {
     requires_auth_embedded: true,
   };
 
-  it('requests targets=vps and normalizes the published rows', async () => {
-    const seen: string[] = [];
-    const result = await fetchMarketplaceCatalog('https://aioson.test/', async (input) => {
-      seen.push(String(input));
-      return new Response(JSON.stringify({ apps: [CATALOG_ROW] }), { status: 200 });
-    });
+  it('requests targets=vps under the owner identity and normalizes the published rows', async () => {
+    const seen: Array<{ url: string; auth: string | undefined }> = [];
+    const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
+      'https://aioson.test/',
+      async (input, init) => {
+        const headers = (init?.headers ?? {}) as Record<string, string>;
+        seen.push({ url: String(input), auth: headers.authorization });
+        return new Response(JSON.stringify({ apps: [CATALOG_ROW] }), { status: 200 });
+      },
+    );
 
-    expect(seen).toEqual(['https://aioson.test/api/marketplace/apps?targets=vps']);
+    expect(seen).toEqual([
+      {
+        url: 'https://aioson.test/api/aioson-play/apps?targets=vps',
+        auth: `Bearer ${OWNER_BEARER}`,
+      },
+    ]);
     expect(result).toEqual({
       ok: true,
       apps: [
@@ -315,6 +329,7 @@ describe('fetchMarketplaceCatalog', () => {
 
   it('accepts a bare array payload and defaults the optional compatibility flags', async () => {
     const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
       'https://aioson.test',
       async () => new Response(JSON.stringify([{ slug: 'plain', version: '0.1.0' }]), { status: 200 }),
     );
@@ -337,6 +352,7 @@ describe('fetchMarketplaceCatalog', () => {
 
   it('reports an HTTP failure as unavailable instead of an empty catalog', async () => {
     const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
       'https://aioson.test',
       async () => new Response('nope', { status: 503 }),
     );
@@ -344,8 +360,28 @@ describe('fetchMarketplaceCatalog', () => {
     expect(result).toMatchObject({ ok: false, reason: 'unavailable' });
   });
 
+  it('BR-refound-09: reports a refused identity (401) as unauthenticated', async () => {
+    const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
+      'https://aioson.test',
+      async () => new Response(JSON.stringify({ error: 'invalid bearer' }), { status: 401 }),
+    );
+
+    expect(result).toMatchObject({ ok: false, reason: 'unauthenticated' });
+  });
+
+  it('BR-refound-10: reports an entitled-but-forbidden plan (403) as forbidden', async () => {
+    const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
+      'https://aioson.test',
+      async () => new Response(JSON.stringify({ error: 'plan' }), { status: 403 }),
+    );
+
+    expect(result).toMatchObject({ ok: false, reason: 'forbidden' });
+  });
+
   it('reports a network failure as unavailable', async () => {
-    const result = await fetchMarketplaceCatalog('https://aioson.test', async () => {
+    const result = await fetchMarketplaceCatalog(OWNER_BEARER, 'https://aioson.test', async () => {
       throw new Error('ECONNREFUSED');
     });
 
@@ -354,6 +390,7 @@ describe('fetchMarketplaceCatalog', () => {
 
   it('rejects an unexpected payload shape', async () => {
     const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
       'https://aioson.test',
       async () => new Response(JSON.stringify({ unexpected: true }), { status: 200 }),
     );
@@ -363,6 +400,7 @@ describe('fetchMarketplaceCatalog', () => {
 
   it('drops rows without a usable slug/version instead of rendering broken cards', async () => {
     const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
       'https://aioson.test',
       async () =>
         new Response(

@@ -17,6 +17,12 @@ import { UpdateAppButton } from '../../../../components/features/UpdateAppButton
 import { ManagedDatabaseCard } from '../../../../components/features/ManagedDatabaseCard.js';
 import { triggerDeploy } from '../../../../lib/deploy-actions.js';
 import { fetchMarketplaceCatalog } from '../../../../lib/aioson-com-client.js';
+import { aiosonComBaseUrl, resolveOwnerBearer } from '../../../../lib/owner-bearer.js';
+import {
+  resolveUpdateAvailability,
+  type PublishedVersionLookup,
+  type UpdateAvailability,
+} from '../../../../lib/update-availability.js';
 import { listDatabasesForAppAction } from '../../../../lib/database-actions.js';
 
 // Phase 3 (panel-ui-core, slice 32) — App detail page.
@@ -55,14 +61,24 @@ export default async function AppDetailPage({
     : [];
 
   // Canal Catálogo (AC-refound-02): a versão-alvo do "Atualizar" vem do build
-  // publicado. Marketplace fora do ar não quebra o detalhe do app — o card
-  // aparece dizendo que a versão-alvo é desconhecida.
-  let catalogVersion: string | null = null;
+  // publicado, consultado sob a identidade do dono (RULE-refound-07).
+  // AC-refound-09 / BR-refound-11: "não consegui consultar" e "consultei e este
+  // app não está no Catálogo" são causas distintas — as duas impedem a oferta,
+  // mas dizem coisas diferentes. Catálogo fora do ar não quebra o detalhe.
+  let updateAvailability: UpdateAvailability | null = null;
   if (app.installSource === 'marketplace') {
-    const catalog = await fetchMarketplaceCatalog();
-    if (catalog.ok) {
-      catalogVersion = catalog.apps.find((entry) => entry.slug === app.slug)?.version ?? null;
-    }
+    const owner = await resolveOwnerBearer();
+    const catalog = owner.ok
+      ? await fetchMarketplaceCatalog(owner.bearer, aiosonComBaseUrl())
+      : null;
+    const lookup: PublishedVersionLookup =
+      catalog?.ok === true
+        ? {
+            consulted: true,
+            version: catalog.apps.find((entry) => entry.slug === app.slug)?.version ?? null,
+          }
+        : { consulted: false };
+    updateAvailability = resolveUpdateAvailability(app.version, lookup);
   }
 
   // Banco gerenciado (AC-refound-06) — serve apps dos dois canais. A API
@@ -102,17 +118,13 @@ export default async function AppDetailPage({
           </CardContent>
         </Card>
 
-        {app.installSource === 'marketplace' && (
+        {updateAvailability && (
           <Card>
             <CardHeader>
               <CardTitle className="text-base">{t('update.title')}</CardTitle>
             </CardHeader>
             <CardContent>
-              <UpdateAppButton
-                slug={app.slug}
-                currentVersion={app.version}
-                targetVersion={catalogVersion}
-              />
+              <UpdateAppButton slug={app.slug} availability={updateAvailability} />
             </CardContent>
           </Card>
         )}
@@ -287,7 +299,12 @@ function Row({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    // Duas colunas com a primeira de largura fixa, e nao `justify-between`.
+    // Empurrar o valor para a borda funciona em card estreito; num card de
+    // ~1000px abria 700px de vazio entre rotulo e valor, e o olho tinha que
+    // atravessar a tela para ler o par. A largura fixa tambem alinha os valores
+    // entre linhas, que `justify-between` nao faz.
+    <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-baseline gap-x-6">
       <span className="text-muted">{label}</span>
       <span className={mono ? 'truncate font-mono text-xs' : 'truncate'}>
         {value}

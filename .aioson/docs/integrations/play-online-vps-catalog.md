@@ -17,33 +17,24 @@ instalação, servido sob o namespace `/api/aioson-play` que o painel já usa. N
 
 ## 1. Estado atual
 
-### Consumidor — `aioson-play-online`
+### Consumidor — `aioson-play-online` (lado implementado)
 
-`apps/panel/lib/aioson-com-client.ts:366` (`fetchMarketplaceCatalog`) chama hoje:
+`fetchMarketplaceCatalog` (`apps/panel/lib/aioson-com-client.ts`) já fala o
+contrato-alvo desde a Fase 6 da refundação: recebe o Bearer do dono, chama
+`/api/aioson-play/apps?targets=vps` e mapeia 401 e 403 para razões distintas.
+O Bearer é resolvido por `apps/panel/lib/owner-bearer.ts` a partir da sessão
+do painel, e as quatro chamadas do arquivo passaram a levar `Authorization`:
 
-```
-GET {AIOSON_COM_URL}/api/marketplace/apps?targets=vps
-accept: application/json
-(sem Authorization)
-timeout: 10s
-```
+| Rota | Auth |
+|---|---|
+| `/api/workspaces` | Bearer |
+| `/api/aioson-play/installations/by-id/{id}` | Bearer |
+| `/api/aioson-play/installations` | Bearer |
+| `/api/aioson-play/apps?targets=vps` | Bearer |
 
-Essa rota **não existe** no aioson.com. O painel degrada com "Catálogo
-indisponível" — elegante, mas o canal não funciona.
-
-É também a **única** chamada anônima do arquivo. As outras três levam o Bearer
-do dono:
-
-| Linha | Rota | Auth |
-|---|---|---|
-| 288 | `/api/workspaces` | Bearer |
-| 308 | `/api/aioson-play/installations/by-id/{id}` | Bearer |
-| 413 | `/api/aioson-play/installations` | Bearer |
-| 373 | `/api/marketplace/apps?targets=vps` | **nenhuma** |
-
-O painel já tem o Bearer em mãos quando renderiza a página Catálogo. A chamada
-anônima parece premissa não examinada da spec, não decisão de design — é o que
-esta decisão corrige.
+**Falta o provedor.** Enquanto a rota não existir do outro lado, o painel
+responde com o estado (e) de AC-refound-09 ("Catálogo indisponível") — os
+demais estados são observáveis hoje.
 
 ### Provedor — `aioson-com`
 
@@ -100,28 +91,36 @@ Campos extras são ignorados. Referência: `normalizeCatalogEntry`,
 
 ### Erros e degradação
 
-| Situação | Resultado no painel |
-|---|---|
-| rede caiu / timeout de 10s | `{ ok: false, reason: 'unavailable' }` |
-| status não-2xx | `{ ok: false, reason: 'unavailable' }`, mensagem `marketplace <status>` |
-| corpo que não é array nem `{apps}` | `{ ok: false, reason: 'invalid_response' }` |
+| Situação | Status esperado | Resultado no painel | Estado de AC-refound-09 |
+|---|---|---|---|
+| Bearer inválido, expirado ou instalação não reconhecida | `401` | `{ ok: false, reason: 'unauthenticated' }` | (c) identidade não aceita — **com** saída de reautenticação |
+| identidade aceita, assinatura sem direito ao Catálogo | `403` | `{ ok: false, reason: 'forbidden' }` | (d) assinatura sem direito — **sem** saída de reautenticação |
+| rede caiu / timeout de 10s | — | `{ ok: false, reason: 'unavailable' }` | (e) indisponível |
+| qualquer outro status não-2xx | `4xx`/`5xx` | `{ ok: false, reason: 'unavailable' }`, mensagem `catalog <status>` | (e) indisponível |
+| corpo que não é array nem `{apps}` | `200` | `{ ok: false, reason: 'invalid_response' }` | (e) indisponível |
+
+**401 e 403 não são intercambiáveis.** O painel oferece "entrar novamente" no
+401 e deliberadamente **não** oferece no 403 (BR-refound-10: reautenticar
+devolveria o dono ao mesmo estado). Responder 403 para um Bearer inválido — ou
+401 para um plano sem direito — leva o dono à saída errada.
 
 O painel **nunca** mostra lista vazia silenciosa — o operador leria como
 "catálogo sem apps". Um catálogo legitimamente vazio deve responder `200` com
-array vazio, e não um 404.
+array vazio, e não um 404 nem um 403.
 
 ## 4. O que muda de cada lado
 
-### `aioson-play-online` (este repo)
+### `aioson-play-online` (este repo — entregue na Fase 6)
 
-1. `fetchMarketplaceCatalog` recebe o Bearer e passa `Authorization`.
-2. Path passa a `/api/aioson-play/apps`.
-3. Chamadores passam o Bearer da sessão do dono.
-4. **Novo modo de falha:** `unauthorized`. Hoje `CatalogResult` só distingue
-   `unavailable` de `invalid_response`; com plano na jogada, "seu plano não
-   inclui este catálogo" não pode ser lido como "marketplace fora do ar".
-5. **AC-refound-02 precisa ser reescrita** — ela hoje pressupõe catálogo
-   anônimo. Dono: @product + @sheldon.
+1. ✔ `fetchMarketplaceCatalog` recebe o Bearer e passa `Authorization`.
+2. ✔ Path passa a `/api/aioson-play/apps`.
+3. ✔ Chamadores passam o Bearer da sessão do dono (`owner-bearer.ts`): a página
+   Catálogo e o detalhe do app, que resolve a versão publicada.
+4. ✔ **Dois modos de falha novos**, não um: `unauthenticated` (401) e
+   `forbidden` (403). Foram separados porque levam a saídas diferentes — só o
+   primeiro oferece reautenticação.
+5. ✔ **AC-refound-09** cobre a listagem autenticada e seus cinco estados;
+   AC-refound-02 passou a depender dela em vez de pressupor catálogo anônimo.
 
 ### `aioson-com`
 
@@ -136,15 +135,18 @@ array vazio, e não um 404.
 
 ## 5. Aberto para @product + @sheldon
 
-1. **Gate de plano:** o filtro por `PRO`/`BUSINESS` vale aqui? Se sim, o que o
-   painel mostra quando o plano do dono exclui um app — some da lista, ou
-   aparece bloqueado com CTA de upgrade?
+1. ✔ **Gate de plano:** vale. Apps fora do plano são filtrados no servidor e
+   **não** aparecem — o painel não os lista bloqueados com CTA de upgrade
+   (out-of-scope declarado no PRD). Um dono sem direito nenhum ao Catálogo
+   recebe 403, não uma lista vazia.
 2. **Origem de `targets`:** derivado do manifest no publish, ou campo editorial
-   independente que o admin controla?
-3. **Backfill:** apps publicados antes do campo existir assumem
-   `['desktop']` (o default do schema) e somem do catálogo VPS. É o desejado?
-4. **`unauthorized` vira AC própria?** É comportamento observável novo, não
-   coberto por AC-refound-02 como está.
+   independente que o admin controla? (OQ-6 do PRD — não muda comportamento
+   observável no painel.)
+3. ✔ **Backfill:** não há. Apps publicados antes do campo existir assumem
+   `['desktop']` e corretamente somem do catálogo VPS; a elegibilidade se
+   conquista republicando com `targets` incluindo `vps`.
+4. ✔ **Virou AC própria:** AC-refound-09, com 401 e 403 como estados separados
+   (BR-refound-09 e BR-refound-10).
 
 ## 6. Referências
 
