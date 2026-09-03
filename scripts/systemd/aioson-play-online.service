@@ -34,7 +34,12 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ReadWritePaths=/opt/aioson/play-online /var/log/aioson-play-online
+# /run/lock (que é para onde /var/lock aponta) precisa ser gravável: o
+# PortAllocator e o HostnameLock põem seus arquivos de lock lá — é o diretório
+# que install.sh já cria com `install -d -m 1777 /var/lock`. Sem esta entrada,
+# ProtectSystem=strict deixa o caminho somente-leitura e todo install morre no
+# step allocate_port com "EROFS: read-only file system".
+ReadWritePaths=/opt/aioson/play-online /var/log/aioson-play-online /run/lock
 
 # Pino logs go to stdout — let journald capture them.
 StandardOutput=journal

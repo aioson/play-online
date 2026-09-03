@@ -133,13 +133,34 @@ ensure_pnpm() {
   npm install -g pnpm@9
 }
 
+# Major do PM2 que este release usa. Declarada no stack do projeto ("PM2 5+")
+# e exercitada pelos testes do Pm2AppWrapper.
+#
+# O pin nao e preferencia: `npm install -g pm2` sem versao traz a 7.x num VPS
+# novo, e trocar de major SUBSTITUI o daemon. O daemon novo sobe com a lista de
+# processos VAZIA — observado nesta sessao: o app instalado sumiu do `pm2 list`,
+# o banco seguiu dizendo `running`, o Caddy seguiu roteando, e o subdominio
+# passou a devolver 502 sem ninguem ter derrubado nada.
+PM2_MAJOR="5"
+
 ensure_pm2() {
   if have pm2; then
-    log "pm2 already installed: $(pm2 --version)"
+    local installed
+    installed="$(pm2 --version 2>/dev/null | tail -1)"
+    if [[ "${installed%%.*}" == "$PM2_MAJOR" ]]; then
+      log "pm2 already installed: $installed"
+    else
+      # Nao corrigimos sozinhos: trocar a major aqui derrubaria os apps que
+      # estao no ar agora, que e exatamente o dano que o pin evita. Migrar e
+      # ato deliberado, com `pm2 resurrect` depois.
+      warn "pm2 $installed is installed but this release targets PM2 ${PM2_MAJOR}.x"
+      warn "  keeping it; switching majors replaces the daemon and empties the process list"
+      warn "  to migrate: npm install -g pm2@${PM2_MAJOR} && sudo -u $USER_NAME pm2 resurrect"
+    fi
   else
     if [[ "$SKIP_DEPS" == "1" ]]; then fail "--skip-deps set but pm2 is missing"; fi
-    log "installing pm2 + pm2-logrotate globally"
-    npm install -g pm2
+    log "installing pm2@${PM2_MAJOR} + pm2-logrotate globally"
+    npm install -g "pm2@${PM2_MAJOR}"
   fi
   # pm2-logrotate is a PM2 module (per-install, not npm-global). Idempotent.
   pm2 install pm2-logrotate >/dev/null 2>&1 || true
@@ -325,11 +346,41 @@ clone_or_update_source() {
   fi
 }
 
+# `output: 'standalone'` do Next produz um server.js que serve apenas o que está
+# ao lado dele. `.next/static` e `public/` continuam fora do bundle, e o Next
+# documenta essa cópia como passo do deploy — não como algo que o build faça.
+#
+# Sem ela, painel e portal respondem 404 em todo `/_next/static/*`: o operador
+# recebe a interface sem estilo nenhum e conclui que a instalação falhou.
+copy_next_standalone_assets() {
+  local app="$1"
+  local base="$SRC/apps/$app"
+  local standalone="$base/.next/standalone/apps/$app"
+
+  if [[ ! -d "$standalone" ]]; then
+    warn "$app: standalone bundle not found at $standalone — skipping asset copy"
+    return
+  fi
+
+  if [[ -d "$base/.next/static" ]]; then
+    rm -rf "$standalone/.next/static"
+    cp -r "$base/.next/static" "$standalone/.next/static"
+  fi
+  if [[ -d "$base/public" ]]; then
+    rm -rf "$standalone/public"
+    cp -r "$base/public" "$standalone/public"
+  fi
+  chown -R "$USER_NAME:$USER_NAME" "$standalone"
+  log "  $app: static assets copied into the standalone bundle"
+}
+
 build_source() {
   log "pnpm install + build (workspace-wide)"
   sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm install --frozen-lockfile --silent"
   sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm --filter @aioson-play-online/core prisma:generate"
   sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm build"
+  copy_next_standalone_assets panel
+  copy_next_standalone_assets portal
 }
 
 ensure_database_role() {
@@ -395,6 +446,16 @@ write_env() {
       printf 'CADDY_STATE_DIR=%s\n' "$caddy_state" >> "$ROOT/.env"
       log "backfilled CADDY_STATE_DIR=$caddy_state into existing .env"
     fi
+    # As chaves do OAuth do GitHub entram vazias para o operador ter onde
+    # colar. O painel manda editar "o .env do Play Online"; sem isto ele abre o
+    # arquivo e não acha nem a chave comentada.
+    if ! grep -q '^GITHUB_CLIENT_ID=' "$ROOT/.env"; then
+      printf '\n# Canal Repositório (GitHub) — crie um OAuth App em\n' >> "$ROOT/.env"
+      printf '# https://github.com/settings/developers e cole aqui.\n' >> "$ROOT/.env"
+      printf 'GITHUB_CLIENT_ID=\n' >> "$ROOT/.env"
+      printf 'GITHUB_CLIENT_SECRET=\n' >> "$ROOT/.env"
+      log "backfilled empty GITHUB_CLIENT_ID/SECRET into existing .env"
+    fi
     return
   fi
   log "generating INTERNAL_API_SECRET + writing $ROOT/.env"
@@ -411,6 +472,14 @@ INTERNAL_API_PORT=${PORT}
 CADDY_ADMIN_URL=${caddy_url}
 CADDY_STATE_DIR=${caddy_state}
 LOG_LEVEL=info
+
+# Canal Repositório (GitHub). Não dá para gerar aqui: cada instalação precisa
+# do próprio OAuth App, porque a callback URL é por domínio. Crie em
+# https://github.com/settings/developers e cole abaixo; o painel mostra a
+# callback pronta na tela Repositório. Depois de preencher:
+#   systemctl restart aioson-panel
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
 EOF
   chown "$USER_NAME:$USER_NAME" "$ROOT/.env"
   chmod 0600 "$ROOT/.env"
@@ -449,6 +518,29 @@ install_systemd_units() {
   fi
 
   systemctl daemon-reload
+}
+
+# O daemon do PM2 pode ter sido substituido entre execucoes do instalador (troca
+# de major, `pm2 update`, ou o proprio `pm2 install pm2-logrotate`). Quando isso
+# acontece ele volta sem processo nenhum, enquanto o banco e o Caddy continuam
+# apontando para apps que deveriam estar no ar.
+#
+# O dump existe porque o Pm2AppWrapper grava a cada mudanca na lista (AC-RC-15).
+# Se ha dump e a lista esta vazia, replay: e o que separa "os apps somem no
+# upgrade" de "os apps voltam sozinhos".
+restore_pm2_processes() {
+  local dump="$ROOT/.pm2/dump.pm2"
+  [[ -f "$dump" ]] || return 0
+
+  local listed
+  listed="$(sudo -u "$USER_NAME" pm2 jlist 2>/dev/null | tr -d '[:space:]')"
+  if [[ "$listed" != "[]" ]]; then
+    return 0
+  fi
+
+  warn "pm2 has no processes but $dump exists — replaying it"
+  sudo -u "$USER_NAME" pm2 resurrect >/dev/null 2>&1 \
+    || warn "pm2 resurrect failed — check 'sudo -u $USER_NAME pm2 resurrect'"
 }
 
 configure_pm2_startup() {
@@ -503,36 +595,111 @@ build_auth() {
   sudo -u "$USER_NAME" bash -lc "cd '$AUTH_SRC' && npm ci --silent && npm run build 2>/dev/null || npm run build:server 2>/dev/null || true"
 }
 
+# O aioson-auth guarda contas, sessões e permissões dos apps publicados. Isso
+# é dado de servidor, não cache de desktop: num VPS ele fica no mesmo motor que
+# o resto da instalação já usa (MariaDB ou Postgres), não num arquivo SQLite.
+# O serviço suporta os três providers por ADR-F-01 (`DATABASE_PROVIDER` +
+# `prisma/fragments/<provider>-overrides.prisma`); aqui só escolhemos o que
+# combina com o VPS.
+#
+# As credenciais são as mesmas do banco do painel — `ensure_database_role` cria
+# o usuário `aioson` com privilégio global —, e só o nome do banco muda. Um
+# segundo par de credenciais não separaria nada: os dois bancos vivem no mesmo
+# servidor, sob o mesmo usuário de sistema.
+ensure_auth_database() {
+  case "$DB" in
+    mariadb)
+      log "creating MariaDB database aioson_auth"
+      mariadb -e "CREATE DATABASE IF NOT EXISTS aioson_auth CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+      ;;
+    postgres)
+      log "creating PostgreSQL database aioson_auth"
+      sudo -u postgres psql -v ON_ERROR_STOP=1 \
+        -c "SELECT 'CREATE DATABASE aioson_auth OWNER aioson' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aioson_auth')\gexec"
+      ;;
+  esac
+}
+
+auth_database_provider() {
+  case "$DB" in
+    mariadb)  printf 'mysql'      ;;
+    postgres) printf 'postgresql' ;;
+  esac
+}
+
 write_auth_env() {
   if [[ -f "$AUTH_SRC/.env" ]] && grep -q '^JWT_SECRET=' "$AUTH_SRC/.env"; then
     log "aioson-auth .env already exists — preserving"
     return
   fi
   log "generating aioson-auth .env"
-  local jwt_secret
+  local jwt_secret master_key
   jwt_secret="$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")"
-  local auth_db_path="$ROOT/auth.db"
+  # MASTER_KEY cifra segredos em repouso no aioson-auth (`lib/crypto.ts`), com
+  # aes-256-gcm: a chave é lida como hex e precisa render 32 bytes exatos.
+  # Sem ela o serviço nem sobe.
+  master_key="$(node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))")"
+  # ALLOWED_ORIGINS é comparado por igualdade exata
+  # (`aioson-auth/src/lib/app-origin.ts:isOriginAllowedForRequest`). Um
+  # `https://*.dominio` aqui nunca casa com origem nenhuma: o app instalado em
+  # `slug.dominio` levava 403 `cors_origin_not_allowed` ao tentar autenticar, e
+  # o padrão parecia certo lendo o arquivo.
+  #
+  # Origem de app não é configuração global: cada AppBinding tem
+  # `allowed_origins_json`, gravado quando o vínculo do app é criado. Aqui
+  # entram só as superfícies que existem antes de qualquer app: painel e portal.
   local allowed_origins=""
   if [[ -n "$PLAY_DOMAIN" ]]; then
-    allowed_origins="https://play.${PLAY_DOMAIN},https://*.${PLAY_DOMAIN}"
+    allowed_origins="https://play.${PLAY_DOMAIN},https://${PLAY_DOMAIN}"
   else
     allowed_origins="*"
   fi
 
+  ensure_auth_database
+  # Mesmo host, mesmo usuário, banco diferente: troca só o último segmento da
+  # URL que `ensure_database_role` montou.
+  local auth_db_url="${DB_URL%/*}/aioson_auth"
+
+  # Duas chaves para o mesmo provider, de propósito: o script de build do schema
+  # lê `DATABASE_PROVIDER` (`scripts/build-prisma-schema.ts`) e o registry de
+  # runtime lê `AUTH_DATABASE_PROVIDER` (`services/database-provider-registry.ts`).
+  # Divergir entre as duas geraria o schema de um provider e conectaria com o
+  # outro.
+  local auth_provider
+  auth_provider="$(auth_database_provider)"
+
   install -o "$USER_NAME" -g "$USER_NAME" -m 0600 /dev/null "$AUTH_SRC/.env"
   cat > "$AUTH_SRC/.env" <<EOF
 PORT=${AUTH_PORT}
-DATABASE_URL=file:${auth_db_path}
-JWT_SECRET=${jwt_secret}
-ALLOWED_ORIGINS=${allowed_origins}
 NODE_ENV=production
+DATABASE_PROVIDER=${auth_provider}
+AUTH_DATABASE_PROVIDER=${auth_provider}
+DATABASE_URL=${auth_db_url}
+JWT_SECRET=${jwt_secret}
+MASTER_KEY=${master_key}
+ALLOWED_ORIGINS=${allowed_origins}
 EOF
   chown "$USER_NAME:$USER_NAME" "$AUTH_SRC/.env"
 }
 
 setup_auth_prisma() {
   log "running aioson-auth database setup"
-  sudo -u "$USER_NAME" bash -lc "cd '$AUTH_SRC' && npx prisma generate 2>/dev/null && npx prisma migrate deploy 2>/dev/null || npx prisma db push 2>/dev/null || true"
+  # `prisma/schema.prisma` do aioson-auth é gerado, não versionado: o
+  # `db:build-schema` concatena o fragment do provider escolhido com o
+  # template. Sem esse passo o Prisma CLI leria o schema do provider anterior
+  # e apontaria para o banco errado.
+  #
+  # As migrations do repositório foram escritas contra SQLite, então
+  # `migrate deploy` não vale num VPS MySQL/Postgres — `db push` aplica o
+  # schema gerado direto, que é o caminho suportado enquanto não houver
+  # migrations por provider.
+  sudo -u "$USER_NAME" bash -lc "
+    cd '$AUTH_SRC' &&
+    set -a && . ./.env && set +a &&
+    npm run db:build-schema >/dev/null 2>&1 &&
+    npx prisma generate >/dev/null 2>&1 &&
+    { npx prisma migrate deploy >/dev/null 2>&1 || npx prisma db push --skip-generate >/dev/null 2>&1; }
+  " || warn "aioson-auth database setup failed — check 'sudo -u $USER_NAME npx prisma db push' in $AUTH_SRC"
 }
 
 install_auth_systemd() {
@@ -580,9 +747,7 @@ setup_caddy_auth_route() {
 }
 ROUTEJSON
 )
-  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
-    -H "Content-Type: application/json" \
-    -d "$route_json" >/dev/null 2>&1 || warn "could not add Caddy auth route — add manually"
+  publish_caddy_route 'aioson-auth-route' "$route_json" 'auth'
 }
 
 backfill_auth_env() {
@@ -672,6 +837,40 @@ EOF
   systemctl enable --now aioson-panel.service
 }
 
+# Publica uma rota do Caddy pelo `@id` dela, sem duplicar e sem trocá-la de
+# lugar.
+#
+# O instalador é idempotente por contrato — re-rodar é o caminho documentado de
+# upgrade —, mas um `POST` puro em `.../routes` **anexa**: cada execução
+# empilhava outra cópia de auth, painel, portal e wildcard. E como o wildcard é
+# `terminal`, tudo que caía atrás dele virava rota morta que só crescia.
+#
+# `PATCH /id/<@id>` substitui no lugar quando a rota já existe, o que preserva a
+# ordem — o wildcard tem que continuar sendo o último, e as rotas de app que o
+# core insere em `routes/0` continuam à frente de todas. Só quando o `@id` não
+# existe é que anexamos.
+publish_caddy_route() {
+  local route_id="$1" payload="$2" label="$3"
+  local code
+
+  code="$(curl -s -o /dev/null -w '%{http_code}' -X PATCH \
+    "http://127.0.0.1:2019/id/${route_id}" \
+    -H 'Content-Type: application/json' -d "$payload" 2>/dev/null || echo 000)"
+  if [[ "$code" == "200" ]]; then
+    log "  route ${label} updated in place"
+    return
+  fi
+
+  code="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+    "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
+    -H 'Content-Type: application/json' -d "$payload" 2>/dev/null || echo 000)"
+  if [[ "$code" == "200" ]]; then
+    log "  route ${label} added"
+  else
+    warn "could not publish Caddy route ${label} (HTTP ${code})"
+  fi
+}
+
 setup_caddy_full_routing() {
   if [[ "$SKIP_CADDY" == "1" ]] || [[ -z "$PLAY_DOMAIN" ]]; then
     log "skipping Caddy full routing (no domain or caddy skipped)"
@@ -679,6 +878,21 @@ setup_caddy_full_routing() {
   fi
 
   log "configuring Caddy routes for ${PLAY_DOMAIN}"
+
+  # `caddy run --resume` sobe a partir do autosave, não do caddy.json.stub: os
+  # listeners que o stub declara podem simplesmente não estar na config viva.
+  # Sem `:443` não há HTTPS, e sem HTTPS o cookie `Secure` do painel não é
+  # aceito pelo navegador — o dono não passa da tela de login. Afirmar aqui
+  # custa uma chamada e remove a dependência do que sobrou da execução anterior.
+  local listen_code
+  listen_code="$(curl -s -o /dev/null -w '%{http_code}' -X PATCH \
+    "http://127.0.0.1:2019/config/apps/http/servers/srv0/listen" \
+    -H 'Content-Type: application/json' -d '[":80",":443"]' 2>/dev/null || echo 000)"
+  if [[ "$listen_code" == "200" ]]; then
+    log "  listeners :80 and :443 asserted"
+  else
+    warn "could not assert Caddy listeners :80/:443 (HTTP ${listen_code}) — HTTPS may be unavailable"
+  fi
 
   # play.domain → panel admin
   local panel_route
@@ -693,9 +907,7 @@ setup_caddy_full_routing() {
 }
 ROUTEJSON
 )
-  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
-    -H "Content-Type: application/json" \
-    -d "$panel_route" >/dev/null 2>&1 || warn "could not add Caddy panel route"
+  publish_caddy_route 'aioson-panel-route' "$panel_route" 'panel'
 
   # domain.com → portal dashboard
   local portal_route
@@ -710,9 +922,7 @@ ROUTEJSON
 }
 ROUTEJSON
 )
-  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
-    -H "Content-Type: application/json" \
-    -d "$portal_route" >/dev/null 2>&1 || warn "could not add Caddy portal route"
+  publish_caddy_route 'aioson-portal-route' "$portal_route" 'portal'
 
   # *.domain.com → catch-all for subdomains no app has bound.
   #
@@ -739,9 +949,7 @@ ROUTEJSON
 }
 ROUTEJSON
 )
-  curl -s -X POST "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
-    -H "Content-Type: application/json" \
-    -d "$wildcard_route" >/dev/null 2>&1 || warn "could not add Caddy wildcard catch-all — unbound subdomains will fall through to Caddy's default"
+  publish_caddy_route 'aioson-wildcard-route' "$wildcard_route" 'wildcard catch-all'
 
   log "✔ Caddy routes configured"
 }
@@ -799,6 +1007,7 @@ ensure_caddy_config
 install_caddy_systemd
 install_systemd_units
 configure_pm2_startup
+restore_pm2_processes
 enable_services
 smoke
 
