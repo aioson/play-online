@@ -6,7 +6,11 @@ import { useTranslations } from 'next-intl';
 
 import { InstallTerminal } from '../../../../components/features/wizard/InstallTerminal.js';
 import { ErrorRecoveryCard } from '../../../../components/features/wizard/ErrorRecoveryCard.js';
-import { cancelWizardSession, advanceWizardStep } from '../../../../lib/wizard-actions.js';
+import {
+  cancelWizardSession,
+  advanceWizardStep,
+  releaseInstallSession,
+} from '../../../../lib/wizard-actions.js';
 
 export default function InstallStreamPage() {
   const t = useTranslations('wizard.stream');
@@ -21,6 +25,9 @@ export default function InstallStreamPage() {
   const handleComplete = useCallback(
     (finalStep: string) => {
       if (finalStep === 'done') {
+        // Solta o ponteiro antes de sair: uma sessão concluída que continuasse
+        // no cookie faria Catálogo e Repositório despacharem de volta para cá.
+        void releaseInstallSession();
         setTimeout(() => router.push('/apps'), 3000);
       }
     },
@@ -57,7 +64,10 @@ export default function InstallStreamPage() {
   }
 
   return (
-    <div className="space-y-4">
+    // Coluna única: log de instalação e ações de recuperação lêem melhor
+    // estreitos. A largura saiu do layout compartilhado, que também cobre a
+    // grade do Catálogo.
+    <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-lg font-semibold">{t('title')}</h1>
         <button

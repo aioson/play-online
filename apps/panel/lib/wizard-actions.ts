@@ -76,6 +76,23 @@ export async function advanceWizardStep(
   return { ok: true, step: result.data.step };
 }
 
+/**
+ * Solta o ponteiro que o cookie do painel guarda para a instalação corrente.
+ *
+ * O ponteiro existe para devolver o operador a uma instalação em andamento. Uma
+ * sessão que já terminou não tem para onde devolver: mantê-lo transforma
+ * Catálogo e Repositório em redirect sem saída, porque as duas páginas
+ * despacham para o wizard/stream antes de renderizar. Quem chega a um estado
+ * terminal solta o ponteiro.
+ */
+export async function releaseInstallSession(): Promise<void> {
+  const session = await getSession();
+  if (!session.installSessionId) return;
+  session.installSessionId = undefined;
+  await session.save();
+  revalidatePath('/apps');
+}
+
 export async function cancelWizardSession(
   sessionId: string,
 ): Promise<{ ok: boolean; errorMessage?: string }> {
@@ -87,15 +104,15 @@ export async function cancelWizardSession(
     { sessionId, actorUserId: actor },
   );
 
+  // O ponteiro sai mesmo quando o core recusa o cancelamento. A recusa mais
+  // comum é "sessão já em estado terminal" — exatamente o caso em que segurar
+  // o ponteiro tranca o operador fora dos dois canais de publicação.
+  await releaseInstallSession();
+
   if (!result.ok) {
     return { ok: false, errorMessage: result.errorMessage };
   }
 
-  const session = await getSession();
-  session.installSessionId = undefined;
-  await session.save();
-
-  revalidatePath('/apps');
   return { ok: true };
 }
 
