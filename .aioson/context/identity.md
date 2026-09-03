@@ -1,210 +1,199 @@
 ---
 kind: identity
 scope: brand
+slug: project
 source: intent
-generated_by: refiner
-design_skill: aioson-play-os-ui
-extracted_from: apps/panel/app/globals.css
-recorded_at: "2026-09-03"
+generated_by: reference-identity-extract
+generated_at: 2026-09-03
+confidence: high
+theme: dark
+register: material
+base_unit: 4px
 ---
 
 # Identidade visual — AIOSON Play Online
 
-Este registro **não inventa um sistema**. Ele persiste o que o produto já usa em
-produção, que até agora vivia só como CSS e como um skill instalado, sem estar
-disponível como registro de identidade para as superfícies seguintes.
+Este registro persiste o **Design-DNA v1 "Tinta & Ouro"**, o sistema que o dono
+fixou por escrito em 2026-09-03 para todo o ecossistema AIOSON, na calibração
+medida pela pele Aioson da exploração `play-online-skins`.
 
-Origem: `apps/panel/app/globals.css`, que por sua vez declara ter sido gerado a
-partir de `.aioson/installed-skills/aioson-play-os-ui/references/design-tokens.md`.
-`source: intent` porque o sistema foi originado pelo projeto, não extraído de
-imagens de referência de terceiros.
+Ele substitui o registro anterior, que persistia o `aioson-play-os-ui` (navy e
+verde). Aquele sistema não desapareceu: virou a pele **Legado**, com o contraste
+corrigido, para a migração ser reversível. Um registro de identidade descreve a
+autoridade, e a autoridade mudou.
 
-Foi escrito durante o protótipo de `project-deploy-channel`, quando ficou claro
-que a ausência do registro fazia toda superfície nova parecer origination sem
-âncora, mesmo quando ela copiava fielmente o painel existente.
+`source: intent` porque o sistema foi originado pelo ecossistema, não extraído de
+imagens de referência de terceiros. Nenhuma imagem foi inspecionada para escrever
+este arquivo.
 
 ## Design pillars
 
-1. **O shell é o produto.** O painel instala, roda e orquestra apps de terceiros.
-   A identidade mora na moldura; o app instalado herda token para parecer nativo
-   sem copiar o shell.
-2. **Densidade antes de impacto.** Nenhuma tela aqui é vitrine. O operador vem
-   resolver algo, e a escala de tipo serve leitura em coluna estreita, não
-   apresentação.
-3. **Precisão como acabamento.** O eixo premium deste produto é exatidão: token
-   no lugar de literal, ritmo na grade, todo estado alcançável marcado. Ornamento
-   não compra nada aqui.
-4. **Cor é semântica, nunca decoração.** Cada acento carrega um estado do ciclo
-   de vida de um app. Uma cor sem estado por trás não entra.
-5. **Claro é o default, escuro é alternativa.** Decisão de UX já aprovada no gate
-   do projeto. A troca é por `data-theme` no elemento raiz, e nenhum token pode
-   existir em só um dos dois blocos.
+1. **A moldura é o produto, e a moldura tem dono.** O painel instala, roda e
+   orquestra apps de terceiros. A identidade mora no shell; o app instalado herda
+   token para parecer nativo. Ressalva medida em 2026-09-03: essa herança é
+   intenção, não código. Nenhuma injeção de token em app instalado existe em
+   `apps/core/src`. Quem escrever essa feature parte daqui, não de um contrato
+   que já existisse.
+2. **Um metal por contexto.** Toda cor carrega um dono. Ouro é da marca, da ação
+   primária e do gate, porque gate é decisão humana. Cobre é do Play, o metal da
+   forja. Patina é o verde de tudo que está vivo. Cor sem dono não entra.
+3. **Densidade antes de impacto, precisão como acabamento.** Nenhuma tela aqui é
+   vitrine. O eixo premium é exatidão: slot no lugar de literal, ritmo na grade,
+   todo estado alcançável marcado, contraste medido. Ornamento não compra nada.
+4. **Tinta é o chão, porcelana é a alternativa.** O produto abre em tinta, como o
+   aioson.com e o Play do computador. A porcelana fica a um clique e é igualmente
+   completa: nenhum token existe em um tema só.
 
 ## Palette
 
-Tokens em canal RGB separado por espaço, para permitir modificador de alfa
-(`rgb(var(--color-primary) / .08)`).
+Nomes de slot são o contrato. O consumidor referencia o slot, nunca o hex. Os
+valores abaixo são a pele Aioson, que é o DNA aplicado ao painel; as outras sete
+peles preenchem os mesmos slots com outros valores.
 
-| Papel | Token | Claro | Escuro |
+| Papel | Slot | Tinta (padrão) | Porcelana |
 |---|---|---|---|
-| Fundo da página | `--color-bg` | `243 245 248` | `13 17 23` |
-| Superfície de card | `--color-card` | `255 255 255` | `22 27 34` |
-| Superfície sutil | `--color-subtle` | `228 232 239` | `31 41 55` |
-| Texto principal | `--color-fg` | `17 24 39` | `230 237 243` |
-| Texto secundário | `--color-secondary` | `75 85 99` | `139 148 158` |
-| Texto apagado | `--color-muted` | `156 163 175` | `77 85 98` |
-| Borda | `--color-border` | `221 226 234` | `33 38 45` |
-| Acento primário | `--color-primary` | `34 197 94` | mesmo |
-| Aviso | `--color-warning` | `245 158 11` | mesmo |
-| Perigo | `--color-danger` | `239 68 68` | mesmo |
-| Info | `--color-info` | `34 211 238` | mesmo |
+| Fundo da página | `--tinta` | `#0B0A08` | `#F1EDE3` |
+| Fundo alternado | `--tinta-2` | `#0F0D0A` | `#E9E4D6` |
+| Card | `--superficie` | `#161310` | `#F9F6EE` |
+| Superfície elevada | `--superficie-2` | `#1D1914` | `#FFFDF7` |
+| Menus e modais | `--solido` | `#242019` | `#FFFDF7` |
+| Texto principal | `--marfim` | `#F5F1E8` | `#1C1710` |
+| Texto secundário | `--marfim-2` | `#CDC5B4` | `#4C4436` |
+| Apoio e metadados | `--fumaca` | `#8F8674` | `#6F6555` |
+| Borda | `--linha` | `rgba(224,203,163,.14)` | `rgba(92,74,44,.14)` |
+| Borda forte | `--linha-2` | `rgba(233,214,177,.28)` | `rgba(92,74,44,.26)` |
 
-**O verde `34 197 94` é a cor do produto**, não uma escolha de superfície. Ele
-carrega o estado "rodando" de um app instalado, que é o desfecho que o produto
-inteiro persegue. Uma superfície nova que trocasse o acento estaria dizendo que
-pertence a outro produto.
+Materiais e semântica:
 
-### Contraste — a regra e a dívida
-
-**Regra: texto atinge 4.5:1 contra a superfície em que ele pousa, nos dois
-temas.** Acento é cor de *superfície* (tinta de fundo, borda, marcador), não de
-texto, a menos que a medição prove que passa.
-
-Medido em Chromium durante o protótipo de `project-deploy-channel`, o que a
-paleta atual entrega para **texto**:
-
-| Token | vs fundo claro | vs card claro | vs card escuro |
+| Papel | Slot | Tinta | Porcelana |
 |---|---|---|---|
-| `--color-fg` | 16.24 | 17.74 | 14.64 |
-| `--color-secondary` | 6.92 | 7.56 | 5.62 |
-| `--color-label` | 4.43 | 4.83 | 3.77 |
-| `--color-muted` | **2.32** | **2.54** | **2.30** |
-| `--color-primary` / `success` | **2.09** | **2.28** | 7.59 |
-| `--color-warning` | **1.97** | **2.15** | 8.05 |
-| `--color-danger` | **3.45** | **3.76** | 4.60 |
-| `--color-info` | **1.65** | **1.81** | 9.57 |
+| Marca, ação primária, gate (ouro) | `--marca` | `#E8BA52` | `#8A6512` |
+| Texto sobre a marca | `--sobre-marca` | `#1C1710` | `#FFFDF7` |
+| Metal do produto Play (cobre) | `--produto` | `#D8895B` | `#A2582F` |
+| Rodando e sucesso (patina) | `--vivo` | `#6EC6A2` | `#177A58` |
+| Aviso | `--aviso` | `#D8895B` | `#A2582F` |
+| Erro e destrutivo | `--perigo` | `#F07070` | `#BF3D47` |
+| Texto sobre perigo | `--sobre-perigo` | `#1C1710` | `#FFFDF7` |
+| Rascunho e parado (prata) | `--neutro` | `#B3C2D6` | `#5C6D80` |
+| Anel de foco e marcador fino | `--foco` | `#E8BA52` | `#8A6512` |
+| Cor da sombra | `--sombra` | `rgba(0,0,0,.35)` | `rgba(60,40,10,.12)` |
 
-**A causa é de origem.** Este sistema nasceu *dark-first* e o claro virou default
-depois. Os acentos nunca foram re-resolvidos para o fundo claro, e é por isso que
-a coluna escura passa e a clara não. `--color-muted` falha nos dois.
+Aliases do DNA que sobrevivem no código da pele Aioson: `--ouro` para `--marca`,
+`--cobre` para `--produto`, `--patina` para `--vivo`, `--prata` para `--neutro`.
 
-Consequência prática, até que os tokens sejam decididos:
+Duas calibrações divergem do pacote original do DNA, por medição: a fumaça em
+porcelana é `#6F6555` porque o `#7D7362` do pacote mede 3,99:1 sobre a tinta
+clara, e o perigo em tinta é `#F07070` porque o `#E25D5D` mede 4,4:1 sobre a
+superfície.
 
-1. Texto que precisa ser lido usa `--color-fg` ou `--color-secondary`. Nunca
-   `--color-muted`, que hoje não passa em tema nenhum.
-2. Badge e callout levam o acento na **tinta e na borda**; o texto vai em
-   `--color-fg`.
-3. Link não depende de cor para ser link: sublinhado permanente.
+**`--foco` é um slot próprio, nunca `--marca`.** Uma marca clara serve como
+preenchimento com texto escuro e reprova como marcador de dois pixels. O anel de
+foco, o `accent-color` e qualquer marcador fino usam `--foco`, que em tema claro
+é a versão escura do metal.
 
-Semântica de ciclo de vida, herdada do skill: `--color-app-idle`,
-`--color-install-pending`, `--color-bridge-connecting`, `--color-bridge-connected`,
-`--color-sidecar-active`, `--color-app-running`. Estado de app usa esses tokens,
-nunca as cores de aviso genéricas.
+Piso de contraste: 4,5:1 em todo par texto sobre fundo e texto sobre card, 3:1
+em `--foco` sobre `--superficie`, medido nos dois temas.
 
 ## Typography
 
-- UI: **Inter**, com `system-ui, sans-serif` como fallback real.
-- Código, token, hash e caminho: **JetBrains Mono**.
-- Âncora de 13px no corpo e 14px em título de card. A escala não sobe para
-  display porque nenhuma superfície do painel é vitrine.
-- Onde dígitos alinham em coluna (data, contagem, hash), `font-variant-numeric:
-  tabular-nums`.
-- Pesos em uso: 400 corpo, 500 ênfase de link, 600 título e rótulo.
+Três vozes, e cada uma tem assunto próprio.
 
-## Spacing
+| Voz | Slot | Pilha | Assunto |
+|---|---|---|---|
+| Estrutura | `--voz-estrutura` | `Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif` | Títulos, navegação, corpo. A voz neutra. |
+| Título | `--voz-titulo` | igual à estrutura, salvo quando a pele separa | Cabeçalhos de página e card. |
+| Intenção humana | `--voz-humana` | `Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", serif` | Itálico, sempre curto, no metal do contexto. Marca o momento em que uma pessoa decide. |
+| Máquina | `--voz-maquina` | `"JetBrains Mono", "Cascadia Code", Consolas, monospace` | Eyebrow, chip, versão, hash, horário, evidência. |
 
-Múltiplos de **4px**, sem exceção. Valor fora da grade é defeito, não estilo.
+A máquina nunca fala em serif e a intenção nunca fala em mono.
 
-| Token | Valor | Uso típico |
-|---|---|---|
-| `--s1` | 4px | respiro interno de badge, offset de marcador |
-| `--s2` | 8px | gap entre controles irmãos |
-| `--s3` | 12px | padding de callout, altura de linha de lista |
-| `--s4` | 16px | padding de card |
-| `--s5` | 20px | padding de modal |
-| `--s6` | 24px | gutter de coluna |
-| `--s8` / `--s12` | 32px / 48px | ritmo vertical de página |
+Escala, em rem sobre 16px, razão apertada porque a superfície é de operação:
+página 24px/600, seção 18px/600, card 16px/600, corpo 14px/1.55, apoio 13px,
+meta e eyebrow 11px com `letter-spacing` de .08em em caixa alta. Nada de
+`clamp()` fluido dentro do chrome do app.
 
-## Radius
+Entrega: `next/font` auto-hospedado, `preload` verdadeiro só nas faces da pele
+padrão. Uma face nomeada sem entrega renderiza o padrão do sistema operacional,
+o que é pior do que não nomear.
 
-Escala com o tamanho do componente.
+## Spacing & layout
 
-| Token | Valor | Onde |
-|---|---|---|
-| `--radius-sm` | 6px | badge, input, botão |
-| `--radius-md` | 10px | card, callout |
-| `--radius-lg` | 14px | painel, modal, janela |
-| `--radius-pill` | 999px | marcador redondo, thumb de scrollbar |
+Base de 4px. Escala 4, 8, 12, 16, 20, 24, 32, 40, 56. Padding de card 14px a
+16px; espaço entre cards 12px a 16px; conteúdo com padding de 24px no desktop e
+16px abaixo de 900px.
+
+Shell de três regiões: barra do topo com 56px de altura, navegação lateral de
+216px, conteúdo em coluna única com largura máxima de leitura de 74ch para
+prosa. Abaixo de 900px a navegação vira faixa horizontal com quebra de linha, e
+os alvos de toque medem 44px. Grade de apps com `auto-fill` e mínimo de 210px.
+
+## Radius & depth
+
+Escada de raio em três degraus: `--r-sm` 6px para controle, `--r-md` 10px para
+card, `--r-lg` 14px para modal. Uma pele pode reescrever a escada inteira, e
+duas reescrevem: Papel quase reto, Cobalto em pílula.
+
+**Uma estratégia de profundidade: borda.** Toda separação é 1px em `--linha`, e
+`--linha-2` marca a borda forte. Sombra existe em exatamente dois lugares, o
+modal e o cartão que levanta no hover, sempre em `--sombra`, nunca como
+decoração. Não há elevação por camadas nem vidro.
 
 ## Motion
 
-Animação aqui é **feedback de estado**, nunca ornamento: `pulse` em status
-transitório, `spin` em ação em andamento, transição de 180ms em hover e foco.
+Duração de 150ms a 250ms, `ease` padrão do navegador, para retorno de estado:
+hover de cartão, troca de aba, entrada de toast. Nada de coreografia de entrada
+de página: numa superfície de operação, movimento que não explica estado é
+ruído.
 
-Sob `prefers-reduced-motion: reduce`, a animação **para num quadro visível** em
-vez de sumir. Quem pediu menos movimento continua vendo o estado. Esse tratamento
-já está em `globals.css` e vale para toda superfície nova.
+Sob `prefers-reduced-motion: reduce` tudo para num quadro visível em vez de
+sumir. O estado continua legível: o badge que pulsa fica opaco, o spinner para
+com a borda inteira visível.
 
 ## Signature moves
 
-1. **Profundidade por borda.** Card se separa do fundo por 1px de borda mais uma
-   sombra de 1px. A única superfície que ganha sombra grande é a que bloqueia o
-   resto: o modal. Isso torna "algo está bloqueando" legível sem ler nada.
-2. **Chrome do navegador tematizado da própria paleta.** `::selection`,
-   `caret-color`, scrollbar e anel de foco saem dos tokens, não do padrão do
-   sistema operacional. É onde um produto denso parece cuidado.
-3. **Par rótulo/valor em grade de duas colunas com a primeira fixa.** Nunca
-   `justify-between`: em card largo isso abre um vazio que o olho precisa
-   atravessar, e não alinha valores entre linhas.
+1. **Batuta (D-01).** O traço do eyebrow surge do nada e acelera:
+   `linear-gradient(90deg, transparent, currentColor)` em 26 por 2px, antes de
+   toda rubrica em mono. É a assinatura mais barata e a mais reconhecível.
+2. **Pauta (D-02).** Cinco linhas de 1px a cada 8px dividem seções, com o
+   compasso de 2px no metal do produto à esquerda. Substitui a régua horizontal
+   comum e carrega o metal da rota.
+3. **Poeira de ouro (D-04).** Nebulosa no metal da rota com fagulhas de ouro e
+   cobre atrás do hero do login. Respira em 8s no escuro, fica estática na
+   porcelana e sob movimento reduzido. Nunca um campo de estrelas literal.
+
+## Anti-goals
+
+1. **Nenhum azul estrutural.** Os cinzas são quentes. O único frio da família é a
+   prata, e ela é acento, nunca fundo. Isto é o que separa o AIOSON do uniforme
+   preto-absoluto com neon do concorrente.
+2. **Nenhum ouro para produto, serif para máquina ou mono para intenção.** Ouro é
+   da marca e do gate; um produto que toma o ouro apaga a batuta.
+3. **Nenhum gradiente de dashboard genérico, parede de cartões iguais, pílula
+   decorativa ou brilho colorido sem estado por trás.** Cor sem dono e container
+   sem agrupamento semântico são ruído, não sistema.
+4. **Nenhuma cor da família proibida na pele de assinatura:** cyan `#00B5FF`,
+   violet `#AA56FF`, coral `#FF796D`, amber `#FFB84D`, mint `#55E6B2`. As peles
+   ousadas quebram isto de propósito e cada uma declara onde diverge; a Aioson
+   não.
 
 ## Component structure notes
 
-- **Card** é a unidade de agrupamento, e só se justifica por agrupamento
-  semântico, limite de interação ou estado. Card dentro de card é ruído; a
-  alternativa é linha, divisor ou seção.
-- **O detalhe de um app** compõe cards empilhados: ações, canal de versão nova,
-  banco gerenciado, zona de perigo, informação. Um canal novo entra como card
-  próprio nesse empilhamento, não como aba nem como página.
-- **Modal** é a única superfície flutuante, e é obrigatório para mudança de
-  status difícil de reverter. Nunca `alert`, `confirm` ou `prompt` nativo
-  (`.aioson/rules/status-change-confirmation.md`).
-- **Primitivos hoje**: `apps/panel/components/ui/button.tsx` e `card.tsx`.
-  Qualquer primitivo novo entra em `components/ui/`, com estado de foco e
-  semântica de teclado, e não como markup local que a próxima tela copia errado.
+None — identity-only. Nenhuma imagem de estrutura foi fornecida. A anatomia dos
+componentes do painel vive no protótipo da feature
+(`.aioson/briefings/painel-peles/prototype.html`) e no código de
+`apps/panel/components/`, que continuam sendo a referência de regiões, estados e
+interações.
 
-## O que este sistema recusa
+## Provenance
 
-1. **Trocar o acento por superfície.** O verde é do produto.
-2. **Gradiente, vidro, neon e sombra colorida.** A profundidade é borda.
-3. **Tipografia de display.** Densidade vence impacto.
-4. **Cor definida só num tema.** Todo token existe nos dois.
-5. **Animação decorativa.** Se não comunica mudança de estado, não entra.
-
-## Dívida conhecida
-
-Este registro descreve o sistema **como ele deve ser**. A base atual não o cumpre
-inteiro, e os itens abaixo são medidos, não impressão.
-
-**1. Contraste dos acentos no tema claro.** Ver a tabela acima. Afeta todo o
-painel, não uma tela. O caso mais grave é o **botão primário**: branco sobre o
-verde dá **2.28:1**, e é a ação principal de toda tela.
-
-**A correção já existe dentro do sistema.** No tema escuro,
-`--color-primary-fg` é `13 17 23`, que dá **8.31:1** sobre o mesmo verde. O verde
-é idêntico nos dois temas; o claro trocou o par por branco sem que ninguém
-medisse. Tornar `--color-primary-fg` invariante resolve, e é uma linha.
-
-**2. Falta um par legível para a ação destrutiva.** Branco sobre `--color-danger`
-dá **3.76:1**. `17 24 39` sobre o mesmo vermelho dá **4.71:1**. O sistema não tem
-token para isso; o protótipo de `project-deploy-channel` propõe
-`--color-on-danger` e o marca como proposto, não como existente.
-
-**3. Aderência a token e grade.** O `verify:artifact` mede **38% de aderência** e
-**42 espaçamentos fora da grade de 4px** no painel. Item P6 em
-`.aioson/context/remediation-play-online-vps.md`.
-
-Os itens 1 e 2 são **decisão do @product com o @dev**, porque mudam a aparência
-de todo o produto. Este registro não os aplica: registra a medição, o par que
-funciona, e onde ele já está provado. Superfície nova nasce conforme a regra de
-contraste acima mesmo antes de os tokens mudarem, usando `--color-fg` e
-`--color-secondary` para texto.
+- Autoridade declarada pelo dono por escrito em 2026-09-03, verbatim em
+  `.aioson/explorations/play-online-skins/inputs/user-prompts.md`, item 3.
+- Sistema de origem: Design-DNA v1 "Tinta & Ouro", `DESIGN-DNA.md`, `tokens.css`
+  e `tokens.json`, produzidos pela exploração `aioson-ecosystem-identity`,
+  variant-d, no repositório do site.
+- Calibração para o painel: pele Aioson da exploração `play-online-skins`,
+  run `variant-a`, com as dezesseis combinações de pele e tema medidas por
+  contraste no navegador.
+- Decisão de adoção: rodada 2 de refinamento do briefing `painel-peles`,
+  achados F1, F6 e F13, aceitos pelo dono em 2026-09-03.
+- Imagens de referência inspecionadas: nenhuma.

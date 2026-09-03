@@ -1,0 +1,183 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:1675a8602e71c675376d64e02a340573f156930630ff69bcc36a342cf9ccc414",
+  "feature_slug": "painel-peles",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/painel-peles/briefings.md",
+    "sha256": "17e644eac24a2bbea6bada4ff836b103193288debe469a873789e8037617e609"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Passada 1: problema separado da solucao com falsificacao explicita, valor por pessoa nomeado, escopo com o que e pele e o que nao e, fatos observados no codigo separados de inferencias, donos nomeados por tema. Passada 2 (feature pronta, usada, falha, operada, migrada): quatro lacunas encontradas e corrigidas no artefato (preferencia em cookie e por navegador; telas com cor literal nao respondem a pele; tema ja gravado em localStorage precisa migrar para o cookie; dono das atualizacoes de autoridade). Ficam abertas quatro decisoes do dono que mudam escopo e a inferencia de custo das peles extras, que a pergunta 6 mede.",
+  "findings": [
+    {
+      "id": "REVIEW-PP-001",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A recomendacao original de persistir a pele em cookie por pessoa ignorava que cookie e por navegador: quem entra de outro computador volta ao padrao.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Open questions, pergunta 3: caveat do cookie por navegador e alternativa duravel no registro do usuario adicionados nesta revisao."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/theme.ts",
+          "detail": "O tema ja usa cookie por navegador; a pele herdaria o mesmo limite."
+        }
+      ],
+      "impact": "Sem o caveat, o PRD poderia prometer preferencia por pessoa e entregar preferencia por navegador.",
+      "recommendation": "Manter cookie como primeiro passo e registrar a preferencia no usuario como evolucao explicita.",
+      "alternatives": ["Preferencia por instalacao, definida pelo dono para todos"],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Nenhum ate a decisao da pergunta 3."
+    },
+    {
+      "id": "REVIEW-PP-002",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Os criterios observaveis cobriam contraste e composicao, mas nao o caso em que uma tela com cor literal ou markup local simplesmente nao responde a troca de pele (migracao parcial).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Proposed solution, secao 5: criterio 'toda tela responde a troca de pele; nenhuma cor literal fora dos blocos de pele' adicionado, junto com operacao por teclado do seletor."
+        },
+        {
+          "type": "artifact",
+          "path": "researchs/play-online-gap-audit-2026/files/r1-play-online.md",
+          "detail": "R1-D-19 (tres primitivos) e R1-D-26 (cor literal no botao do gate) mostram onde a migracao parcial aconteceria."
+        }
+      ],
+      "impact": "Sem o criterio, o QA aprovaria uma pele que troca o shell e deixa telas antigas na paleta velha.",
+      "recommendation": "Product transforma o criterio em linha de aceitacao; Dev usa o verificador visual por rota.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Baixo; depende do QA por tela nomeado em Risks."
+    },
+    {
+      "id": "REVIEW-PP-003",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Usuarios existentes tem o tema gravado so em localStorage pelo next-themes; ao introduzir o cookie de pele e tema, esse valor precisa ser honrado uma vez e migrado, senao a primeira abertura apos a migracao volta ao padrao.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/components/providers/ThemeProvider.tsx",
+          "detail": "storageKey aioson_theme em localStorage; setThemeCookie sem chamador (grep nesta sessao)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Open questions, pergunta 10: migracao do valor em localStorage para o cookie adicionada."
+        }
+      ],
+      "impact": "Regressao percebida por quem ja usa o painel no escuro.",
+      "recommendation": "Testar a primeira abertura pos-migracao com localStorage populado e cookie ausente.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dev",
+      "residual_risk": "Baixo."
+    },
+    {
+      "id": "REVIEW-PP-004",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A lacuna de autoridade visual nomeava a rota do @refiner (registro de identidade) mas nao quem atualiza project.context.md e a secao de cor da ui-spec.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Identified gaps, primeiro item: @product registra a troca no PRD, @architect atualiza project.context.md e ui-spec."
+        }
+      ],
+      "impact": "Sem dono, os registros continuariam apontando para o skill antigo depois da feature.",
+      "recommendation": "Manter a atribuicao no PRD.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Baixo."
+    },
+    {
+      "id": "REVIEW-PP-005",
+      "lens": "assumptions",
+      "status": "open",
+      "severity": "info",
+      "description": "A recomendacao da opcao A assume que cada pele extra custa pouco alem das faces de fonte. E inferencia: o peso de next/font por familia e o custo de QA visual por combinacao nao foram medidos.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/solution-options.md",
+          "detail": "Comparison e Recommendation dependem do custo de fontes."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Open questions, pergunta 6 [research-able] mede o orcamento de fontes."
+        }
+      ],
+      "impact": "A escolha entre A e B pode ser feita sobre custo nao medido.",
+      "recommendation": "Medir o orcamento de fontes antes do PRD fechar a opcao; ate la, tratar A como recomendacao condicional.",
+      "alternatives": ["Fechar a opcao B agora e promover as seis peles restantes num segundo corte"],
+      "confidence": "medium",
+      "owner": "architect",
+      "residual_risk": "Medio ate a medicao da pergunta 6."
+    },
+    {
+      "id": "REVIEW-PP-006",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Quatro escolhas do dono mudam escopo e nao podem ser resolvidas por evidencia local: tema padrao do produto (pergunta 1), quais peles entram agora (pergunta 2), pele por instalacao ou por pessoa e acesso de MEMBER (pergunta 3), DNA Tinta & Ouro como autoridade do painel com troca de design_skill, identity.md e ui-spec (pergunta 9).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Open questions 1, 2, 3 e 9, cada uma com recomendacao e consequencia da alternativa."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/project.context.md",
+          "detail": "design_skill aioson-play-os-ui e gate de UX claro por padrao ainda vigentes."
+        }
+      ],
+      "impact": "Sem as respostas, o PRD nasce sobre suposicoes e o protótipo canonico pode precisar de refazer o padrao da pele Legado.",
+      "recommendation": "O dono responde as quatro no refinamento; recomendacoes: claro como padrao do produto, opcao A condicionada a pergunta 6, por pessoa via cookie, DNA como autoridade.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Alto ate a decisao; nenhum apos."
+    },
+    {
+      "id": "REVIEW-PP-007",
+      "lens": "scope",
+      "status": "open",
+      "severity": "info",
+      "description": "O verificador deterministico reporta source_coverage_missing porque o PRD ainda nao existe; a secao ## Source Coverage e do PRD e pertence ao @product. O aviso de prototipo pendente e esperado: a feature e visual e o @refiner constroi o protótipo canonico.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "aioson verify:artifact . --kind=briefing --slug=painel-peles --advisory, saida final: source_coverage_missing (PRD) e prototype unresolved; nenhum problema de inventario ou promessa restante."
+        }
+      ],
+      "impact": "Nenhum no briefing; informa o proximo agente.",
+      "recommendation": "@product cobre as 13 promessas em ## Source Coverage; @refiner constroi prototype.html a partir da variant-a.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Nenhum."
+    }
+  ],
+  "completed_at": "2026-09-03T20:03:00.000Z"
+}

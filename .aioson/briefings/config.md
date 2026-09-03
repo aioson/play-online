@@ -39,6 +39,16 @@ briefings:
     refinement_updated_at: "2026-09-01T06:07:07.554Z"
     review_html: ".aioson/briefings/play-online-refoundation/review.html"
     refinement_report: ".aioson/briefings/play-online-refoundation/refinement-report.md"
+  - slug: painel-peles
+    status: approved
+    source_plans: ["plans/painel-peles/visual-exploration.md"]
+    created_at: "2026-09-03"
+    approved_at: "2026-09-03"
+    prd_generated: null
+    refinement_status: "applied"
+    refinement_updated_at: "2026-09-03T20:37:19.436Z"
+    review_html: ".aioson/briefings/painel-peles/review.html"
+    refinement_report: ".aioson/briefings/painel-peles/refinement-report.md"
 ---
 
 # Briefings Registry
@@ -50,3 +60,4 @@ briefings:
 | play-online-studio | draft | conversational | 2026-05-28 | - | - | not_started |
 | dokploy-inspired-paas | implemented | researchs/dokploy/summary.md, researchs/dokploy/docs/01-dokploy-complete-analysis.md, researchs/dokploy/docs/02-aioson-current-state.md, researchs/dokploy/docs/03-gap-analysis.md, researchs/dokploy/docs/04-implementation-roadmap.md, researchs/dokploy/docs/05-gaps-adicionais.md, researchs/dokploy/docs/06-analise-video-fonte.md | 2026-06-03 | 2026-06-03 | .aioson/context/prd-dokploy-inspired-paas.md | not_started |
 | play-online-refoundation | approved | plans/auth-online-subdomain.md, .aioson/briefings/aioson-play-online/briefings.md, .aioson/briefings/play-online-studio/briefings.md, .aioson/briefings/dokploy-inspired-paas/briefings.md, .aioson/plans/aioson-play-online/manifest.md, .aioson/plans/dokploy-inspired-paas/manifest.md | 2026-09-01 | 2026-09-01 | - | applied |
+| painel-peles | approved | plans/painel-peles/visual-exploration.md | 2026-09-03 | 2026-09-03 | - | applied |

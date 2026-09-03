@@ -1,0 +1,138 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:751fcbf9bb4696c71e0f992d8666a0d2556ba5269e9457ab57d7294f564ba8cc",
+  "feature_slug": "painel-peles",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/painel-peles/briefings.md",
+    "sha256": "dce7b089bcfcea7075d692caf540dd08d53a8b2cdb84ac68b35021bf65772842"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Segunda revisao do mesmo briefing, agora com a rodada 2 aplicada. As quinze decisoes do dono estao no texto das seis secoes que os achados nomeavam, o mapa de promessas fechou com quinze linhas, e as onze perguntas viraram sete decisoes registradas e quatro itens com dono nomeado, nenhum deles decisao de produto. O prototipo canonico existe, mede pass no runtime e prova as onze promessas por caminhada de navegador. Nao resta achado bloqueante nem pergunta de produto em aberto: o briefing esta pronto para a aprovacao do dono e para o @product.",
+  "findings": [
+    {
+      "id": "REVIEW-PP2-001",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Os tres bloqueantes da rodada anterior foram respondidos e o texto do briefing carrega as respostas, nao so o registro da decisao: tinta como padrao do produto com a Legado invertida, as oito peles obrigatorias em duas fatias, e a preferencia por pessoa em cookie sem dado novo no banco.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/refinement-report.md",
+          "detail": "Status applied, round 2, applied_hash dce7b089..., Approved review authority: binding."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Secao Open questions reescrita: sete decisoes e quatro itens com dono, sem decisao de produto pendente."
+        }
+      ],
+      "impact": "O @product pode escrever o PRD sem devolver pergunta ao dono.",
+      "recommendation": "Mapear cada decisao aceita em uma linha de Source Coverage, pelo contrato de autoridade de review.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Nenhum enquanto a rodada 2 continuar sendo a ultima aplicada."
+    },
+    {
+      "id": "REVIEW-PP2-002",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O prototipo canonico da feature existe e e proprio dela, com identidade extraida da pele Aioson. Runtime medido em 16 rotas por dois viewports: zero estouro horizontal, zero elemento cortado, zero reprovacao de contraste, diferencial acima da dobra. A caminhada de navegador provou as onze promessas em 59 de 59 passos, incluindo a prova de estado (aplicar e recarregar) em vez de prova por aviso.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/prototype-manifest.md",
+          "detail": "verdict pass, craft 4/4 (operate), precision 86/100 contra barra 60, runtime measured, routes 16."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/browser/peles-do-painel.json",
+          "detail": "59/59 passos, PROM-pp-01 a 10 e 14 com veredito pass."
+        }
+      ],
+      "impact": "A aprovacao do briefing deixa de estar bloqueada pela ausencia de prototipo.",
+      "recommendation": "Preservar o vinculo identity e design_skill do manifesto no PRD; prototype:check compara os dois.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "O prototipo e mock: PROM-pp-12, o primeiro render sem piscada, so pode ser provado no painel real, pelo QA."
+    },
+    {
+      "id": "REVIEW-PP2-003",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "A troca de autoridade visual foi executada em parte: project.context.md passou a design_skill interface-design e .aioson/context/identity.md foi reescrito a partir da pele Aioson e do Design-DNA. Continuam apontando para o sistema antigo a linha do gate de UX em project.context.md (light mode default + dark toggle) e a secao de cor da ui-spec (cool slate, sem cores quentes), que a decisao do dono manda reescrever nesta mesma feature.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/project.context.md",
+          "detail": "Linha 11 e linha 41 ja migradas; a linha do gate de UX continua registrando claro como padrao."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/ui-spec-aioson-play-online.md",
+          "detail": "Linhas 79-80 e 102 mantem cool slate, sem cores quentes e claro por padrao."
+        }
+      ],
+      "impact": "Enquanto os dois registros nao forem reescritos, uma feature futura pode ser construida contra a autoridade aposentada.",
+      "recommendation": "O @product registra a troca no PRD e reescreve a secao de cor da ui-spec; a linha do gate de UX e reescrita na mesma entrega. Nao e trabalho do @refiner, que nao possui esses artefatos.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Medio ate a reescrita; baixo depois, porque o design_skill e o identity.md ja apontam para o sistema novo."
+    },
+    {
+      "id": "REVIEW-PP2-004",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Quatro itens seguem abertos no briefing, todos com dono nomeado e nenhum sendo decisao de produto: medir hover e pares com transparencia no prototipo canonico (refiner), provar o primeiro render sem piscada com o valor herdado do localStorage (qa), entrega de fonte com preload so na pele padrao (planner) e o momento da migracao em relacao ao canal Projetos (planner ou pm). O relatorio de revisao da rodada anterior carrega mais tres itens roteados que nao entraram no briefing: matriz de contraste como teste versionado, degradacoes do cookie como criterio de aceitacao, e a requalificacao do pilar 1 do identity.md.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Secao Open questions, itens 8 a 11."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/features/painel-peles/reviews/reports/refiner-ee2e13f9274d0e8bebd37929cee99d0f1e967369ba50ee2b6ab89b583185f15c-3c9ae3c41c5d2422ca6cda246cb26d2c10e9300ee059ca04d9c52dcb529dd88a.json",
+          "detail": "Relatorio promovido da rodada anterior: REVIEW-PP-006, 007 e 008."
+        }
+      ],
+      "impact": "Sao itens de engenharia e verificacao. Se ninguem os ler, a promessa de contraste vale para as oito peles medidas e para nenhuma pele futura.",
+      "recommendation": "O @product transforma as degradacoes do cookie em criterios de aceitacao; o @planner registra o teste de contraste e a entrega de fonte como controles de engenharia. O pilar 1 do identity.md ja foi requalificado nesta sessao.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Baixo; nenhum deles impede o PRD."
+    },
+    {
+      "id": "REVIEW-PP2-005",
+      "lens": "user-value",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A caminhada de primeiro contato, feita por um agente que so viu as telas, descreveu o produto e a feature nos mesmos termos das promessas: painel de administracao em VPS proprio, e um prototipo focado em escolher a pele e o tema, com a troca mudando so a pintura e nao as telas nem as acoes. Cinco defeitos de compreensao que ele apontou viraram correcao, sendo o mais grave a ausencia de affordance para aplicar uma pele antes do primeiro toque.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/prototype-manifest.md",
+          "detail": "Secao Quality evidence: a leitura de primeiro contato e as cinco correcoes que ela gerou."
+        }
+      ],
+      "impact": "A promessa central da feature e legivel para quem nunca viu o produto, que e o teste que o prototipo existe para passar.",
+      "recommendation": "Nenhuma acao. O restante do que o agente estranhou pertence ao painel e esta preservado para o briefing visual.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Nenhum para esta feature."
+    }
+  ],
+  "completed_at": "2026-09-03T21:20:00.000Z"
+}

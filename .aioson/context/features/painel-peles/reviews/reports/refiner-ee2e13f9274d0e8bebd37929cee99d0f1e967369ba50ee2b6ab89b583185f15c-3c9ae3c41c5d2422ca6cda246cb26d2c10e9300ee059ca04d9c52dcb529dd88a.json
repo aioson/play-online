@@ -1,0 +1,224 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:ee2e13f9274d0e8bebd37929cee99d0f1e967369ba50ee2b6ab89b583185f15c",
+  "feature_slug": "painel-peles",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/painel-peles/briefings.md",
+    "sha256": "17e644eac24a2bbea6bada4ff836b103193288debe469a873789e8037617e609"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "O briefing enquadra bem o problema e separa pele de composicao, com evidencia de repositorio verificada linha a linha. Duas passagens produziram quinze achados, tres bloqueantes, entregues em .aioson/briefings/painel-peles/review.html. Os bloqueantes sao decisoes do dono: polaridade padrao, quais peles entram, e onde vive a preferencia. A passagem 2 corrigiu um fato declarado no briefing: o portal do cliente nao e outro sistema, e uma copia do mesmo sistema, e vai divergir sozinho quando o painel migrar.",
+  "findings": [
+    {
+      "id": "REVIEW-PP-001",
+      "lens": "problem",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "A pergunta 1 do briefing recomenda manter claro por padrao para nao reabrir o gate de UX, mas essa economia nao existe: a pergunta 9 ja obriga a reescrever a secao de cor da ui-spec, e do gate sobra uma linha em project.context.md:64. A justificativa do claro na ui-spec ('maioria dos owners B2B prefere light em produtividade') nao tem fonte. A sintese da auditoria recomenda tinta e o briefing recomenda claro, saindo do mesmo processo.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/ui-spec-aioson-play-online.md",
+          "detail": "Linhas 79-80 e 102: 'cool slate ... sem cores quentes' e claro por padrao, sem fonte para a preferencia B2B."
+        },
+        {
+          "type": "artifact",
+          "path": "researchs/play-online-gap-audit-2026/summary.md",
+          "detail": "Decisao 2 recomenda tinta por padrao; o briefing recomenda claro."
+        }
+      ],
+      "impact": "A polaridade decide em que tema o prototipo canonico abre, se a pele Legado inverte o padrao e se o gate de UX e reescrito. Sem resposta o prototipo nasce provisorio.",
+      "recommendation": "Decidir no navegador (achado F1 do review.html). Recomendacao do refiner: tinta por padrao, com porcelana a um clique e a linha do gate reescrita na mesma feature.",
+      "alternatives": [
+        "Claro por padrao, com o padrao declarado de cada pele virando sugestao.",
+        "Seguir o sistema operacional na primeira visita, que exige consulta de midia no CSS para nao quebrar PROM-pp-12."
+      ],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Se a resposta vier depois do prototipo, o prototipo e refeito."
+    },
+    {
+      "id": "REVIEW-PP-002",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "A pergunta 2 oferece entregar duas peles em vez de oito, mas PROM-pp-02 e PROM-pp-03 estao como required e o verificador conta onze promessas required. Rebaixar promessa required exige aprovacao explicita do dono pelo contrato de completude. O custo que sustenta a opcao B esta superestimado: com next/font cada familia so baixa quando um elemento a usa, desde que preload seja false fora da pele padrao.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Source Promise Map: PROM-pp-02 e PROM-pp-03 required; verify:artifact --kind=sources conta promises_required 11."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/feature-completeness-contract.md",
+          "detail": "Downgrade de promessa required aprovada exige aprovacao explicita do usuario."
+        }
+      ],
+      "impact": "Define quantas peles o PRD carrega como required e se o pedido nominal por peles classicas e chamativas tem data.",
+      "recommendation": "Manter as oito como required e faseal-as em duas fatias verticais (contrato mais Aioson mais Legado primeiro), em vez de rebaixar promessa. Achado F2 do review.html.",
+      "alternatives": [
+        "Opcao B com o rebaixamento de PROM-pp-02 e PROM-pp-03 registrado no PRD com aprovacao do dono."
+      ],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Se o QA visual por combinacao nao couber, a segunda fatia escorrega sem quebrar promessa."
+    },
+    {
+      "id": "REVIEW-PP-003",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "A pergunta 3 oferece 'gravar a preferencia no registro do usuario' como alternativa duravel, mas esse registro nao existe: o schema nao tem tabela de usuario. A identidade conhecida e ownerUserId em Installation (uma linha) e em OwnerSession (uma por sessao). E a sub-pergunta 'MEMBER escolhe?' nao e desta feature: MEMBER nao alcanca o painel hoje, e isso e decisao aberta do canal Projetos.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/core/prisma/schema.prisma",
+          "detail": "Installation 290-311 e OwnerSession 820-839; nenhuma tabela de usuario ou de preferencia."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/lib/auth-actions.ts",
+          "detail": "checkWorkspaceMembership 614-616 aprova so OWNER e ADMIN; QA-PDC-03 segue aberto."
+        }
+      ],
+      "impact": "Decide se a feature cria dado novo. A opcao por cookie nao cria nada e corrige R1-D-24 no caminho; as outras duas exigem migracao.",
+      "recommendation": "Cookie por pessoa, sem dado novo, com o cookie de pele seguindo o de tema. Achado F3 do review.html. O acesso de MEMBER sai do escopo deste briefing e volta para a decisao 4 da auditoria.",
+      "alternatives": [
+        "Por instalacao, com coluna nova em Installation.",
+        "Tabela de preferencias por user_id do aioson.com, com reemissao de cookie no login."
+      ],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Cookie e por navegador: quem troca de maquina volta ao padrao ate escolher de novo."
+    },
+    {
+      "id": "REVIEW-PP-004",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O briefing afirma que 'o portal do cliente e outro sistema' e trata PortalConfig.primaryColor como a cor dele. Medido nesta sessao, e o contrario: apps/portal/app/globals.css tem os mesmos blocos de token com os mesmos valores do painel (o diff e so comentarios, e o portal ainda nao tem o bloco de movimento reduzido), o tailwind.config.ts e o mesmo mapa, e apps/portal/lib/theme.ts le um cookie de mesmo nome. E primaryColor nao pinta nada: o portal so consome companyName.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/portal/app/globals.css",
+          "detail": "diff contra apps/panel/app/globals.css: apenas comentarios e o bloco prefers-reduced-motion, ausente no portal."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/portal/app/page.tsx",
+          "detail": "Linhas 26 e 29 leem portalConfig e usam apenas companyName; nenhum consumidor de primaryColor em todo o repositorio."
+        }
+      ],
+      "impact": "Muda a consequencia registrada no briefing. Quando o painel migrar para slots, o portal nao fica 'com outro sistema': fica com o sistema aposentado, e e ele que o cliente final ve.",
+      "recommendation": "Corrigir o fato no Context e transformar a pergunta 5 na decisao sobre o portal. Recomendacao do refiner: portal fixo na pele Aioson, sem seletor, porque sao duas edicoes mecanicas em arquivos que ja existem e a pele do operador nao deve atingir o cliente final. Achado F13 do review.html.",
+      "alternatives": [
+        "Portal congelado no Legado, com o desvio registrado a espera da decisao 9 da auditoria.",
+        "Portal herdando a pele escolhida no painel, o que exige extrair o contrato para um pacote comum e acopla os dois apps pelo cookie."
+      ],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "O destino de apps/portal e a decisao 9 da auditoria; qualquer opcao aqui pode ser descartada se o portal for aposentado."
+    },
+    {
+      "lens": "scope",
+      "id": "REVIEW-PP-005",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O briefing repete tres vezes que 'onde a pele e escolhida' e escopo de produto, mas nenhuma das onze perguntas faz essa pergunta. A exploracao nao tem essa superficie: a troca de pele na variant-a e um controle de bancada, nao um seletor do produto. O prototipo canonico precisa desenhar uma tela que ainda nao foi decidida.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "Secao 3 e perguntas abertas: a superficie de escolha aparece como pendencia, nunca como pergunta."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/components/features/UserMenu.tsx",
+          "detail": "O toggle de tema vive na topbar ao lado do LocaleSwitcher; Configuracoes e uma pilha de cards."
+        }
+      ],
+      "impact": "Sem essa decisao o prototipo canonico nao sabe que tela desenhar, e a feature nao tem superficie de gestao para o objeto que ela cria.",
+      "recommendation": "Card Aparencia em Configuracoes com previsualizacao das peles, mantendo o toggle de tema na topbar como atalho. Achado F4 do review.html. Rotulos em settings.appearance nos dois bundles, sem repetir os tres cards que hoje estao fora do i18n.",
+      "alternatives": [
+        "Menu compacto na topbar, sem previsualizacao.",
+        "As duas superficies, com o custo de manter as duas em sincronia."
+      ],
+      "confidence": "medium",
+      "owner": "user",
+      "residual_risk": "Se a resposta vier tarde, o prototipo desenha a tela mais provavel e refaz."
+    },
+    {
+      "id": "REVIEW-PP-006",
+      "lens": "future-state",
+      "status": "open",
+      "severity": "warning",
+      "description": "A matriz de contraste e o coracao da promessa PROM-pp-07, mas nada a torna repetivel. A exploracao mediu as dezesseis combinacoes uma vez, no navegador, com a formula da WCAG 2 aplicada aos hex dos slots. Uma nona pele adicionada depois, ou um valor ajustado numa existente, regride em silencio.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/explorations/play-online-skins/runs/variant-a/report.md",
+          "detail": "Secao 'Contraste medido': 13 pares por 16 combinacoes, calculados no proprio navegador, sem teste versionado."
+        }
+      ],
+      "impact": "A promessa central da feature depende de uma medicao manual que nenhum agente futuro e obrigado a repetir.",
+      "recommendation": "Nao e pergunta para o dono. O @planner registra um controle de engenharia: um teste que le os blocos de pele do globals.css, calcula o contraste de cada par declarado e falha abaixo de 4,5:1 para texto e 3:1 para --foco. O test_runner do projeto e vitest.",
+      "alternatives": [
+        "Manter a verificacao por verify:artifact --kind=visual --runtime por rota e por pele, que cobre o entregue mas nao o token isolado."
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Sem o teste, a promessa vale para as oito peles medidas e para nenhuma pele futura."
+    },
+    {
+      "id": "REVIEW-PP-007",
+      "lens": "future-state",
+      "status": "open",
+      "severity": "warning",
+      "description": "Os criterios observaveis da secao 5 cobrem o caminho feliz. Faltam duas degradacoes que o cookie cria: um cookie que nomeia uma pele que nao existe mais (cenario real se a opcao B for escolhida e uma pele sair do sinalizador depois), e a migracao do valor que o next-themes ja gravou em localStorage para o cookie, que a pergunta 10 levanta mas nenhum criterio fixa.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/solution-options.md",
+          "detail": "A tabela da opcao A ja preve 'pele desconhecida no cookie: padrao, sem erro visivel'; o briefing nao promove isso a criterio."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/components/providers/ThemeProvider.tsx",
+          "detail": "storageKey aioson_theme em localStorage; quem ja usa o painel tem a escolha so ali."
+        }
+      ],
+      "impact": "Quem ja usa o painel no escuro pode voltar ao claro na migracao, e um cookie invalido pode produzir tela sem tokens.",
+      "recommendation": "Nao e pergunta para o dono. O @product transforma as duas em criterios de aceitacao: valor desconhecido no cookie cai no padrao sem erro visivel, e o valor existente em localStorage e honrado uma vez e promovido a cookie sem pedir nova escolha.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Baixo; ambos sao comportamentos pequenos, mas invisiveis ate acontecerem com o dono."
+    },
+    {
+      "id": "REVIEW-PP-008",
+      "lens": "assumptions",
+      "status": "open",
+      "severity": "warning",
+      "description": "O briefing rota a reescrita de identity.md para esta feature. O registro atual carrega uma afirmacao que o codigo nao sustenta: o pilar 1 diz que 'o app instalado herda token para parecer nativo sem copiar o shell'. Nenhuma injecao de token em app instalado foi encontrada em apps/core/src nesta sessao. Reescrever o registro sem revisar esse pilar carrega a afirmacao para dentro da autoridade nova.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/identity.md",
+          "detail": "Design pillar 1; frontmatter ainda com design_skill aioson-play-os-ui e extracted_from apps/panel/app/globals.css."
+        }
+      ],
+      "impact": "A autoridade visual nova nasceria afirmando um comportamento inexistente, que a proxima feature trataria como contrato.",
+      "recommendation": "Ao reextrair identity.md a partir da pele Aioson, remover ou requalificar o pilar 1 como intencao nao implementada. Trabalho do @refiner na rota do prototipo, depois que os bloqueantes forem respondidos.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "refiner",
+      "residual_risk": "Baixo se tratado na reextracao; caso contrario vira premissa herdada."
+    }
+  ],
+  "completed_at": "2026-09-03T20:40:00.000Z"
+}

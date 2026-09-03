@@ -1,0 +1,640 @@
+{
+  "schema_version": "1.2",
+  "briefing_slug": "painel-peles",
+  "source_briefing_path": ".aioson/briefings/painel-peles/briefings.md",
+  "source_hash": "17e644eac24a2bbea6bada4ff836b103193288debe469a873789e8037617e609",
+  "review_generated_at": "2026-09-03T20:23:11.420Z",
+  "last_modified_at": "2026-09-03T20:28:39.969Z",
+  "export_method": "file-system-access",
+  "round": 2,
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "**O produto e a superfície.** O painel do Play Online (`apps/panel`, Next.js 15 App Router, Tailwind 4 em modo de configuração v3, next-themes, next-intl) é a superfície que o dono de uma VPS opera todo dia para instalar apps do Catálogo, conectar um Repositório e, com o canal Projetos, publicar o que o desenvolvedor entregou pelo Play desktop. Register de operação: o eixo premium é familiaridade, densidade e precisão, não vitrine.\n\n**A autoridade visual declarada pelo dono.** Em 2026-09-03 o dono fixou por escrito o design system do ecossistema: o Design-DNA Tinta & Ouro, variant-d da exploração `aioson-ecosystem-identity` no repositório aioson-com (tinta `#0B0A08`, porcelana `#F1EDE3`, ouro para marca, ação primária e gate, cobre como metal do produto Play, patina como verde vivo, três vozes: sans de estrutura, serif itálico de intenção humana, mono de máquina). O site aioson.com já migrou para ele.\n\n**O que o projeto ainda declara.** Três registros do próprio projeto apontam para o sistema anterior, e disso nasce a necessidade de um sistema de peles em vez de uma repintura:\n\n- `.aioson/context/project.context.md:11` prende `design_skill: \"aioson-play-os-ui\"` (navy + verde), e a linha 64 registra o gate de UX aprovado como \"light mode default + dark toggle\".\n- `.aioson/context/ui-spec-aioson-play-online.md:79-80,102` fixa \"cool slate ... sem cores quentes\" e claro por padrão, com a justificativa de que donos B2B preferem claro em produtividade.\n- `.aioson/context/identity.md`, seção \"O que este sistema recusa\", item 1: \"Trocar o acento por superfície. O verde é do produto.\"\n- O protótipo aprovado da feature ativa `project-deploy-channel` está ligado a esse mesmo skill e a essa mesma identidade (`.aioson/briefings/project-deploy-channel/prototype-manifest.md:5-6`), e o card Deploy está sendo implementado agora sobre os tokens antigos.\n\n**A exploração selecionada.** A exploração `.aioson/explorations/play-online-skins/` (run `variant-a`, host claude, modelo `claude-fable-5-1`, política de contexto isolada) construiu um protótipo auto-contido com oito peles sobre um único contrato de slots, mediu as dezesseis combinações pele × tema por navegador e fechou `verify:artifact --kind=visual --runtime` em `pass`. O dono selecionou a variant-a em conversa (\"gostei da opção variant-a escolhi ela\") e a promoção preparou o pacote `plans/painel-peles/visual-exploration.md`. Nesta sessão os três fingerprints do pacote foram recalculados e conferem: protótipo `004a77e9…`, relatório `15bb626a…`, tarefa `2e030a49…`.\n\n**O estado atual do tema, observado no código.** `apps/panel/lib/theme.ts` lê o cookie `aioson_theme` (padrão `light`) e `app/layout.tsx` põe `data-theme` no `` antes da hidratação, como o contrato D3-5 do architect pede. O `ThemeProvider` usa next-themes com `storageKey=\"aioson_theme\"` em `localStorage` e `enableSystem={false}`; o `ThemeToggle` chama só `setTheme`. A função `setThemeCookie` existe e não tem nenhum chamador (grep nesta sessão), então o servidor nunca vê a escolha: todo render de servidor sai claro e o cliente troca depois. `tailwind.config.ts` mapeia utilitários para `--color-*`; `globals.css` tem dois blocos (`:root,[data-theme='light']` e `[data-theme='dark']`); as fontes Inter e JetBrains Mono estão declaradas e nunca são carregadas (nenhum `next/font`, `@font-face` ou link).\n\n**Dívida visual medida pela auditoria de 2026-09-03** (`researchs/play-online-gap-audit-2026/files/r1-play-online.md`, seção D): cinzas azulados (R1-D-1), verde como acento (R1-D-2), cyan como info (R1-D-3), polaridade invertida em relação ao DNA (R1-D-4), `--color-muted` a 2,3:1 em 131 usos de 38 arquivos (R1-D-6), botão primário a 2,28:1 (R1-D-8), fontes nunca carregadas (R1-D-10), duas vozes em vez de três (R1-D-11), sem chrome tematizado (R1-D-17), três primitivos de componente (R1-D-19), sem comportamento mobile (R1-D-21), sem estado ativo de navegação (R1-D-22), tema escuro que não sobrevive ao SSR (R1-D-24), home sem widgets de decisão (R1-D-25).\n\n**O portal do cliente é outro sistema.** `apps/portal` é um app separado, e `PortalConfig.primaryColor` (`apps/core/prisma/schema.prisma:1014`, padrão `#22c55e`, gravado por `` sem validação em `settings/page.tsx:124-133` e `portal-actions.ts:8-19`) é a cor de marca destinada ao portal voltado ao usuário final, não a paleta do painel. Nesta sessão nenhum consumidor de `primaryColor` foi encontrado em `apps/portal` por grep, então o valor pode estar gravado sem uso. As peles deste briefing são do painel; a relação com o portal fica em pergunta aberta.",
+      "original_hash": "69acff8ca907ea7ea0453276c1d5859e512b133a82eca6be55652bc2d500274d",
+      "current_text": "**O produto e a superfície.** O painel do Play Online (`apps/panel`, Next.js 15 App Router, Tailwind 4 em modo de configuração v3, next-themes, next-intl) é a superfície que o dono de uma VPS opera todo dia para instalar apps do Catálogo, conectar um Repositório e, com o canal Projetos, publicar o que o desenvolvedor entregou pelo Play desktop. Register de operação: o eixo premium é familiaridade, densidade e precisão, não vitrine.\n\n**A autoridade visual declarada pelo dono.** Em 2026-09-03 o dono fixou por escrito o design system do ecossistema: o Design-DNA Tinta & Ouro, variant-d da exploração `aioson-ecosystem-identity` no repositório aioson-com (tinta `#0B0A08`, porcelana `#F1EDE3`, ouro para marca, ação primária e gate, cobre como metal do produto Play, patina como verde vivo, três vozes: sans de estrutura, serif itálico de intenção humana, mono de máquina). O site aioson.com já migrou para ele.\n\n**O que o projeto ainda declara.** Três registros do próprio projeto apontam para o sistema anterior, e disso nasce a necessidade de um sistema de peles em vez de uma repintura:\n\n- `.aioson/context/project.context.md:11` prende `design_skill: \"aioson-play-os-ui\"` (navy + verde), e a linha 64 registra o gate de UX aprovado como \"light mode default + dark toggle\".\n- `.aioson/context/ui-spec-aioson-play-online.md:79-80,102` fixa \"cool slate ... sem cores quentes\" e claro por padrão, com a justificativa de que donos B2B preferem claro em produtividade.\n- `.aioson/context/identity.md`, seção \"O que este sistema recusa\", item 1: \"Trocar o acento por superfície. O verde é do produto.\"\n- O protótipo aprovado da feature ativa `project-deploy-channel` está ligado a esse mesmo skill e a essa mesma identidade (`.aioson/briefings/project-deploy-channel/prototype-manifest.md:5-6`), e o card Deploy está sendo implementado agora sobre os tokens antigos.\n\n**A exploração selecionada.** A exploração `.aioson/explorations/play-online-skins/` (run `variant-a`, host claude, modelo `claude-fable-5-1`, política de contexto isolada) construiu um protótipo auto-contido com oito peles sobre um único contrato de slots, mediu as dezesseis combinações pele × tema por navegador e fechou `verify:artifact --kind=visual --runtime` em `pass`. O dono selecionou a variant-a em conversa (\"gostei da opção variant-a escolhi ela\") e a promoção preparou o pacote `plans/painel-peles/visual-exploration.md`. Nesta sessão os três fingerprints do pacote foram recalculados e conferem: protótipo `004a77e9…`, relatório `15bb626a…`, tarefa `2e030a49…`.\n\n**O estado atual do tema, observado no código.** `apps/panel/lib/theme.ts` lê o cookie `aioson_theme` (padrão `light`) e `app/layout.tsx` põe `data-theme` no `<html>` antes da hidratação, como o contrato D3-5 do architect pede. O `ThemeProvider` usa next-themes com `storageKey=\"aioson_theme\"` em `localStorage` e `enableSystem={false}`; o `ThemeToggle` chama só `setTheme`. A função `setThemeCookie` existe e não tem nenhum chamador (grep nesta sessão), então o servidor nunca vê a escolha: todo render de servidor sai claro e o cliente troca depois. `tailwind.config.ts` mapeia utilitários para `--color-*`; `globals.css` tem dois blocos (`:root,[data-theme='light']` e `[data-theme='dark']`); as fontes Inter e JetBrains Mono estão declaradas e nunca são carregadas (nenhum `next/font`, `@font-face` ou link).\n\n**Dívida visual medida pela auditoria de 2026-09-03** (`researchs/play-online-gap-audit-2026/files/r1-play-online.md`, seção D): cinzas azulados (R1-D-1), verde como acento (R1-D-2), cyan como info (R1-D-3), polaridade invertida em relação ao DNA (R1-D-4), `--color-muted` a 2,3:1 em 131 usos de 38 arquivos (R1-D-6), botão primário a 2,28:1 (R1-D-8), fontes nunca carregadas (R1-D-10), duas vozes em vez de três (R1-D-11), sem chrome tematizado (R1-D-17), três primitivos de componente (R1-D-19), sem comportamento mobile (R1-D-21), sem estado ativo de navegação (R1-D-22), tema escuro que não sobrevive ao SSR (R1-D-24), home sem widgets de decisão (R1-D-25).\n\n**O portal do cliente usa uma cópia do mesmo sistema.** `apps/portal` é um app separado, mas não tem sistema visual próprio: `apps/portal/app/globals.css` repete os blocos de token do painel com os mesmos valores (o diff é só os comentários e o bloco de movimento reduzido, que o portal não tem), `apps/portal/tailwind.config.ts` é o mesmo mapa de utilitários, e `apps/portal/lib/theme.ts` lê um cookie de mesmo nome, `aioson_theme`. `PortalConfig.primaryColor` (`apps/core/prisma/schema.prisma:1014`, padrão `#22c55e`, gravado por `<input type=\"color\">` sem validação em `settings/page.tsx:124-133` e `portal-actions.ts:8-19`) não pinta nada: o portal lê a configuração só para `companyName` (`app/(portal)/layout.tsx:28`, `app/page.tsx:29`). Quem pinta o portal é a cópia dos tokens navy e verde. Decisão do dono na rodada de refinamento: o portal recebe o mesmo contrato de slots com a pele Aioson fixa, sem seletor e sem cookie de pele, para o cliente final não continuar vendo o sistema aposentado e para a pele do operador não atravessar. O campo `primaryColor` não é retirado aqui; validar o hex e retirar a coluna pertencem à feature que decidir o destino de `apps/portal`.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "problem",
+      "title": "Problem",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "O dono quer que o painel pareça premium desde a primeira abertura, na identidade que ele acabou de fixar para todo o ecossistema, e quer poder trocar de pele: uma com a assinatura Aioson, outras clássicas, outras com cores diferentes e chamativas. Hoje ele não consegue nenhuma das duas coisas.\n\nO painel tem uma paleta fixa herdada de um skill que contradiz o DNA em três eixos (matiz, calor e polaridade), com reprovações de contraste medidas justamente nos elementos mais usados: a ação primária de toda tela mede 2,28:1 e o texto de metadados mede 2,3:1 em 131 lugares. As fontes declaradas nunca chegam ao navegador. O tema escuro pisca claro em todo render de servidor porque o cookie nunca é gravado. Uma repintura por cima disso seria um terceiro sistema de cor (depois do skill e da cor do portal), não sobreviveria à próxima feature (o card Deploy nasce hoje sobre os tokens antigos) e não seria reversível.\n\nA dor concreta, por pessoa:\n\n- **Dono da instalação:** opera todo dia numa superfície que não é a marca dele, com controles que ele mal enxerga no claro, e não tem como escolher outra aparência.\n- **Desenvolvedor contratado (MEMBER):** entra num painel que não parece o mesmo produto que o Play desktop e o aioson.com acabaram de adotar.\n- **Agentes do projeto:** três registros de identidade discordam entre si (`project.context.md`, `identity.md`, `ui-spec`) contra a declaração do dono, então cada feature nova é construída contra a autoridade errada.\n\nO que falsificaria este enquadramento: se o painel já expusesse um contrato de slots com contraste medido nos dois temas e tema estável no SSR, este briefing se reduziria a adicionar blocos de CSS por pele.",
+      "original_hash": "f3cb0373d548412def732d5bfc1f0142447128ff8057819c49f2d459bd263b1b",
+      "current_text": "O dono quer que o painel pareça premium desde a primeira abertura, na identidade que ele acabou de fixar para todo o ecossistema, e quer poder trocar de pele: uma com a assinatura Aioson, outras clássicas, outras com cores diferentes e chamativas. Hoje ele não consegue nenhuma das duas coisas.\n\nO painel tem uma paleta fixa herdada de um skill que contradiz o DNA em três eixos (matiz, calor e polaridade), com reprovações de contraste medidas justamente nos elementos mais usados: a ação primária de toda tela mede 2,28:1 e o texto de metadados mede 2,3:1 em 131 lugares. As fontes declaradas nunca chegam ao navegador. O tema escuro pisca claro em todo render de servidor porque o cookie nunca é gravado. Uma repintura por cima disso seria um terceiro sistema de cor (depois do skill e da cor do portal), não sobreviveria à próxima feature (o card Deploy nasce hoje sobre os tokens antigos) e não seria reversível.\n\nA dor concreta, por pessoa:\n\n- **Dono da instalação:** opera todo dia numa superfície que não é a marca dele, com controles que ele mal enxerga no claro, e não tem como escolher outra aparência.\n- **Desenvolvedor contratado (MEMBER):** entra num painel que não parece o mesmo produto que o Play desktop e o aioson.com acabaram de adotar.\n- **Agentes do projeto:** três registros de identidade discordam entre si (`project.context.md`, `identity.md`, `ui-spec`) contra a declaração do dono, então cada feature nova é construída contra a autoridade errada.\n\nO que falsificaria este enquadramento: se o painel já expusesse um contrato de slots com contraste medido nos dois temas e tema estável no SSR, este briefing se reduziria a adicionar blocos de CSS por pele.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "proposed-solution",
+      "title": "Proposed solution",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "Direção selecionada na exploração, registrada aqui como evidência para o @refiner e o @product; nada abaixo está aprovado.\n\n### 1. Um contrato de slots, trocável em runtime\n\nO painel deixa de referenciar cores e passa a referenciar slots. Uma pele é um bloco `:root[data-skin=\"…\"]` mais o bloco do tema oposto; `data-skin` e `data-theme` vivem no `` e saem certos do servidor. Slots do protótipo: `--tinta`, `--tinta-2`, `--superficie`, `--superficie-2`, `--solido`, `--marfim`, `--marfim-2`, `--fumaca`, `--linha`, `--linha-2`, `--marca`, `--sobre-marca`, `--produto`, `--vivo`, `--aviso`, `--perigo`, `--sobre-perigo`, `--neutro`, `--foco`, `--sombra`, três raios (`--r-sm`, `--r-md`, `--r-lg`) e quatro vozes (`--voz-estrutura`, `--voz-titulo`, `--voz-humana`, `--voz-maquina`). Na pele Aioson os nomes do DNA (`--ouro`, `--cobre`, `--patina`, `--prata`) existem como aliases sobre os mesmos slots.\n\nRegra de contrato nascida da medição: anel de foco, `accent-color` e qualquer marcador fino usam `--foco`, nunca `--marca`, porque uma marca clara (o amarelo da Solar sobre porcelana) serve como preenchimento com texto escuro e reprova como marcador de dois pixels. Foi a única falha em 208 medições e a regra vale para qualquer pele futura.\n\n### 2. As oito peles da variant-a\n\n| Pele | Grupo | Padrão da pele | Tese | Onde diverge do DNA |\n|---|---|---|---|---|\n| Aioson | assinatura | tinta | O DNA sem mexer na composição: tinta quente, porcelana, ouro como batuta, cobre como metal do Play | Duas calibrações medidas (fumaça porcelana `#6F6555`, perigo tinta `#F07070`); aviso em cobre |\n| Grafite | clássica | escuro | Grafite neutro, um acento de aço | Azul-aço e cinzas neutros, contra \"nenhum azul estrutural\" |\n| Papel | clássica | claro | Papel e tinta de caneta, títulos em Fraunces, marca azul-nanquim | Marca azul; serif em títulos |\n| Legado | clássica | claro | O painel de hoje, navy + verde, com o contraste corrigido | É o sistema pré-DNA inteiro; existe para a migração ser reversível |\n| Forja | ousada | escuro | Sangue de boi e brasa, laranja incandescente como marca | Paleta de fogo, vizinha do território que o DNA manda evitar |\n| Aurora | ousada | escuro | Petróleo profundo, magenta e verde-água | Cores da família proibida pelo DNA; fundo azul-petróleo |\n| Cobalto | ousada | escuro | Cobalto saturado com coral, pílulas em vez de cantos | Fundo azul; coral como marca |\n| Solar | ousada | claro | Luz do meio-dia, marca amarela com texto escuro | Amarelo como marca; marca só como preenchimento (ver `--foco`) |\n\nTodas têm claro e escuro; nenhuma adiciona ou remove tela, ação ou estado; cada uma tem no máximo um dispositivo visual próprio e todos param sob `prefers-reduced-motion`. Contraste mínimo medido por combinação: entre 4,62:1 (Papel claro) e 6,22:1 (Aurora escuro) para texto; botão primário entre 4,93:1 e 11,43:1; foco 4,89:1 na pior combinação (Solar claro). Tabela completa em `runs/variant-a/report.md`, seção \"Contraste medido\".\n\n### 3. O que é pele e o que não é\n\nSeparação exigida pelo pacote promovido:\n\n- **Só visual (é pele):** paleta, vozes e faces de fonte, raios, sombra, chrome do navegador (`::selection`, `caret-color`, `scrollbar-color`, `:focus-visible`, `accent-color`) e o dispositivo de cada pele.\n- **Interação que o protótipo carrega e não é pele:** estado ativo da navegação (`aria-current` com barra no metal do produto), link de administrar do tile sempre visível com alvo de 44px no toque, navegação e abas quebrando linha no mobile, ficha da pele escondida abaixo de 640px, alvos de 44px por largura de tela. Ficam na pergunta 4.\n- **Escopo de produto que o protótipo não decide:** onde a pele é escolhida (Configurações ou topbar), se a escolha é por instalação ou por pessoa, se MEMBER escolhe, o que acontece com a cor do portal, e o tema padrão do produto.\n\n### 4. Mapeamento para produção, conforme o relatório da run\n\n- `apps/panel/app/globals.css` troca os dois blocos de tema por blocos `:root[data-skin]` com os dois temas cada.\n- `apps/panel/tailwind.config.ts` remapeia os nomes de utilitário para os slots, preservando os nomes de classe (`primary` → `--marca`, `primary-fg` → `--sobre-marca`, `success` e `app-running` → `--vivo`, `warning` e `install-pending` → `--aviso`, `danger` → `--perigo`, `muted` e `label` → `--fumaca`, `app-idle` → `--neutro`, `bridge-*` e `sidecar-active` → `--produto` ou `--vivo`, `info` → `--produto`). A migração vira majoritariamente troca de valores, não de classes.\n- `data-skin` gravado em cookie ao lado de `aioson_theme`, com o server action que hoje não tem chamador passando a ser chamado pelo toggle e pelo seletor de pele; o `RootLayout` lê os dois cookies.\n- Fontes por `next/font`: Inter e JetBrains Mono para a Aioson, mais a serif da voz humana (Georgia do sistema no protótipo); Fraunces, Manrope, IBM Plex Sans e IBM Plex Mono só se as peles que as usam entrarem no produto.\n- Pele Legado: os valores atuais de `globals.css` com duas correções (`--sobre-marca` escuro no claro, 2,28:1 → 5,74:1; fumaça de 2,3:1 para 5,28:1).\n- Superfície de escolha: um seletor de pele com pré-visualização das oito e do tema, no lugar onde o produto decidir (pergunta 3).\n\n### 5. Critérios observáveis candidatos\n\nConstrangimentos que precisam virar linhas de aceitação no PRD, não prosa (nó `sq-003` do brain). Sem identificadores formais; o @product os numera.\n\n- Toda combinação pele × tema entregue mede, por navegador, no mínimo 4,5:1 em todo par texto/fundo e texto/card dos slots, e 3:1 em `--foco` sobre `--superficie`.\n- O primeiro render do servidor já carrega `data-skin` e `data-theme` corretos; sem JavaScript a página sai na pele e no tema escolhidos, sem troca após a hidratação.\n- As faces das vozes chegam ao navegador (`next/font`), com pilhas de fallback declaradas; o verificador de runtime não registra fonte não entregue.\n- Sob `prefers-reduced-motion: reduce`, nenhum dispositivo de pele anima.\n- Trocar de pele não altera nenhuma tela, ação ou estado; o card Deploy do canal Projetos mantém seus quatro estados em todas as peles.\n- Os seis estados de ciclo de vida do app e a semântica de terminal permanecem distinguíveis em todas as peles nos dois temas.\n- A pele Legado reproduz o painel atual com as duas correções de contraste e nada mais.\n- Alvos de toque de controles de pele e tema medem 44px; o seletor de pele é operável por teclado, com foco visível em `--foco`.\n- Toda tela do painel responde à troca de pele: nenhuma cor literal sobrevive fora dos blocos de pele, incluindo o markup local das telas sem primitivo.\n- Nomes de pele são substantivos próprios sem tradução; teses e rótulos do seletor existem em `pt-BR` e `en`.\n\n### Alternatives considered\n\nO dono fixou a direção visual (variant-a), mas a forma de entrega ainda tem três formatos materialmente diferentes, comparados em `solution-options.md`: A, contrato mais as oito peles com seleção pelo operador (recomendada); B, contrato mais Aioson e Legado primeiro, as outras seis atrás de sinalizador; C, contrato mais peles mais editor de pele que absorve a cor do portal (adiada). Nenhuma está aprovada; o @product escolhe.",
+      "original_hash": "98ab156f26f6b7cde68697d5c71bab5c4ef2f0f5a7f3fcb1dab164d98325b73f",
+      "current_text": "Direção selecionada na exploração, registrada aqui como evidência para o @refiner e o @product; nada abaixo está aprovado.\n\n### 1. Um contrato de slots, trocável em runtime\n\nO painel deixa de referenciar cores e passa a referenciar slots. Uma pele é um bloco `:root[data-skin=\"…\"]` mais o bloco do tema oposto; `data-skin` e `data-theme` vivem no `<html>` e saem certos do servidor. Slots do protótipo: `--tinta`, `--tinta-2`, `--superficie`, `--superficie-2`, `--solido`, `--marfim`, `--marfim-2`, `--fumaca`, `--linha`, `--linha-2`, `--marca`, `--sobre-marca`, `--produto`, `--vivo`, `--aviso`, `--perigo`, `--sobre-perigo`, `--neutro`, `--foco`, `--sombra`, três raios (`--r-sm`, `--r-md`, `--r-lg`) e quatro vozes (`--voz-estrutura`, `--voz-titulo`, `--voz-humana`, `--voz-maquina`). Na pele Aioson os nomes do DNA (`--ouro`, `--cobre`, `--patina`, `--prata`) existem como aliases sobre os mesmos slots.\n\nRegra de contrato nascida da medição: anel de foco, `accent-color` e qualquer marcador fino usam `--foco`, nunca `--marca`, porque uma marca clara (o amarelo da Solar sobre porcelana) serve como preenchimento com texto escuro e reprova como marcador de dois pixels. Foi a única falha em 208 medições e a regra vale para qualquer pele futura.\n\n### 2. As oito peles da variant-a\n\n| Pele | Grupo | Padrão da pele | Tese | Onde diverge do DNA |\n|---|---|---|---|---|\n| Aioson | assinatura | tinta | O DNA sem mexer na composição: tinta quente, porcelana, ouro como batuta, cobre como metal do Play | Duas calibrações medidas (fumaça porcelana `#6F6555`, perigo tinta `#F07070`); aviso em cobre |\n| Grafite | clássica | escuro | Grafite neutro, um acento de aço | Azul-aço e cinzas neutros, contra \"nenhum azul estrutural\" |\n| Papel | clássica | claro | Papel e tinta de caneta, títulos em Fraunces, marca azul-nanquim | Marca azul; serif em títulos |\n| Legado | clássica | escuro | O painel de hoje, navy + verde, com o contraste corrigido | É o sistema pré-DNA inteiro; existe para a migração ser reversível. Padrão declarado invertido para escuro na rodada de refinamento, acompanhando a polaridade do produto; os valores de cor não mudam |\n| Forja | ousada | escuro | Sangue de boi e brasa, laranja incandescente como marca | Paleta de fogo, vizinha do território que o DNA manda evitar |\n| Aurora | ousada | escuro | Petróleo profundo, magenta e verde-água | Cores da família proibida pelo DNA; fundo azul-petróleo |\n| Cobalto | ousada | escuro | Cobalto saturado com coral, pílulas em vez de cantos | Fundo azul; coral como marca |\n| Solar | ousada | claro | Luz do meio-dia, marca amarela com texto escuro | Amarelo como marca; marca só como preenchimento (ver `--foco`) |\n\nO padrão da pele é o tema em que ela abre enquanto ninguém escolheu tema; depois da primeira escolha, o tema da pessoa vale em qualquer pele. Todas têm claro e escuro; nenhuma adiciona ou remove tela, ação ou estado; cada uma tem no máximo um dispositivo visual próprio e todos param sob `prefers-reduced-motion`. Contraste mínimo medido por combinação: entre 4,62:1 (Papel claro) e 6,22:1 (Aurora escuro) para texto; botão primário entre 4,93:1 e 11,43:1; foco 4,89:1 na pior combinação (Solar claro). Tabela completa em `runs/variant-a/report.md`, seção \"Contraste medido\".\n\n### 3. O que é pele e o que não é\n\nSeparação exigida pelo pacote promovido:\n\n- **Só visual (é pele):** paleta, vozes e faces de fonte, raios, sombra, chrome do navegador (`::selection`, `caret-color`, `scrollbar-color`, `:focus-visible`, `accent-color`) e o dispositivo de cada pele.\n- **Interação que o protótipo carrega e não é pele:** estado ativo da navegação (`aria-current` com barra no metal do produto), link de administrar do tile sempre visível com alvo de 44px no toque, navegação e abas quebrando linha no mobile, ficha da pele escondida abaixo de 640px, alvos de 44px por largura de tela. Decisão do dono: o estado ativo da navegação e o link de administrar entram nesta feature; a quebra de linha no mobile, a ficha escondida abaixo de 640px e os alvos por largura vão para o briefing visual do painel.\n- **Escopo de produto, decidido na rodada de refinamento:** a pele é escolhida num card Aparência em Configurações, com o atalho de tema seguindo na topbar; a preferência é por pessoa, em cookie, sem dado novo no banco; o tema padrão do produto é tinta; o portal do cliente recebe a pele Aioson fixa. Quem alcança o painel continua sendo decisão do canal Projetos, não desta feature.\n\n### 4. Mapeamento para produção, conforme o relatório da run\n\n- `apps/panel/app/globals.css` troca os dois blocos de tema por blocos `:root[data-skin]` com os dois temas cada.\n- `apps/panel/tailwind.config.ts` remapeia os nomes de utilitário para os slots, preservando os nomes de classe (`primary` → `--marca`, `primary-fg` → `--sobre-marca`, `success` e `app-running` → `--vivo`, `warning` e `install-pending` → `--aviso`, `danger` → `--perigo`, `muted` e `label` → `--fumaca`, `app-idle` → `--neutro`, `bridge-*` e `sidecar-active` → `--produto` ou `--vivo`, `info` → `--produto`). A migração vira majoritariamente troca de valores, não de classes.\n- `data-skin` gravado em cookie ao lado de `aioson_theme`, com o server action que hoje não tem chamador passando a ser chamado pelo toggle e pelo seletor de pele; o `RootLayout` lê os dois cookies.\n- Fontes por `next/font`: Inter e JetBrains Mono para a Aioson, mais a serif da voz humana (Georgia do sistema no protótipo); Fraunces, Manrope, IBM Plex Sans e IBM Plex Mono entram junto com as peles que as usam. `preload` verdadeiro só nas faces da pele padrão e falso nas demais, para que uma pele inativa custe bytes de CSS e não de fonte.\n- Portal do cliente: `apps/portal/app/globals.css` e `apps/portal/tailwind.config.ts` recebem o mesmo contrato de slots com o bloco da pele Aioson fixo, sem `data-skin`, sem cookie de pele e sem seletor.\n- Pele Legado: os valores atuais de `globals.css` com duas correções (`--sobre-marca` escuro no claro, 2,28:1 → 5,74:1; fumaça de 2,3:1 para 5,28:1).\n- Superfície de escolha: um card Aparência em Configurações, com pré-visualização das oito peles e do tema, aplicar e redefinir, e rótulos em `pt-BR` e `en`; o atalho de tema continua na topbar.\n\n### 5. Critérios observáveis candidatos\n\nConstrangimentos que precisam virar linhas de aceitação no PRD, não prosa (nó `sq-003` do brain). Sem identificadores formais; o @product os numera.\n\n- Toda combinação pele × tema entregue mede, por navegador, no mínimo 4,5:1 em todo par texto/fundo e texto/card dos slots, e 3:1 em `--foco` sobre `--superficie`.\n- O primeiro render do servidor já carrega `data-skin` e `data-theme` corretos; sem JavaScript a página sai na pele e no tema escolhidos, sem troca após a hidratação.\n- As faces das vozes chegam ao navegador (`next/font`), com pilhas de fallback declaradas; o verificador de runtime não registra fonte não entregue.\n- Sob `prefers-reduced-motion: reduce`, nenhum dispositivo de pele anima.\n- Trocar de pele não altera nenhuma tela, ação ou estado; o card Deploy do canal Projetos mantém seus quatro estados em todas as peles.\n- Os seis estados de ciclo de vida do app e a semântica de terminal permanecem distinguíveis em todas as peles nos dois temas.\n- A pele Legado mantém, em cada slot que ela mapeia, os mesmos valores do `globals.css` atual, com exatamente duas correções de contraste (`--sobre-marca` escuro no claro; fumaça a 5,28:1); nenhum outro slot muda de valor, o que se mede por diff de tokens. As obrigações que valem para toda pele (faces entregues, chrome tematizado, `--foco`, as vozes) valem para ela também: \"reproduz o painel atual\" é sobre os valores de cor, não sobre o que o painel deixa de entregar hoje.\n- Alvos de toque de controles de pele e tema medem 44px; o seletor de pele é operável por teclado, com foco visível em `--foco`.\n- Toda tela do painel responde à troca de pele: nenhuma cor literal de estilo sobrevive fora dos blocos de pele, incluindo o markup local das telas sem primitivo. Medição desta rodada: restam duas, `text-[rgb(17_24_39)]` no botão do gate (`DeployGateDialog.tsx:290`, R1-D-26), que passa a `--sobre-perigo`, e `bg-[#24292f]` no botão do GitHub (`GitHubConnectButton.tsx:35`), que entra numa lista nomeada de exceções de marca de terceiros. Valores de cor que são dado, como o padrão da cor do portal em `settings/page.tsx:130,133`, não contam.\n- Nomes de pele são substantivos próprios sem tradução; teses e rótulos do seletor existem em `pt-BR` e `en`.\n\n### Alternatives considered\n\nO dono fixou a direção visual (variant-a), mas a forma de entrega ainda tem três formatos materialmente diferentes, comparados em `solution-options.md`: A, contrato mais as oito peles com seleção pelo operador (recomendada); B, contrato mais Aioson e Legado primeiro, as outras seis atrás de sinalizador; C, contrato mais peles mais editor de pele que absorve a cor do portal (adiada). Decisão do dono na rodada de refinamento: opção A. As oito peles seguem como promessas obrigatórias e são entregues em duas fatias verticais: contrato de slots, Aioson e Legado na primeira; Grafite, Papel, Forja, Aurora, Cobalto e Solar na segunda. Nenhuma promessa é rebaixada e a opção C segue adiada.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "themes",
+      "title": "Themes",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "1. **Contrato de slots e migração dos tokens.** Definir os slots, os aliases do DNA e a tabela de remapeamento do Tailwind; migrar `globals.css` e o mapa de cores sem renomear classes; substituir literais introduzidos pelas features recentes (`text-[rgb(17_24_39)]` no botão do gate, R1-D-26). Dono técnico: @architect e @dev.\n2. **As peles e suas calibrações.** Oito blocos de CSS com claro e escuro, cada um com o padrão declarado e a divergência do DNA registrada; Legado como reversibilidade; `--foco` como regra. Fonte: relatório da run.\n3. **Persistência e SSR.** Cookies `aioson_theme` e o novo de pele gravados pelo servidor; leitura no `RootLayout`; política de quem escolhe (instalação ou pessoa) e de MEMBER. Corrige R1-D-24 no caminho.\n4. **Tipografia entregue.** `next/font` com as três vozes; orçamento de peso por pele; Georgia do sistema como serif no mínimo. Fecha R1-D-10 e R1-D-11.\n5. **Chrome e dispositivos.** Seleção, cursor, barra de rolagem, anel de foco e `accent-color` tematizados por pele; um dispositivo por pele; tudo estático sob movimento reduzido. Fecha R1-D-17.\n6. **Superfície de escolha.** Seletor de pele com pré-visualização e i18n dos rótulos; onde fica e quem vê.\n7. **Autoridades e registros.** Reconciliar `project.context.md` (`design_skill`), `identity.md` (recusa do acento), `ui-spec` (cool slate, claro por padrão) e o manifesto do protótipo do canal Projetos com a direção selecionada; decidir a relação com `PortalConfig.primaryColor`.\n8. **Verificação.** Matriz de contraste como aceitação; `verify:artifact --kind=visual --runtime` por rota e por pele; medir hover e pares com transparência que a exploração não mediu.",
+      "original_hash": "edc679d222246fb809151a40d7e550cfa9e566bf55cbfaafc9131177744c3b4e",
+      "current_text": "1. **Contrato de slots e migração dos tokens.** Definir os slots, os aliases do DNA e a tabela de remapeamento do Tailwind; migrar `globals.css` e o mapa de cores sem renomear classes; substituir literais introduzidos pelas features recentes (`text-[rgb(17_24_39)]` no botão do gate, R1-D-26). Dono técnico: @architect e @dev.\n2. **As peles e suas calibrações.** Oito blocos de CSS com claro e escuro, cada um com o padrão declarado e a divergência do DNA registrada; Legado como reversibilidade; `--foco` como regra. Fonte: relatório da run.\n3. **Persistência e SSR.** Cookies `aioson_theme` e o novo de pele gravados pelo servidor; leitura no `RootLayout`; política de quem escolhe (instalação ou pessoa) e de MEMBER. Corrige R1-D-24 no caminho.\n4. **Tipografia entregue.** `next/font` com as três vozes; orçamento de peso por pele; Georgia do sistema como serif no mínimo. Fecha R1-D-10 e R1-D-11.\n5. **Chrome e dispositivos.** Seleção, cursor, barra de rolagem, anel de foco e `accent-color` tematizados por pele; um dispositivo por pele; tudo estático sob movimento reduzido. Fecha R1-D-17.\n6. **Superfície de escolha.** Seletor de pele com pré-visualização e i18n dos rótulos; onde fica e quem vê.\n7. **Autoridades e registros.** Reconciliar `project.context.md` (`design_skill`), `identity.md` (recusa do acento), `ui-spec` (cool slate, claro por padrão) e o manifesto do protótipo do canal Projetos com a direção selecionada; decidir a relação com `PortalConfig.primaryColor`.\n8. **Verificação.** Matriz de contraste como aceitação; `verify:artifact --kind=visual --runtime` por rota e por pele; medir hover e pares com transparência que a exploração não mediu.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "risks",
+      "title": "Risks",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "- **Colisão com a feature ativa.** `project-deploy-channel` está na fase 4 com QA reprovado e `apps/panel/components/features/DeployChannelCard.tsx` modificado na árvore de trabalho; migrar os tokens durante essa fase muda o visual do card no meio da correção. Mitigação: o remapeamento preserva nomes de classe, e a migração só entra depois que o canal fechar ou numa branch sincronizada.\n- **Piscada de pele no servidor.** Se o cookie de pele repetir o que aconteceu com o de tema (server action sem chamador), toda abertura mostra a pele errada por um instante. Critério observável acima.\n- **Peso de fontes.** Seis famílias do Google Fonts no protótipo publicado; em produção cada família entra por `next/font` e cada pele extra custa peso na primeira carga. Se as oito entrarem, o orçamento precisa ser medido (pergunta 6).\n- **Diluição da marca.** Forja, Aurora, Cobalto e Solar quebram deliberadamente anti-regras do DNA (cores proibidas, fundo azul). Foram pedidas por nome e cada uma declara a divergência, mas um cliente que veja o painel numa dessas peles não vê a marca AIOSON. Cabe ao produto decidir se peles ousadas ficam como escolha do operador ou como assinatura.\n- **Mudança visual ampla de uma vez.** `--color-muted` aparece 131 vezes em 38 arquivos; remapear para `--fumaca` altera contraste em tudo ao mesmo tempo. É o efeito desejado, mas exige uma passada de QA visual por tela, não só por token.\n- **Reabrir o gate de UX.** O DNA é tinta por padrão e o gate aprovado é claro por padrão. Se o produto virar escuro por padrão, o gate de UX e a `ui-spec` precisam ser reescritos; se ficar claro, a pele Aioson abre em porcelana e o padrão declarado da pele (tinta) fica como preferência, não como padrão do produto.\n- **Medição incompleta.** Hover, pares com transparência (linhas) e as rotas além da entrada foram inspecionados por snapshot, não por screenshot com verificador; uma reprovação pode aparecer no protótipo canônico.\n- **Terceiro sistema de cor.** Enquanto `PortalConfig.primaryColor` seguir sem validação e sem relação com os slots, o dono edita uma cor num lugar e vê outra no painel.\n- **Legado deixa de ser reversível** se as correções de contraste forem além das duas listadas ou se o padrão da pele for invertido sem registro.",
+      "original_hash": "be72fefb5003a05c4236cfb8e7d738d2640970d14ffcb49d9d7d6525e56d8993",
+      "current_text": "- **Colisão com a feature ativa.** `project-deploy-channel` está na fase 4 com QA reprovado e `apps/panel/components/features/DeployChannelCard.tsx` modificado na árvore de trabalho; migrar os tokens durante essa fase muda o visual do card no meio da correção. Mitigação decidida na rodada de refinamento: caminho principal é entrar depois do fechamento da fase 4; se o canal ficar parado por mais de uma iteração nas decisões QA-PDC-02 e QA-PDC-03, a primeira fatia entra em branch sincronizada, porque o remapeamento preserva nomes de classe e o card Deploy muda de valor, não de markup. O gatilho é do @planner.\n- **Piscada de pele no servidor.** Se o cookie de pele repetir o que aconteceu com o de tema (server action sem chamador), toda abertura mostra a pele errada por um instante. Critério observável acima.\n- **Preload de fonte mal configurado.** Com `next/font` cada família vira `@font-face` auto-hospedado e o arquivo só é baixado quando um elemento renderizado usa a família, então uma pele inativa custa bytes de CSS e não de fonte. A exceção é o `preload`, verdadeiro por padrão, que injeta um `link rel=preload` por face e baixaria todas de uma vez. Controle: `preload` verdadeiro só nas faces da pele padrão, provado por rede ao trocar de pele.\n- **Diluição da marca.** Forja, Aurora, Cobalto e Solar quebram deliberadamente anti-regras do DNA (cores proibidas, fundo azul). Foram pedidas por nome e cada uma declara a divergência, mas um cliente que veja o painel numa dessas peles não vê a marca AIOSON. Cabe ao produto decidir se peles ousadas ficam como escolha do operador ou como assinatura.\n- **Mudança visual ampla de uma vez.** `--color-muted` aparece 131 vezes em 38 arquivos; remapear para `--fumaca` altera contraste em tudo ao mesmo tempo. É o efeito desejado, mas exige uma passada de QA visual por tela, não só por token.\n- **Reescrita do gate de UX, decidida.** O dono escolheu tinta como padrão do produto, então a linha `light mode default + dark toggle` em `project.context.md:64` e a seção de cor da `ui-spec` são reescritas nesta mesma feature. O risco que sobra é de registro: se a reescrita não acontecer junto com a entrega, os arquivos de contexto passam a contradizer o produto entregue.\n- **Medição incompleta.** Hover, pares com transparência (linhas) e as rotas além da entrada foram inspecionados por snapshot, não por screenshot com verificador; uma reprovação pode aparecer no protótipo canônico.\n- **Cor do portal sem uso.** `PortalConfig.primaryColor` é gravado por um input sem validação e não pinta nada. Com o portal recebendo a pele Aioson fixa, o campo fica órfão até a feature que decidir o destino de `apps/portal`, e o dono continua podendo editar uma cor que não aparece em lugar nenhum.\n- **Legado deixa de ser reversível** se algum slot além dos dois corrigidos mudar de valor. O padrão declarado da pele passa a escuro por decisão desta rodada, e isso está registrado; o que não pode mudar são os valores de cor.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "identified-gaps",
+      "title": "Identified gaps",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "- **Autoridade visual não resolvida na superfície visível** (nó `sq-002`). A direção existe (variant-a) mas o registro de identidade do projeto e o `design_skill` ainda apontam para o sistema anterior, e o `ui-spec` proíbe cores quentes. Rota nomeada: o dono decide (pergunta 9); o @refiner extrai o registro de identidade a partir da pele Aioson ao consolidar o protótipo canônico; o @product registra a troca de autoridade no PRD e o @architect atualiza `project.context.md` e a seção de cor da `ui-spec` na mesma feature.\n- **Home sem widgets de decisão** (regra `management-home-widgets`, R1-D-25). A exploração não toca composição, então não resolve; este briefing registra a lacuna e a devolve ao briefing visual do painel (pergunta 8).\n- **Primitivos de componente ausentes** (R1-D-19: só `button`, `card`, `dialog`). Pele tokeniza o que existe; input, badge, tabela, select e checkbox são markup local por tela e precisam ser remapeados um a um, ou nascer como primitivos antes.\n- **Fontes não entregues no protótipo registrado.** O registro da run exige protótipo sem recurso externo, então o `prototype.html` canônico só mostra as faces se estiverem instaladas; a cópia publicada como artefato carrega o Google Fonts. Em produção a entrega é por `next/font` e precisa ser verificada.\n- **Verificação por rota.** O verificador de runtime mediu a rota de entrada; hover e pares com alpha não foram medidos.\n- **Cookie de tema sem chamador** (`setThemeCookie`, observado nesta sessão). O SSR de tema está quebrado hoje e a pele herda a mesma trilha de código.\n- **i18n dos metadados de pele.** Teses e rótulos do seletor não existem nos bundles `pt-BR` e `en`; o canal Repositório e o login já estão fora do i18n (R1-D-28, R1-D-29), o que o seletor não deve repetir.\n- **Relação com o portal do cliente.** `apps/portal` é o destino de `PortalConfig` (nome, logo, cor), mas nenhum consumidor de `primaryColor` foi encontrado nele nesta sessão; o portal não foi inspecionado além do schema, do formulário e desse grep. Se o portal deve herdar a pele do painel, e se a cor gravada tem uso, é pergunta aberta.\n- **Padrão da pele Legado depende da polaridade do produto.** Se o padrão virar tinta, o prompt corretivo da run pede inverter o padrão da Legado e registrar.",
+      "original_hash": "b978267da4a8a7ff17c551c5714504e8c0a2066a181903129edd926ead623f23",
+      "current_text": "- **Autoridade visual: decidida, falta a mecânica** (nó `sq-002`). A palavra do dono existe por escrito e verbatim (`inputs/user-prompts.md`, item 3) e a seleção da variant-a confirma. O alvo não é trocar um skill por outro: a seção Visual system gate de `.aioson/config.md` diz que o motor de design é um só, que campo em branco resolve para `interface-design` e que `identity.md` é a entrada dele. Rota: `design_skill` em `project.context.md` passa a `interface-design` (ou fica vazio); o @refiner reextrai `.aioson/context/identity.md` a partir da pele Aioson antes da aprovação do briefing; o @product registra a troca de autoridade e reescreve a seção de cor da `ui-spec` no PRD. O manifesto do protótipo aprovado do canal Projetos continua apontando para o skill antigo como evidência histórica e não se edita.\n- **Home sem widgets de decisão** (regra `management-home-widgets`, R1-D-25). Decisão do dono: o protótipo canônico reproduz a home como ela é hoje, porque PROM-pp-06 proíbe a pele de mudar composição. A regra fica deslocada por promessa do dono, com a razão registrada no manifesto do protótipo, e R1-D-25 segue com dono no briefing visual do painel.\n- **Primitivos de componente ausentes** (R1-D-19: só `button`, `card`, `dialog`). Pele tokeniza o que existe; input, badge, tabela, select e checkbox são markup local por tela e precisam ser remapeados um a um, ou nascer como primitivos antes.\n- **Fontes não entregues no protótipo registrado.** O registro da run exige protótipo sem recurso externo, então o `prototype.html` canônico só mostra as faces se estiverem instaladas; a cópia publicada como artefato carrega o Google Fonts. Em produção a entrega é por `next/font` e precisa ser verificada.\n- **Verificação por rota.** O verificador de runtime mediu a rota de entrada; hover e pares com alpha não foram medidos.\n- **Cookie de tema sem chamador** (`setThemeCookie`, observado nesta sessão). O SSR de tema está quebrado hoje e a pele herda a mesma trilha de código.\n- **i18n dos metadados de pele.** Teses e rótulos do seletor não existem nos bundles `pt-BR` e `en`; o canal Repositório e o login já estão fora do i18n (R1-D-28, R1-D-29), o que o seletor não deve repetir.\n- **Relação com o portal do cliente: resolvida.** O portal usa uma cópia dos tokens do painel e consome de `PortalConfig` apenas `companyName`. Decisão do dono: o portal recebe o contrato de slots com a pele Aioson fixa, sem seletor. O destino de `apps/portal` como aplicação continua sendo a decisão 9 da auditoria e não é desta feature.\n- **Padrão da pele Legado: resolvido.** Com tinta escolhida como padrão do produto, o padrão declarado da Legado passa a escuro, como o prompt corretivo da run pede. Os valores de cor dela não mudam.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "sources",
+      "title": "Sources",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "O pacote `plans/painel-peles/visual-exploration.md` foi inventariado por `aioson briefing:sources . --slug=painel-peles --json` (um arquivo, documentação, política `read`, `needs_intent_question: true`). A intenção não vem do pacote e sim das fontes que ele aponta: a entrada congelada da exploração, com os prompts verbatim do dono, e a seleção feita em conversa nesta sessão. Nenhuma busca web foi realizada; a pesquisa consultada é o cache local da auditoria de 2026-09-03.\n\nO inventário abaixo lista só as fontes sob `plans/` e `researchs/`, como o verificador exige. O que foi consultado fora dessas áreas fica registrado aqui em prosa, com o fingerprint quando o CLI o gravou.\n\nExploração selecionada (caminhos e SHA-256 registrados pelo CLI dentro de SRC-001; recalculados nesta sessão e idênticos):\n\n- `.aioson/explorations/play-online-skins/runs/variant-a/prototype.html`, `sha256:004a77e961ce2e1e113f4755b8f001e12825aecdcd4e02394f14679cebd36b10`: direção selecionada, contrato de slots, oito peles, rotas por hash, tabela de contraste ao vivo.\n- `.aioson/explorations/play-online-skins/runs/variant-a/report.md`, `sha256:15bb626ada3b843443ba48b9b48d9b73418b1af27e1f2d4e35b87f6a56bd04ba`: contrato, tabela de peles, medições, avisos do verificador, mapeamento para produção, prompts reutilizáveis.\n- `.aioson/explorations/play-online-skins/inputs/task.md`, `sha256:2e030a4985f57297e4e1fef844d9a81ea2e28f0f9dd9dd16e24613ba4911575e`: objetivo congelado.\n- `.aioson/explorations/play-online-skins/intake.json`, `inputs/user-prompts.md` e `inputs/source-map.md`: pacote de entrada congelado, `input_hash` `47fbdba05935af27a3fd5a17730a356ab9b40fefaaf4cb58739774da8b8af92b` no `run-manifest.json`. Os prompts verbatim do dono estão em `inputs/user-prompts.md`, itens 2 e 3; preservar e mudar confirmados estão em `intake.json`.\n\nCódigo de produção consultado nesta sessão:\n\n- `apps/panel/app/globals.css` (`sha256:9c827b236a43d8b4ec34f86a2c646475af026dff0a377114b60bfcb002552e4b` no source-map da exploração) e `apps/panel/tailwind.config.ts` (`sha256:3803b163a967e92e85251aa6ceafc10781ea4e026ae01aefd431b96227808e2b`): tokens e mapa de utilitários atuais.\n- `apps/panel/lib/theme.ts`, `app/layout.tsx`, `components/providers/ThemeProvider.tsx`, `components/features/ThemeToggle.tsx`: cookie de tema, SSR e toggle; `setThemeCookie` sem chamador.\n- `apps/core/prisma/schema.prisma` (modelo `PortalConfig`), `apps/panel/app/(panel)/settings/page.tsx`, `apps/panel/lib/portal-actions.ts`: cor do portal; nenhum consumidor em `apps/portal`.\n\nAutoridades de contexto consultadas: `.aioson/context/project.context.md`, `.aioson/context/identity.md`, `.aioson/context/ui-spec-aioson-play-online.md`, `.aioson/briefings/project-deploy-channel/prototype-manifest.md`.\n\nConversa: sessão com o dono em 2026-09-03, origem do pedido inicial (\"visual mais premium já de primeira\"), do pedido das peles, da declaração do design system e da seleção da variant-a (\"gostei da opção variant-a escolhi ela\").\n\n### Source Inventory\n\n| Source | Path | Type | Role | Fingerprint | Usage | Purpose |\n|---|---|---|---|---|---|---|\n| SRC-001 | plans/painel-peles/visual-exploration.md | documentation | auxiliary | sha256:6b43340f41974c9b69a287d50631232bbc1da82d8050c3eacd1c696112b4e06f | consulted | Pacote promovido: aponta run selecionada, caminhos e fingerprints da exploração; exige separar direção visual de interação e escopo |\n| SRC-002 | researchs/play-online-gap-audit-2026/summary.md | research_summary | current_state | sha256:1300fc2c3ae6040c14ee3fbd544f17741d642a912042000300df43674bf4fee0 | consulted | Síntese da auditoria de 2026-09-03: dívida visual, decisões do dono em aberto, rota recomendada |\n| SRC-003 | researchs/play-online-gap-audit-2026/files/r1-play-online.md | research_evidence | current_state | sha256:fad9e14e72abcabd1998d3f5fc3d236f2750495069cbba32b12c03f1c287f994 | consulted | Achados R1-D-* e R1-E-* com evidência por arquivo e linha |\n\nOs fingerprints de SRC-002 e SRC-003 foram calculados por `sha256sum` nesta sessão, porque o inspetor só fingerprinta o pacote `plans/painel-peles/`.\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-pp-01 | Existe uma pele chamada Aioson que aplica o design system do dono (Tinta & Ouro) | conversa com o dono, sessão 2026-09-03 | verbatim em `.aioson/explorations/play-online-skins/inputs/user-prompts.md`, itens 2 e 3 | A assinatura do ecossistema no painel | required |\n| PROM-pp-02 | Existem peles clássicas além da Aioson | conversa com o dono, sessão 2026-09-03 | `inputs/user-prompts.md` item 2 (\"skin mais classicos\") | Familiaridade de painel de administração como opção | required |\n| PROM-pp-03 | Existem peles com cores mais diferentes e chamativas | conversa com o dono, sessão 2026-09-03 | `inputs/user-prompts.md` item 2 | Expressão além da marca, por escolha do operador | required |\n| PROM-pp-04 | O painel parece premium desde a primeira abertura | conversa com o dono, sessão 2026-09-03; SRC-002 | pedido inicial; summary.md seção \"visual premium\" | Qualidade percebida sem depender de pele ousada | required |\n| PROM-pp-05 | A direção é a variant-a: oito peles sobre um contrato de slots, cada uma com claro e escuro | conversa com o dono, sessão 2026-09-03; SRC-001 | seleção \"gostei da opção variant-a escolhi ela\"; SRC-001 \"Selected run\"; report.md \"As oito peles\" | Fonte de verdade da forma visual | required |\n| PROM-pp-06 | Pele muda paleta, vozes e acabamento; nunca composição, tela, ação ou estado | SRC-001 | pacote \"Required preservation\"; `intake.json` preserve[0]; report.md \"Register e composição\" | O painel continua o mesmo produto em qualquer pele | required |\n| PROM-pp-07 | Texto e estados medem 4,5:1 nos dois temas; foco e marcadores finos medem 3:1 via `--foco` | SRC-001 | `inputs/task.md` Goal (\"medidas por contraste\"); report.md \"Contraste medido\" | Fechar a dívida de contraste por contrato, não por tela | required |\n| PROM-pp-08 | A paleta atual sobrevive como pele Legado com o contraste corrigido, para a migração ser reversível | SRC-001 | `intake.json` change[2]; report.md tabela de peles | Sair do sistema antigo sem queimar a ponte | required |\n| PROM-pp-09 | Aioson é a pele padrão do painel | SRC-001 | `intake.json` change[1] | A primeira abertura é a marca; polaridade do tema fica na pergunta 1 | required |\n| PROM-pp-10 | Na pele Aioson o ouro fica reservado à marca, à ação primária e ao gate | SRC-001 | `intake.json` preserve[2] | Fidelidade ao DNA onde ele é assinatura | required |\n| PROM-pp-11 | Estado ativo da navegação, link de administrar visível, quebra de linha mobile e alvos de 44px, como o protótipo carrega | SRC-001 | report.md \"Decisões miúdas que valem para todas\" | Interação, não pele; entra ou vai ao briefing visual | deferred |\n| PROM-pp-12 | O servidor entrega pele e tema corretos no primeiro render, sem piscada | SRC-003 | R1-D-24; `apps/panel/app/layout.tsx` comentário D3-5 | Contrato já existente do architect que a pele não pode quebrar | required |\n| PROM-pp-13 | Editor de cor ou pele customizável pelo cliente | conversa com o dono, sessão 2026-09-03 | nenhum pedido nas mensagens do dono; a única cor editável é `PortalConfig.primaryColor`, do portal | Fora do pedido; ver opção C | not_applicable |",
+      "original_hash": "e1c170642bf1c41e5c0d4efdcfdf6b9f5f28e69705efbaf8afedd3fb867ad94b",
+      "current_text": "O pacote `plans/painel-peles/visual-exploration.md` foi inventariado por `aioson briefing:sources . --slug=painel-peles --json` (um arquivo, documentação, política `read`, `needs_intent_question: true`). A intenção não vem do pacote e sim das fontes que ele aponta: a entrada congelada da exploração, com os prompts verbatim do dono, e a seleção feita em conversa nesta sessão. Nenhuma busca web foi realizada; a pesquisa consultada é o cache local da auditoria de 2026-09-03.\n\nO inventário abaixo lista só as fontes sob `plans/` e `researchs/`, como o verificador exige. O que foi consultado fora dessas áreas fica registrado aqui em prosa, com o fingerprint quando o CLI o gravou.\n\nExploração selecionada (caminhos e SHA-256 registrados pelo CLI dentro de SRC-001; recalculados nesta sessão e idênticos):\n\n- `.aioson/explorations/play-online-skins/runs/variant-a/prototype.html`, `sha256:004a77e961ce2e1e113f4755b8f001e12825aecdcd4e02394f14679cebd36b10`: direção selecionada, contrato de slots, oito peles, rotas por hash, tabela de contraste ao vivo.\n- `.aioson/explorations/play-online-skins/runs/variant-a/report.md`, `sha256:15bb626ada3b843443ba48b9b48d9b73418b1af27e1f2d4e35b87f6a56bd04ba`: contrato, tabela de peles, medições, avisos do verificador, mapeamento para produção, prompts reutilizáveis.\n- `.aioson/explorations/play-online-skins/inputs/task.md`, `sha256:2e030a4985f57297e4e1fef844d9a81ea2e28f0f9dd9dd16e24613ba4911575e`: objetivo congelado.\n- `.aioson/explorations/play-online-skins/intake.json`, `inputs/user-prompts.md` e `inputs/source-map.md`: pacote de entrada congelado, `input_hash` `47fbdba05935af27a3fd5a17730a356ab9b40fefaaf4cb58739774da8b8af92b` no `run-manifest.json`. Os prompts verbatim do dono estão em `inputs/user-prompts.md`, itens 2 e 3; preservar e mudar confirmados estão em `intake.json`.\n\nCódigo de produção consultado nesta sessão:\n\n- `apps/panel/app/globals.css` (`sha256:9c827b236a43d8b4ec34f86a2c646475af026dff0a377114b60bfcb002552e4b` no source-map da exploração) e `apps/panel/tailwind.config.ts` (`sha256:3803b163a967e92e85251aa6ceafc10781ea4e026ae01aefd431b96227808e2b`): tokens e mapa de utilitários atuais.\n- `apps/panel/lib/theme.ts`, `app/layout.tsx`, `components/providers/ThemeProvider.tsx`, `components/features/ThemeToggle.tsx`: cookie de tema, SSR e toggle; `setThemeCookie` sem chamador.\n- `apps/core/prisma/schema.prisma` (modelo `PortalConfig`), `apps/panel/app/(panel)/settings/page.tsx`, `apps/panel/lib/portal-actions.ts`: cor do portal; nenhum consumidor em `apps/portal`.\n\nAutoridades de contexto consultadas: `.aioson/context/project.context.md`, `.aioson/context/identity.md`, `.aioson/context/ui-spec-aioson-play-online.md`, `.aioson/briefings/project-deploy-channel/prototype-manifest.md`.\n\nConversa: sessão com o dono em 2026-09-03, origem do pedido inicial (\"visual mais premium já de primeira\"), do pedido das peles, da declaração do design system e da seleção da variant-a (\"gostei da opção variant-a escolhi ela\").\n\n### Source Inventory\n\n| Source | Path | Type | Role | Fingerprint | Usage | Purpose |\n|---|---|---|---|---|---|---|\n| SRC-001 | plans/painel-peles/visual-exploration.md | documentation | auxiliary | sha256:6b43340f41974c9b69a287d50631232bbc1da82d8050c3eacd1c696112b4e06f | consulted | Pacote promovido: aponta run selecionada, caminhos e fingerprints da exploração; exige separar direção visual de interação e escopo |\n| SRC-002 | researchs/play-online-gap-audit-2026/summary.md | research_summary | current_state | sha256:1300fc2c3ae6040c14ee3fbd544f17741d642a912042000300df43674bf4fee0 | consulted | Síntese da auditoria de 2026-09-03: dívida visual, decisões do dono em aberto, rota recomendada |\n| SRC-003 | researchs/play-online-gap-audit-2026/files/r1-play-online.md | research_evidence | current_state | sha256:fad9e14e72abcabd1998d3f5fc3d236f2750495069cbba32b12c03f1c287f994 | consulted | Achados R1-D-* e R1-E-* com evidência por arquivo e linha |\n\nOs fingerprints de SRC-002 e SRC-003 foram calculados por `sha256sum` nesta sessão, porque o inspetor só fingerprinta o pacote `plans/painel-peles/`.\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-pp-01 | Existe uma pele chamada Aioson que aplica o design system do dono (Tinta & Ouro) | conversa com o dono, sessão 2026-09-03 | verbatim em `.aioson/explorations/play-online-skins/inputs/user-prompts.md`, itens 2 e 3 | A assinatura do ecossistema no painel | required |\n| PROM-pp-02 | Existem peles clássicas além da Aioson | conversa com o dono, sessão 2026-09-03 | `inputs/user-prompts.md` item 2 (\"skin mais classicos\") | Familiaridade de painel de administração como opção | required |\n| PROM-pp-03 | Existem peles com cores mais diferentes e chamativas | conversa com o dono, sessão 2026-09-03 | `inputs/user-prompts.md` item 2 | Expressão além da marca, por escolha do operador | required |\n| PROM-pp-04 | O painel parece premium desde a primeira abertura | conversa com o dono, sessão 2026-09-03; SRC-002 | pedido inicial; summary.md seção \"visual premium\" | Qualidade percebida sem depender de pele ousada; provada pelos critérios observáveis da seção 5 (primeiro render correto, faces entregues, chrome tematizado, matriz de contraste), não por juízo de gosto | required |\n| PROM-pp-05 | A direção é a variant-a: oito peles sobre um contrato de slots, cada uma com claro e escuro | conversa com o dono, sessão 2026-09-03; SRC-001 | seleção \"gostei da opção variant-a escolhi ela\"; SRC-001 \"Selected run\"; report.md \"As oito peles\" | Fonte de verdade da forma visual | required |\n| PROM-pp-06 | Pele muda paleta, vozes e acabamento; nunca composição, tela, ação ou estado | SRC-001 | pacote \"Required preservation\"; `intake.json` preserve[0]; report.md \"Register e composição\" | O painel continua o mesmo produto em qualquer pele | required |\n| PROM-pp-07 | Texto e estados medem 4,5:1 nos dois temas; foco e marcadores finos medem 3:1 via `--foco` | SRC-001 | `inputs/task.md` Goal (\"medidas por contraste\"); report.md \"Contraste medido\" | Fechar a dívida de contraste por contrato, não por tela | required |\n| PROM-pp-08 | A paleta atual sobrevive como pele Legado com o contraste corrigido, para a migração ser reversível | SRC-001 | `intake.json` change[2]; report.md tabela de peles | Sair do sistema antigo sem queimar a ponte | required |\n| PROM-pp-09 | Aioson é a pele padrão do painel | SRC-001 | `intake.json` change[1] | A primeira abertura é a marca; polaridade do tema fica na pergunta 1 | required |\n| PROM-pp-10 | Na pele Aioson o ouro fica reservado à marca, à ação primária e ao gate | SRC-001 | `intake.json` preserve[2] | Fidelidade ao DNA onde ele é assinatura | required |\n| PROM-pp-11 | Estado ativo da navegação com `aria-current` e link de administrar sempre visível, com alvo de 44px no toque | SRC-001 | report.md \"Decisões miúdas que valem para todas\" | Acessibilidade que o protótipo já carrega; entra nesta feature por decisão do dono | required |\n| PROM-pp-12 | O servidor entrega pele e tema corretos no primeiro render, sem piscada | SRC-003 | R1-D-24; `apps/panel/app/layout.tsx` comentário D3-5 | Contrato já existente do architect que a pele não pode quebrar | required |\n| PROM-pp-13 | Editor de cor ou pele customizável pelo cliente | conversa com o dono, sessão 2026-09-03 | nenhum pedido nas mensagens do dono; a única cor editável é `PortalConfig.primaryColor`, do portal | Fora do pedido; confirmado nesta rodada que o campo é gravado e não é consumido, e que retirar a coluna pertence à feature que decidir o destino de `apps/portal` | not_applicable |\n| PROM-pp-14 | O operador troca de pele e de tema dentro do painel, com pré-visualização antes de aplicar e volta ao padrão | conversa com o dono, sessão 2026-09-03 | `inputs/user-prompts.md` item 2 (\"criar peles ... e criar outras\"); solution-options.md, superfície de gestão | A troca é a capacidade central da feature; sem ela as oito peles não são alcançáveis | required |\n| PROM-pp-15 | Quebra de linha da navegação e das abas no mobile, com alvos por largura de tela | SRC-001 | report.md \"Decisões miúdas que valem para todas\" | Comportamento de shell que o painel não tem (R1-D-21); roteado ao briefing visual do painel | deferred |",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "open-questions",
+      "title": "Open questions",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "1. `[decision-required]` **Tema padrão do produto: claro ou tinta?** O gate de UX aprovado e a `ui-spec` dizem claro; o DNA é tinta por padrão e a pele Aioson declara tinta. Recomendação: manter claro como padrão do produto, sem reabrir o gate, com a Aioson abrindo em porcelana calibrada; o padrão declarado de cada pele vira preferência sugerida ao trocar de pele, não padrão do produto. Consequência da alternativa: reescrever gate e `ui-spec`, e inverter o padrão da Legado.\n2. `[decision-required]` **Quais peles entram no produto agora?** As oito (opção A), ou Aioson e Legado primeiro com as seis restantes atrás de sinalizador (opção B). Recomendação: A, porque cada pele é um bloco de CSS já medido e o custo real está nas fontes, que a pergunta 6 mede; B se o orçamento de fontes ou o QA visual por pele não couber na fase.\n3. `[decision-required]` **A pele é da instalação ou da pessoa, e MEMBER escolhe?** Por instalação, o dono define a aparência do painel para todos; por pessoa, cada usuário tem a sua. Um cookie é por navegador: quem entra de outro computador volta ao padrão até escolher de novo. A alternativa durável por pessoa é gravar a preferência no registro do usuário e reemitir o cookie no login. Recomendação: por pessoa, começando pelo cookie ao lado do tema, porque é o mesmo mecanismo e não cria dado novo no banco; a preferência no registro do usuário fica como evolução se a volta ao padrão em outro navegador incomodar; MEMBER escolhe a própria.\n4. `[decision-required]` **As mudanças de interação do protótipo entram nesta feature?** Estado ativo da navegação e link de administrar visível são pequenas e de acessibilidade; a quebra de linha mobile e os alvos por largura são um comportamento de shell que o painel não tem hoje (R1-D-21). Recomendação: as duas primeiras entram como acompanhantes, o mobile vai para o briefing visual do painel.\n5. `[decision-required]` **O que fazer com `PortalConfig.primaryColor`?** Manter como cor do portal do cliente, sem relação com o painel; ou fazer o portal herdar a pele; ou retirar, já que nenhum consumidor foi encontrado. Recomendação: confirmar o uso no portal; se houver, manter como cor do portal e validar o hex; herdar a pele fica como evolução (opção C).\n6. `[research-able]` **Orçamento de fontes por pele.** Medir o peso de `next/font` para Inter, JetBrains Mono, Fraunces, Manrope, IBM Plex Sans e IBM Plex Mono, e decidir se peles carregam a face só quando ativas.\n7. `[testable]` **Hover e pares com transparência.** Medir no protótipo canônico os estados de hover e as bordas com alpha em todas as combinações, que a exploração não mediu.\n8. `[out-of-scope]` **Home com widgets de decisão.** A regra `management-home-widgets` e R1-D-25 pedem 3 a 6 widgets com um focal; é composição, pertence ao briefing visual do painel, não a pele.\n9. `[decision-required]` **O DNA Tinta & Ouro passa a ser a autoridade visual do painel?** Isso troca `design_skill` em `project.context.md`, reescreve `identity.md` (que recusa trocar o verde) e a seção de cor da `ui-spec`. A seleção da variant-a implica sim; falta a palavra do dono por escrito. Recomendação: sim, com o @refiner extraindo o registro de identidade da pele Aioson.\n10. `[testable]` **Zero flash no servidor.** Confirmar, com JavaScript desligado e na primeira pintura, que pele e tema saem do cookie; hoje o cookie de tema nunca é gravado. Quem já usa o painel tem o tema gravado só no `localStorage` pelo next-themes: esse valor precisa ser honrado uma vez e migrado para o cookie, sem obrigar a escolher de novo.\n11. `[decision-required]` **Quando migrar, em relação ao canal Projetos?** Depois do fechamento da fase 4 de `project-deploy-channel`, ou em branch sincronizada. Recomendação: depois do fechamento, porque o card Deploy está sendo corrigido sobre os tokens antigos.",
+      "original_hash": "c32f48099de2497515823c270d7b35e9e7efc20d78c8960d7f6e5b39a25ad555",
+      "current_text": "Rodada de refinamento de 2026-09-03: as decisões abaixo foram tomadas pelo dono sobre o review do @refiner e passam a valer como entrada do PRD. O que sobrou não é decisão de produto; cada item tem dono nomeado.\n\n### Decidido\n\n1. **Tema padrão do produto: tinta.** O painel abre na pele Aioson em tinta, como o aioson.com e o Play desktop já abrem. A linha `light mode default + dark toggle` em `project.context.md:64` e a seção de cor da `ui-spec` são reescritas nesta mesma feature. O padrão declarado de cada pele é o tema em que ela abre enquanto ninguém escolheu tema; depois da primeira escolha, o tema da pessoa vale em qualquer pele. O padrão declarado da Legado passa a escuro, sem mexer nos valores de cor dela.\n2. **Entram as oito peles**, todas como promessas obrigatórias, em duas fatias verticais: contrato de slots, Aioson e Legado na primeira; Grafite, Papel, Forja, Aurora, Cobalto e Solar na segunda. Nenhuma promessa é rebaixada.\n3. **A preferência é por pessoa, em cookie.** Pele e tema em cookies gravados pelo servidor e lidos no `RootLayout`, sem dado novo no banco; quem entra de outro navegador volta ao padrão até escolher de novo. Os dois ficam sem `domain` compartilhado, ao contrário dos cookies de sessão e de locale, porque o portal lê um cookie de mesmo nome e não conhece as peles. Quem alcança o painel hoje é decisão do canal Projetos (QA-PDC-03), não desta feature: quem entra escolhe a própria pele.\n4. **A escolha mora em Configurações, num card Aparência**, com pré-visualização das oito peles e do tema, aplicar e redefinir; o atalho de tema continua na topbar. Rótulos em `pt-BR` e `en`, sem repetir os cards que hoje estão fora do i18n.\n5. **Interações do protótipo:** entram o estado ativo da navegação e o link de administrar sempre visível com alvo de 44px no toque. A quebra de linha no mobile e os alvos por largura de tela vão para o briefing visual do painel.\n6. **A home não muda.** O protótipo canônico reproduz a composição atual em cada pele. Os widgets de decisão que a regra `management-home-widgets` pede continuam com dono no briefing visual, e a razão do deslocamento fica registrada no manifesto do protótipo.\n7. **O portal do cliente recebe o contrato de slots e a pele Aioson fixa**, sem seletor e sem cookie de pele, para o cliente final não ficar com o sistema aposentado e para a pele do operador não atravessar. `PortalConfig.primaryColor` não é retirado aqui.\n\n### Em aberto, com dono nomeado\n\n8. `[testable]` **Hover e pares com transparência.** Medir no protótipo canônico os estados de hover e as bordas com alpha em todas as combinações, que a exploração não mediu. Dono: @refiner, na rota do protótipo.\n9. `[testable]` **Zero flash no servidor.** Confirmar, com JavaScript desligado e na primeira pintura, que pele e tema saem do cookie. Quem já usa o painel tem o tema gravado só no `localStorage` pelo next-themes: esse valor é honrado uma vez e promovido a cookie, sem obrigar a escolher de novo. Dono: @qa.\n10. `[engineering]` **Entrega das fontes.** Não é decisão de produto: `next/font` com todas as faces, `preload` verdadeiro só nas faces da pele padrão e falso nas demais, provado por rede ao trocar de pele. Dono: @planner.\n11. `[engineering]` **Momento da migração.** Caminho principal, depois do fechamento da fase 4 de `project-deploy-channel`. Caminho alternativo, branch sincronizada, se o canal ficar parado por mais de uma iteração nas decisões QA-PDC-02 e QA-PDC-03. Dono: @planner ou @pm.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "additional-files",
+      "title": "Additional files",
+      "source_path": ".aioson/briefings/painel-peles/briefings.md",
+      "original_text": "- `.aioson/briefings/painel-peles/solution-options.md`: três formatos de entrega (A, B, C), comparação e recomendação para o @product.",
+      "original_hash": "43a831859c8f7a174c115f24b5f21ee099b9d89613df479ada3d0e1e22981ceb",
+      "current_text": "- `.aioson/briefings/painel-peles/solution-options.md`: três formatos de entrega (A, B, C), comparação e recomendação para o @product.",
+      "status": "unchanged",
+      "comments_count": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "A pergunta 1 recomenda manter claro como padrão para 'não reabrir o gate de UX'. Essa economia não existe: a pergunta 9 e a seleção da variant-a já obrigam a reescrever a seção de cor da ui-spec (ui-spec-aioson-play-online.md:79-80, 'cool slate, sem cores quentes'), porque a pele Aioson é quente por definição. Do gate sobra só a linha 'light mode default + dark toggle' em project.context.md:64. A ui-spec justifica o claro com 'maioria dos owners B2B prefere light em produtividade', sem fonte: é crença, não evidência. Do outro lado, a autoridade fixada pelo dono é tinta por padrão (inputs/user-prompts.md, item 3), o site aioson.com e o Play desktop já abrem em tinta, a pele Aioson declara tinta como padrão, e o pedido inicial foi 'visual mais premium já de primeira'. A síntese da auditoria (summary.md, decisão 2) recomenda tinta; o briefing recomenda claro. As duas recomendações saíram do mesmo processo e só o dono fecha.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Qual é a polaridade padrão do painel na primeira abertura?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "tinta-padrao",
+          "label": "Tinta por padrão, porcelana a um clique",
+          "description": "O painel abre na pele Aioson em tinta, como o site e o desktop. O toggle de tema continua na topbar e a escolha de claro fica gravada em cookie por pessoa.",
+          "impact": "Reescreve a linha do gate em project.context.md:64 e a seção de cor da ui-spec, que a pergunta 9 já reescreve de qualquer jeito. Inverte o padrão declarado da Legado para escuro, como o prompt corretivo da run pede. Quem já usa o painel em claro mantém o claro pela migração do localStorage para o cookie (pergunta 10).",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/explorations/play-online-skins/inputs/user-prompts.md",
+            "researchs/play-online-gap-audit-2026/summary.md",
+            ".aioson/explorations/play-online-skins/runs/variant-a/report.md",
+            ".aioson/context/project.context.md"
+          ]
+        },
+        {
+          "id": "claro-padrao",
+          "label": "Claro por padrão, tinta como preferência",
+          "description": "O painel abre na pele Aioson em porcelana calibrada. O padrão declarado de cada pele vira sugestão ao trocar de pele, não padrão do produto.",
+          "impact": "Mantém a linha do gate e a Legado como está. A primeira abertura mostra a marca em porcelana, não a assinatura tinta que o ecossistema adotou. A seção de cor da ui-spec ainda precisa ser reescrita pela pergunta 9, então a economia fica em uma linha.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/context/ui-spec-aioson-play-online.md",
+            ".aioson/context/identity.md"
+          ]
+        },
+        {
+          "id": "segue-o-sistema",
+          "label": "Segue o sistema operacional na primeira visita",
+          "description": "Sem cookie, o painel abre no tema que a máquina pede (prefers-color-scheme). Depois da primeira escolha, o cookie manda. Hoje isso está desligado de propósito: o ThemeProvider usa enableSystem={false} (apps/panel/components/providers/ThemeProvider.tsx).",
+          "impact": "Quem opera no escuro abre no escuro. Em troca, o produto perde a primeira impressão única: a pele Aioson aparece ora em tinta ora em porcelana conforme a máquina. O servidor não conhece a preferência do sistema, então o primeiro render sairia no padrão declarado e o cliente corrigiria depois, que é a piscada proibida por PROM-pp-12. Só fecha com consulta de mídia no CSS, não por JavaScript.",
+          "recommended": false,
+          "evidence_refs": [
+            "apps/panel/components/providers/ThemeProvider.tsx",
+            "apps/panel/app/layout.tsx"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "tinta-padrao"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/context/ui-spec-aioson-play-online.md",
+        ".aioson/context/project.context.md",
+        ".aioson/explorations/play-online-skins/inputs/user-prompts.md"
+      ]
+    },
+    {
+      "id": "F2",
+      "section_id": "proposed-solution",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "A pergunta 2 põe A (oito peles) e B (Aioson e Legado, seis atrás de sinalizador) como escolha de escopo. PROM-pp-02 e PROM-pp-03 estão como required e o verificador de fontes conta 11 promessas required; B rebaixa as duas para parcial, e o contrato de completude exige aprovação explícita do dono para rebaixar promessa required. O argumento de custo de B (fontes) é menor do que o briefing registra: com next/font, cada família declarada vira @font-face auto-hospedado e o arquivo só baixa quando um elemento renderizado usa a família, desde que preload seja false para as faces fora da pele padrão (preload true, que é o default, injeta link rel=preload e baixaria tudo). O custo real que sobra é o QA visual por combinação, e a exploração já mediu as dezesseis por contraste.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Quais peles entram nesta feature?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "todas-oito-faseadas",
+          "label": "As oito, entregues em duas fatias",
+          "description": "As oito peles ficam required no PRD. O @planner entrega o contrato de slots, a Aioson e a Legado na primeira fatia vertical, e as seis restantes na segunda, com o verificador de runtime medindo cada pele por rota.",
+          "impact": "Nenhuma promessa rebaixada. A primeira fatia já corrige contraste e SSR. Cada pele extra custa um bloco de CSS já medido, as faces com preload false, e teses e rótulos em pt-BR e en.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/explorations/play-online-skins/runs/variant-a/report.md",
+            ".aioson/briefings/painel-peles/solution-options.md"
+          ]
+        },
+        {
+          "id": "aioson-legado-primeiro",
+          "label": "Aioson e Legado agora, seis adiadas",
+          "description": "Opção B: só duas peles visíveis. Grafite, Papel, Forja, Aurora, Cobalto e Solar ficam no CSS atrás de sinalizador, sem seletor, até um segundo corte.",
+          "impact": "PROM-pp-02 e PROM-pp-03 passam de required para deferred, com a aprovação do dono registrada no PRD. O pedido nominal por peles clássicas e chamativas fica sem data. Menos QA visual nesta fase.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/briefings/painel-peles/solution-options.md"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "todas-oito-faseadas"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/painel-peles/solution-options.md",
+        ".aioson/docs/feature-completeness-contract.md"
+      ]
+    },
+    {
+      "id": "F3",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "A pergunta 3 oferece 'gravar a preferência no registro do usuário' como alternativa durável. Esse registro não existe: o schema não tem tabela de usuário. A identidade que o painel conhece é o ownerUserId do aioson.com em Installation (apps/core/prisma/schema.prisma:290-311, uma linha) e em OwnerSession (820-839, uma linha por sessão). Guardar por pessoa exigiria tabela nova chaveada pelo user_id do aioson.com. Além disso, MEMBER não alcança o painel hoje: checkWorkspaceMembership aprova só OWNER e ADMIN (apps/panel/lib/auth-actions.ts:614-616) e o QA do canal Projetos mantém isso aberto como QA-PDC-03, dependente da decisão 4 da auditoria. 'MEMBER escolhe?' não é desta feature: quem consegue entrar escolhe a própria, e quem entra é decisão do canal. Detalhe de encaixe: os cookies de sessão e de locale usam domain .PLAY_ONLINE_DOMAIN (apps/panel/lib/session.ts, apps/panel/middleware.ts); o de tema não, então com domínio configurado a preferência de tema é por host. O cookie de pele deve seguir o padrão dos outros dois.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Onde a preferência de pele e tema vive?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "cookie-por-navegador",
+          "label": "Por pessoa, em cookie, sem dado novo",
+          "description": "Pele e tema em cookies gravados pelo servidor (aioson_theme e um aioson_skin), lidos no RootLayout. Quem entra de outro navegador volta ao padrão até escolher de novo.",
+          "impact": "Mesmo mecanismo que o tema já deveria usar, e corrige R1-D-24 no caminho. Nenhuma tabela nova; voltar ao padrão em outro navegador é a limitação aceita. Ressalva medida nesta sessão: o portal lê um cookie de mesmo nome (apps/portal/lib/theme.ts:5) e não conhece as peles, então estes dois cookies ficam sem domain compartilhado, ao contrário dos de sessão e locale. Dar domain a eles vazaria a escolha do painel para o portal.",
+          "recommended": true,
+          "evidence_refs": [
+            "apps/panel/lib/theme.ts",
+            "apps/portal/lib/theme.ts",
+            "apps/panel/app/layout.tsx",
+            "apps/panel/lib/session.ts",
+            "apps/panel/middleware.ts"
+          ]
+        },
+        {
+          "id": "por-instalacao",
+          "label": "Por instalação, o dono decide para todos",
+          "description": "A pele é uma coluna em Installation (ou uma linha de configuração de aparência) e vale para todo mundo que entra. O tema continua por pessoa em cookie, ou também vira da instalação.",
+          "impact": "Cria dado novo e uma migração. A aparência vira marca da instalação, coerente com um dono que quer o painel com a cara dele para a equipe. Quem entra não escolhe. Exige uma regra para o que ADMIN vê no seletor.",
+          "recommended": false,
+          "evidence_refs": [
+            "apps/core/prisma/schema.prisma"
+          ]
+        },
+        {
+          "id": "por-pessoa-duravel",
+          "label": "Por pessoa, durável no banco",
+          "description": "Tabela nova de preferências chaveada pelo user_id do aioson.com; no login o servidor reemite os cookies a partir dela.",
+          "impact": "A preferência sobrevive a trocar de navegador. Custa tabela, migração e um passo no login. É o único formato que compensa se ADMIN e MEMBER passarem a entrar em número.",
+          "recommended": false,
+          "evidence_refs": [
+            "apps/core/prisma/schema.prisma",
+            "apps/panel/lib/auth-actions.ts"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "cookie-por-navegador"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/core/prisma/schema.prisma",
+        "apps/panel/lib/auth-actions.ts",
+        ".aioson/context/qa-report-project-deploy-channel.md"
+      ]
+    },
+    {
+      "id": "F4",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O briefing diz três vezes que 'onde a pele é escolhida (Configurações ou topbar)' é escopo de produto, mas nenhuma das onze perguntas faz essa pergunta. Hoje o toggle de tema mora em apps/panel/components/features/UserMenu.tsx, na topbar, ao lado do LocaleSwitcher; a página Configurações (apps/panel/app/(panel)/settings/page.tsx) é uma pilha de cards com um card de formulário (Portal Dashboard). A exploração não tem superfície de escolha: a troca de pele na variant-a é um controle de bancada da exploração, não um seletor do produto, então o protótipo canônico precisa desenhar essa tela. O namespace settings existe nos bundles pt-BR e en; três cards da página (Portal Dashboard, SSH Deploy Key, Workspace) estão em pt-BR fixo, fora do i18n, e o seletor não deve repetir isso.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Onde o operador troca de pele?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "configuracoes-aparencia",
+          "label": "Card Aparência em Configurações, toggle de tema na topbar",
+          "description": "Um card Aparência na página Configurações com as oito peles em pré-visualização, o tema, aplicar e redefinir. O toggle de tema continua na topbar como atalho.",
+          "impact": "A pré-visualização ganha espaço e Configurações ganha o primeiro card que o dono realmente edita. Rótulos em settings.appearance nos dois bundles. Trocar de pele exige ir a Configurações, aceitável para uma escolha rara.",
+          "recommended": true,
+          "evidence_refs": [
+            "apps/panel/app/(panel)/settings/page.tsx",
+            "apps/panel/components/features/UserMenu.tsx",
+            ".aioson/briefings/painel-peles/solution-options.md"
+          ]
+        },
+        {
+          "id": "menu-topbar",
+          "label": "Menu compacto na topbar",
+          "description": "Um menu de pele ao lado do toggle de tema no UserMenu, com os oito nomes e uma amostra de cor, sem pré-visualização.",
+          "impact": "Troca a um clique de qualquer tela. Sem espaço para pré-visualizar a tese da pele; a topbar acumula três controles de preferência ao lado do e-mail.",
+          "recommended": false,
+          "evidence_refs": [
+            "apps/panel/components/features/UserMenu.tsx"
+          ]
+        },
+        {
+          "id": "ambos",
+          "label": "Card em Configurações mais menu na topbar",
+          "description": "O card completo em Configurações e o menu compacto na topbar apontando para ele.",
+          "impact": "Duas superfícies para manter em sincronia e testar. Só vale se a troca de pele for frequente, o que o pedido do dono não indica.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "configuracoes-aparencia"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/panel/components/features/UserMenu.tsx",
+        "apps/panel/app/(panel)/settings/page.tsx",
+        "apps/panel/i18n/messages/pt-BR.json"
+      ]
+    },
+    {
+      "id": "F5",
+      "section_id": "sources",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O mapa de promessas não tem a promessa central da feature: o operador troca de pele e de tema dentro do painel. PROM-pp-05 registra a direção e PROM-pp-09 o padrão; nenhuma linha diz que a troca existe, com pré-visualização e volta ao padrão. As capacidades listadas em solution-options.md (trocar, pré-visualizar, aplicar, redefinir, alternar tema) ficam sem promessa de origem, e o CAP principal do PRD precisa de uma linha PROM para rastrear.",
+      "recommendation": "Adicionar PROM-pp-14: 'O operador troca de pele e de tema dentro do painel, com pré-visualização antes de aplicar e volta ao padrão', fonte conversa com o dono (inputs/user-prompts.md, item 2: 'criar peles ... e criar outras') mais solution-options.md, estado required. A pré-visualização entra na mesma promessa porque é o que torna operável uma escolha entre oito peles.",
+      "status": "accepted",
+      "note": "",
+      "question": "Adicionar a promessa da troca de pele ao mapa?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/explorations/play-online-skins/inputs/user-prompts.md",
+        ".aioson/briefings/painel-peles/solution-options.md"
+      ]
+    },
+    {
+      "id": "F6",
+      "section_id": "identified-gaps",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A pergunta 9 diz que 'falta a palavra do dono por escrito' sobre o DNA como autoridade. Ela existe: inputs/user-prompts.md, item 3, registra verbatim 'O design system do meu projeto é: [caminho do DNA variant-d]', e a seleção da variant-a confirma. O que falta é a mecânica, e o briefing aponta parte dela para o lugar errado. A seção Visual system gate de .aioson/config.md diz que design_skill em branco resolve para interface-design, que nenhum agente escolhe skill, e que identity.md é a entrada do único sistema. O alvo então não é trocar aioson-play-os-ui por outro skill: é esvaziar o campo (ou gravar interface-design) e reextrair identity.md a partir da pele Aioson. O manifesto do protótipo aprovado do canal Projetos (.aioson/briefings/project-deploy-channel/prototype-manifest.md:5-6) continua ligado ao skill antigo como evidência histórica de um protótipo aprovado e não se edita.",
+      "recommendation": "Sim. O PRD registra a troca de autoridade citando user-prompts.md item 3. project.context.md passa a design_skill: interface-design (ou vazio) na mesma feature, pelo @architect via @planner. O @refiner reextrai .aioson/context/identity.md a partir da pele Aioson e do DNA durante a rota do protótipo, antes da aprovação do briefing. A seção de cor da ui-spec é reescrita pelo @product no PRD. O manifesto do canal Projetos fica como está e o card Deploy herda os slots pelo remapeamento sem mudar de classe.",
+      "status": "accepted",
+      "note": "",
+      "question": "Tratar a autoridade visual como decidida e registrar só a mecânica?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/config.md",
+        ".aioson/explorations/play-online-skins/inputs/user-prompts.md",
+        ".aioson/context/identity.md",
+        ".aioson/briefings/project-deploy-channel/prototype-manifest.md"
+      ]
+    },
+    {
+      "id": "F7",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A pergunta 4 recomenda que estado ativo da navegação e link de administrar visível entrem como acompanhantes e que o mobile vá para o briefing visual. O mapa diz outra coisa: PROM-pp-11 junta os quatro itens numa promessa só, com estado deferred. Se a recomendação for aceita, o mapa contradiz o PRD. A evidência de cada item está no relatório da run: Sidebar.tsx:39-52 sem aria-current e AppLauncherTile.tsx:105-111 escondendo o link até o hover; a quebra de linha mobile e os alvos por largura são comportamento de shell que o painel não tem (R1-D-21).",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Quais interações do protótipo entram nesta feature?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "par-a11y-entra-mobile-adiado",
+          "label": "Estado ativo e link visível entram; mobile adiado",
+          "description": "PROM-pp-11 se divide: 11a required (aria-current na navegação com barra no metal do produto; link de administrar sempre visível com alvo de 44px no toque) e 11b deferred (quebra de linha mobile e alvos por largura), roteada ao briefing visual do painel.",
+          "impact": "Duas correções de acessibilidade pequenas, já desenhadas no protótipo, fecham R1-D-22 no caminho. O mobile fica registrado com dono, não esquecido.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/explorations/play-online-skins/runs/variant-a/report.md",
+            "apps/panel/components/features/Sidebar.tsx",
+            "apps/panel/components/features/AppLauncherTile.tsx"
+          ]
+        },
+        {
+          "id": "tudo-adiado",
+          "label": "Nada entra; pele é só pele",
+          "description": "PROM-pp-11 fica deferred inteira. O protótipo canônico mantém essas interações apenas como demonstração não vinculante.",
+          "impact": "Escopo mais puro. A navegação segue sem estado ativo e o link de administrar segue invisível até o hover em toda pele nova.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "tudo-entra",
+          "label": "Os quatro itens entram",
+          "description": "PROM-pp-11 vira required inteira, incluindo o comportamento mobile do shell.",
+          "impact": "Traz comportamento de shell (R1-D-21) para uma feature de tokens e cresce o QA para larguras que o painel nunca testou.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "par-a11y-entra-mobile-adiado"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/explorations/play-online-skins/runs/variant-a/report.md"
+      ]
+    },
+    {
+      "id": "F8",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A regra do projeto management-home-widgets diz que, para o @refiner, um protótipo de domínio de gestão sem home com widgets de decisão é achado bloqueante, e o nó vq-000 do brain diz que regra do projeto vence o brain. A pergunta 8 classifica os widgets como out-of-scope e PROM-pp-06, promessa do dono, proíbe a pele de mudar composição. Regra e promessa colidem no protótipo canônico que esta feature precisa antes da aprovação. O verificador da exploração já avisou ('Home de gestão sem widgets de decisão') e o relatório respondeu com a razão. O dono precisa dizer qual das duas manda aqui, e a resposta fica registrada no manifesto do protótipo.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O protótipo canônico das peles reproduz a home atual ou ganha widgets?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "pele-sem-composicao",
+          "label": "Reproduz a home atual; widgets vão ao briefing visual",
+          "description": "O protótipo mostra a home como ela é hoje (lista de apps), em cada pele. O aviso da regra é respondido no manifesto com a razão: PROM-pp-06 e register operate. R1-D-25 segue registrado com dono no briefing visual do painel.",
+          "impact": "Escopo fiel ao pedido. A regra fica deslocada por promessa do dono, com a razão gravada. A home continua sem widgets até o briefing visual.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/rules/management-home-widgets.md",
+            ".aioson/explorations/play-online-skins/runs/variant-a/report.md"
+          ]
+        },
+        {
+          "id": "widgets-entram",
+          "label": "A feature ganha 3 a 6 widgets na home",
+          "description": "O protótipo e o PRD incluem uma home com widgets alimentados pelo estado real (apps rodando, pendências do canal, certificados, últimas publicações).",
+          "impact": "Cumpre a regra e fecha R1-D-25, mas muda composição, contradiz PROM-pp-06 e junta duas features numa só: dados reais, drill-down e QA de widget entram no escopo.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/rules/management-home-widgets.md"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "pele-sem-composicao"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/rules/management-home-widgets.md"
+      ]
+    },
+    {
+      "id": "F9",
+      "section_id": "proposed-solution",
+      "category": "ambiguity",
+      "severity": "low",
+      "blocking": false,
+      "text": "O critério candidato 'A pele Legado reproduz o painel atual com as duas correções de contraste e nada mais' não é literalmente atingível. Toda pele vive no contrato, e o contrato obriga faces entregues, chrome tematizado e --foco; o painel de hoje não entrega fonte nenhuma (Inter e JetBrains Mono declarados em apps/panel/tailwind.config.ts, sem next/font). A Legado no relatório da run já tem vozes Inter, Georgia itálico e JetBrains Mono. Ou seja: a Legado vai renderizar Inter de verdade, terá anel de foco calibrado e seleção tematizada. Isso é mais do que 'duas correções'.",
+      "recommendation": "Definir a Legado como: os mesmos valores hex do globals.css atual para cada slot que ela mapeia, mais as duas correções de contraste (sobre-marca escuro no claro; fumaça a 5,28:1), e as obrigações do contrato que valem para toda pele (faces entregues, chrome tematizado, --foco, vozes). O critério de aceitação passa a ser 'nenhum slot da Legado muda de valor além dos dois corrigidos', medível por diff de tokens.",
+      "status": "accepted",
+      "note": "",
+      "question": "Como definir 'reproduz' para a Legado?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/panel/app/globals.css",
+        "apps/panel/tailwind.config.ts",
+        ".aioson/explorations/play-online-skins/runs/variant-a/report.md"
+      ]
+    },
+    {
+      "id": "F10",
+      "section_id": "risks",
+      "category": "risk",
+      "severity": "low",
+      "blocking": false,
+      "text": "O risco 'Peso de fontes' e a pergunta 6 tratam as seis famílias como custo cumulativo na primeira carga. Não é o que next/font faz: cada família declarada vira @font-face auto-hospedado e o arquivo só é baixado quando um elemento renderizado usa a família. A exceção é o preload, true por padrão, que injeta link rel=preload para cada face e aí sim baixaria tudo. Com preload true só nas faces da pele padrão e false nas demais, uma pele inativa custa bytes de CSS, não de fonte.",
+      "recommendation": "Transformar a pergunta 6 de decisão em controle de engenharia para o @planner: declarar todas as faces com next/font, subset latin, display swap, preload true só para as faces da pele padrão; medir a primeira carga da pele padrão como critério (Inter mais JetBrains Mono mais a serif do sistema) e provar por rede que trocar para Papel baixa Fraunces só então. O risco no briefing passa a 'preload mal configurado baixa tudo', que é testável.",
+      "status": "accepted",
+      "note": "",
+      "question": "Reclassificar o orçamento de fontes?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/panel/tailwind.config.ts",
+        ".aioson/explorations/play-online-skins/runs/variant-a/report.md"
+      ]
+    },
+    {
+      "id": "F11",
+      "section_id": "risks",
+      "category": "risk",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A colisão com o canal Projetos está confirmada no estado atual: .aioson/context/dev-state.md mostra project-deploy-channel na fase 4, in_progress, esperando o @qa; QA-PDC-02 e QA-PDC-03 são decisões do dono sem data; DeployChannelCard.tsx e apps/core/src/lifecycle/deploy.ts estão modificados na árvore de trabalho. A pergunta 11 recomenda 'depois do fechamento', mas o fechamento depende de decisões que podem demorar, e aí a migração de tokens fica presa a outra feature.",
+      "recommendation": "Registrar no PRD a dependência 'entra depois do fechamento da fase 4 do canal Projetos' como caminho principal, e um caminho alternativo explícito: se o canal ficar parado nas decisões QA-PDC-02/03 por mais de uma iteração, a primeira fatia (contrato mais Aioson mais Legado) entra em branch sincronizada, porque o remapeamento preserva nomes de classe e o card Deploy só muda de valor, não de markup. O @planner ou o @pm decide o gatilho; o briefing só precisa registrar os dois caminhos.",
+      "status": "accepted",
+      "note": "",
+      "question": "Como sequenciar a migração em relação ao canal?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/context/dev-state.md",
+        ".aioson/context/qa-report-project-deploy-channel.md",
+        "apps/panel/components/features/DeployChannelCard.tsx"
+      ]
+    },
+    {
+      "id": "F12",
+      "section_id": "proposed-solution",
+      "category": "gap",
+      "severity": "low",
+      "blocking": false,
+      "text": "O critério 'nenhuma cor literal sobrevive fora dos blocos de pele' está sem medida. Medido nesta sessão em apps/panel/app e apps/panel/components: quatro ocorrências. Duas são dado, não estilo (o default #22c55e da cor do portal em settings/page.tsx:130,133). Duas são estilo: DeployGateDialog.tsx:290 usa text-[rgb(17_24_39)] no botão do gate (R1-D-26) e GitHubConnectButton.tsx:35 usa bg-[#24292f], o preto de marca do GitHub. Sem lista de exceções, o critério ou reprova o botão do GitHub ou é ignorado.",
+      "recommendation": "Manter o critério com duas cláusulas: literais de estilo vão a zero (o botão do gate passa a --sobre-perigo), e cores de marca de terceiros ficam numa lista de exceção nomeada (o botão do GitHub mantém o preto de marca, ou passa a --solido se o produto preferir consistência). Valores default de dado, como a cor do portal, não contam.",
+      "status": "accepted",
+      "note": "",
+      "question": "Como fechar o critério de cor literal?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/panel/components/features/DeployGateDialog.tsx",
+        "apps/panel/components/features/GitHubConnectButton.tsx",
+        "apps/panel/app/(panel)/settings/page.tsx"
+      ]
+    },
+    {
+      "id": "F13",
+      "section_id": "context",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O contexto afirma que 'o portal do cliente é outro sistema' e trata PortalConfig.primaryColor como a cor dele. Medido nesta sessão, é o contrário: o portal é uma cópia do mesmo sistema. apps/portal/app/globals.css tem os mesmos blocos de token do painel com os mesmos valores (o diff é só os comentários e o bloco de movimento reduzido, que o portal não tem), apps/portal/tailwind.config.ts é o mesmo mapa de cores, apps/portal/lib/theme.ts lê um cookie de mesmo nome (aioson_theme) e apps/portal/app/layout.tsx põe data-theme no html. E primaryColor não pinta nada: o portal lê portalConfig só para companyName (layout.tsx:28, page.tsx:29). Quem pinta o portal é essa cópia do navy e verde. A consequência é o oposto do que o briefing registra: no dia em que o painel migrar para slots, o portal não fica 'com outro sistema', fica com o sistema aposentado, e é ele que o cliente final vê. O destino de apps/portal é a decisão 9 da auditoria (absorver, estacionar ou aposentar), mas a divergência acontece com ou sem essa decisão.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O que acontece com o portal do cliente quando o painel migrar para as peles?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "portal-fixo-na-aioson",
+          "label": "Portal fixo na pele Aioson, sem seletor",
+          "description": "O portal recebe o mesmo contrato de slots e o bloco da pele Aioson, sem seletor e sem cookie de pele. A pele do operador não atravessa: o portal é a marca. Ganha de brinde o bloco de movimento reduzido que o painel tem e ele não.",
+          "impact": "Duas edições mecânicas iguais às do painel, em arquivos que já existem, sem runtime novo. O cliente final passa a ver a identidade nova em vez do sistema aposentado, e some o risco de 'terceiro sistema de cor' que o briefing já registra. A escolha de Solar ou Cobalto pelo operador não atinge o cliente. Não resolve a decisão 9; se o portal for aposentado depois, o trabalho perdido é de duas edições.",
+          "recommended": true,
+          "evidence_refs": [
+            "apps/portal/app/globals.css",
+            "apps/portal/tailwind.config.ts",
+            "apps/portal/app/(portal)/layout.tsx"
+          ]
+        },
+        {
+          "id": "portal-congela-no-legado",
+          "label": "Portal fora do escopo, congelado no Legado",
+          "description": "O portal fica como está. A cópia dos tokens atuais passa a ser nomeada como a pele Legado congelada, e o desvio fica registrado no PRD à espera da decisão 9.",
+          "impact": "Escopo mínimo, nada a manter agora. Em troca, o cliente final segue vendo navy e verde depois que o painel virar Tinta e Ouro, e a divergência entre painel e portal deixa de ser acidente e passa a ser decisão registrada.",
+          "recommended": false,
+          "evidence_refs": [
+            "researchs/play-online-gap-audit-2026/summary.md"
+          ]
+        },
+        {
+          "id": "portal-herda-a-escolha",
+          "label": "Portal herda a pele escolhida no painel",
+          "description": "O contrato de slots vira código compartilhado pelos dois apps e o portal renderiza na pele da instalação, com o cookie de tema ganhando domain compartilhado.",
+          "impact": "É a opção C do solution-options.md. O dono pinta os dois lugares de uma vez, mas o operador passa a decidir a aparência do que o cliente final vê, e o cookie compartilhado acopla painel e portal. Exige extrair o contrato para um pacote comum, que os dois apps hoje não têm.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/briefings/painel-peles/solution-options.md",
+            "apps/portal/lib/theme.ts"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "portal-fixo-na-aioson"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/portal/app/globals.css",
+        "apps/portal/tailwind.config.ts",
+        "apps/portal/lib/theme.ts",
+        "apps/portal/app/page.tsx",
+        "apps/core/prisma/schema.prisma"
+      ]
+    },
+    {
+      "id": "F15",
+      "section_id": "open-questions",
+      "category": "gap",
+      "severity": "low",
+      "blocking": false,
+      "text": "A pergunta 5 pergunta o que fazer com PortalConfig.primaryColor e oferece 'retirar, já que nenhum consumidor foi encontrado'. Com a medição desta sessão a pergunta muda de dono: o campo é gravado por um input de cor sem validação (settings/page.tsx:124-133, portal-actions.ts:8-19) e não pinta nada, enquanto quem pinta o portal são os tokens copiados. Retirar coluna é migração de banco, e o destino do portal é a decisão 9 da auditoria; decidir isso dentro de uma feature de peles seria escolher pelo dono numa questão maior.",
+      "recommendation": "Sim. PROM-pp-13 continua not_applicable e o campo não é retirado aqui. O PRD registra o achado em uma linha: primaryColor é gravado, não é consumido, e a validação do hex e a retirada da coluna pertencem à feature que resolver a decisão 9. A pergunta 5 do briefing passa a ser a decisão sobre o portal (achado anterior), e não sobre o campo.",
+      "status": "accepted",
+      "note": "",
+      "question": "PROM-pp-13 e a cor do portal ficam fora desta feature?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/panel/app/(panel)/settings/page.tsx",
+        "apps/panel/lib/portal-actions.ts",
+        "researchs/play-online-gap-audit-2026/summary.md"
+      ]
+    },
+    {
+      "id": "F14",
+      "section_id": "sources",
+      "category": "ambiguity",
+      "severity": "low",
+      "blocking": false,
+      "text": "PROM-pp-04, 'o painel parece premium desde a primeira abertura', é required e não tem como ser provada como está: 'parece premium' não é observável. O nó vq-026 diz que numa superfície de operação o eixo premium é familiaridade e precisão, e vq-021 nomeia o piso de craft que vale para ela: face entregue, sistema de acabamento tokenizado, chrome tematizado.",
+      "recommendation": "Manter a promessa e amarrá-la, no PRD, aos critérios observáveis da seção 5 que a provam: primeiro render do servidor já na pele e no tema certos, faces das vozes entregues sem fonte não entregue no verificador, chrome do navegador tematizado, matriz de contraste no mínimo 4,5:1, e o card Deploy com seus quatro estados. 'Premium' vira o conjunto dessas ACs, e o QA não precisa opinar sobre gosto.",
+      "status": "accepted",
+      "note": "",
+      "question": "Como tornar PROM-pp-04 verificável?",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/explorations/play-online-skins/runs/variant-a/report.md"
+      ]
+    }
+  ],
+  "comments": [],
+  "decisions": [],
+  "blocking_items": []
+}

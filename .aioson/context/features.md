@@ -7,6 +7,7 @@
 | dokploy-inspired-paas | paused | 2026-06-03 | — |
 | play-online-refoundation | in_progress | 2026-09-01 | — |
 | project-deploy-channel | in_progress | 2026-09-02 | — |
+| painel-peles | in_progress | 2026-09-03 | — |
 
 > Esta feature é o **projeto inteiro** (umbrella). Phases são sub-features dentro:
 > Phase 1 `runtime-core`, Phase 2 `caddy-proxy`, ..., Phase 7 `hostinger-homologation`.

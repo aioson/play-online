@@ -1,0 +1,331 @@
+{
+  "name": "peles-do-painel",
+  "feature": "painel-peles",
+  "scope": "prototype",
+  "file": ".aioson/briefings/painel-peles/prototype.html",
+  "timeout": 10000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "#painel",
+      "note": "primeira abertura do painel"
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog[name=\"O que dá para fazer aqui\"]",
+      "note": "o guia da primeira abertura aparece sozinho"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entendi\"]"
+    },
+    {
+      "do": "expect",
+      "hidden": "role=dialog[name=\"O que dá para fazer aqui\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "aioson",
+      "ac": "PROM-pp-01",
+      "note": "a pele Aioson é a pele padrão do painel"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-theme')",
+      "equals": "dark",
+      "ac": "PROM-pp-09",
+      "note": "o produto abre em tinta, decisão da rodada 2"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.documentElement).getPropertyValue('--marca').trim().toUpperCase()",
+      "equals": "#E8BA52",
+      "ac": "PROM-pp-10",
+      "note": "o ouro do DNA é a marca na pele Aioson"
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Configurações\"]",
+      "ac": "PROM-pp-14"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Aparência\"]",
+      "ac": "PROM-pp-14"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-aioson-id=lista-peles] [role=radio]').length",
+      "equals": 8,
+      "ac": "PROM-pp-05",
+      "note": "as oito peles da variant-a estão na tela"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Grafite/]",
+      "ac": "PROM-pp-02",
+      "note": "peles clássicas existem"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Aurora/]",
+      "ac": "PROM-pp-03",
+      "note": "peles chamativas existem"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Legado/]",
+      "ac": "PROM-pp-08",
+      "note": "a paleta antiga sobrevive como pele"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-aioson-id=\"lista-apps\"]",
+      "note": "a lista de apps não está nesta tela"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"pele-papel\"]",
+      "ac": "PROM-pp-14"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-aioson-id=\"barra-previa\"]",
+      "ac": "PROM-pp-14",
+      "note": "pré-visualizar não aplica: a barra avisa que nada foi salvo"
+    },
+    {
+      "do": "expect",
+      "enabled": "css=[data-aioson-id=acao-aplicar-pele]",
+      "ac": "PROM-pp-14",
+      "note": "com uma pele em previa, Aplicar habilita"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "papel",
+      "ac": "PROM-pp-14",
+      "note": "o painel inteiro já está na pele pré-visualizada"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('#pele-aplicada-badge').textContent",
+      "equals": "Aioson",
+      "ac": "PROM-pp-14",
+      "note": "a pele aplicada continua sendo a Aioson"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"acao-cancelar-previa\"]",
+      "ac": "PROM-pp-14"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "aioson",
+      "ac": "PROM-pp-14",
+      "note": "cancelar devolve a pele aplicada"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"pele-aurora\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"acao-aplicar-pele\"]",
+      "ac": "PROM-pp-14"
+    },
+    {
+      "do": "expect",
+      "disabled": "css=[data-aioson-id=acao-aplicar-pele]",
+      "ac": "PROM-pp-14",
+      "note": "em repouso o Aplicar existe e fica desabilitado: a tela mostra o mecanismo antes do primeiro toque"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('#pele-aplicada-badge').textContent",
+      "equals": "Aurora",
+      "ac": "PROM-pp-14"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "aurora",
+      "ac": "PROM-pp-14",
+      "note": "a escolha sobrevive ao recarregar: aqui localStorage, em produção o cookie"
+    },
+    {
+      "do": "goto",
+      "url": "#painel"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Apps instalados\"]",
+      "ac": "PROM-pp-06",
+      "note": "a pele mudou e a tela é a mesma"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-aioson-id=lista-apps] article').length",
+      "equals": 4,
+      "ac": "PROM-pp-06"
+    },
+    {
+      "do": "expect",
+      "text": "Online",
+      "ac": "PROM-pp-06",
+      "note": "a semântica de ciclo de vida sobrevive à troca de pele"
+    },
+    {
+      "do": "expect",
+      "text": "Erro · crash-loop",
+      "ac": "PROM-pp-06"
+    },
+    {
+      "do": "goto",
+      "url": "#pendencia"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-aioson-id=\"card-deploy\"]",
+      "ac": "PROM-pp-06",
+      "note": "o card Deploy do canal Projetos continua inteiro em outra pele"
+    },
+    {
+      "do": "expect",
+      "text": "3 entregas desde a última publicação",
+      "ac": "PROM-pp-06"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"acao-abrir-gate\"]",
+      "ac": "PROM-pp-06"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=/Publicar em produção/]",
+      "ac": "PROM-pp-06",
+      "note": "o gate abre e continua pedindo o backup"
+    },
+    {
+      "do": "expect",
+      "disabled": "role=button[name=\"Publicar em produção\"]>>last",
+      "ac": "PROM-pp-06"
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "goto",
+      "url": "#aparencia"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"acao-restaurar-padrao\"]",
+      "ac": "PROM-pp-09"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')",
+      "equals": "aioson/dark",
+      "ac": "PROM-pp-09",
+      "note": "restaurar devolve o padrão do produto: Aioson em tinta"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"acao-tema-topbar\"]",
+      "ac": "PROM-pp-05"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-theme')",
+      "equals": "light",
+      "ac": "PROM-pp-05",
+      "note": "toda pele tem claro e escuro"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.documentElement).getPropertyValue('--marca').trim().toUpperCase()",
+      "equals": "#8A6512",
+      "ac": "PROM-pp-07",
+      "note": "a marca é recalibrada para contraste na porcelana"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-aioson-id=\"acao-tema-topbar\"]"
+    },
+    {
+      "do": "goto",
+      "url": "#tokens"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Contrato de tokens desta pele\"]",
+      "ac": "PROM-pp-07"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('#tabela-contraste tbody tr').length",
+      "equals": 13,
+      "ac": "PROM-pp-07",
+      "note": "treze pares medidos ao vivo"
+    },
+    {
+      "do": "eval",
+      "expression": "Array.from(document.querySelectorAll('#tabela-contraste tbody .badge')).filter(function(b){return b.getAttribute('data-tom')!=='vivo'}).length",
+      "equals": 0,
+      "ac": "PROM-pp-07",
+      "note": "nenhum par reprova nesta combinação"
+    },
+    {
+      "do": "goto",
+      "url": "#vazio"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-aioson-id=\"lista-apps-vazia\"]",
+      "ac": "PROM-pp-04",
+      "note": "a instalação nova abre na marca, com o estado vazio ensinando o próximo passo"
+    },
+    {
+      "do": "goto",
+      "url": "#login"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=/Entre com sua conta/]",
+      "ac": "PROM-pp-04"
+    },
+    {
+      "do": "screenshot",
+      "name": "login-na-pele-aioson"
+    },
+    {
+      "do": "goto",
+      "url": "#painel/legado/dark"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.documentElement).getPropertyValue('--marca').trim().toUpperCase()",
+      "equals": "#22C55E",
+      "ac": "PROM-pp-08",
+      "note": "a pele Legado reproduz o verde do painel de hoje"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.documentElement).getPropertyValue('--sobre-marca').trim().toUpperCase()",
+      "equals": "#0D1117",
+      "ac": "PROM-pp-08",
+      "note": "com a correção de contraste do texto sobre a marca"
+    },
+    {
+      "do": "screenshot",
+      "name": "painel-na-pele-legado"
+    }
+  ]
+}

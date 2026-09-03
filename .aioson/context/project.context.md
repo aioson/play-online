@@ -8,7 +8,7 @@ classification: "MEDIUM"
 interaction_language: "pt-BR"
 conversation_language: "pt-BR"
 supported_locales: ["pt-BR", "en"]
-design_skill: "aioson-play-os-ui"
+design_skill: "interface-design"
 test_runner: "vitest"
 web3_enabled: false
 web3_networks: ""
@@ -38,7 +38,7 @@ generated_at: "2026-05-21T00:00:00Z"
 - **Process manager:** PM2 5+ com `pm2-logrotate`
 - **Reverse proxy:** Caddy v2 (admin API; custom build com plugins DNS Cloudflare + Route53 + Hetzner)
 - **Frontend painel:** Next.js 15 (App Router) + shadcn/ui + Tailwind 4 + next-themes + next-intl
-- **Design skill:** `aioson-play-os-ui` (reuso parcial — tokens/primitivos, SEM OS-shell)
+- **Design skill:** `interface-design` parametrizado por `.aioson/context/identity.md` (Design-DNA v1 Tinta & Ouro). O `aioson-play-os-ui` sobrevive como a pele Legado, para a migração ser reversível.
 
 ## Path canônico de produção
 
