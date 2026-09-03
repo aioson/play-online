@@ -1,0 +1,49 @@
+{
+  "feature": "project-deploy-channel",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Estrutura de arquivos e sintaxe básica",
+      "assertion": "all files exist and parse",
+      "binary": true
+    },
+    {
+      "id": "RG-build",
+      "description": "Build/compile do app real passa",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "TODO(RG-build): replace with the real build command (e.g. npm run build)"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "Migrações aplicam do zero em banco limpo",
+      "assertion": "migrations apply cleanly",
+      "binary": true,
+      "verification": "TODO(RG-migrate): replace with the migration command (e.g. npx prisma migrate deploy) — delete this criterion if the feature has no DB migrations"
+    },
+    {
+      "id": "RG-boot",
+      "description": "App sobe sem crash",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "TODO(RG-boot): replace with a boot/health check command (e.g. a script that starts the app and curls /health)"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "Fluxo Core feliz funciona no stack real",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "TODO(RG-smoke): replace with the core happy-path smoke command (e.g. npx playwright test smoke)"
+    }
+  ]
+}
