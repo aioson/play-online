@@ -38,6 +38,10 @@ for f in \
   "apps/panel/lib/database-actions.ts" \
   "apps/panel/lib/database-confirmation.ts" \
   "apps/panel/components/features/ManagedDatabaseCard.tsx" \
+  "apps/panel/lib/owner-bearer.ts" \
+  "apps/panel/lib/update-availability.ts" \
+  "apps/panel/tests/lib/owner-bearer.test.ts" \
+  "apps/panel/tests/lib/catalog-states.test.ts" \
   ; do must_exist "$f"; done
 
 echo

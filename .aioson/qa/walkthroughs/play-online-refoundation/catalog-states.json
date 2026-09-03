@@ -1,0 +1,56 @@
+{
+  "name": "qa-catalog-states",
+  "feature": "play-online-refoundation",
+  "url": "http://127.0.0.1:3003",
+  "timeout": 20000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login", "note": "sessão do dono do harness — nenhuma credencial é digitada. A rota redireciona para um host fixo (localhost), então o passo seguinte volta à origem do walkthrough, que é onde o cookie ficou." },
+    { "do": "goto", "url": "/apps", "note": "precondição: a sessão vale na origem que o walkthrough usa" },
+    { "do": "expect", "url": "/apps" },
+    { "do": "expect", "visible": "role=link[name=\"Instalar do Catálogo\"]>>first", "note": "precondição: painel autenticado, não a parede de login" },
+
+    { "do": "eval", "expression": "fetch('http://127.0.0.1:5399/__mode/list').then(r => r.status)", "equals": 204, "note": "estado (a): catálogo responde a lista" },
+    { "do": "goto", "url": "/install", "boundary": "GET /install -> 200", "ac": "AC-refound-09" },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "expect", "text": "RG Harness App", "ac": "AC-refound-09", "note": "(a) lista povoada" },
+    { "do": "expect", "text": "VPS parcial", "ac": "AC-refound-09" },
+    { "do": "goto", "url": "/apps/rg-harness-app", "ac": "AC-refound-09" },
+    { "do": "expect", "text": "publicada v2.0.0", "ac": "AC-refound-09", "note": "versão-alvo nomeada" },
+    { "do": "expect", "visible": "role=button[name=\"Atualizar\"]", "ac": "AC-refound-09" },
+
+    { "do": "eval", "expression": "fetch('http://127.0.0.1:5399/__mode/unauthenticated').then(r => r.status)", "equals": 204, "note": "estado (c): aioson.com recusa a identidade" },
+    { "do": "goto", "url": "/install", "boundary": "GET /install -> 200", "ac": "AC-refound-09" },
+    { "do": "expect", "text": "Sua identidade não foi aceita", "ac": "AC-refound-09", "note": "(c) BR-refound-09" },
+    { "do": "expect", "visible": "role=link[name=\"Entrar novamente\"]", "ac": "AC-refound-09", "note": "(c) tem saída de reautenticação" },
+    { "do": "expect", "hidden": "text=Nenhum app publicado para VPS ainda", "ac": "AC-refound-09", "note": "RULE-refound-07: erro nunca vira catálogo vazio" },
+    { "do": "expect", "hidden": "text=Catálogo indisponível", "ac": "AC-refound-09" },
+    { "do": "goto", "url": "/apps/rg-harness-app", "ac": "AC-refound-09" },
+    { "do": "expect", "text": "Não foi possível consultar a versão publicada", "ac": "AC-refound-09" },
+    { "do": "expect", "hidden": "role=button[name=\"Atualizar\"]", "ac": "AC-refound-09", "note": "RULE-refound-08" },
+
+    { "do": "eval", "expression": "fetch('http://127.0.0.1:5399/__mode/forbidden').then(r => r.status)", "equals": 204, "note": "estado (d): assinatura sem direito" },
+    { "do": "goto", "url": "/install", "boundary": "GET /install -> 200", "ac": "AC-refound-09" },
+    { "do": "expect", "text": "Sua assinatura não dá acesso ao Catálogo", "ac": "AC-refound-09", "note": "(d) BR-refound-10" },
+    { "do": "expect", "visible": "role=link[name=\"Publicar pelo canal Repositório\"]", "ac": "AC-refound-09", "note": "(d) canal Repositório anunciado" },
+    { "do": "expect", "hidden": "role=link[name=\"Entrar novamente\"]", "ac": "AC-refound-09", "note": "(d) NÃO oferece reautenticação — BR-refound-10" },
+    { "do": "expect", "hidden": "text=Nenhum app publicado para VPS ainda", "ac": "AC-refound-09" },
+    { "do": "goto", "url": "/apps/rg-harness-app", "ac": "AC-refound-09" },
+    { "do": "expect", "hidden": "role=button[name=\"Atualizar\"]", "ac": "AC-refound-09" },
+
+    { "do": "eval", "expression": "fetch('http://127.0.0.1:5399/__mode/empty').then(r => r.status)", "equals": 204, "note": "estado (b): dono tem direito, nada publicado" },
+    { "do": "goto", "url": "/install", "boundary": "GET /install -> 200", "ac": "AC-refound-09" },
+    { "do": "expect", "text": "Nenhum app publicado para VPS ainda", "ac": "AC-refound-09", "note": "(b) catálogo vazio de verdade" },
+    { "do": "expect", "hidden": "text=Catálogo indisponível", "ac": "AC-refound-09" },
+    { "do": "goto", "url": "/apps/rg-harness-app", "ac": "AC-refound-09" },
+    { "do": "expect", "text": "Este app não aparece no Catálogo", "ac": "AC-refound-09", "note": "BR-refound-11: consultei e não está" },
+    { "do": "expect", "hidden": "role=button[name=\"Atualizar\"]", "ac": "AC-refound-09" },
+
+    { "do": "eval", "expression": "fetch('http://127.0.0.1:5399/__mode/dead').then(r => r.status)", "equals": 204, "note": "estado (e): conexão derrubada" },
+    { "do": "goto", "url": "/install", "boundary": "GET /install -> 200", "ac": "AC-refound-09" },
+    { "do": "expect", "text": "Catálogo indisponível", "ac": "AC-refound-09", "note": "(e) indisponibilidade" },
+    { "do": "expect", "hidden": "text=Nenhum app publicado para VPS ainda", "ac": "AC-refound-09" },
+    { "do": "goto", "url": "/apps/rg-harness-app", "ac": "AC-refound-09" },
+    { "do": "expect", "hidden": "role=button[name=\"Atualizar\"]", "ac": "AC-refound-09" },
+    { "do": "screenshot", "name": "catalog-unavailable-detail" }
+  ]
+}
