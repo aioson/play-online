@@ -15,7 +15,23 @@ import { AppsAutoRefresh } from '../../../../components/features/AppsAutoRefresh
 import { DeploySection } from '../../../../components/features/DeploySection.js';
 import { UpdateAppButton } from '../../../../components/features/UpdateAppButton.js';
 import { ManagedDatabaseCard } from '../../../../components/features/ManagedDatabaseCard.js';
-import { triggerDeploy } from '../../../../lib/deploy-actions.js';
+import { DeployChannelCard } from '../../../../components/features/DeployChannelCard.js';
+// From `lib/`, never from the card: the card is a `'use client'` module, and
+// calling one of its exports during this server render throws at runtime
+// (`Attempted to call resolveAppChannelCards() from the server`).
+import {
+  resolveAppChannelCards,
+  type AppInstallSource,
+} from '../../../../lib/app-channel-cards.js';
+import {
+  triggerDeploy,
+  getDeployChannelStatusAction,
+  listPendingDeploymentsAction,
+} from '../../../../lib/deploy-actions.js';
+import {
+  deriveDeployChannelAccess,
+  resolveCurrentWorkspaceRole,
+} from '../../../../lib/workspace-role.js';
 import { fetchMarketplaceCatalog } from '../../../../lib/aioson-com-client.js';
 import { aiosonComBaseUrl, resolveOwnerBearer } from '../../../../lib/owner-bearer.js';
 import {
@@ -65,8 +81,13 @@ export default async function AppDetailPage({
   // AC-refound-09 / BR-refound-11: "não consegui consultar" e "consultei e este
   // app não está no Catálogo" são causas distintas — as duas impedem a oferta,
   // mas dizem coisas diferentes. Catálogo fora do ar não quebra o detalhe.
+  // AC-pdc-16 / RULE-pdc-10: Deploy and Atualizar are opposite channels, so
+  // both cards read the same single source instead of two conditions that can
+  // drift apart.
+  const channelCards = resolveAppChannelCards(app.installSource as AppInstallSource);
+
   let updateAvailability: UpdateAvailability | null = null;
-  if (app.installSource === 'marketplace') {
+  if (channelCards.showUpdate) {
     const owner = await resolveOwnerBearer();
     const catalog = owner.ok
       ? await fetchMarketplaceCatalog(owner.bearer, aiosonComBaseUrl())
@@ -85,6 +106,43 @@ export default async function AppDetailPage({
   // interna fora do ar não pode derrubar o detalhe do app.
   const databases = await listDatabasesForAppAction(app.slug);
   const managedDatabases = databases.ok ? (databases.databases ?? []) : [];
+
+  // Canal Projetos (CAP-pdc-project-surface). O papel decide se a superfície
+  // existe (AC-pdc-11) e quem publica (RULE-pdc-06); ele é resolvido no
+  // servidor porque uma resposta no cliente seria sugestão, não portão.
+  // Nem a API interna nem o aioson.com fora do ar podem derrubar o detalhe.
+  const deployChannel = channelCards.showDeploy
+    ? await (async () => {
+        const [role, status, pending] = await Promise.all([
+          resolveCurrentWorkspaceRole(),
+          getDeployChannelStatusAction(app.slug),
+          listPendingDeploymentsAction(app.slug),
+        ]);
+        if (!status.ok) return null;
+        return {
+          access: deriveDeployChannelAccess(role),
+          // RULE-pdc-08: the gate names the destination, so it reads the same
+          // hostname the operator sees on the Domains card. Without a bound
+          // domain the slug is the honest answer — inventing a URL here would
+          // put a promise in an irreversible confirmation.
+          host: app.domains[0]?.hostname ?? app.slug,
+          // The backup confirmation names the database when there is one to
+          // name; with none, the gate keeps its generic wording.
+          databaseName: managedDatabases[0]?.databaseName ?? null,
+          status: {
+            enabled: status.enabled,
+            enabledAt: status.enabledAt,
+            lastPublishedAt: status.lastPublishedAt,
+            lastPublishedBy: status.lastPublishedBy,
+            lastPublishedCommit: status.lastPublishedCommit,
+          },
+          // A pendência ilegível não some: o canal mostra o estado que
+          // conseguiu ler, e uma lista vazia é lida como "nada esperando"
+          // (AC-pdc-12), nunca como falha silenciosa da leitura.
+          deliveries: pending.ok ? pending.deliveries : [],
+        };
+      })()
+    : null;
 
   const fmt = (d: Date | null) =>
     d ? d.toISOString().slice(0, 19).replace('T', ' ') : t('runtime.none');
@@ -129,6 +187,21 @@ export default async function AppDetailPage({
           </Card>
         )}
 
+        {/* AC-pdc-05 / AC-pdc-16: o card Deploy ocupa a mesma posição que o
+            card Atualizar ocupa para o Catálogo — a simetria é o que faz o
+            operador reconhecer os dois canais como o mesmo gesto. */}
+        {deployChannel && (
+          <DeployChannelCard
+            appSlug={app.slug}
+            installSource={app.installSource as AppInstallSource}
+            status={deployChannel.status}
+            deliveries={deployChannel.deliveries}
+            access={deployChannel.access}
+            host={deployChannel.host}
+            databaseName={deployChannel.databaseName}
+          />
+        )}
+
         {app.installSource === 'github' && app.gitRepoUrl && (
           <DeploySection
             slug={app.slug}
@@ -147,6 +220,12 @@ export default async function AppDetailPage({
               errorStep: l.errorStep,
             }))}
             deployAction={triggerDeploy}
+            // QA-PDC-07: once the channel is on, publishing belongs to the gate.
+            // This card's own button reaches `deploy.trigger` directly, which
+            // runs the migration with no backup confirmation and no role check,
+            // and leaves the pendency behind — the gate the channel built would
+            // be one click away from irrelevant.
+            channelOwnsPublication={deployChannel?.status.enabled === true}
           />
         )}
 

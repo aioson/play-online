@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "29804421-20b6-4622-8c23-6e36aaaae44e",
+  "unit": "phase-1-backend",
+  "phase": "1-backend",
+  "wave": 1,
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+    "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+    "apps/core/src/api/routers/deploy.ts",
+    "apps/core/src/delivery/pending-delivery-store.ts",
+    "apps/core/src/delivery/artifact-fetcher.ts",
+    "apps/core/src/lifecycle/deploy.ts",
+    "apps/core/tests/api/delivery-channel.test.ts",
+    "apps/core/tests/delivery/pending-delivery-store.test.ts",
+    "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+    "apps/panel/app/api/deliveries/route.ts",
+    "apps/panel/tests/lib/deliveries-route.test.ts"
+  ],
+  "started_at": "2026-09-03T06:48:56.649Z",
+  "finished_at": "2026-09-03T06:58:40.000Z",
+  "verdict": "PASS",
+  "scope": {
+    "capabilities": ["CAP-pdc-project-registration", "CAP-pdc-push-signal"],
+    "acceptance_criteria": ["AC-pdc-01", "AC-pdc-02", "AC-pdc-03", "AC-pdc-04"],
+    "interfaces_served": ["IF-001", "IF-002"]
+  },
+  "files_touched": [
+    {
+      "path": "apps/core/tests/api/delivery-channel.test.ts",
+      "action": "create",
+      "attempt": "29804421-20b6-4622-8c23-6e36aaaae44e",
+      "note": "18 tests over IF-001/IF-002 through appRouter.createCaller, citing AC-pdc-01, AC-pdc-02, AC-pdc-03, AC-pdc-04, AC-pdc-16, BR-pdc-13, RULE-pdc-02, RULE-pdc-03, RULE-pdc-10, RULE-pdc-11. The prisma double is a table (apps rows mutate through update, pending_deliveries enforces the UNIQUE the migration declares) and PendingDeliveryStore runs unmocked on top, so 'enabling twice does not duplicate' and 'no row is born' are properties of the code, not of a stub."
+    },
+    {
+      "path": "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+      "action": "modify",
+      "attempt": "29804421-20b6-4622-8c23-6e36aaaae44e",
+      "note": "SQL byte-identical; comments translated to technical English per .aioson/rules/source-code-language-convention.md, which binds **/*.sql and explicitly forbids matching the surrounding language. Also removes the split with schema.prisma and pending-delivery-store.ts, already written in English by the prior attempt."
+    },
+    {
+      "path": "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+      "action": "modify",
+      "attempt": "29804421-20b6-4622-8c23-6e36aaaae44e",
+      "note": "Same: SQL byte-identical, comments in technical English. The UNIQUE index name and shape are unchanged, so the parity assertion in tests/delivery/pending-delivery-store.test.ts still holds."
+    },
+    {
+      "path": "apps/core/prisma/schema.prisma",
+      "action": "modify",
+      "attempt": "prior-attempt-of-this-unit",
+      "note": "App.deliveryChannelEnabled + deliveryChannelEnabledAt (additive, false by default) and the PendingDelivery model with @@unique([appId, deliveryId]). Verified in this attempt: prisma validate green."
+    },
+    {
+      "path": "apps/core/src/api/routers/deploy.ts",
+      "action": "modify",
+      "attempt": "prior-attempt-of-this-unit",
+      "note": "channelEnable, channelStatus, pendingList, publishPending (IF-001) and recordDelivery (IF-002). Verified in this attempt by the new router test."
+    },
+    {
+      "path": "apps/core/src/delivery/pending-delivery-store.ts",
+      "action": "create",
+      "attempt": "prior-attempt-of-this-unit",
+      "note": "Accumulation (RULE-pdc-02), dedupe on the database UNIQUE (AC-pdc-04), refusal with an auditable record (AC-pdc-02, RULE-pdc-11), consumption only at the outcome (RULE-pdc-01)."
+    },
+    {
+      "path": "apps/core/tests/delivery/pending-delivery-store.test.ts",
+      "action": "create",
+      "attempt": "prior-attempt-of-this-unit",
+      "note": "16 tests. Re-run and green in this attempt."
+    }
+  ],
+  "not_touched": [
+    {
+      "path": "apps/core/src/delivery/artifact-fetcher.ts",
+      "reason": "Phase 3 (CAP-pdc-staged-deploy). Outside this unit's scope; not created."
+    },
+    {
+      "path": "apps/core/src/lifecycle/deploy.ts",
+      "reason": "Phase 3. Untouched — publishPending reuses the existing DeployPipeline as-is."
+    },
+    {
+      "path": "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+      "reason": "Phase 3. Not created."
+    },
+    {
+      "path": "apps/panel/app/api/deliveries/route.ts",
+      "reason": "Assigned to unit phase-2-frontend by the plan and absent from this unit's allowed-files list. Not created; IF-002 is served on the core side by deploy.recordDelivery, which that route will call."
+    },
+    {
+      "path": "apps/panel/tests/lib/deliveries-route.test.ts",
+      "reason": "Same — phase-2-frontend."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-01",
+      "severity": "high",
+      "kind": "out_of_contract_gap",
+      "title": "Migrations 0017 and 0018 exist only in prisma/migrations/ — the MySQL twin and the Postgres set stop at 0016, so a Postgres install breaks",
+      "detail": "apps/core keeps three hand-maintained migration sets: prisma/migrations/ (default, provider=mysql), prisma/migrations-mysql/ (byte-identical MySQL twin) and prisma/migrations-postgresql/ (provider=postgresql). apps/core/tests/migrations/refoundation-migrations-contract.test.ts:8-11 states the reason in the repo's own words: a migration that lands only in the default set silently breaks the Postgres installation. 0017_delivery_channel and 0018_pending_delivery landed only in the default set; migrations-mysql/ and migrations-postgresql/ both end at 0016_managed_db_app_link. On a Postgres VPS (a supported alternative per project.context.md and the pre-made decisions), apps.delivery_channel_enabled and the pending_deliveries table never get created, so channelEnable and recordDelivery fail at runtime. Not fixed here: none of the three target paths is in this unit's allowed-files list, and the plan's file table for 1-backend names only prisma/migrations/. Postgres translation needed: backticks to double quotes, BIGINT AUTO_INCREMENT + PRIMARY KEY to BIGSERIAL + CONSTRAINT \"pending_deliveries_pkey\" PRIMARY KEY, DATETIME(3) to TIMESTAMP(3), CURRENT_TIMESTAMP(3) to CURRENT_TIMESTAMP, and no charset/collate clause — see prisma/migrations-postgresql/0015_panel_security/migration.sql for the established shape.",
+      "paths": [
+        "apps/core/prisma/migrations-mysql/0017_delivery_channel/migration.sql",
+        "apps/core/prisma/migrations-mysql/0018_pending_delivery/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0017_delivery_channel/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0018_pending_delivery/migration.sql"
+      ],
+      "owner": "integration"
+    },
+    {
+      "id": "F-02",
+      "severity": "medium",
+      "kind": "out_of_contract_gap",
+      "title": "No contract test guards the three-set parity for 0017/0018, so F-01 stays invisible to CI",
+      "detail": "apps/core/tests/migrations/refoundation-migrations-contract.test.ts hard-codes REFOUNDATION_MIGRATIONS = ['0014_app_display_columns','0015_panel_security','0016_managed_db_app_link'], so the suite is green while F-01 is open — which is exactly how F-01 reached this point unnoticed. The parity check should be extended to 0017/0018 (or generalised to enumerate prisma/migrations/ and require every entry in all three sets). Not fixed here: that test file is outside this unit's allowed-files list, and adding the assertion to a test I may write would have made this unit red for a defect it cannot repair.",
+      "paths": ["apps/core/tests/migrations/refoundation-migrations-contract.test.ts"],
+      "owner": "integration"
+    },
+    {
+      "id": "F-03",
+      "severity": "low",
+      "kind": "stale_derived_artifact",
+      "title": "prisma/schema.postgresql.prisma is stale — no PendingDelivery model, no delivery_channel_* columns",
+      "detail": "The file is generated from schema.prisma by scripts/gen-postgres-schema.mjs and is committed for traceability. The prisma:migrate:deploy:postgres script regenerates it before deploying, so this is not a runtime break on its own, but the committed artifact no longer matches its source. Regenerate with `pnpm --filter @aioson-play-online/core run prisma:gen-postgres`. Not fixed here: outside this unit's allowed-files list.",
+      "paths": ["apps/core/prisma/schema.postgresql.prisma"],
+      "owner": "integration"
+    },
+    {
+      "id": "F-04",
+      "severity": "info",
+      "kind": "scope_note",
+      "title": "deploy.publishPending (phase 3) is already implemented in deploy.ts and was left in place",
+      "detail": "The plan's implementation delta assigns publishPending to phase 3 ('Fase 3: publicar a entrega pendente'). It was written into apps/core/src/api/routers/deploy.ts by the prior attempt of this same unit, before this attempt started. It was kept rather than removed for two reasons: IF-001 declares it as part of the interface the frontend lane consumes in waves 1-3, and deleting working code another lane may already be calling is the more destructive option. This attempt did not extend it and claims no phase-3 acceptance criterion for it: the only assertions made about it are the two refusal paths IF-001 itself declares (an app without the channel, and a channel app with nothing waiting). AC-pdc-07, AC-pdc-09, AC-pdc-14 and AC-pdc-17 remain unproven and belong to phase 3. The role gate of RULE-pdc-06 / AC-pdc-13 is absent by design — it belongs to phase 4.",
+      "paths": ["apps/core/src/api/routers/deploy.ts"],
+      "owner": "integration"
+    },
+    {
+      "id": "F-05",
+      "severity": "info",
+      "kind": "verification_not_run",
+      "title": "The panel-side smoke half of this unit's verification was not run",
+      "detail": "The unit contract's verification line for CAP-pdc-project-registration has two halves: the core test suite, and 'habilitar o canal no painel real do dev-vps num app github'. The first is done and green. The second was not run: it needs `docker compose exec vps vps-provision` plus the Deploy card, which lives in apps/panel and belongs to the concurrent phase-1-frontend unit — both outside this lane's write paths and outside a single-unit process. Same for the three real requests against the public delivery route named under CAP-pdc-push-signal: that route (apps/panel/app/api/deliveries/route.ts) is phase-2-frontend and does not exist yet. Both smokes are for the integration owner once wave 1 lands.",
+      "paths": [],
+      "owner": "integration"
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "69 test files passed, 4 skipped; 530 tests passed, 7 skipped. Baseline before this attempt was 68 files / 512 tests — the delta is the 18 tests of the new tests/api/delivery-channel.test.ts."
+    },
+    {
+      "kind": "command",
+      "command": "npx vitest run tests/api/delivery-channel.test.ts --reporter=verbose",
+      "result": "PASS",
+      "detail": "18/18. Named tests cite AC-pdc-01 (x2), AC-pdc-02 (x3), AC-pdc-03 (x2), AC-pdc-04, AC-pdc-16 (x2), BR-pdc-13, RULE-pdc-10, RULE-pdc-11, IF-001 and IF-002."
+    },
+    {
+      "kind": "command",
+      "command": "npx vitest run tests/delivery/pending-delivery-store.test.ts --reporter=verbose",
+      "result": "PASS",
+      "detail": "16/16. Cites AC-pdc-02, AC-pdc-03, AC-pdc-04, RULE-pdc-01, RULE-pdc-02, RULE-pdc-11, including the assertion that the pending_deliveries UNIQUE mirrors the webhook_events one."
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core run typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit, no output."
+    },
+    {
+      "kind": "command",
+      "command": "DATABASE_URL=mysql://... npx prisma validate --schema prisma/schema.prisma",
+      "result": "PASS",
+      "detail": "The schema at prisma\\schema.prisma is valid."
+    },
+    {
+      "kind": "command",
+      "command": "aioson rules:check . --changed",
+      "result": "RULES=OK",
+      "detail": "7/216 enforced over 9 changed files, no rule broken. source-code-language-convention OK. One advisory MED on apps/panel/components/features/DeployChannelCard.tsx:77 (128 logic lines, limit 60) — the concurrent frontend lane's file, relayed to it in messages[]."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-01",
+      "result": "PASS",
+      "detail": "tests/api/delivery-channel.test.ts — channelEnable on a `github` app writes deliveryChannelEnabled + deliveryChannelEnabledAt on the App row, channelStatus then reports enabled with the repoUrl/branch the installation had already stored, and recordDelivery for that repository is accepted. A second test proves the act is audited as status_change attributed to the panel session actor, never to a push (RULE-pdc-11)."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-02",
+      "result": "PASS",
+      "detail": "Proven twice, at both levels. Router: recordDelivery for a repository whose owner never enabled the channel returns reason channel_not_enabled, and the test asserts no delivery row, no new app row, and no app.update call — nothing is born. Store: same path plus the unknown-repository and untracked-branch variants, and the discard is recorded through audit.logAwait (awaited, so the record precedes the answer) rather than fire-and-forget."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-03",
+      "result": "PASS",
+      "detail": "Three deliveries recorded through deploy.recordDelivery come back from deploy.pendingList as three, in arrival order, with their own commit hashes — the third did not replace the first two (RULE-pdc-02). The store test adds the same-millisecond variant, where received_at alone would lose the order and the id tiebreak carries it."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-04",
+      "result": "PASS",
+      "detail": "A redelivery of the same deliveryId answers deduplicated:true with pendingCount unchanged at 1, and exactly one row exists. The store test also covers the race where both redeliveries miss the read and the database UNIQUE (P2002) decides — the dedupe is the constraint the migration declares, not a comparison in memory."
+    },
+    {
+      "kind": "interface",
+      "id": "IF-001",
+      "result": "SERVED",
+      "detail": "deploy.channelEnable, deploy.channelStatus, deploy.pendingList and deploy.publishPending in apps/core/src/api/routers/deploy.ts, all in the { ok, errorMessage? } shape `trigger` already uses. pendingList returns commit, author, message, date, migrate requirement and total. Contract expectations covered by test: a Catalog app is refused by channelEnable with its own cause; an app without the channel is refused by both pendingList and publishPending rather than answered with an empty list; publishPending with nothing waiting is refused, not a silent success. The role gate ('publicar sem papel devolve recusa') is phase 4 and is not implemented — see F-04."
+    },
+    {
+      "kind": "interface",
+      "id": "IF-002",
+      "result": "SERVED_CORE_SIDE",
+      "detail": "deploy.recordDelivery is the entry point the panel's public route will call, and it is a protectedProcedure — the auth-gating test asserts it rejects an unauthenticated caller, so the public route cannot be a way around the internal shared secret. The route itself (apps/panel/app/api/deliveries/route.ts) is phase-2-frontend and out of this unit's allowed files; the accumulation and the dedupe live in the store, as the contract requires, not in the route."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "BLOCKING BEFORE ANY POSTGRES DEPLOY — migrations 0017_delivery_channel and 0018_pending_delivery exist only in apps/core/prisma/migrations/. The repo keeps three hand-maintained sets and apps/core/tests/migrations/refoundation-migrations-contract.test.ts says outright that a migration landing only in the default set silently breaks the Postgres install. migrations-mysql/ and migrations-postgresql/ both stop at 0016. I could not fix it: none of those paths is in my unit's allowed-files list and the plan's 1-backend row names only migrations/. The MySQL twin is a byte-identical copy; the Postgres variant needs backticks to double quotes, BIGINT AUTO_INCREMENT to BIGSERIAL with a named PRIMARY KEY constraint, DATETIME(3) to TIMESTAMP(3), CURRENT_TIMESTAMP(3) to CURRENT_TIMESTAMP, and no charset/collate clause — prisma/migrations-postgresql/0015_panel_security/migration.sql is the shape to follow. Please also extend REFOUNDATION_MIGRATIONS in that contract test to 0017/0018, or CI stays blind to this. See F-01 and F-02.",
+      "paths": [
+        "apps/core/prisma/migrations-mysql/0017_delivery_channel/migration.sql",
+        "apps/core/prisma/migrations-mysql/0018_pending_delivery/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0017_delivery_channel/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0018_pending_delivery/migration.sql",
+        "apps/core/tests/migrations/refoundation-migrations-contract.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "apps/core/prisma/schema.postgresql.prisma is a committed generated artifact and is now stale (no PendingDelivery, no delivery_channel_* columns). Regenerate with `pnpm --filter @aioson-play-online/core run prisma:gen-postgres` when you land F-01. Outside my allowed files. See F-03.",
+      "paths": ["apps/core/prisma/schema.postgresql.prisma"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "IF-001 is live and green on the core side, with these exact shapes. deploy.channelStatus({slug}) -> { ok:true, slug, installSource, eligible, enabled, enabledAt: string|null, repoUrl: string|null, branch: string|null, pendingCount: number, lastPublishedAt: string|null } | { ok:false, errorMessage }. Read `eligible` (installSource === 'github'), not installSource, to decide whether to offer the channel — that is the AC-pdc-16 branch. `enabled:false` with `eligible:true` is the BR-pdc-13 state: offer to enable, show no pendency and no publish action. deploy.channelEnable({slug}) -> { ok:true, slug, enabledAt, alreadyEnabled } | { ok:false, errorMessage }; alreadyEnabled:true is a success, not an error — enabling twice keeps the first date. deploy.pendingList({slug}) -> { ok:true, slug, items[], total, requiresMigrate, lastPublishedAt } | { ok:false, errorMessage }; each item is { id, deliveryId, commitHash, commitMsg: string|null, commitAuthor, branch, requiresMigrate, artifactUrl: string|null, artifactSha256: string|null, receivedAt: ISO string }, oldest first. Note pendingList REFUSES an app without the channel instead of returning an empty list, so do not render 'nothing waiting' from an !ok answer.",
+      "paths": ["apps/core/src/api/routers/deploy.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "`aioson rules:check . --changed` flags apps/panel/components/features/DeployChannelCard.tsx:77 — DeployChannelCard has 128 logic lines against a limit of 60 (lines 77-237). Advisory, not a broken rule, and it is your file, not mine — passing it on since it surfaced in my run.",
+      "paths": ["apps/panel/components/features/DeployChannelCard.tsx"]
+    },
+    {
+      "to": "unit:phase-2-frontend",
+      "kind": "contract_change",
+      "text": "IF-002 core side is deploy.recordDelivery, a protectedProcedure — your public route at apps/panel/app/api/deliveries/route.ts must verify the signature first, then call it over the internal API with the shared secret, and must not write to the database itself. Input: { deliveryId (<=128), repoUrl (<=512), branch (<=128), commitHash (<=40), commitMsg (<=255, nullish), commitAuthor (<=190), requiresMigrate (boolean, default false), artifactUrl (<=512, nullish), artifactSha256 (<=64, nullish) }. Output: { ok:true, slug, deliveryId, deduplicated, pendingCount } | { ok:false, reason: 'app_not_found'|'channel_not_enabled', errorMessage }. The dedupe and the refusal are the store's, already tested — do not reimplement either in the route. Matching is on repoUrl AND branch against what the installation stored; normalizeRepoUrl in apps/core/src/delivery/pending-delivery-store.ts handles the scp-like, tokened and .git-suffixed spellings, so pass the provider's URL through untouched.",
+      "paths": ["apps/core/src/api/routers/deploy.ts", "apps/core/src/delivery/pending-delivery-store.ts"]
+    },
+    {
+      "to": "unit:phase-3-frontend",
+      "kind": "note",
+      "text": "deploy.publishPending already exists in deploy.ts (written by the prior attempt of my unit; I kept it, see F-04). Its contract: on deploy failure it returns { ok:false, errorMessage, failedStep, pendingCount } and consumes nothing — RULE-pdc-01 is honoured because PendingDeliveryStore.consume runs only after result.ok. On success it returns { ok:true, slug, commitHash, commitMsg, durationMs, consumed, pendingCount }. What is NOT there yet and is yours or phase 3's: the artifact checksum verification of AC-pdc-14, the in-flight loading state of AC-pdc-17, and the role gate of AC-pdc-13 (phase 4). Do not read the current code as evidence that those are done.",
+      "paths": ["apps/core/src/api/routers/deploy.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Two halves of my verification line were not run and are yours once wave 1 lands: enabling the channel in the real dev-vps panel on a `github` app (needs `docker compose exec vps vps-provision` plus the frontend lane's Deploy card), and three real requests against the public delivery route (that route is phase-2-frontend and does not exist yet). The core suite half is green. See F-05.",
+      "paths": []
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Context for the diff: apps/core/prisma/schema.prisma, apps/core/src/api/routers/deploy.ts, apps/core/src/delivery/pending-delivery-store.ts and apps/core/tests/delivery/pending-delivery-store.test.ts were already in the working tree when this attempt started — they are the prior attempt of this same unit under run 2ef73cde-80a7-4d0a-8a0a-539a4db608b6, which wrote code but never produced a report (consistent with the unit-timeout gotcha in .aioson/learnings/). I verified them rather than rewriting them, and added the one file that was genuinely missing (tests/api/delivery-channel.test.ts) plus the English-comment pass on the two migrations. All of it is inside my allowed-files list; `git status apps/core/` shows nothing outside it.",
+      "paths": []
+    }
+  ]
+}

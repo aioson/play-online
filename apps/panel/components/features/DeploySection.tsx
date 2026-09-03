@@ -25,6 +25,21 @@ interface DeploySectionProps {
   gitLastCommit: string | null;
   deployHistory: DeployLogEntry[];
   deployAction: (slug: string) => Promise<{ ok: boolean; commitHash?: string; errorMessage?: string }>;
+  /**
+   * QA-PDC-07 — true once the Projects channel owns publishing for this app.
+   *
+   * This card predates the channel and publishes by pulling the branch: one
+   * click, straight to `deploy.trigger`, which runs `prisma migrate deploy`.
+   * No backup confirmation (RULE-pdc-05, RULE-pdc-08), no role check
+   * (RULE-pdc-06), and it leaves the pendency untouched (RULE-pdc-01) — so the
+   * channel card would go on presenting deliveries that are already live.
+   *
+   * Offering it beside the gate makes the gate optional, so the action moves
+   * out while the channel is on. What stays is what this card knows and the
+   * channel card does not: the repository it tracks and the deploys already
+   * attempted.
+   */
+  channelOwnsPublication?: boolean;
 }
 
 export function DeploySection({
@@ -34,6 +49,7 @@ export function DeploySection({
   gitLastCommit,
   deployHistory,
   deployAction,
+  channelOwnsPublication = false,
 }: DeploySectionProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -56,17 +72,31 @@ export function DeploySection({
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base">Deploy</CardTitle>
-          <Button onClick={handleDeploy} disabled={isPending} size="sm">
-            {isPending ? (
-              <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Deploying...</>
-            ) : (
-              <><Rocket className="mr-1.5 h-3.5 w-3.5" /> Deploy</>
-            )}
-          </Button>
+          {/* QA-PDC-07: named for what it is. While this said "Deploy" it
+              collided with the channel card's own title, and a `github` app
+              showed two cards called Deploy with no way to tell them apart. */}
+          <CardTitle className="text-base">Repositório</CardTitle>
+          {!channelOwnsPublication && (
+            <Button onClick={handleDeploy} disabled={isPending} size="sm">
+              {isPending ? (
+                <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Deploying...</>
+              ) : (
+                <><Rocket className="mr-1.5 h-3.5 w-3.5" /> Deploy</>
+              )}
+            </Button>
+          )}
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {/* The missing button has to read as a decision, not as a gap — the
+            same reason AC-pdc-13 makes the role block say what it is. */}
+        {channelOwnsPublication && (
+          <p className="text-sm text-secondary" data-state="publication-owned-by-channel">
+            A publicação deste app é feita pelo canal Projetos, no card Deploy acima, atrás da
+            confirmação de backup.
+          </p>
+        )}
+
         <div className="flex flex-wrap gap-4 text-sm">
           <div>
             <span className="text-muted">Repo</span>

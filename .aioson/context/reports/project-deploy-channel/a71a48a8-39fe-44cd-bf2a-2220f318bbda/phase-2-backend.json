@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "f55c7a33-082a-4a01-8dff-8d42651eca8b",
+  "unit": "phase-2-backend",
+  "phase": "2-backend",
+  "wave": 2,
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+    "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+    "apps/core/src/api/routers/deploy.ts",
+    "apps/core/src/delivery/pending-delivery-store.ts",
+    "apps/core/src/delivery/artifact-fetcher.ts",
+    "apps/core/src/lifecycle/deploy.ts",
+    "apps/core/tests/api/delivery-channel.test.ts",
+    "apps/core/tests/delivery/pending-delivery-store.test.ts",
+    "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+    "apps/panel/app/api/deliveries/route.ts",
+    "apps/panel/tests/lib/deliveries-route.test.ts"
+  ],
+  "started_at": "2026-09-03T07:12:00.000Z",
+  "finished_at": "2026-09-03T07:34:00.000Z",
+  "verdict": "PASS",
+  "summary": "As cinco entregas da unidade estao no disco e verdes. O pipeline de deploy ganhou uma segunda origem — o artefato da entrega, verificado por checksum antes de extrair — sem tocar no caminho do canal Repositorio, que continua com os mesmos 4 testes passando. O artefato e baixado, conferido, extraido para um diretorio ao lado do vivo e so entao trocado, o que torna a falha no meio do pipeline reversivel de verdade: o teste le o conteudo do diretorio de instalacao depois de cada corrida. A rota publica do painel valida a assinatura HMAC sobre o corpo cru antes de qualquer escrita e delega a acumulacao e a deduplicacao a loja pela API interna, sem tocar no banco. Duas descobertas mudaram o codigo alem do literal do plano, ambas para o caminho feliz existir de verdade no VPS: o `.env` que a instalacao escreve dentro do install_dir e preservado na troca de diretorio (sem isso, toda publicacao entregaria ao app um diretorio de onde ele nao sobe), e o healthcheck passou a reprovar a publicacao no canal Projetos (sem isso, um app que nao responde seria contado como publicado). As duas fronteiras que faltam nao sao minhas: `deploy.publishPending` ainda chama o pipeline sem o artefato, entao a ponta a ponta ainda passaria por `git pull` (F-01), e o segredo da rota publica ainda nao e provisionado por ninguem (F-04). Os smokes no dev-vps que o contrato pede nao rodaram: nao ha dev-vps alcancavel desta lane.",
+  "scope": {
+    "capabilities": ["CAP-pdc-staged-deploy", "CAP-pdc-push-signal"],
+    "acceptance_criteria": [
+      "AC-pdc-07",
+      "AC-pdc-09",
+      "AC-pdc-14",
+      "AC-pdc-17",
+      "AC-pdc-03",
+      "AC-pdc-04"
+    ],
+    "interfaces_served": ["IF-002"],
+    "rules_enforced": ["RULE-pdc-01", "RULE-pdc-02", "RULE-pdc-09", "RULE-pdc-11"]
+  },
+  "files_touched": [
+    {
+      "path": "apps/core/src/delivery/artifact-fetcher.ts",
+      "action": "create",
+      "attempt": "f55c7a33-082a-4a01-8dff-8d42651eca8b",
+      "note": "ArtifactFetcher: baixa o artefato da entrega em streaming (hash calculado no caminho, sem segunda leitura), confere o sha-256 anunciado com timingSafeEqual e SO ENTAO extrai — o extractor nunca ve bytes reprovados, e o teste conta as chamadas para provar isso. Falhas sao tipadas (`artifact_missing`, `artifact_url_rejected`, `download_failed`, `checksum_mismatch`, `extract_failed`) em vez de excecoes, para o pipeline atribuir a falha a verificacao e nao ao app (AC-pdc-14). RULE-pdc-09 tambem esta na porta de entrada: so https, com http tolerado apenas em loopback (o marketplace simulado do dev). Tres guardas alem do plano, todas curtas: teto de 512MB por artefato (a URL vem de fora e o disco do VPS e do cliente), sanitizacao do deliveryId antes de virar caminho de arquivo (`artifactWorkPaths`), e preservacao do `.env` na troca de diretorio (CARRY_OVER_ENTRIES). `activate`/`restore`/`discard` fazem a troca de diretorio com o anterior recuperavel ate o desfecho."
+    },
+    {
+      "path": "apps/core/src/lifecycle/deploy.ts",
+      "action": "modify",
+      "attempt": "f55c7a33-082a-4a01-8dff-8d42651eca8b",
+      "note": "Origem de artefato como alternativa ao `git_pull`, aditiva: `DeployInput.artifact` ausente deixa o canal Repositorio identico (deploy.test.ts, 4 testes, verde sem alteracao). Com artefato, o `git pull` nao roda — nem no caminho feliz nem no rollback, onde o `git checkout` do canal antigo foi explicitamente excluido (RULE-pdc-09). Passos novos no DeployStep: `artifact_fetch`, `artifact_verify` e `artifact_activate`, e e `artifact_verify` que vai para `DeployLog.errorStep` quando o checksum reprova, que e o que AC-pdc-14 pede que seja atribuido a verificacao. Build, migrate, restart e healthcheck sao o mesmo codigo para as duas origens. Duas mudancas de comportamento declaradas: (1) no canal Projetos um healthcheck que nao responde reprova a publicacao e dispara o rollback — antes o resultado do probe era descartado, e um app mudo teria sido contado como publicado (AC-pdc-07); o canal Repositorio segue com o comportamento historico. (2) `DeployDeps` ganhou `artifacts` (opcional) e `healthcheckTimeoutMs` (opcional, default 30s, usado pelos testes). `DeploySuccess` ganhou `deliveryId?` para o roteador saber exatamente o que publicou."
+    },
+    {
+      "path": "apps/panel/app/api/deliveries/route.ts",
+      "action": "create",
+      "attempt": "f55c7a33-082a-4a01-8dff-8d42651eca8b",
+      "note": "IF-002, a rota publica do sinal de push. POST unico; verifica HMAC-SHA256 sobre o corpo CRU (`x-aioson-signature-256`, formato `sha256=<hex>`, comparacao timing-safe) antes de fazer parse e antes de qualquer chamada sair do handler. Sem `DELIVERY_WEBHOOK_SECRET` a rota responde 503 e nao encaminha nada — fechada por padrao, como `/dev-login`. Nao importa `lib/db` nem `prisma`: escreve exclusivamente por `deploy.recordDelivery` na API interna, entao a acumulacao (RULE-pdc-02) e a deduplicacao por deliveryId (AC-pdc-04) continuam sendo da loja e do UNIQUE. Zod espelha `deliverySignalInput` do roteador para nao encaminhar o que a loja recusaria. Status: 202 aceito (com `deduplicated` e `pendingCount` da loja), 409 canal nao habilitado, 404 repositorio sem app, 400 payload invalido, 401 assinatura invalida, 413 corpo acima de 32KB, 502 API interna indisponivel. Exporta apenas `POST` e `dynamic`, porque `next build` reprova export desconhecido em route handler — por isso a verificacao de assinatura e local ao arquivo em vez de um helper em `lib/` (que tambem estaria fora dos allowed files desta unidade)."
+    },
+    {
+      "path": "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+      "action": "create",
+      "attempt": "f55c7a33-082a-4a01-8dff-8d42651eca8b",
+      "note": "8 testes, citando AC-pdc-07 (x2), AC-pdc-09 (x3), AC-pdc-14 (x2) e AC-pdc-17. Nada aqui e simulado duas vezes: o artefato e um .tgz real feito com `tar`, servido por um listener HTTP real que tambem responde o /api/health do probe, o fetcher e o de producao, o extractor e o mesmo TarExtractor do instalador, e o diretorio de instalacao e um diretorio real em tmpdir cujo conteudo e lido de volta depois de cada corrida ('<h1>v1</h1>' vs '<h1>v2</h1>'). Falsos apenas o Prisma e o PM2, como `deploy.test.ts` ja faz. O caso corrompido serve bytes adulterados anunciando o sha original; o caso de falha no meio quebra o `npm run build` depois da troca ja feita, e o teste le o diretorio para provar que o app voltou a v1. As escritas do pipeline contra `pendingDelivery` sao espionadas e ficam vazias em todos os casos: e assim que AC-pdc-17 fica observavel deste lado (o consumo e do roteador, no desfecho)."
+    },
+    {
+      "path": "apps/panel/tests/lib/deliveries-route.test.ts",
+      "action": "create",
+      "attempt": "f55c7a33-082a-4a01-8dff-8d42651eca8b",
+      "note": "10 testes sobre o handler POST real, com NextRequest real; a API interna e a costura mockada. Cita AC-pdc-03 (tres pushes sem publicacao entre eles chegam inteiros e na ordem), AC-pdc-04 (a redelivery e encaminhada e o veredito `deduplicated` vem da loja — mais uma assercao estatica de que o fonte da rota nao menciona `lib/db` nem `prisma`), AC-pdc-02 (assinatura invalida, assinatura ausente e corpo adulterado apos assinar: 401 e zero chamadas), BR-pdc-10 (canal nao habilitado: 409 com a causa da loja). Mais os caminhos de operacao: sem segredo 503 sem encaminhar, payload incompleto 400 sem encaminhar, API interna fora do ar 502 em vez de fingir que a entrega foi registrada."
+    }
+  ],
+  "not_touched": [
+    {
+      "path": "apps/core/src/api/routers/deploy.ts",
+      "reason": "Fora dos allowed files desta unidade (entregue pela unidade 1-backend). E onde falta ligar `publishPending` ao artefato — ver F-01 e a mensagem para integration."
+    },
+    {
+      "path": "apps/core/src/delivery/pending-delivery-store.ts",
+      "reason": "Fora dos allowed files desta unidade. Onde entraria o retorno da linha carimbada inteira que a lane frontend pediu — ver F-02."
+    },
+    {
+      "path": "apps/core/prisma/schema.prisma",
+      "reason": "Sem delta: `PendingDelivery.artifactUrl` e `artifactSha256` ja existem desde 0018 e sao exatamente o que o fetcher consome."
+    }
+  ],
+  "findings": [
+    {
+      "id": "F-01",
+      "severity": "high",
+      "kind": "out_of_contract_gap",
+      "title": "`deploy.publishPending` ainda publica por `git pull`: o artefato existe no pipeline mas ninguem o passa",
+      "detail": "O pipeline aceita `DeployInput.artifact` e, quando ele vem, nunca toca em git. Mas `deploy.publishPending` (apps/core/src/api/routers/deploy.ts) chama `deploy.deploy({ slug, actorUserId, sshKeyPath, accessToken, trigger })` sem `artifact`, entao a publicacao ponta a ponta continua caindo no `git_pull` — o que RULE-pdc-09 proibe neste canal, e o que faz o VPS depender de credencial do repositorio do dev. Nao corrigi: o roteador nao esta nos allowed files desta unidade (o plano o atribui a Fase 3, linha 'modify apps/core/src/api/routers/deploy.ts'). A ligacao e curta e o dado ja esta na mao: `pending` (o snapshot que o proprio procedimento ja tira com `store.listPending`) tem `deliveryId`, `artifactUrl`, `artifactSha256`, `commitHash` e `commitMsg`; basta passar a entrega mais recente da lista como `artifact` e parar de resolver credencial git neste caminho. `DeploySuccess.deliveryId` ja volta preenchido para o consumo casar exatamente com o que foi publicado. Enquanto isso nao acontece, os testes desta unidade provam o pipeline, nao o botao.",
+      "paths": ["apps/core/src/api/routers/deploy.ts"]
+    },
+    {
+      "id": "F-02",
+      "severity": "medium",
+      "kind": "cross_lane_request",
+      "title": "O pedido da lane frontend (lastPublishedBy / lastPublishedCommit em channelStatus) cai em dois arquivos que nao sao desta unidade",
+      "detail": "A mensagem recebida de phase-1-frontend pede que `deploy.channelStatus` devolva tambem `lastPublishedBy` e `lastPublishedCommit`, porque o estado 'em dia' do prototipo tem tres linhas e hoje so a data chega ao painel. O dado existe e a mudanca e pequena: `PendingDeliveryStore.lastPublishedAt` hoje faz `findFirst({ where: { appId, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, select: { publishedAt: true } })` — ampliar o `select` para `commitAuthor` e `commitHash` e devolver a linha resolve, e `channelStatus` repassa. Os dois arquivos (pending-delivery-store.ts e routers/deploy.ts) estao fora dos allowed files desta unidade, entao a mudanca fica para o dono da integracao.",
+      "paths": [
+        "apps/core/src/delivery/pending-delivery-store.ts",
+        "apps/core/src/api/routers/deploy.ts"
+      ]
+    },
+    {
+      "id": "F-03",
+      "severity": "medium",
+      "kind": "contract_answer",
+      "title": "O recorte 'desde a ultima publicacao' ja tem dono no backend: `published_at IS NULL`, e o painel nao deve rederiva-lo por data",
+      "detail": "Segunda pergunta da lane frontend, respondida com a evidencia do codigo: quem define o recorte e `PendingDeliveryStore.listPending`, que filtra `publishedAt: null` e ordena por `receivedAt asc, id asc`. `consume()` carimba `publishedAt` apenas nos deliveryIds do snapshot, entao uma entrega que chegar durante o deploy continua com `published_at NULL` e continua pendente por construcao. Rederivar o recorte no painel comparando `receivedAt > lastPublishedAt` (o que `derivePendingDeliveryView` faz hoje) esconde exatamente essa entrega, que tem `receivedAt` anterior ao carimbo — e o mesmo defeito que o relatorio de QA da lane frontend descreve. A lista que `pendingList` devolve ja E o recorte; o painel deve exibi-la como veio. Nenhum dos dois arquivos envolvidos e desta unidade.",
+      "paths": [
+        "apps/core/src/delivery/pending-delivery-store.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx"
+      ]
+    },
+    {
+      "id": "F-04",
+      "severity": "high",
+      "kind": "provisioning_gap",
+      "title": "`DELIVERY_WEBHOOK_SECRET` nao e gerado nem documentado por ninguem: sem ele a rota publica responde 503 para sempre",
+      "detail": "A rota publica precisa de um segredo compartilhado com quem assina o sinal (aioson.com / desktop). Escolhi `DELIVERY_WEBHOOK_SECRET` por simetria com `INTERNAL_API_SECRET`, e a rota e fechada por padrao: sem a variavel ela responde 503 e nao encaminha nada, em vez de aceitar push nao verificado. Mas nada no repo gera, escreve ou documenta essa variavel — o wizard de instalacao (`apps/core/src/install-wizard/install-runner.ts`), o `.env` do VPS e `apps/core/src/cli/commands/rotate-secret.ts` continuam sem ela. Todos esses caminhos estao fora dos allowed files desta unidade. Enquanto nao for provisionada, nenhuma entrega e registrada em producao — e o comportamento e silencioso do lado do dev, que so ve 503.",
+      "paths": [
+        "apps/core/src/install-wizard/install-runner.ts",
+        "apps/core/src/cli/commands/rotate-secret.ts"
+      ]
+    },
+    {
+      "id": "F-05",
+      "severity": "medium",
+      "kind": "plan_conflict",
+      "title": "O plano atribui apps/panel/app/api/deliveries/route.ts a duas unidades",
+      "detail": "A tabela de unidades do plano lista `apps/panel/app/api/deliveries/route.ts` e `apps/panel/tests/lib/deliveries-route.test.ts` em 2-backend (linha 238, que e o contrato desta unidade e inclui os dois nos allowed files) e tambem em 2-frontend (linha 387). Implementei os dois conforme o meu contrato. Se a lane frontend tambem os escrever, o ultimo a rodar sobrescreve o outro sem conflito visivel — vale conferir no merge. A suite completa do painel esta verde com a minha versao (205 testes, 21 arquivos).",
+      "paths": [
+        "apps/panel/app/api/deliveries/route.ts",
+        "apps/panel/tests/lib/deliveries-route.test.ts"
+      ]
+    },
+    {
+      "id": "F-06",
+      "severity": "low",
+      "kind": "scope_decision",
+      "title": "A troca de diretorio preserva o `.env`, mas nao estado de runtime que o app tenha criado dentro do install_dir",
+      "detail": "O canal Projetos substitui o diretorio inteiro pelo artefato. `CARRY_OVER_ENTRIES = ['.env']` cobre o unico arquivo que ESTE repo escreve la dentro (`lifecycle/install.ts`, passo 10: porta, DATABASE_URL, JWT_SECRET). Uploads, sqlite local ou qualquer outro estado que um app grave dentro do proprio install_dir nao sobrevivem a publicacao — no canal Repositorio sobreviviam, porque `git pull` preserva arquivo nao rastreado. Nao inventei uma lista maior porque o que cada app guarda nao esta declarado em lugar nenhum do contrato; a lista e um array exportado, entao acrescentar entradas depois e uma linha. Vale uma decisao de produto antes do primeiro cliente com upload.",
+      "paths": ["apps/core/src/delivery/artifact-fetcher.ts"]
+    },
+    {
+      "id": "F-07",
+      "severity": "low",
+      "kind": "advisory",
+      "title": "`DeployPipeline.deploy` segue acima do limite de linhas logicas, e minha adicao piorou o numero",
+      "detail": "`aioson rules:check . --changed` devolve RULES=OK com um MED de `code-size-limits`: `deploy` tem 189 linhas logicas contra o limite de 60. A violacao e anterior a esta unidade (o metodo ja narrava oito passos em linha reta antes de eu tocar nele); minha adicao somou ~43 linhas brutas e extraiu o que dava sem reescrever o metodo (`stageArtifact` saiu para um metodo privado nomeado). Nao refatorei o resto: reescrever um metodo QA-approved que outras lanes estao lendo agora e risco sem pedido. Fica como divida medida.",
+      "paths": ["apps/core/src/lifecycle/deploy.ts"]
+    },
+    {
+      "id": "F-08",
+      "severity": "medium",
+      "kind": "verification_gap",
+      "title": "Os dois smokes de dev-vps que o contrato pede nao rodaram",
+      "detail": "A verificacao da unidade pede, alem dos testes: (1) tres requisicoes reais na rota publica do dev-vps sem publicacao entre elas, com o card listando as tres; (2) publicar de verdade no dev-vps com o app servindo a versao nova. Nenhum dos dois rodou: nao ha dev-vps alcancavel desta lane, a rota publica so responde com `DELIVERY_WEBHOOK_SECRET` provisionado (F-04) e a publicacao ponta a ponta ainda passaria por git enquanto F-01 nao for fechado. Os equivalentes automatizados rodaram e estao verdes, com artefato, servidor HTTP e diretorio de instalacao reais — mas eles nao substituem o smoke, e nao os apresento como se substituissem.",
+      "paths": []
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "npm test (raiz, pnpm -r test)",
+      "result": "PASS",
+      "detail": "exit 0. packages/shared 2 arquivos; apps/panel 21 arquivos / 205 testes; apps/core 70 arquivos passados + 4 pulados / 539 testes passados + 7 pulados. Esta e a verificacao literal do 'Done when' da unidade."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/core && npx vitest run tests/lifecycle/deploy-artifact.test.ts --reporter=verbose",
+      "result": "PASS",
+      "detail": "8/8. Nomes citam AC-pdc-07 (x2), AC-pdc-09 (x3), AC-pdc-14 (x2), AC-pdc-17."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/core && npx vitest run tests/lifecycle/deploy.test.ts",
+      "result": "PASS",
+      "detail": "4/4, sem alteracao no arquivo. E a prova de que a origem de artefato e aditiva: o canal Repositorio (git pull, rollback por git checkout, push sem mudanca, recusa de app de Catalogo) segue identico."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/panel && npx vitest run tests/lib/deliveries-route.test.ts",
+      "result": "PASS",
+      "detail": "10/10. Cita AC-pdc-03, AC-pdc-04, AC-pdc-02 (x3) e BR-pdc-10."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/core && npx tsc --noEmit",
+      "result": "PASS",
+      "detail": "Sem saida."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/panel && npx tsc --noEmit",
+      "result": "PASS",
+      "detail": "Sem saida. A rota exporta apenas POST e `dynamic`, que e o que o typegen de route handler do Next 15 aceita."
+    },
+    {
+      "kind": "command",
+      "command": "aioson rules:check . --changed",
+      "result": "RULES=OK",
+      "detail": "7/216 aplicadas sobre 17 arquivos alterados, nenhuma regra quebrada. source-code-language-convention OK (todo identificador novo em ingles tecnico). Dois advisories MED de code-size-limits: `deploy` (F-07, pre-existente) e DeployChannelCard (arquivo da lane frontend)."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-07",
+      "result": "PASS",
+      "detail": "tests/lifecycle/deploy-artifact.test.ts — 'publishing an intact artifact leaves the app serving the new version': o diretorio de instalacao e lido depois da corrida e contem a v2, o DeployLog fecha em success com o commit da entrega, o app avanca para esse commit, o PM2 reinicia uma vez e `git.pull` nao foi chamado. Mais 'the .env the installation wrote survives the publication', que e o que faz esse caminho valer num VPS de verdade. O 'zera a pendencia' de AC-pdc-07 e do roteador no desfecho e depende de F-01."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-09",
+      "result": "PASS",
+      "detail": "Tres testes: falha no meio do pipeline (npm run build reprova depois da troca) devolve o diretorio a v1 e reinicia o PM2, com DeployLog failed em `npm_build` e o app nao avancado; artefato que nao chega falha em `artifact_fetch` sem cair no git; app que nao responde ao healthcheck reprova e volta a v1. Em todos, `pendingDeliveryWrites` fica vazio — a pendencia inteira sobrevive."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-14",
+      "result": "PASS",
+      "detail": "'an artifact that fails checksum verification is never extracted and never published': o servidor entrega bytes adulterados anunciando o sha original, o resultado e failedStep `artifact_verify` (a falha e da verificacao, nao do app), `extractor.calls` fica vazio (verificar acontece ANTES de extrair), o diretorio segue na v1 e nada corrompido fica ao lado dele. Mais o teste de fronteira do fetcher: URL fora do transporte da RULE-pdc-09 e artefato acima do teto sao recusados sem extrair."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-17",
+      "result": "PARTIAL",
+      "detail": "Coberta a metade que este lado pode provar: durante a corrida (snapshot tirado dentro do hook de restart do PM2) o DeployLog esta `running` e nenhuma escrita chegou a pendencia; no desfecho o log fecha em success e o pipeline segue sem ter tocado em `pendingDelivery` — o consumo e do roteador, no desfecho, nunca ao disparar. O estado `loading` do card e a indisponibilidade da acao sao da lane frontend."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-03",
+      "result": "PASS",
+      "detail": "tests/lib/deliveries-route.test.ts — 'three signed pushes without a publication in between all reach the store, in arrival order': as tres chamadas saem para `deploy.recordDelivery` com os tres deliveryIds na ordem de chegada, nenhuma substitui a anterior (a rota nao guarda estado), e o pendingCount devolvido acompanha 1, 2, 3. A acumulacao em si e da loja, coberta pela unidade 1-backend."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-04",
+      "result": "PASS",
+      "detail": "'a redelivery of the same deliveryId is reported as deduplicated by the store, not decided by the route': as duas requisicoes sao encaminhadas e o `deduplicated: true` da segunda vem da resposta da loja; o teste ainda le o fonte da rota e afirma que ele nao menciona `lib/db` nem `prisma`, ou seja, a deduplicacao continua no UNIQUE (app_id, delivery_id)."
+    },
+    {
+      "kind": "smoke",
+      "id": "dev-vps-three-signed-pushes",
+      "result": "NOT_RUN",
+      "detail": "Nao ha dev-vps alcancavel desta lane, e a rota so aceita sinal com DELIVERY_WEBHOOK_SECRET provisionado (F-04). Ver F-08."
+    },
+    {
+      "kind": "smoke",
+      "id": "dev-vps-real-publish",
+      "result": "NOT_RUN",
+      "detail": "Idem, e alem disso a publicacao pelo painel ainda nao passa o artefato ao pipeline (F-01). Ver F-08."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "PARA FECHAR CAP-pdc-staged-deploy PONTA A PONTA: `deploy.publishPending` precisa passar o artefato ao pipeline. O pipeline ja aceita `artifact?: DeliveryArtifactSource` ({ deliveryId, artifactUrl, artifactSha256, commitHash, commitMsg? }) e, quando ele vem, nao chama `git.pull` em caminho nenhum, nem no rollback. Hoje `publishPending` chama `deploy.deploy` sem `artifact`, entao a publicacao pelo painel ainda passa por `git_pull`, contra RULE-pdc-09. O dado ja esta no procedimento: a lista `pending` que ele mesmo tira com `store.listPending` traz deliveryId, artifactUrl, artifactSha256, commitHash e commitMsg — passe a entrega mais recente e pare de resolver credencial git nesse caminho. `DeploySuccess.deliveryId` volta preenchido, entao o `consume()` pode casar com o que foi publicado de verdade. Nao mexi: routers/deploy.ts nao esta nos meus allowed files. Ver F-01.",
+      "paths": ["apps/core/src/api/routers/deploy.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "SUPERFICIE NOVA EXIGE SEGREDO NOVO: a rota publica /api/deliveries usa `DELIVERY_WEBHOOK_SECRET` (HMAC-SHA256 sobre o corpo cru, header `x-aioson-signature-256`, formato `sha256=<hex>`). Sem a variavel a rota responde 503 e nao encaminha nada — fechada por padrao de proposito. Nada no repo gera, escreve ou documenta essa variavel: wizard de instalacao, .env do VPS e `rotate-secret` continuam sem ela, e todos estao fora dos meus allowed files. Enquanto nao for provisionada e combinada com quem assina (aioson.com / desktop), nenhuma entrega e registrada em producao. Ver F-04.",
+      "paths": [
+        "apps/core/src/install-wizard/install-runner.ts",
+        "apps/core/src/cli/commands/rotate-secret.ts",
+        "apps/panel/app/api/deliveries/route.ts"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "RESPOSTA AO SEU PEDIDO 2 (dono do recorte 'desde a ultima publicacao'): o dono e o backend, e o criterio e `published_at IS NULL`, nao uma comparacao de data. `listPending` filtra por publishedAt null e ordena por receivedAt asc, id asc; `consume()` carimba so os deliveryIds do snapshot, entao uma entrega que chegar durante o deploy continua pendente por construcao. Rederivar no painel com `receivedAt > lastPublishedAt` esconde exatamente essa entrega (o receivedAt dela e anterior ao carimbo) — e o defeito que o QA da sua lane apontou em derivePendingDeliveryView. A lista que `pendingList` devolve JA E o recorte: exiba como veio. Pedido 1 (lastPublishedBy / lastPublishedCommit) eu nao pude atender: pending-delivery-store.ts e routers/deploy.ts nao estao nos meus allowed files. A mudanca e ampliar o `select` do `findFirst` de lastPublishedAt para incluir commitAuthor e commitHash e devolver a linha; deixei a receita em F-02 para o dono da integracao.",
+      "paths": [
+        "apps/core/src/delivery/pending-delivery-store.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "CONTRATO DA ROTA PUBLICA (IF-002), para o card e para quem assina o sinal: POST /api/deliveries, header `x-aioson-signature-256: sha256=<hex do HMAC-SHA256 do corpo cru>`, corpo JSON { deliveryId, repoUrl, branch, commitHash, commitMsg?, commitAuthor, requiresMigrate?, artifactUrl?, artifactSha256? } (mesmos limites do deliverySignalInput do roteador; corpo maximo 32KB). Respostas: 202 { ok: true, slug, deliveryId, deduplicated, pendingCount }; 409 { ok: false, reason: 'channel_not_enabled' }; 404 { ok: false, reason: 'app_not_found' }; 400 invalid_json / invalid_payload; 401 invalid_signature; 413 payload_too_large; 503 delivery_channel_not_configured; 502 internal_api_unavailable. A rota nao escreve no banco: tudo passa por `deploy.recordDelivery`.",
+      "paths": ["apps/panel/app/api/deliveries/route.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "MUDANCAS DE COMPORTAMENTO NO PIPELINE, as duas escopadas ao canal Projetos e as duas necessarias para o caminho feliz existir num VPS de verdade. (1) HEALTHCHECK PASSOU A REPROVAR: com `artifact`, um probe que nao responde falha o deploy em `healthcheck` e dispara o rollback; antes o resultado do probe era descartado e um app mudo teria sido contado como publicado, contra AC-pdc-07. O canal Repositorio segue com o comportamento historico (resultado ignorado) — nao mexi nele de proposito. (2) O `.env` DA INSTALACAO E PRESERVADO na troca de diretorio (CARRY_OVER_ENTRIES em artifact-fetcher.ts): o artefato nao carrega o .env que `lifecycle/install.ts` escreve com porta, DATABASE_URL e JWT_SECRET, e sem essa preservacao TODA publicacao entregaria ao app um diretorio de onde ele nao sobe. Estado de runtime que o app guarde dentro do install_dir (uploads, sqlite) continua nao sobrevivendo — no canal Repositorio sobrevivia, porque git pull preserva arquivo nao rastreado. Ver F-06. Assinaturas novas em DeployDeps: `artifacts?` e `healthcheckTimeoutMs?`; DeployStep ganhou `artifact_fetch`, `artifact_verify` e `artifact_activate`, entao qualquer switch exaustivo sobre DeployStep precisa tratar os tres.",
+      "paths": [
+        "apps/core/src/lifecycle/deploy.ts",
+        "apps/core/src/delivery/artifact-fetcher.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "COLISAO DE WRITE PATH NO PLANO: `apps/panel/app/api/deliveries/route.ts` e `apps/panel/tests/lib/deliveries-route.test.ts` aparecem na tabela de unidades tanto em 2-backend (linha 238, que e o meu contrato e os traz nos allowed files) quanto em 2-frontend (linha 387). Implementei os dois pelo meu contrato e a suite do painel esta verde com a minha versao. Se a lane frontend tambem escrever esses arquivos, o ultimo a rodar sobrescreve o outro sem conflito visivel — vale conferir no merge. Ver F-05.",
+      "paths": [
+        "apps/panel/app/api/deliveries/route.ts",
+        "apps/panel/tests/lib/deliveries-route.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "VERIFICACAO INCOMPLETA, dita sem maquiagem: os dois smokes de dev-vps do contrato desta unidade (tres requisicoes reais na rota publica; publicar de verdade com o app servindo a versao nova) nao rodaram e nao rodam desta lane — nao ha dev-vps alcancavel, a rota depende do segredo de F-04 e a publicacao ponta a ponta depende de F-01. O que rodou verde foi o equivalente automatizado com artefato, servidor HTTP e diretorio de instalacao reais. Ver F-08.",
+      "paths": []
+    }
+  ]
+}

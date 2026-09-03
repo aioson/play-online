@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "ac4e52a0-c579-4476-bb9a-1e935e5c3f88",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "frontend",
+  "phase": "3-frontend",
+  "wave": 3,
+  "capabilities": [
+    "CAP-pdc-membership-visibility"
+  ],
+  "acceptance_criteria": [
+    "AC-pdc-10",
+    "AC-pdc-11",
+    "AC-pdc-13"
+  ],
+  "write_paths": [
+    "apps/panel/lib/deploy-actions.ts",
+    "apps/panel/lib/workspace-role.ts",
+    "apps/panel/components/features/DeployChannelCard.tsx",
+    "apps/panel/components/features/DeployGateDialog.tsx",
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/deploy-channel-card.test.ts",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "files_touched": [
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "started_at": "2026-09-03T07:56:00Z",
+  "finished_at": "2026-09-03T08:12:00Z",
+  "verdict": "FAIL",
+  "summary": "O modulo entregue e solido e eu o verifiquei por conta propria, sem me apoiar no relatorio do implementador. Suite completa do painel verde antes e depois da minha correcao (22 arquivos, 227 testes), typecheck com exit 0 e saida vazia, rules:check RULES=OK sem advertencia nos arquivos desta unidade, e cinco mutacoes deliberadas mortas pelos testes, tres delas que o implementador nao tentou: identidade casada por posicao em vez de user_id (8 testes morrem), vazamento parcial de existencia com visible:true na negacao (4 morrem) e a mensagem de erro de rede atravessando a fronteira (2 morrem). O resolvedor esta correto onde importa: identity.ownerUserId do resolveOwnerBearer e mesmo a identidade autenticada e nao o dono da instalacao (a sessao e criada com ownerUserId: input.payload.user_id, auth-actions.ts:582), entao ADMIN e MEMBER se resolvem por associacao como o AC-pdc-10 exige, e o encodeURIComponent no aiosonPlayId fecha a unica juncao de path da URL.\n\nMesmo assim a unidade nao certifica os tres AC, por quatro razoes que confirmei lendo o codigo em vez de herdar o relatorio. Primeira: o ator do AC-pdc-13 nao entra no painel. checkWorkspaceMembership (auth-actions.ts:596-621) so aprova role === 'OWNER' || role === 'ADMIN', e requirePanelAccess (401-426) manda todo o resto para /login/ownership-rejection antes de existir sessao; apps/panel/lib/auth-actions.ts nao aparece nas write paths de nenhum lane nem nos files de nenhuma unidade deste run. Segunda: o papel nao chega a superficie nenhuma - grep em todo apps/panel mostra que o unico importador de workspace-role.js e o proprio teste, e DeployChannelCardProps (DeployChannelCard.tsx:18-23) nao tem campo de acesso, enquanto phase-4-integration lista apenas page.tsx nos seus files, entao a prop que receberia o papel nao tem dono. Terceira: a copy que diz que a limitacao e de papel nao existe em nenhum dos dois catalogos, e sem ela a segunda metade do AC-pdc-13 nao tem texto. Quarta: o smoke com duas contas de papeis diferentes, que e parte da verificacao declarada desta unidade, nao rodou e hoje nao roda, porque o MEMBER nao passa do login.\n\nAchei ainda um defeito confirmado que o implementador nao reportou e que ataca justamente a metade 'le a pendencia inteira' do AC-pdc-13: derivePendingDeliveryView (DeployChannelCard.tsx:46-73) refiltra a lista por receivedAt > lastPublishedAt, que e exatamente a rederivacao que o lane backend proibiu por escrito duas vezes (dev e QA) em mensagem para lane:frontend. Como deploy.pendingList ja devolve so publishedAt IS NULL, esse filtro nao remove entrega publicada: remove a entrega que chegou durante um deploy anterior, cujo receivedAt e anterior ao carimbo. O teste do card em deploy-channel-card.test.ts:242 grava esse modelo errado como esperado, chamando de 'Ja publicado' um item que a rota so devolve quando nao foi publicado. O arquivo esta nas write paths do meu lane mas nao nos files desta unidade, entao nao encostei nele.\n\nA falha e da unidade contra os AC, nao da qualidade do codigo escrito: tudo que falta esta fora dos dois arquivos que esta unidade pode tocar. Dentro do meu limite corrigi um defeito: a assercao que guardava 'a lista de pendencia nao vota no bloqueio' media aridade com Function.length, que continua 1 quando alguem adiciona um parametro opcional ou rest - provei isso rodando um probe em node -, de modo que a guarda nomeada nao detectava o que afirmava. Troquei por uma guarda comportamental e verifiquei que ela mata o mutante correspondente.",
+  "corrections": [
+    {
+      "path": "apps/panel/tests/lib/deploy-channel-role.test.ts",
+      "summary": "O teste 'AC-pdc-13: the pending list has no vote in the block, so it can never be blamed' guardava a invariante com expect(deriveDeployChannelAccess.length).toBe(1). Aridade nao prova isso: rodei um probe em node e (a) => 0, (a, b = 0) => 0 e (a, ...rest) => 0 tem todos length === 1, ou seja, as duas formas mais provaveis de alguem empurrar a lista de pendencia para dentro da decisao - parametro opcional ou rest - atravessavam a guarda intactas. Substitui pela verificacao comportamental correspondente: chamo a funcao com uma lista vazia e com uma lista populada como segundo argumento e exijo a mesma resposta do baseline, porque uma assinatura que passasse a ler a lista teria de responder diferente nos dois casos. Adicionei os imports de tipo DeployChannelAccess e WorkspaceRoleResult que a nova forma usa. Verifiquei que a guarda agora morde: com deriveDeployChannelAccess(result, pending: unknown[] = []) culpando a lista vazia (publishBlockedBy null em vez de 'role'), esse teste falha pelo nome; sob a assercao antiga ele teria sobrevivido, porque .length continuaria 1. Nenhuma assercao foi enfraquecida e a implementacao nao foi tocada - workspace-role.ts termina byte a byte igual ao entregue (md5 9170f100298e63bd9e57d6a736a55f3e antes e depois de todas as mutacoes)."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "high",
+      "cap": "CAP-pdc-membership-visibility",
+      "ac": [
+        "AC-pdc-13",
+        "AC-pdc-10"
+      ],
+      "path": "apps/panel/lib/auth-actions.ts:596-621",
+      "summary": "CONFIRMADO por leitura propria, e concordo com o implementador. O portao de login do painel recusa MEMBER, entao o ator do AC-pdc-13 nunca alcanca a superficie que esta unidade autoriza. checkWorkspaceMembership devolve data.members.some((m) => m.user_id === userId && (m.role === 'OWNER' || m.role === 'ADMIN')); requirePanelAccess (401-426) aceita o dono da instalacao ou quem essa funcao aprovar, e redireciona todo o resto para /login/ownership-rejection antes de qualquer sessao existir. Enquanto isso valer, 'membro le a pendencia inteira' e verdade no modulo e falso no produto. Verifiquei tambem quem poderia consertar: apps/panel/lib/auth-actions.ts nao esta nas write paths de nenhum dos dois lanes nem nos files de nenhuma unidade do execution-plan - phase-4-integration lista apenas page.tsx. Ou seja, o run nao tem dono para esta linha. A correcao conceitual e de uma linha (o portao passa a admitir MEMBER e deixa a decisao de publicar com deriveDeployChannelAccess, que ja nega corretamente), mas precisa de unidade propria. Fora dos meus arquivos corrigiveis, nao toquei."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-pdc-membership-visibility",
+      "ac": [
+        "AC-pdc-13",
+        "AC-pdc-05"
+      ],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:46-73",
+      "summary": "DEFEITO NOVO, nao reportado pelo implementador desta unidade, e ataca a primeira metade do AC-pdc-13 ('le a pendencia INTEIRA'). derivePendingDeliveryView refiltra as entregas com deliveredAt > cutoff, onde cutoff = Date.parse(status.lastPublishedAt). Essa e literalmente a rederivacao que o lane backend proibiu por escrito duas vezes em mensagem para lane:frontend ('Rederivar no painel com receivedAt > lastPublishedAt esconde exatamente essa entrega'). Confirmei a cadeia inteira no codigo: PendingDeliveryStore.listPending (pending-delivery-store.ts:166-174) ja filtra publishedAt: null, e lastPublishedAt (208-215) e o maior publishedAt, isto e, o instante da publicacao. Logo o filtro do card nao pode remover entrega publicada - a unica coisa que ele remove e a entrega que chegou DURANTE um deploy anterior, que consume() (190-205) deixa pendente de proposito porque so carimba os deliveryIds do snapshot, e cujo receivedAt e anterior ao carimbo. Cenario concreto: o deploy publica as 10:05 consumindo o snapshot; um push chega as 10:03, ja durante o deploy, e fica com publishedAt null; pendingList devolve essa entrega; o card a esconde porque 10:03 nao e > 10:05; o operador ve 'em dia' com trabalho pendente. Pior, o teste do card em deploy-channel-card.test.ts:242 grava o modelo errado como esperado, com um item de receivedAt 14:19:59 rotulado 'Ja publicado' e a assercao expect(view.visible.some((d) => d.id === 'old')).toBe(false) - um fixture paralelo em vez do contrato de producao. A correcao e apagar o filtro (a lista ja chega recortada; a ordenacao e a fatia de 3 continuam validas) e reescrever esse teste. O arquivo esta nas write paths do lane frontend mas nao nos files desta unidade, entao nao o toquei."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-pdc-membership-visibility",
+      "ac": [
+        "AC-pdc-10",
+        "AC-pdc-11",
+        "AC-pdc-13"
+      ],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:18-23",
+      "summary": "CONFIRMADO, e concordo com o implementador. A capability existe na camada de decisao e em nenhuma tela. Grep em todo apps/panel: o unico arquivo que importa '../../lib/workspace-role.js' e o proprio tests/lib/deploy-channel-role.test.ts. DeployChannelCardProps tem exatamente appSlug, installSource, status e deliveries - nenhum campo de acesso ou papel -, entao o card continua oferecendo 'Publicar em producao' a qualquer sessao autenticada. Confirmei tambem a lacuna de propriedade, que e mais estreita do que o implementador descreveu: page.tsx TEM dono (phase-4-integration, cujo done diz 'com o papel resolvido e passado'), mas os files dessa unidade sao apenas apps/panel/app/(panel)/apps/[slug]/page.tsx, e a prop que receberia o papel mora em DeployChannelCard.tsx. Do jeito que o plano esta escrito, quem chamar resolveCurrentWorkspaceRole na page nao tem onde entregar o resultado. A Fase 4 precisa dos dois arquivos, ou a prop precisa de unidade propria antes dela."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-membership-visibility",
+      "ac": [
+        "AC-pdc-13"
+      ],
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "summary": "CONFIRMADO por grep nos dois catalogos: nao ha memberTitle, memberBody nem qualquer grupo role em pt-BR.json ou en.json. O modulo entrega o codigo estavel (publishBlockedBy: 'role'), mas a segunda metade do AC-pdc-13 e textual - 'a superficie diz que a limitacao e de papel, nao falta de entrega' - e esse texto nao existe. Os dois arquivos estao nas write paths do lane frontend e nao nos files desta unidade. O implementador deixou o payload sugerido dos dois locales na mensagem para integration; e copy razoavel e nao encontrei objecao a ela."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-membership-visibility",
+      "ac": [
+        "AC-pdc-10",
+        "AC-pdc-13"
+      ],
+      "path": "apps/panel/lib/workspace-role.ts",
+      "summary": "A verificacao declarada desta unidade tem duas partes e so uma rodou. A suite citando os tres AC esta verde e eu a rodei; o 'smoke com duas contas de papeis diferentes' nao rodou. Nao e apenas falta de acesso ao dev-vps: hoje o smoke seria vacuo por duas razoes independentes e ja confirmadas - o MEMBER nao passa do login, e o card nao consome o papel. Fica para o dono da integracao depois das duas costuras, e ate la nenhuma evidencia local sozinha fecha AC-pdc-10 e AC-pdc-13."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-membership-visibility",
+      "ac": [
+        "AC-pdc-10"
+      ],
+      "path": ".aioson/context/prd-project-deploy-channel.md:105",
+      "summary": "Dependencia externa, confirmada no proprio PRD. A segunda metade do AC-pdc-10 ('no dashboard do aioson.com, o mesmo usuario ve os workspaces em que e membro, e nao so os que possui') e codigo do repositorio aioson-com, onde a consulta que serve a lista filtra por ownerUserId e ignora ProjectMember (PRD linha 105). A linha 129 ja manda o Planner tratar a parte externa como dependencia declarada. Este repo entrega a metade do painel, que foi a testada aqui. Registrado para que o fechamento do AC nao seja lido como completo com a evidencia local sozinha."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-membership-visibility",
+      "ac": [
+        "AC-pdc-10"
+      ],
+      "path": "apps/panel/lib/auth-actions.ts:596",
+      "summary": "O painel passa a ter dois leitores do mesmo endpoint de membros do aioson.com, com politicas de rank divergentes e sem normalizador compartilhado: checkWorkspaceMembership (auth-actions.ts:596, devolve boolean e colapsa toda falha em false) e resolveWorkspaceRole (workspace-role.ts:114, devolve causa tipada). Impacto concreto: uma mudanca no payload de /api/aioson-play/installations/by-id/{id}/members precisa ser feita em dois lugares, e o que ficar para tras falha silenciosamente negando. A divergencia de hoje sobre MEMBER e o finding high acima; quando ele for corrigido, vale fazer o portao consumir resolveWorkspaceRole em vez de manter o segundo leitor."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "VEREDITO E O QUE ELE SIGNIFICA. FAIL nao e sobre a qualidade do modulo: workspace-role.ts esta correto, verificado e resistiu a cinco mutacoes, e nao mudei uma linha dele. O FAIL e porque a verificacao declarada da unidade inclui o smoke com duas contas e ele nao rodou, e porque restam findings high. Para fechar CAP-pdc-membership-visibility faltam tres costuras, nenhuma delas nos arquivos desta unidade: (1) admitir MEMBER em requirePanelAccess/checkWorkspaceMembership, em apps/panel/lib/auth-actions.ts, que nao esta nas write paths de NENHUM lane deste run e portanto precisa de unidade propria; (2) dar a DeployChannelCardProps um campo de acesso e consumi-lo, lembrando que phase-4-integration so tem page.tsx nos seus files, entao ou a Fase 4 ganha DeployChannelCard.tsx tambem ou a prop vira unidade; (3) a copy de papel nos dois catalogos. Depois das tres, o smoke com duas contas passa a fazer sentido.",
+      "paths": [
+        "apps/panel/lib/auth-actions.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx",
+        "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "O CARD ESTA REDERIVANDO O RECORTE DE PENDENCIA E O BACKEND JA TINHA PROIBIDO ISSO. derivePendingDeliveryView (DeployChannelCard.tsx:46-73) filtra por receivedAt > lastPublishedAt. O dono do recorte e o backend e o criterio e published_at IS NULL, nao comparacao de data - o dev do backend e depois a QA do backend mandaram essa mesma mensagem para este lane. Como pendingList ja devolve so o que nao foi publicado, esse filtro nao remove nada publicado; remove a entrega que chegou durante um deploy anterior, que consume() deixa pendente de proposito e cujo receivedAt e anterior ao carimbo. Resultado: o operador ve 'em dia' com trabalho pendente, e a metade 'le a pendencia inteira' do AC-pdc-13 cai junto com o AC-pdc-05. Acao: apagar o filtro e manter apenas ordenacao e fatia; o parametro lastPublishedAt fica sem uso na funcao. E reescrever deploy-channel-card.test.ts:242, que hoje afirma o comportamento errado chamando de 'Ja publicado' um item que a rota so devolve quando publishedAt e null. Nao toquei em nenhum dos dois: estao no lane, fora dos files desta unidade.",
+      "paths": [
+        "apps/panel/components/features/DeployChannelCard.tsx",
+        "apps/panel/tests/lib/deploy-channel-card.test.ts"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "CONTRATO DO PAPEL CONFERIDO - pode construir sobre ele. Verifiquei as quatro exportacoes de workspace-role.ts e as duas decisoes que o implementador anunciou, e as duas se sustentam. O dono ser respondido localmente esta correto e e importante: resolveOwnerBearer devolve a identidade AUTENTICADA (a sessao e criada com ownerUserId: input.payload.user_id, auth-actions.ts:582), nao o dono da instalacao, entao a comparacao com installation.ownerUserId e legitima e uma queda do aioson.com nao tranca o dono fora da propria producao. E toda causa de falha negar tambem esta certo, mas note a consequencia na tela: durante uma queda do aioson.com um ADMIN legitimo recebe visible: false, ou seja, o card some inteiro em vez de aparecer sem a acao. Se o prototipo espera outra coisa nesse estado, isso e decisao de UX e precisa virar unidade - nao e defeito do modulo. Chame resolveCurrentWorkspaceRole so no Server Component; deriveDeployChannelAccess e pura e pode ir para o cliente.",
+      "paths": [
+        "apps/panel/lib/workspace-role.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx"
+      ]
+    },
+    {
+      "to": "unit:phase-4-integration",
+      "kind": "note",
+      "text": "Sobre o teste que eu corrigi nesta unidade: a guarda 'a lista de pendencia nao vota no bloqueio' agora chama deriveDeployChannelAccess com um segundo argumento (lista vazia e lista populada) e exige a mesma resposta, em vez de medir Function.length. Se a Fase 4 precisar mesmo passar a pendencia para a decisao de acesso, esse teste vai falhar pelo nome - e isso e intencional, porque e exatamente o que o AC-pdc-13 proibe: o bloqueio tem de ser atribuivel ao papel e nunca a ausencia de entrega. Se a necessidade aparecer, a conversa e sobre o AC, nao sobre o teste.",
+      "paths": [
+        "apps/panel/tests/lib/deploy-channel-role.test.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "ac": [
+        "AC-pdc-10",
+        "AC-pdc-11",
+        "AC-pdc-13"
+      ],
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "Rodada por mim duas vezes, antes e depois da minha correcao, com o mesmo resultado: 22 arquivos, 227 testes, tudo verde. tests/lib/deploy-channel-role.test.ts contribui 22 testes e todos citam um dos tres AC no titulo. Confere com o baseline que o implementador reportou (21 arquivos / 205 testes antes desta unidade)."
+    },
+    {
+      "kind": "mutation",
+      "ac": [
+        "AC-pdc-10",
+        "AC-pdc-11",
+        "AC-pdc-13"
+      ],
+      "command": "npx vitest run tests/lib/deploy-channel-role.test.ts (5 mutacoes deliberadas, revertidas uma a uma)",
+      "result": "PASS",
+      "detail": "Verificacao independente de que os testes falham quando a implementacao erra. Tres mutacoes que o implementador nao tentou: (a) identidade casada por posicao - troquei memberUserId(candidate) === userId por true - 8 testes morrem, entre eles os dois de vazamento do AC-pdc-11 e o de sessao de membro; (b) vazamento parcial de existencia - a negacao passa a devolver visible: true com publishBlockedBy: 'role' - 4 morrem, incluindo a varredura das oito causas; (c) mensagem de erro de rede atravessando a fronteira - { reason: 'unavailable', detail: String(err) } - 2 morrem, incluindo a varredura de vazamento. Reconferi tambem duas do implementador: canPublishToProduction aceitando MEMBER mata 3, e a negacao totalmente aberta mata 4. Depois de cada mutacao restaurei do backup; md5 de workspace-role.ts identico ao entregue no inicio e no fim (9170f100298e63bd9e57d6a736a55f3e), e o backup foi removido."
+    },
+    {
+      "kind": "mutation",
+      "ac": [
+        "AC-pdc-13"
+      ],
+      "command": "npx vitest run tests/lib/deploy-channel-role.test.ts (mutante: lista de pendencia vazia leva a culpa)",
+      "result": "PASS",
+      "detail": "Prova de que a minha correcao vale. Mudei a assinatura para deriveDeployChannelAccess(result, pending: unknown[] = []) e fiz uma lista vazia zerar o publishBlockedBy de um MEMBER, que e literalmente a atribuicao de culpa que o AC-pdc-13 proibe. Com a guarda corrigida, o teste 'the pending list has no vote in the block' falha pelo nome (2 testes falham no total). Com a assercao antiga ele teria sobrevivido: rodei um probe em node e (a)=>0, (a,b=0)=>0 e (a,...r)=>0 tem todos Function.length === 1, entao a aridade nao distinguia a assinatura mutada da original."
+    },
+    {
+      "kind": "check",
+      "ac": [
+        "AC-pdc-10",
+        "AC-pdc-11",
+        "AC-pdc-13"
+      ],
+      "command": "npx tsc --noEmit -p tsconfig.json (em apps/panel)",
+      "result": "PASS",
+      "detail": "Exit code 0 e zero linhas de saida, depois da minha correcao, com strict e noUncheckedIndexedAccess herdados de tsconfig.base.json. Confirma a evidencia do implementador, que eu tinha medido antes de tocar no arquivo e remedi depois."
+    },
+    {
+      "kind": "check",
+      "ac": [
+        "AC-pdc-10"
+      ],
+      "command": "aioson rules:check . --changed",
+      "result": "PASS",
+      "detail": "RULES=OK antes e depois da correcao, nenhuma regra quebrada. As duas advertencias MED continuam sendo de arquivos de outras unidades (apps/core/src/lifecycle/deploy.ts:90 com 189 linhas logicas e apps/panel/components/features/DeployChannelCard.tsx:77 com 128); a minha edicao nao acrescentou nenhuma. source-code-language-convention OK: o comentario que escrevi no teste esta em ingles tecnico, como o resto do arquivo."
+    },
+    {
+      "kind": "review",
+      "ac": [
+        "AC-pdc-10",
+        "AC-pdc-13"
+      ],
+      "command": "leitura de auth-actions.ts, session-store.ts, owner-bearer.ts e installation-store.ts",
+      "result": "PASS",
+      "detail": "Conferi a juncao de identidade em vez de aceitar o nome do campo. resolveOwnerBearer devolve ownerUserId: active.ownerUserId, e a sessao e criada com ownerUserId: input.payload.user_id (auth-actions.ts:582), isto e, a identidade autenticada e nao o dono da instalacao - o nome do campo e legado. Logo resolveCurrentWorkspaceRole passa a identidade certa como userId e installation.ownerUserId como dono, e ADMIN e MEMBER se resolvem por associacao como o AC-pdc-10 exige. Verifiquei tambem PrismaInstallationStore.get() (installation-store.ts:46) devolvendo aiosonPlayId e ownerUserId, e o encodeURIComponent no aiosonPlayId fechando a unica juncao de path da URL de membros."
+    },
+    {
+      "kind": "review",
+      "ac": [
+        "AC-pdc-13"
+      ],
+      "command": "leitura de DeployChannelCard.tsx, deploy-actions.ts, pending-delivery-store.ts e deploy.ts",
+      "result": "FAIL",
+      "detail": "Rastreei a cadeia da pendencia de ponta a ponta e ela quebra no card. listPending (pending-delivery-store.ts:166-174) filtra publishedAt: null; lastPublishedAt (208-215) e o maior publishedAt, ou seja, o instante da publicacao; consume (190-205) carimba so os deliveryIds do snapshot. O card entao chama derivePendingDeliveryView(deliveries, status.lastPublishedAt, expanded) (DeployChannelCard.tsx:90-93), que descarta tudo que nao satisfaca deliveredAt > cutoff. Uma entrega que chega durante o deploy tem publishedAt null e receivedAt anterior ao carimbo, entao some da tela. Base do finding high sobre DeployChannelCard.tsx:46-73."
+    },
+    {
+      "kind": "scope",
+      "ac": [
+        "AC-pdc-10",
+        "AC-pdc-11",
+        "AC-pdc-13"
+      ],
+      "command": "git status --porcelain apps/panel",
+      "result": "PASS",
+      "detail": "O unico arquivo que editei foi apps/panel/tests/lib/deploy-channel-role.test.ts, um dos dois arquivos desta unidade - 1 de 3 do orcamento de correcao. apps/panel/lib/workspace-role.ts termina identico ao entregue (md5 conferido). O restante do diff do painel ja estava em disco quando comecei e nao foi tocado. Nenhum arquivo temporario ficou para tras."
+    }
+  ]
+}

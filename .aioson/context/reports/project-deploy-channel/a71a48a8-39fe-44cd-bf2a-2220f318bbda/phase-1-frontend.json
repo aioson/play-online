@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "d22ae5d8-bc64-4d0a-a35f-ca32cdcec75e",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "frontend",
+  "phase": "phase-1-frontend",
+  "wave": 1,
+  "capabilities": ["CAP-pdc-project-surface"],
+  "acceptance_criteria": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-16", "AC-pdc-15"],
+  "write_paths": [
+    "apps/panel/lib/deploy-actions.ts",
+    "apps/panel/lib/workspace-role.ts",
+    "apps/panel/components/features/DeployChannelCard.tsx",
+    "apps/panel/components/features/DeployGateDialog.tsx",
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/deploy-channel-card.test.ts",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "files_touched": [
+    "apps/panel/components/features/DeployChannelCard.tsx",
+    "apps/panel/tests/lib/deploy-channel-card.test.ts"
+  ],
+  "started_at": "2026-09-03T06:48:00.000Z",
+  "finished_at": "2026-09-03T07:01:10.000Z",
+  "verdict": "PASS",
+  "summary": "O card Deploy entrega os estados de Fase 1 (canal desligado, em dia, pendencia acumulada) no piso do prototipo, e recusa app de Catalogo. A verificacao focada esta verde e a medicao de contraste e grade de 4px agora e feita sobre os tokens reais do painel, nos dois temas. A perna de runtime do AC-pdc-15 nao e alcancavel desta lane: o card ainda nao esta montado na pagina que o usuario abre, e essa pagina esta fora das write paths desta unidade.",
+  "findings": [
+    {
+      "kind": "defect_fixed",
+      "severity": "high",
+      "ac": ["AC-pdc-05", "AC-pdc-12"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx",
+      "text": "O cabecalho do card passava 'flex-row items-center justify-between' ao CardHeader compartilhado, cuja classe base ('mb-3 space-y-1') nao tem display:flex. Sem 'flex' essas tres utilidades sao inertes: o badge de estado caia como bloco abaixo do titulo em todos os tres estados, em vez de ocupar a mesma linha como no prototipo. Corrigido com um DeployCardHeader que compoe a linha com um <div class=\"flex\"> interno, que e o idiom que AppStatusCard ja usa no painel. Coberto por teste novo que afirma que o pai do <h3> tem 'flex'."
+    },
+    {
+      "kind": "defect_fixed",
+      "severity": "medium",
+      "ac": ["AC-pdc-15"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx",
+      "text": "O titulo usava 'text-sm', menor que o 'text-base' dos cards vizinhos Acoes e Atualizar na mesma pagina. O plano pede posicao simetrica ao card Atualizar; com o tamanho menor o card Deploy lia como subordinado aos irmaos. Alinhado em 'text-base'."
+    },
+    {
+      "kind": "defect_fixed",
+      "severity": "medium",
+      "ac": ["AC-pdc-15"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx",
+      "text": "Colisao de data-state com a Fase 4: o estado 'canal desligado' marcava data-state=\"disabled\", que o prototipo reserva para o papel MEMBER (canal ligado, acao nao oferecida). Renomeado para data-state=\"off\", liberando 'disabled' para a Fase 4 usar exatamente como o prototipo desenha."
+    },
+    {
+      "kind": "defect_fixed",
+      "severity": "low",
+      "ac": ["AC-pdc-15"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx",
+      "text": "O controle de expandir vinha como link sublinhado com 44px sempre; o .morelink do prototipo nao e sublinhado (a seta carrega a afordancia) e so gasta 44px sob ponteiro grosso, porque a densidade de desktop e uma decisao registrada no prototipo. Ajustado para 'max-sm:min-h-11' sem sublinhado, mantendo o anel de foco."
+    },
+    {
+      "kind": "test_strengthened",
+      "severity": "medium",
+      "ac": ["AC-pdc-15"],
+      "path": "apps/panel/tests/lib/deploy-channel-card.test.ts",
+      "text": "A evidencia de AC-pdc-15 era um grep de string na fonte ('contem text-secondary', 'nao contem text-muted'), que nao mede nada. Substituida por medicao real: os tokens sao lidos de apps/panel/app/globals.css (light, e dark com cascata do :root), as tintas dos badges sao compostas sobre o fundo em 10% de alpha, e cada par de texto do card e medido por WCAG 2.1 contra 4.5:1 nos dois temas. Par mais apertado: badge neutro no tema escuro, 4.77:1. A grade de 4px passou a percorrer todas as utilidades de espaco e todos os comprimentos arbitrarios em rem/px do arquivo, com afirmacao do tamanho da amostra para que uma regex que pare de casar nao passe vazia."
+    },
+    {
+      "kind": "verification",
+      "severity": "info",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-15"],
+      "path": "apps/panel/tests/lib/deploy-channel-card.test.ts",
+      "text": "As tres afirmacoes novas foram checadas por mutacao antes de serem aceitas: remover 'flex' do cabecalho falha com \"expected [ 'items-center', ...(3) ] to include 'flex'\"; trocar a tinta do corpo por --color-muted falha com \"light / delivery message: expected 2.54 to be greater than or equal to 4.5\"; acrescentar 'p-1.5' falha com \"p-1.5 is off the 4px grid\". As mutacoes foram revertidas e a suite fechou verde."
+    },
+    {
+      "kind": "blocked",
+      "severity": "high",
+      "ac": ["AC-pdc-15"],
+      "path": "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+      "text": "AC-pdc-15 exige 'aioson verify:artifact --kind=visual --runtime' sobre o painel construido. Nao e alcancavel desta lane por duas razoes somadas: (1) DeployChannelCard nao esta importado em nenhuma pagina, e page.tsx do detalhe do app esta fora das write paths desta unidade, entao um painel servido nao renderiza o card; (2) o verificador so mede runtime com --url sobre app servido, e servir /apps/[slug] pede sessao, banco e a API interna da lane backend. Medir um HTML avulso montado so para a foto seria demo paralela, nao o caminho de producao, entao nao foi feito. A perna estatica foi tentada e nao rende: 'aioson verify:artifact --kind=visual --dir' sobre os componentes mede 0 declaracoes autorais, porque utilidade Tailwind nao e CSS autoral (ver .aioson/context/features/project-deploy-channel/visual-implementation.json, verdict=unverified)."
+    },
+    {
+      "kind": "risk",
+      "severity": "medium",
+      "ac": ["AC-pdc-15"],
+      "path": "apps/panel/app/globals.css",
+      "text": "O prototipo corrige --color-primary-fg de 255 255 255 para 13 17 23 no tema claro, porque branco sobre --color-primary da 2.28:1 e o par acessivel e o que o tema escuro ja usa (8.31:1). globals.css ainda tem o valor branco. A Fase 1 nao encosta nisso (a acao de ligar o canal e variant=outline), mas a Fase 3 usa botao primario para 'Publicar em producao' e vai herdar a reprovacao. globals.css esta fora das write paths desta unidade."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "O card esta pronto e testado mas nao esta montado: DeployChannelCard nao e importado por nenhuma pagina. Falta renderiza-lo em apps/panel/app/(panel)/apps/[slug]/page.tsx quando installSource === 'github', na posicao simetrica ao card Atualizar (que hoje aparece so para 'marketplace'), alimentado por getDeployChannelStatusAction e listPendingDeploymentsAction. Enquanto isso nao acontece, AC-pdc-15 fica sem a perna de runtime e AC-pdc-05/12 so tem evidencia de componente montado em teste.",
+      "paths": [
+        "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+        "apps/panel/components/features/DeployChannelCard.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "resolveAppChannelCards(installSource) e exportada do card e decide os dois lados de RULE-pdc-10: { showDeploy, showUpdate }. A pagina hoje decide 'Atualizar' com um if solto em installSource === 'marketplace'. Se a pagina passar a usar a funcao para os dois cards, o AC-pdc-16 fica travado por uma unica fonte em vez de duas condicoes que podem divergir.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "data-state do card: 'off' = canal desligado (Fase 1), 'empty' = em dia, 'pending' = pendencia acumulada. 'disabled' ficou deliberadamente livre para a Fase 4 usar no papel MEMBER, que e como o prototipo o desenha (#papel-member). Nao reaproveitar 'disabled' para canal desligado.",
+      "paths": ["apps/panel/components/features/DeployChannelCard.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "O cabecalho de todos os estados do card sai por DeployCardHeader({ children, badge }), que compoe a linha titulo+badge. Fases 2 a 4 devem usa-lo em vez de passar utilidades flex ao CardHeader compartilhado, que e bloco e as ignora silenciosamente.",
+      "paths": ["apps/panel/components/features/DeployChannelCard.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "question",
+      "text": "A Fase 3 usa botao primario para 'Publicar em producao'. Com --color-primary-fg: 255 255 255 no tema claro isso da 2.28:1 e reprova o AC-pdc-15. O prototipo ja registra a correcao para 13 17 23. Assumo que quem tiver globals.css nas write paths aplica; se ninguem tiver, isso precisa virar unidade propria antes da Fase 3 fechar.",
+      "paths": ["apps/panel/app/globals.css"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O painel nao tem ESLint configurado: 'next lint' entra no assistente de setup em vez de rodar. Nao configurei porque criaria arquivo fora das write paths. As checagens que existem de fato sao 'vitest run' e 'tsc --noEmit', ambas verdes.",
+      "paths": ["apps/panel/package.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-15", "AC-pdc-16"],
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "19 test files, 181 tests passed. tests/lib/deploy-channel-card.test.ts: 10 tests, incluindo IF-001 (deploy.channelEnable / deploy.channelStatus / deploy.pendingList com as entradas exatas e a falha de dominio que nao vira sucesso), AC-pdc-05 (recorte desde a ultima publicacao, ordem, total, autor, mensagem, data e controle de expandir no markup renderizado), AC-pdc-12 (estado em dia visivel, sem role=alert e sem tinta de erro; titulo e badge na mesma linha nos tres estados), AC-pdc-16 (marketplace nao renderiza nada e mantem Atualizar), AC-pdc-15 (contraste e grade)."
+    },
+    {
+      "kind": "measurement",
+      "ac": ["AC-pdc-15"],
+      "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-channel-card.test.ts",
+      "result": "PASS",
+      "detail": "Contraste WCAG 2.1 sobre os tokens reais de apps/panel/app/globals.css, nos dois temas, com as tintas de badge compostas a 10% sobre o fundo do card: nenhum par abaixo de 4.5:1; o mais apertado e o badge neutro no tema escuro (secondary sobre subtle), 4.77:1. Grade de 4px: toda utilidade de espaco e todo comprimento arbitrario em rem/px do arquivo caem em multiplo de 4, com amostra minima afirmada."
+    },
+    {
+      "kind": "build",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-16"],
+      "command": "pnpm --filter @aioson-play-online/panel build",
+      "result": "PASS",
+      "detail": "next build completo, 21 rotas. O card compila no caminho de producao; ainda nao entra em bundle nenhum porque nao esta importado por pagina."
+    },
+    {
+      "kind": "typecheck",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-15", "AC-pdc-16"],
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit limpo, incluindo noUncheckedIndexedAccess nos helpers de medicao do teste."
+    },
+    {
+      "kind": "mutation_check",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-15"],
+      "command": "npx vitest run tests/lib/deploy-channel-card.test.ts (com mutacoes temporarias, revertidas)",
+      "result": "PASS",
+      "detail": "3 mutacoes, 3 falhas com o diagnostico certo: 'flex' removido do cabecalho, tinta do corpo trocada por --color-muted (2.54:1), e 'p-1.5' introduzido. Confirma que as afirmacoes novas mordem em vez de passar vazias."
+    },
+    {
+      "kind": "not_run",
+      "ac": ["AC-pdc-15"],
+      "command": "aioson verify:artifact --kind=visual --runtime",
+      "result": "BLOCKED",
+      "detail": "Exige --url sobre painel servido. O card nao esta montado em pagina (page.tsx fora das write paths) e servir /apps/[slug] pede sessao, banco e a API interna da lane backend. A perna estatica (--dir) mede 0 declaracoes autorais porque utilidade Tailwind nao e CSS autoral."
+    }
+  ]
+}

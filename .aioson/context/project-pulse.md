@@ -1,24 +1,24 @@
 ---
 last_updated: 2026-09-03
-last_agent: planner
+last_agent: product
 last_gate: D
-active_feature: project-deploy-channel
-active_work: "project-deploy-channel → @planner → in_progress"
+active_feature: painel-peles
+active_work: "painel-peles → @product → in_progress"
 blockers: none
-next_recommendation: "Dono escolhe modelo por papel e habilita execution-roles.json; depois @dev"
+next_recommendation: "@sheldon revisa o PRD de forma independente"
 ---
 
 # Project Pulse
 
 ## Status
 
-- **Last agent:** @planner
-- **Active feature:** project-deploy-channel
-- **Active work:** project-deploy-channel → @planner → in_progress
-- **Next:** Dono escolhe modelo por papel e habilita execution-roles.json; depois @dev
+- **Last agent:** @product
+- **Active feature:** painel-peles
+- **Active work:** painel-peles → @product → in_progress
+- **Next:** @sheldon revisa o PRD de forma independente
 
 ## Recent Activity
 
-- 2026-09-03 @product → project-deploy-channel: PRD reaberto e atualizado: Source Coverage, fit corrigido, escopo github, cadastro pelo dono, superficie em card, binding de prototipo
-- 2026-09-03 @sheldon → project-deploy-channel: PRD reaberto re-selado; 6 achados, incluindo erosao de promessa e fit sobrecorrigido
-- 2026-09-03 @planner → project-deploy-channel: Plano aprovado no Gate C com lanes orquestradas
+- 2026-09-03 @qa → project-deploy-channel: QA verdict FAIL sem defeito de implementacao aberto: QA-PDC-05 e QA-PDC-07 fechados em producao, QA-PDC-06 retirado como falso positivo, publicacao completa medida ponta a ponta
+- 2026-09-03 @refiner → painel-peles: Rodada 2 aplicada (15 achados aceitos) e prototipo canonico consolidado da variant-a: tela Configuracoes Aparencia, runtime pass em 16 rotas, caminhada 59/59 provando 11 promessas
+- 2026-09-03 @product → painel-peles: PRD implementation-ready criado com 13 CAPs, 27 AC e cobertura completa das 15 promessas

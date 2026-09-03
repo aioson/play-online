@@ -5,6 +5,12 @@ import type { AuditLogger } from '../audit/index.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 import type { GitSourceProviderLike } from './runners/git-source-provider.js';
 import { probeHealth } from './healthcheck.js';
+import {
+  artifactWorkPaths,
+  type ArtifactActivation,
+  type ArtifactFetcherLike,
+  type ArtifactWorkPaths,
+} from '../delivery/artifact-fetcher.js';
 
 export interface DeployDeps {
   prisma: PrismaClient;
@@ -12,6 +18,27 @@ export interface DeployDeps {
   audit: AuditLogger;
   scripts: ScriptRunner;
   git: GitSourceProviderLike;
+  /**
+   * project-deploy-channel (CAP-pdc-staged-deploy) — the source used when the
+   * publication comes from a pending delivery instead of a `git pull`.
+   */
+  artifacts?: ArtifactFetcherLike;
+  /** How long the post-restart probe waits before giving up. */
+  healthcheckTimeoutMs?: number;
+}
+
+/**
+ * The build of a pending delivery, as the Projects channel publishes it.
+ * RULE-pdc-09: this is the only source that channel uses, and it is verified by
+ * checksum before anything is published; the VPS never gets repository
+ * credentials, so `git pull` is not an alternative here.
+ */
+export interface DeliveryArtifactSource {
+  deliveryId: string;
+  artifactUrl: string | null;
+  artifactSha256: string | null;
+  commitHash: string;
+  commitMsg?: string | null;
 }
 
 export interface DeployInput {
@@ -20,11 +47,16 @@ export interface DeployInput {
   sshKeyPath?: string;
   accessToken?: string;
   trigger: 'manual' | 'wizard';
+  /** Present only for the Projects channel; absent keeps the Git pipeline. */
+  artifact?: DeliveryArtifactSource;
 }
 
 export type DeployStep =
   | 'lookup_app'
   | 'git_pull'
+  | 'artifact_fetch'
+  | 'artifact_verify'
+  | 'artifact_activate'
   | 'npm_ci'
   | 'prisma_migrate'
   | 'npm_build'
@@ -39,6 +71,8 @@ export interface DeploySuccess {
   commitMsg: string;
   durationMs: number;
   changed: boolean;
+  /** Set when the publication came from a pending delivery. */
+  deliveryId?: string;
 }
 
 export interface DeployFailure {
@@ -59,6 +93,8 @@ export class DeployPipeline {
     let appId: bigint | null = null;
     let deployLogId: bigint | null = null;
     let oldCommitHash = '';
+    let activation: ArtifactActivation | null = null;
+    let workPaths: ArtifactWorkPaths | null = null;
 
     try {
       // Step 1 — lookup app
@@ -95,22 +131,49 @@ export class DeployPipeline {
       });
       deployLogId = log.id;
 
-      // Step 2 — git pull (HTTPS token or SSH key)
-      currentStep = 'git_pull';
-      const gitResult = await this.deps.git.pull({
-        targetDir: app.installDir,
-        branch,
-        sshKeyPath: input.sshKeyPath,
-        accessToken: input.accessToken,
-      });
+      // Step 2 — bring in the version to publish.
+      //
+      // Two sources, one pipeline. The Repository channel pulls the branch; the
+      // Projects channel receives a checksum-verified artifact and never runs
+      // `git pull`, because the VPS holds no credential for the dev's
+      // repository (RULE-pdc-09). Everything below — install, migrate, build,
+      // restart, healthcheck — is the same code for both.
+      let source: { commitHash: string; commitMsg: string; changed: boolean };
+
+      if (input.artifact) {
+        currentStep = 'artifact_fetch';
+        const staged = await this.stageArtifact(app.installDir, input.artifact);
+        workPaths = staged.workPaths;
+        if (!staged.ok) {
+          // AC-pdc-14: a checksum that does not match is a failure of the
+          // verification, and the recorded step says so. The app is not to
+          // blame, and nothing was published.
+          currentStep = staged.failedStep;
+          throw new Error(staged.errorMessage);
+        }
+        activation = staged.activation;
+        source = {
+          commitHash: input.artifact.commitHash,
+          commitMsg: input.artifact.commitMsg ?? '',
+          changed: true,
+        };
+      } else {
+        currentStep = 'git_pull';
+        source = await this.deps.git.pull({
+          targetDir: app.installDir,
+          branch,
+          sshKeyPath: input.sshKeyPath,
+          accessToken: input.accessToken,
+        });
+      }
 
       // Update deploy log with real commit
       await this.deps.prisma.deployLog.update({
         where: { id: log.id },
-        data: { commitHash: gitResult.commitHash, commitMsg: gitResult.commitMsg },
+        data: { commitHash: source.commitHash, commitMsg: source.commitMsg },
       });
 
-      if (!gitResult.changed) {
+      if (!source.changed) {
         // Nothing to deploy
         const durationMs = Date.now() - startMs;
         await this.deps.prisma.deployLog.update({
@@ -120,8 +183,8 @@ export class DeployPipeline {
         return {
           ok: true,
           slug: input.slug,
-          commitHash: gitResult.commitHash,
-          commitMsg: gitResult.commitMsg,
+          commitHash: source.commitHash,
+          commitMsg: source.commitMsg,
           durationMs,
           changed: false,
         };
@@ -173,7 +236,19 @@ export class DeployPipeline {
       // Step 7 — healthcheck
       currentStep = 'healthcheck';
       if (port) {
-        await probeHealth(port, { timeoutMs: 30_000 });
+        const health = await probeHealth(port, {
+          timeoutMs: this.deps.healthcheckTimeoutMs ?? 30_000,
+        });
+        // AC-pdc-07: a delivery only counts as published when the app answers
+        // on its port. Silence here means the rollback below puts the previous
+        // version back and the pendency survives (AC-pdc-09). The Repository
+        // channel keeps the behaviour it always had.
+        if (input.artifact && !health.healthy) {
+          throw new Error(
+            `healthcheck failed after publishing delivery '${input.artifact.deliveryId}': ` +
+              (health.lastError ?? `last status ${health.lastStatus ?? 'none'}`),
+          );
+        }
       }
 
       // Step 8 — finalize
@@ -184,7 +259,7 @@ export class DeployPipeline {
         this.deps.prisma.app.update({
           where: { id: app.id },
           data: {
-            gitLastCommit: gitResult.commitHash,
+            gitLastCommit: source.commitHash,
             lastStartedAt: new Date(),
           },
         }),
@@ -194,6 +269,14 @@ export class DeployPipeline {
         }),
       ]);
 
+      // The version that was replaced is only dropped once the pipeline has
+      // reached its outcome: until here it is what a failure would restore.
+      if (input.artifact) {
+        await this.deps.artifacts
+          ?.discard({ ...(workPaths ?? {}), previousDir: activation?.previousDir })
+          .catch(() => undefined);
+      }
+
       this.deps.audit.log({
         appId: app.id,
         appSlug: input.slug,
@@ -202,20 +285,23 @@ export class DeployPipeline {
         result: 'success',
         metadata: {
           from_commit: oldCommitHash,
-          to_commit: gitResult.commitHash,
-          commit_msg: gitResult.commitMsg,
+          to_commit: source.commitHash,
+          commit_msg: source.commitMsg,
           duration_ms: durationMs,
           trigger: input.trigger,
+          source: input.artifact ? 'artifact' : 'git',
+          ...(input.artifact ? { delivery_id: input.artifact.deliveryId } : {}),
         },
       });
 
       return {
         ok: true,
         slug: input.slug,
-        commitHash: gitResult.commitHash,
-        commitMsg: gitResult.commitMsg,
+        commitHash: source.commitHash,
+        commitMsg: source.commitMsg,
         durationMs,
         changed: true,
+        ...(input.artifact ? { deliveryId: input.artifact.deliveryId } : {}),
       };
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err);
@@ -234,8 +320,19 @@ export class DeployPipeline {
         }).catch(() => undefined);
       }
 
-      // Rollback: checkout old commit + restart PM2
-      if (oldCommitHash && appId) {
+      // Rollback. The Projects channel puts back the directory it replaced, so
+      // the app keeps serving the version that was already working (AC-pdc-09);
+      // the Repository channel checks the previous commit out again.
+      if (activation) {
+        await this.deps.artifacts?.restore(activation).catch(() => undefined);
+        await this.deps.artifacts?.discard({ ...(workPaths ?? {}) }).catch(() => undefined);
+        await this.deps.pm2.restart(input.slug).catch(() => undefined);
+      } else if (input.artifact) {
+        // The delivery never reached the install directory, so there is nothing
+        // to undo — and `git checkout` is not this channel's to run anyway
+        // (RULE-pdc-09). Only the leftovers of the attempt go away.
+        await this.deps.artifacts?.discard({ ...(workPaths ?? {}) }).catch(() => undefined);
+      } else if (oldCommitHash && appId) {
         const app = await this.deps.prisma.app.findUnique({
           where: { id: appId },
           select: { installDir: true },
@@ -262,6 +359,8 @@ export class DeployPipeline {
           old_commit: oldCommitHash,
           duration_ms: durationMs,
           trigger: input.trigger,
+          source: input.artifact ? 'artifact' : 'git',
+          ...(input.artifact ? { delivery_id: input.artifact.deliveryId } : {}),
         },
       });
 
@@ -270,6 +369,66 @@ export class DeployPipeline {
         slug: input.slug,
         failedStep: currentStep,
         errorMessage,
+      };
+    }
+  }
+
+  /**
+   * Downloads the delivery's artifact, verifies its checksum, and swaps the
+   * verified version into the install directory (CAP-pdc-staged-deploy).
+   *
+   * Failures are returned, not thrown, so the caller can attribute them to the
+   * step that actually broke: `artifact_verify` when the checksum does not
+   * match (AC-pdc-14), `artifact_fetch` when the artifact never arrived, and
+   * `artifact_activate` when putting it in place failed.
+   */
+  private async stageArtifact(
+    installDir: string,
+    artifact: DeliveryArtifactSource,
+  ): Promise<
+    | { ok: true; activation: ArtifactActivation; workPaths: ArtifactWorkPaths }
+    | { ok: false; failedStep: DeployStep; errorMessage: string; workPaths: ArtifactWorkPaths }
+  > {
+    const workPaths = artifactWorkPaths(installDir, artifact.deliveryId);
+    const fetcher = this.deps.artifacts;
+    if (!fetcher) {
+      return {
+        ok: false,
+        failedStep: 'artifact_fetch',
+        errorMessage: 'artifact fetcher not configured: the Projects channel cannot publish',
+        workPaths,
+      };
+    }
+
+    const fetched = await fetcher.fetch({
+      deliveryId: artifact.deliveryId,
+      artifactUrl: artifact.artifactUrl,
+      artifactSha256: artifact.artifactSha256,
+      ...workPaths,
+    });
+    if (!fetched.ok) {
+      await fetcher.discard(workPaths).catch(() => undefined);
+      return {
+        ok: false,
+        failedStep: fetched.reason === 'checksum_mismatch' ? 'artifact_verify' : 'artifact_fetch',
+        errorMessage: `artifact ${fetched.reason}: ${fetched.errorMessage}`,
+        workPaths,
+      };
+    }
+
+    try {
+      const activation = await fetcher.activate({
+        stagingDir: workPaths.stagingDir,
+        installDir,
+      });
+      return { ok: true, activation, workPaths };
+    } catch (err) {
+      await fetcher.discard(workPaths).catch(() => undefined);
+      return {
+        ok: false,
+        failedStep: 'artifact_activate',
+        errorMessage: err instanceof Error ? err.message : String(err),
+        workPaths,
       };
     }
   }

@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "unit": "phase-1-backend",
+  "phase": "1-backend",
+  "wave": 1,
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "2aa79508-a6fd-4644-b917-73be3f57b82d",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "lane": "backend",
+  "writable_roots": [],
+  "write_paths": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+    "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+    "apps/core/src/api/routers/deploy.ts",
+    "apps/core/src/delivery/pending-delivery-store.ts",
+    "apps/core/src/delivery/artifact-fetcher.ts",
+    "apps/core/src/lifecycle/deploy.ts",
+    "apps/core/tests/api/delivery-channel.test.ts",
+    "apps/core/tests/delivery/pending-delivery-store.test.ts",
+    "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+    "apps/panel/app/api/deliveries/route.ts",
+    "apps/panel/tests/lib/deliveries-route.test.ts"
+  ],
+  "started_at": "2026-09-03T06:56:43.005Z",
+  "finished_at": "2026-09-03T07:09:43.005Z",
+  "verdict": "PASS",
+  "corrections": [
+    {
+      "path": "apps/core/src/delivery/pending-delivery-store.ts",
+      "summary": "Audit actor no longer overflows the column it is written to. Both audit calls built the actor as `delivery:${signal.deliveryId}`, but install_audit_log.actor_user_id is VARCHAR(64) (schema.prisma:764, migrations/0001_init/migration.sql:72) while a delivery id is accepted up to 128 characters (deliverySignalInput in deploy.ts:16, pending_deliveries.delivery_id VARCHAR(128)) — 9 + 128 = 137 into a 64-wide column. Over 55 characters the write throws under strict mode, and on the refusal path the throw is swallowed by `.catch(() => undefined)`, so AC-pdc-02 would silently lose exactly the auditable record it demands; on the success path audit.log() is fire-and-forget and the record is lost to a stderr line. Added AUDIT_ACTOR_MAX_LENGTH = 64 and a deliveryActor() helper that caps the label. The label gives way, not the evidence: the full delivery id was already carried in metadata.delivery_id on both paths, and metadata is a JSON column."
+    },
+    {
+      "path": "apps/core/tests/delivery/pending-delivery-store.test.ts",
+      "summary": "Added the regression guard for the correction above: 'AC-pdc-02: an actor built from the longest accepted deliveryId still fits actor_user_id'. It reads the VARCHAR(64) declaration out of migrations/0001_init/migration.sql (the same migration-backed style the file already uses for the webhook_events UNIQUE mirror), records one accepted and one refused delivery with a 128-character id, and asserts both the fire-and-forget and the awaited audit actor stay within 64 while metadata.delivery_id still carries the full id. Verified to fail without the correction (137 > 64) and pass with it."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-project-registration",
+      "ac": "AC-pdc-01",
+      "path": "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+      "summary": "0017_delivery_channel and 0018_pending_delivery landed only in apps/core/prisma/migrations/. The hand-maintained twins migrations-mysql/ and migrations-postgresql/ both still end at 0016_managed_db_app_link, breaking the three-set convention that tests/migrations/refoundation-migrations-contract.test.ts:7-11 exists to protect. Verified real. The implementer reported this as F-01 at severity high with the mechanism 'a Postgres install breaks'; downgraded to medium because that mechanism is not what the committed scripts do. scripts/install.sh:493 runs `pnpm prisma:migrate:deploy:postgres`, which is `gen-postgres-schema.mjs && prisma migrate deploy --schema prisma/schema.postgresql.prisma`. Prisma resolves the migrations directory as a sibling of the schema file, and both schema.prisma and schema.postgresql.prisma live in apps/core/prisma/ — so both resolve to apps/core/prisma/migrations/, the one set that does contain 0017/0018. No shipped script reads migrations-mysql/ or migrations-postgresql/ at all; they are mirrors kept alive by the contract test. The gap is a real broken convention that will yield a wrong Postgres set the moment the wiring is corrected, not a demonstrable break today. Two things for the integration owner while landing it: apps/core/prisma/migrations/migration_lock.toml declares provider = \"mysql\" while schema.postgresql.prisma declares postgresql, so the committed Postgres deploy path looks unable to run as written (pre-existing, not this unit's doing); and the Postgres translation of 0017/0018 needs double quotes for backticks, BIGSERIAL for BIGINT AUTO_INCREMENT, TIMESTAMP(3) for DATETIME(3), and no charset/collate clause — migrations-postgresql/0015_panel_security/migration.sql is the established shape."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-push-signal",
+      "ac": "AC-pdc-04",
+      "path": "apps/core/tests/migrations/refoundation-migrations-contract.test.ts",
+      "summary": "The parity guard cannot see the finding above. REFOUNDATION_MIGRATIONS is hard-coded to ['0014_app_display_columns','0015_panel_security','0016_managed_db_app_link'] (lines 16-20), so the suite stays green while 0017/0018 are missing from two of the three sets — which is how the gap reached QA unnoticed. Generalise the check to enumerate apps/core/prisma/migrations/ and require every entry to exist in all three sets, so the next migration cannot repeat this silently. Confirmed by observation: the full core suite is green (531 passed) with the gap open. Not fixed here — the file is outside this unit's allowed-files list."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-push-signal",
+      "ac": "AC-pdc-03",
+      "path": "apps/core/src/api/routers/deploy.ts",
+      "summary": "deliverySignalInput declares commitMsg as z.string().max(255).nullish() (line 20), which rejects rather than truncates. A zod input failure throws a BAD_REQUEST TRPCError instead of returning the { ok, errorMessage } shape, so a delivery whose message exceeds 255 characters is dropped entirely: no pendency row, and no audit record at all — strictly worse than the audited discard AC-pdc-02 defines for a refused delivery. This diverges from the house handling of the same field: git-source-provider.ts:82-84 reads the subject with --format=%s and truncates with .slice(0, 255) at the producer before it reaches the identically-sized DeployLog.commitMsg VarChar(255). Low rather than medium because the producer here is apps/panel/app/api/deliveries/route.ts, which does not exist yet (phase-2-frontend) and can truncate at the boundary the same way. Not fixed here: it would change the IF-002 input contract the implementer has already broadcast to phase-2-frontend, and truncate-versus-reject is the integration owner's call, not a local defect."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-project-registration",
+      "ac": "AC-pdc-01",
+      "path": "apps/core/src/api/routers/deploy.ts",
+      "summary": "channelEnable attributes the act with `ctx.actor.userId ?? 'panel'` (line 120) and a bare metadata object (line 122), where every other attributed mutation in the codebase uses requireActorUserId(ctx) plus ...actorAuditMetadata(ctx) — databases.ts:29/50, deployments.ts:22/44, domains.ts:64/129, projects.ts:13/20. The panel sends the x-actor-user header conditionally (apps/panel/lib/internal-api.ts:95), so a call that reaches the internal API with the shared secret but no session actor enables the channel and records the owner as the literal string 'panel' rather than being refused — weaker attribution than RULE-pdc-11 asks for, and RULE-pdc-11 exists precisely to close that authorization surface. Low, not medium: the panel resolves a session actor on the normal path, and deploy.trigger in the same file already sets this precedent with a hard-coded 'panel'. Not fixed here: switching to requireActorUserId starts throwing for header-less callers, a behaviour change that could break the concurrent frontend lane mid-wave, which puts it outside a simple local fix."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-push-signal",
+      "ac": "AC-pdc-02",
+      "path": "apps/core/src/delivery/pending-delivery-store.ts",
+      "summary": "The audit action misdescribes the event. Both store writes use action: 'deploy_triggered' (lines 139 and 261), but a push in this feature deliberately deploys nothing — RULE-pdc-01 makes publication the owner's separate act. An accumulated delivery is therefore recorded as deploy_triggered/success and an AC-pdc-02 discard as deploy_triggered/fail, which reads to an operator as 'a deploy was triggered and it failed' when nothing was triggered. No collision today: lifecycle/deploy.ts only writes deploy_success and deploy_failed, so the store is the sole producer of deploy_triggered. Not fixed here: a faithful value needs a new AuditAction member in both prisma/schema.prisma and src/audit/types.ts plus a migration to extend the enum, which is a schema change rather than a local defect."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-project-registration",
+      "ac": "AC-pdc-01",
+      "path": "apps/core/prisma/schema.postgresql.prisma",
+      "summary": "The committed generated artifact is stale: zero occurrences of PendingDelivery or delivery_channel_*, and git reports the file unmodified while its source schema.prisma is modified. Confirms the implementer's F-03. Not a runtime break on its own — prisma:migrate:deploy:postgres regenerates it before deploying — but the committed file no longer matches its source. Regenerate with `pnpm --filter @aioson-play-online/core run prisma:gen-postgres` alongside the migration parity fix. Not fixed here: outside this unit's allowed-files list."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Severity correction on the implementer's F-01. The parity gap is real and I confirmed it, but I downgraded it from high to medium and the stated mechanism does not hold: no shipped script reads migrations-mysql/ or migrations-postgresql/. Prisma resolves its migrations directory as a sibling of the schema file, and both schema.prisma and schema.postgresql.prisma live in apps/core/prisma/, so scripts/install.sh:493 -> prisma:migrate:deploy:postgres deploys apps/core/prisma/migrations/ — the set that does have 0017/0018. Two separate things to decide when you land it: (1) restore three-set parity and extend the contract test so the next migration cannot slip; (2) the committed Postgres path looks unable to run at all, because apps/core/prisma/migrations/migration_lock.toml says provider = \"mysql\" while schema.postgresql.prisma says postgresql. (2) is pre-existing and outside this feature — flagging it because F-01 is not resolvable without knowing which of the two you consider the Postgres path.",
+      "paths": [
+        "apps/core/prisma/migrations/migration_lock.toml",
+        "apps/core/prisma/migrations-postgresql/",
+        "apps/core/tests/migrations/refoundation-migrations-contract.test.ts",
+        "scripts/install.sh"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Both smoke halves of this unit's verification lines remain unrun, and I could not run them either. CAP-pdc-project-registration asks for the core suite (green, 531 passed) plus enabling the channel in the real dev-vps panel on a `github` app — that needs `docker compose exec vps vps-provision` and the frontend lane's Deploy card, both outside this lane's write paths. CAP-pdc-push-signal asks for the test suite (green) plus three real requests against the public delivery route — apps/panel/app/api/deliveries/route.ts is phase-2-frontend and does not exist yet. The unit's 'done when' line is only the core suite with the ACs cited, which is satisfied, so this is not a FAIL; but neither capability has been exercised end to end against a running system, and that is yours once wave 1 lands.",
+      "paths": []
+    },
+    {
+      "to": "unit:phase-2-frontend",
+      "kind": "contract_change",
+      "text": "Two boundary details for apps/panel/app/api/deliveries/route.ts, both verified against the code as it now stands. (1) Truncate commitMsg to 255 before you call deploy.recordDelivery. The input is z.string().max(255).nullish() and a zod failure throws a BAD_REQUEST TRPCError rather than returning { ok: false }, so an over-length message loses the whole delivery with no pendency and no audit record. The house pattern is truncation at the producer — see git-source-provider.ts:82-84, which reads the subject with --format=%s and applies .slice(0, 255) before writing the identically-sized DeployLog.commitMsg. (2) deliveryId is accepted up to 128, and the store now caps the audit actor label at 64 to fit install_audit_log.actor_user_id VARCHAR(64); the full id is preserved in metadata.delivery_id, so do not shorten the id you send on the store's behalf.",
+      "paths": [
+        "apps/panel/app/api/deliveries/route.ts",
+        "apps/core/src/api/routers/deploy.ts",
+        "apps/core/src/delivery/pending-delivery-store.ts"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "IF-001 verified green on the core side after this review, with the shapes the implementer sent you unchanged — channelStatus, channelEnable, pendingList and publishPending all still answer in the { ok, errorMessage? } shape, and `eligible` is still the AC-pdc-16 branch to read. My corrections touched only the audit actor label inside PendingDeliveryStore; no procedure signature or response field changed, so nothing you have already built against IF-001 needs to move.",
+      "paths": [
+        "apps/core/src/api/routers/deploy.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "Run twice. Before my correction: 69 test files passed / 4 skipped, 530 tests passed / 7 skipped, exit 0 — reproduces the implementer's claim exactly. After my correction: 69 files / 4 skipped, 531 tests passed / 7 skipped, exit 0. The +1 is the regression guard I added."
+    },
+    {
+      "kind": "command",
+      "command": "npx vitest run tests/delivery/pending-delivery-store.test.ts --reporter=verbose",
+      "result": "PASS",
+      "detail": "17/17 (was 16 before my correction). Named tests cite AC-pdc-02, AC-pdc-03, AC-pdc-04, RULE-pdc-01, RULE-pdc-02 and RULE-pdc-11, including the same-millisecond ordering case and the P2002 race."
+    },
+    {
+      "kind": "command",
+      "command": "npx vitest run tests/delivery/pending-delivery-store.test.ts -t \"still fits actor_user_id\" (with the fix reverted)",
+      "result": "FAIL_AS_EXPECTED",
+      "detail": "Mutation check on my own correction: with deliveryActor() reverted to the original template literal the new test fails at `expect(recorded.actorUserId.length).toBeLessThanOrEqual(64)` (137 > 64), and passes once restored. The guard fails for the reason it claims, not incidentally."
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core run typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit, no output, exit 0, after my corrections."
+    },
+    {
+      "kind": "command",
+      "command": "aioson rules:check . --changed",
+      "result": "RULES=OK",
+      "detail": "7/216 enforced over 9 changed files, no rule broken, after my corrections. The single MED advisory is on apps/panel/components/features/DeployChannelCard.tsx:77 (128 logic lines against a limit of 60) — the concurrent frontend lane's file, not this unit's."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-01",
+      "result": "PASS",
+      "detail": "Verified by reading the code, not by trusting the report. deploy.channelEnable on a `github` app writes deliveryChannelEnabled + deliveryChannelEnabledAt through prisma.app.update, channelStatus then reports enabled with the repoUrl/branch the installation had already stored, and recordDelivery for that repository is accepted — the half that makes enabling worth anything. The router tests drive the production appRouter via createCaller, so the boundary under test is the real one; the prisma double is a mutable table that enforces the UNIQUE the migration declares, not a canned answer. Attribution is audited as status_change against the panel session actor (RULE-pdc-11); see the low finding on how that attribution degrades when the transport brings no actor header."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-02",
+      "result": "PASS",
+      "detail": "Proven at both levels and strengthened by my correction. Router: recordDelivery for a repository whose owner never enabled the channel returns reason channel_not_enabled, with assertions that no delivery row, no app row and no app.update happened — nothing is born. Store: the same path plus the unknown-repository and untracked-branch variants, with the discard recorded through audit.logAwait (awaited, so the record precedes the answer) rather than fire-and-forget. The auditable record the AC requires was in fact lossy for any delivery id over 55 characters, because the actor overflowed VARCHAR(64) and the failure was swallowed; corrected and guarded."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-03",
+      "result": "PASS",
+      "detail": "Three deliveries recorded through deploy.recordDelivery come back from deploy.pendingList as three, in arrival order, with their own commit hashes — the third did not replace the first two (RULE-pdc-02). listPending orders by [receivedAt asc, id asc], and the store test pins the clock to prove the id tiebreak carries arrival order when received_at alone cannot. pendingList also returns commit, author, message, date, migrate requirement and total, which is what IF-001 declares."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-04",
+      "result": "PASS",
+      "detail": "A redelivery of the same deliveryId answers deduplicated:true with pendingCount unchanged at 1, and exactly one row exists. The store test also covers the race in which both redeliveries miss the read and the database UNIQUE (P2002) decides, and a migration-backed assertion checks the pending_deliveries UNIQUE (app_id, delivery_id) mirrors the webhook_events (webhook_endpoint_id, delivery_id) the AC names."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-16",
+      "result": "PASS",
+      "detail": "Named in this unit's verification line for CAP-pdc-project-registration though owned by phase-1-frontend. Core side holds: channelEnable refuses a marketplace app with a cause that names the Catalog and never writes the marker, and channelStatus reports eligible:false so the panel never offers the channel (RULE-pdc-10)."
+    },
+    {
+      "kind": "review",
+      "id": "schema-migration-agreement",
+      "result": "PASS",
+      "detail": "Checked the hand-written DDL against the Prisma models column by column rather than assuming. 0017 matches deliveryChannelEnabled/deliveryChannelEnabledAt. 0018 matches PendingDelivery on every column, width and nullability, and on all three index names Prisma would generate (pending_deliveries_app_id_delivery_id_key, _app_id_received_at_idx, _app_id_published_at_idx) plus the FK name and ON DELETE CASCADE / ON UPDATE CASCADE. The green typecheck runs against a generated client that exposes prisma.pendingDelivery, and CI regenerates that client before typechecking (.github/workflows/ci.yml:51-56), so the build does not depend on a locally generated artifact."
+    },
+    {
+      "kind": "review",
+      "id": "audit-integration-is-real",
+      "result": "PASS_WITH_DEFECT_FOUND",
+      "detail": "The tests mock the audit logger, so I checked the production side directly instead of trusting them. AuditLogger.logAwait exists (src/audit/logger.ts:48) and is genuinely awaited, log() is genuinely fire-and-forget with an error sink, AuditEvent's fields match both call sites, and 'status_change' and 'deploy_triggered' are real members of the AuditAction enum in prisma/schema.prisma and src/audit/types.ts. What the mock did hide is the column width: actor_user_id is VARCHAR(64) and the store built a label up to 137 characters wide. That is the defect I corrected."
+    },
+    {
+      "kind": "verification",
+      "id": "smoke-halves",
+      "result": "NOT_RUN",
+      "detail": "Both verification lines for this unit have a second half beyond the test suite, and neither was run — by the implementer or by me. Enabling the channel in the real dev-vps panel needs `docker compose exec vps vps-provision` plus the frontend lane's Deploy card; three real requests against the public delivery route need apps/panel/app/api/deliveries/route.ts, which is phase-2-frontend and does not exist yet. Both are outside this lane's write paths and outside a single-unit process. The unit's 'done when' line is the core suite with the ACs cited, which is met; the end-to-end exercise is the integration owner's."
+    },
+    {
+      "kind": "scope",
+      "id": "publishPending-left-in-place",
+      "result": "AGREED",
+      "detail": "Confirms the implementer's F-04. deploy.publishPending belongs to phase 3 by the plan's implementation delta but was already written into deploy.ts by the prior attempt of this unit. Keeping it is the right call: IF-001 declares it as part of the interface the frontend lane consumes across waves 1-3, and deleting code another lane may already call is the more destructive option. This review claims no phase-3 criterion for it. I read it anyway and confirm RULE-pdc-01 holds in the code as written — store.consume runs only after result.ok, a failed deploy returns { ok:false, errorMessage, failedStep, pendingCount } and consumes nothing, and the consumed set is the list read before the deploy, so a delivery arriving mid-deploy stays pending. AC-pdc-07, AC-pdc-09, AC-pdc-14 and AC-pdc-17 remain unproven and belong to phase 3; the RULE-pdc-06 / AC-pdc-13 role gate is absent by design and belongs to phase 4."
+    }
+  ]
+}

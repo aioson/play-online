@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "83e96bdd-6218-44b7-8c24-8e7f4c777bd6",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "frontend",
+  "phase": "3-frontend",
+  "wave": 3,
+  "capabilities": ["CAP-pdc-membership-visibility"],
+  "acceptance_criteria": ["AC-pdc-10", "AC-pdc-11", "AC-pdc-13"],
+  "write_paths": [
+    "apps/panel/lib/deploy-actions.ts",
+    "apps/panel/lib/workspace-role.ts",
+    "apps/panel/components/features/DeployChannelCard.tsx",
+    "apps/panel/components/features/DeployGateDialog.tsx",
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/deploy-channel-card.test.ts",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "files_touched": [
+    "apps/panel/lib/workspace-role.ts",
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "started_at": "2026-09-03T07:48:00.000Z",
+  "finished_at": "2026-09-03T07:57:00.000Z",
+  "verdict": "PASS",
+  "summary": "Entreguei o resolvedor de papel do workspace vinculado (apps/panel/lib/workspace-role.ts) e os testes por papel (apps/panel/tests/lib/deploy-channel-role.test.ts), os dois unicos arquivos permitidos desta unidade. O resolvedor segue o padrao de owner-bearer.ts: causas tipadas em vez de booleano, nenhum segredo em nenhum ramo de falha. O que muda e o sentido da omissao: Bearer que nao resolve bloqueia uma leitura, papel que nao resolve nao pode conceder nada, entao as oito causas de falha colapsam em acesso fechado no deriveDeployChannelAccess em vez de cair no rank mais permissivo. A leitura de associacao e chaveada por aiosonPlayId e nao existe parametro carregando workspace: um chamador nao consegue apontar o resolvedor para o workspace de terceiro, que e a segunda metade do AC-pdc-10 (RULE-pdc-07). O dono da instalacao e respondido localmente, sem rede, porque o rank dele esta gravado no first run; qualquer outra identidade e resolvida por associacao, que e o que deixa o dev contratado operar workspace que nao possui (RULE-pdc-04). MEMBER le a pendencia inteira e nao publica, com publishBlockedBy='role' (RULE-pdc-06, AC-pdc-13); a lista de pendencia nao e entrada dessa decisao, entao a falta da acao nunca pode ser lida como falta de entrega. `pnpm --filter @aioson-play-online/panel test` verde: 22 arquivos, 227 testes, 22 deles novos e citando AC-pdc-10, AC-pdc-11 e AC-pdc-13. Typecheck verde e `aioson rules:check . --changed` com RULES=OK. Tres mutacoes deliberadas (MEMBER publicando, falha concedendo, negacao vazando o id da instalacao) foram pegas pelos testes e revertidas. O que NAO fecha nesta unidade esta em findings: o portao de login ainda so admite OWNER/ADMIN, entao o MEMBER do AC-pdc-13 nao chega ao painel hoje; e nenhum consumidor liga o modulo, porque DeployChannelCard.tsx e apps/[slug]/page.tsx nao estao nos arquivos permitidos daqui.",
+  "findings": [
+    {
+      "kind": "out_of_contract_gap",
+      "severity": "high",
+      "ac": ["AC-pdc-13", "AC-pdc-10"],
+      "path": "apps/panel/lib/auth-actions.ts",
+      "text": "O portao de login do painel ainda recusa MEMBER, entao o ator do AC-pdc-13 nao consegue chegar a superficie que esta unidade autoriza. requirePanelAccess (auth-actions.ts:401-426) admite o dono da instalacao ou quem checkWorkspaceMembership (auth-actions.ts:596-621) aprovar, e essa funcao filtra explicitamente `role === 'OWNER' || role === 'ADMIN'`. Um MEMBER cai no redirect para /login/ownership-rejection antes de qualquer sessao existir. Enquanto isso valer, `membro le a pendencia inteira` e verdade no modulo e falso no produto, e o smoke com duas contas de papeis diferentes nao tem como passar. A correcao e de uma linha conceitual (aceitar tambem MEMBER no portao, deixando a decisao de publicar para deriveDeployChannelAccess, que ja nega), mas apps/panel/lib/auth-actions.ts nao esta nos arquivos permitidos desta unidade NEM nas write paths do lane frontend, entao nao encostei nele. Precisa de unidade propria ou do dono da integracao."
+    },
+    {
+      "kind": "out_of_contract_gap",
+      "severity": "high",
+      "ac": ["AC-pdc-13", "AC-pdc-10", "AC-pdc-11"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx",
+      "text": "Nenhum consumidor chama o modulo ainda, entao a capacidade existe na camada de decisao e nao na tela. A Fase 4 do plano manda modificar DeployChannelCard.tsx e apps/panel/app/(panel)/apps/[slug]/page.tsx para consumir o papel; os arquivos permitidos desta unidade sao apenas workspace-role.ts e deploy-channel-role.test.ts. Pior: apps/panel/app/(panel)/apps/[slug]/page.tsx nao aparece nas write paths de NENHUM lane deste run, e e ele quem faz a chamada de servidor (resolveCurrentWorkspaceRole) e passa o acesso ao card. Sem essa costura, o card continua oferecendo publicar a qualquer sessao autenticada. O contrato de consumo esta na mensagem para lane:frontend."
+    },
+    {
+      "kind": "out_of_contract_gap",
+      "severity": "medium",
+      "ac": ["AC-pdc-13"],
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "text": "A copy que diz que a limitacao e de papel, e nao falta de entrega, ainda nao existe em nenhum dos dois catalogos. O modulo entrega o codigo estavel (publishBlockedBy='role'); o texto e do card. Chaves sugeridas e payload dos dois locales estao na mensagem para integration. Os arquivos de i18n estao nas write paths do lane frontend mas nao nos arquivos permitidos desta unidade, entao nao os toquei."
+    },
+    {
+      "kind": "external_dependency",
+      "severity": "medium",
+      "ac": ["AC-pdc-10"],
+      "path": ".aioson/context/prd-project-deploy-channel.md",
+      "text": "A segunda metade do AC-pdc-10 (`no dashboard do aioson.com, o mesmo usuario ve os workspaces em que e membro, e nao so os que possui`) e codigo do repositorio externo aioson-com, onde a consulta filtra por ownerUserId e ignora ProjectMember. O proprio PRD ja declara isso na linha 125-130 (`o canal atravessa tres repositorios`) e manda tratar a parte externa como dependencia declarada. Este repo entrega a metade do painel, que e a que foi testada aqui. Registrado para que o fechamento do AC nao seja lido como completo com a evidencia local sozinha."
+    },
+    {
+      "kind": "verification_not_run",
+      "severity": "medium",
+      "ac": ["AC-pdc-10", "AC-pdc-13"],
+      "path": "apps/panel/lib/workspace-role.ts",
+      "text": "O smoke com duas contas de papeis diferentes no dev-vps nao rodou. Esta lane nao tem acesso ao dev-vps nem a credenciais do aioson.com, e o smoke hoje seria vacuo por dois motivos independentes: o MEMBER nao passa do login (finding 1) e o card ainda nao consome o papel (finding 2). Fica para o dono da integracao depois de ambas as costuras."
+    }
+  ],
+  "messages": [
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "CONTRATO DO PAPEL, para quem ligar o card e a page. apps/panel/lib/workspace-role.ts exporta quatro coisas. (1) resolveCurrentWorkspaceRole(options?) -> Promise<WorkspaceRoleResult>: e o ponto de entrada do servidor, ja costurado a sessao (resolveOwnerBearer) e a instalacao em disco; chame na page.tsx (Server Component), nunca no card. (2) resolveWorkspaceRole(query) -> mesma coisa com tudo injetado, para teste. (3) deriveDeployChannelAccess(result) -> DeployChannelAccess, funcao pura, e o que o card deve consumir. (4) canPublishToProduction(role) -> boolean, para quem so quer o predicado. WorkspaceRoleResult = { ok:true, role:'OWNER'|'ADMIN'|'MEMBER' } | { ok:false, reason: 'unauthenticated'|'misconfigured'|'unlinked'|'not_a_member'|'forbidden'|'unknown_role'|'unavailable'|'invalid_response' }. DeployChannelAccess = { visible, canReadPending, canPublish, publishBlockedBy: 'role'|null }. Como o card deve ler: visible=false significa NAO RENDERIZAR NADA, nem card nem mensagem de erro (AC-pdc-11: quem nao e membro nao pode nem saber que o app existe); por isso publishBlockedBy e null nesse caso, nao ha o que explicar a quem nao pode saber. visible=true com canPublish=false e o papel MEMBER: renderize a pendencia inteira, sem truncar, e troque a acao de publicar pela razao de papel — e aqui que entra o data-state='disabled' que a onda 1 deixou reservado (#papel-member do prototipo). publishBlockedBy='role' e a unica causa que esta camada produz, e a lista de entregas nao e entrada da decisao, entao nunca escreva 'nada para publicar' nesse ramo. NAO reimplemente o predicado no card: um `role !== 'MEMBER'` solto concede em toda causa de falha, que e exatamente o que deriveDeployChannelAccess existe para impedir.",
+      "paths": [
+        "apps/panel/lib/workspace-role.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx",
+        "apps/panel/app/(panel)/apps/[slug]/page.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "BLOQUEIO DO AC-pdc-13 FORA DE QUALQUER WRITE PATH: o MEMBER nao entra no painel. requirePanelAccess (apps/panel/lib/auth-actions.ts:401-426) chama checkWorkspaceMembership (mesmo arquivo, 596-621), que aprova so `role === 'OWNER' || role === 'ADMIN'`; qualquer outro papel vai para /login/ownership-rejection antes de existir sessao. O comentario acima da funcao ainda descreve o painel como single-owner com co-admin, que era verdade antes desta feature. Com CAP-pdc-membership-visibility o portao passa a ser: entra quem tem associacao (qualquer um dos tres ranks), e QUEM PUBLICA e decidido depois, por deriveDeployChannelAccess. A separacao ja esta implementada e testada do meu lado; falta so o portao parar de confundir autenticacao com autorizacao. apps/panel/lib/auth-actions.ts nao esta nas write paths de nenhum lane deste run — precisa de unidade propria. Sem isso o smoke com duas contas nao roda e o AC-pdc-13 nao fecha em produto.",
+      "paths": ["apps/panel/lib/auth-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "COPY QUE FALTA para o AC-pdc-13, para colar dentro de apps.detail.deploy nos dois catalogos (nao toquei nos arquivos: estao no lane, nao nesta unidade). pt-BR: role.memberTitle = Voce le esta pendencia, mas nao publica. | role.memberBody = Publicar em producao e do dono e do administrador do workspace. A entrega esta aqui e continua esperando; o que falta e o papel, nao a entrega. ||| en: role.memberTitle = You can read this pending work, but not publish it. | role.memberBody = Publishing to production belongs to the workspace owner and administrator. The delivery is here and stays pending; what is missing is the role, not the delivery. ||| A segunda frase e o que o AC exige literalmente (`a superficie diz que a limitacao e de papel, nao falta de entrega`), entao nao a encurte para so `sem permissao`. Acentos escritos normalmente no catalogo; omiti aqui so por seguranca de encoding do relatorio.",
+      "paths": [
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "DUAS DECISOES DO RESOLVEDOR QUE VALE CONHECER ANTES DE REVISAR. (1) O dono da instalacao e respondido localmente, comparando userId com installation.ownerUserId, sem tocar no aioson.com. Isso e deliberado: o rank do dono esta gravado no first run e uma queda do aioson.com nao pode trancar o dono fora da propria producao. So identidade nao-dona vai a rede. (2) Toda causa de falha nega, inclusive `unavailable` e `unknown_role`. Isso significa que, durante uma queda do aioson.com, um ADMIN legitimo (nao-dono) perde a visao do card ate a rede voltar — e o preco de negar por omissao, e e o comportamento que o plano pede (`papel indeterminado nega em vez de conceder`). Se o produto preferir degradar mostrando a pendencia em leitura para quem ja tinha sessao, isso e decisao de produto e muda o AC-pdc-11, nao um ajuste de implementacao.",
+      "paths": ["apps/panel/lib/workspace-role.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-10", "AC-pdc-11", "AC-pdc-13"],
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "22 arquivos, 227 testes, tudo verde, incluindo os testes das outras unidades das ondas 1 e 2 (baseline antes desta unidade era 21 arquivos / 205 testes). tests/lib/deploy-channel-role.test.ts traz os 22 testes novos, todos citando um dos tres AC no titulo. AC-pdc-10: administrador nao-dono resolvido por associacao; membro nao-dono alcancando a superficie; a URL da leitura sendo exatamente /api/aioson-play/installations/by-id/inst-0001/members com o Bearer no header e sem parametro de workspace; ser membro de outro workspace nao concedendo nada aqui; o dono resolvido sem nenhuma chamada de rede; instalacao sem vinculo resolvendo ninguem (404 e project_id null). AC-pdc-11: identidade de fora recebendo { ok:false, reason:'not_a_member' } sem id de instalacao, workspace, Bearer, URL nem identidade dos outros membros no payload serializado; varredura das oito causas de falha afirmando o mesmo; as oito causas derivando acesso totalmente fechado; 401 e 403 mantendo causa propria; forma ilegivel negando; identidade anonima negada antes de qualquer leitura. AC-pdc-13: dono e administrador publicando e membro nao; membro lendo a pendencia inteira com publishBlockedBy='role'; a lista de pendencia nao sendo entrada da decisao; rank desconhecido ('GUEST') negando; aioson.com fora do ar negando em vez de assumir rank."
+    },
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-10", "AC-pdc-11", "AC-pdc-13"],
+      "command": "npx vitest run tests/lib/deploy-channel-role.test.ts",
+      "result": "PASS",
+      "detail": "Verificacao focada da unidade: 22 testes, 22 passando, 15ms. Executada de apps/panel."
+    },
+    {
+      "kind": "check",
+      "ac": ["AC-pdc-10", "AC-pdc-11", "AC-pdc-13"],
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit sem erro, com strict e noUncheckedIndexedAccess do tsconfig.base.json. O modulo e o teste tipam sem cast de conveniencia: as fronteiras nao confiaveis (payload do aioson.com) passam por normalizadores com type guard."
+    },
+    {
+      "kind": "check",
+      "ac": ["AC-pdc-10"],
+      "command": "aioson rules:check . --changed",
+      "result": "PASS",
+      "detail": "RULES=OK, nenhuma regra quebrada. As duas advertencias MED sao de arquivos de outras unidades (apps/core/src/lifecycle/deploy.ts:90 com 189 linhas logicas e apps/panel/components/features/DeployChannelCard.tsx:77 com 128), nao dos meus dois arquivos. source-code-language-convention OK: identificadores, nomes de arquivo e comentarios do modulo em ingles tecnico."
+    },
+    {
+      "kind": "mutation",
+      "ac": ["AC-pdc-11", "AC-pdc-13"],
+      "command": "npx vitest run tests/lib/deploy-channel-role.test.ts (com tres mutacoes deliberadas, revertidas em seguida)",
+      "result": "PASS",
+      "detail": "Prova de que os testes falham quando a implementacao erra, e nao so quando ela existe. (1) canPublishToProduction passando a aceitar MEMBER: 3 testes de AC-pdc-13 falham. (2) deriveDeployChannelAccess passando a conceder acesso total em caso de falha: 4 testes falham, incluindo a varredura das oito causas e o rank desconhecido. (3) a negacao not_a_member passando a carregar o project_id no payload: 3 testes falham, incluindo os dois de vazamento do AC-pdc-11. Arquivo restaurado do backup apos cada mutacao; o estado final e o codigo entregue (suite completa reexecutada verde depois)."
+    },
+    {
+      "kind": "scope",
+      "ac": ["AC-pdc-10", "AC-pdc-11", "AC-pdc-13"],
+      "command": "git status --porcelain apps/panel",
+      "result": "PASS",
+      "detail": "Os unicos arquivos novos desta unidade sao apps/panel/lib/workspace-role.ts e apps/panel/tests/lib/deploy-channel-role.test.ts. O resto do diff do painel (deploy-actions.ts, i18n, DeployChannelCard.tsx, DeployGateDialog.tsx, dialog.tsx, rota de deliveries e os testes das ondas 1 e 2) ja estava em disco quando esta unidade comecou; nao encostei em nenhum deles."
+    }
+  ]
+}

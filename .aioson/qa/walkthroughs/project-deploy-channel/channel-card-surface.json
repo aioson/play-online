@@ -1,0 +1,20 @@
+{
+  "name": "channel-card-surface",
+  "feature": "project-deploy-channel",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 15000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login", "note": "operator session on the dev-vps panel (PANEL_DEV_LOGIN=1); no credential is scripted" },
+    { "do": "expect", "url": "/apps" },
+
+    { "do": "goto", "url": "/apps/flow-deck", "boundary": "GET /apps/flow-deck -> 200", "ac": "AC-pdc-16", "note": "QA-PDC-01 regression guard: this route answered 500 for every app before the fix" },
+    { "do": "expect", "visible": "role=heading[name=\"flow-deck\"][level=1]", "ac": "AC-pdc-16" },
+
+    { "do": "expect", "visible": "role=heading[name=\"Atualizações do Catálogo\"]", "ac": "AC-pdc-16", "note": "RULE-pdc-10: a marketplace app keeps the Update card" },
+    { "do": "expect", "hidden": "role=heading[name=/^Deploy$/]", "ac": "AC-pdc-16", "note": "RULE-pdc-10: a marketplace app never gains the Deploy card" },
+    { "do": "expect", "hidden": "role=button[name=/[Hh]abilitar canal/]", "ac": "AC-pdc-16", "note": "RULE-pdc-10 / BR-pdc-11: enabling is not offered on a marketplace app" },
+
+    { "do": "snapshot", "max_lines": 120 },
+    { "do": "screenshot", "name": "flow-deck-detail-marketplace" }
+  ]
+}

@@ -13,37 +13,38 @@
   "criteria": [
     {
       "id": "C1",
-      "description": "Estrutura de arquivos e sintaxe básica",
+      "description": "Estrutura de arquivos e sintaxe basica — todo arquivo do monorepo existe, resolve seus imports e typecheca. E o criterio que pega um modulo movido de lugar sem que os dois lados sejam atualizados.",
       "assertion": "all files exist and parse",
-      "binary": true
+      "binary": true,
+      "verification": "pnpm typecheck"
     },
     {
       "id": "RG-build",
-      "description": "Build/compile do app real passa",
+      "description": "Build/compile do app real passa — o card só existe em produção se a página do detalhe construir",
       "assertion": "build exits 0",
       "binary": true,
-      "verification": "TODO(RG-build): replace with the real build command (e.g. npm run build)"
+      "verification": "pnpm --filter @aioson-play-online/core build && pnpm --filter @aioson-play-online/panel build"
     },
     {
       "id": "RG-migrate",
-      "description": "Migrações aplicam do zero em banco limpo",
+      "description": "As migrations do canal (0017, 0018) existem nos três conjuntos, são aditivas e usam o dialeto de cada provider. A aplicação ao vivo em Postgres limpo foi verificada à mão (ver evidence) e não entra aqui porque o comando exige um DATABASE_URL que a máquina de desenvolvimento não tem.",
       "assertion": "migrations apply cleanly",
       "binary": true,
-      "verification": "TODO(RG-migrate): replace with the migration command (e.g. npx prisma migrate deploy) — delete this criterion if the feature has no DB migrations"
+      "verification": "pnpm --filter @aioson-play-online/core test -- tests/migrations/"
     },
     {
       "id": "RG-boot",
-      "description": "App sobe sem crash",
+      "description": "Suítes reais do core e do painel passam — é o que prova que a API interna e a superfície sobem sem crash",
       "assertion": "app boots and responds",
       "binary": true,
-      "verification": "TODO(RG-boot): replace with a boot/health check command (e.g. a script that starts the app and curls /health)"
+      "verification": "pnpm --filter @aioson-play-online/core test && pnpm --filter @aioson-play-online/panel test"
     },
     {
       "id": "RG-smoke",
-      "description": "Fluxo Core feliz funciona no stack real",
+      "description": "Caminho feliz do canal: entrega assinada chega, acumula, e a publicação em produção passa pelo artefato verificado sem tocar em git",
       "assertion": "core happy-path e2e passes",
       "binary": true,
-      "verification": "TODO(RG-smoke): replace with the core happy-path smoke command (e.g. npx playwright test smoke)"
+      "verification": "pnpm --filter @aioson-play-online/core test -- tests/api/delivery-channel.test.ts tests/lifecycle/deploy-artifact.test.ts && pnpm --filter @aioson-play-online/panel test -- tests/lib/deliveries-route.test.ts tests/lib/deploy-channel-card.test.ts"
     }
   ]
 }

@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "9af0aa7b-32bf-4416-bb03-caa6ae6e5364",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "frontend",
+  "phase": "2-frontend",
+  "wave": 2,
+  "capabilities": ["CAP-pdc-migration-notice"],
+  "acceptance_criteria": ["AC-pdc-08"],
+  "write_paths": [
+    "apps/panel/lib/deploy-actions.ts",
+    "apps/panel/lib/workspace-role.ts",
+    "apps/panel/components/features/DeployChannelCard.tsx",
+    "apps/panel/components/features/DeployGateDialog.tsx",
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/deploy-channel-card.test.ts",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "files_touched": [
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts"
+  ],
+  "started_at": "2026-09-03T07:35:40Z",
+  "finished_at": "2026-09-03T07:45:00Z",
+  "verdict": "FAIL",
+  "summary": "Os tres arquivos da unidade estao bem construidos e a suite do painel esta verde (21 arquivos, 205 testes), rodada por mim antes e depois das minhas correcoes; typecheck e rules:check tambem passam, e conferi as evidencias do implementador uma a uma. Mesmo assim a unidade nao certifica AC-pdc-08: o gate e o aviso de migrate existem como componentes exportados que nenhum arquivo do painel importa, e as 20 chaves de copy que eles consomem nao existem em nenhum dos dois catalogos. Confirmei os dois gaps por conta propria (grep em apps/panel e leitura dos dois JSON), e confirmei tambem a causa lendo o plano: nenhuma unidade depois da onda 1 lista DeployChannelCard.tsx ou os catalogos de i18n nos seus files, e phase-4-integration tem escopo CAP-pdc-project-surface + CAP-pdc-membership-visibility, sem CAP-pdc-migration-notice. Do jeito que o plano esta escrito, ninguem monta esta capability. O smoke exigido pela verificacao declarada (gate no painel real, com e sem exigencia de migrate) por isso nao rodou e nao tem como rodar. E falha da unidade contra o AC, nao do trabalho no codigo: as pecas que faltam estao todas fora dos arquivos que esta unidade pode tocar. Corrigi dois defeitos dentro do meu limite: o clique no padding do <dialog> fechava o modal como se fosse backdrop, e a medida de contraste do botao de confirmar era feita sobre um literal solto que nao acompanhava a classe do componente.",
+  "corrections": [
+    {
+      "path": "apps/panel/components/ui/dialog.tsx",
+      "summary": "O handler de clique fechava o dialog sempre que event.target fosse o proprio elemento, e o comentario afirmava que 'um clique dentro do painel tem o painel como alvo'. Isso e falso para o anel de padding: o <dialog> e o painel (p-5), entao um clique nos 20px de padding tem o dialog como alvo e dispensava o gate junto com a confirmacao de backup ja dada. Passei a comparar a posicao do ponteiro com o getBoundingClientRect() do painel, que e o que separa backdrop de padding; clique por teclado nao entra porque tem o botao como alvo. Suite e typecheck reexecutados, verdes."
+    },
+    {
+      "path": "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+      "summary": "O teste de contraste media a tinta do botao de confirmar contra o literal CONFIRM_INK = [17,24,39], enquanto o comentario dele prometia impedir que 'uma troca de token regredisse isso silenciosamente' — promessa que o literal nao cumpria, porque nao acompanhava a classe do componente. Troquei por readConfirmInk(token), que le a classe da unica superficie danger solida de DeployGateDialog.tsx e resolve tanto o rgb arbitrario quanto um futuro text-<token> via globals.css. Provei que o guard passou a morder: trocando a classe para text-fg o teste falha com 'dark / confirm action: expected 3.18 to be greater than or equal to 4.5', e antes da correcao passaria medindo 4.71. Componente restaurado; 205 testes verdes."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "critical",
+      "cap": "CAP-pdc-migration-notice",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:177-236",
+      "summary": "A capability nao tem superficie nenhuma no painel que roda. Confirmei por grep em todo apps/panel: MigrationNotice, DeployGateDialog, deriveDeployGate e deriveMigrationRequirement nao aparecem em nenhum arquivo fora do proprio DeployGateDialog.tsx e dos testes. O estado 'pending' do card, unico lugar onde AC-pdc-08 poderia viver, renderiza o texto de pendencia, a lista de entregas e o botao showAll, e termina — sem aviso de migrate, sem seletor de ambiente, sem acao de publicar e sem gate. Falha observavel: o cliente abre a aba de deploy de um app github cuja entrega declarou requiresMigrate=true e ve so a lista de commits; a exigencia que PROM-pdc-02 promete ler ANTES da escolha de ambiente nao aparece em lugar nenhum, e nao existe caminho de producao que abra o gate. Confirmo tambem a causa apontada pelo implementador, verificada em execution-plan-project-deploy-channel.json e nao no relatorio dele: nenhuma unidade depois da onda 1 tem DeployChannelCard.tsx nos seus files (phase-3-frontend so toca workspace-role.ts + teste; phase-4-integration so toca page.tsx, com escopo CAP-pdc-project-surface + CAP-pdc-membership-visibility). Nao existe unidade planejada que monte isto: precisa virar uma, ou trabalho explicito da onda de integracao, antes de AC-pdc-08 fechar. Fora dos arquivos desta unidade, entao nao corrigivel aqui."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-pdc-migration-notice",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "summary": "As 20 chaves de copy que o gate e o aviso consomem nao existem em nenhum dos dois catalogos. Verifiquei os JSON diretamente: apps.detail.deploy tem as mesmas 13 chaves em pt-BR e en (title, status, enable, lastPublished, neverPublished, publishedBy, commit, emptyHint, pendingSince, pendingSinceNever, deliveryAuthor, showAll, showRecent) e nem 'gate' nem 'migration' estao la. Os componentes chamam useTranslations('apps.detail.deploy.gate') e useTranslations('apps.detail.deploy.migration') e pedem 18 + 2 chaves; so common.cancel ja existe. Falha observavel: assim que alguem montar o gate, o modal que existe justamente para dizer a verdade antes de um passo irreversivel renderiza 'apps.detail.deploy.gate.title', 'apps.detail.deploy.gate.backup' e 'apps.detail.deploy.gate.confirm' no lugar do texto. A suite fica verde porque vi.mock('next-intl') fornece o catalogo inteiro; o mock prova que a LISTA de chaves esta completa, ja que lanca erro em chave faltando, mas nao pode provar que elas existem no catalogo real. Os dois arquivos estao nas write paths do lane frontend e fora dos arquivos permitidos desta unidade, entao nao os toquei."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-migration-notice",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/components/features/DeployGateDialog.tsx",
+      "summary": "A verificacao declarada da unidade tem duas metades e so uma rodou. O smoke do gate no painel real, com e sem exigencia de migrate, nao rodou e nao tem como rodar enquanto os dois achados acima estiverem abertos: sem montagem nao existe caminho de producao que abra o modal, e sem copy ele mostraria caminhos de chave. Concordo com o implementador em nao construir pagina de demonstracao para contornar, porque seria exatamente o caminho paralelo ao que o cliente percorre. Registro como achado e nao como nota porque a coluna de evidencia do AC-pdc-08 no PRD pede nominalmente 'smoke visual dos dois casos (com e sem exigencia)': o AC nao fecha so com markup renderizado, por melhor que ele esteja."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-migration-notice",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/tests/lib/deploy-gate-dialog.test.ts:345-360",
+      "summary": "Os comportamentos de modal em que RULE-pdc-05 se apoia — foco preso, fundo inerte e Escape — sao afirmados lendo o arquivo, nao executando-o: o teste faz readFileSync do dialog.tsx e expect(dialog).toContain('showModal()'). A causa e do projeto e nao da unidade: apps/panel/vitest.config.ts declara environment 'node', entao nao existe DOM e nenhum teste do painel pode montar o componente nem despachar eventos. Falha observavel: se o efeito chamasse showModal() num ref nulo, se a dependencia [open] estivesse errada ou se o elemento nunca montasse, todas essas assercoes continuariam verdes e o gate abriria como caixa comum, sem prender foco e sem responder ao Escape. Nao corrigivel dentro da unidade, porque vitest.config.ts nao esta nos files de nenhuma unidade do plano. O smoke do achado anterior e hoje a unica cobertura possivel desses tres comportamentos."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-migration-notice",
+      "ac": ["AC-pdc-08", "AC-pdc-15"],
+      "path": "apps/panel/app/globals.css",
+      "summary": "Confirmo a leitura do implementador e refiz a medida: --color-danger (239 68 68) so existe no bloco :root e cascateia para o tema escuro, e a tinta [17 24 39] sobre ele da 4.706:1. Confirmo tambem que o override de classe sobrevive ao twMerge, o que eu duvidava — rodei a composicao real e o resultado e 'border h-10 px-4 border-transparent bg-danger text-[rgb(17_24_39)] hover:bg-danger/90', sem sobra de text-danger nem de bg-danger/10, entao a medida e sobre a tinta que realmente pinta. O que fica aberto e o dono: --color-on-danger nao existe, --color-primary-fg continua 255 255 255 no tema claro (2.28:1 sobre o verde primario, como a onda 1 apontou), e globals.css nao esta nos files de NENHUMA das cinco unidades do plano. Baixo porque o par do gate esta medido e passando, e minha correcao no teste faz a medida falhar alto se a classe mudar; sera alto para quem entregar o botao 'Publicar em producao' no card, que o prototipo pinta como primario e reprovaria AC-pdc-15."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Confirmo os dois contract_change do implementador e acrescento que eles nao sao opcionais: sem eles CAP-pdc-migration-notice nao existe no produto, e verifiquei que nenhuma unidade do plano os cobre. Faltam tres coisas, todas fora dos arquivos desta unidade. (1) A copy, colada dentro de apps.detail.deploy nos dois catalogos: namespace 'migration' com title e body; namespace 'gate' com title, summary, summaryOne, irreversibleTitle, stepMigrate, stepBuild, statusTitle, statusPending, statusMigrations, statusNone, statusCurrent, statusNever, statusTarget, backup, backupWithDatabase, blockedByBackup, confirm e publishing. Extrai essa lista dos proprios t() do componente, nao do relatorio; common.cancel ja existe nos dois. Os placeholders sao {author}/{commit} em migration.body, {app} em gate.title, {count}/{from}/{to} em gate.summary, {commit} em gate.summaryOne, {host} em gate.stepBuild e {database} em gate.backupWithDatabase. (2) A montagem no estado 'pending' do DeployChannelCard: <MigrationNotice requirement={deriveMigrationRequirement(deliveries)} /> ACIMA do seletor de ambiente, porque RULE-pdc-03 exige a exigencia lida antes da escolha — e hoje nem o seletor existe — mais deriveDeployGate(deliveries, { host, lastPublishedCommit, lastPublishedAt }) alimentando DeployGateDialog. deriveDeployGate devolve null sem pendencia e DeployGateDialog exige gate nao-nulo, entao o card so o monta quando ha o que publicar. (3) A decisao de plano: isto precisa virar unidade nova do lane frontend ou trabalho explicito desta onda de integracao, porque phase-4-integration hoje so tem page.tsx nos files e escopo CAP-pdc-project-surface + CAP-pdc-membership-visibility.",
+      "paths": [
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/components/features/DeployChannelCard.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Sobre o smoke que ficou pendente: quando a montagem e a copy existirem, os dois casos que AC-pdc-08 pede sao alcancaveis sem fixture — basta uma entrega com requiresMigrate=true (o passo 'prisma migrate deploy' entra na lista de irreversiveis e o aviso aparece no card) e uma com requiresMigrate=false (o passo some, o status diz 'migrations declaradas: nenhuma' e o gate continua exigindo o backup). Vale percorrer o smoke tambem pelo teclado, porque foco preso, fundo inerte e Escape sao hoje afirmados por leitura de codigo e nao por execucao: o painel roda vitest em environment 'node' e nao tem DOM.",
+      "paths": ["apps/panel/components/ui/dialog.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Dois avisos para quem pegar a Fase 3 ou a montagem do card. (1) A medida de contraste do botao de confirmar deixou de ser um literal: readConfirmInk() em deploy-gate-dialog.test.ts le a classe da unica superficie danger solida do DeployGateDialog e resolve tanto text-[rgb(17_24_39)] quanto um futuro text-<token> pelo globals.css. Quando --color-on-danger nascer, trocar a classe por text-on-danger mantem o teste verde sozinho; trocar por qualquer tinta que reprove faz o teste falhar nomeando o tema. Nao restaure o literal. (2) O primitivo Dialog agora distingue backdrop de padding pelo getBoundingClientRect(): antes, clicar nos 20px de padding do proprio painel fechava o modal. Quem migrar UninstallConfirm, TwoFactorCard, ManagedDatabaseCard e UpdateAppButton para o primitivo, como o implementador sugeriu, herda esse comportamento ja corrigido.",
+      "paths": [
+        "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+        "apps/panel/components/ui/dialog.tsx"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-08"],
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "Rodei a suite eu mesmo, antes e depois das minhas duas correcoes: 21 arquivos, 205 testes, todos verdes (1.72s e 1.74s). Bate exatamente com o que o implementador reportou. tests/lib/deploy-gate-dialog.test.ts contribui 14 testes e nenhum outro arquivo regrediu — deploy-channel-card.test.ts (10) e deliveries-route.test.ts (10), das outras unidades desta onda, seguem verdes."
+    },
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-08"],
+      "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+      "result": "PASS",
+      "detail": "Li os 14 testes e confirmo que eles afirmam o que dizem afirmar, sobre markup renderizado por react-dom/server a partir do componente de producao e nao de um stand-in. O bloqueio de AC-pdc-08 esta afirmado nos dois niveis que importam: no markup (backupConfirmed false -> o botao sai com disabled=\"\" e aria-describedby ligado a dica; true -> os dois somem) e no caminho do clique (requestGatePublication devolve { allowed: false, blockedBy: 'backup' } e nao chama onConfirm). O helper isDisabled separa corretamente o atributo disabled das utilidades 'disabled:' que o Button sempre carrega na classe, entao a assercao nao e vacua. RULE-pdc-03 esta afirmada por contraexemplo — commitMsg 'Add prisma migration ...' com artefato de migrations e requiresMigrate false nao produz exigencia — que e a forma certa de testar uma regra de nao inferir."
+    },
+    {
+      "kind": "measurement",
+      "ac": ["AC-pdc-15"],
+      "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+      "result": "PASS",
+      "detail": "Refiz a conta de contraste da tinta de confirmar a partir dos tokens do globals.css: [17 24 39] sobre --color-danger [239 68 68] da 4.706:1, o valor que o implementador reportou. Verifiquei que --color-danger e --color-warning so existem no bloco :root e cascateiam para [data-theme='dark'], que e a premissa do helper readThemeTokens. Depois da minha correcao a medida passou a ser feita sobre a classe do componente: mutei text-[rgb(17_24_39)] para text-fg e o teste falhou com 'dark / confirm action: expected 3.18 to be greater than or equal to 4.5' (1 failed, 13 passed); restaurei o componente e voltou a 14/14. Antes da correcao essa mesma mutacao passava verde medindo 4.71."
+    },
+    {
+      "kind": "command",
+      "ac": [],
+      "command": "twMerge sobre a composicao real das classes do botao de confirmar",
+      "result": "PASS",
+      "detail": "Duvidei que o override de classe do botao sobrevivesse ao twMerge: se text-danger e text-[rgb(17_24_39)] coexistissem, a ordem no atributo class nao decidiria a cor e a medida de contraste seria sobre uma tinta que nao pinta. Rodei a composicao real (base do cva + variante danger + size md + className da unidade) contra o tailwind-merge do repo e o resultado e '... border h-10 px-4 border-transparent bg-danger text-[rgb(17_24_39)] hover:bg-danger/90'. text-danger, bg-danger/10, border-danger/30 e hover:bg-danger/20 foram todos descartados."
+    },
+    {
+      "kind": "typecheck",
+      "ac": ["AC-pdc-08"],
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit sem erro, antes e depois das minhas correcoes."
+    },
+    {
+      "kind": "command",
+      "ac": [],
+      "command": "aioson rules:check . --changed",
+      "result": "PASS",
+      "detail": "RULES=OK depois das minhas correcoes, com status-change-confirmation OK — o gate e componente do design system e nenhum dos dois arquivos usa confirm/alert/prompt, o que o proprio teste tambem afirma por regex sobre as duas fontes. Confirmo que os dois avisos [MED] que sobram sao de arquivos de outras unidades: apps/core/src/lifecycle/deploy.ts:90 (189 linhas) e apps/panel/components/features/DeployChannelCard.tsx:77 (128 linhas). Nenhum arquivo desta unidade aparece na lista, o que confirma que a extracao de IrreversibleSteps, GateStatusOutput e BackupConfirmation resolveu o aviso que o implementador relatou."
+    },
+    {
+      "kind": "command",
+      "ac": ["AC-pdc-08"],
+      "command": "grep de MigrationNotice/DeployGateDialog/deriveDeployGate/deriveMigrationRequirement em apps/panel",
+      "result": "FAIL",
+      "detail": "Nenhuma ocorrencia fora de components/features/DeployGateDialog.tsx e dos testes. Li tambem o estado 'pending' do DeployChannelCard (linhas 177-236) inteiro: texto de pendencia, lista de entregas e botao showAll, e acaba. Nao ha import, nao ha montagem, nao ha seletor de ambiente e nao ha acao de publicar. Base do achado critico."
+    },
+    {
+      "kind": "command",
+      "ac": ["AC-pdc-08"],
+      "command": "leitura de apps/panel/i18n/messages/{pt-BR,en}.json e dos t() do componente",
+      "result": "FAIL",
+      "detail": "apps.detail.deploy tem as mesmas 13 chaves nos dois catalogos e nem 'gate' nem 'migration' existem em nenhum dos dois. Extrai do componente as 20 chaves consumidas (18 no namespace gate, 2 no migration) mais common.cancel, a unica ja presente. Base do achado alto."
+    },
+    {
+      "kind": "command",
+      "ac": ["AC-pdc-08"],
+      "command": "leitura de .aioson/context/execution-plan-project-deploy-channel.json",
+      "result": "FAIL",
+      "detail": "Verifiquei os files de todas as cinco unidades do plano. Depois da onda 1, nenhuma lista DeployChannelCard.tsx nem os catalogos de i18n: phase-2-backend e core + rota de deliveries, phase-3-frontend e workspace-role.ts + teste, phase-4-integration e so page.tsx com escopo CAP-pdc-project-surface + CAP-pdc-membership-visibility. globals.css nao esta nos files de nenhuma unidade. Confirma, contra o plano e nao contra o relatorio, que CAP-pdc-migration-notice nao tem dono nem para a montagem nem para a copy."
+    },
+    {
+      "kind": "not_run",
+      "ac": ["AC-pdc-08"],
+      "command": "smoke do gate no painel real, com e sem exigencia de migrate",
+      "result": "BLOCKED",
+      "detail": "Confirmo o BLOCKED do implementador e a razao. Sem montagem nao existe caminho de producao que abra o gate, e sem copy o modal mostraria caminhos de chave. Nao construi pagina de demonstracao nem montei o card para destravar, porque os dois estao fora dos arquivos desta unidade e a primeira seria o caminho paralelo que a disciplina proibe. Como AC-pdc-08 pede nominalmente o smoke visual dos dois casos, a metade visual do AC segue sem evidencia."
+    },
+    {
+      "kind": "command",
+      "ac": [],
+      "command": "pnpm --filter @aioson-play-online/panel lint",
+      "result": "FAIL",
+      "detail": "Confirmo pre-existente e nao relacionado: o script e 'next lint' e nao existe nenhum .eslintrc* nem eslint.config.* em apps/panel, entao o comando pede configuracao interativa de ESLint e nunca conclui em modo nao interativo. O package.json do painel nao e tocado por esta feature — o ultimo commit a mexer nele foi ac8b3b5, o relicenciamento. A verificacao declarada da unidade e o test runner, que esta verde."
+    }
+  ]
+}

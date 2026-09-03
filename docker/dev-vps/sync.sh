@@ -38,16 +38,53 @@ chown -R "$USER_NAME:$USER_NAME" "$SRC"
 
 as_user() { sudo -u "$USER_NAME" bash -lc "cd '$SRC' && $1"; }
 
+# `output: 'standalone'` do Next produz um server.js que serve só o que está ao
+# lado dele: `.next/static` e `public/` ficam fora do bundle e precisam ser
+# copiados. `scripts/install.sh` (o caminho do cliente) já faz isso em
+# `copy_next_standalone_assets`; este atalho não fazia, então todo `vps-sync
+# panel` devolvia o painel servindo HTML sem uma linha de CSS — 404 em
+# `/_next/static/css/*` — parecendo bug de aplicação.
+copy_standalone_assets() {
+  local app="$1"
+  local base="$SRC/apps/$app"
+  local standalone="$base/.next/standalone/apps/$app"
+  [[ -d "$standalone" ]] || return 0
+  if [[ -d "$base/.next/static" ]]; then
+    rm -rf "$standalone/.next/static"
+    cp -r "$base/.next/static" "$standalone/.next/static"
+  fi
+  if [[ -d "$base/public" ]]; then
+    rm -rf "$standalone/public"
+    cp -r "$base/public" "$standalone/public"
+  fi
+  chown -R "$USER_NAME:$USER_NAME" "$standalone"
+  log "  $app: assets estáticos copiados para o bundle standalone"
+}
+
+# O `.tsbuildinfo` que veio no rsync descreve um estado que o tsc considera
+# atual, então ele sai 0 sem emitir nada e o VPS segue rodando o build da
+# véspera — sem erro nenhum no log.
+drop_stale_build_state() {
+  local pkg="$1"
+  rm -f "$SRC/apps/$pkg/tsconfig.tsbuildinfo"
+}
+
 case "$TARGET" in
   all)
     log 'pnpm install + build (workspace)'
+    drop_stale_build_state shared
+    drop_stale_build_state core
     as_user 'pnpm install --frozen-lockfile --silent'
     as_user 'pnpm --filter @aioson-play-online/core prisma:generate'
     as_user 'pnpm build'
+    copy_standalone_assets panel
+    copy_standalone_assets portal
     services='aioson-play-online aioson-panel aioson-portal'
     ;;
   core)
     log 'build de core (+ shared, que ele consome)'
+    drop_stale_build_state shared
+    drop_stale_build_state core
     as_user 'pnpm --filter @aioson-play-online/shared build'
     as_user 'pnpm --filter @aioson-play-online/core prisma:generate'
     as_user 'pnpm --filter @aioson-play-online/core build'
@@ -56,11 +93,13 @@ case "$TARGET" in
   panel)
     log 'build do painel'
     as_user 'pnpm --filter @aioson-play-online/panel build'
+    copy_standalone_assets panel
     services='aioson-panel'
     ;;
   portal)
     log 'build do portal'
     as_user 'pnpm --filter @aioson-play-online/portal build'
+    copy_standalone_assets portal
     services='aioson-portal'
     ;;
   *)

@@ -22,6 +22,7 @@ import {
   type CertJobStoreLike,
   type CertLister,
 } from '../cert-jobs/index.js';
+import { ArtifactFetcher } from '../delivery/artifact-fetcher.js';
 import { DockerClient, DockerRuntimeChecker, type DockerCommandRunner } from '../docker/index.js';
 import {
   PrismaLogEmitter,
@@ -219,12 +220,20 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
 
   const sshKeyManager = new SshKeyManager(opts.prisma);
   const gitProvider = new GitSourceProvider(scripts);
+  // project-deploy-channel (CAP-pdc-staged-deploy) — the two sources the deploy
+  // pipeline publishes from. `git` is the Repository channel; `artifacts` is the
+  // Projects channel, which downloads the build aioson.com serves and verifies
+  // its checksum before extracting (RULE-pdc-09, AC-pdc-14). Without this
+  // second one wired here, `publishPending` refuses every delivery at
+  // `artifact_fetch` and the channel cannot publish at all.
+  const artifactFetcher = new ArtifactFetcher({ extractor: opts.extractor });
   const deploy = new DeployPipeline({
     prisma: opts.prisma,
     pm2,
     audit,
     scripts,
     git: gitProvider,
+    artifacts: artifactFetcher,
   });
   const dockerRunner = opts.dockerRunner ?? new DockerClient();
   const dockerRuntime = new DockerRuntimeChecker(dockerRunner);

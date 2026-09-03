@@ -1,0 +1,2398 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "plan_path": ".aioson/context/execution-plan-project-deploy-channel.json",
+  "plan_digest": "e37ae47d2d78b2beea1fe74574387eb592dde6d30d442e7a649cb8783d54372a",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "status": "completed",
+  "reason": null,
+  "started_at": "2026-09-03T06:48:56.458Z",
+  "updated_at": "2026-09-03T08:11:35.958Z",
+  "finished_at": "2026-09-03T08:11:35.958Z",
+  "current_wave": 3,
+  "parallel": {
+    "max_concurrent_lanes": 2
+  },
+  "on_unavailable": "ask",
+  "waves": [
+    {
+      "wave": 1,
+      "status": "completed",
+      "units": [
+        "phase-1-backend",
+        "phase-1-frontend"
+      ]
+    },
+    {
+      "wave": 2,
+      "status": "completed",
+      "units": [
+        "phase-2-backend",
+        "phase-2-frontend"
+      ]
+    },
+    {
+      "wave": 3,
+      "status": "completed",
+      "units": [
+        "phase-3-frontend"
+      ]
+    },
+    {
+      "wave": 4,
+      "status": "integration",
+      "units": [
+        "phase-4-integration"
+      ]
+    }
+  ],
+  "units": {
+    "phase-1-backend": {
+      "id": "phase-1-backend",
+      "lane": "backend",
+      "wave": 1,
+      "owner": "lane",
+      "status": "passed",
+      "override": {},
+      "pending_decision": null,
+      "dev": {
+        "status": "passed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T06:48:56.673Z",
+        "attempt_id": "29804421-20b6-4622-8c23-6e36aaaae44e",
+        "telemetry_run_id": "aex-project-deploy-channel-671b1add-222d-40bf-9884-d53ac0e6ee03",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-1-backend.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T06:59:30.671Z",
+        "verdict": "PASS",
+        "findings": [
+          {
+            "id": "F-01",
+            "severity": "high",
+            "kind": "out_of_contract_gap",
+            "title": "Migrations 0017 and 0018 exist only in prisma/migrations/ — the MySQL twin and the Postgres set stop at 0016, so a Postgres install breaks",
+            "detail": "apps/core keeps three hand-maintained migration sets: prisma/migrations/ (default, provider=mysql), prisma/migrations-mysql/ (byte-identical MySQL twin) and prisma/migrations-postgresql/ (provider=postgresql). apps/core/tests/migrations/refoundation-migrations-contract.test.ts:8-11 states the reason in the repo's own words: a migration that lands only in the default set silently breaks the Postgres installation. 0017_delivery_channel and 0018_pending_delivery landed only in the default set; migrations-mysql/ and migrations-postgresql/ both end at 0016_managed_db_app_link. On a Postgres VPS (a supported alternative per project.context.md and the pre-made decisions), apps.delivery_channel_enabled and the pending_deliveries table never get created, so channelEnable and recordDelivery fail at runtime. Not fixed here: none of the three target paths is in this unit's allowed-files list, and the plan's file table for 1-backend names only prisma/migrations/. Postgres translation needed: backticks to double quotes, BIGINT AUTO_INCREMENT + PRIMARY KEY to BIGSERIAL + CONSTRAINT \"pending_deliveries_pkey\" PRIMARY KEY, DATETIME(3) to TIMESTAMP(3), CURRENT_TIMESTAMP(3) to CURRENT_TIMESTAMP, and no charset/collate clause — see prisma/migrations-postgresql/0015_panel_security/migration.sql for the established shape.",
+            "paths": [
+              "apps/core/prisma/migrations-mysql/0017_delivery_channel/migration.sql",
+              "apps/core/prisma/migrations-mysql/0018_pending_delivery/migration.sql",
+              "apps/core/prisma/migrations-postgresql/0017_delivery_channel/migration.sql",
+              "apps/core/prisma/migrations-postgresql/0018_pending_delivery/migration.sql"
+            ],
+            "owner": "integration"
+          },
+          {
+            "id": "F-02",
+            "severity": "medium",
+            "kind": "out_of_contract_gap",
+            "title": "No contract test guards the three-set parity for 0017/0018, so F-01 stays invisible to CI",
+            "detail": "apps/core/tests/migrations/refoundation-migrations-contract.test.ts hard-codes REFOUNDATION_MIGRATIONS = ['0014_app_display_columns','0015_panel_security','0016_managed_db_app_link'], so the suite is green while F-01 is open — which is exactly how F-01 reached this point unnoticed. The parity check should be extended to 0017/0018 (or generalised to enumerate prisma/migrations/ and require every entry in all three sets). Not fixed here: that test file is outside this unit's allowed-files list, and adding the assertion to a test I may write would have made this unit red for a defect it cannot repair.",
+            "paths": [
+              "apps/core/tests/migrations/refoundation-migrations-contract.test.ts"
+            ],
+            "owner": "integration"
+          },
+          {
+            "id": "F-03",
+            "severity": "low",
+            "kind": "stale_derived_artifact",
+            "title": "prisma/schema.postgresql.prisma is stale — no PendingDelivery model, no delivery_channel_* columns",
+            "detail": "The file is generated from schema.prisma by scripts/gen-postgres-schema.mjs and is committed for traceability. The prisma:migrate:deploy:postgres script regenerates it before deploying, so this is not a runtime break on its own, but the committed artifact no longer matches its source. Regenerate with `pnpm --filter @aioson-play-online/core run prisma:gen-postgres`. Not fixed here: outside this unit's allowed-files list.",
+            "paths": [
+              "apps/core/prisma/schema.postgresql.prisma"
+            ],
+            "owner": "integration"
+          },
+          {
+            "id": "F-04",
+            "severity": "info",
+            "kind": "scope_note",
+            "title": "deploy.publishPending (phase 3) is already implemented in deploy.ts and was left in place",
+            "detail": "The plan's implementation delta assigns publishPending to phase 3 ('Fase 3: publicar a entrega pendente'). It was written into apps/core/src/api/routers/deploy.ts by the prior attempt of this same unit, before this attempt started. It was kept rather than removed for two reasons: IF-001 declares it as part of the interface the frontend lane consumes in waves 1-3, and deleting working code another lane may already be calling is the more destructive option. This attempt did not extend it and claims no phase-3 acceptance criterion for it: the only assertions made about it are the two refusal paths IF-001 itself declares (an app without the channel, and a channel app with nothing waiting). AC-pdc-07, AC-pdc-09, AC-pdc-14 and AC-pdc-17 remain unproven and belong to phase 3. The role gate of RULE-pdc-06 / AC-pdc-13 is absent by design — it belongs to phase 4.",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts"
+            ],
+            "owner": "integration"
+          },
+          {
+            "id": "F-05",
+            "severity": "info",
+            "kind": "verification_not_run",
+            "title": "The panel-side smoke half of this unit's verification was not run",
+            "detail": "The unit contract's verification line for CAP-pdc-project-registration has two halves: the core test suite, and 'habilitar o canal no painel real do dev-vps num app github'. The first is done and green. The second was not run: it needs `docker compose exec vps vps-provision` plus the Deploy card, which lives in apps/panel and belongs to the concurrent phase-1-frontend unit — both outside this lane's write paths and outside a single-unit process. Same for the three real requests against the public delivery route named under CAP-pdc-push-signal: that route (apps/panel/app/api/deliveries/route.ts) is phase-2-frontend and does not exist yet. Both smokes are for the integration owner once wave 1 lands.",
+            "paths": [],
+            "owner": "integration"
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "command",
+            "command": "pnpm --filter @aioson-play-online/core test",
+            "result": "PASS",
+            "detail": "69 test files passed, 4 skipped; 530 tests passed, 7 skipped. Baseline before this attempt was 68 files / 512 tests — the delta is the 18 tests of the new tests/api/delivery-channel.test.ts."
+          },
+          {
+            "kind": "command",
+            "command": "npx vitest run tests/api/delivery-channel.test.ts --reporter=verbose",
+            "result": "PASS",
+            "detail": "18/18. Named tests cite AC-pdc-01 (x2), AC-pdc-02 (x3), AC-pdc-03 (x2), AC-pdc-04, AC-pdc-16 (x2), BR-pdc-13, RULE-pdc-10, RULE-pdc-11, IF-001 and IF-002."
+          },
+          {
+            "kind": "command",
+            "command": "npx vitest run tests/delivery/pending-delivery-store.test.ts --reporter=verbose",
+            "result": "PASS",
+            "detail": "16/16. Cites AC-pdc-02, AC-pdc-03, AC-pdc-04, RULE-pdc-01, RULE-pdc-02, RULE-pdc-11, including the assertion that the pending_deliveries UNIQUE mirrors the webhook_events one."
+          },
+          {
+            "kind": "command",
+            "command": "pnpm --filter @aioson-play-online/core run typecheck",
+            "result": "PASS",
+            "detail": "tsc --noEmit, no output."
+          },
+          {
+            "kind": "command",
+            "command": "DATABASE_URL=mysql://... npx prisma validate --schema prisma/schema.prisma",
+            "result": "PASS",
+            "detail": "The schema at prisma\\schema.prisma is valid."
+          },
+          {
+            "kind": "command",
+            "command": "aioson rules:check . --changed",
+            "result": "RULES=OK",
+            "detail": "7/216 enforced over 9 changed files, no rule broken. source-code-language-convention OK. One advisory MED on apps/panel/components/features/DeployChannelCard.tsx:77 (128 logic lines, limit 60) — the concurrent frontend lane's file, relayed to it in messages[]."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-01",
+            "result": "PASS",
+            "detail": "tests/api/delivery-channel.test.ts — channelEnable on a `github` app writes deliveryChannelEnabled + deliveryChannelEnabledAt on the App row, channelStatus then reports enabled with the repoUrl/branch the installation had already stored, and recordDelivery for that repository is accepted. A second test proves the act is audited as status_change attributed to the panel session actor, never to a push (RULE-pdc-11)."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-02",
+            "result": "PASS",
+            "detail": "Proven twice, at both levels. Router: recordDelivery for a repository whose owner never enabled the channel returns reason channel_not_enabled, and the test asserts no delivery row, no new app row, and no app.update call — nothing is born. Store: same path plus the unknown-repository and untracked-branch variants, and the discard is recorded through audit.logAwait (awaited, so the record precedes the answer) rather than fire-and-forget."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-03",
+            "result": "PASS",
+            "detail": "Three deliveries recorded through deploy.recordDelivery come back from deploy.pendingList as three, in arrival order, with their own commit hashes — the third did not replace the first two (RULE-pdc-02). The store test adds the same-millisecond variant, where received_at alone would lose the order and the id tiebreak carries it."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-04",
+            "result": "PASS",
+            "detail": "A redelivery of the same deliveryId answers deduplicated:true with pendingCount unchanged at 1, and exactly one row exists. The store test also covers the race where both redeliveries miss the read and the database UNIQUE (P2002) decides — the dedupe is the constraint the migration declares, not a comparison in memory."
+          },
+          {
+            "kind": "interface",
+            "id": "IF-001",
+            "result": "SERVED",
+            "detail": "deploy.channelEnable, deploy.channelStatus, deploy.pendingList and deploy.publishPending in apps/core/src/api/routers/deploy.ts, all in the { ok, errorMessage? } shape `trigger` already uses. pendingList returns commit, author, message, date, migrate requirement and total. Contract expectations covered by test: a Catalog app is refused by channelEnable with its own cause; an app without the channel is refused by both pendingList and publishPending rather than answered with an empty list; publishPending with nothing waiting is refused, not a silent success. The role gate ('publicar sem papel devolve recusa') is phase 4 and is not implemented — see F-04."
+          },
+          {
+            "kind": "interface",
+            "id": "IF-002",
+            "result": "SERVED_CORE_SIDE",
+            "detail": "deploy.recordDelivery is the entry point the panel's public route will call, and it is a protectedProcedure — the auth-gating test asserts it rejects an unauthenticated caller, so the public route cannot be a way around the internal shared secret. The route itself (apps/panel/app/api/deliveries/route.ts) is phase-2-frontend and out of this unit's allowed files; the accumulation and the dedupe live in the store, as the contract requires, not in the route."
+          }
+        ],
+        "corrections": [],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "BLOCKING BEFORE ANY POSTGRES DEPLOY — migrations 0017_delivery_channel and 0018_pending_delivery exist only in apps/core/prisma/migrations/. The repo keeps three hand-maintained sets and apps/core/tests/migrations/refoundation-migrations-contract.test.ts says outright that a migration landing only in the default set silently breaks the Postgres install. migrations-mysql/ and migrations-postgresql/ both stop at 0016. I could not fix it: none of those paths is in my unit's allowed-files list and t",
+            "paths": [
+              "apps/core/prisma/migrations-mysql/0017_delivery_channel/migration.sql",
+              "apps/core/prisma/migrations-mysql/0018_pending_delivery/migration.sql",
+              "apps/core/prisma/migrations-postgresql/0017_delivery_channel/migration.sql",
+              "apps/core/prisma/migrations-postgresql/0018_pending_delivery/migration.sql",
+              "apps/core/tests/migrations/refoundation-migrations-contract.test.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "apps/core/prisma/schema.postgresql.prisma is a committed generated artifact and is now stale (no PendingDelivery, no delivery_channel_* columns). Regenerate with `pnpm --filter @aioson-play-online/core run prisma:gen-postgres` when you land F-01. Outside my allowed files. See F-03.",
+            "paths": [
+              "apps/core/prisma/schema.postgresql.prisma"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "contract_change",
+            "text": "IF-001 is live and green on the core side, with these exact shapes. deploy.channelStatus({slug}) -> { ok:true, slug, installSource, eligible, enabled, enabledAt: string|null, repoUrl: string|null, branch: string|null, pendingCount: number, lastPublishedAt: string|null } | { ok:false, errorMessage }. Read `eligible` (installSource === 'github'), not installSource, to decide whether to offer the channel — that is the AC-pdc-16 branch. `enabled:false` with `eligible:true` is the BR-pdc-13 state: of",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "`aioson rules:check . --changed` flags apps/panel/components/features/DeployChannelCard.tsx:77 — DeployChannelCard has 128 logic lines against a limit of 60 (lines 77-237). Advisory, not a broken rule, and it is your file, not mine — passing it on since it surfaced in my run.",
+            "paths": [
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "unit:phase-2-frontend",
+            "kind": "contract_change",
+            "text": "IF-002 core side is deploy.recordDelivery, a protectedProcedure — your public route at apps/panel/app/api/deliveries/route.ts must verify the signature first, then call it over the internal API with the shared secret, and must not write to the database itself. Input: { deliveryId (<=128), repoUrl (<=512), branch (<=128), commitHash (<=40), commitMsg (<=255, nullish), commitAuthor (<=190), requiresMigrate (boolean, default false), artifactUrl (<=512, nullish), artifactSha256 (<=64, nullish) }. Ou",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts",
+              "apps/core/src/delivery/pending-delivery-store.ts"
+            ]
+          },
+          {
+            "to": "unit:phase-3-frontend",
+            "kind": "note",
+            "text": "deploy.publishPending already exists in deploy.ts (written by the prior attempt of my unit; I kept it, see F-04). Its contract: on deploy failure it returns { ok:false, errorMessage, failedStep, pendingCount } and consumes nothing — RULE-pdc-01 is honoured because PendingDeliveryStore.consume runs only after result.ok. On success it returns { ok:true, slug, commitHash, commitMsg, durationMs, consumed, pendingCount }. What is NOT there yet and is yours or phase 3's: the artifact checksum verifica",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "Two halves of my verification line were not run and are yours once wave 1 lands: enabling the channel in the real dev-vps panel on a `github` app (needs `docker compose exec vps vps-provision` plus the frontend lane's Deploy card), and three real requests against the public delivery route (that route is phase-2-frontend and does not exist yet). The core suite half is green. See F-05.",
+            "paths": []
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "Context for the diff: apps/core/prisma/schema.prisma, apps/core/src/api/routers/deploy.ts, apps/core/src/delivery/pending-delivery-store.ts and apps/core/tests/delivery/pending-delivery-store.test.ts were already in the working tree when this attempt started — they are the prior attempt of this same unit under run 2ef73cde-80a7-4d0a-8a0a-539a4db608b6, which wrote code but never produced a report (consistent with the unit-timeout gotcha in .aioson/learnings/). I verified them rather than rewritin",
+            "paths": []
+          }
+        ],
+        "messages_dropped": 0
+      },
+      "qa": {
+        "status": "passed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T06:59:30.871Z",
+        "max_fix_files": 3,
+        "attempt_id": "2aa79508-a6fd-4644-b917-73be3f57b82d",
+        "telemetry_run_id": "aex-project-deploy-channel-12c3a093-386d-4296-b3a7-bb1104e62870",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-1-backend-qa.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T07:13:16.793Z",
+        "verdict": "PASS",
+        "findings": [
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-project-registration",
+            "ac": "AC-pdc-01",
+            "path": "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+            "summary": "0017_delivery_channel and 0018_pending_delivery landed only in apps/core/prisma/migrations/. The hand-maintained twins migrations-mysql/ and migrations-postgresql/ both still end at 0016_managed_db_app_link, breaking the three-set convention that tests/migrations/refoundation-migrations-contract.test.ts:7-11 exists to protect. Verified real. The implementer reported this as F-01 at severity high with the mechanism 'a Postgres install breaks'; downgraded to medium because that mechanism is not what the committed scripts do. scripts/install.sh:493 runs `pnpm prisma:migrate:deploy:postgres`, which is `gen-postgres-schema.mjs && prisma migrate deploy --schema prisma/schema.postgresql.prisma`. Prisma resolves the migrations directory as a sibling of the schema file, and both schema.prisma and schema.postgresql.prisma live in apps/core/prisma/ — so both resolve to apps/core/prisma/migrations/, the one set that does contain 0017/0018. No shipped script reads migrations-mysql/ or migrations-postgresql/ at all; they are mirrors kept alive by the contract test. The gap is a real broken convention that will yield a wrong Postgres set the moment the wiring is corrected, not a demonstrable break today. Two things for the integration owner while landing it: apps/core/prisma/migrations/migration_lock.toml declares provider = \"mysql\" while schema.postgresql.prisma declares postgresql, so the committed Postgres deploy path looks unable to run as written (pre-existing, not this unit's doing); and the Postgres translation of 0017/0018 needs double quotes for backticks, BIGSERIAL for BIGINT AUTO_INCREMENT, TIMESTAMP(3) for DATETIME(3), and no charset/collate clause — migrations-postgresql/0015_panel_security/migration.sql is the established shape."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-push-signal",
+            "ac": "AC-pdc-04",
+            "path": "apps/core/tests/migrations/refoundation-migrations-contract.test.ts",
+            "summary": "The parity guard cannot see the finding above. REFOUNDATION_MIGRATIONS is hard-coded to ['0014_app_display_columns','0015_panel_security','0016_managed_db_app_link'] (lines 16-20), so the suite stays green while 0017/0018 are missing from two of the three sets — which is how the gap reached QA unnoticed. Generalise the check to enumerate apps/core/prisma/migrations/ and require every entry to exist in all three sets, so the next migration cannot repeat this silently. Confirmed by observation: the full core suite is green (531 passed) with the gap open. Not fixed here — the file is outside this unit's allowed-files list."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-push-signal",
+            "ac": "AC-pdc-03",
+            "path": "apps/core/src/api/routers/deploy.ts",
+            "summary": "deliverySignalInput declares commitMsg as z.string().max(255).nullish() (line 20), which rejects rather than truncates. A zod input failure throws a BAD_REQUEST TRPCError instead of returning the { ok, errorMessage } shape, so a delivery whose message exceeds 255 characters is dropped entirely: no pendency row, and no audit record at all — strictly worse than the audited discard AC-pdc-02 defines for a refused delivery. This diverges from the house handling of the same field: git-source-provider.ts:82-84 reads the subject with --format=%s and truncates with .slice(0, 255) at the producer before it reaches the identically-sized DeployLog.commitMsg VarChar(255). Low rather than medium because the producer here is apps/panel/app/api/deliveries/route.ts, which does not exist yet (phase-2-frontend) and can truncate at the boundary the same way. Not fixed here: it would change the IF-002 input contract the implementer has already broadcast to phase-2-frontend, and truncate-versus-reject is the integration owner's call, not a local defect."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-project-registration",
+            "ac": "AC-pdc-01",
+            "path": "apps/core/src/api/routers/deploy.ts",
+            "summary": "channelEnable attributes the act with `ctx.actor.userId ?? 'panel'` (line 120) and a bare metadata object (line 122), where every other attributed mutation in the codebase uses requireActorUserId(ctx) plus ...actorAuditMetadata(ctx) — databases.ts:29/50, deployments.ts:22/44, domains.ts:64/129, projects.ts:13/20. The panel sends the x-actor-user header conditionally (apps/panel/lib/internal-api.ts:95), so a call that reaches the internal API with the shared secret but no session actor enables the channel and records the owner as the literal string 'panel' rather than being refused — weaker attribution than RULE-pdc-11 asks for, and RULE-pdc-11 exists precisely to close that authorization surface. Low, not medium: the panel resolves a session actor on the normal path, and deploy.trigger in the same file already sets this precedent with a hard-coded 'panel'. Not fixed here: switching to requireActorUserId starts throwing for header-less callers, a behaviour change that could break the concurrent frontend lane mid-wave, which puts it outside a simple local fix."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-push-signal",
+            "ac": "AC-pdc-02",
+            "path": "apps/core/src/delivery/pending-delivery-store.ts",
+            "summary": "The audit action misdescribes the event. Both store writes use action: 'deploy_triggered' (lines 139 and 261), but a push in this feature deliberately deploys nothing — RULE-pdc-01 makes publication the owner's separate act. An accumulated delivery is therefore recorded as deploy_triggered/success and an AC-pdc-02 discard as deploy_triggered/fail, which reads to an operator as 'a deploy was triggered and it failed' when nothing was triggered. No collision today: lifecycle/deploy.ts only writes deploy_success and deploy_failed, so the store is the sole producer of deploy_triggered. Not fixed here: a faithful value needs a new AuditAction member in both prisma/schema.prisma and src/audit/types.ts plus a migration to extend the enum, which is a schema change rather than a local defect."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-project-registration",
+            "ac": "AC-pdc-01",
+            "path": "apps/core/prisma/schema.postgresql.prisma",
+            "summary": "The committed generated artifact is stale: zero occurrences of PendingDelivery or delivery_channel_*, and git reports the file unmodified while its source schema.prisma is modified. Confirms the implementer's F-03. Not a runtime break on its own — prisma:migrate:deploy:postgres regenerates it before deploying — but the committed file no longer matches its source. Regenerate with `pnpm --filter @aioson-play-online/core run prisma:gen-postgres` alongside the migration parity fix. Not fixed here: outside this unit's allowed-files list."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "command",
+            "command": "pnpm --filter @aioson-play-online/core test",
+            "result": "PASS",
+            "detail": "Run twice. Before my correction: 69 test files passed / 4 skipped, 530 tests passed / 7 skipped, exit 0 — reproduces the implementer's claim exactly. After my correction: 69 files / 4 skipped, 531 tests passed / 7 skipped, exit 0. The +1 is the regression guard I added."
+          },
+          {
+            "kind": "command",
+            "command": "npx vitest run tests/delivery/pending-delivery-store.test.ts --reporter=verbose",
+            "result": "PASS",
+            "detail": "17/17 (was 16 before my correction). Named tests cite AC-pdc-02, AC-pdc-03, AC-pdc-04, RULE-pdc-01, RULE-pdc-02 and RULE-pdc-11, including the same-millisecond ordering case and the P2002 race."
+          },
+          {
+            "kind": "command",
+            "command": "npx vitest run tests/delivery/pending-delivery-store.test.ts -t \"still fits actor_user_id\" (with the fix reverted)",
+            "result": "FAIL_AS_EXPECTED",
+            "detail": "Mutation check on my own correction: with deliveryActor() reverted to the original template literal the new test fails at `expect(recorded.actorUserId.length).toBeLessThanOrEqual(64)` (137 > 64), and passes once restored. The guard fails for the reason it claims, not incidentally."
+          },
+          {
+            "kind": "command",
+            "command": "pnpm --filter @aioson-play-online/core run typecheck",
+            "result": "PASS",
+            "detail": "tsc --noEmit, no output, exit 0, after my corrections."
+          },
+          {
+            "kind": "command",
+            "command": "aioson rules:check . --changed",
+            "result": "RULES=OK",
+            "detail": "7/216 enforced over 9 changed files, no rule broken, after my corrections. The single MED advisory is on apps/panel/components/features/DeployChannelCard.tsx:77 (128 logic lines against a limit of 60) — the concurrent frontend lane's file, not this unit's."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-01",
+            "result": "PASS",
+            "detail": "Verified by reading the code, not by trusting the report. deploy.channelEnable on a `github` app writes deliveryChannelEnabled + deliveryChannelEnabledAt through prisma.app.update, channelStatus then reports enabled with the repoUrl/branch the installation had already stored, and recordDelivery for that repository is accepted — the half that makes enabling worth anything. The router tests drive the production appRouter via createCaller, so the boundary under test is the real one; the prisma double is a mutable table that enforces the UNIQUE the migration declares, not a canned answer. Attribution is audited as status_change against the panel session actor (RULE-pdc-11); see the low finding on how that attribution degrades when the transport brings no actor header."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-02",
+            "result": "PASS",
+            "detail": "Proven at both levels and strengthened by my correction. Router: recordDelivery for a repository whose owner never enabled the channel returns reason channel_not_enabled, with assertions that no delivery row, no app row and no app.update happened — nothing is born. Store: the same path plus the unknown-repository and untracked-branch variants, with the discard recorded through audit.logAwait (awaited, so the record precedes the answer) rather than fire-and-forget. The auditable record the AC requires was in fact lossy for any delivery id over 55 characters, because the actor overflowed VARCHAR(64) and the failure was swallowed; corrected and guarded."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-03",
+            "result": "PASS",
+            "detail": "Three deliveries recorded through deploy.recordDelivery come back from deploy.pendingList as three, in arrival order, with their own commit hashes — the third did not replace the first two (RULE-pdc-02). listPending orders by [receivedAt asc, id asc], and the store test pins the clock to prove the id tiebreak carries arrival order when received_at alone cannot. pendingList also returns commit, author, message, date, migrate requirement and total, which is what IF-001 declares."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-04",
+            "result": "PASS",
+            "detail": "A redelivery of the same deliveryId answers deduplicated:true with pendingCount unchanged at 1, and exactly one row exists. The store test also covers the race in which both redeliveries miss the read and the database UNIQUE (P2002) decides, and a migration-backed assertion checks the pending_deliveries UNIQUE (app_id, delivery_id) mirrors the webhook_events (webhook_endpoint_id, delivery_id) the AC names."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-16",
+            "result": "PASS",
+            "detail": "Named in this unit's verification line for CAP-pdc-project-registration though owned by phase-1-frontend. Core side holds: channelEnable refuses a marketplace app with a cause that names the Catalog and never writes the marker, and channelStatus reports eligible:false so the panel never offers the channel (RULE-pdc-10)."
+          },
+          {
+            "kind": "review",
+            "id": "schema-migration-agreement",
+            "result": "PASS",
+            "detail": "Checked the hand-written DDL against the Prisma models column by column rather than assuming. 0017 matches deliveryChannelEnabled/deliveryChannelEnabledAt. 0018 matches PendingDelivery on every column, width and nullability, and on all three index names Prisma would generate (pending_deliveries_app_id_delivery_id_key, _app_id_received_at_idx, _app_id_published_at_idx) plus the FK name and ON DELETE CASCADE / ON UPDATE CASCADE. The green typecheck runs against a generated client that exposes prisma.pendingDelivery, and CI regenerates that client before typechecking (.github/workflows/ci.yml:51-56), so the build does not depend on a locally generated artifact."
+          },
+          {
+            "kind": "review",
+            "id": "audit-integration-is-real",
+            "result": "PASS_WITH_DEFECT_FOUND",
+            "detail": "The tests mock the audit logger, so I checked the production side directly instead of trusting them. AuditLogger.logAwait exists (src/audit/logger.ts:48) and is genuinely awaited, log() is genuinely fire-and-forget with an error sink, AuditEvent's fields match both call sites, and 'status_change' and 'deploy_triggered' are real members of the AuditAction enum in prisma/schema.prisma and src/audit/types.ts. What the mock did hide is the column width: actor_user_id is VARCHAR(64) and the store built a label up to 137 characters wide. That is the defect I corrected."
+          },
+          {
+            "kind": "verification",
+            "id": "smoke-halves",
+            "result": "NOT_RUN",
+            "detail": "Both verification lines for this unit have a second half beyond the test suite, and neither was run — by the implementer or by me. Enabling the channel in the real dev-vps panel needs `docker compose exec vps vps-provision` plus the frontend lane's Deploy card; three real requests against the public delivery route need apps/panel/app/api/deliveries/route.ts, which is phase-2-frontend and does not exist yet. Both are outside this lane's write paths and outside a single-unit process. The unit's 'done when' line is the core suite with the ACs cited, which is met; the end-to-end exercise is the integration owner's."
+          },
+          {
+            "kind": "scope",
+            "id": "publishPending-left-in-place",
+            "result": "AGREED",
+            "detail": "Confirms the implementer's F-04. deploy.publishPending belongs to phase 3 by the plan's implementation delta but was already written into deploy.ts by the prior attempt of this unit. Keeping it is the right call: IF-001 declares it as part of the interface the frontend lane consumes across waves 1-3, and deleting code another lane may already call is the more destructive option. This review claims no phase-3 criterion for it. I read it anyway and confirm RULE-pdc-01 holds in the code as written — store.consume runs only after result.ok, a failed deploy returns { ok:false, errorMessage, failedStep, pendingCount } and consumes nothing, and the consumed set is the list read before the deploy, so a delivery arriving mid-deploy stays pending. AC-pdc-07, AC-pdc-09, AC-pdc-14 and AC-pdc-17 remain unproven and belong to phase 3; the RULE-pdc-06 / AC-pdc-13 role gate is absent by design and belongs to phase 4."
+          }
+        ],
+        "corrections": [
+          {
+            "path": "apps/core/src/delivery/pending-delivery-store.ts",
+            "summary": "Audit actor no longer overflows the column it is written to. Both audit calls built the actor as `delivery:${signal.deliveryId}`, but install_audit_log.actor_user_id is VARCHAR(64) (schema.prisma:764, migrations/0001_init/migration.sql:72) while a delivery id is accepted up to 128 characters (deliverySignalInput in deploy.ts:16, pending_deliveries.delivery_id VARCHAR(128)) — 9 + 128 = 137 into a 64-wide column. Over 55 characters the write throws under strict mode, and on the refusal path the throw is swallowed by `.catch(() => undefined)`, so AC-pdc-02 would silently lose exactly the auditable record it demands; on the success path audit.log() is fire-and-forget and the record is lost to a stderr line. Added AUDIT_ACTOR_MAX_LENGTH = 64 and a deliveryActor() helper that caps the label. The label gives way, not the evidence: the full delivery id was already carried in metadata.delivery_id on both paths, and metadata is a JSON column."
+          },
+          {
+            "path": "apps/core/tests/delivery/pending-delivery-store.test.ts",
+            "summary": "Added the regression guard for the correction above: 'AC-pdc-02: an actor built from the longest accepted deliveryId still fits actor_user_id'. It reads the VARCHAR(64) declaration out of migrations/0001_init/migration.sql (the same migration-backed style the file already uses for the webhook_events UNIQUE mirror), records one accepted and one refused delivery with a 128-character id, and asserts both the fire-and-forget and the awaited audit actor stay within 64 while metadata.delivery_id still carries the full id. Verified to fail without the correction (137 > 64) and pass with it."
+          }
+        ],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "Severity correction on the implementer's F-01. The parity gap is real and I confirmed it, but I downgraded it from high to medium and the stated mechanism does not hold: no shipped script reads migrations-mysql/ or migrations-postgresql/. Prisma resolves its migrations directory as a sibling of the schema file, and both schema.prisma and schema.postgresql.prisma live in apps/core/prisma/, so scripts/install.sh:493 -> prisma:migrate:deploy:postgres deploys apps/core/prisma/migrations/ — the set t",
+            "paths": [
+              "apps/core/prisma/migrations/migration_lock.toml",
+              "apps/core/prisma/migrations-postgresql/",
+              "apps/core/tests/migrations/refoundation-migrations-contract.test.ts",
+              "scripts/install.sh"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "Both smoke halves of this unit's verification lines remain unrun, and I could not run them either. CAP-pdc-project-registration asks for the core suite (green, 531 passed) plus enabling the channel in the real dev-vps panel on a `github` app — that needs `docker compose exec vps vps-provision` and the frontend lane's Deploy card, both outside this lane's write paths. CAP-pdc-push-signal asks for the test suite (green) plus three real requests against the public delivery route — apps/panel/app/ap",
+            "paths": []
+          },
+          {
+            "to": "unit:phase-2-frontend",
+            "kind": "contract_change",
+            "text": "Two boundary details for apps/panel/app/api/deliveries/route.ts, both verified against the code as it now stands. (1) Truncate commitMsg to 255 before you call deploy.recordDelivery. The input is z.string().max(255).nullish() and a zod failure throws a BAD_REQUEST TRPCError rather than returning { ok: false }, so an over-length message loses the whole delivery with no pendency and no audit record. The house pattern is truncation at the producer — see git-source-provider.ts:82-84, which reads the",
+            "paths": [
+              "apps/panel/app/api/deliveries/route.ts",
+              "apps/core/src/api/routers/deploy.ts",
+              "apps/core/src/delivery/pending-delivery-store.ts"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "IF-001 verified green on the core side after this review, with the shapes the implementer sent you unchanged — channelStatus, channelEnable, pendingList and publishPending all still answer in the { ok, errorMessage? } shape, and `eligible` is still the AC-pdc-16 branch to read. My corrections touched only the audit actor label inside PendingDeliveryStore; no procedure signature or response field changed, so nothing you have already built against IF-001 needs to move.",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts"
+            ]
+          }
+        ],
+        "messages_dropped": 0,
+        "corrections_measured": true,
+        "corrections_paths": [
+          "apps/core/src/delivery/pending-delivery-store.ts",
+          "apps/core/tests/delivery/pending-delivery-store.test.ts"
+        ],
+        "corrections_cap_exceeded": false,
+        "profile": {
+          "source": ".aioson/agents/qa.md",
+          "ok": true,
+          "digest": "87f6fbd1bb062fa2d717ff507a408a5633f3b45ccc5e27137003f161ae242577"
+        }
+      }
+    },
+    "phase-1-frontend": {
+      "id": "phase-1-frontend",
+      "lane": "frontend",
+      "wave": 1,
+      "owner": "lane",
+      "status": "passed",
+      "override": {},
+      "pending_decision": null,
+      "dev": {
+        "status": "passed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T06:48:56.880Z",
+        "attempt_id": "d22ae5d8-bc64-4d0a-a35f-ca32cdcec75e",
+        "telemetry_run_id": "aex-project-deploy-channel-3394792a-e519-4833-9f1f-1b0caacf0cf1",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-1-frontend.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": false,
+        "finished_at": "2026-09-03T07:02:27.872Z",
+        "verdict": "PASS",
+        "findings": [
+          {
+            "kind": "defect_fixed",
+            "severity": "high",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx",
+            "text": "O cabecalho do card passava 'flex-row items-center justify-between' ao CardHeader compartilhado, cuja classe base ('mb-3 space-y-1') nao tem display:flex. Sem 'flex' essas tres utilidades sao inertes: o badge de estado caia como bloco abaixo do titulo em todos os tres estados, em vez de ocupar a mesma linha como no prototipo. Corrigido com um DeployCardHeader que compoe a linha com um <div class=\"flex\"> interno, que e o idiom que AppStatusCard ja usa no painel. Coberto por teste novo que afirma que o pai do <h3> tem 'flex'."
+          },
+          {
+            "kind": "defect_fixed",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx",
+            "text": "O titulo usava 'text-sm', menor que o 'text-base' dos cards vizinhos Acoes e Atualizar na mesma pagina. O plano pede posicao simetrica ao card Atualizar; com o tamanho menor o card Deploy lia como subordinado aos irmaos. Alinhado em 'text-base'."
+          },
+          {
+            "kind": "defect_fixed",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx",
+            "text": "Colisao de data-state com a Fase 4: o estado 'canal desligado' marcava data-state=\"disabled\", que o prototipo reserva para o papel MEMBER (canal ligado, acao nao oferecida). Renomeado para data-state=\"off\", liberando 'disabled' para a Fase 4 usar exatamente como o prototipo desenha."
+          },
+          {
+            "kind": "defect_fixed",
+            "severity": "low",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx",
+            "text": "O controle de expandir vinha como link sublinhado com 44px sempre; o .morelink do prototipo nao e sublinhado (a seta carrega a afordancia) e so gasta 44px sob ponteiro grosso, porque a densidade de desktop e uma decisao registrada no prototipo. Ajustado para 'max-sm:min-h-11' sem sublinhado, mantendo o anel de foco."
+          },
+          {
+            "kind": "test_strengthened",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/tests/lib/deploy-channel-card.test.ts",
+            "text": "A evidencia de AC-pdc-15 era um grep de string na fonte ('contem text-secondary', 'nao contem text-muted'), que nao mede nada. Substituida por medicao real: os tokens sao lidos de apps/panel/app/globals.css (light, e dark com cascata do :root), as tintas dos badges sao compostas sobre o fundo em 10% de alpha, e cada par de texto do card e medido por WCAG 2.1 contra 4.5:1 nos dois temas. Par mais apertado: badge neutro no tema escuro, 4.77:1. A grade de 4px passou a percorrer todas as utilidades de espaco e todos os comprimentos arbitrarios em rem/px do arquivo, com afirmacao do tamanho da amostra para que uma regex que pare de casar nao passe vazia."
+          },
+          {
+            "kind": "verification",
+            "severity": "info",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/tests/lib/deploy-channel-card.test.ts",
+            "text": "As tres afirmacoes novas foram checadas por mutacao antes de serem aceitas: remover 'flex' do cabecalho falha com \"expected [ 'items-center', ...(3) ] to include 'flex'\"; trocar a tinta do corpo por --color-muted falha com \"light / delivery message: expected 2.54 to be greater than or equal to 4.5\"; acrescentar 'p-1.5' falha com \"p-1.5 is off the 4px grid\". As mutacoes foram revertidas e a suite fechou verde."
+          },
+          {
+            "kind": "blocked",
+            "severity": "high",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+            "text": "AC-pdc-15 exige 'aioson verify:artifact --kind=visual --runtime' sobre o painel construido. Nao e alcancavel desta lane por duas razoes somadas: (1) DeployChannelCard nao esta importado em nenhuma pagina, e page.tsx do detalhe do app esta fora das write paths desta unidade, entao um painel servido nao renderiza o card; (2) o verificador so mede runtime com --url sobre app servido, e servir /apps/[slug] pede sessao, banco e a API interna da lane backend. Medir um HTML avulso montado so para a foto seria demo paralela, nao o caminho de producao, entao nao foi feito. A perna estatica foi tentada e nao rende: 'aioson verify:artifact --kind=visual --dir' sobre os componentes mede 0 declaracoes autorais, porque utilidade Tailwind nao e CSS autoral (ver .aioson/context/features/project-deploy-channel/visual-implementation.json, verdict=unverified)."
+          },
+          {
+            "kind": "risk",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/app/globals.css",
+            "text": "O prototipo corrige --color-primary-fg de 255 255 255 para 13 17 23 no tema claro, porque branco sobre --color-primary da 2.28:1 e o par acessivel e o que o tema escuro ja usa (8.31:1). globals.css ainda tem o valor branco. A Fase 1 nao encosta nisso (a acao de ligar o canal e variant=outline), mas a Fase 3 usa botao primario para 'Publicar em producao' e vai herdar a reprovacao. globals.css esta fora das write paths desta unidade."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-15",
+              "AC-pdc-16"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test",
+            "result": "PASS",
+            "detail": "19 test files, 181 tests passed. tests/lib/deploy-channel-card.test.ts: 10 tests, incluindo IF-001 (deploy.channelEnable / deploy.channelStatus / deploy.pendingList com as entradas exatas e a falha de dominio que nao vira sucesso), AC-pdc-05 (recorte desde a ultima publicacao, ordem, total, autor, mensagem, data e controle de expandir no markup renderizado), AC-pdc-12 (estado em dia visivel, sem role=alert e sem tinta de erro; titulo e badge na mesma linha nos tres estados), AC-pdc-16 (marketplace nao renderiza nada e mantem Atualizar), AC-pdc-15 (contraste e grade)."
+          },
+          {
+            "kind": "measurement",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-channel-card.test.ts",
+            "result": "PASS",
+            "detail": "Contraste WCAG 2.1 sobre os tokens reais de apps/panel/app/globals.css, nos dois temas, com as tintas de badge compostas a 10% sobre o fundo do card: nenhum par abaixo de 4.5:1; o mais apertado e o badge neutro no tema escuro (secondary sobre subtle), 4.77:1. Grade de 4px: toda utilidade de espaco e todo comprimento arbitrario em rem/px do arquivo caem em multiplo de 4, com amostra minima afirmada."
+          },
+          {
+            "kind": "build",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-16"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel build",
+            "result": "PASS",
+            "detail": "next build completo, 21 rotas. O card compila no caminho de producao; ainda nao entra em bundle nenhum porque nao esta importado por pagina."
+          },
+          {
+            "kind": "typecheck",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-15",
+              "AC-pdc-16"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel typecheck",
+            "result": "PASS",
+            "detail": "tsc --noEmit limpo, incluindo noUncheckedIndexedAccess nos helpers de medicao do teste."
+          },
+          {
+            "kind": "mutation_check",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-15"
+            ],
+            "command": "npx vitest run tests/lib/deploy-channel-card.test.ts (com mutacoes temporarias, revertidas)",
+            "result": "PASS",
+            "detail": "3 mutacoes, 3 falhas com o diagnostico certo: 'flex' removido do cabecalho, tinta do corpo trocada por --color-muted (2.54:1), e 'p-1.5' introduzido. Confirma que as afirmacoes novas mordem em vez de passar vazias."
+          },
+          {
+            "kind": "not_run",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "command": "aioson verify:artifact --kind=visual --runtime",
+            "result": "BLOCKED",
+            "detail": "Exige --url sobre painel servido. O card nao esta montado em pagina (page.tsx fora das write paths) e servir /apps/[slug] pede sessao, banco e a API interna da lane backend. A perna estatica (--dir) mede 0 declaracoes autorais porque utilidade Tailwind nao e CSS autoral."
+          }
+        ],
+        "corrections": [],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "O card esta pronto e testado mas nao esta montado: DeployChannelCard nao e importado por nenhuma pagina. Falta renderiza-lo em apps/panel/app/(panel)/apps/[slug]/page.tsx quando installSource === 'github', na posicao simetrica ao card Atualizar (que hoje aparece so para 'marketplace'), alimentado por getDeployChannelStatusAction e listPendingDeploymentsAction. Enquanto isso nao acontece, AC-pdc-15 fica sem a perna de runtime e AC-pdc-05/12 so tem evidencia de componente montado em teste.",
+            "paths": [
+              "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "resolveAppChannelCards(installSource) e exportada do card e decide os dois lados de RULE-pdc-10: { showDeploy, showUpdate }. A pagina hoje decide 'Atualizar' com um if solto em installSource === 'marketplace'. Se a pagina passar a usar a funcao para os dois cards, o AC-pdc-16 fica travado por uma unica fonte em vez de duas condicoes que podem divergir.",
+            "paths": [
+              "apps/panel/app/(panel)/apps/[slug]/page.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "contract_change",
+            "text": "data-state do card: 'off' = canal desligado (Fase 1), 'empty' = em dia, 'pending' = pendencia acumulada. 'disabled' ficou deliberadamente livre para a Fase 4 usar no papel MEMBER, que e como o prototipo o desenha (#papel-member). Nao reaproveitar 'disabled' para canal desligado.",
+            "paths": [
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "O cabecalho de todos os estados do card sai por DeployCardHeader({ children, badge }), que compoe a linha titulo+badge. Fases 2 a 4 devem usa-lo em vez de passar utilidades flex ao CardHeader compartilhado, que e bloco e as ignora silenciosamente.",
+            "paths": [
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "question",
+            "text": "A Fase 3 usa botao primario para 'Publicar em producao'. Com --color-primary-fg: 255 255 255 no tema claro isso da 2.28:1 e reprova o AC-pdc-15. O prototipo ja registra a correcao para 13 17 23. Assumo que quem tiver globals.css nas write paths aplica; se ninguem tiver, isso precisa virar unidade propria antes da Fase 3 fechar.",
+            "paths": [
+              "apps/panel/app/globals.css"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "O painel nao tem ESLint configurado: 'next lint' entra no assistente de setup em vez de rodar. Nao configurei porque criaria arquivo fora das write paths. As checagens que existem de fato sao 'vitest run' e 'tsc --noEmit', ambas verdes.",
+            "paths": [
+              "apps/panel/package.json"
+            ]
+          }
+        ],
+        "messages_dropped": 0
+      },
+      "qa": {
+        "status": "failed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T07:02:28.042Z",
+        "max_fix_files": 3,
+        "attempt_id": "c0128eff-5567-4ba3-a4d4-4797cb4ac7aa",
+        "telemetry_run_id": "aex-project-deploy-channel-6250099c-8554-44bb-929c-d5cf4b8d37b1",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-1-frontend-qa.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T07:14:22.760Z",
+        "verdict": "FAIL",
+        "findings": [
+          {
+            "severity": "high",
+            "cap": "CAP-pdc-project-surface",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:52-58",
+            "summary": "derivePendingDeliveryView descarta entrega pendente cuja receivedAt e anterior a lastPublishedAt, e essa combinacao e alcancavel: apps/core/src/api/routers/deploy.ts:229 tira o snapshot com listPending ANTES de deploy.deploy(...) e so entao chama store.consume, que carimba publishedAt = new Date() no fim (pending-delivery-store.ts:190-200). Uma entrega gravada durante o deploy (minutos: git pull, build, restart) fica com publishedAt=null e receivedAt < carimbo. O pendingList a devolve corretamente, o card a filtra fora, e como o cutoff so avanca no proximo publish ela fica invisivel para sempre - e sera consumida no proximo 'Publicar em producao' sem o dono nunca a ter visto, que e exatamente o 'publicar no escuro' que a CAP existe para impedir. Com uma unica pendencia nessa condicao view.total cai para 0 e o card mostra o badge 'Em dia' (AC-pdc-12) mentindo. O store ja e a fonte autoritativa do recorte (where publishedAt: null): o filtro do frontend e redundante no caso feliz e errado no caso de corrida. Remediacao: remover o filtro por cutoff e manter lastPublishedAt so na linha de exibicao ('Desde a ultima publicacao...'), ajustando o teste 'AC-pdc-05: derives only deliveries after the last production publication' (tests/lib/deploy-channel-card.test.ts:242-280), que hoje afirma a exclusao. Nao corrigi porque isso redefine o que a evidencia de AC-pdc-05 afirma e move a posse do recorte entre as lanes."
+          },
+          {
+            "severity": "high",
+            "cap": "CAP-pdc-project-surface",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-16",
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+            "summary": "Confirmo o relato do implementador por grep independente: DeployChannelCard nao e importado por nenhum arquivo do painel fora do proprio componente e do teste. O detalhe do app renderiza Acoes, Atualizar (marketplace) e DeploySection (github), e nenhum card Deploy. O resultado visivel que a CAP promete ('o detalhe do app habilitado mostra o que esta esperando publicacao') nao existe no caminho de producao: AC-pdc-05 e AC-pdc-12 tem evidencia so de componente montado em teste, AC-pdc-16 passa vacuamente (o card nao renderiza para canal nenhum), e AC-pdc-15 fica sem a perna de runtime que a PRD nomeia. A causa e o contrato da unidade, nao o implementador: page.tsx nao esta nas write paths de phase-1-frontend, embora a tabela de delta do plano liste esse arquivo como 'modify' para a Fase 1. Montar o card em page.tsx (condicionado por installSource === 'github', alimentado por getDeployChannelStatusAction e listPendingDeploymentsAction, na posicao simetrica ao card Atualizar) e trabalho do integration owner e precisa acontecer antes de a Fase 1 poder ser dada por entregue."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-project-surface",
+            "ac": [
+              "AC-pdc-12"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:162-169",
+            "summary": "O estado 'em dia' do prototipo tem tres linhas - 'Ultima publicacao', 'Publicado por' e 'Commit' (prototype.html:286-293) - e o card as renderiza condicionadas a status.lastPublishedBy e status.lastPublishedCommit. Mas o IF-001 nao produz esses dois campos: deploy.channelStatus devolve { slug, installSource, eligible, enabled, enabledAt, repoUrl, branch, pendingCount, lastPublishedAt } e mais nada (apps/core/src/api/routers/deploy.ts:165-176), e o store so expoe lastPublishedAt(): Promise<Date | null>. Em producao o estado 'em dia' vai nascer com uma linha das tres. Os campos existem no banco (commitAuthor e commitHash das linhas com publishedAt), entao e lacuna de contrato, nao de dado. Agrava que a evidencia de AC-pdc-12 no teste (expect(html).toContain('e30a011'), linha 313) so passa porque ENABLED_STATUS e um fixture mais rico que a fronteira real - a assercao mede um caminho que producao nao percorre."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-project-surface",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": ".aioson/context/features/project-deploy-channel/visual-implementation.json",
+            "summary": "A evidencia que a PRD nomeia para AC-pdc-15 ('aioson verify:artifact --kind=visual --runtime' sobre o painel construido, comparado ao piso de visual-evidence.json) nao foi produzida. Reproduzi a perna estatica ('aioson verify:artifact --kind=visual --dir=apps/panel/components/features --slug=project-deploy-channel'): verdict=unverified, metrics.declarations=0, com o aviso de que utilidade Tailwind esta fora do escopo da telemetria estatica e que a medicao precisa de --file=<built index.html> --runtime ou --url=<served app> --runtime. Nenhuma das duas e alcancavel enquanto o card nao estiver montado em rota (achado anterior). A medicao WCAG/grade dentro do teste e um bom substituto e mordeu na checagem por mutacao, mas mede tokens e a fonte do componente, nao o resultado renderizado: fica de fora tudo que so o runtime ve - estilo computado real, alvo de toque, overflow horizontal, entrega da fonte Inter no painel. O piso registrado (contrast_failures 0, spacing_off_grid 0, token_adherence 100%) segue sem contraparte medida do lado da implementacao."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-project-surface",
+            "ac": [
+              "AC-pdc-12"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:109",
+            "summary": "A falha de ligar o canal mostra result.errorMessage cru, e as mensagens de dominio do core sao literais tecnicos em ingles: \"app 'flow-deck' was installed from the Catalog and has no delivery channel\", \"app 'flow-deck' has no git_repo_url\", \"app 'flow-deck' not found\" (apps/core/src/api/routers/deploy.ts:86-96). Numa UI pt-BR o dono le ingles tecnico com o slug interpolado; a chave traduzida enable.failed so entra quando a mensagem vem vazia, ou seja quase nunca. As duas locales ja tem a copy do card completa (verifiquei as 18 chaves nos dois arquivos); o que falta e o mapeamento de causa -> copy traduzida. Fora do meu orcamento de correcao porque escolher quais causas viram copy propria, e com que texto nas duas locales, e decisao de produto/UX."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-project-surface",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:97-102",
+            "summary": "formatDate fixa timeZone: 'UTC' e o rotulo nunca diz 'UTC'. A regra registrada do projeto e 'UTC sempre no DB', que fala de armazenamento, nao de apresentacao. Um dono em UTC-3 que deu push as 11:00 le 'por Marina - 14:00', e a data da ultima publicacao carrega o mesmo deslocamento, sem nada na tela que explique as tres horas de diferenca. O prototipo apresenta hora de parede ('28/08 as 14:20', 'ha 2 h', 'ontem'). Nenhuma assercao do teste depende do texto formatado - so do atributo dateTime - entao a fixacao em UTC nao esta sustentando a suite. Baixo porque o <time dateTime> mantem o instante correto e legivel por maquina."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-project-surface",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:200-213",
+            "summary": "O prototipo recompoe a linha de entrega e as linhas de metadado por largura do CARD, com container query e uma decisao escrita ao lado: '@container deploycard (max-width:34rem)' e o comentario 'A linha recompoe pela largura do CARD, que e o que de fato a aperta. A viewport nao sabe em que coluna este card foi colocado' (prototype.html:185-192). A implementacao troca isso por breakpoint de viewport (sm:grid-cols-[...], max-sm:min-h-11). Hoje a consequencia e pequena, porque o detalhe do app e uma coluna unica de largura cheia; passa a ser errada no dia em que o card for para uma coluna estreita, que e precisamente o cenario que o prototipo previu. A coluna de tarefa de 92px que o prototipo mantem vazia de proposito ('para o campo caber quando o escopo decidir, sem redesenhar a lista') tambem nao foi reservada."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-15",
+              "AC-pdc-16"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test",
+            "result": "PASS",
+            "detail": "Rodei a suite eu mesmo: 19 arquivos de teste, 181 testes, todos verdes em 1.81s. tests/lib/deploy-channel-card.test.ts contribui 10 testes. Confere com o que o implementador reportou."
+          },
+          {
+            "kind": "typecheck",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12",
+              "AC-pdc-15",
+              "AC-pdc-16"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel typecheck",
+            "result": "PASS",
+            "detail": "tsc --noEmit sem saida nenhuma."
+          },
+          {
+            "kind": "code_review",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12"
+            ],
+            "command": "leitura cruzada de apps/core/src/api/routers/deploy.ts e apps/core/src/delivery/pending-delivery-store.ts contra apps/panel/lib/deploy-actions.ts",
+            "result": "PASS",
+            "detail": "IF-001 confere campo a campo. channelEnable -> { ok, slug, enabledAt, alreadyEnabled } e a action le enabledAt. channelStatus -> inclui enabled, enabledAt e lastPublishedAt, que e o que DeployChannelStatus exige (os extras eligible/pendingCount/repoUrl/branch sao ignorados sem quebrar). pendingList -> { items, total, lastPublishedAt } e a action remapeia items -> deliveries. PendingDeliveryView do store tem exatamente os dez campos de PendingDeployment, com receivedAt ja serializado por row.receivedAt.toISOString(), entao o <time dateTime> recebe ISO de verdade e nao um Date coagido."
+          },
+          {
+            "kind": "code_review",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12"
+            ],
+            "command": "leitura de publishPending (apps/core/src/api/routers/deploy.ts:219-246) e de consume/listPending/lastPublishedAt (pending-delivery-store.ts:166-215)",
+            "result": "FAIL",
+            "detail": "Cenario de falha do achado alto, montado a partir do codigo dos dois lados: listPending devolve o snapshot; deploy.deploy(...) roda por minutos; consume carimba publishedAt = new Date() so nos deliveryIds do snapshot; lastPublishedAt passa a ser esse carimbo. Uma entrega gravada por recordDelivery no meio disso fica com publishedAt=null (logo aparece em listPending, sem excecao) e receivedAt < carimbo, e derivePendingDeliveryView a exclui com 'deliveredAt > cutoff'. O proprio teste da unidade observa a exclusao funcionando: 'AC-pdc-05: derives only deliveries after the last production publication' afirma que a entrega com receivedAt anterior ao cutoff nao aparece em view.visible."
+          },
+          {
+            "kind": "measurement",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "command": "aioson verify:artifact --kind=visual --dir=apps/panel/components/features --slug=project-deploy-channel --json",
+            "result": "BLOCKED",
+            "detail": "Rodei a perna estatica e reproduzi o que o implementador relatou: verdict=unverified, ok=false, metrics.declarations=0, aviso 'utility-class markup and framework-generated styles are out of scope for static telemetry; measure the rendered result instead: --file=<built index.html> --runtime, or --url=<served app> --runtime'. A perna de runtime que AC-pdc-15 nomeia continua sem rodar, e nao ha caminho para ela enquanto o card nao estiver em rota."
+          },
+          {
+            "kind": "code_review",
+            "ac": [
+              "AC-pdc-16"
+            ],
+            "command": "grep -rn DeployChannelCard apps/panel (excluindo o proprio componente e os testes)",
+            "result": "FAIL",
+            "detail": "Zero resultados. Confirma que AC-pdc-16 hoje passa vacuamente: o card nao e renderizado para marketplace porque nao e renderizado para canal nenhum. Em page.tsx o card Atualizar segue condicionado em updateAvailability (linha 121), derivado de installSource === 'marketplace' na linha 69, e o bloco github da linha 132 e o DeploySection que ja existia."
+          },
+          {
+            "kind": "code_review",
+            "ac": [
+              "AC-pdc-12",
+              "AC-pdc-15"
+            ],
+            "command": "leitura de apps/panel/components/ui/card.tsx, apps/panel/lib/cn.ts, apps/panel/tailwind.config.ts e apps/panel/app/globals.css",
+            "result": "PASS",
+            "detail": "As quatro correcoes que o implementador reporta se confirmam. CardHeader e 'mb-3 space-y-1' - sem flex, entao o DeployCardHeader era necessario mesmo. cn() e twMerge(clsx(...)), entao 'text-base' no CardTitle vence o 'text-lg' da base em vez de empilhar. Toda utilidade de cor do card existe no tailwind.config.ts e aponta para token real: fg, secondary, card, subtle, border, success, warning, install-pending, primary. O bloco [data-theme='dark'] nao redefine success nem warning, e o helper do teste cascateia :root corretamente antes de medir, entao a medicao dos dois temas nao esta lendo token indefinido."
+          },
+          {
+            "kind": "code_review",
+            "ac": [
+              "AC-pdc-05",
+              "AC-pdc-12"
+            ],
+            "command": "comparacao das 18 chaves usadas pelo card contra apps/panel/i18n/messages/pt-BR.json e en.json",
+            "result": "PASS",
+            "detail": "title, status.disabled, status.upToDate, status.pending, enable.body, enable.cta, enable.enabling, enable.failed, lastPublished, neverPublished, publishedBy, commit, emptyHint, pendingSince, pendingSinceNever, deliveryAuthor, showAll, showRecent estao presentes nas duas locales. status.pending usa plural ICU nas duas ({count, plural, one {...} other {...}}), entao 1 entrega nao vira '1 entregas'. O teste da suite so afirma cinco dessas chaves; conferi as dezoito na mao."
+          }
+        ],
+        "corrections": [],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "Confirmo o contract_change do implementador e acrescento que ele nao e opcional para a Fase 1 fechar: sem montar DeployChannelCard em apps/panel/app/(panel)/apps/[slug]/page.tsx a CAP-pdc-project-surface nao tem manifestacao no caminho de producao e AC-pdc-15 nao tem como ser medida (o verificador so mede com --url sobre app servido ou --file sobre HTML construido, e o card nao entra em nenhum dos dois). A sugestao do implementador de usar resolveAppChannelCards(installSource) para decidir os DO",
+            "paths": [
+              "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "lane:backend",
+            "kind": "contract_change",
+            "text": "Dois pedidos ao IF-001, ambos do lado de apps/core. (1) deploy.channelStatus precisa devolver lastPublishedBy e lastPublishedCommit alem de lastPublishedAt: o estado 'em dia' do prototipo tem tres linhas e hoje so a data chega ao painel. O dado ja esta na linha carimbada (commitAuthor, commitHash da PendingDelivery com o maior publishedAt), entao e ampliar o retorno de store.lastPublishedAt para a linha inteira. (2) O recorte 'desde a ultima publicacao' precisa de um dono unico. Hoje o store def",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts",
+              "apps/core/src/delivery/pending-delivery-store.ts",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "Verifiquei as quatro decisoes que a Fase 1 deixa herdadas e todas se sustentam: DeployCardHeader e mesmo necessario (CardHeader base e 'mb-3 space-y-1', sem display:flex, entao utilidade flex passada a ele e inerte); 'text-base' no titulo bate com os cards irmaos de page.tsx e vence 'text-lg' porque o cn() do painel usa twMerge; data-state='off' deixa 'disabled' livre para o papel MEMBER como o prototipo desenha em #papel-member; e CardContent ja traz 'text-sm', entao o corpo do card nao destoa ",
+            "paths": [
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "Sobre a pergunta do implementador quanto a --color-primary-fg: confirmei em apps/panel/app/globals.css que o tema claro ainda tem 255 255 255 (linha 28) e o escuro 13 17 23 (linha 59), e que --color-primary e o mesmo verde 34 197 94 nos dois. Branco sobre esse verde da 2.28:1. A Fase 1 realmente nao encosta nisso porque a acao de ligar o canal e variant=outline, mas 'Publicar em producao' da Fase 3 e botao primario e vai reprovar AC-pdc-15. globals.css nao esta nas write paths de nenhuma unidade",
+            "paths": [
+              "apps/panel/app/globals.css"
+            ]
+          }
+        ],
+        "messages_dropped": 0,
+        "corrections_measured": true,
+        "corrections_paths": [],
+        "corrections_cap_exceeded": false,
+        "profile": {
+          "source": ".aioson/agents/qa.md",
+          "ok": true,
+          "digest": "87f6fbd1bb062fa2d717ff507a408a5633f3b45ccc5e27137003f161ae242577"
+        }
+      }
+    },
+    "phase-2-backend": {
+      "id": "phase-2-backend",
+      "lane": "backend",
+      "wave": 2,
+      "owner": "lane",
+      "status": "passed",
+      "override": {},
+      "pending_decision": null,
+      "dev": {
+        "status": "passed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T07:14:23.272Z",
+        "attempt_id": "f55c7a33-082a-4a01-8dff-8d42651eca8b",
+        "telemetry_run_id": "aex-project-deploy-channel-adcc75ad-e788-4120-8015-1a96a5ca85a2",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-2-backend.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T07:37:13.808Z",
+        "verdict": "PASS",
+        "findings": [
+          {
+            "id": "F-01",
+            "severity": "high",
+            "kind": "out_of_contract_gap",
+            "title": "`deploy.publishPending` ainda publica por `git pull`: o artefato existe no pipeline mas ninguem o passa",
+            "detail": "O pipeline aceita `DeployInput.artifact` e, quando ele vem, nunca toca em git. Mas `deploy.publishPending` (apps/core/src/api/routers/deploy.ts) chama `deploy.deploy({ slug, actorUserId, sshKeyPath, accessToken, trigger })` sem `artifact`, entao a publicacao ponta a ponta continua caindo no `git_pull` — o que RULE-pdc-09 proibe neste canal, e o que faz o VPS depender de credencial do repositorio do dev. Nao corrigi: o roteador nao esta nos allowed files desta unidade (o plano o atribui a Fase 3, linha 'modify apps/core/src/api/routers/deploy.ts'). A ligacao e curta e o dado ja esta na mao: `pending` (o snapshot que o proprio procedimento ja tira com `store.listPending`) tem `deliveryId`, `artifactUrl`, `artifactSha256`, `commitHash` e `commitMsg`; basta passar a entrega mais recente da lista como `artifact` e parar de resolver credencial git neste caminho. `DeploySuccess.deliveryId` ja volta preenchido para o consumo casar exatamente com o que foi publicado. Enquanto isso nao acontece, os testes desta unidade provam o pipeline, nao o botao.",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts"
+            ]
+          },
+          {
+            "id": "F-02",
+            "severity": "medium",
+            "kind": "cross_lane_request",
+            "title": "O pedido da lane frontend (lastPublishedBy / lastPublishedCommit em channelStatus) cai em dois arquivos que nao sao desta unidade",
+            "detail": "A mensagem recebida de phase-1-frontend pede que `deploy.channelStatus` devolva tambem `lastPublishedBy` e `lastPublishedCommit`, porque o estado 'em dia' do prototipo tem tres linhas e hoje so a data chega ao painel. O dado existe e a mudanca e pequena: `PendingDeliveryStore.lastPublishedAt` hoje faz `findFirst({ where: { appId, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, select: { publishedAt: true } })` — ampliar o `select` para `commitAuthor` e `commitHash` e devolver a linha resolve, e `channelStatus` repassa. Os dois arquivos (pending-delivery-store.ts e routers/deploy.ts) estao fora dos allowed files desta unidade, entao a mudanca fica para o dono da integracao.",
+            "paths": [
+              "apps/core/src/delivery/pending-delivery-store.ts",
+              "apps/core/src/api/routers/deploy.ts"
+            ]
+          },
+          {
+            "id": "F-03",
+            "severity": "medium",
+            "kind": "contract_answer",
+            "title": "O recorte 'desde a ultima publicacao' ja tem dono no backend: `published_at IS NULL`, e o painel nao deve rederiva-lo por data",
+            "detail": "Segunda pergunta da lane frontend, respondida com a evidencia do codigo: quem define o recorte e `PendingDeliveryStore.listPending`, que filtra `publishedAt: null` e ordena por `receivedAt asc, id asc`. `consume()` carimba `publishedAt` apenas nos deliveryIds do snapshot, entao uma entrega que chegar durante o deploy continua com `published_at NULL` e continua pendente por construcao. Rederivar o recorte no painel comparando `receivedAt > lastPublishedAt` (o que `derivePendingDeliveryView` faz hoje) esconde exatamente essa entrega, que tem `receivedAt` anterior ao carimbo — e o mesmo defeito que o relatorio de QA da lane frontend descreve. A lista que `pendingList` devolve ja E o recorte; o painel deve exibi-la como veio. Nenhum dos dois arquivos envolvidos e desta unidade.",
+            "paths": [
+              "apps/core/src/delivery/pending-delivery-store.ts",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "id": "F-04",
+            "severity": "high",
+            "kind": "provisioning_gap",
+            "title": "`DELIVERY_WEBHOOK_SECRET` nao e gerado nem documentado por ninguem: sem ele a rota publica responde 503 para sempre",
+            "detail": "A rota publica precisa de um segredo compartilhado com quem assina o sinal (aioson.com / desktop). Escolhi `DELIVERY_WEBHOOK_SECRET` por simetria com `INTERNAL_API_SECRET`, e a rota e fechada por padrao: sem a variavel ela responde 503 e nao encaminha nada, em vez de aceitar push nao verificado. Mas nada no repo gera, escreve ou documenta essa variavel — o wizard de instalacao (`apps/core/src/install-wizard/install-runner.ts`), o `.env` do VPS e `apps/core/src/cli/commands/rotate-secret.ts` continuam sem ela. Todos esses caminhos estao fora dos allowed files desta unidade. Enquanto nao for provisionada, nenhuma entrega e registrada em producao — e o comportamento e silencioso do lado do dev, que so ve 503.",
+            "paths": [
+              "apps/core/src/install-wizard/install-runner.ts",
+              "apps/core/src/cli/commands/rotate-secret.ts"
+            ]
+          },
+          {
+            "id": "F-05",
+            "severity": "medium",
+            "kind": "plan_conflict",
+            "title": "O plano atribui apps/panel/app/api/deliveries/route.ts a duas unidades",
+            "detail": "A tabela de unidades do plano lista `apps/panel/app/api/deliveries/route.ts` e `apps/panel/tests/lib/deliveries-route.test.ts` em 2-backend (linha 238, que e o contrato desta unidade e inclui os dois nos allowed files) e tambem em 2-frontend (linha 387). Implementei os dois conforme o meu contrato. Se a lane frontend tambem os escrever, o ultimo a rodar sobrescreve o outro sem conflito visivel — vale conferir no merge. A suite completa do painel esta verde com a minha versao (205 testes, 21 arquivos).",
+            "paths": [
+              "apps/panel/app/api/deliveries/route.ts",
+              "apps/panel/tests/lib/deliveries-route.test.ts"
+            ]
+          },
+          {
+            "id": "F-06",
+            "severity": "low",
+            "kind": "scope_decision",
+            "title": "A troca de diretorio preserva o `.env`, mas nao estado de runtime que o app tenha criado dentro do install_dir",
+            "detail": "O canal Projetos substitui o diretorio inteiro pelo artefato. `CARRY_OVER_ENTRIES = ['.env']` cobre o unico arquivo que ESTE repo escreve la dentro (`lifecycle/install.ts`, passo 10: porta, DATABASE_URL, JWT_SECRET). Uploads, sqlite local ou qualquer outro estado que um app grave dentro do proprio install_dir nao sobrevivem a publicacao — no canal Repositorio sobreviviam, porque `git pull` preserva arquivo nao rastreado. Nao inventei uma lista maior porque o que cada app guarda nao esta declarado em lugar nenhum do contrato; a lista e um array exportado, entao acrescentar entradas depois e uma linha. Vale uma decisao de produto antes do primeiro cliente com upload.",
+            "paths": [
+              "apps/core/src/delivery/artifact-fetcher.ts"
+            ]
+          },
+          {
+            "id": "F-07",
+            "severity": "low",
+            "kind": "advisory",
+            "title": "`DeployPipeline.deploy` segue acima do limite de linhas logicas, e minha adicao piorou o numero",
+            "detail": "`aioson rules:check . --changed` devolve RULES=OK com um MED de `code-size-limits`: `deploy` tem 189 linhas logicas contra o limite de 60. A violacao e anterior a esta unidade (o metodo ja narrava oito passos em linha reta antes de eu tocar nele); minha adicao somou ~43 linhas brutas e extraiu o que dava sem reescrever o metodo (`stageArtifact` saiu para um metodo privado nomeado). Nao refatorei o resto: reescrever um metodo QA-approved que outras lanes estao lendo agora e risco sem pedido. Fica como divida medida.",
+            "paths": [
+              "apps/core/src/lifecycle/deploy.ts"
+            ]
+          },
+          {
+            "id": "F-08",
+            "severity": "medium",
+            "kind": "verification_gap",
+            "title": "Os dois smokes de dev-vps que o contrato pede nao rodaram",
+            "detail": "A verificacao da unidade pede, alem dos testes: (1) tres requisicoes reais na rota publica do dev-vps sem publicacao entre elas, com o card listando as tres; (2) publicar de verdade no dev-vps com o app servindo a versao nova. Nenhum dos dois rodou: nao ha dev-vps alcancavel desta lane, a rota publica so responde com `DELIVERY_WEBHOOK_SECRET` provisionado (F-04) e a publicacao ponta a ponta ainda passaria por git enquanto F-01 nao for fechado. Os equivalentes automatizados rodaram e estao verdes, com artefato, servidor HTTP e diretorio de instalacao reais — mas eles nao substituem o smoke, e nao os apresento como se substituissem.",
+            "paths": []
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "command",
+            "command": "npm test (raiz, pnpm -r test)",
+            "result": "PASS",
+            "detail": "exit 0. packages/shared 2 arquivos; apps/panel 21 arquivos / 205 testes; apps/core 70 arquivos passados + 4 pulados / 539 testes passados + 7 pulados. Esta e a verificacao literal do 'Done when' da unidade."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/core && npx vitest run tests/lifecycle/deploy-artifact.test.ts --reporter=verbose",
+            "result": "PASS",
+            "detail": "8/8. Nomes citam AC-pdc-07 (x2), AC-pdc-09 (x3), AC-pdc-14 (x2), AC-pdc-17."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/core && npx vitest run tests/lifecycle/deploy.test.ts",
+            "result": "PASS",
+            "detail": "4/4, sem alteracao no arquivo. E a prova de que a origem de artefato e aditiva: o canal Repositorio (git pull, rollback por git checkout, push sem mudanca, recusa de app de Catalogo) segue identico."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/panel && npx vitest run tests/lib/deliveries-route.test.ts",
+            "result": "PASS",
+            "detail": "10/10. Cita AC-pdc-03, AC-pdc-04, AC-pdc-02 (x3) e BR-pdc-10."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/core && npx tsc --noEmit",
+            "result": "PASS",
+            "detail": "Sem saida."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/panel && npx tsc --noEmit",
+            "result": "PASS",
+            "detail": "Sem saida. A rota exporta apenas POST e `dynamic`, que e o que o typegen de route handler do Next 15 aceita."
+          },
+          {
+            "kind": "command",
+            "command": "aioson rules:check . --changed",
+            "result": "RULES=OK",
+            "detail": "7/216 aplicadas sobre 17 arquivos alterados, nenhuma regra quebrada. source-code-language-convention OK (todo identificador novo em ingles tecnico). Dois advisories MED de code-size-limits: `deploy` (F-07, pre-existente) e DeployChannelCard (arquivo da lane frontend)."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-07",
+            "result": "PASS",
+            "detail": "tests/lifecycle/deploy-artifact.test.ts — 'publishing an intact artifact leaves the app serving the new version': o diretorio de instalacao e lido depois da corrida e contem a v2, o DeployLog fecha em success com o commit da entrega, o app avanca para esse commit, o PM2 reinicia uma vez e `git.pull` nao foi chamado. Mais 'the .env the installation wrote survives the publication', que e o que faz esse caminho valer num VPS de verdade. O 'zera a pendencia' de AC-pdc-07 e do roteador no desfecho e depende de F-01."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-09",
+            "result": "PASS",
+            "detail": "Tres testes: falha no meio do pipeline (npm run build reprova depois da troca) devolve o diretorio a v1 e reinicia o PM2, com DeployLog failed em `npm_build` e o app nao avancado; artefato que nao chega falha em `artifact_fetch` sem cair no git; app que nao responde ao healthcheck reprova e volta a v1. Em todos, `pendingDeliveryWrites` fica vazio — a pendencia inteira sobrevive."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-14",
+            "result": "PASS",
+            "detail": "'an artifact that fails checksum verification is never extracted and never published': o servidor entrega bytes adulterados anunciando o sha original, o resultado e failedStep `artifact_verify` (a falha e da verificacao, nao do app), `extractor.calls` fica vazio (verificar acontece ANTES de extrair), o diretorio segue na v1 e nada corrompido fica ao lado dele. Mais o teste de fronteira do fetcher: URL fora do transporte da RULE-pdc-09 e artefato acima do teto sao recusados sem extrair."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-17",
+            "result": "PARTIAL",
+            "detail": "Coberta a metade que este lado pode provar: durante a corrida (snapshot tirado dentro do hook de restart do PM2) o DeployLog esta `running` e nenhuma escrita chegou a pendencia; no desfecho o log fecha em success e o pipeline segue sem ter tocado em `pendingDelivery` — o consumo e do roteador, no desfecho, nunca ao disparar. O estado `loading` do card e a indisponibilidade da acao sao da lane frontend."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-03",
+            "result": "PASS",
+            "detail": "tests/lib/deliveries-route.test.ts — 'three signed pushes without a publication in between all reach the store, in arrival order': as tres chamadas saem para `deploy.recordDelivery` com os tres deliveryIds na ordem de chegada, nenhuma substitui a anterior (a rota nao guarda estado), e o pendingCount devolvido acompanha 1, 2, 3. A acumulacao em si e da loja, coberta pela unidade 1-backend."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-04",
+            "result": "PASS",
+            "detail": "'a redelivery of the same deliveryId is reported as deduplicated by the store, not decided by the route': as duas requisicoes sao encaminhadas e o `deduplicated: true` da segunda vem da resposta da loja; o teste ainda le o fonte da rota e afirma que ele nao menciona `lib/db` nem `prisma`, ou seja, a deduplicacao continua no UNIQUE (app_id, delivery_id)."
+          },
+          {
+            "kind": "smoke",
+            "id": "dev-vps-three-signed-pushes",
+            "result": "NOT_RUN",
+            "detail": "Nao ha dev-vps alcancavel desta lane, e a rota so aceita sinal com DELIVERY_WEBHOOK_SECRET provisionado (F-04). Ver F-08."
+          },
+          {
+            "kind": "smoke",
+            "id": "dev-vps-real-publish",
+            "result": "NOT_RUN",
+            "detail": "Idem, e alem disso a publicacao pelo painel ainda nao passa o artefato ao pipeline (F-01). Ver F-08."
+          }
+        ],
+        "corrections": [],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "PARA FECHAR CAP-pdc-staged-deploy PONTA A PONTA: `deploy.publishPending` precisa passar o artefato ao pipeline. O pipeline ja aceita `artifact?: DeliveryArtifactSource` ({ deliveryId, artifactUrl, artifactSha256, commitHash, commitMsg? }) e, quando ele vem, nao chama `git.pull` em caminho nenhum, nem no rollback. Hoje `publishPending` chama `deploy.deploy` sem `artifact`, entao a publicacao pelo painel ainda passa por `git_pull`, contra RULE-pdc-09. O dado ja esta no procedimento: a lista `pendi",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "SUPERFICIE NOVA EXIGE SEGREDO NOVO: a rota publica /api/deliveries usa `DELIVERY_WEBHOOK_SECRET` (HMAC-SHA256 sobre o corpo cru, header `x-aioson-signature-256`, formato `sha256=<hex>`). Sem a variavel a rota responde 503 e nao encaminha nada — fechada por padrao de proposito. Nada no repo gera, escreve ou documenta essa variavel: wizard de instalacao, .env do VPS e `rotate-secret` continuam sem ela, e todos estao fora dos meus allowed files. Enquanto nao for provisionada e combinada com quem as",
+            "paths": [
+              "apps/core/src/install-wizard/install-runner.ts",
+              "apps/core/src/cli/commands/rotate-secret.ts",
+              "apps/panel/app/api/deliveries/route.ts"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "RESPOSTA AO SEU PEDIDO 2 (dono do recorte 'desde a ultima publicacao'): o dono e o backend, e o criterio e `published_at IS NULL`, nao uma comparacao de data. `listPending` filtra por publishedAt null e ordena por receivedAt asc, id asc; `consume()` carimba so os deliveryIds do snapshot, entao uma entrega que chegar durante o deploy continua pendente por construcao. Rederivar no painel com `receivedAt > lastPublishedAt` esconde exatamente essa entrega (o receivedAt dela e anterior ao carimbo) — ",
+            "paths": [
+              "apps/core/src/delivery/pending-delivery-store.ts",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "CONTRATO DA ROTA PUBLICA (IF-002), para o card e para quem assina o sinal: POST /api/deliveries, header `x-aioson-signature-256: sha256=<hex do HMAC-SHA256 do corpo cru>`, corpo JSON { deliveryId, repoUrl, branch, commitHash, commitMsg?, commitAuthor, requiresMigrate?, artifactUrl?, artifactSha256? } (mesmos limites do deliverySignalInput do roteador; corpo maximo 32KB). Respostas: 202 { ok: true, slug, deliveryId, deduplicated, pendingCount }; 409 { ok: false, reason: 'channel_not_enabled' }; 4",
+            "paths": [
+              "apps/panel/app/api/deliveries/route.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "MUDANCAS DE COMPORTAMENTO NO PIPELINE, as duas escopadas ao canal Projetos e as duas necessarias para o caminho feliz existir num VPS de verdade. (1) HEALTHCHECK PASSOU A REPROVAR: com `artifact`, um probe que nao responde falha o deploy em `healthcheck` e dispara o rollback; antes o resultado do probe era descartado e um app mudo teria sido contado como publicado, contra AC-pdc-07. O canal Repositorio segue com o comportamento historico (resultado ignorado) — nao mexi nele de proposito. (2) O `",
+            "paths": [
+              "apps/core/src/lifecycle/deploy.ts",
+              "apps/core/src/delivery/artifact-fetcher.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "COLISAO DE WRITE PATH NO PLANO: `apps/panel/app/api/deliveries/route.ts` e `apps/panel/tests/lib/deliveries-route.test.ts` aparecem na tabela de unidades tanto em 2-backend (linha 238, que e o meu contrato e os traz nos allowed files) quanto em 2-frontend (linha 387). Implementei os dois pelo meu contrato e a suite do painel esta verde com a minha versao. Se a lane frontend tambem escrever esses arquivos, o ultimo a rodar sobrescreve o outro sem conflito visivel — vale conferir no merge. Ver F-0",
+            "paths": [
+              "apps/panel/app/api/deliveries/route.ts",
+              "apps/panel/tests/lib/deliveries-route.test.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "VERIFICACAO INCOMPLETA, dita sem maquiagem: os dois smokes de dev-vps do contrato desta unidade (tres requisicoes reais na rota publica; publicar de verdade com o app servindo a versao nova) nao rodaram e nao rodam desta lane — nao ha dev-vps alcancavel, a rota depende do segredo de F-04 e a publicacao ponta a ponta depende de F-01. O que rodou verde foi o equivalente automatizado com artefato, servidor HTTP e diretorio de instalacao reais. Ver F-08.",
+            "paths": []
+          }
+        ],
+        "messages_dropped": 0
+      },
+      "qa": {
+        "status": "failed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T07:37:13.983Z",
+        "max_fix_files": 3,
+        "attempt_id": "32991180-dd0d-4a62-adff-4e64b0d72cdc",
+        "telemetry_run_id": "aex-project-deploy-channel-5ab5c094-1657-4148-8d18-73e0938021bb",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-2-backend-qa.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T07:45:26.745Z",
+        "verdict": "FAIL",
+        "findings": [
+          {
+            "severity": "critical",
+            "cap": "CAP-pdc-staged-deploy",
+            "ac": "AC-pdc-07",
+            "path": "apps/core/src/api/routers/deploy.ts",
+            "summary": "The Publish action never reaches the artifact pipeline, and on a no-op git pull it zeroes the pendency without publishing anything. Verified in the code, not taken from the implementer's report: `publishPending` (apps/core/src/api/routers/deploy.ts:208-256) calls `deploy.deploy({ slug, actorUserId, sshKeyPath, accessToken, trigger })` with no `artifact`, so the only user-facing publication path takes the `git_pull` branch of the pipeline — the branch RULE-pdc-09 forbids for this channel and the one that needs a credential for the dev's repository that a customer VPS does not hold. Everything this unit built (fetch, checksum verification, staged swap, rollback) is unreachable from the product. I confirm the implementer's F-01 and add the consequence they did not name: `publishPending` returns early only on `!result.ok`. A git pull that finds nothing new returns `ok: true, changed: false`, and the procedure then runs `store.consume({ appId, deliveryIds: pending.map(...) })` regardless — every accumulated delivery is stamped `published_at` although no version was published. That is the pendency silently lost, against AC-pdc-07 ('zera a pendência apenas quando o pipeline conclui') and RULE-pdc-01. The fix is short and the data is already in hand: `pending` is the snapshot the procedure already takes, and it carries `deliveryId`, `artifactUrl`, `artifactSha256`, `commitHash` and `commitMsg`; pass the most recent entry as `artifact`, drop `resolveGitCredentials` from this path, and gate `consume` on the publication having actually happened. `DeploySuccess.deliveryId` already comes back filled so the consumption matches what was published. Not corrected: the router is not among this unit's files (the plan assigns 'modify apps/core/src/api/routers/deploy.ts' to Phase 3, line 318), and touching it would widen the unit's scope."
+          },
+          {
+            "severity": "high",
+            "cap": "CAP-pdc-push-signal",
+            "ac": "AC-pdc-03",
+            "path": "apps/panel/app/api/deliveries/route.ts",
+            "summary": "The public route depends on a secret nothing in the repository provisions, so in production it answers 503 to every push and no delivery is ever recorded. Verified with a repository-wide search: `DELIVERY_WEBHOOK_SECRET` appears in exactly two places, `apps/panel/app/api/deliveries/route.ts:52` and its own test — nowhere else. Compare `INTERNAL_API_SECRET`, which is validated in `apps/core/src/cli/config.ts:50`, encrypts the wizard payload in `install-wizard/install-runner.ts:63`, and has a dedicated `aioson rotate-secret` command. The new secret has none of that: no generation at install, no entry in the VPS `.env`, no rotation, no documentation, and no agreement with whoever signs the push on the aioson.com / desktop side. The route's fail-closed behaviour is the right call and I am not asking for it to be relaxed — an unverified push must not reach the store. But as delivered, CAP-pdc-push-signal cannot record a single delivery on a real VPS, and the dev on the other end sees only an opaque 503. All the paths that would close this (`install-runner.ts`, `cli/config.ts`, `cli/commands/rotate-secret.ts`) are outside this unit's files, so it goes to the integration owner rather than being fixed here. Confirms the implementer's F-04."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-staged-deploy",
+            "ac": "AC-pdc-07",
+            "path": "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+            "summary": "The two smokes this unit's Verification names did not run, so the unit's contract is not fully satisfied. The contract asks, beyond the tests, for three real requests against the dev-vps public route with the card listing all three (CAP-pdc-push-signal), and for a real publication on the dev-vps with the app serving the new version (CAP-pdc-staged-deploy). Neither ran and neither can run from this lane: there is no reachable dev-vps, the public route stays closed until the secret above is provisioned, and the end-to-end publication would still go through git while the router gap stands. I record this as a verification gap rather than letting the green suite stand in for it. What did run is strong and I verified it myself: a real gzip tarball served by a real `http.createServer`, the production `ArtifactFetcher`, the same `TarExtractor` the installer uses, and an install directory whose `public/index.html` is read back from disk after every run to decide whether v1 or v2 is being served — assertions that cannot pass unless the swap and the rollback really happened."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-push-signal",
+            "ac": "AC-pdc-03",
+            "path": "apps/panel/app/api/deliveries/route.ts",
+            "summary": "The plan hands the same two files to two units, which is a silent overwrite waiting at the merge. Verified in the plan document: `apps/panel/app/api/deliveries/route.ts` and `apps/panel/tests/lib/deliveries-route.test.ts` appear in the 2-backend row (implementation-plan-project-deploy-channel.md:238, which is this unit's contract and lists both among its files) and again in the 2-frontend row (line 387, alongside the gate dialog). The two rows are in the same document and disagree. This unit implemented both per its own contract and the panel suite is green with that version (21 files, 205 tests). If the frontend lane also wrote them, whichever lane lands last wins with no visible conflict. The integration owner should pick one owner for these two files before merging the wave. Confirms the implementer's F-05."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-staged-deploy",
+            "ac": "AC-pdc-14",
+            "path": "apps/core/src/delivery/artifact-fetcher.ts",
+            "summary": "The transport check enforces 'HTTPS' rather than 'aioson.com', and it accepts plain HTTP to loopback in production builds too. `parseArtifactUrl` (artifact-fetcher.ts, bottom of file) admits any `https:` host and additionally any `http:` URL whose hostname is `127.0.0.1`, `localhost` or `::1`, with no build or environment flag separating the dev environment from a customer VPS. RULE-pdc-09 says the artifact travels through aioson.com; what the code actually rejects is only non-loopback plain HTTP, which is what the test asserts. The exposure is small and I am not asking for a change without a decision: the URL and its checksum arrive in the same HMAC-signed signal, so only the holder of the signing secret can choose the host, and a substituted artifact still has to match the announced digest. Worth an explicit decision at integration on whether the allowed host should be pinned, and whether the loopback exception should be gated on the dev environment."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-staged-deploy",
+            "ac": "AC-pdc-07",
+            "path": "apps/core/src/delivery/artifact-fetcher.ts",
+            "summary": "The directory swap carries over `.env` and nothing else, which also means `node_modules` no longer survives a publication. `CARRY_OVER_ENTRIES = ['.env']` covers the one file this repository writes into the install directory (`lifecycle/install.ts`, step 10: port, DATABASE_URL, JWT_SECRET), and the AC-pdc-07 test proves it survives. Two consequences worth stating rather than discovering later. First, anything an app writes inside its own install directory — uploads, a local sqlite file — is replaced along with the directory; under `git pull` untracked files survived. Second, `node_modules` goes with it, so every publication runs a full `npm ci` (deploy.ts:195-203, gated on package.json alone, with no fallback when the artifact ships no lockfile). The second is consistent with the existing tarball install path, which already extracts and then runs `npm ci` (`lifecycle/install.ts:195-199`), so it is a cost rather than a break. I did not extend the list: what each app keeps inside its install directory is declared nowhere in the contract, and `CARRY_OVER_ENTRIES` is an exported array, so adding entries later is one line. A product decision before the first customer with uploads. Confirms the implementer's F-06 with the `node_modules` consequence added."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-staged-deploy",
+            "ac": "AC-pdc-07",
+            "path": "apps/core/src/lifecycle/deploy.ts",
+            "summary": "`DeployPipeline.deploy` remains well over the logical-line limit and this unit added to it. `aioson rules:check . --changed` returns RULES=OK with a MED advisory from `code-size-limits`: `deploy` measures 189 logical lines against a limit of 60. The violation predates this unit — the method already narrated eight steps in a straight line — and the implementer extracted the new work into a named private `stageArtifact` rather than inlining it, which is the right containment. I agree with not refactoring further inside a lane that other units are reading concurrently. Recorded as measured debt for the integration owner."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "command",
+            "command": "npm test (repository root, pnpm -r test)",
+            "result": "PASS",
+            "detail": "exit 0. packages/shared 2 files; apps/panel 21 files / 205 tests; apps/core 70 files passed + 4 skipped / 539 tests passed + 7 skipped. This is the literal command of the unit's 'Done when'. Run by me, not taken from the implementer's report."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/core && npx vitest run tests/lifecycle/deploy-artifact.test.ts tests/lifecycle/deploy.test.ts --reporter=verbose",
+            "result": "PASS",
+            "detail": "12/12 across both files. The 8 artifact tests name AC-pdc-07 (x2), AC-pdc-09 (x3), AC-pdc-14 (x2) and AC-pdc-17. The 4 pre-existing Repository-channel tests (git pull, rollback by git checkout, push with nothing new, Catalog app refused) pass unchanged, which is the evidence that the artifact source is additive rather than a rewrite of a QA-approved path."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/panel && npx vitest run tests/lib/deliveries-route.test.ts --reporter=verbose",
+            "result": "PASS",
+            "detail": "10/10, naming AC-pdc-03, AC-pdc-04, AC-pdc-02 (x4) and BR-pdc-10. Includes the invalid-signature refusal the unit's 'Done when' requires, in three shapes: wrong secret, no signature at all, and a body tampered after signing — all 401 with zero calls forwarded."
+          },
+          {
+            "kind": "command",
+            "command": "cd apps/core && npx tsc --noEmit ; cd apps/panel && npx tsc --noEmit",
+            "result": "PASS",
+            "detail": "Both exit 0 with no output. The panel route exports only `POST` and `dynamic`, which is what the Next 15 route-handler typegen accepts."
+          },
+          {
+            "kind": "review",
+            "id": "test-strength",
+            "result": "PASS",
+            "detail": "I read the tests rather than trusting the implementer's report, to check they exercise production code and not a parallel fixture. They do: a real gzip tarball built with `tar.create`, served by a real `http.createServer` on 127.0.0.1, downloaded by the production `ArtifactFetcher`, unpacked by the same `TarExtractor` the installer uses, into a real install directory on disk. The verdicts are read back from the filesystem — `readFile(installDir/public/index.html)` decides whether v1 or v2 is being served, and `readdir` of the parent asserts no staging or `.previous-*` leftovers survive. `CountingExtractor` makes 'verify before extract' observable as an empty `calls` array. Only Prisma and PM2 are faked, exactly as the pre-existing `deploy.test.ts` fakes them. The panel route test drives the real exported `POST` with a real `NextRequest` and mocks only `lib/internal-api.js`, which is the correct seam because the route must not reach the database — the AC-pdc-04 test additionally reads the route's own source and asserts it mentions neither `lib/db` nor `prisma`."
+          },
+          {
+            "kind": "review",
+            "id": "public-route-reachability",
+            "result": "PASS",
+            "detail": "Checked independently, because a green unit test proves nothing about a route the framework never reaches. `apps/panel/middleware.ts` matches `/((?!api|_next|_vercel|.*\\..*).*)`, so `/api/deliveries` is not intercepted by the locale middleware. On the other side, `deploy.recordDelivery` is a `protectedProcedure`, which in `apps/core/src/api/trpc.ts:41` requires only `ctx.auth.authenticated` (the `X-Internal-Auth` secret that `mutationCall` sends) and not actor attribution — `requireActorUserId` is opt-in per procedure and `recordDelivery` does not call it. So an unauthenticated public push does reach the store, which was the risk worth ruling out. The remaining obstacle is the unprovisioned secret, reported as a high finding."
+          },
+          {
+            "kind": "review",
+            "id": "staging-dir-siblings",
+            "result": "PASS",
+            "detail": "The tarball and the staged version land beside the install directory (`<installDir>.delivery-<token>` and `.tgz`), and the replaced version as `<installDir>.previous-<ts>`. I checked whether any code enumerates the apps root and would see these transient siblings as phantom apps: it does not — the only `readdir` calls in the codebase are in `caddy/state-reader.ts` over the certificate root, and the app list comes from the database. Keeping them as siblings also keeps every `rename` on one filesystem, which is what makes the swap and the rollback atomic. `artifactWorkPaths` reduces the externally-supplied deliveryId to a filename-safe token before it touches a path."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-07",
+            "result": "PARTIAL",
+            "detail": "The pipeline half is proven and I verified it: 'publishing an intact artifact leaves the app serving the new version' reads the install directory back after the run and finds v2, the DeployLog closes as success with the delivery's commit, the app advances to that commit, PM2 restarts once, and `git.pull` was never called. The companion test proves the `.env` written at install survives the swap, which is what makes the path viable on a real VPS. The other half of the criterion — 'zera a pendência apenas quando o pipeline conclui' — is not met end to end: `publishPending` does not pass the artifact, and it consumes the pendency even when the deploy changed nothing. See the critical finding."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-09",
+            "result": "PASS",
+            "detail": "Three failure shapes, all observed green and all read back from disk. A failure mid-pipeline (npm run build fails after the swap) returns the directory to v1 and restarts PM2, with the DeployLog failed at `npm_build` and the app not advanced. An artifact that never arrives fails at `artifact_fetch` without falling through to git — `pull` is asserted not called, so the absence of an artifact is a failure and never a silent fallback. An app that does not answer the healthcheck fails and returns to v1, restarting twice (delivered build, then rollback). In all three `prisma.pendingDeliveryWrites` is empty: the whole pendency survives."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-14",
+            "result": "PASS",
+            "detail": "'an artifact that fails checksum verification is never extracted and never published': the fixture server serves tampered bytes while announcing the original digest, the result is failedStep `artifact_verify` (the failure is attributed to the verification, not to the app), `extractor.calls` is empty so verification demonstrably precedes extraction, the directory stays on v1, and `readdir` of the parent proves nothing corrupted was left beside it for a later run. Reading the code confirms the ordering is structural and not incidental: `ArtifactFetcher.fetch` compares the digest with `timingSafeEqual` and removes the tarball before the extractor is ever called. The boundary test adds the two refusals that never write a byte: a URL outside the RULE-pdc-09 transport, and an artifact over the size ceiling."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-17",
+            "result": "PARTIAL",
+            "detail": "The half this lane owns is proven: a snapshot taken from inside the PM2 restart hook shows the DeployLog open as `running` mid-flight with zero writes against the pendency, and at the outcome the log closes as success with the pipeline never having touched `pendingDelivery` — consumption belongs to the router, at the outcome, never at trigger time. I confirmed by reading `deploy.ts` that the pipeline contains no `pendingDelivery` write on any path. The card's `loading` state and the unavailability of the publish action belong to the frontend lane, and the consumption itself is compromised by the critical finding above."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-03",
+            "result": "PASS",
+            "detail": "'three signed pushes without a publication in between all reach the store, in arrival order': all three calls go out to `deploy.recordDelivery` with the three deliveryIds in arrival order, none replacing the previous one — the route holds no state — and the returned pendingCount follows 1, 2, 3. The accumulation itself is the store's and belongs to unit 1-backend. The production smoke against the dev-vps that this criterion also asks for did not run; see the medium verification finding."
+          },
+          {
+            "kind": "criterion",
+            "id": "AC-pdc-04",
+            "result": "PASS",
+            "detail": "'a redelivery of the same deliveryId is reported as deduplicated by the store, not decided by the route': both requests are forwarded and the second one's `deduplicated: true` comes from the store's response. The test also reads the route's own source and asserts it mentions neither `lib/db` nor `prisma`, which pins the deduplication to the UNIQUE (app_id, delivery_id) rather than to a check the route could drift away from."
+          },
+          {
+            "kind": "smoke",
+            "id": "dev-vps-three-signed-pushes",
+            "result": "NOT_RUN",
+            "detail": "Required by this unit's Verification for CAP-pdc-push-signal. No reachable dev-vps from this lane, and the route stays closed until DELIVERY_WEBHOOK_SECRET is provisioned. Reported as a medium finding rather than substituted with the automated test."
+          },
+          {
+            "kind": "smoke",
+            "id": "dev-vps-real-publish",
+            "result": "NOT_RUN",
+            "detail": "Required by this unit's Verification for CAP-pdc-staged-deploy. Same absence of a dev-vps, and additionally the panel's publish action does not yet pass the artifact to the pipeline, so the smoke would exercise the git path rather than the one under review."
+          }
+        ],
+        "corrections": [],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "BLOCKER FOR THE WAVE, and the first thing to fix: `deploy.publishPending` must pass the artifact to the pipeline, and must stop consuming the pendency on a no-op. The pipeline already accepts `artifact?: DeliveryArtifactSource` ({ deliveryId, artifactUrl, artifactSha256, commitHash, commitMsg? }) and, when it is present, touches no git path at all — not even in the rollback; I verified both against the code and the tests. Today `publishPending` (routers/deploy.ts:208-256) calls `deploy.deploy` w",
+            "paths": [
+              "apps/core/src/api/routers/deploy.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "A NEW SURFACE INTRODUCED A NEW SECRET AND NOBODY OWNS IT. The public route /api/deliveries reads `DELIVERY_WEBHOOK_SECRET` (HMAC-SHA256 over the raw body, header `x-aioson-signature-256`, format `sha256=<hex>`). I searched the whole repository: the name occurs only in the route and in its test. No generation at install, no line in the VPS `.env`, no `cli/config.ts` validation, no rotation command, no documentation, and no agreement yet with whoever signs the push on the aioson.com / desktop side",
+            "paths": [
+              "apps/core/src/install-wizard/install-runner.ts",
+              "apps/core/src/cli/config.ts",
+              "apps/core/src/cli/commands/rotate-secret.ts",
+              "apps/panel/app/api/deliveries/route.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "WRITE-PATH COLLISION IN THE PLAN, confirmed in the document: `apps/panel/app/api/deliveries/route.ts` and `apps/panel/tests/lib/deliveries-route.test.ts` are listed in the 2-backend row (implementation-plan-project-deploy-channel.md:238, this unit's contract) and again in the 2-frontend row (line 387). This unit implemented both and the panel suite is green with that version. Whichever lane lands last overwrites the other with no visible conflict — pick one owner before merging the wave.",
+            "paths": [
+              "apps/panel/app/api/deliveries/route.ts",
+              "apps/panel/tests/lib/deliveries-route.test.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "VERIFICATION IS INCOMPLETE AND I AM NOT DRESSING IT UP. The two dev-vps smokes this unit's contract names — three real requests against the public route with the card listing all three, and a real publication with the app serving the new version — did not run and cannot run from this lane: no reachable dev-vps, the route is closed until the secret is provisioned, and the end-to-end publication still goes through git while the router gap stands. Whoever closes the two blockers above should run bo",
+            "paths": []
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "I CHECKED THE ANSWER YOU WERE GIVEN ABOUT THE 'SINCE THE LAST PUBLICATION' CUT AND IT IS CORRECT — build the card on it. The owner is the backend and the criterion is `published_at IS NULL`, not a date comparison. Verified in the code: `PendingDeliveryStore.listPending` (pending-delivery-store.ts:166-174) filters `publishedAt: null` and orders by `receivedAt asc, id asc` (with `id` breaking ties inside the same millisecond), and `consume()` (line 190-205) stamps only the deliveryIds of the snaps",
+            "paths": [
+              "apps/core/src/delivery/pending-delivery-store.ts",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "TWO PIPELINE BEHAVIOUR CHANGES I REVIEWED AND AGREE WITH, both scoped to the Projects channel. (1) The healthcheck now fails the deploy: with `artifact`, a probe that does not answer fails at `healthcheck` and triggers the rollback, where previously the probe result was discarded and a mute app would have counted as published. The Repository channel keeps its historical behaviour, deliberately untouched — `tests/lifecycle/deploy.test.ts` is unchanged and still green, which is the proof the artif",
+            "paths": [
+              "apps/core/src/lifecycle/deploy.ts",
+              "apps/core/src/delivery/artifact-fetcher.ts"
+            ]
+          }
+        ],
+        "messages_dropped": 0,
+        "corrections_measured": true,
+        "corrections_paths": [],
+        "corrections_cap_exceeded": false,
+        "profile": {
+          "source": ".aioson/agents/qa.md",
+          "ok": true,
+          "digest": "87f6fbd1bb062fa2d717ff507a408a5633f3b45ccc5e27137003f161ae242577"
+        }
+      }
+    },
+    "phase-2-frontend": {
+      "id": "phase-2-frontend",
+      "lane": "frontend",
+      "wave": 2,
+      "owner": "lane",
+      "status": "passed",
+      "override": {},
+      "pending_decision": null,
+      "dev": {
+        "status": "passed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T07:14:23.445Z",
+        "attempt_id": "8d6d1139-642d-4949-91ea-ebb414648269",
+        "telemetry_run_id": "aex-project-deploy-channel-2239b833-8eef-4ae9-96b2-ff604d6a5a67",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-2-frontend.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T07:35:38.350Z",
+        "verdict": "PASS",
+        "findings": [
+          {
+            "kind": "out_of_contract_gap",
+            "severity": "high",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/i18n/messages/pt-BR.json",
+            "text": "O gate e o aviso de migrate consomem apps.detail.deploy.gate.* e apps.detail.deploy.migration.*, que ainda nao existem em nenhum dos dois catalogos. Os arquivos de i18n estao nas write paths do lane frontend mas nao nos arquivos permitidos desta unidade, entao nao os toquei. Ate alguem colar as chaves, o painel real renderiza o caminho da chave no lugar do texto. O payload exato dos dois locales esta na mensagem para integration, e o mock do teste o espelha chave a chave (o mock lanca erro em chave faltando, entao a lista esta completa)."
+          },
+          {
+            "kind": "out_of_contract_gap",
+            "severity": "high",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx",
+            "text": "Nenhuma onda do plano modifica o DeployChannelCard depois da onda 1: a Execution Sequence lista o card so em 1-frontend, e o 'modify DeployChannelCard' que a Fase 3 do plano pede nao virou unidade. Falta portanto quem monte o seletor de ambiente, o MigrationNotice acima dele e o botao que abre o gate. Enquanto isso a primeira metade do AC-pdc-08 (a exigencia lida antes da escolha de ambiente) existe como componente testado e nao como superficie observavel no painel. Os componentes estao prontos para montagem: MigrationNotice({ requirement }) e DeployGateDialog({ open, appName, gate, databaseName, publishing, onCancel, onConfirm }), com gate = deriveDeployGate(deliveries, { host, lastPublishedCommit, lastPublishedAt })."
+          },
+          {
+            "kind": "verification_not_run",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/components/features/DeployGateDialog.tsx",
+            "text": "O smoke do gate no painel real, com e sem exigencia de migrate, nao rodou. Ele depende dos dois gaps acima: sem as chaves de copy o modal mostra caminhos de chave, e sem a montagem no card nao ha como abri-lo pelo caminho de producao. Nao construi pagina de demonstracao para contornar isso, porque seria justamente o caminho paralelo ao que o usuario abre. Os dois casos do smoke estao cobertos por markup renderizado no teste: com migrate declarado o passo `prisma migrate deploy` aparece na lista de irreversiveis; sem migrate ele some e o gate segue exigindo o backup."
+          },
+          {
+            "kind": "risk",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-08",
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/app/globals.css",
+            "text": "O botao de confirmar e danger solido, como o prototipo o pinta, e o painel nao tem tinta para esse fundo: a variante danger do Button usa text-danger sobre a propria tinta a 10%, o que da 3.30:1 e reprova AC-pdc-15. Usei na classe o valor que o prototipo propoe como --color-on-danger (17 24 39), que da 4.71:1 sobre --color-danger nos dois temas, porque o bloco dark nao restata --color-danger. O par esta medido no teste. Quando globals.css ganhar o token, a classe vira text-on-danger. globals.css continua fora das write paths de qualquer lane, exatamente como a onda 1 apontou para --color-primary-fg."
+          },
+          {
+            "kind": "scope_note",
+            "severity": "info",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/components/features/DeployGateDialog.tsx",
+            "text": "A saida de estado do gate carrega so o que o IF-001 ja devolve: entregas pendentes com o intervalo de commits, migrations declaradas, o commit que esta em producao com a data, e o destino. O gate do desktop mostra tambem tabelas, linhas e uptime do processo pm2; nenhuma interface deste plano fornece esses numeros, e inventa-los seria mentir na tela que existe para dizer a verdade antes de um passo irreversivel. Fechar a paridade inteira exige um preflight novo no core (algo como deploy.publishPreflight), que nao esta em nenhuma onda."
+          },
+          {
+            "kind": "scope_note",
+            "severity": "info",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/components/ui/dialog.tsx",
+            "text": "O primitivo nasceu generico e minimo: Dialog, DialogTitle, DialogDescription e DialogFooter. UninstallConfirm, TwoFactorCard, ManagedDatabaseCard e UpdateAppButton usam hoje <div role=dialog aria-modal=false> inline, que nao prende foco nem responde a Escape; migra-los para este primitivo e ganho real de RULE-pdc-05, mas esta fora do escopo desta unidade e nao encostei neles."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test",
+            "result": "PASS",
+            "detail": "21 arquivos, 205 testes, tudo verde, incluindo os testes das outras unidades desta onda. tests/lib/deploy-gate-dialog.test.ts traz 14 testes novos, todos citando AC-pdc-08: a declaracao lida do push e nunca inferida; a atribuicao a entrega declarante mais recente; o aviso do card com autor e commit; os elementos do gate do desktop em ordem de leitura; o bloqueio sem confirmacao de backup e a liberacao com ela; o guard que decide no clique; a publicacao sem migrate que continua exigindo backup; entrega unica e app nunca publicado; o gate travado durante a publicacao; e o modal como <dialog> nativo, sem confirm nativo em nenhum dos dois arquivos."
+          },
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+            "result": "PASS",
+            "detail": "14 de 14 no arquivo da unidade. O bloqueio e afirmado sobre o markup renderizado por react-dom/server: com backupConfirmed false o botao 'Publicar em producao' sai com o atributo disabled e a dica 'Confirme o backup...' ligada por aria-describedby; com true o atributo some e a dica tambem. O mesmo bloqueio e afirmado no caminho do clique: requestGatePublication com backup nao confirmado devolve { allowed: false, blockedBy: 'backup' } e nao chama onConfirm. RULE-pdc-03 e afirmada pelo contraexemplo: uma entrega com mensagem 'Add prisma migration 20260903_add_archived_at' e artefato de migrations, mas com requiresMigrate false, nao produz exigencia nem passo migrate."
+          },
+          {
+            "kind": "measurement",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+            "result": "PASS",
+            "detail": "Contraste medido sobre os tokens do proprio globals.css, nos dois temas: tinta do confirmar sobre danger solido 4.71:1; corpo do dialog sobre card; descricao em secondary sobre card; saida de estado sobre subtle; passos irreversiveis sobre danger a 5% no card; aviso de migrate sobre warning a 5% no card. Todos >= 4.5:1. Toda medida de espaco dos dois arquivos novos esta na grade de 4px, incluindo os valores arbitrarios (520px, 2rem, 24px, 48px, 132px), e text-muted, a unica tinta do painel que reprova no fundo claro, fica cercado por assercao."
+          },
+          {
+            "kind": "typecheck",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel typecheck",
+            "result": "PASS",
+            "detail": "tsc --noEmit sem erro."
+          },
+          {
+            "kind": "command",
+            "ac": [],
+            "command": "aioson rules:check . --changed",
+            "result": "PASS",
+            "detail": "RULES=OK. status-change-confirmation OK: o gate e componente do design system, sem dialogo nativo do navegador. O primeiro run acusou DeployGateForm com 92 linhas logicas contra o limite de 60; extrai IrreversibleSteps, GateStatusOutput e BackupConfirmation e o aviso saiu. Os dois avisos que sobram sao de arquivos de outras unidades: apps/core/src/lifecycle/deploy.ts e DeployChannelCard.tsx."
+          },
+          {
+            "kind": "not_run",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "smoke do gate no painel real, com e sem exigencia de migrate",
+            "result": "BLOCKED",
+            "detail": "Bloqueado por dois arquivos fora dos arquivos permitidos desta unidade: as chaves de copy nos dois catalogos e a montagem do gate no DeployChannelCard. Sem eles nao ha como abrir o gate pelo caminho que o usuario percorre, e uma pagina de demonstracao para contornar isso seria o caminho paralelo que a disciplina proibe. Os dois casos ficam cobertos por markup renderizado ate a integracao acontecer."
+          },
+          {
+            "kind": "command",
+            "ac": [],
+            "command": "pnpm --filter @aioson-play-online/panel lint",
+            "result": "FAIL",
+            "detail": "Pre-existente e nao relacionado a esta unidade: `next lint` pede configuracao interativa de ESLint porque o painel nao tem arquivo de config, entao o script nunca conclui em modo nao interativo. Nao mexi nisso; a verificacao declarada da unidade e o test runner, que esta verde."
+          }
+        ],
+        "corrections": [],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "Copy que falta, para colar dentro de apps.detail.deploy nos dois catalogos, ao lado do que a onda 1 ja escreveu. Sao exatamente as chaves que os componentes consomem. pt-BR: migration.title = Esta entrega exige migrate. | migration.body = Declarado por {author} no push de {commit}. Publicar em producao roda a migration antes de subir. | gate.title = Publicar o {app} em producao | gate.summary = {count} entregas, da {from} a {to}. | gate.summaryOne = 1 entrega: {commit}. | gate.irreversibleTitle ",
+            "paths": [
+              "apps/panel/i18n/messages/pt-BR.json",
+              "apps/panel/i18n/messages/en.json"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "Montagem que falta no DeployChannelCard, estado 'pending'. const requirement = deriveMigrationRequirement(deliveries); e <MigrationNotice requirement={requirement} /> acima do seletor de ambiente, porque RULE-pdc-03 exige que a exigencia seja lida antes da escolha e nao depois. const gate = deriveDeployGate(deliveries, { host, lastPublishedCommit: status.lastPublishedCommit, lastPublishedAt: status.lastPublishedAt }); deriveDeployGate devolve null quando nao ha entrega pendente, e nesse caso nao",
+            "paths": [
+              "apps/panel/components/features/DeployChannelCard.tsx",
+              "apps/panel/app/(panel)/apps/[slug]/page.tsx"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "O plano nao tem onda que modifique DeployChannelCard depois da onda 1, embora as Fases 3 e 4 do plano digam 'modify DeployChannelCard'. Quem fechar a feature precisa decidir se isso vira unidade nova no lane frontend ou trabalho da onda de integracao. Sem essa decisao, AC-pdc-08 fica com metade da evidencia (componente testado) e sem a outra (superficie do painel), e o mesmo vale para o papel MEMBER da Fase 4, que tambem so existe no card.",
+            "paths": [
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "contract_change",
+            "text": "Contrato do gate, para quem montar o card. DeployGateDialog e dono da confirmacao de backup: ela nasce falsa e volta a falsa toda vez que o dialog fecha, entao uma confirmacao nunca sobrevive a publicacao em que foi dada e o chamador nao precisa reseta-la. O chamador so passa open e publishing, e recebe onCancel e onConfirm. O bloqueio nao mora no atributo disabled: requestGatePublication({ backupConfirmed, publishing }, onConfirm) decide de novo no clique e devolve { allowed, blockedBy: 'backup",
+            "paths": [
+              "apps/panel/components/features/DeployGateDialog.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "Dois detalhes do primitivo que economizam depuracao. O <dialog> nunca recebe o atributo `open`: quem abre e showModal() no efeito, porque so ele traz foco preso, fundo inerte e Escape; passar `open` ao elemento troca o modal por uma caixa comum sem nenhum desses comportamentos, e o teste afirma essa ausencia para que ninguem 'conserte' isso. E o Dialog delega o fechamento ao dono: o cancel do Escape e o clique no backdrop apenas chamam onClose, entao um dono que nao pode ser interrompido (public",
+            "paths": [
+              "apps/panel/components/ui/dialog.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "Sobre a pergunta que a onda 1 deixou quanto a --color-primary-fg: o gate nao usa botao primario, entao ela continua aberta para quem entregar 'Publicar em producao' no card. O que apareceu no caminho e que a variante `danger` do Button tem o mesmo problema por outro motivo: text-danger sobre bg-danger/10 da 3.30:1. Quem editar globals.css deveria levar as duas correcoes juntas: --color-primary-fg: 13 17 23 no tema claro e um --color-on-danger: 17 24 39 valido nos dois temas.",
+            "paths": [
+              "apps/panel/app/globals.css",
+              "apps/panel/components/ui/button.tsx"
+            ]
+          }
+        ],
+        "messages_dropped": 0
+      },
+      "qa": {
+        "status": "failed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T07:35:38.517Z",
+        "max_fix_files": 3,
+        "attempt_id": "9af0aa7b-32bf-4416-bb03-caa6ae6e5364",
+        "telemetry_run_id": "aex-project-deploy-channel-43ff23ff-f70f-444d-a9e3-98f1aa948393",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-2-frontend-qa.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T07:46:31.275Z",
+        "verdict": "FAIL",
+        "findings": [
+          {
+            "severity": "critical",
+            "cap": "CAP-pdc-migration-notice",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:177-236",
+            "summary": "A capability nao tem superficie nenhuma no painel que roda. Confirmei por grep em todo apps/panel: MigrationNotice, DeployGateDialog, deriveDeployGate e deriveMigrationRequirement nao aparecem em nenhum arquivo fora do proprio DeployGateDialog.tsx e dos testes. O estado 'pending' do card, unico lugar onde AC-pdc-08 poderia viver, renderiza o texto de pendencia, a lista de entregas e o botao showAll, e termina — sem aviso de migrate, sem seletor de ambiente, sem acao de publicar e sem gate. Falha observavel: o cliente abre a aba de deploy de um app github cuja entrega declarou requiresMigrate=true e ve so a lista de commits; a exigencia que PROM-pdc-02 promete ler ANTES da escolha de ambiente nao aparece em lugar nenhum, e nao existe caminho de producao que abra o gate. Confirmo tambem a causa apontada pelo implementador, verificada em execution-plan-project-deploy-channel.json e nao no relatorio dele: nenhuma unidade depois da onda 1 tem DeployChannelCard.tsx nos seus files (phase-3-frontend so toca workspace-role.ts + teste; phase-4-integration so toca page.tsx, com escopo CAP-pdc-project-surface + CAP-pdc-membership-visibility). Nao existe unidade planejada que monte isto: precisa virar uma, ou trabalho explicito da onda de integracao, antes de AC-pdc-08 fechar. Fora dos arquivos desta unidade, entao nao corrigivel aqui."
+          },
+          {
+            "severity": "high",
+            "cap": "CAP-pdc-migration-notice",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/i18n/messages/pt-BR.json",
+            "summary": "As 20 chaves de copy que o gate e o aviso consomem nao existem em nenhum dos dois catalogos. Verifiquei os JSON diretamente: apps.detail.deploy tem as mesmas 13 chaves em pt-BR e en (title, status, enable, lastPublished, neverPublished, publishedBy, commit, emptyHint, pendingSince, pendingSinceNever, deliveryAuthor, showAll, showRecent) e nem 'gate' nem 'migration' estao la. Os componentes chamam useTranslations('apps.detail.deploy.gate') e useTranslations('apps.detail.deploy.migration') e pedem 18 + 2 chaves; so common.cancel ja existe. Falha observavel: assim que alguem montar o gate, o modal que existe justamente para dizer a verdade antes de um passo irreversivel renderiza 'apps.detail.deploy.gate.title', 'apps.detail.deploy.gate.backup' e 'apps.detail.deploy.gate.confirm' no lugar do texto. A suite fica verde porque vi.mock('next-intl') fornece o catalogo inteiro; o mock prova que a LISTA de chaves esta completa, ja que lanca erro em chave faltando, mas nao pode provar que elas existem no catalogo real. Os dois arquivos estao nas write paths do lane frontend e fora dos arquivos permitidos desta unidade, entao nao os toquei."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-migration-notice",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/components/features/DeployGateDialog.tsx",
+            "summary": "A verificacao declarada da unidade tem duas metades e so uma rodou. O smoke do gate no painel real, com e sem exigencia de migrate, nao rodou e nao tem como rodar enquanto os dois achados acima estiverem abertos: sem montagem nao existe caminho de producao que abra o modal, e sem copy ele mostraria caminhos de chave. Concordo com o implementador em nao construir pagina de demonstracao para contornar, porque seria exatamente o caminho paralelo ao que o cliente percorre. Registro como achado e nao como nota porque a coluna de evidencia do AC-pdc-08 no PRD pede nominalmente 'smoke visual dos dois casos (com e sem exigencia)': o AC nao fecha so com markup renderizado, por melhor que ele esteja."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-migration-notice",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "path": "apps/panel/tests/lib/deploy-gate-dialog.test.ts:345-360",
+            "summary": "Os comportamentos de modal em que RULE-pdc-05 se apoia — foco preso, fundo inerte e Escape — sao afirmados lendo o arquivo, nao executando-o: o teste faz readFileSync do dialog.tsx e expect(dialog).toContain('showModal()'). A causa e do projeto e nao da unidade: apps/panel/vitest.config.ts declara environment 'node', entao nao existe DOM e nenhum teste do painel pode montar o componente nem despachar eventos. Falha observavel: se o efeito chamasse showModal() num ref nulo, se a dependencia [open] estivesse errada ou se o elemento nunca montasse, todas essas assercoes continuariam verdes e o gate abriria como caixa comum, sem prender foco e sem responder ao Escape. Nao corrigivel dentro da unidade, porque vitest.config.ts nao esta nos files de nenhuma unidade do plano. O smoke do achado anterior e hoje a unica cobertura possivel desses tres comportamentos."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-migration-notice",
+            "ac": [
+              "AC-pdc-08",
+              "AC-pdc-15"
+            ],
+            "path": "apps/panel/app/globals.css",
+            "summary": "Confirmo a leitura do implementador e refiz a medida: --color-danger (239 68 68) so existe no bloco :root e cascateia para o tema escuro, e a tinta [17 24 39] sobre ele da 4.706:1. Confirmo tambem que o override de classe sobrevive ao twMerge, o que eu duvidava — rodei a composicao real e o resultado e 'border h-10 px-4 border-transparent bg-danger text-[rgb(17_24_39)] hover:bg-danger/90', sem sobra de text-danger nem de bg-danger/10, entao a medida e sobre a tinta que realmente pinta. O que fica aberto e o dono: --color-on-danger nao existe, --color-primary-fg continua 255 255 255 no tema claro (2.28:1 sobre o verde primario, como a onda 1 apontou), e globals.css nao esta nos files de NENHUMA das cinco unidades do plano. Baixo porque o par do gate esta medido e passando, e minha correcao no teste faz a medida falhar alto se a classe mudar; sera alto para quem entregar o botao 'Publicar em producao' no card, que o prototipo pinta como primario e reprovaria AC-pdc-15."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test",
+            "result": "PASS",
+            "detail": "Rodei a suite eu mesmo, antes e depois das minhas duas correcoes: 21 arquivos, 205 testes, todos verdes (1.72s e 1.74s). Bate exatamente com o que o implementador reportou. tests/lib/deploy-gate-dialog.test.ts contribui 14 testes e nenhum outro arquivo regrediu — deploy-channel-card.test.ts (10) e deliveries-route.test.ts (10), das outras unidades desta onda, seguem verdes."
+          },
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+            "result": "PASS",
+            "detail": "Li os 14 testes e confirmo que eles afirmam o que dizem afirmar, sobre markup renderizado por react-dom/server a partir do componente de producao e nao de um stand-in. O bloqueio de AC-pdc-08 esta afirmado nos dois niveis que importam: no markup (backupConfirmed false -> o botao sai com disabled=\"\" e aria-describedby ligado a dica; true -> os dois somem) e no caminho do clique (requestGatePublication devolve { allowed: false, blockedBy: 'backup' } e nao chama onConfirm). O helper isDisabled separa corretamente o atributo disabled das utilidades 'disabled:' que o Button sempre carrega na classe, entao a assercao nao e vacua. RULE-pdc-03 esta afirmada por contraexemplo — commitMsg 'Add prisma migration ...' com artefato de migrations e requiresMigrate false nao produz exigencia — que e a forma certa de testar uma regra de nao inferir."
+          },
+          {
+            "kind": "measurement",
+            "ac": [
+              "AC-pdc-15"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+            "result": "PASS",
+            "detail": "Refiz a conta de contraste da tinta de confirmar a partir dos tokens do globals.css: [17 24 39] sobre --color-danger [239 68 68] da 4.706:1, o valor que o implementador reportou. Verifiquei que --color-danger e --color-warning so existem no bloco :root e cascateiam para [data-theme='dark'], que e a premissa do helper readThemeTokens. Depois da minha correcao a medida passou a ser feita sobre a classe do componente: mutei text-[rgb(17_24_39)] para text-fg e o teste falhou com 'dark / confirm action: expected 3.18 to be greater than or equal to 4.5' (1 failed, 13 passed); restaurei o componente e voltou a 14/14. Antes da correcao essa mesma mutacao passava verde medindo 4.71."
+          },
+          {
+            "kind": "command",
+            "ac": [],
+            "command": "twMerge sobre a composicao real das classes do botao de confirmar",
+            "result": "PASS",
+            "detail": "Duvidei que o override de classe do botao sobrevivesse ao twMerge: se text-danger e text-[rgb(17_24_39)] coexistissem, a ordem no atributo class nao decidiria a cor e a medida de contraste seria sobre uma tinta que nao pinta. Rodei a composicao real (base do cva + variante danger + size md + className da unidade) contra o tailwind-merge do repo e o resultado e '... border h-10 px-4 border-transparent bg-danger text-[rgb(17_24_39)] hover:bg-danger/90'. text-danger, bg-danger/10, border-danger/30 e hover:bg-danger/20 foram todos descartados."
+          },
+          {
+            "kind": "typecheck",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel typecheck",
+            "result": "PASS",
+            "detail": "tsc --noEmit sem erro, antes e depois das minhas correcoes."
+          },
+          {
+            "kind": "command",
+            "ac": [],
+            "command": "aioson rules:check . --changed",
+            "result": "PASS",
+            "detail": "RULES=OK depois das minhas correcoes, com status-change-confirmation OK — o gate e componente do design system e nenhum dos dois arquivos usa confirm/alert/prompt, o que o proprio teste tambem afirma por regex sobre as duas fontes. Confirmo que os dois avisos [MED] que sobram sao de arquivos de outras unidades: apps/core/src/lifecycle/deploy.ts:90 (189 linhas) e apps/panel/components/features/DeployChannelCard.tsx:77 (128 linhas). Nenhum arquivo desta unidade aparece na lista, o que confirma que a extracao de IrreversibleSteps, GateStatusOutput e BackupConfirmation resolveu o aviso que o implementador relatou."
+          },
+          {
+            "kind": "command",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "grep de MigrationNotice/DeployGateDialog/deriveDeployGate/deriveMigrationRequirement em apps/panel",
+            "result": "FAIL",
+            "detail": "Nenhuma ocorrencia fora de components/features/DeployGateDialog.tsx e dos testes. Li tambem o estado 'pending' do DeployChannelCard (linhas 177-236) inteiro: texto de pendencia, lista de entregas e botao showAll, e acaba. Nao ha import, nao ha montagem, nao ha seletor de ambiente e nao ha acao de publicar. Base do achado critico."
+          },
+          {
+            "kind": "command",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "leitura de apps/panel/i18n/messages/{pt-BR,en}.json e dos t() do componente",
+            "result": "FAIL",
+            "detail": "apps.detail.deploy tem as mesmas 13 chaves nos dois catalogos e nem 'gate' nem 'migration' existem em nenhum dos dois. Extrai do componente as 20 chaves consumidas (18 no namespace gate, 2 no migration) mais common.cancel, a unica ja presente. Base do achado alto."
+          },
+          {
+            "kind": "command",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "leitura de .aioson/context/execution-plan-project-deploy-channel.json",
+            "result": "FAIL",
+            "detail": "Verifiquei os files de todas as cinco unidades do plano. Depois da onda 1, nenhuma lista DeployChannelCard.tsx nem os catalogos de i18n: phase-2-backend e core + rota de deliveries, phase-3-frontend e workspace-role.ts + teste, phase-4-integration e so page.tsx com escopo CAP-pdc-project-surface + CAP-pdc-membership-visibility. globals.css nao esta nos files de nenhuma unidade. Confirma, contra o plano e nao contra o relatorio, que CAP-pdc-migration-notice nao tem dono nem para a montagem nem para a copy."
+          },
+          {
+            "kind": "not_run",
+            "ac": [
+              "AC-pdc-08"
+            ],
+            "command": "smoke do gate no painel real, com e sem exigencia de migrate",
+            "result": "BLOCKED",
+            "detail": "Confirmo o BLOCKED do implementador e a razao. Sem montagem nao existe caminho de producao que abra o gate, e sem copy o modal mostraria caminhos de chave. Nao construi pagina de demonstracao nem montei o card para destravar, porque os dois estao fora dos arquivos desta unidade e a primeira seria o caminho paralelo que a disciplina proibe. Como AC-pdc-08 pede nominalmente o smoke visual dos dois casos, a metade visual do AC segue sem evidencia."
+          },
+          {
+            "kind": "command",
+            "ac": [],
+            "command": "pnpm --filter @aioson-play-online/panel lint",
+            "result": "FAIL",
+            "detail": "Confirmo pre-existente e nao relacionado: o script e 'next lint' e nao existe nenhum .eslintrc* nem eslint.config.* em apps/panel, entao o comando pede configuracao interativa de ESLint e nunca conclui em modo nao interativo. O package.json do painel nao e tocado por esta feature — o ultimo commit a mexer nele foi ac8b3b5, o relicenciamento. A verificacao declarada da unidade e o test runner, que esta verde."
+          }
+        ],
+        "corrections": [
+          {
+            "path": "apps/panel/components/ui/dialog.tsx",
+            "summary": "O handler de clique fechava o dialog sempre que event.target fosse o proprio elemento, e o comentario afirmava que 'um clique dentro do painel tem o painel como alvo'. Isso e falso para o anel de padding: o <dialog> e o painel (p-5), entao um clique nos 20px de padding tem o dialog como alvo e dispensava o gate junto com a confirmacao de backup ja dada. Passei a comparar a posicao do ponteiro com o getBoundingClientRect() do painel, que e o que separa backdrop de padding; clique por teclado nao entra porque tem o botao como alvo. Suite e typecheck reexecutados, verdes."
+          },
+          {
+            "path": "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+            "summary": "O teste de contraste media a tinta do botao de confirmar contra o literal CONFIRM_INK = [17,24,39], enquanto o comentario dele prometia impedir que 'uma troca de token regredisse isso silenciosamente' — promessa que o literal nao cumpria, porque nao acompanhava a classe do componente. Troquei por readConfirmInk(token), que le a classe da unica superficie danger solida de DeployGateDialog.tsx e resolve tanto o rgb arbitrario quanto um futuro text-<token> via globals.css. Provei que o guard passou a morder: trocando a classe para text-fg o teste falha com 'dark / confirm action: expected 3.18 to be greater than or equal to 4.5', e antes da correcao passaria medindo 4.71. Componente restaurado; 205 testes verdes."
+          }
+        ],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "Confirmo os dois contract_change do implementador e acrescento que eles nao sao opcionais: sem eles CAP-pdc-migration-notice nao existe no produto, e verifiquei que nenhuma unidade do plano os cobre. Faltam tres coisas, todas fora dos arquivos desta unidade. (1) A copy, colada dentro de apps.detail.deploy nos dois catalogos: namespace 'migration' com title e body; namespace 'gate' com title, summary, summaryOne, irreversibleTitle, stepMigrate, stepBuild, statusTitle, statusPending, statusMigrati",
+            "paths": [
+              "apps/panel/i18n/messages/pt-BR.json",
+              "apps/panel/i18n/messages/en.json",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "Sobre o smoke que ficou pendente: quando a montagem e a copy existirem, os dois casos que AC-pdc-08 pede sao alcancaveis sem fixture — basta uma entrega com requiresMigrate=true (o passo 'prisma migrate deploy' entra na lista de irreversiveis e o aviso aparece no card) e uma com requiresMigrate=false (o passo some, o status diz 'migrations declaradas: nenhuma' e o gate continua exigindo o backup). Vale percorrer o smoke tambem pelo teclado, porque foco preso, fundo inerte e Escape sao hoje afirm",
+            "paths": [
+              "apps/panel/components/ui/dialog.tsx"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "Dois avisos para quem pegar a Fase 3 ou a montagem do card. (1) A medida de contraste do botao de confirmar deixou de ser um literal: readConfirmInk() em deploy-gate-dialog.test.ts le a classe da unica superficie danger solida do DeployGateDialog e resolve tanto text-[rgb(17_24_39)] quanto um futuro text-<token> pelo globals.css. Quando --color-on-danger nascer, trocar a classe por text-on-danger mantem o teste verde sozinho; trocar por qualquer tinta que reprove faz o teste falhar nomeando o te",
+            "paths": [
+              "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+              "apps/panel/components/ui/dialog.tsx"
+            ]
+          }
+        ],
+        "messages_dropped": 0,
+        "corrections_measured": true,
+        "corrections_paths": [
+          "apps/panel/components/ui/dialog.tsx",
+          "apps/panel/tests/lib/deploy-gate-dialog.test.ts"
+        ],
+        "corrections_cap_exceeded": false,
+        "profile": {
+          "source": ".aioson/agents/qa.md",
+          "ok": true,
+          "digest": "87f6fbd1bb062fa2d717ff507a408a5633f3b45ccc5e27137003f161ae242577"
+        }
+      }
+    },
+    "phase-3-frontend": {
+      "id": "phase-3-frontend",
+      "lane": "frontend",
+      "wave": 3,
+      "owner": "lane",
+      "status": "passed",
+      "override": {},
+      "pending_decision": null,
+      "dev": {
+        "status": "passed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T07:46:31.764Z",
+        "attempt_id": "83e96bdd-6218-44b7-8c24-8e7f4c777bd6",
+        "telemetry_run_id": "aex-project-deploy-channel-bf805c46-4f42-42da-9be1-eae6f878cfa1",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-3-frontend.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T07:59:01.317Z",
+        "verdict": "PASS",
+        "findings": [
+          {
+            "kind": "out_of_contract_gap",
+            "severity": "high",
+            "ac": [
+              "AC-pdc-13",
+              "AC-pdc-10"
+            ],
+            "path": "apps/panel/lib/auth-actions.ts",
+            "text": "O portao de login do painel ainda recusa MEMBER, entao o ator do AC-pdc-13 nao consegue chegar a superficie que esta unidade autoriza. requirePanelAccess (auth-actions.ts:401-426) admite o dono da instalacao ou quem checkWorkspaceMembership (auth-actions.ts:596-621) aprovar, e essa funcao filtra explicitamente `role === 'OWNER' || role === 'ADMIN'`. Um MEMBER cai no redirect para /login/ownership-rejection antes de qualquer sessao existir. Enquanto isso valer, `membro le a pendencia inteira` e verdade no modulo e falso no produto, e o smoke com duas contas de papeis diferentes nao tem como passar. A correcao e de uma linha conceitual (aceitar tambem MEMBER no portao, deixando a decisao de publicar para deriveDeployChannelAccess, que ja nega), mas apps/panel/lib/auth-actions.ts nao esta nos arquivos permitidos desta unidade NEM nas write paths do lane frontend, entao nao encostei nele. Precisa de unidade propria ou do dono da integracao."
+          },
+          {
+            "kind": "out_of_contract_gap",
+            "severity": "high",
+            "ac": [
+              "AC-pdc-13",
+              "AC-pdc-10",
+              "AC-pdc-11"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx",
+            "text": "Nenhum consumidor chama o modulo ainda, entao a capacidade existe na camada de decisao e nao na tela. A Fase 4 do plano manda modificar DeployChannelCard.tsx e apps/panel/app/(panel)/apps/[slug]/page.tsx para consumir o papel; os arquivos permitidos desta unidade sao apenas workspace-role.ts e deploy-channel-role.test.ts. Pior: apps/panel/app/(panel)/apps/[slug]/page.tsx nao aparece nas write paths de NENHUM lane deste run, e e ele quem faz a chamada de servidor (resolveCurrentWorkspaceRole) e passa o acesso ao card. Sem essa costura, o card continua oferecendo publicar a qualquer sessao autenticada. O contrato de consumo esta na mensagem para lane:frontend."
+          },
+          {
+            "kind": "out_of_contract_gap",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-13"
+            ],
+            "path": "apps/panel/i18n/messages/pt-BR.json",
+            "text": "A copy que diz que a limitacao e de papel, e nao falta de entrega, ainda nao existe em nenhum dos dois catalogos. O modulo entrega o codigo estavel (publishBlockedBy='role'); o texto e do card. Chaves sugeridas e payload dos dois locales estao na mensagem para integration. Os arquivos de i18n estao nas write paths do lane frontend mas nao nos arquivos permitidos desta unidade, entao nao os toquei."
+          },
+          {
+            "kind": "external_dependency",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-10"
+            ],
+            "path": ".aioson/context/prd-project-deploy-channel.md",
+            "text": "A segunda metade do AC-pdc-10 (`no dashboard do aioson.com, o mesmo usuario ve os workspaces em que e membro, e nao so os que possui`) e codigo do repositorio externo aioson-com, onde a consulta filtra por ownerUserId e ignora ProjectMember. O proprio PRD ja declara isso na linha 125-130 (`o canal atravessa tres repositorios`) e manda tratar a parte externa como dependencia declarada. Este repo entrega a metade do painel, que e a que foi testada aqui. Registrado para que o fechamento do AC nao seja lido como completo com a evidencia local sozinha."
+          },
+          {
+            "kind": "verification_not_run",
+            "severity": "medium",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-13"
+            ],
+            "path": "apps/panel/lib/workspace-role.ts",
+            "text": "O smoke com duas contas de papeis diferentes no dev-vps nao rodou. Esta lane nao tem acesso ao dev-vps nem a credenciais do aioson.com, e o smoke hoje seria vacuo por dois motivos independentes: o MEMBER nao passa do login (finding 1) e o card ainda nao consome o papel (finding 2). Fica para o dono da integracao depois de ambas as costuras."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test",
+            "result": "PASS",
+            "detail": "22 arquivos, 227 testes, tudo verde, incluindo os testes das outras unidades das ondas 1 e 2 (baseline antes desta unidade era 21 arquivos / 205 testes). tests/lib/deploy-channel-role.test.ts traz os 22 testes novos, todos citando um dos tres AC no titulo. AC-pdc-10: administrador nao-dono resolvido por associacao; membro nao-dono alcancando a superficie; a URL da leitura sendo exatamente /api/aioson-play/installations/by-id/inst-0001/members com o Bearer no header e sem parametro de workspace; ser membro de outro workspace nao concedendo nada aqui; o dono resolvido sem nenhuma chamada de rede; instalacao sem vinculo resolvendo ninguem (404 e project_id null). AC-pdc-11: identidade de fora recebendo { ok:false, reason:'not_a_member' } sem id de instalacao, workspace, Bearer, URL nem identidade dos outros membros no payload serializado; varredura das oito causas de falha afirmando o mesmo; as oito causas derivando acesso totalmente fechado; 401 e 403 mantendo causa propria; forma ilegivel negando; identidade anonima negada antes de qualquer leitura. AC-pdc-13: dono e administrador publicando e membro nao; membro lendo a pendencia inteira com publishBlockedBy='role'; a lista de pendencia nao sendo entrada da decisao; rank desconhecido ('GUEST') negando; aioson.com fora do ar negando em vez de assumir rank."
+          },
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "npx vitest run tests/lib/deploy-channel-role.test.ts",
+            "result": "PASS",
+            "detail": "Verificacao focada da unidade: 22 testes, 22 passando, 15ms. Executada de apps/panel."
+          },
+          {
+            "kind": "check",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel typecheck",
+            "result": "PASS",
+            "detail": "tsc --noEmit sem erro, com strict e noUncheckedIndexedAccess do tsconfig.base.json. O modulo e o teste tipam sem cast de conveniencia: as fronteiras nao confiaveis (payload do aioson.com) passam por normalizadores com type guard."
+          },
+          {
+            "kind": "check",
+            "ac": [
+              "AC-pdc-10"
+            ],
+            "command": "aioson rules:check . --changed",
+            "result": "PASS",
+            "detail": "RULES=OK, nenhuma regra quebrada. As duas advertencias MED sao de arquivos de outras unidades (apps/core/src/lifecycle/deploy.ts:90 com 189 linhas logicas e apps/panel/components/features/DeployChannelCard.tsx:77 com 128), nao dos meus dois arquivos. source-code-language-convention OK: identificadores, nomes de arquivo e comentarios do modulo em ingles tecnico."
+          },
+          {
+            "kind": "mutation",
+            "ac": [
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "npx vitest run tests/lib/deploy-channel-role.test.ts (com tres mutacoes deliberadas, revertidas em seguida)",
+            "result": "PASS",
+            "detail": "Prova de que os testes falham quando a implementacao erra, e nao so quando ela existe. (1) canPublishToProduction passando a aceitar MEMBER: 3 testes de AC-pdc-13 falham. (2) deriveDeployChannelAccess passando a conceder acesso total em caso de falha: 4 testes falham, incluindo a varredura das oito causas e o rank desconhecido. (3) a negacao not_a_member passando a carregar o project_id no payload: 3 testes falham, incluindo os dois de vazamento do AC-pdc-11. Arquivo restaurado do backup apos cada mutacao; o estado final e o codigo entregue (suite completa reexecutada verde depois)."
+          },
+          {
+            "kind": "scope",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "git status --porcelain apps/panel",
+            "result": "PASS",
+            "detail": "Os unicos arquivos novos desta unidade sao apps/panel/lib/workspace-role.ts e apps/panel/tests/lib/deploy-channel-role.test.ts. O resto do diff do painel (deploy-actions.ts, i18n, DeployChannelCard.tsx, DeployGateDialog.tsx, dialog.tsx, rota de deliveries e os testes das ondas 1 e 2) ja estava em disco quando esta unidade comecou; nao encostei em nenhum deles."
+          }
+        ],
+        "corrections": [],
+        "messages": [
+          {
+            "to": "lane:frontend",
+            "kind": "contract_change",
+            "text": "CONTRATO DO PAPEL, para quem ligar o card e a page. apps/panel/lib/workspace-role.ts exporta quatro coisas. (1) resolveCurrentWorkspaceRole(options?) -> Promise<WorkspaceRoleResult>: e o ponto de entrada do servidor, ja costurado a sessao (resolveOwnerBearer) e a instalacao em disco; chame na page.tsx (Server Component), nunca no card. (2) resolveWorkspaceRole(query) -> mesma coisa com tudo injetado, para teste. (3) deriveDeployChannelAccess(result) -> DeployChannelAccess, funcao pura, e o que o",
+            "paths": [
+              "apps/panel/lib/workspace-role.ts",
+              "apps/panel/components/features/DeployChannelCard.tsx",
+              "apps/panel/app/(panel)/apps/[slug]/page.tsx"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "BLOQUEIO DO AC-pdc-13 FORA DE QUALQUER WRITE PATH: o MEMBER nao entra no painel. requirePanelAccess (apps/panel/lib/auth-actions.ts:401-426) chama checkWorkspaceMembership (mesmo arquivo, 596-621), que aprova so `role === 'OWNER' || role === 'ADMIN'`; qualquer outro papel vai para /login/ownership-rejection antes de existir sessao. O comentario acima da funcao ainda descreve o painel como single-owner com co-admin, que era verdade antes desta feature. Com CAP-pdc-membership-visibility o portao p",
+            "paths": [
+              "apps/panel/lib/auth-actions.ts"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "contract_change",
+            "text": "COPY QUE FALTA para o AC-pdc-13, para colar dentro de apps.detail.deploy nos dois catalogos (nao toquei nos arquivos: estao no lane, nao nesta unidade). pt-BR: role.memberTitle = Voce le esta pendencia, mas nao publica. | role.memberBody = Publicar em producao e do dono e do administrador do workspace. A entrega esta aqui e continua esperando; o que falta e o papel, nao a entrega. ||| en: role.memberTitle = You can read this pending work, but not publish it. | role.memberBody = Publishing to pro",
+            "paths": [
+              "apps/panel/i18n/messages/pt-BR.json",
+              "apps/panel/i18n/messages/en.json"
+            ]
+          },
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "DUAS DECISOES DO RESOLVEDOR QUE VALE CONHECER ANTES DE REVISAR. (1) O dono da instalacao e respondido localmente, comparando userId com installation.ownerUserId, sem tocar no aioson.com. Isso e deliberado: o rank do dono esta gravado no first run e uma queda do aioson.com nao pode trancar o dono fora da propria producao. So identidade nao-dona vai a rede. (2) Toda causa de falha nega, inclusive `unavailable` e `unknown_role`. Isso significa que, durante uma queda do aioson.com, um ADMIN legitimo",
+            "paths": [
+              "apps/panel/lib/workspace-role.ts"
+            ]
+          }
+        ],
+        "messages_dropped": 0
+      },
+      "qa": {
+        "status": "failed",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "started_at": "2026-09-03T07:59:01.496Z",
+        "max_fix_files": 3,
+        "attempt_id": "ac4e52a0-c579-4476-bb9a-1e935e5c3f88",
+        "telemetry_run_id": "aex-project-deploy-channel-1851d351-8e5f-4cc7-b341-e85fbabb07dc",
+        "report": ".aioson/context/reports/project-deploy-channel/a71a48a8-39fe-44cd-bf2a-2220f318bbda/phase-3-frontend-qa.json",
+        "history": [
+          {
+            "attempt": 1,
+            "host": "claude",
+            "model_requested": "claude-opus-5",
+            "model": "claude-opus-5",
+            "model_resolution_strategy": "unverified_literal",
+            "reasoning_effort": "max",
+            "reason": null
+          }
+        ],
+        "session_id": null,
+        "stalled": true,
+        "finished_at": "2026-09-03T08:11:35.631Z",
+        "verdict": "FAIL",
+        "findings": [
+          {
+            "severity": "high",
+            "cap": "CAP-pdc-membership-visibility",
+            "ac": [
+              "AC-pdc-13",
+              "AC-pdc-10"
+            ],
+            "path": "apps/panel/lib/auth-actions.ts:596-621",
+            "summary": "CONFIRMADO por leitura propria, e concordo com o implementador. O portao de login do painel recusa MEMBER, entao o ator do AC-pdc-13 nunca alcanca a superficie que esta unidade autoriza. checkWorkspaceMembership devolve data.members.some((m) => m.user_id === userId && (m.role === 'OWNER' || m.role === 'ADMIN')); requirePanelAccess (401-426) aceita o dono da instalacao ou quem essa funcao aprovar, e redireciona todo o resto para /login/ownership-rejection antes de qualquer sessao existir. Enquanto isso valer, 'membro le a pendencia inteira' e verdade no modulo e falso no produto. Verifiquei tambem quem poderia consertar: apps/panel/lib/auth-actions.ts nao esta nas write paths de nenhum dos dois lanes nem nos files de nenhuma unidade do execution-plan - phase-4-integration lista apenas page.tsx. Ou seja, o run nao tem dono para esta linha. A correcao conceitual e de uma linha (o portao passa a admitir MEMBER e deixa a decisao de publicar com deriveDeployChannelAccess, que ja nega corretamente), mas precisa de unidade propria. Fora dos meus arquivos corrigiveis, nao toquei."
+          },
+          {
+            "severity": "high",
+            "cap": "CAP-pdc-membership-visibility",
+            "ac": [
+              "AC-pdc-13",
+              "AC-pdc-05"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:46-73",
+            "summary": "DEFEITO NOVO, nao reportado pelo implementador desta unidade, e ataca a primeira metade do AC-pdc-13 ('le a pendencia INTEIRA'). derivePendingDeliveryView refiltra as entregas com deliveredAt > cutoff, onde cutoff = Date.parse(status.lastPublishedAt). Essa e literalmente a rederivacao que o lane backend proibiu por escrito duas vezes em mensagem para lane:frontend ('Rederivar no painel com receivedAt > lastPublishedAt esconde exatamente essa entrega'). Confirmei a cadeia inteira no codigo: PendingDeliveryStore.listPending (pending-delivery-store.ts:166-174) ja filtra publishedAt: null, e lastPublishedAt (208-215) e o maior publishedAt, isto e, o instante da publicacao. Logo o filtro do card nao pode remover entrega publicada - a unica coisa que ele remove e a entrega que chegou DURANTE um deploy anterior, que consume() (190-205) deixa pendente de proposito porque so carimba os deliveryIds do snapshot, e cujo receivedAt e anterior ao carimbo. Cenario concreto: o deploy publica as 10:05 consumindo o snapshot; um push chega as 10:03, ja durante o deploy, e fica com publishedAt null; pendingList devolve essa entrega; o card a esconde porque 10:03 nao e > 10:05; o operador ve 'em dia' com trabalho pendente. Pior, o teste do card em deploy-channel-card.test.ts:242 grava o modelo errado como esperado, com um item de receivedAt 14:19:59 rotulado 'Ja publicado' e a assercao expect(view.visible.some((d) => d.id === 'old')).toBe(false) - um fixture paralelo em vez do contrato de producao. A correcao e apagar o filtro (a lista ja chega recortada; a ordenacao e a fatia de 3 continuam validas) e reescrever esse teste. O arquivo esta nas write paths do lane frontend mas nao nos files desta unidade, entao nao o toquei."
+          },
+          {
+            "severity": "high",
+            "cap": "CAP-pdc-membership-visibility",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "path": "apps/panel/components/features/DeployChannelCard.tsx:18-23",
+            "summary": "CONFIRMADO, e concordo com o implementador. A capability existe na camada de decisao e em nenhuma tela. Grep em todo apps/panel: o unico arquivo que importa '../../lib/workspace-role.js' e o proprio tests/lib/deploy-channel-role.test.ts. DeployChannelCardProps tem exatamente appSlug, installSource, status e deliveries - nenhum campo de acesso ou papel -, entao o card continua oferecendo 'Publicar em producao' a qualquer sessao autenticada. Confirmei tambem a lacuna de propriedade, que e mais estreita do que o implementador descreveu: page.tsx TEM dono (phase-4-integration, cujo done diz 'com o papel resolvido e passado'), mas os files dessa unidade sao apenas apps/panel/app/(panel)/apps/[slug]/page.tsx, e a prop que receberia o papel mora em DeployChannelCard.tsx. Do jeito que o plano esta escrito, quem chamar resolveCurrentWorkspaceRole na page nao tem onde entregar o resultado. A Fase 4 precisa dos dois arquivos, ou a prop precisa de unidade propria antes dela."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-membership-visibility",
+            "ac": [
+              "AC-pdc-13"
+            ],
+            "path": "apps/panel/i18n/messages/pt-BR.json",
+            "summary": "CONFIRMADO por grep nos dois catalogos: nao ha memberTitle, memberBody nem qualquer grupo role em pt-BR.json ou en.json. O modulo entrega o codigo estavel (publishBlockedBy: 'role'), mas a segunda metade do AC-pdc-13 e textual - 'a superficie diz que a limitacao e de papel, nao falta de entrega' - e esse texto nao existe. Os dois arquivos estao nas write paths do lane frontend e nao nos files desta unidade. O implementador deixou o payload sugerido dos dois locales na mensagem para integration; e copy razoavel e nao encontrei objecao a ela."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-membership-visibility",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-13"
+            ],
+            "path": "apps/panel/lib/workspace-role.ts",
+            "summary": "A verificacao declarada desta unidade tem duas partes e so uma rodou. A suite citando os tres AC esta verde e eu a rodei; o 'smoke com duas contas de papeis diferentes' nao rodou. Nao e apenas falta de acesso ao dev-vps: hoje o smoke seria vacuo por duas razoes independentes e ja confirmadas - o MEMBER nao passa do login, e o card nao consome o papel. Fica para o dono da integracao depois das duas costuras, e ate la nenhuma evidencia local sozinha fecha AC-pdc-10 e AC-pdc-13."
+          },
+          {
+            "severity": "medium",
+            "cap": "CAP-pdc-membership-visibility",
+            "ac": [
+              "AC-pdc-10"
+            ],
+            "path": ".aioson/context/prd-project-deploy-channel.md:105",
+            "summary": "Dependencia externa, confirmada no proprio PRD. A segunda metade do AC-pdc-10 ('no dashboard do aioson.com, o mesmo usuario ve os workspaces em que e membro, e nao so os que possui') e codigo do repositorio aioson-com, onde a consulta que serve a lista filtra por ownerUserId e ignora ProjectMember (PRD linha 105). A linha 129 ja manda o Planner tratar a parte externa como dependencia declarada. Este repo entrega a metade do painel, que foi a testada aqui. Registrado para que o fechamento do AC nao seja lido como completo com a evidencia local sozinha."
+          },
+          {
+            "severity": "low",
+            "cap": "CAP-pdc-membership-visibility",
+            "ac": [
+              "AC-pdc-10"
+            ],
+            "path": "apps/panel/lib/auth-actions.ts:596",
+            "summary": "O painel passa a ter dois leitores do mesmo endpoint de membros do aioson.com, com politicas de rank divergentes e sem normalizador compartilhado: checkWorkspaceMembership (auth-actions.ts:596, devolve boolean e colapsa toda falha em false) e resolveWorkspaceRole (workspace-role.ts:114, devolve causa tipada). Impacto concreto: uma mudanca no payload de /api/aioson-play/installations/by-id/{id}/members precisa ser feita em dois lugares, e o que ficar para tras falha silenciosamente negando. A divergencia de hoje sobre MEMBER e o finding high acima; quando ele for corrigido, vale fazer o portao consumir resolveWorkspaceRole em vez de manter o segundo leitor."
+          }
+        ],
+        "evidence": [
+          {
+            "kind": "test",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "pnpm --filter @aioson-play-online/panel test",
+            "result": "PASS",
+            "detail": "Rodada por mim duas vezes, antes e depois da minha correcao, com o mesmo resultado: 22 arquivos, 227 testes, tudo verde. tests/lib/deploy-channel-role.test.ts contribui 22 testes e todos citam um dos tres AC no titulo. Confere com o baseline que o implementador reportou (21 arquivos / 205 testes antes desta unidade)."
+          },
+          {
+            "kind": "mutation",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "npx vitest run tests/lib/deploy-channel-role.test.ts (5 mutacoes deliberadas, revertidas uma a uma)",
+            "result": "PASS",
+            "detail": "Verificacao independente de que os testes falham quando a implementacao erra. Tres mutacoes que o implementador nao tentou: (a) identidade casada por posicao - troquei memberUserId(candidate) === userId por true - 8 testes morrem, entre eles os dois de vazamento do AC-pdc-11 e o de sessao de membro; (b) vazamento parcial de existencia - a negacao passa a devolver visible: true com publishBlockedBy: 'role' - 4 morrem, incluindo a varredura das oito causas; (c) mensagem de erro de rede atravessando a fronteira - { reason: 'unavailable', detail: String(err) } - 2 morrem, incluindo a varredura de vazamento. Reconferi tambem duas do implementador: canPublishToProduction aceitando MEMBER mata 3, e a negacao totalmente aberta mata 4. Depois de cada mutacao restaurei do backup; md5 de workspace-role.ts identico ao entregue no inicio e no fim (9170f100298e63bd9e57d6a736a55f3e), e o backup foi removido."
+          },
+          {
+            "kind": "mutation",
+            "ac": [
+              "AC-pdc-13"
+            ],
+            "command": "npx vitest run tests/lib/deploy-channel-role.test.ts (mutante: lista de pendencia vazia leva a culpa)",
+            "result": "PASS",
+            "detail": "Prova de que a minha correcao vale. Mudei a assinatura para deriveDeployChannelAccess(result, pending: unknown[] = []) e fiz uma lista vazia zerar o publishBlockedBy de um MEMBER, que e literalmente a atribuicao de culpa que o AC-pdc-13 proibe. Com a guarda corrigida, o teste 'the pending list has no vote in the block' falha pelo nome (2 testes falham no total). Com a assercao antiga ele teria sobrevivido: rodei um probe em node e (a)=>0, (a,b=0)=>0 e (a,...r)=>0 tem todos Function.length === 1, entao a aridade nao distinguia a assinatura mutada da original."
+          },
+          {
+            "kind": "check",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "npx tsc --noEmit -p tsconfig.json (em apps/panel)",
+            "result": "PASS",
+            "detail": "Exit code 0 e zero linhas de saida, depois da minha correcao, com strict e noUncheckedIndexedAccess herdados de tsconfig.base.json. Confirma a evidencia do implementador, que eu tinha medido antes de tocar no arquivo e remedi depois."
+          },
+          {
+            "kind": "check",
+            "ac": [
+              "AC-pdc-10"
+            ],
+            "command": "aioson rules:check . --changed",
+            "result": "PASS",
+            "detail": "RULES=OK antes e depois da correcao, nenhuma regra quebrada. As duas advertencias MED continuam sendo de arquivos de outras unidades (apps/core/src/lifecycle/deploy.ts:90 com 189 linhas logicas e apps/panel/components/features/DeployChannelCard.tsx:77 com 128); a minha edicao nao acrescentou nenhuma. source-code-language-convention OK: o comentario que escrevi no teste esta em ingles tecnico, como o resto do arquivo."
+          },
+          {
+            "kind": "review",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-13"
+            ],
+            "command": "leitura de auth-actions.ts, session-store.ts, owner-bearer.ts e installation-store.ts",
+            "result": "PASS",
+            "detail": "Conferi a juncao de identidade em vez de aceitar o nome do campo. resolveOwnerBearer devolve ownerUserId: active.ownerUserId, e a sessao e criada com ownerUserId: input.payload.user_id (auth-actions.ts:582), isto e, a identidade autenticada e nao o dono da instalacao - o nome do campo e legado. Logo resolveCurrentWorkspaceRole passa a identidade certa como userId e installation.ownerUserId como dono, e ADMIN e MEMBER se resolvem por associacao como o AC-pdc-10 exige. Verifiquei tambem PrismaInstallationStore.get() (installation-store.ts:46) devolvendo aiosonPlayId e ownerUserId, e o encodeURIComponent no aiosonPlayId fechando a unica juncao de path da URL de membros."
+          },
+          {
+            "kind": "review",
+            "ac": [
+              "AC-pdc-13"
+            ],
+            "command": "leitura de DeployChannelCard.tsx, deploy-actions.ts, pending-delivery-store.ts e deploy.ts",
+            "result": "FAIL",
+            "detail": "Rastreei a cadeia da pendencia de ponta a ponta e ela quebra no card. listPending (pending-delivery-store.ts:166-174) filtra publishedAt: null; lastPublishedAt (208-215) e o maior publishedAt, ou seja, o instante da publicacao; consume (190-205) carimba so os deliveryIds do snapshot. O card entao chama derivePendingDeliveryView(deliveries, status.lastPublishedAt, expanded) (DeployChannelCard.tsx:90-93), que descarta tudo que nao satisfaca deliveredAt > cutoff. Uma entrega que chega durante o deploy tem publishedAt null e receivedAt anterior ao carimbo, entao some da tela. Base do finding high sobre DeployChannelCard.tsx:46-73."
+          },
+          {
+            "kind": "scope",
+            "ac": [
+              "AC-pdc-10",
+              "AC-pdc-11",
+              "AC-pdc-13"
+            ],
+            "command": "git status --porcelain apps/panel",
+            "result": "PASS",
+            "detail": "O unico arquivo que editei foi apps/panel/tests/lib/deploy-channel-role.test.ts, um dos dois arquivos desta unidade - 1 de 3 do orcamento de correcao. apps/panel/lib/workspace-role.ts termina identico ao entregue (md5 conferido). O restante do diff do painel ja estava em disco quando comecei e nao foi tocado. Nenhum arquivo temporario ficou para tras."
+          }
+        ],
+        "corrections": [
+          {
+            "path": "apps/panel/tests/lib/deploy-channel-role.test.ts",
+            "summary": "O teste 'AC-pdc-13: the pending list has no vote in the block, so it can never be blamed' guardava a invariante com expect(deriveDeployChannelAccess.length).toBe(1). Aridade nao prova isso: rodei um probe em node e (a) => 0, (a, b = 0) => 0 e (a, ...rest) => 0 tem todos length === 1, ou seja, as duas formas mais provaveis de alguem empurrar a lista de pendencia para dentro da decisao - parametro opcional ou rest - atravessavam a guarda intactas. Substitui pela verificacao comportamental correspondente: chamo a funcao com uma lista vazia e com uma lista populada como segundo argumento e exijo a mesma resposta do baseline, porque uma assinatura que passasse a ler a lista teria de responder diferente nos dois casos. Adicionei os imports de tipo DeployChannelAccess e WorkspaceRoleResult que a nova forma usa. Verifiquei que a guarda agora morde: com deriveDeployChannelAccess(result, pending: unknown[] = []) culpando a lista vazia (publishBlockedBy null em vez de 'role'), esse teste falha pelo nome; sob a assercao antiga ele teria sobrevivido, porque .length continuaria 1. Nenhuma assercao foi enfraquecida e a implementacao nao foi tocada - workspace-role.ts termina byte a byte igual ao entregue (md5 9170f100298e63bd9e57d6a736a55f3e antes e depois de todas as mutacoes)."
+          }
+        ],
+        "messages": [
+          {
+            "to": "integration",
+            "kind": "note",
+            "text": "VEREDITO E O QUE ELE SIGNIFICA. FAIL nao e sobre a qualidade do modulo: workspace-role.ts esta correto, verificado e resistiu a cinco mutacoes, e nao mudei uma linha dele. O FAIL e porque a verificacao declarada da unidade inclui o smoke com duas contas e ele nao rodou, e porque restam findings high. Para fechar CAP-pdc-membership-visibility faltam tres costuras, nenhuma delas nos arquivos desta unidade: (1) admitir MEMBER em requirePanelAccess/checkWorkspaceMembership, em apps/panel/lib/auth-ac",
+            "paths": [
+              "apps/panel/lib/auth-actions.ts",
+              "apps/panel/components/features/DeployChannelCard.tsx",
+              "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+              "apps/panel/i18n/messages/pt-BR.json",
+              "apps/panel/i18n/messages/en.json"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "contract_change",
+            "text": "O CARD ESTA REDERIVANDO O RECORTE DE PENDENCIA E O BACKEND JA TINHA PROIBIDO ISSO. derivePendingDeliveryView (DeployChannelCard.tsx:46-73) filtra por receivedAt > lastPublishedAt. O dono do recorte e o backend e o criterio e published_at IS NULL, nao comparacao de data - o dev do backend e depois a QA do backend mandaram essa mesma mensagem para este lane. Como pendingList ja devolve so o que nao foi publicado, esse filtro nao remove nada publicado; remove a entrega que chegou durante um deploy ",
+            "paths": [
+              "apps/panel/components/features/DeployChannelCard.tsx",
+              "apps/panel/tests/lib/deploy-channel-card.test.ts"
+            ]
+          },
+          {
+            "to": "lane:frontend",
+            "kind": "note",
+            "text": "CONTRATO DO PAPEL CONFERIDO - pode construir sobre ele. Verifiquei as quatro exportacoes de workspace-role.ts e as duas decisoes que o implementador anunciou, e as duas se sustentam. O dono ser respondido localmente esta correto e e importante: resolveOwnerBearer devolve a identidade AUTENTICADA (a sessao e criada com ownerUserId: input.payload.user_id, auth-actions.ts:582), nao o dono da instalacao, entao a comparacao com installation.ownerUserId e legitima e uma queda do aioson.com nao tranca ",
+            "paths": [
+              "apps/panel/lib/workspace-role.ts",
+              "apps/panel/components/features/DeployChannelCard.tsx"
+            ]
+          },
+          {
+            "to": "unit:phase-4-integration",
+            "kind": "note",
+            "text": "Sobre o teste que eu corrigi nesta unidade: a guarda 'a lista de pendencia nao vota no bloqueio' agora chama deriveDeployChannelAccess com um segundo argumento (lista vazia e lista populada) e exige a mesma resposta, em vez de medir Function.length. Se a Fase 4 precisar mesmo passar a pendencia para a decisao de acesso, esse teste vai falhar pelo nome - e isso e intencional, porque e exatamente o que o AC-pdc-13 proibe: o bloqueio tem de ser atribuivel ao papel e nunca a ausencia de entrega. Se ",
+            "paths": [
+              "apps/panel/tests/lib/deploy-channel-role.test.ts"
+            ]
+          }
+        ],
+        "messages_dropped": 0,
+        "corrections_measured": true,
+        "corrections_paths": [
+          "apps/panel/tests/lib/deploy-channel-role.test.ts"
+        ],
+        "corrections_cap_exceeded": false,
+        "profile": {
+          "source": ".aioson/agents/qa.md",
+          "ok": true,
+          "digest": "87f6fbd1bb062fa2d717ff507a408a5633f3b45ccc5e27137003f161ae242577"
+        }
+      }
+    },
+    "phase-4-integration": {
+      "id": "phase-4-integration",
+      "lane": null,
+      "wave": 4,
+      "owner": "integration",
+      "status": "integration",
+      "override": {},
+      "pending_decision": null,
+      "dev": {
+        "status": "pending"
+      },
+      "qa": {
+        "status": "not_applicable"
+      }
+    }
+  },
+  "decisions": [],
+  "findings": [
+    {
+      "check": "unanswered_question",
+      "severity": "medium",
+      "unit": "phase-1-frontend",
+      "lane": "frontend",
+      "wave": 1,
+      "stage": "dev",
+      "to": "lane:frontend",
+      "text": "A Fase 3 usa botao primario para 'Publicar em producao'. Com --color-primary-fg: 255 255 255 no tema claro isso da 2.28:1 e reprova o AC-pdc-15. O prototipo ja registra a correcao para 13 17 23. Assumo que quem tiver globals.css nas write paths aplica; se ninguem tiver, isso precisa virar unidade propria antes da Fase 3 fechar.",
+      "paths": [
+        "apps/panel/app/globals.css"
+      ],
+      "message": "phase-1-frontend (dev) asked lane:frontend: A Fase 3 usa botao primario para 'Publicar em producao'. Com --color-primary-fg: 255 255 255 no tema claro isso da 2.28:1 e reprova o AC-pdc-15. O prototipo ja registra a correcao para 13 17 23. Assumo que quem tiver globals.css nas write paths aplica; se ninguem tiver, isso precisa virar unidade propria antes da Fase 3 fechar. — the process that asked is gone; the integration owner answers"
+    }
+  ],
+  "scope": {
+    "measured": true,
+    "waves": {
+      "1": {
+        "measured": true,
+        "changed": [
+          "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+          "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+          "apps/core/src/delivery/pending-delivery-store.ts",
+          "apps/core/tests/delivery/pending-delivery-store.test.ts",
+          "apps/panel/components/features/DeployChannelCard.tsx",
+          "apps/panel/tests/lib/deploy-channel-card.test.ts",
+          "apps/core/tests/api/delivery-channel.test.ts"
+        ],
+        "findings": []
+      },
+      "2": {
+        "measured": true,
+        "changed": [
+          "apps/core/src/lifecycle/deploy.ts",
+          "apps/core/src/delivery/artifact-fetcher.ts",
+          "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+          "apps/panel/app/api/deliveries/route.ts",
+          "apps/panel/components/features/DeployGateDialog.tsx",
+          "apps/panel/components/ui/dialog.tsx",
+          "apps/panel/tests/lib/deliveries-route.test.ts",
+          "apps/panel/tests/lib/deploy-gate-dialog.test.ts"
+        ],
+        "findings": []
+      },
+      "3": {
+        "measured": true,
+        "changed": [
+          "apps/panel/lib/workspace-role.ts",
+          "apps/panel/tests/lib/deploy-channel-role.test.ts"
+        ],
+        "findings": []
+      }
+    }
+  },
+  "integration": {
+    "owner": "dev",
+    "units": [
+      "phase-4-integration"
+    ],
+    "role": null,
+    "status": "pending"
+  },
+  "spawner": null
+}

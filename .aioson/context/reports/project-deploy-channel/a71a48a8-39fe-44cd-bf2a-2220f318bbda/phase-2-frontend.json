@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "8d6d1139-642d-4949-91ea-ebb414648269",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "frontend",
+  "phase": "phase-2-frontend",
+  "wave": 2,
+  "capabilities": ["CAP-pdc-migration-notice"],
+  "acceptance_criteria": ["AC-pdc-08"],
+  "write_paths": [
+    "apps/panel/lib/deploy-actions.ts",
+    "apps/panel/lib/workspace-role.ts",
+    "apps/panel/components/features/DeployChannelCard.tsx",
+    "apps/panel/components/features/DeployGateDialog.tsx",
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/deploy-channel-card.test.ts",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "files_touched": [
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/components/features/DeployGateDialog.tsx",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts"
+  ],
+  "started_at": "2026-09-03T07:18:00.000Z",
+  "finished_at": "2026-09-03T07:32:00.000Z",
+  "verdict": "PASS",
+  "summary": "Entreguei o primitivo de modal que faltava no design system e o gate de producao com os elementos do gate do desktop: os passos irreversiveis nomeados um a um, a saida de estado anterior a publicacao, o backup a confirmar e o botao que so libera depois da confirmacao. O modal e o <dialog> nativo aberto por showModal(), o que traz foco preso, fundo inerte e Escape da plataforma; nenhum confirm nativo aparece em lugar nenhum (RULE-pdc-05). A exigencia de migrate vem so da declaracao do dev que viaja com o push (RULE-pdc-03): deriveMigrationRequirement ignora mensagem de commit e artefato, e MigrationNotice e o aviso que o card monta acima da escolha de ambiente. `pnpm --filter @aioson-play-online/panel test` verde: 21 arquivos, 205 testes, 14 deles novos e citando AC-pdc-08. Duas costuras do AC ficam fora dos arquivos permitidos desta unidade e estao em findings: as chaves de copy dos dois catalogos e a montagem do gate e do seletor de ambiente no DeployChannelCard.",
+  "findings": [
+    {
+      "kind": "out_of_contract_gap",
+      "severity": "high",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "text": "O gate e o aviso de migrate consomem apps.detail.deploy.gate.* e apps.detail.deploy.migration.*, que ainda nao existem em nenhum dos dois catalogos. Os arquivos de i18n estao nas write paths do lane frontend mas nao nos arquivos permitidos desta unidade, entao nao os toquei. Ate alguem colar as chaves, o painel real renderiza o caminho da chave no lugar do texto. O payload exato dos dois locales esta na mensagem para integration, e o mock do teste o espelha chave a chave (o mock lanca erro em chave faltando, entao a lista esta completa)."
+    },
+    {
+      "kind": "out_of_contract_gap",
+      "severity": "high",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx",
+      "text": "Nenhuma onda do plano modifica o DeployChannelCard depois da onda 1: a Execution Sequence lista o card so em 1-frontend, e o 'modify DeployChannelCard' que a Fase 3 do plano pede nao virou unidade. Falta portanto quem monte o seletor de ambiente, o MigrationNotice acima dele e o botao que abre o gate. Enquanto isso a primeira metade do AC-pdc-08 (a exigencia lida antes da escolha de ambiente) existe como componente testado e nao como superficie observavel no painel. Os componentes estao prontos para montagem: MigrationNotice({ requirement }) e DeployGateDialog({ open, appName, gate, databaseName, publishing, onCancel, onConfirm }), com gate = deriveDeployGate(deliveries, { host, lastPublishedCommit, lastPublishedAt })."
+    },
+    {
+      "kind": "verification_not_run",
+      "severity": "medium",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/components/features/DeployGateDialog.tsx",
+      "text": "O smoke do gate no painel real, com e sem exigencia de migrate, nao rodou. Ele depende dos dois gaps acima: sem as chaves de copy o modal mostra caminhos de chave, e sem a montagem no card nao ha como abri-lo pelo caminho de producao. Nao construi pagina de demonstracao para contornar isso, porque seria justamente o caminho paralelo ao que o usuario abre. Os dois casos do smoke estao cobertos por markup renderizado no teste: com migrate declarado o passo `prisma migrate deploy` aparece na lista de irreversiveis; sem migrate ele some e o gate segue exigindo o backup."
+    },
+    {
+      "kind": "risk",
+      "severity": "medium",
+      "ac": ["AC-pdc-08", "AC-pdc-15"],
+      "path": "apps/panel/app/globals.css",
+      "text": "O botao de confirmar e danger solido, como o prototipo o pinta, e o painel nao tem tinta para esse fundo: a variante danger do Button usa text-danger sobre a propria tinta a 10%, o que da 3.30:1 e reprova AC-pdc-15. Usei na classe o valor que o prototipo propoe como --color-on-danger (17 24 39), que da 4.71:1 sobre --color-danger nos dois temas, porque o bloco dark nao restata --color-danger. O par esta medido no teste. Quando globals.css ganhar o token, a classe vira text-on-danger. globals.css continua fora das write paths de qualquer lane, exatamente como a onda 1 apontou para --color-primary-fg."
+    },
+    {
+      "kind": "scope_note",
+      "severity": "info",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/components/features/DeployGateDialog.tsx",
+      "text": "A saida de estado do gate carrega so o que o IF-001 ja devolve: entregas pendentes com o intervalo de commits, migrations declaradas, o commit que esta em producao com a data, e o destino. O gate do desktop mostra tambem tabelas, linhas e uptime do processo pm2; nenhuma interface deste plano fornece esses numeros, e inventa-los seria mentir na tela que existe para dizer a verdade antes de um passo irreversivel. Fechar a paridade inteira exige um preflight novo no core (algo como deploy.publishPreflight), que nao esta em nenhuma onda."
+    },
+    {
+      "kind": "scope_note",
+      "severity": "info",
+      "ac": ["AC-pdc-08"],
+      "path": "apps/panel/components/ui/dialog.tsx",
+      "text": "O primitivo nasceu generico e minimo: Dialog, DialogTitle, DialogDescription e DialogFooter. UninstallConfirm, TwoFactorCard, ManagedDatabaseCard e UpdateAppButton usam hoje <div role=dialog aria-modal=false> inline, que nao prende foco nem responde a Escape; migra-los para este primitivo e ganho real de RULE-pdc-05, mas esta fora do escopo desta unidade e nao encostei neles."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Copy que falta, para colar dentro de apps.detail.deploy nos dois catalogos, ao lado do que a onda 1 ja escreveu. Sao exatamente as chaves que os componentes consomem. pt-BR: migration.title = Esta entrega exige migrate. | migration.body = Declarado por {author} no push de {commit}. Publicar em producao roda a migration antes de subir. | gate.title = Publicar o {app} em producao | gate.summary = {count} entregas, da {from} a {to}. | gate.summaryOne = 1 entrega: {commit}. | gate.irreversibleTitle = Passos irreversiveis nesta publicacao | gate.stepMigrate = altera o schema e nao desfaz sozinho | gate.stepBuild = troca do build servido em {host} | gate.statusTitle = Estado antes de publicar | gate.statusPending = entregas pendentes | gate.statusMigrations = migrations declaradas | gate.statusNone = nenhuma | gate.statusCurrent = em producao agora | gate.statusNever = nunca publicado | gate.statusTarget = destino | gate.backup = Fiz o backup do banco e confirmo que ele esta integro. | gate.backupWithDatabase = Fiz o backup de {database} e confirmo que ele esta integro. | gate.blockedByBackup = Confirme o backup para liberar a publicacao. | gate.confirm = Publicar em producao | gate.publishing = Publicando em producao... ||| en: migration.title = This delivery requires migrate. | migration.body = Declared by {author} in the {commit} push. Publishing to production runs the migration before it goes up. | gate.title = Publish {app} to production | gate.summary = {count} deliveries, from {from} to {to}. | gate.summaryOne = 1 delivery: {commit}. | gate.irreversibleTitle = Irreversible steps in this publication | gate.stepMigrate = changes the schema and does not undo itself | gate.stepBuild = swaps the build served at {host} | gate.statusTitle = State before publishing | gate.statusPending = pending deliveries | gate.statusMigrations = declared migrations | gate.statusNone = none | gate.statusCurrent = in production now | gate.statusNever = never published | gate.statusTarget = target | gate.backup = I made the database backup and confirm it is intact. | gate.backupWithDatabase = I made the {database} backup and confirm it is intact. | gate.blockedByBackup = Confirm the backup to release the publication. | gate.confirm = Publish to production | gate.publishing = Publishing to production... ||| Os acentos foram omitidos aqui so por seguranca de encoding deste relatorio; escreva o texto acentuado no catalogo. Vale trocar gate.summary e gate.summaryOne por um plural ICU unico, como status.pending ja faz.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Montagem que falta no DeployChannelCard, estado 'pending'. const requirement = deriveMigrationRequirement(deliveries); e <MigrationNotice requirement={requirement} /> acima do seletor de ambiente, porque RULE-pdc-03 exige que a exigencia seja lida antes da escolha e nao depois. const gate = deriveDeployGate(deliveries, { host, lastPublishedCommit: status.lastPublishedCommit, lastPublishedAt: status.lastPublishedAt }); deriveDeployGate devolve null quando nao ha entrega pendente, e nesse caso nao existe gate para abrir. O botao 'Publicar em producao' faz setGateOpen(true) e nunca publica direto; a publicacao acontece no onConfirm: <DeployGateDialog open={gateOpen} appName={appSlug} gate={gate} databaseName={databaseName} publishing={isPublishing} onCancel={() => setGateOpen(false)} onConfirm={publish} />. host e databaseName vem da pagina de detalhe (app.domains e o resultado de listDatabasesForAppAction), entao a onda de integracao precisa passa-los ao card.",
+      "paths": ["apps/panel/components/features/DeployChannelCard.tsx", "apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O plano nao tem onda que modifique DeployChannelCard depois da onda 1, embora as Fases 3 e 4 do plano digam 'modify DeployChannelCard'. Quem fechar a feature precisa decidir se isso vira unidade nova no lane frontend ou trabalho da onda de integracao. Sem essa decisao, AC-pdc-08 fica com metade da evidencia (componente testado) e sem a outra (superficie do painel), e o mesmo vale para o papel MEMBER da Fase 4, que tambem so existe no card.",
+      "paths": ["apps/panel/components/features/DeployChannelCard.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "Contrato do gate, para quem montar o card. DeployGateDialog e dono da confirmacao de backup: ela nasce falsa e volta a falsa toda vez que o dialog fecha, entao uma confirmacao nunca sobrevive a publicacao em que foi dada e o chamador nao precisa reseta-la. O chamador so passa open e publishing, e recebe onCancel e onConfirm. O bloqueio nao mora no atributo disabled: requestGatePublication({ backupConfirmed, publishing }, onConfirm) decide de novo no clique e devolve { allowed, blockedBy: 'backup' | 'publishing' | null }, entao um segundo clique durante a publicacao tambem nao passa. MigrationNotice devolve null quando nada foi declarado, entao pode ser montado sem condicional em volta.",
+      "paths": ["apps/panel/components/features/DeployGateDialog.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Dois detalhes do primitivo que economizam depuracao. O <dialog> nunca recebe o atributo `open`: quem abre e showModal() no efeito, porque so ele traz foco preso, fundo inerte e Escape; passar `open` ao elemento troca o modal por uma caixa comum sem nenhum desses comportamentos, e o teste afirma essa ausencia para que ninguem 'conserte' isso. E o Dialog delega o fechamento ao dono: o cancel do Escape e o clique no backdrop apenas chamam onClose, entao um dono que nao pode ser interrompido (publicacao em curso) simplesmente ignora o pedido, que e como o gate se comporta.",
+      "paths": ["apps/panel/components/ui/dialog.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Sobre a pergunta que a onda 1 deixou quanto a --color-primary-fg: o gate nao usa botao primario, entao ela continua aberta para quem entregar 'Publicar em producao' no card. O que apareceu no caminho e que a variante `danger` do Button tem o mesmo problema por outro motivo: text-danger sobre bg-danger/10 da 3.30:1. Quem editar globals.css deveria levar as duas correcoes juntas: --color-primary-fg: 13 17 23 no tema claro e um --color-on-danger: 17 24 39 valido nos dois temas.",
+      "paths": ["apps/panel/app/globals.css", "apps/panel/components/ui/button.tsx"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-08"],
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "21 arquivos, 205 testes, tudo verde, incluindo os testes das outras unidades desta onda. tests/lib/deploy-gate-dialog.test.ts traz 14 testes novos, todos citando AC-pdc-08: a declaracao lida do push e nunca inferida; a atribuicao a entrega declarante mais recente; o aviso do card com autor e commit; os elementos do gate do desktop em ordem de leitura; o bloqueio sem confirmacao de backup e a liberacao com ela; o guard que decide no clique; a publicacao sem migrate que continua exigindo backup; entrega unica e app nunca publicado; o gate travado durante a publicacao; e o modal como <dialog> nativo, sem confirm nativo em nenhum dos dois arquivos."
+    },
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-08"],
+      "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+      "result": "PASS",
+      "detail": "14 de 14 no arquivo da unidade. O bloqueio e afirmado sobre o markup renderizado por react-dom/server: com backupConfirmed false o botao 'Publicar em producao' sai com o atributo disabled e a dica 'Confirme o backup...' ligada por aria-describedby; com true o atributo some e a dica tambem. O mesmo bloqueio e afirmado no caminho do clique: requestGatePublication com backup nao confirmado devolve { allowed: false, blockedBy: 'backup' } e nao chama onConfirm. RULE-pdc-03 e afirmada pelo contraexemplo: uma entrega com mensagem 'Add prisma migration 20260903_add_archived_at' e artefato de migrations, mas com requiresMigrate false, nao produz exigencia nem passo migrate."
+    },
+    {
+      "kind": "measurement",
+      "ac": ["AC-pdc-15"],
+      "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/deploy-gate-dialog.test.ts",
+      "result": "PASS",
+      "detail": "Contraste medido sobre os tokens do proprio globals.css, nos dois temas: tinta do confirmar sobre danger solido 4.71:1; corpo do dialog sobre card; descricao em secondary sobre card; saida de estado sobre subtle; passos irreversiveis sobre danger a 5% no card; aviso de migrate sobre warning a 5% no card. Todos >= 4.5:1. Toda medida de espaco dos dois arquivos novos esta na grade de 4px, incluindo os valores arbitrarios (520px, 2rem, 24px, 48px, 132px), e text-muted, a unica tinta do painel que reprova no fundo claro, fica cercado por assercao."
+    },
+    {
+      "kind": "typecheck",
+      "ac": ["AC-pdc-08"],
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit sem erro."
+    },
+    {
+      "kind": "command",
+      "ac": [],
+      "command": "aioson rules:check . --changed",
+      "result": "PASS",
+      "detail": "RULES=OK. status-change-confirmation OK: o gate e componente do design system, sem dialogo nativo do navegador. O primeiro run acusou DeployGateForm com 92 linhas logicas contra o limite de 60; extrai IrreversibleSteps, GateStatusOutput e BackupConfirmation e o aviso saiu. Os dois avisos que sobram sao de arquivos de outras unidades: apps/core/src/lifecycle/deploy.ts e DeployChannelCard.tsx."
+    },
+    {
+      "kind": "not_run",
+      "ac": ["AC-pdc-08"],
+      "command": "smoke do gate no painel real, com e sem exigencia de migrate",
+      "result": "BLOCKED",
+      "detail": "Bloqueado por dois arquivos fora dos arquivos permitidos desta unidade: as chaves de copy nos dois catalogos e a montagem do gate no DeployChannelCard. Sem eles nao ha como abrir o gate pelo caminho que o usuario percorre, e uma pagina de demonstracao para contornar isso seria o caminho paralelo que a disciplina proibe. Os dois casos ficam cobertos por markup renderizado ate a integracao acontecer."
+    },
+    {
+      "kind": "command",
+      "ac": [],
+      "command": "pnpm --filter @aioson-play-online/panel lint",
+      "result": "FAIL",
+      "detail": "Pre-existente e nao relacionado a esta unidade: `next lint` pede configuracao interativa de ESLint porque o painel nao tem arquivo de config, entao o script nunca conclui em modo nao interativo. Nao mexi nisso; a verificacao declarada da unidade e o test runner, que esta verde."
+    }
+  ]
+}

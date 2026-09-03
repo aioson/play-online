@@ -360,6 +360,12 @@ model App {
   gitRepoUrl            String?          @map("git_repo_url") @db.VarChar(512)
   gitBranch             String?          @default("main") @map("git_branch") @db.VarChar(128)
   gitLastCommit         String?          @map("git_last_commit") @db.VarChar(40)
+  /// Canal Projetos (project-deploy-channel, CAP-pdc-project-registration).
+  /// Enabling is the owner's deliberate act (RULE-pdc-11): no push ever flips
+  /// this. Additive and false by default, so an app without the channel is
+  /// byte-for-byte the app of today.
+  deliveryChannelEnabled   Boolean       @default(false) @map("delivery_channel_enabled")
+  deliveryChannelEnabledAt DateTime?     @map("delivery_channel_enabled_at")
   isSiteApp             Boolean          @default(false) @map("is_site_app")
   widgetEnabled         Boolean          @default(true) @map("widget_enabled")
   displayOrder          Int              @default(0) @map("display_order")
@@ -376,6 +382,8 @@ model App {
   certJobs        CertJob[]
   installSessions InstallSession[]
   deployLogs      DeployLog[]
+  // project-deploy-channel (CAP-pdc-push-signal).
+  pendingDeliveries PendingDelivery[]
   service         Service?
   // Refoundation Phase 4 (CAP-refound-managed-db).
   databases       DatabaseService[]
@@ -935,6 +943,44 @@ model DeployLog {
 
   @@index([appId, startedAt(sort: Desc)])
   @@map("deploy_logs")
+}
+
+// project-deploy-channel (CAP-pdc-push-signal) — work the dev delivered and the
+// owner has not published yet. `DeployLog` is a post-fact record and
+// `WebhookEvent` is a receipt; neither answers "what is waiting to go out".
+//
+// Rows accumulate: a new delivery never replaces nor discards one still
+// unpublished (RULE-pdc-02). Publishing in production is the only act that
+// consumes them, and it consumes at the outcome, never at the trigger
+// (RULE-pdc-01) — which is why consumption stamps `publishedAt` instead of
+// deleting the row. Pending means `published_at IS NULL`.
+model PendingDelivery {
+  id              BigInt    @id @default(autoincrement())
+  appId           BigInt    @map("app_id")
+  /// Provider delivery identifier. Deduplication mirrors WebhookEvent's
+  /// @@unique([webhookEndpointId, deliveryId]) (AC-pdc-04).
+  deliveryId      String    @map("delivery_id") @db.VarChar(128)
+  commitHash      String    @map("commit_hash") @db.VarChar(40)
+  commitMsg       String?   @map("commit_msg") @db.VarChar(255)
+  commitAuthor    String    @map("commit_author") @db.VarChar(190)
+  branch          String    @db.VarChar(128)
+  /// Declared by the dev with the push, never inferred from the diff
+  /// (RULE-pdc-03).
+  requiresMigrate Boolean   @default(false) @map("requires_migrate")
+  /// The artifact travels through aioson.com and is checksum-verified before
+  /// it is published; the VPS never receives repository credentials
+  /// (RULE-pdc-09). Nullable until the fetcher lands in phase 3.
+  artifactUrl     String?   @map("artifact_url") @db.VarChar(512)
+  artifactSha256  String?   @map("artifact_sha256") @db.VarChar(64)
+  receivedAt      DateTime  @default(now()) @map("received_at")
+  publishedAt     DateTime? @map("published_at")
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@unique([appId, deliveryId])
+  @@index([appId, receivedAt])
+  @@index([appId, publishedAt])
+  @@map("pending_deliveries")
 }
 
 // Phase 8 (github-deploy) — singleton SSH key pair for git operations.

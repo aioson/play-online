@@ -1,0 +1,118 @@
+{
+  "name": "seeded-05-publish-through-gate",
+  "feature": "project-deploy-channel",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login",
+      "note": "operator session on the dev-vps panel (PANEL_DEV_LOGIN=1); no credential is scripted"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Deploy\"]",
+      "ac": "AC-pdc-05"
+    },
+    {
+      "do": "expect",
+      "hidden": "role=heading[name=\"Deploy\"]>>nth=1",
+      "ac": "AC-pdc-16",
+      "note": "QA-PDC-07: exactly one card may be called Deploy"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Repositório\"]",
+      "ac": "AC-pdc-16",
+      "note": "QA-PDC-07: the legacy card names itself and keeps repo/branch/history"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-action=publish] button",
+      "ac": "AC-pdc-08",
+      "note": "The card's own trigger. Its accessible name is shared with the gate's confirm button, so the name alone is ambiguous — scope it to the card."
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog",
+      "ac": "AC-pdc-08",
+      "note": "RULE-pdc-05: a design-system modal, never a native confirm"
+    },
+    {
+      "do": "expect",
+      "disabled": "role=button[name=\"Publicar em produção\"]>>last",
+      "ac": "AC-pdc-08",
+      "note": "RULE-pdc-08: the backup confirmation is what releases the publication"
+    },
+    {
+      "do": "check",
+      "target": "role=checkbox",
+      "ac": "AC-pdc-08"
+    },
+    {
+      "do": "wait",
+      "ms": 500
+    },
+    {
+      "do": "expect",
+      "enabled": "role=button[name=\"Publicar em produção\"]>>last",
+      "ac": "AC-pdc-08"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Publicar em produção\"]>>last",
+      "boundary": "POST /apps/flow-deck",
+      "ac": [
+        "AC-pdc-07",
+        "AC-pdc-14"
+      ],
+      "note": "Target the button itself. `role=dialog >> role=button[...]` resolves to the <dialog> element in this runner, so the click lands on the dialog's own box and never reaches the control — the false failure recorded as QA-PDC-06."
+    },
+    {
+      "do": "expect",
+      "disabled": "css=[data-action=publish] button",
+      "ac": "AC-pdc-17",
+      "note": "AC-pdc-17: while the publication is under way the action is unavailable and the pendency is untouched — checked before the long wait, because the state ends when the pipeline does."
+    },
+    {
+      "do": "eval",
+      "expression": "(function(){var b=document.querySelector('[data-action=publish] button');return 'publishing-label=' + b.textContent.trim();})()",
+      "ac": "AC-pdc-17"
+    },
+    {
+      "do": "wait",
+      "ms": 20000
+    },
+    {
+      "do": "expect",
+      "hidden": "role=dialog",
+      "ac": "AC-pdc-07"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "visible": "text=Em dia",
+      "ac": "AC-pdc-07",
+      "note": "AC-pdc-07 / RULE-pdc-01: a publication that concluded is what consumes the pendency"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 40,
+      "target": "main"
+    },
+    {
+      "do": "screenshot",
+      "name": "after-publish"
+    }
+  ]
+}

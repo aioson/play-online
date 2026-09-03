@@ -1,0 +1,245 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "unit": "phase-2-backend",
+  "phase": "2-backend",
+  "wave": 2,
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "32991180-dd0d-4a62-adff-4e64b0d72cdc",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "lane": "backend",
+  "writable_roots": [],
+  "write_paths": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+    "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+    "apps/core/src/api/routers/deploy.ts",
+    "apps/core/src/delivery/pending-delivery-store.ts",
+    "apps/core/src/delivery/artifact-fetcher.ts",
+    "apps/core/src/lifecycle/deploy.ts",
+    "apps/core/tests/api/delivery-channel.test.ts",
+    "apps/core/tests/delivery/pending-delivery-store.test.ts",
+    "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+    "apps/panel/app/api/deliveries/route.ts",
+    "apps/panel/tests/lib/deliveries-route.test.ts"
+  ],
+  "capabilities": ["CAP-pdc-staged-deploy", "CAP-pdc-push-signal"],
+  "acceptance_criteria": [
+    "AC-pdc-07",
+    "AC-pdc-09",
+    "AC-pdc-14",
+    "AC-pdc-17",
+    "AC-pdc-03",
+    "AC-pdc-04"
+  ],
+  "files_reviewed": [
+    "apps/core/src/delivery/artifact-fetcher.ts",
+    "apps/core/src/lifecycle/deploy.ts",
+    "apps/panel/app/api/deliveries/route.ts",
+    "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+    "apps/panel/tests/lib/deliveries-route.test.ts"
+  ],
+  "started_at": "2026-09-03T07:28:10.000Z",
+  "finished_at": "2026-09-03T07:42:53.119Z",
+  "verdict": "FAIL",
+  "summary": "The code this unit wrote is sound and the tests behind it are real, not decorative: a real tarball over a real HTTP listener, the production fetcher and the production TarExtractor, and an install directory read back from disk after each run. All six contracted ACs are cited and green, both typechecks are clean, and the whole monorepo suite passes (exit 0). I found no defect I could correct inside the unit's own files, so corrections is empty. The unit nonetheless fails, for two reasons that lie outside its correction boundary and that it cannot declare closed: (1) `deploy.publishPending` still calls the pipeline without `artifact`, so the panel's only Publish action never enters the artifact path this unit built — it enters `git_pull`, which RULE-pdc-09 forbids on this channel, and on a `changed:false` outcome it consumes the whole pendency without having published anything; (2) `DELIVERY_WEBHOOK_SECRET` is generated, written and documented by nobody, so IF-002 answers 503 forever in production and CAP-pdc-push-signal records no delivery. Both smokes the unit's own Verification names (three real requests against the dev-vps public route; a real publication with the app serving the new version) did not run, and are blocked by exactly those two gaps. The automated equivalents are strong, but they are not the smoke and I do not present them as one.",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "critical",
+      "cap": "CAP-pdc-staged-deploy",
+      "ac": "AC-pdc-07",
+      "path": "apps/core/src/api/routers/deploy.ts",
+      "summary": "The Publish action never reaches the artifact pipeline, and on a no-op git pull it zeroes the pendency without publishing anything. Verified in the code, not taken from the implementer's report: `publishPending` (apps/core/src/api/routers/deploy.ts:208-256) calls `deploy.deploy({ slug, actorUserId, sshKeyPath, accessToken, trigger })` with no `artifact`, so the only user-facing publication path takes the `git_pull` branch of the pipeline — the branch RULE-pdc-09 forbids for this channel and the one that needs a credential for the dev's repository that a customer VPS does not hold. Everything this unit built (fetch, checksum verification, staged swap, rollback) is unreachable from the product. I confirm the implementer's F-01 and add the consequence they did not name: `publishPending` returns early only on `!result.ok`. A git pull that finds nothing new returns `ok: true, changed: false`, and the procedure then runs `store.consume({ appId, deliveryIds: pending.map(...) })` regardless — every accumulated delivery is stamped `published_at` although no version was published. That is the pendency silently lost, against AC-pdc-07 ('zera a pendência apenas quando o pipeline conclui') and RULE-pdc-01. The fix is short and the data is already in hand: `pending` is the snapshot the procedure already takes, and it carries `deliveryId`, `artifactUrl`, `artifactSha256`, `commitHash` and `commitMsg`; pass the most recent entry as `artifact`, drop `resolveGitCredentials` from this path, and gate `consume` on the publication having actually happened. `DeploySuccess.deliveryId` already comes back filled so the consumption matches what was published. Not corrected: the router is not among this unit's files (the plan assigns 'modify apps/core/src/api/routers/deploy.ts' to Phase 3, line 318), and touching it would widen the unit's scope."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-pdc-push-signal",
+      "ac": "AC-pdc-03",
+      "path": "apps/panel/app/api/deliveries/route.ts",
+      "summary": "The public route depends on a secret nothing in the repository provisions, so in production it answers 503 to every push and no delivery is ever recorded. Verified with a repository-wide search: `DELIVERY_WEBHOOK_SECRET` appears in exactly two places, `apps/panel/app/api/deliveries/route.ts:52` and its own test — nowhere else. Compare `INTERNAL_API_SECRET`, which is validated in `apps/core/src/cli/config.ts:50`, encrypts the wizard payload in `install-wizard/install-runner.ts:63`, and has a dedicated `aioson rotate-secret` command. The new secret has none of that: no generation at install, no entry in the VPS `.env`, no rotation, no documentation, and no agreement with whoever signs the push on the aioson.com / desktop side. The route's fail-closed behaviour is the right call and I am not asking for it to be relaxed — an unverified push must not reach the store. But as delivered, CAP-pdc-push-signal cannot record a single delivery on a real VPS, and the dev on the other end sees only an opaque 503. All the paths that would close this (`install-runner.ts`, `cli/config.ts`, `cli/commands/rotate-secret.ts`) are outside this unit's files, so it goes to the integration owner rather than being fixed here. Confirms the implementer's F-04."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-staged-deploy",
+      "ac": "AC-pdc-07",
+      "path": "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+      "summary": "The two smokes this unit's Verification names did not run, so the unit's contract is not fully satisfied. The contract asks, beyond the tests, for three real requests against the dev-vps public route with the card listing all three (CAP-pdc-push-signal), and for a real publication on the dev-vps with the app serving the new version (CAP-pdc-staged-deploy). Neither ran and neither can run from this lane: there is no reachable dev-vps, the public route stays closed until the secret above is provisioned, and the end-to-end publication would still go through git while the router gap stands. I record this as a verification gap rather than letting the green suite stand in for it. What did run is strong and I verified it myself: a real gzip tarball served by a real `http.createServer`, the production `ArtifactFetcher`, the same `TarExtractor` the installer uses, and an install directory whose `public/index.html` is read back from disk after every run to decide whether v1 or v2 is being served — assertions that cannot pass unless the swap and the rollback really happened."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-push-signal",
+      "ac": "AC-pdc-03",
+      "path": "apps/panel/app/api/deliveries/route.ts",
+      "summary": "The plan hands the same two files to two units, which is a silent overwrite waiting at the merge. Verified in the plan document: `apps/panel/app/api/deliveries/route.ts` and `apps/panel/tests/lib/deliveries-route.test.ts` appear in the 2-backend row (implementation-plan-project-deploy-channel.md:238, which is this unit's contract and lists both among its files) and again in the 2-frontend row (line 387, alongside the gate dialog). The two rows are in the same document and disagree. This unit implemented both per its own contract and the panel suite is green with that version (21 files, 205 tests). If the frontend lane also wrote them, whichever lane lands last wins with no visible conflict. The integration owner should pick one owner for these two files before merging the wave. Confirms the implementer's F-05."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-staged-deploy",
+      "ac": "AC-pdc-14",
+      "path": "apps/core/src/delivery/artifact-fetcher.ts",
+      "summary": "The transport check enforces 'HTTPS' rather than 'aioson.com', and it accepts plain HTTP to loopback in production builds too. `parseArtifactUrl` (artifact-fetcher.ts, bottom of file) admits any `https:` host and additionally any `http:` URL whose hostname is `127.0.0.1`, `localhost` or `::1`, with no build or environment flag separating the dev environment from a customer VPS. RULE-pdc-09 says the artifact travels through aioson.com; what the code actually rejects is only non-loopback plain HTTP, which is what the test asserts. The exposure is small and I am not asking for a change without a decision: the URL and its checksum arrive in the same HMAC-signed signal, so only the holder of the signing secret can choose the host, and a substituted artifact still has to match the announced digest. Worth an explicit decision at integration on whether the allowed host should be pinned, and whether the loopback exception should be gated on the dev environment."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-staged-deploy",
+      "ac": "AC-pdc-07",
+      "path": "apps/core/src/delivery/artifact-fetcher.ts",
+      "summary": "The directory swap carries over `.env` and nothing else, which also means `node_modules` no longer survives a publication. `CARRY_OVER_ENTRIES = ['.env']` covers the one file this repository writes into the install directory (`lifecycle/install.ts`, step 10: port, DATABASE_URL, JWT_SECRET), and the AC-pdc-07 test proves it survives. Two consequences worth stating rather than discovering later. First, anything an app writes inside its own install directory — uploads, a local sqlite file — is replaced along with the directory; under `git pull` untracked files survived. Second, `node_modules` goes with it, so every publication runs a full `npm ci` (deploy.ts:195-203, gated on package.json alone, with no fallback when the artifact ships no lockfile). The second is consistent with the existing tarball install path, which already extracts and then runs `npm ci` (`lifecycle/install.ts:195-199`), so it is a cost rather than a break. I did not extend the list: what each app keeps inside its install directory is declared nowhere in the contract, and `CARRY_OVER_ENTRIES` is an exported array, so adding entries later is one line. A product decision before the first customer with uploads. Confirms the implementer's F-06 with the `node_modules` consequence added."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-staged-deploy",
+      "ac": "AC-pdc-07",
+      "path": "apps/core/src/lifecycle/deploy.ts",
+      "summary": "`DeployPipeline.deploy` remains well over the logical-line limit and this unit added to it. `aioson rules:check . --changed` returns RULES=OK with a MED advisory from `code-size-limits`: `deploy` measures 189 logical lines against a limit of 60. The violation predates this unit — the method already narrated eight steps in a straight line — and the implementer extracted the new work into a named private `stageArtifact` rather than inlining it, which is the right containment. I agree with not refactoring further inside a lane that other units are reading concurrently. Recorded as measured debt for the integration owner."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "BLOCKER FOR THE WAVE, and the first thing to fix: `deploy.publishPending` must pass the artifact to the pipeline, and must stop consuming the pendency on a no-op. The pipeline already accepts `artifact?: DeliveryArtifactSource` ({ deliveryId, artifactUrl, artifactSha256, commitHash, commitMsg? }) and, when it is present, touches no git path at all — not even in the rollback; I verified both against the code and the tests. Today `publishPending` (routers/deploy.ts:208-256) calls `deploy.deploy` without it, so publishing from the panel still runs `git_pull`, against RULE-pdc-09. Two changes, one file: (1) pass the most recent entry of the `pending` snapshot the procedure already takes as `artifact`, and drop `resolveGitCredentials` from this path; (2) gate `store.consume(...)` on an actual publication — the procedure currently returns early only on `!result.ok`, so a `git pull` that finds nothing new returns `ok: true, changed: false` and the pendency is stamped published although nothing was deployed. `DeploySuccess.deliveryId` already comes back filled so the consumption matches what was published.",
+      "paths": ["apps/core/src/api/routers/deploy.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "A NEW SURFACE INTRODUCED A NEW SECRET AND NOBODY OWNS IT. The public route /api/deliveries reads `DELIVERY_WEBHOOK_SECRET` (HMAC-SHA256 over the raw body, header `x-aioson-signature-256`, format `sha256=<hex>`). I searched the whole repository: the name occurs only in the route and in its test. No generation at install, no line in the VPS `.env`, no `cli/config.ts` validation, no rotation command, no documentation, and no agreement yet with whoever signs the push on the aioson.com / desktop side. Until it is provisioned the route answers 503 to everything and CAP-pdc-push-signal records nothing in production. Keep the fail-closed behaviour — it is correct — and close the provisioning: `install-wizard/install-runner.ts`, `cli/config.ts` and `cli/commands/rotate-secret.ts` are the three places `INTERNAL_API_SECRET` already lives, and none of the three is in this unit's file list.",
+      "paths": [
+        "apps/core/src/install-wizard/install-runner.ts",
+        "apps/core/src/cli/config.ts",
+        "apps/core/src/cli/commands/rotate-secret.ts",
+        "apps/panel/app/api/deliveries/route.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "WRITE-PATH COLLISION IN THE PLAN, confirmed in the document: `apps/panel/app/api/deliveries/route.ts` and `apps/panel/tests/lib/deliveries-route.test.ts` are listed in the 2-backend row (implementation-plan-project-deploy-channel.md:238, this unit's contract) and again in the 2-frontend row (line 387). This unit implemented both and the panel suite is green with that version. Whichever lane lands last overwrites the other with no visible conflict — pick one owner before merging the wave.",
+      "paths": [
+        "apps/panel/app/api/deliveries/route.ts",
+        "apps/panel/tests/lib/deliveries-route.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "VERIFICATION IS INCOMPLETE AND I AM NOT DRESSING IT UP. The two dev-vps smokes this unit's contract names — three real requests against the public route with the card listing all three, and a real publication with the app serving the new version — did not run and cannot run from this lane: no reachable dev-vps, the route is closed until the secret is provisioned, and the end-to-end publication still goes through git while the router gap stands. Whoever closes the two blockers above should run both smokes before the phase is declared done; they are the only evidence still missing for AC-pdc-03 and AC-pdc-07 at the integration level.",
+      "paths": []
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "I CHECKED THE ANSWER YOU WERE GIVEN ABOUT THE 'SINCE THE LAST PUBLICATION' CUT AND IT IS CORRECT — build the card on it. The owner is the backend and the criterion is `published_at IS NULL`, not a date comparison. Verified in the code: `PendingDeliveryStore.listPending` (pending-delivery-store.ts:166-174) filters `publishedAt: null` and orders by `receivedAt asc, id asc` (with `id` breaking ties inside the same millisecond), and `consume()` (line 190-205) stamps only the deliveryIds of the snapshot it was given. A delivery that arrives while a deploy is running therefore stays pending by construction. Re-deriving the cut in the panel with `receivedAt > lastPublishedAt` hides exactly that delivery, because its `receivedAt` precedes the stamp. What `pendingList` returns already is the cut; render it as it arrives. Your other request — `lastPublishedBy` and `lastPublishedCommit` on `channelStatus` — is legitimate and the data is on the stamped row, but both files that would change (`pending-delivery-store.ts`, `routers/deploy.ts`) are outside this unit, so it is the integration owner's to land: widen the `select` of `lastPublishedAt` from `{ publishedAt: true }` to include `commitAuthor` and `commitHash` and return the row.",
+      "paths": [
+        "apps/core/src/delivery/pending-delivery-store.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "TWO PIPELINE BEHAVIOUR CHANGES I REVIEWED AND AGREE WITH, both scoped to the Projects channel. (1) The healthcheck now fails the deploy: with `artifact`, a probe that does not answer fails at `healthcheck` and triggers the rollback, where previously the probe result was discarded and a mute app would have counted as published. The Repository channel keeps its historical behaviour, deliberately untouched — `tests/lifecycle/deploy.test.ts` is unchanged and still green, which is the proof the artifact source is additive. (2) The staged swap replaces the install directory wholesale and carries `.env` across; see the low finding on `CARRY_OVER_ENTRIES` for what that means for app-written state and for `node_modules`.",
+      "paths": ["apps/core/src/lifecycle/deploy.ts", "apps/core/src/delivery/artifact-fetcher.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "npm test (repository root, pnpm -r test)",
+      "result": "PASS",
+      "detail": "exit 0. packages/shared 2 files; apps/panel 21 files / 205 tests; apps/core 70 files passed + 4 skipped / 539 tests passed + 7 skipped. This is the literal command of the unit's 'Done when'. Run by me, not taken from the implementer's report."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/core && npx vitest run tests/lifecycle/deploy-artifact.test.ts tests/lifecycle/deploy.test.ts --reporter=verbose",
+      "result": "PASS",
+      "detail": "12/12 across both files. The 8 artifact tests name AC-pdc-07 (x2), AC-pdc-09 (x3), AC-pdc-14 (x2) and AC-pdc-17. The 4 pre-existing Repository-channel tests (git pull, rollback by git checkout, push with nothing new, Catalog app refused) pass unchanged, which is the evidence that the artifact source is additive rather than a rewrite of a QA-approved path."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/panel && npx vitest run tests/lib/deliveries-route.test.ts --reporter=verbose",
+      "result": "PASS",
+      "detail": "10/10, naming AC-pdc-03, AC-pdc-04, AC-pdc-02 (x4) and BR-pdc-10. Includes the invalid-signature refusal the unit's 'Done when' requires, in three shapes: wrong secret, no signature at all, and a body tampered after signing — all 401 with zero calls forwarded."
+    },
+    {
+      "kind": "command",
+      "command": "cd apps/core && npx tsc --noEmit ; cd apps/panel && npx tsc --noEmit",
+      "result": "PASS",
+      "detail": "Both exit 0 with no output. The panel route exports only `POST` and `dynamic`, which is what the Next 15 route-handler typegen accepts."
+    },
+    {
+      "kind": "review",
+      "id": "test-strength",
+      "result": "PASS",
+      "detail": "I read the tests rather than trusting the implementer's report, to check they exercise production code and not a parallel fixture. They do: a real gzip tarball built with `tar.create`, served by a real `http.createServer` on 127.0.0.1, downloaded by the production `ArtifactFetcher`, unpacked by the same `TarExtractor` the installer uses, into a real install directory on disk. The verdicts are read back from the filesystem — `readFile(installDir/public/index.html)` decides whether v1 or v2 is being served, and `readdir` of the parent asserts no staging or `.previous-*` leftovers survive. `CountingExtractor` makes 'verify before extract' observable as an empty `calls` array. Only Prisma and PM2 are faked, exactly as the pre-existing `deploy.test.ts` fakes them. The panel route test drives the real exported `POST` with a real `NextRequest` and mocks only `lib/internal-api.js`, which is the correct seam because the route must not reach the database — the AC-pdc-04 test additionally reads the route's own source and asserts it mentions neither `lib/db` nor `prisma`."
+    },
+    {
+      "kind": "review",
+      "id": "public-route-reachability",
+      "result": "PASS",
+      "detail": "Checked independently, because a green unit test proves nothing about a route the framework never reaches. `apps/panel/middleware.ts` matches `/((?!api|_next|_vercel|.*\\..*).*)`, so `/api/deliveries` is not intercepted by the locale middleware. On the other side, `deploy.recordDelivery` is a `protectedProcedure`, which in `apps/core/src/api/trpc.ts:41` requires only `ctx.auth.authenticated` (the `X-Internal-Auth` secret that `mutationCall` sends) and not actor attribution — `requireActorUserId` is opt-in per procedure and `recordDelivery` does not call it. So an unauthenticated public push does reach the store, which was the risk worth ruling out. The remaining obstacle is the unprovisioned secret, reported as a high finding."
+    },
+    {
+      "kind": "review",
+      "id": "staging-dir-siblings",
+      "result": "PASS",
+      "detail": "The tarball and the staged version land beside the install directory (`<installDir>.delivery-<token>` and `.tgz`), and the replaced version as `<installDir>.previous-<ts>`. I checked whether any code enumerates the apps root and would see these transient siblings as phantom apps: it does not — the only `readdir` calls in the codebase are in `caddy/state-reader.ts` over the certificate root, and the app list comes from the database. Keeping them as siblings also keeps every `rename` on one filesystem, which is what makes the swap and the rollback atomic. `artifactWorkPaths` reduces the externally-supplied deliveryId to a filename-safe token before it touches a path."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-07",
+      "result": "PARTIAL",
+      "detail": "The pipeline half is proven and I verified it: 'publishing an intact artifact leaves the app serving the new version' reads the install directory back after the run and finds v2, the DeployLog closes as success with the delivery's commit, the app advances to that commit, PM2 restarts once, and `git.pull` was never called. The companion test proves the `.env` written at install survives the swap, which is what makes the path viable on a real VPS. The other half of the criterion — 'zera a pendência apenas quando o pipeline conclui' — is not met end to end: `publishPending` does not pass the artifact, and it consumes the pendency even when the deploy changed nothing. See the critical finding."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-09",
+      "result": "PASS",
+      "detail": "Three failure shapes, all observed green and all read back from disk. A failure mid-pipeline (npm run build fails after the swap) returns the directory to v1 and restarts PM2, with the DeployLog failed at `npm_build` and the app not advanced. An artifact that never arrives fails at `artifact_fetch` without falling through to git — `pull` is asserted not called, so the absence of an artifact is a failure and never a silent fallback. An app that does not answer the healthcheck fails and returns to v1, restarting twice (delivered build, then rollback). In all three `prisma.pendingDeliveryWrites` is empty: the whole pendency survives."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-14",
+      "result": "PASS",
+      "detail": "'an artifact that fails checksum verification is never extracted and never published': the fixture server serves tampered bytes while announcing the original digest, the result is failedStep `artifact_verify` (the failure is attributed to the verification, not to the app), `extractor.calls` is empty so verification demonstrably precedes extraction, the directory stays on v1, and `readdir` of the parent proves nothing corrupted was left beside it for a later run. Reading the code confirms the ordering is structural and not incidental: `ArtifactFetcher.fetch` compares the digest with `timingSafeEqual` and removes the tarball before the extractor is ever called. The boundary test adds the two refusals that never write a byte: a URL outside the RULE-pdc-09 transport, and an artifact over the size ceiling."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-17",
+      "result": "PARTIAL",
+      "detail": "The half this lane owns is proven: a snapshot taken from inside the PM2 restart hook shows the DeployLog open as `running` mid-flight with zero writes against the pendency, and at the outcome the log closes as success with the pipeline never having touched `pendingDelivery` — consumption belongs to the router, at the outcome, never at trigger time. I confirmed by reading `deploy.ts` that the pipeline contains no `pendingDelivery` write on any path. The card's `loading` state and the unavailability of the publish action belong to the frontend lane, and the consumption itself is compromised by the critical finding above."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-03",
+      "result": "PASS",
+      "detail": "'three signed pushes without a publication in between all reach the store, in arrival order': all three calls go out to `deploy.recordDelivery` with the three deliveryIds in arrival order, none replacing the previous one — the route holds no state — and the returned pendingCount follows 1, 2, 3. The accumulation itself is the store's and belongs to unit 1-backend. The production smoke against the dev-vps that this criterion also asks for did not run; see the medium verification finding."
+    },
+    {
+      "kind": "criterion",
+      "id": "AC-pdc-04",
+      "result": "PASS",
+      "detail": "'a redelivery of the same deliveryId is reported as deduplicated by the store, not decided by the route': both requests are forwarded and the second one's `deduplicated: true` comes from the store's response. The test also reads the route's own source and asserts it mentions neither `lib/db` nor `prisma`, which pins the deduplication to the UNIQUE (app_id, delivery_id) rather than to a check the route could drift away from."
+    },
+    {
+      "kind": "smoke",
+      "id": "dev-vps-three-signed-pushes",
+      "result": "NOT_RUN",
+      "detail": "Required by this unit's Verification for CAP-pdc-push-signal. No reachable dev-vps from this lane, and the route stays closed until DELIVERY_WEBHOOK_SECRET is provisioned. Reported as a medium finding rather than substituted with the automated test."
+    },
+    {
+      "kind": "smoke",
+      "id": "dev-vps-real-publish",
+      "result": "NOT_RUN",
+      "detail": "Required by this unit's Verification for CAP-pdc-staged-deploy. Same absence of a dev-vps, and additionally the panel's publish action does not yet pass the artifact to the pipeline, so the smoke would exercise the git path rather than the one under review."
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "name": "seeded-07-checksum-refused",
+  "feature": "project-deploy-channel",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck"
+    },
+    {
+      "do": "expect",
+      "visible": "text=Esta entrega exige migrate.",
+      "ac": "AC-pdc-08",
+      "note": "RULE-pdc-03: the requirement is read before the choice of what to do, never after the fact"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-action=publish] button"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "check",
+      "target": "role=checkbox"
+    },
+    {
+      "do": "wait",
+      "ms": 500
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Publicar em produção\"]>>last",
+      "boundary": "POST /apps/flow-deck",
+      "ac": [
+        "AC-pdc-09",
+        "AC-pdc-14"
+      ]
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "expect",
+      "contains": "checksum",
+      "target": "css=[data-action=publish]",
+      "ac": "AC-pdc-09",
+      "note": "AC-pdc-09: a deploy that fails shows the cause, and the cause names the verification — not the app."
+    },
+    {
+      "do": "eval",
+      "expression": "(function(){var a=document.querySelector('[role=alert]');return 'CAUSE=' + (a?a.textContent.trim():'none');})()",
+      "ac": "AC-pdc-09"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "visible": "text=1 entrega esperando",
+      "ac": [
+        "AC-pdc-09",
+        "AC-pdc-14"
+      ],
+      "note": "RULE-pdc-01 / AC-pdc-14: a refused checksum publishes nothing and leaves the whole pendency waiting"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 30,
+      "target": "main"
+    }
+  ]
+}

@@ -1,0 +1,431 @@
+{
+  "schema": 1,
+  "name": "channel-card-surface",
+  "feature": "project-deploy-channel",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "bundled",
+    "label": "Playwright Chromium (bundled)",
+    "version": "151.0.7922.34"
+  },
+  "started_at": "2026-09-03T20:40:25.814Z",
+  "finished_at": "2026-09-03T20:40:30.920Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 2,
+    "bytes": 75571
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "operator session on the dev-vps panel (PANEL_DEV_LOGIN=1); no credential is scripted",
+      "ok": true,
+      "ms": 3324,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/dev-login",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/apps",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "expected": "url contains \"/apps\""
+    },
+    {
+      "index": 2,
+      "do": "goto",
+      "ids": [
+        "AC-PDC-16"
+      ],
+      "note": "QA-PDC-01 regression guard: this route answered 500 for every app before the fix",
+      "ok": true,
+      "ms": 249,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "boundary": {
+        "expected": "GET /apps/flow-deck -> 200",
+        "hit": true,
+        "detail": "GET /apps/flow-deck -> 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 3,
+      "do": "expect",
+      "ids": [
+        "AC-PDC-16"
+      ],
+      "ok": true,
+      "ms": 87,
+      "detail": "role=heading[name=\"flow-deck\"][level=1] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"flow-deck\"][level=1]"
+    },
+    {
+      "index": 4,
+      "do": "expect",
+      "ids": [
+        "AC-PDC-16"
+      ],
+      "note": "RULE-pdc-10: a marketplace app keeps the Update card",
+      "ok": true,
+      "ms": 10,
+      "detail": "role=heading[name=\"Atualizações do Catálogo\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Atualizações do Catálogo\"]"
+    },
+    {
+      "index": 5,
+      "do": "expect",
+      "ids": [
+        "AC-PDC-16"
+      ],
+      "note": "RULE-pdc-10: a marketplace app never gains the Deploy card",
+      "ok": true,
+      "ms": 5,
+      "detail": "role=heading[name=/^Deploy$/] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "hidden: role=heading[name=/^Deploy$/]"
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [
+        "AC-PDC-16"
+      ],
+      "note": "RULE-pdc-10 / BR-pdc-11: enabling is not offered on a marketplace app",
+      "ok": true,
+      "ms": 14,
+      "detail": "role=button[name=/[Hh]abilitar canal/] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "hidden: role=button[name=/[Hh]abilitar canal/]"
+    },
+    {
+      "index": 7,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 33,
+      "detail": "aria snapshot: 70 lines",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [
+        ".aioson/context/features/project-deploy-channel/browser/channel-card-surface/channel-card-surface-step-07-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 70,
+        "preview": "- banner:\n  - text: AIOSON Play Online · localhost\n  - region \"Menu do usuário\":\n    - text: dev@localhost\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema escuro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - link \"Apps\":\n    - /url: /apps\n  - heading \"flow-deck\" [level=1]\n  - paragraph: v0.1.5-vps.1 · status running\n  - code: \"id #1\"\n  - heading \"Ações\" [level=3]\n  - button \"Iniciar\" [disabled]\n  - button \"Parar\"\n  - button \"Reiniciar\"\n  - link \"Logs\":\n    - /url: /apps/flow-deck/logs\n    - button \"Logs\"\n  - link \"Editar .env\":\n    - /url: /apps/flow-deck/env\n    - button \"Editar .env\"\n  - heading \"Atualizações do Catálogo\" [level=3]\n  - paragraph: Você está na versão publicada (v0.1.5-vps.1).\n  - button \"Reinstalar versão atual\"\n  - heading \"Runtime\" [level=3]\n  - text: Diretório de instalação /opt/aioson/play-online/apps/flow-deck Instalado em 2026-09-02 19:40:44 Iniciado em 2026-09-03 20:16:19 Processo PM2 flow-deck Estado de crash ok Restarts (últimos 60s) 0\n  - heading \"Banco gerenciado\" [level=3]\n  - paragraph: Um banco de dados dedicado a este app, acessível apenas de dentro do VPS. Sem porta pública.\n  - paragraph: Este app ainda não tem banco gerenciado.\n  - text: Motor\n  - combobox \"Motor\":\n    - option \"postgres\" [selected]\n    - option \"mysql\"\n    - option \"mariadb\"\n  - button \"Criar banco gerenciado\"\n  - heading \"Portas\" [level=3]\n  - list:\n    - listitem: \"default: 127.0.0.1:3300 · marketplace\"\n  - heading \"Domínios\" [level=3]\n  - list:\n    - listitem: https://flow-deck.127-0-0-1.sslip.io · cert pending\n  - heading \"Zona de perigo\" [level=3]\n  - button \"Desinstalar\"\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 8,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 63,
+      "detail": "screenshot channel-card-surface-step-08-flow-deck-detail-marketplace.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [
+        ".aioson/context/features/project-deploy-channel/browser/channel-card-surface/channel-card-surface-step-08-flow-deck-detail-marketplace.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-PDC-16": {
+      "status": "pass",
+      "steps": [
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/apps",
+    "trigger": "",
+    "boundary": "GET /apps/flow-deck -> 200: answered 200",
+    "state": "url is https://play.127-0-0-1.sslip.io/apps; role=heading[name=\"flow-deck\"][level=1] is visible; role=heading[name=\"Atualizações do Catálogo\"] is visible; role=heading[name=/^Deploy$/] is not visible; role=button[name=/[Hh]abilitar canal/] is not visible",
+    "visible": "url contains \"/apps\"; visible: role=heading[name=\"flow-deck\"][level=1]; visible: role=heading[name=\"Atualizações do Catálogo\"]; hidden: role=heading[name=/^Deploy$/]; hidden: role=button[name=/[Hh]abilitar canal/]"
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 39,
+    "failed": 9,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/dev-login",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/27d0e5b7e3a39782.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-b60ab2bfdf222f49.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-5251635be7ba32d9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-8d796df3945af999.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-c1cb212c69b1bee9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-0b033bfd071e8544.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/27d0e5b7e3a39782.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-b60ab2bfdf222f49.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-5251635be7ba32d9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-8d796df3945af999.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-c1cb212c69b1bee9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-e882509bbe18f7d3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/env",
+        "status": 200,
+        "failed": true
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/project-deploy-channel/channel-card-surface.json",
+    "sha256": "8cf17530cea77d7864baac8504721b14837c7df6c108a8ff02a459529e0282f1"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/project-deploy-channel/channel-card-surface.json --url=https://play.127-0-0-1.sslip.io --slug=project-deploy-channel",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

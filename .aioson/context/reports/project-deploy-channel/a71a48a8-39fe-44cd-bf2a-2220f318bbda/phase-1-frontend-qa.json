@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "feature": "project-deploy-channel",
+  "run_id": "a71a48a8-39fe-44cd-bf2a-2220f318bbda",
+  "attempt_id": "c0128eff-5567-4ba3-a4d4-4797cb4ac7aa",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "1097abcd25790b75d4edd9a675bb35be90effc240b13014d988f9c8040d5c916",
+  "writable_roots": [],
+  "lane": "frontend",
+  "phase": "phase-1-frontend",
+  "wave": 1,
+  "capabilities": ["CAP-pdc-project-surface"],
+  "acceptance_criteria": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-16", "AC-pdc-15"],
+  "write_paths": [
+    "apps/panel/lib/deploy-actions.ts",
+    "apps/panel/lib/workspace-role.ts",
+    "apps/panel/components/features/DeployChannelCard.tsx",
+    "apps/panel/components/features/DeployGateDialog.tsx",
+    "apps/panel/components/ui/dialog.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/deploy-channel-card.test.ts",
+    "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+    "apps/panel/tests/lib/deploy-channel-role.test.ts"
+  ],
+  "files_touched": [],
+  "started_at": "2026-09-03T07:02:30.000Z",
+  "finished_at": "2026-09-03T07:10:15.000Z",
+  "verdict": "FAIL",
+  "summary": "A suite roda verde (19 arquivos, 181 testes) e o typecheck fecha limpo, e as quatro correcoes que o implementador reporta se confirmam na leitura do codigo: CardHeader e mesmo bloco ('mb-3 space-y-1'), o cn() do painel usa twMerge entao 'text-base' vence 'text-lg' no titulo, e cada utilidade do card mapeia para um token real do tailwind.config.ts. O IF-001 tambem confere campo a campo contra apps/core: channelEnable devolve enabledAt, pendingList devolve items/total/lastPublishedAt, e PendingDeliveryView tem exatamente os dez campos que PendingDeployment declara, com receivedAt ja em ISO. Mesmo assim o veredito e FAIL, por dois motivos independentes. O primeiro e um defeito de correcao dentro do proprio arquivo da unidade: derivePendingDeliveryView refiltra por lastPublishedAt uma lista que o store ja entrega filtrada por publishedAt=null, e o publishPending do core carimba publishedAt no FIM do deploy sobre um snapshot tirado no INICIO, entao toda entrega que chegar durante o deploy fica pendente no banco com receivedAt anterior ao carimbo e some do card para sempre, com o badge dizendo 'Em dia'. O segundo e que a verificacao da unidade nao completou: 'aioson verify:artifact --kind=visual --runtime' sobre o painel construido nao rodou, e nao tem como rodar, porque DeployChannelCard nao esta importado por pagina nenhuma. Reproduzi a perna estatica e confirmei o relato do implementador: verdict=unverified, 0 declaracoes autorais. Nao apliquei correcao nenhuma: o defeito alto exige reescrever a assercao de AC-pdc-05 que hoje afirma justamente o recorte errado, e isso e decisao de contrato entre lanes, nao conserto local.",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "high",
+      "cap": "CAP-pdc-project-surface",
+      "ac": ["AC-pdc-05", "AC-pdc-12"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:52-58",
+      "summary": "derivePendingDeliveryView descarta entrega pendente cuja receivedAt e anterior a lastPublishedAt, e essa combinacao e alcancavel: apps/core/src/api/routers/deploy.ts:229 tira o snapshot com listPending ANTES de deploy.deploy(...) e so entao chama store.consume, que carimba publishedAt = new Date() no fim (pending-delivery-store.ts:190-200). Uma entrega gravada durante o deploy (minutos: git pull, build, restart) fica com publishedAt=null e receivedAt < carimbo. O pendingList a devolve corretamente, o card a filtra fora, e como o cutoff so avanca no proximo publish ela fica invisivel para sempre - e sera consumida no proximo 'Publicar em producao' sem o dono nunca a ter visto, que e exatamente o 'publicar no escuro' que a CAP existe para impedir. Com uma unica pendencia nessa condicao view.total cai para 0 e o card mostra o badge 'Em dia' (AC-pdc-12) mentindo. O store ja e a fonte autoritativa do recorte (where publishedAt: null): o filtro do frontend e redundante no caso feliz e errado no caso de corrida. Remediacao: remover o filtro por cutoff e manter lastPublishedAt so na linha de exibicao ('Desde a ultima publicacao...'), ajustando o teste 'AC-pdc-05: derives only deliveries after the last production publication' (tests/lib/deploy-channel-card.test.ts:242-280), que hoje afirma a exclusao. Nao corrigi porque isso redefine o que a evidencia de AC-pdc-05 afirma e move a posse do recorte entre as lanes."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-pdc-project-surface",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-16", "AC-pdc-15"],
+      "path": "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+      "summary": "Confirmo o relato do implementador por grep independente: DeployChannelCard nao e importado por nenhum arquivo do painel fora do proprio componente e do teste. O detalhe do app renderiza Acoes, Atualizar (marketplace) e DeploySection (github), e nenhum card Deploy. O resultado visivel que a CAP promete ('o detalhe do app habilitado mostra o que esta esperando publicacao') nao existe no caminho de producao: AC-pdc-05 e AC-pdc-12 tem evidencia so de componente montado em teste, AC-pdc-16 passa vacuamente (o card nao renderiza para canal nenhum), e AC-pdc-15 fica sem a perna de runtime que a PRD nomeia. A causa e o contrato da unidade, nao o implementador: page.tsx nao esta nas write paths de phase-1-frontend, embora a tabela de delta do plano liste esse arquivo como 'modify' para a Fase 1. Montar o card em page.tsx (condicionado por installSource === 'github', alimentado por getDeployChannelStatusAction e listPendingDeploymentsAction, na posicao simetrica ao card Atualizar) e trabalho do integration owner e precisa acontecer antes de a Fase 1 poder ser dada por entregue."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-project-surface",
+      "ac": ["AC-pdc-12"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:162-169",
+      "summary": "O estado 'em dia' do prototipo tem tres linhas - 'Ultima publicacao', 'Publicado por' e 'Commit' (prototype.html:286-293) - e o card as renderiza condicionadas a status.lastPublishedBy e status.lastPublishedCommit. Mas o IF-001 nao produz esses dois campos: deploy.channelStatus devolve { slug, installSource, eligible, enabled, enabledAt, repoUrl, branch, pendingCount, lastPublishedAt } e mais nada (apps/core/src/api/routers/deploy.ts:165-176), e o store so expoe lastPublishedAt(): Promise<Date | null>. Em producao o estado 'em dia' vai nascer com uma linha das tres. Os campos existem no banco (commitAuthor e commitHash das linhas com publishedAt), entao e lacuna de contrato, nao de dado. Agrava que a evidencia de AC-pdc-12 no teste (expect(html).toContain('e30a011'), linha 313) so passa porque ENABLED_STATUS e um fixture mais rico que a fronteira real - a assercao mede um caminho que producao nao percorre."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-project-surface",
+      "ac": ["AC-pdc-15"],
+      "path": ".aioson/context/features/project-deploy-channel/visual-implementation.json",
+      "summary": "A evidencia que a PRD nomeia para AC-pdc-15 ('aioson verify:artifact --kind=visual --runtime' sobre o painel construido, comparado ao piso de visual-evidence.json) nao foi produzida. Reproduzi a perna estatica ('aioson verify:artifact --kind=visual --dir=apps/panel/components/features --slug=project-deploy-channel'): verdict=unverified, metrics.declarations=0, com o aviso de que utilidade Tailwind esta fora do escopo da telemetria estatica e que a medicao precisa de --file=<built index.html> --runtime ou --url=<served app> --runtime. Nenhuma das duas e alcancavel enquanto o card nao estiver montado em rota (achado anterior). A medicao WCAG/grade dentro do teste e um bom substituto e mordeu na checagem por mutacao, mas mede tokens e a fonte do componente, nao o resultado renderizado: fica de fora tudo que so o runtime ve - estilo computado real, alvo de toque, overflow horizontal, entrega da fonte Inter no painel. O piso registrado (contrast_failures 0, spacing_off_grid 0, token_adherence 100%) segue sem contraparte medida do lado da implementacao."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pdc-project-surface",
+      "ac": ["AC-pdc-12"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:109",
+      "summary": "A falha de ligar o canal mostra result.errorMessage cru, e as mensagens de dominio do core sao literais tecnicos em ingles: \"app 'flow-deck' was installed from the Catalog and has no delivery channel\", \"app 'flow-deck' has no git_repo_url\", \"app 'flow-deck' not found\" (apps/core/src/api/routers/deploy.ts:86-96). Numa UI pt-BR o dono le ingles tecnico com o slug interpolado; a chave traduzida enable.failed so entra quando a mensagem vem vazia, ou seja quase nunca. As duas locales ja tem a copy do card completa (verifiquei as 18 chaves nos dois arquivos); o que falta e o mapeamento de causa -> copy traduzida. Fora do meu orcamento de correcao porque escolher quais causas viram copy propria, e com que texto nas duas locales, e decisao de produto/UX."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-project-surface",
+      "ac": ["AC-pdc-05", "AC-pdc-12"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:97-102",
+      "summary": "formatDate fixa timeZone: 'UTC' e o rotulo nunca diz 'UTC'. A regra registrada do projeto e 'UTC sempre no DB', que fala de armazenamento, nao de apresentacao. Um dono em UTC-3 que deu push as 11:00 le 'por Marina - 14:00', e a data da ultima publicacao carrega o mesmo deslocamento, sem nada na tela que explique as tres horas de diferenca. O prototipo apresenta hora de parede ('28/08 as 14:20', 'ha 2 h', 'ontem'). Nenhuma assercao do teste depende do texto formatado - so do atributo dateTime - entao a fixacao em UTC nao esta sustentando a suite. Baixo porque o <time dateTime> mantem o instante correto e legivel por maquina."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-pdc-project-surface",
+      "ac": ["AC-pdc-15"],
+      "path": "apps/panel/components/features/DeployChannelCard.tsx:200-213",
+      "summary": "O prototipo recompoe a linha de entrega e as linhas de metadado por largura do CARD, com container query e uma decisao escrita ao lado: '@container deploycard (max-width:34rem)' e o comentario 'A linha recompoe pela largura do CARD, que e o que de fato a aperta. A viewport nao sabe em que coluna este card foi colocado' (prototype.html:185-192). A implementacao troca isso por breakpoint de viewport (sm:grid-cols-[...], max-sm:min-h-11). Hoje a consequencia e pequena, porque o detalhe do app e uma coluna unica de largura cheia; passa a ser errada no dia em que o card for para uma coluna estreita, que e precisamente o cenario que o prototipo previu. A coluna de tarefa de 92px que o prototipo mantem vazia de proposito ('para o campo caber quando o escopo decidir, sem redesenhar a lista') tambem nao foi reservada."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Confirmo o contract_change do implementador e acrescento que ele nao e opcional para a Fase 1 fechar: sem montar DeployChannelCard em apps/panel/app/(panel)/apps/[slug]/page.tsx a CAP-pdc-project-surface nao tem manifestacao no caminho de producao e AC-pdc-15 nao tem como ser medida (o verificador so mede com --url sobre app servido ou --file sobre HTML construido, e o card nao entra em nenhum dos dois). A sugestao do implementador de usar resolveAppChannelCards(installSource) para decidir os DOIS cards e boa e eu subscrevo: hoje page.tsx:69 e page.tsx:121 decidem 'Atualizar' por um if solto em installSource === 'marketplace', e duas condicoes independentes para os dois lados de RULE-pdc-10 podem divergir.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/page.tsx", "apps/panel/components/features/DeployChannelCard.tsx"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "contract_change",
+      "text": "Dois pedidos ao IF-001, ambos do lado de apps/core. (1) deploy.channelStatus precisa devolver lastPublishedBy e lastPublishedCommit alem de lastPublishedAt: o estado 'em dia' do prototipo tem tres linhas e hoje so a data chega ao painel. O dado ja esta na linha carimbada (commitAuthor, commitHash da PendingDelivery com o maior publishedAt), entao e ampliar o retorno de store.lastPublishedAt para a linha inteira. (2) O recorte 'desde a ultima publicacao' precisa de um dono unico. Hoje o store define pendencia por publishedAt=null e o card refiltra por receivedAt > lastPublishedAt; as duas definicoes divergem exatamente na janela em que publishPending esta deployando, porque o snapshot e tirado antes e o carimbo e escrito depois. Toda entrega que chegar nessa janela some do card. Minha recomendacao e que o store continue sendo o dono e o painel pare de refiltrar.",
+      "paths": ["apps/core/src/api/routers/deploy.ts", "apps/core/src/delivery/pending-delivery-store.ts", "apps/panel/components/features/DeployChannelCard.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Verifiquei as quatro decisoes que a Fase 1 deixa herdadas e todas se sustentam: DeployCardHeader e mesmo necessario (CardHeader base e 'mb-3 space-y-1', sem display:flex, entao utilidade flex passada a ele e inerte); 'text-base' no titulo bate com os cards irmaos de page.tsx e vence 'text-lg' porque o cn() do painel usa twMerge; data-state='off' deixa 'disabled' livre para o papel MEMBER como o prototipo desenha em #papel-member; e CardContent ja traz 'text-sm', entao o corpo do card nao destoa dos vizinhos. Uma diferenca menor para as fases 2-4 saberem: as tintas de badge do prototipo sao 14% (.b-warn/.b-ok usam /.14) e o card usa /10. Nao reprova contraste em nenhum dos dois temas - 10% clareia menos o fundo, entao a razao sobe, nao desce - mas se alguem for comparar com o piso do prototipo pixel a pixel, e aqui que a diferenca esta.",
+      "paths": ["apps/panel/components/features/DeployChannelCard.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Sobre a pergunta do implementador quanto a --color-primary-fg: confirmei em apps/panel/app/globals.css que o tema claro ainda tem 255 255 255 (linha 28) e o escuro 13 17 23 (linha 59), e que --color-primary e o mesmo verde 34 197 94 nos dois. Branco sobre esse verde da 2.28:1. A Fase 1 realmente nao encosta nisso porque a acao de ligar o canal e variant=outline, mas 'Publicar em producao' da Fase 3 e botao primario e vai reprovar AC-pdc-15. globals.css nao esta nas write paths de nenhuma unidade frontend deste plano - nem da minha -, entao isso precisa virar unidade propria ou entrar nas write paths da Fase 3 antes de ela comecar.",
+      "paths": ["apps/panel/app/globals.css"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-15", "AC-pdc-16"],
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "Rodei a suite eu mesmo: 19 arquivos de teste, 181 testes, todos verdes em 1.81s. tests/lib/deploy-channel-card.test.ts contribui 10 testes. Confere com o que o implementador reportou."
+    },
+    {
+      "kind": "typecheck",
+      "ac": ["AC-pdc-05", "AC-pdc-12", "AC-pdc-15", "AC-pdc-16"],
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit sem saida nenhuma."
+    },
+    {
+      "kind": "code_review",
+      "ac": ["AC-pdc-05", "AC-pdc-12"],
+      "command": "leitura cruzada de apps/core/src/api/routers/deploy.ts e apps/core/src/delivery/pending-delivery-store.ts contra apps/panel/lib/deploy-actions.ts",
+      "result": "PASS",
+      "detail": "IF-001 confere campo a campo. channelEnable -> { ok, slug, enabledAt, alreadyEnabled } e a action le enabledAt. channelStatus -> inclui enabled, enabledAt e lastPublishedAt, que e o que DeployChannelStatus exige (os extras eligible/pendingCount/repoUrl/branch sao ignorados sem quebrar). pendingList -> { items, total, lastPublishedAt } e a action remapeia items -> deliveries. PendingDeliveryView do store tem exatamente os dez campos de PendingDeployment, com receivedAt ja serializado por row.receivedAt.toISOString(), entao o <time dateTime> recebe ISO de verdade e nao um Date coagido."
+    },
+    {
+      "kind": "code_review",
+      "ac": ["AC-pdc-05", "AC-pdc-12"],
+      "command": "leitura de publishPending (apps/core/src/api/routers/deploy.ts:219-246) e de consume/listPending/lastPublishedAt (pending-delivery-store.ts:166-215)",
+      "result": "FAIL",
+      "detail": "Cenario de falha do achado alto, montado a partir do codigo dos dois lados: listPending devolve o snapshot; deploy.deploy(...) roda por minutos; consume carimba publishedAt = new Date() so nos deliveryIds do snapshot; lastPublishedAt passa a ser esse carimbo. Uma entrega gravada por recordDelivery no meio disso fica com publishedAt=null (logo aparece em listPending, sem excecao) e receivedAt < carimbo, e derivePendingDeliveryView a exclui com 'deliveredAt > cutoff'. O proprio teste da unidade observa a exclusao funcionando: 'AC-pdc-05: derives only deliveries after the last production publication' afirma que a entrega com receivedAt anterior ao cutoff nao aparece em view.visible."
+    },
+    {
+      "kind": "measurement",
+      "ac": ["AC-pdc-15"],
+      "command": "aioson verify:artifact --kind=visual --dir=apps/panel/components/features --slug=project-deploy-channel --json",
+      "result": "BLOCKED",
+      "detail": "Rodei a perna estatica e reproduzi o que o implementador relatou: verdict=unverified, ok=false, metrics.declarations=0, aviso 'utility-class markup and framework-generated styles are out of scope for static telemetry; measure the rendered result instead: --file=<built index.html> --runtime, or --url=<served app> --runtime'. A perna de runtime que AC-pdc-15 nomeia continua sem rodar, e nao ha caminho para ela enquanto o card nao estiver em rota."
+    },
+    {
+      "kind": "code_review",
+      "ac": ["AC-pdc-16"],
+      "command": "grep -rn DeployChannelCard apps/panel (excluindo o proprio componente e os testes)",
+      "result": "FAIL",
+      "detail": "Zero resultados. Confirma que AC-pdc-16 hoje passa vacuamente: o card nao e renderizado para marketplace porque nao e renderizado para canal nenhum. Em page.tsx o card Atualizar segue condicionado em updateAvailability (linha 121), derivado de installSource === 'marketplace' na linha 69, e o bloco github da linha 132 e o DeploySection que ja existia."
+    },
+    {
+      "kind": "code_review",
+      "ac": ["AC-pdc-12", "AC-pdc-15"],
+      "command": "leitura de apps/panel/components/ui/card.tsx, apps/panel/lib/cn.ts, apps/panel/tailwind.config.ts e apps/panel/app/globals.css",
+      "result": "PASS",
+      "detail": "As quatro correcoes que o implementador reporta se confirmam. CardHeader e 'mb-3 space-y-1' - sem flex, entao o DeployCardHeader era necessario mesmo. cn() e twMerge(clsx(...)), entao 'text-base' no CardTitle vence o 'text-lg' da base em vez de empilhar. Toda utilidade de cor do card existe no tailwind.config.ts e aponta para token real: fg, secondary, card, subtle, border, success, warning, install-pending, primary. O bloco [data-theme='dark'] nao redefine success nem warning, e o helper do teste cascateia :root corretamente antes de medir, entao a medicao dos dois temas nao esta lendo token indefinido."
+    },
+    {
+      "kind": "code_review",
+      "ac": ["AC-pdc-05", "AC-pdc-12"],
+      "command": "comparacao das 18 chaves usadas pelo card contra apps/panel/i18n/messages/pt-BR.json e en.json",
+      "result": "PASS",
+      "detail": "title, status.disabled, status.upToDate, status.pending, enable.body, enable.cta, enable.enabling, enable.failed, lastPublished, neverPublished, publishedBy, commit, emptyHint, pendingSince, pendingSinceNever, deliveryAuthor, showAll, showRecent estao presentes nas duas locales. status.pending usa plural ICU nas duas ({count, plural, one {...} other {...}}), entao 1 entrega nao vira '1 entregas'. O teste da suite so afirma cinco dessas chaves; conferi as dezoito na mao."
+    }
+  ]
+}
