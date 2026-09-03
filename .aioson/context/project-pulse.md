@@ -1,24 +1,24 @@
 ---
-last_updated: 2026-09-02
-last_agent: qa
+last_updated: 2026-09-03
+last_agent: planner
 last_gate: D
-active_feature: play-online-refoundation
-active_work: "play-online-refoundation → @qa → in_progress"
+active_feature: project-deploy-channel
+active_work: "project-deploy-channel → @planner → in_progress"
 blockers: none
-next_recommendation: "Decisao humana: ciclo QA-DEV esgotado (1/1). Bloqueios sao OQ-5 no aioson-com e VPS provisionada, nenhum deles da Fase 6"
+next_recommendation: "Dono escolhe modelo por papel e habilita execution-roles.json; depois @dev"
 ---
 
 # Project Pulse
 
 ## Status
 
-- **Last agent:** @qa
-- **Active feature:** play-online-refoundation
-- **Active work:** play-online-refoundation → @qa → in_progress
-- **Next:** Decisao humana: ciclo QA-DEV esgotado (1/1). Bloqueios sao OQ-5 no aioson-com e VPS provisionada, nenhum deles da Fase 6
+- **Last agent:** @planner
+- **Active feature:** project-deploy-channel
+- **Active work:** project-deploy-channel → @planner → in_progress
+- **Next:** Dono escolhe modelo por papel e habilita execution-roles.json; depois @dev
 
 ## Recent Activity
 
-- 2026-09-02 @planner → play-online-refoundation: Phase 6 planejada (estados de identidade do Catalogo + card de atualizacao); execution single confirmado apos revisao do split proposal
-- 2026-09-02 @dev → play-online-refoundation: Fase 6 implementada e verificada pelo caminho de producao
-- 2026-09-02 @qa → play-online-refoundation: QA FAIL no nivel de feature; AC-refound-09 PASS com walkthrough proprio 43/43 e QA-FINDING-06/07 fechados
+- 2026-09-03 @product → project-deploy-channel: PRD reaberto e atualizado: Source Coverage, fit corrigido, escopo github, cadastro pelo dono, superficie em card, binding de prototipo
+- 2026-09-03 @sheldon → project-deploy-channel: PRD reaberto re-selado; 6 achados, incluindo erosao de promessa e fit sobrecorrigido
+- 2026-09-03 @planner → project-deploy-channel: Plano aprovado no Gate C com lanes orquestradas
