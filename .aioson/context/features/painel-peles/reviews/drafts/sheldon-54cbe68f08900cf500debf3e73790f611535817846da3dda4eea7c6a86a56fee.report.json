@@ -1,0 +1,178 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:54cbe68f08900cf500debf3e73790f611535817846da3dda4eea7c6a86a56fee",
+  "feature_slug": "painel-peles",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-painel-peles.md",
+    "sha256": "a75c5a1de9cb7fe6c51f22dc40206cb4023d361f168ffac9d0b18f67ba9fa1ad"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Revisao independente do PRD de painel-peles em duas passagens. A cadeia de autoridade foi reaberta e reconferida: relatorio applied, arquivo da rodada 2, hash aplicado igual ao sha256 do briefing corrente, 15 de 15 achados aceitos. As quinze promessas tem uma decisao cada, as onze capacidades obrigatorias tem uma linha de encaixe cada com caminho de repositorio inspecionado, e o vinculo do prototipo passa em modo estrito com 16 de 16 interacoes rastreadas. Cinco lacunas materiais foram reparadas no lugar, entre elas uma invariante decidida pelo dono que nao tinha chegado ao PRD e um estado do prototipo sem criterio. Nao resta questao bloqueante: o Planner consegue sequenciar sem inventar comportamento de produto.",
+  "findings": [
+    {
+      "id": "REVIEW-SH-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A decisao do dono de nao dar `domain` compartilhado aos cookies de pele e de tema nao tinha chegado ao PRD. Ela nao e detalhe de implementacao: o portal do cliente le um cookie de mesmo nome, `aioson_theme`, e nao conhece as peles, entao um `domain` compartilhado faria a escolha do operador atravessar para a superficie que o cliente final ve, contrariando a regra que separa as duas.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/portal/lib/theme.ts",
+          "detail": "O portal le um cookie de nome identico ao do painel."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/lib/session.ts",
+          "detail": "Os cookies de sessao usam `domain` a partir de PLAY_ONLINE_DOMAIN; o de tema nao, e essa diferenca precisava virar regra."
+        }
+      ],
+      "impact": "Sem a regra escrita, uma implementacao razoavel padronizaria os tres cookies e vazaria a pele do operador para o portal.",
+      "recommendation": "Reparado no lugar: RULE-pp-09 registra a invariante e AC-pp-29 a verifica pelos atributos do cookie.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum; a regra e verificavel por teste focado."
+    },
+    {
+      "id": "REVIEW-SH-002",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O estado vazio aparecia so na prosa do contrato do prototipo e nenhum criterio o cobria, o que o contrato de aprovacao trata como perda silenciosa. Verifiquei que nao e comportamento novo: o painel real ja renderiza a lista de apps vazia.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/panel/app/(panel)/apps/page.tsx",
+          "detail": "Ramo `apps.length === 0` com o estado vazio e as duas entradas de publicacao como acoes primarias."
+        }
+      ],
+      "impact": "Um estado que existe no produto e no prototipo, e que a troca de pele pode tornar ilegivel, sairia da entrega sem verificacao.",
+      "recommendation": "Reparado no lugar: AC-pp-27 passou a nomear os estados em curso, vazios e de erro, com o caminho do ramo que os produz.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SH-003",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O primeiro criterio do contrato de slots dizia que trocar o valor de um slot muda a cor em toda tela que o usa. Isso nao e verificavel por teste: nenhum teste percorre todas as telas. E a lista nomeada de excecoes de marca de terceiros, que a decisao do dono criou, nao tinha nada que a provasse.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/panel/components/features/GitHubConnectButton.tsx",
+          "detail": "Unico literal de estilo que a lista de excecoes preserva hoje."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/components/features/DeployGateDialog.tsx",
+          "detail": "Literal do botao do gate que a entrega deve eliminar."
+        }
+      ],
+      "impact": "Um criterio que ninguem consegue provar vira PASS por opiniao no fechamento.",
+      "recommendation": "Reparado no lugar: AC-pp-01 passou a ser uma varredura dos dois diretorios do painel, que falha em literal fora da lista, e nomeia os dois arquivos.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SH-004",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Os numeros da divida de contraste vinham da auditoria externa e nao tinham sido recalculados. Recalculei nesta revisao a partir dos valores de `globals.css` pela formula da WCAG 2, e recontei os usos: o botao primario mede 2,30:1, a fumaca mede 2,33:1, e os utilitarios `muted` aparecem 143 vezes em 39 arquivos, e nao 131 em 38.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "apps/panel/app/globals.css",
+          "detail": "`--color-primary` 34 197 94 com `--color-primary-fg` branco no tema claro; `--color-muted` 156 163 175 sobre `--color-bg` 243 245 248."
+        }
+      ],
+      "impact": "Numero herdado de outro documento envelhece sem ninguem perceber; o repositorio mudou desde a auditoria.",
+      "recommendation": "Reparado no lugar: o PRD passou a citar os valores recalculados e a dizer como foram obtidos.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Baixo; os valores mudam se `globals.css` mudar antes da entrega, e o proprio criterio de contraste os reverifica."
+    },
+    {
+      "id": "REVIEW-SH-005",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Dois criterios da superficie de aparencia declaravam apenas smoke visual para comportamento que um teste cobre, o que troca cobertura de regressao por uma passada manual. E faltava o ramo de duas abas abertas da mesma pessoa aplicando peles diferentes.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/product/prd-contract.md",
+          "detail": "A celula de evidencia e declaracao vinculante: smoke visual em comportamento testavel e escolha, nao default."
+        }
+      ],
+      "impact": "Sem teste, a pre-visualizacao poderia passar a gravar numa refatoracao futura sem nada falhar.",
+      "recommendation": "Reparado no lugar: AC-pp-18 e AC-pp-20 passaram a exigir teste focado alem do smoke, e BR-pp-09 registra o ramo das duas abas, amarrado ao criterio de persistencia.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SH-006",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "O PRD registra que a linha do gate de UX em `project.context.md` e a secao de cor de `ui-spec-aioson-play-online.md` continuam declarando claro por padrao e cores frias, e que sao reescritas junto com a entrega. Isso e correto, mas o dono da reescrita e o momento dela ficam para o plano: enquanto nao acontecer, dois registros de contexto contradizem o produto entregue.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/ui-spec-aioson-play-online.md",
+          "detail": "A secao de cor mantem cool slate, sem cores quentes, e claro por padrao."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/project.context.md",
+          "detail": "design_skill ja migrado para interface-design; a linha do gate de UX continua registrando claro como padrao."
+        }
+      ],
+      "impact": "Uma feature futura pode ser construida contra a autoridade aposentada enquanto os dois registros nao forem reescritos.",
+      "recommendation": "O @planner amarra a reescrita dos dois registros a uma fase da entrega, e o @qa a verifica no fechamento. Nao e trabalho do Sheldon, que nao possui esses artefatos.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Medio ate a reescrita acontecer."
+    },
+    {
+      "id": "REVIEW-SH-007",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Reabri a cadeia de autoridade do refinamento em vez de confiar no resumo do Product. O relatorio declara Status applied e autoridade binding, nomeia o arquivo `refinement-feedback.applied-round2.json`, e o arquivo confere em slug, rodada e hash de origem. O hash aplicado do relatorio e igual ao sha256 do `briefings.md` corrente, e os 15 achados estao com status accepted, cada decisao com selecao unica onde o modo e single. Nenhum material pendente, rejeitado ou apenas recomendado foi promovido a escopo.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/refinement-report.md",
+          "detail": "Status applied, round 2, applied_hash dce7b089..., Approved review authority binding."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/refinement-feedback.applied-round2.json",
+          "detail": "briefing_slug painel-peles, round 2, source_hash 17e644ea..., 15 de 15 achados accepted."
+        }
+      ],
+      "impact": "Sem a reconferencia, uma decisao nao vinculante poderia ter entrado no PRD como autoridade.",
+      "recommendation": "Nenhuma acao. O mapeamento do Product corresponde ao arquivo aplicado.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Qualquer edicao futura do briefing invalida esta conferencia e exige nova rodada."
+    }
+  ],
+  "completed_at": "2026-09-03T21:40:00.000Z"
+}

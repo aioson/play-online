@@ -4,7 +4,7 @@ classification: MEDIUM
 feature_completeness: required
 product_scope: approved
 prd_ready: approved
-sheldon_review: pending
+sheldon_review: approved
 prototype: .aioson/briefings/painel-peles/prototype.html
 prototype_status: current
 prototype_feature: painel-peles
@@ -30,8 +30,11 @@ estado, e a semântica de ciclo de vida de um app continua legível em todas.
 O painel de hoje tem uma paleta fixa herdada do skill `aioson-play-os-ui`, que
 contradiz a autoridade visual declarada pelo dono em três eixos: matiz, calor e
 polaridade. E ela reprova contraste justamente nos elementos mais usados. O botão
-primário de toda tela mede 2,28:1 e o texto de metadados mede 2,3:1 em 131
-lugares de 38 arquivos. As duas famílias de fonte declaradas nunca chegam ao
+primário de toda tela mede 2,30:1, e o texto de metadados mede 2,33:1 em 143
+usos espalhados por 39 arquivos. Os dois números foram recalculados nesta
+revisão a partir dos valores em `apps/panel/app/globals.css`, pela fórmula da
+WCAG 2, e a contagem de usos veio de uma varredura dos utilitários `muted` em
+`apps/panel/app` e `apps/panel/components`. As duas famílias de fonte declaradas nunca chegam ao
 navegador. O tema escuro pisca claro em todo render de servidor, porque o cookie
 nunca é gravado.
 
@@ -192,6 +195,7 @@ gravação falha mantém a pele anterior e informa que a escolha não foi salva.
 | RULE-pp-06 | A pele escolhida pelo operador nunca atravessa para o portal do cliente | invariant | CAP-pp-portal-skin | Decisão F13 do dono: o portal é a marca, não a preferência de quem opera |
 | RULE-pp-07 | Nenhuma cor literal de estilo sobrevive fora dos blocos de pele. Cores de marca de terceiros ficam numa lista de exceção nomeada, e valores de cor que são dado não contam | rule | CAP-pp-composition-preserved | Decisão F12 do dono |
 | RULE-pp-08 | A pele Legado mantém os valores atuais em cada slot que mapeia, com exatamente duas correções de contraste | rule | CAP-pp-skin-legacy | Decisão F9 do dono |
+| RULE-pp-09 | Os cookies de pele e de tema do painel não recebem `domain` compartilhado, ao contrário dos cookies de sessão e de locale | invariant | CAP-pp-preference-persistence, CAP-pp-portal-skin | `apps/portal/lib/theme.ts` lê um cookie de mesmo nome, `aioson_theme`, e não conhece as peles: com `domain` compartilhado a escolha do operador atravessaria para o portal do cliente e violaria RULE-pp-06 |
 
 ## Decision Branches
 
@@ -205,12 +209,13 @@ gravação falha mantém a pele anterior e informa que a escolha não foi salva.
 | BR-pp-06 | A pessoa troca de pele sem ter escolhido tema | A pele abre no tema declarado dela | AC-pp-16 |
 | BR-pp-07 | A pessoa já escolheu um tema e troca de pele | O tema escolhido continua valendo | AC-pp-16 |
 | BR-pp-08 | A gravação da preferência falha | A pele anterior permanece e a pessoa é informada de que a escolha não foi salva | AC-pp-21 |
+| BR-pp-09 | A mesma pessoa tem duas abas do painel abertas e aplica peles diferentes | Vale a última gravação; a outra aba passa a mostrar a pele gravada na navegação seguinte, sem estado inconsistente no servidor | AC-pp-19 |
 
 ## Acceptance Criteria
 
 | AC | CAP | Observable behavior | Evidence |
 |---|---|---|---|
-| AC-pp-01 | CAP-pp-slot-contract | Nenhum utilitário de cor do painel resolve para um valor fora dos blocos de pele: trocar o valor de um slot muda a cor em toda tela que o usa. Cumpre RULE-pp-07 | teste focado sobre o mapa de utilitários e o CSS + smoke visual no painel real |
+| AC-pp-01 | CAP-pp-slot-contract | Uma varredura de `apps/panel/app` e `apps/panel/components` não encontra nenhuma cor literal de estilo fora dos blocos de pele. A lista nomeada de exceções tem hoje um único item, o preto de marca do GitHub em `apps/panel/components/features/GitHubConnectButton.tsx`, e o literal do botão do gate em `apps/panel/components/features/DeployGateDialog.tsx` deixa de existir. Cumpre RULE-pp-07 | teste focado que varre os arquivos e falha em literal fora da lista |
 | AC-pp-02 | CAP-pp-skin-aioson | Numa instalação sem preferência gravada, a primeira abertura do painel mostra a pele Aioson no tema tinta | teste focado no layout raiz + smoke visual pela entrada normal |
 | AC-pp-03 | CAP-pp-skin-aioson | Na pele Aioson, o slot da marca aparece na identidade, na ação primária e no gate de produção, e em nenhum outro papel de cor. Cumpre RULE-pp-04 | inspeção visual por rota + revisão dos usos do utilitário `primary` |
 | AC-pp-04 | CAP-pp-skin-catalog | O operador encontra oito peles nomeadas em Configurações, entre elas Grafite, Papel e Legado como clássicas e Forja, Aurora, Cobalto e Solar como chamativas, e cada uma pode ser exibida em claro e em escuro | teste focado sobre a lista de peles + smoke visual em cada combinação |
@@ -227,16 +232,18 @@ gravação falha mantém a pele anterior e informa que a escolha não foi salva.
 | AC-pp-15 | CAP-pp-preference-persistence | Um cookie que nomeia uma pele inexistente resulta no padrão do produto, sem erro visível e sem tela sem estilo | teste focado na leitura do cookie |
 | AC-pp-16 | CAP-pp-preference-persistence | Enquanto a pessoa não escolher um tema, cada pele abre no tema declarado dela; depois da primeira escolha, o tema escolhido vale em qualquer pele, seja pelo segmento de Aparência (`aparencia.alternar-tema`) ou pelo atalho da barra do topo (`topbar.alternar-tema`). Cumpre RULE-pp-05 | teste focado na resolução de tema + smoke visual trocando de pele |
 | AC-pp-17 | CAP-pp-nav-active-state | A seção atual da navegação é anunciada como atual e tem marca visível (`navegacao.estado-ativo`), e o link de administrar de cada app fica visível sem depender do ponteiro, com alvo de 44px no toque (`app.abrir-administracao`) | teste focado na navegação + inspeção de acessibilidade |
-| AC-pp-18 | CAP-pp-appearance-surface | Em Configurações › Aparência, tocar numa pele exibe o painel inteiro nela sem gravar nada, e a tela deixa explícito que a escolha ainda não foi aplicada (`aparencia.previsualizar-pele`) | smoke visual pela entrada normal |
+| AC-pp-18 | CAP-pp-appearance-surface | Em Configurações › Aparência, tocar numa pele exibe o painel inteiro nela sem gravar nada, e a tela deixa explícito que a escolha ainda não foi aplicada (`aparencia.previsualizar-pele`) | teste focado que confirma nenhuma gravação na pré-visualização + smoke visual pela entrada normal |
 | AC-pp-19 | CAP-pp-appearance-surface | Aplicar a pele em pré-visualização grava a escolha, e recarregar a página mantém a pele aplicada (`aparencia.aplicar-pele`) | teste focado na gravação + smoke visual com recarga |
-| AC-pp-20 | CAP-pp-appearance-surface | Cancelar a pré-visualização, ou sair da tela sem aplicar, devolve a pele aplicada e não grava nada (`aparencia.cancelar-previsualizacao`) | smoke visual pela entrada normal |
+| AC-pp-20 | CAP-pp-appearance-surface | Cancelar a pré-visualização, ou sair da tela sem aplicar, devolve a pele aplicada e não grava nada (`aparencia.cancelar-previsualizacao`) | teste focado nos dois caminhos de descarte + smoke visual pela entrada normal |
 | AC-pp-21 | CAP-pp-appearance-surface | Restaurar o padrão do produto devolve a pele Aioson no tema tinta e grava a escolha; uma falha de gravação mantém a pele anterior e informa que a escolha não foi salva (`aparencia.restaurar-padrao`) | teste focado no caminho de erro + smoke visual |
 | AC-pp-22 | CAP-pp-appearance-surface | Os rótulos e as teses do seletor de pele existem em pt-BR e en, e nenhum texto novo desta feature fica fora do i18n | teste focado sobre os bundles de mensagens |
 | AC-pp-23 | CAP-pp-portal-skin | O portal do cliente renderiza com os slots da pele Aioson, e trocar a pele no painel não altera a aparência do portal. Cumpre RULE-pp-06 | smoke visual no portal antes e depois de trocar a pele no painel |
 | AC-pp-24 | CAP-pp-composition-preserved | Sob movimento reduzido, nenhum dispositivo de pele anima, e todo estado que hoje é comunicado por animação continua legível parado. Cumpre RULE-pp-01 | inspeção visual com movimento reduzido ativo |
 | AC-pp-25 | CAP-pp-appearance-surface | Enquanto a gravação da preferência está em andamento, o controle mostra que a ação está em curso e não aceita um segundo envio | teste focado no estado em curso + smoke visual pela entrada normal |
 | AC-pp-26 | CAP-pp-appearance-surface | Quem não tem sessão válida não alcança a tela de Aparência: a rota devolve o login, como as demais rotas do grupo autenticado | teste focado no gate de sessão + smoke visual sem sessão |
-| AC-pp-27 | CAP-pp-composition-preserved | Os estados em curso e de erro que o painel já renderiza, como a publicação em andamento e o login bloqueado, continuam visíveis e distinguíveis em todas as peles nos dois temas. Cumpre RULE-pp-01 | smoke visual das rotas de estado em cada combinação |
+| AC-pp-27 | CAP-pp-composition-preserved | Os estados em curso, vazios e de erro que o painel já renderiza continuam visíveis e distinguíveis em todas as peles nos dois temas: a publicação em andamento, a lista de apps sem nenhum app instalado (`apps/panel/app/(panel)/apps/page.tsx`, ramo `apps.length === 0`), o canal em dia, a falha de deploy e o login bloqueado. Cumpre RULE-pp-01 | smoke visual das rotas de estado em cada combinação |
+| AC-pp-28 | CAP-pp-appearance-surface | A 360px de largura, a tela de Aparência não produz rolagem horizontal e todo controle dela mede ao menos 44px no toque | smoke visual em viewport de 360px |
+| AC-pp-29 | CAP-pp-preference-persistence | O cookie de pele e o de tema são gravados sem `domain` compartilhado, e trocar a pele no painel não altera nenhum cookie lido pelo portal. Cumpre RULE-pp-09 | teste focado nos atributos do cookie |
 
 ## Prototype contract
 
