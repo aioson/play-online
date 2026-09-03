@@ -7,6 +7,7 @@ import { GitHubConnectButton } from '../../../components/features/GitHubConnectB
 import { GitHubAccountSwitcher } from '../../../components/features/GitHubAccountSwitcher.js';
 import { installFromGitHub } from '../../../lib/install-actions.js';
 import { disconnectGitHubAction, switchGitHubAccountAction } from '../../../lib/github-actions.js';
+import { getWizardSession } from '../../../lib/wizard-actions.js';
 
 // Refoundation Phase 1 (AC-refound-03) — canal "Conectar Repositório".
 // O fluxo GitHub (OAuth + lista de repos + deploy inicial) vivia em /install,
@@ -23,8 +24,14 @@ export default async function RepositoryPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const session = await getSession();
+  // Só uma instalação ainda em execução justifica o desvio para o stream. Com
+  // uma sessão já terminada, este desvio trancaria o canal Repositório —
+  // mesmo problema do Catálogo.
   if (session.installSessionId) {
-    redirect(`/install/stream?sessionId=${session.installSessionId}`);
+    const pending = await getWizardSession(session.installSessionId);
+    if (pending.ok && pending.data.step === 'installing') {
+      redirect(`/install/stream?sessionId=${session.installSessionId}`);
+    }
   }
 
   const t = await getTranslations('repository');
@@ -71,7 +78,11 @@ export default async function RepositoryPage({
       )}
 
       {connections.length === 0 ? (
-        <GitHubConnectButton oauthUrl={oauthUrl} />
+        <GitHubConnectButton
+          oauthUrl={oauthUrl}
+          callbackUrl={`${callbackBase}/api/github/callback`}
+          envPath={`${process.env.AIOSON_PLAY_ONLINE_ROOT ?? '/opt/aioson/play-online'}/.env`}
+        />
       ) : activeConnection ? (
         <GitHubRepoList
           connection={{ login: activeConnection.login, avatarUrl: activeConnection.avatarUrl }}

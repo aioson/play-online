@@ -5,9 +5,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.js';
 
 interface GitHubConnectButtonProps {
   oauthUrl: string | null;
+  /** Callback que o OAuth App do GitHub precisa registrar. */
+  callbackUrl: string;
+  /** Onde ficam as chaves neste VPS. */
+  envPath: string;
 }
 
-export function GitHubConnectButton({ oauthUrl }: GitHubConnectButtonProps) {
+export function GitHubConnectButton({
+  oauthUrl,
+  callbackUrl,
+  envPath,
+}: GitHubConnectButtonProps) {
   return (
     <Card>
       <CardHeader>
@@ -32,10 +40,43 @@ export function GitHubConnectButton({ oauthUrl }: GitHubConnectButtonProps) {
             Conectar com GitHub
           </a>
         ) : (
-          <div className="rounded-sm border border-warning/30 bg-warning/5 p-3 text-sm text-secondary">
-            <AlertCircle className="mb-1 inline h-4 w-4 text-warning" />{' '}
-            GitHub OAuth não configurado. Adicione <code className="rounded-sm bg-subtle px-1 py-0.5 font-mono text-xs">GITHUB_CLIENT_ID</code> e{' '}
-            <code className="rounded-sm bg-subtle px-1 py-0.5 font-mono text-xs">GITHUB_CLIENT_SECRET</code> no .env do Play Online.
+          <div className="space-y-3 rounded-sm border border-warning/30 bg-warning/5 p-3 text-left text-sm text-secondary">
+            <p className="font-medium text-fg">
+              <AlertCircle className="mb-0.5 mr-1 inline h-4 w-4 text-warning" />
+              GitHub OAuth não configurado
+            </p>
+            <ol className="ml-4 list-decimal space-y-2">
+              <li>
+                Crie um OAuth App em{' '}
+                <a
+                  href="https://github.com/settings/developers"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-primary hover:underline"
+                >
+                  github.com/settings/developers
+                </a>{' '}
+                usando esta callback URL:
+                <code className="mt-1 block break-all rounded-sm bg-subtle px-2 py-1 font-mono text-xs">
+                  {callbackUrl}
+                </code>
+              </li>
+              <li>
+                Cole as duas chaves em{' '}
+                <code className="rounded-sm bg-subtle px-1 py-0.5 font-mono text-xs">{envPath}</code>:
+                <code className="mt-1 block rounded-sm bg-subtle px-2 py-1 font-mono text-xs">
+                  GITHUB_CLIENT_ID=
+                  <br />
+                  GITHUB_CLIENT_SECRET=
+                </code>
+              </li>
+              <li>
+                Reinicie o painel para ele reler o arquivo:
+                <code className="mt-1 block rounded-sm bg-subtle px-2 py-1 font-mono text-xs">
+                  systemctl restart aioson-panel
+                </code>
+              </li>
+            </ol>
           </div>
         )}
       </CardContent>
