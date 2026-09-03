@@ -27,8 +27,12 @@ export function Sidebar() {
   const t = useTranslations('shell.nav');
 
   return (
+    // Sem `h-full`: o pai é `min-h-screen`, altura mínima e não definida, então
+    // `height: 100%` resolvia para a altura do conteúdo — a barra terminava
+    // logo abaixo do último item e deixava um degrau no fundo da tela. Como
+    // item de um flex row, o `stretch` padrão já a leva até o fim da linha.
     <nav
-      className="flex h-full w-56 shrink-0 flex-col border-r border-border bg-card p-3"
+      className="flex w-56 shrink-0 flex-col border-r border-border bg-card p-3"
       aria-label="Primary"
     >
       <ul className="space-y-1">

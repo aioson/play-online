@@ -240,7 +240,12 @@ function Row({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3">
+    // Duas colunas com a primeira de largura fixa, e nao `justify-between`.
+    // Empurrar o valor para a borda funciona em card estreito; num card de
+    // ~1000px abria 700px de vazio entre rotulo e valor, e o olho tinha que
+    // atravessar a tela para ler o par. A largura fixa tambem alinha os valores
+    // entre linhas, que `justify-between` nao faz.
+    <div className="grid grid-cols-[13rem_minmax(0,1fr)] items-baseline gap-x-6">
       <span className="text-muted">{label}</span>
       <span className={mono ? 'truncate font-mono text-xs' : 'truncate'}>{value}</span>
     </div>

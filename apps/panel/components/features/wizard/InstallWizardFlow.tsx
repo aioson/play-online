@@ -135,7 +135,9 @@ export function InstallWizardFlow({
   } = useWizardSession(sessionId, initialStep, initialHostname);
 
   return (
-    <div className="space-y-6">
+    // Formulário de coluna única. A largura vinha do layout compartilhado, que
+    // também cobre a grade do Catálogo e a apertava junto.
+    <div className="mx-auto max-w-2xl space-y-6">
       <WizardHeader
         appSlug={appSlug}
         version={version}
