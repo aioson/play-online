@@ -1,0 +1,464 @@
+{
+  "version": 2,
+  "generator": "aioson execution:compile@2",
+  "feature": "project-deploy-channel",
+  "generated_at": "2026-09-03T06:11:15.420Z",
+  "source": {
+    "plan": ".aioson/context/implementation-plan-project-deploy-channel.md",
+    "plan_digest": "97278dc9ad57b5426728c94bd17e26059c98f9c158a4f26045fd2475033484e5",
+    "prd": ".aioson/context/prd-project-deploy-channel.md",
+    "prd_digest": "e5bc84336893f261300c707c684a2901512dccd2e7b9adac65a81b70e5e1774a",
+    "roles": ".aioson/config/execution-roles.json",
+    "roles_digest": "6923125608242b2fd5f519f53e7066a8084a5615e981f472873b2751320e677b",
+    "rules": ".aioson/rules",
+    "rules_digest": "7ec252905ada0f3812027fd40fc15344ef187ec1dbc4a11a9cbdcea39d757642",
+    "rules_files": 21,
+    "dev_profile": {
+      "source": ".aioson/agents/dev.md",
+      "sections": [
+        "implementation-strategy",
+        "execution-invariants"
+      ],
+      "digest": "94f46ed6abb57a9add0e78e02739c1fd2150ec456c1ad258218bae7900c95daf"
+    },
+    "manifest_digest": "aad78d42f223cab49c6106f5b842c2ae9deaabf661562b0fa81799936a3ed200"
+  },
+  "lanes": {
+    "backend": {
+      "write_paths": [
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+        "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+        "apps/core/src/api/routers/deploy.ts",
+        "apps/core/src/delivery/pending-delivery-store.ts",
+        "apps/core/src/delivery/artifact-fetcher.ts",
+        "apps/core/src/lifecycle/deploy.ts",
+        "apps/core/tests/api/delivery-channel.test.ts",
+        "apps/core/tests/delivery/pending-delivery-store.test.ts",
+        "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+        "apps/panel/app/api/deliveries/route.ts",
+        "apps/panel/tests/lib/deliveries-route.test.ts"
+      ],
+      "integration_owner": "dev",
+      "dev": {
+        "role": "backend_dev",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-03T06:08:55.295Z",
+          "expires_at": "2026-09-04T06:08:55.295Z"
+        }
+      },
+      "qa": {
+        "role": "qa",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "inherited": true,
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-03T06:08:55.295Z",
+          "expires_at": "2026-09-04T06:08:55.295Z"
+        },
+        "max_fix_files": 3,
+        "max_rework_rounds": 0
+      },
+      "prompt": ".aioson/context/execution-prompts/project-deploy-channel/backend.md",
+      "prompt_digest": "642111e25900e60dce1a0e7d8d1efa5b2afd276f45687952fb7299a6bd34d22f",
+      "plan_host": null,
+      "plan_model": null,
+      "units": [
+        "phase-1-backend",
+        "phase-2-backend"
+      ]
+    },
+    "frontend": {
+      "write_paths": [
+        "apps/panel/lib/deploy-actions.ts",
+        "apps/panel/lib/workspace-role.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx",
+        "apps/panel/components/features/DeployGateDialog.tsx",
+        "apps/panel/components/ui/dialog.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/tests/lib/deploy-channel-card.test.ts",
+        "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+        "apps/panel/tests/lib/deploy-channel-role.test.ts"
+      ],
+      "integration_owner": "dev",
+      "dev": {
+        "role": "frontend_dev",
+        "host": "codex",
+        "model": "gpt-5.6-sol",
+        "reasoning_effort": "high",
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-03T06:09:45.478Z",
+          "expires_at": "2026-09-04T06:09:45.478Z"
+        }
+      },
+      "qa": {
+        "role": "qa",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "inherited": true,
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-03T06:08:55.295Z",
+          "expires_at": "2026-09-04T06:08:55.295Z"
+        },
+        "max_fix_files": 3,
+        "max_rework_rounds": 0
+      },
+      "prompt": ".aioson/context/execution-prompts/project-deploy-channel/frontend.md",
+      "prompt_digest": "e074585cc7f59f513d9e78c8891e3d63b5024adaf4df18165ddc6a0c78e6cea2",
+      "plan_host": null,
+      "plan_model": null,
+      "units": [
+        "phase-1-frontend",
+        "phase-2-frontend",
+        "phase-3-frontend"
+      ]
+    }
+  },
+  "parallel": {
+    "max_concurrent_lanes": 2
+  },
+  "on_unavailable": "ask",
+  "scheduling": "waves",
+  "waves": [
+    {
+      "wave": 1,
+      "units": [
+        "phase-1-backend",
+        "phase-1-frontend"
+      ],
+      "lane_units": 2,
+      "integration_units": 0
+    },
+    {
+      "wave": 2,
+      "units": [
+        "phase-2-backend",
+        "phase-2-frontend"
+      ],
+      "lane_units": 2,
+      "integration_units": 0
+    },
+    {
+      "wave": 3,
+      "units": [
+        "phase-3-frontend"
+      ],
+      "lane_units": 1,
+      "integration_units": 0
+    },
+    {
+      "wave": 4,
+      "units": [
+        "phase-4-integration"
+      ],
+      "lane_units": 0,
+      "integration_units": 1
+    }
+  ],
+  "edges": [],
+  "units": [
+    {
+      "id": "phase-1-backend",
+      "phase": "1-backend",
+      "phase_number": "1",
+      "wave": 1,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+        "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+        "apps/core/src/api/routers/deploy.ts",
+        "apps/core/src/delivery/pending-delivery-store.ts",
+        "apps/core/tests/api/delivery-channel.test.ts",
+        "apps/core/tests/delivery/pending-delivery-store.test.ts"
+      ],
+      "scope": "CAP-pdc-project-registration, CAP-pdc-push-signal",
+      "done": "`pnpm --filter @aioson-play-online/core test` verde, com IF-001 e IF-002 servidos e AC-pdc-01, AC-pdc-02, AC-pdc-03 e AC-pdc-04 citados nos testes",
+      "caps": [
+        "CAP-pdc-project-registration",
+        "CAP-pdc-push-signal"
+      ],
+      "acs": [
+        "AC-pdc-01",
+        "AC-pdc-02",
+        "AC-pdc-03",
+        "AC-pdc-04"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-pdc-project-registration",
+          "command": "pnpm --filter @aioson-play-online/core test` citando AC-pdc-01, AC-pdc-02 e AC-pdc-16, mais habilitar o canal no painel real do dev-vps num app `github"
+        },
+        {
+          "cap": "CAP-pdc-push-signal",
+          "command": "npm test` citando AC-pdc-03 e AC-pdc-04, mais três requisições reais na rota pública do dev-vps com o card listando as três"
+        }
+      ],
+      "depends_on": [],
+      "context": {
+        "prompt_bytes": 12153,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/project-deploy-channel/phase-1-backend.md",
+      "prompt_digest": "b6b48d5eca636d13e0fb5e637c886f73eecc62bf1e0e3fbb712dc60ae0c8d036",
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-1-backend.json",
+      "qa_report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-1-backend-qa.json"
+    },
+    {
+      "id": "phase-1-frontend",
+      "phase": "1-frontend",
+      "phase_number": "1",
+      "wave": 1,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/deploy-actions.ts",
+        "apps/panel/components/features/DeployChannelCard.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/tests/lib/deploy-channel-card.test.ts"
+      ],
+      "scope": "CAP-pdc-project-surface",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde contra IF-001, com o card montado em teste e AC-pdc-05, AC-pdc-12 e AC-pdc-16 citados",
+      "caps": [
+        "CAP-pdc-project-surface"
+      ],
+      "acs": [
+        "AC-pdc-05",
+        "AC-pdc-12",
+        "AC-pdc-16",
+        "AC-pdc-15"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-pdc-project-surface",
+          "command": "pnpm --filter @aioson-play-online/panel test` citando AC-pdc-05 e AC-pdc-12, mais `aioson verify:artifact --kind=visual --runtime` sobre o painel construído para AC-pdc-15"
+        }
+      ],
+      "depends_on": [],
+      "context": {
+        "prompt_bytes": 10573,
+        "reads": [
+          {
+            "path": ".aioson/briefings/project-deploy-channel/prototype.html",
+            "bytes": 23678,
+            "why": "frontend files in this unit"
+          }
+        ]
+      },
+      "prompt": ".aioson/context/execution-prompts/project-deploy-channel/phase-1-frontend.md",
+      "prompt_digest": "482daf58a3ababa6ade19799e8fb61d4c4109d19a333d6febf6d8cddbbfff7ab",
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-1-frontend.json",
+      "qa_report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-1-frontend-qa.json"
+    },
+    {
+      "id": "phase-2-backend",
+      "phase": "2-backend",
+      "phase_number": "2",
+      "wave": 2,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/core/src/delivery/artifact-fetcher.ts",
+        "apps/core/src/lifecycle/deploy.ts",
+        "apps/panel/app/api/deliveries/route.ts",
+        "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+        "apps/panel/tests/lib/deliveries-route.test.ts"
+      ],
+      "scope": "CAP-pdc-staged-deploy, CAP-pdc-push-signal",
+      "done": "`npm test` verde, com artefato íntegro publicando, corrompido não publicando, assinatura inválida recusada, e AC-pdc-07, AC-pdc-09, AC-pdc-14 e AC-pdc-17 citados",
+      "caps": [
+        "CAP-pdc-staged-deploy",
+        "CAP-pdc-push-signal"
+      ],
+      "acs": [
+        "AC-pdc-07",
+        "AC-pdc-09",
+        "AC-pdc-14",
+        "AC-pdc-17",
+        "AC-pdc-03",
+        "AC-pdc-04"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-pdc-push-signal",
+          "command": "npm test` citando AC-pdc-03 e AC-pdc-04, mais três requisições reais na rota pública do dev-vps com o card listando as três"
+        },
+        {
+          "cap": "CAP-pdc-staged-deploy",
+          "command": "pnpm --filter @aioson-play-online/core test` citando AC-pdc-07, AC-pdc-09, AC-pdc-14 e AC-pdc-17, mais publicar de verdade no dev-vps com o app servindo a versão nova"
+        }
+      ],
+      "depends_on": [],
+      "context": {
+        "prompt_bytes": 11399,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/project-deploy-channel/phase-2-backend.md",
+      "prompt_digest": "8fe4eb330f63ee1b805a20373605d46b3e40f6ce518e72f789fd14b8f0db8724",
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-2-backend.json",
+      "qa_report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-2-backend-qa.json"
+    },
+    {
+      "id": "phase-2-frontend",
+      "phase": "2-frontend",
+      "phase_number": "2",
+      "wave": 2,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/components/ui/dialog.tsx",
+        "apps/panel/components/features/DeployGateDialog.tsx",
+        "apps/panel/tests/lib/deploy-gate-dialog.test.ts"
+      ],
+      "scope": "CAP-pdc-migration-notice",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde, com o gate bloqueando sem confirmação de backup e AC-pdc-08 citado",
+      "caps": [
+        "CAP-pdc-migration-notice"
+      ],
+      "acs": [
+        "AC-pdc-08"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-pdc-migration-notice",
+          "command": "pnpm --filter @aioson-play-online/panel test` citando AC-pdc-08, mais smoke do gate no painel real com e sem exigência de migrate"
+        }
+      ],
+      "depends_on": [],
+      "context": {
+        "prompt_bytes": 8428,
+        "reads": [
+          {
+            "path": ".aioson/briefings/project-deploy-channel/prototype.html",
+            "bytes": 23678,
+            "why": "frontend files in this unit"
+          }
+        ]
+      },
+      "prompt": ".aioson/context/execution-prompts/project-deploy-channel/phase-2-frontend.md",
+      "prompt_digest": "49f17782f8088cffc7cef934b879d30874d9964371cc865400fcb434bc482706",
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-2-frontend.json",
+      "qa_report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-2-frontend-qa.json"
+    },
+    {
+      "id": "phase-3-frontend",
+      "phase": "3-frontend",
+      "phase_number": "3",
+      "wave": 3,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/workspace-role.ts",
+        "apps/panel/tests/lib/deploy-channel-role.test.ts"
+      ],
+      "scope": "CAP-pdc-membership-visibility",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde, com dono e administrador publicando, membro lendo sem publicar, e AC-pdc-10, AC-pdc-11 e AC-pdc-13 citados",
+      "caps": [
+        "CAP-pdc-membership-visibility"
+      ],
+      "acs": [
+        "AC-pdc-10",
+        "AC-pdc-11",
+        "AC-pdc-13"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-pdc-membership-visibility",
+          "command": "pnpm --filter @aioson-play-online/panel test` citando AC-pdc-10, AC-pdc-11 e AC-pdc-13, mais smoke com duas contas de papéis diferentes"
+        }
+      ],
+      "depends_on": [],
+      "context": {
+        "prompt_bytes": 8750,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/project-deploy-channel/phase-3-frontend.md",
+      "prompt_digest": "ab37cdeef30d02a46b6d00cacc6877755c372c4e0b148abd3495552564923379",
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-3-frontend.json",
+      "qa_report": ".aioson/context/reports/project-deploy-channel/{run_id}/phase-3-frontend-qa.json"
+    },
+    {
+      "id": "phase-4-integration",
+      "phase": "4-integration",
+      "phase_number": "4",
+      "wave": 4,
+      "owner": "integration",
+      "lane": null,
+      "files": [
+        "apps/panel/app/(panel)/apps/[slug]/page.tsx"
+      ],
+      "scope": "CAP-pdc-project-surface, CAP-pdc-membership-visibility",
+      "done": "O card renderiza no detalhe de app `github` e não em app `marketplace`, com o papel resolvido e passado; `aioson verify:artifact --kind=visual --runtime` não regride o piso do protótipo (AC-pdc-15)",
+      "caps": [
+        "CAP-pdc-project-surface",
+        "CAP-pdc-membership-visibility"
+      ],
+      "acs": [
+        "AC-pdc-15",
+        "AC-pdc-05",
+        "AC-pdc-10",
+        "AC-pdc-11",
+        "AC-pdc-13",
+        "AC-pdc-12",
+        "AC-pdc-16"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-pdc-project-surface",
+          "command": "pnpm --filter @aioson-play-online/panel test` citando AC-pdc-05 e AC-pdc-12, mais `aioson verify:artifact --kind=visual --runtime` sobre o painel construído para AC-pdc-15"
+        },
+        {
+          "cap": "CAP-pdc-membership-visibility",
+          "command": "pnpm --filter @aioson-play-online/panel test` citando AC-pdc-10, AC-pdc-11 e AC-pdc-13, mais smoke com duas contas de papéis diferentes"
+        }
+      ],
+      "depends_on": []
+    }
+  ],
+  "integration": {
+    "owner": "dev",
+    "units": [
+      "phase-4-integration"
+    ],
+    "role": null
+  },
+  "warnings": [
+    {
+      "check": "self_review_same_model",
+      "message": "lane \"backend\": dev and qa run the same host/model (claude/claude-opus-5) — the lane review is not independent",
+      "lane": "backend"
+    }
+  ],
+  "summary": {
+    "lanes": 2,
+    "units": 6,
+    "lane_units": 5,
+    "integration_units": 1,
+    "waves": 4,
+    "edges": 0,
+    "processes": 10,
+    "parallelism": {
+      "max_concurrent_units": 2,
+      "serial_chain": 3,
+      "critical_path_processes": 6,
+      "serial": false
+    },
+    "ceiling": {
+      "max_files": 10,
+      "max_acs": 6
+    },
+    "context_bytes_max": 34251
+  }
+}

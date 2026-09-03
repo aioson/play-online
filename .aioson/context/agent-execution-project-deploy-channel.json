@@ -1,0 +1,163 @@
+{
+  "version": 2,
+  "feature": "project-deploy-channel",
+  "host": "claude",
+  "generated_at": "2026-09-03T06:11:15.422Z",
+  "agents": {
+    "dev": {
+      "enabled": true,
+      "host": "claude",
+      "mode": "external",
+      "model": "configured-default",
+      "writable_roots": [],
+      "fallbacks": [],
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/dev.json"
+    },
+    "qa": {
+      "enabled": true,
+      "host": "claude",
+      "mode": "external",
+      "model": "configured-default",
+      "writable_roots": [],
+      "fallbacks": [],
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/qa.json"
+    },
+    "tester": {
+      "enabled": false,
+      "host": "claude",
+      "mode": "external",
+      "model": "configured-default",
+      "writable_roots": [],
+      "fallbacks": [],
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/tester.json"
+    },
+    "pentester": {
+      "enabled": false,
+      "host": "claude",
+      "mode": "external",
+      "model": "configured-default",
+      "writable_roots": [],
+      "fallbacks": [],
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/pentester.json"
+    },
+    "validator": {
+      "enabled": false,
+      "host": "claude",
+      "mode": "external",
+      "model": "configured-default",
+      "writable_roots": [],
+      "fallbacks": [],
+      "report": ".aioson/context/reports/project-deploy-channel/{run_id}/validator.json"
+    }
+  },
+  "development_lanes": {
+    "strategy": "split",
+    "integration_owner": "dev",
+    "lanes": {
+      "backend": {
+        "enabled": true,
+        "host": "claude",
+        "mode": "external",
+        "model": "claude-opus-5",
+        "writable_roots": [],
+        "prompt": ".aioson/context/execution-prompts/project-deploy-channel/backend.md",
+        "write_paths": [
+          "apps/core/prisma/schema.prisma",
+          "apps/core/prisma/migrations/0017_delivery_channel/migration.sql",
+          "apps/core/prisma/migrations/0018_pending_delivery/migration.sql",
+          "apps/core/src/api/routers/deploy.ts",
+          "apps/core/src/delivery/pending-delivery-store.ts",
+          "apps/core/src/delivery/artifact-fetcher.ts",
+          "apps/core/src/lifecycle/deploy.ts",
+          "apps/core/tests/api/delivery-channel.test.ts",
+          "apps/core/tests/delivery/pending-delivery-store.test.ts",
+          "apps/core/tests/lifecycle/deploy-artifact.test.ts",
+          "apps/panel/app/api/deliveries/route.ts",
+          "apps/panel/tests/lib/deliveries-route.test.ts"
+        ],
+        "fallbacks": [],
+        "report": ".aioson/context/reports/project-deploy-channel/{run_id}/dev-backend.json",
+        "qa": {
+          "host": "claude",
+          "model": "claude-opus-5",
+          "report": ".aioson/context/reports/project-deploy-channel/{run_id}/qa-backend.json",
+          "max_fix_files": 3,
+          "reasoning_effort": "max"
+        },
+        "reasoning_effort": "max"
+      },
+      "frontend": {
+        "enabled": true,
+        "host": "codex",
+        "mode": "external",
+        "model": "gpt-5.6-sol",
+        "writable_roots": [],
+        "prompt": ".aioson/context/execution-prompts/project-deploy-channel/frontend.md",
+        "write_paths": [
+          "apps/panel/lib/deploy-actions.ts",
+          "apps/panel/lib/workspace-role.ts",
+          "apps/panel/components/features/DeployChannelCard.tsx",
+          "apps/panel/components/features/DeployGateDialog.tsx",
+          "apps/panel/components/ui/dialog.tsx",
+          "apps/panel/i18n/messages/pt-BR.json",
+          "apps/panel/i18n/messages/en.json",
+          "apps/panel/tests/lib/deploy-channel-card.test.ts",
+          "apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+          "apps/panel/tests/lib/deploy-channel-role.test.ts"
+        ],
+        "fallbacks": [],
+        "report": ".aioson/context/reports/project-deploy-channel/{run_id}/dev-frontend.json",
+        "qa": {
+          "host": "claude",
+          "model": "claude-opus-5",
+          "report": ".aioson/context/reports/project-deploy-channel/{run_id}/qa-frontend.json",
+          "max_fix_files": 3,
+          "reasoning_effort": "max"
+        },
+        "reasoning_effort": "high"
+      }
+    }
+  },
+  "capacity_policy": {
+    "strategy": "pause",
+    "max_attempts": 1,
+    "backoff_ms": 0
+  },
+  "cycle_limits": {
+    "dev_qa": 1,
+    "tester": 1,
+    "pentester": 1
+  },
+  "orchestration": {
+    "mode": "autopilot",
+    "max_checkpoints": 10,
+    "stop_conditions": [
+      "workflow_complete",
+      "human_decision_required",
+      "gate_blocked",
+      "context_budget_exceeded",
+      "cycle_limit_reached",
+      "capacity_unavailable",
+      "feature_close_human_gate"
+    ],
+    "execution": "orchestrated"
+  },
+  "chain_work_policy": {
+    "enabled": true,
+    "fallback_owner": "dev",
+    "require_enabled_owner": true,
+    "qa_revalidation": true,
+    "block_handoff_on_actionable": true,
+    "owner_by_kind": {
+      "inspect": "dev",
+      "fix": "dev",
+      "test": "tester",
+      "security": "pentester",
+      "documentation": "dev"
+    }
+  },
+  "reporting": {
+    "format": "json",
+    "markdown": true
+  }
+}
