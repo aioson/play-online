@@ -1,0 +1,207 @@
+[
+  {
+    "id": "F1",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O briefing carrega duas leituras conflitantes da mesma superfície. A seção 'Leitura do briefing' em solution-options.md recusa a opção D ('D é recusada por contradizer PROM-pdc-01') e recomenda B com C; a seção anexada depois, 'Releitura após o refinamento de 2026-09-03', reabre D e argumenta que ela é a resposta. As duas continuam no documento, e um leitor tira veredictos opostos dependendo de onde parar. O refinamento do dono é a evidência mais recente: o botão de deploy mora nas configurações do app instalado. Fui verificar o encaixe: apps/panel/app/(panel)/apps/[slug]/page.tsx já compõe cards e renderiza o card Atualizar apenas quando app.installSource === 'marketplace', então um card Deploy exibido apenas para 'github' ocupa posição simétrica, dentro dos dois primitivos que apps/panel/components/ui/ oferece.",
+    "question": "Que forma a superfície do canal assume?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "card-no-detalhe-do-app",
+        "label": "Card Deploy no detalhe do app",
+        "description": "O canal não ganha página. O detalhe do app instalado ganha um card Deploy, exibido só para installSource 'github', simétrico ao card Atualizar do Catálogo. A lista de notificações pendentes vive dentro dele.",
+        "impact": "Não é superfície nova: é extensão de página existente com padrão já estabelecido, dentro de button e card. Provavelmente dispensa protótipo de tela e destrava o @planner, que hoje está bloqueado por não existir fatia vertical sem superfície. Resta desenhar o gate de produção, que é componente e não tela. Em troca, some a visão de vários projetos de uma vez.",
+        "recommended": true,
+        "evidence_refs": [
+          "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+          "apps/panel/components/ui/card.tsx"
+        ]
+      },
+      {
+        "id": "pagina-unica-de-projeto",
+        "label": "Página de projeto em coluna única",
+        "description": "Página própria por projeto: decisão no topo, histórico abaixo. Era a recomendação original do briefing, antes do refinamento do dono.",
+        "impact": "Acomoda histórico longo com folga e dá lugar próprio ao canal, mas é superfície nova de verdade: exige protótipo, identidade visual e uma entrada na navegação que hoje não existe. Mantém o @planner bloqueado até o protótipo ficar pronto.",
+        "recommended": false,
+        "evidence_refs": ["apps/panel/lib/nav-items.ts"]
+      },
+      {
+        "id": "card-mais-lista",
+        "label": "Card no detalhe mais marca na lista de apps",
+        "description": "O card Deploy do detalhe, mais uma marca de pendência na lista de apps instalados, para o dono ver de fora quais projetos esperam decisão.",
+        "impact": "Recupera a visão de conjunto que o card sozinho perde, sem criar página. Custa desenhar um estado a mais numa tela que já existe e decidir como a marca convive com os apps de Catálogo, que nunca a terão.",
+        "recommended": false,
+        "evidence_refs": ["apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/project-deploy-channel/solution-options.md"]
+  },
+  {
+    "id": "F2",
+    "section_id": "risks",
+    "category": "risk",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O nó vq-004 do brain de qualidade visual diz que borda, card ou painel só se justificam por agrupamento semântico, limite de interação, estado ou ganho de leitura, e que outra coisa vira ruído. O detalhe do app já tem cinco cards: Ações, Atualizar, Banco gerenciado, Zona de perigo e Informação. Um card Deploy faz seis, e Ações já é o lugar onde as ações do app moram. O briefing propõe o card sem examinar se a colocação passa nesse critério.",
+    "question": "O deploy ganha card próprio ou entra no card Ações que já existe?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "card-proprio",
+        "label": "Card Deploy próprio",
+        "description": "Deploy é um limite de interação distinto: tem pendência acumulada, escolha de ambiente e um gate de confirmação. Nada disso cabe na fileira de botões de Ações.",
+        "impact": "Sexto card na página, mas justificado por estado e por limite de interação — que é exatamente o que vq-004 aceita. Espelha o card Atualizar, então a página fica simétrica entre os dois canais em vez de assimétrica.",
+        "recommended": true,
+        "evidence_refs": ["apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+      },
+      {
+        "id": "dentro-de-acoes",
+        "label": "Dentro do card Ações",
+        "description": "Deploy entra como mais uma ação ao lado das existentes, sem card novo.",
+        "impact": "Evita multiplicar container, mas comprime pendência, ambiente e gate dentro de um bloco pensado para botões de disparo imediato. O estado de 'há coisa esperando' perde onde morar.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F3",
+    "section_id": "identified-gaps",
+    "category": "gap",
+    "severity": "high",
+    "blocking": true,
+    "text": "O refinamento do dono estabeleceu que a unidade da tela é a notificação e não o commit, e é isso que reabre a forma de card. Mas o briefing não diz quantas notificações a superfície mostra nem o que acontece quando elas se acumulam. RULE-pdc-02 do PRD selado torna a pendência acumulativa por contrato, então várias notificações antes de uma publicação é o caso normal, não a exceção. Sem essa definição, o protótipo desenha o caso de uma e a tela quebra no caso real.",
+    "question": "Como a superfície apresenta várias notificações acumuladas?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "lista-completa",
+        "label": "Lista completa, todas visíveis",
+        "description": "Todas as notificações pendentes aparecem em lista, da mais antiga para a mais recente.",
+        "impact": "O dono vê tudo que entrou desde a última publicação sem clicar. Com muitas entregas o card fica alto e empurra o resto da página.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "resumo-com-expansao",
+        "label": "Resumo com as últimas e expansão",
+        "description": "O card mostra as duas ou três mais recentes, o total, e um controle para ver as demais.",
+        "impact": "A altura do card fica previsível e a decisão continua no campo de visão. Custa um estado de expansão, que é comportamento e não componente novo.",
+        "recommended": true,
+        "evidence_refs": []
+      },
+      {
+        "id": "apenas-agregado",
+        "label": "Só o agregado",
+        "description": "O card diz quantas entregas esperam e desde quando, sem listar uma a uma.",
+        "impact": "Mais enxuto, mas o dono decide publicar sem ver o que entrou, que é exatamente o que o problema descrito no briefing quer evitar.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/prd-project-deploy-channel.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F4",
+    "section_id": "sources",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "PROM-pdc-08 ('a superfície é a página do projeto, com aba de deploy e aba de commits') está marcada como deferred, com a justificativa de que nenhum AC cita abas e de que as cinco formas servem à mesma promessa. Com o refinamento do dono apontando para card no detalhe do app, deferred deixou de descrever o estado real: a forma que a promessa nomeia foi ativamente descartada, não adiada. Manter deferred faz o Product ler que a decisão ainda pende quando ela já foi tomada em outra direção.",
+    "question": "PROM-pdc-08 passa a not_applicable?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "not-applicable",
+        "label": "Marcar como not_applicable",
+        "description": "A forma 'página com duas abas' não se aplica mais; a promessa de escopo (decisão e histórico disponíveis) continua coberta pelos ACs existentes, que nunca citaram abas.",
+        "impact": "O Product lê o estado correto e não reabre uma decisão já tomada. Se o dono escolher a forma de página em F1, a linha volta a deferred sem prejuízo.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/project-deploy-channel/briefings.md"]
+      },
+      {
+        "id": "manter-deferred",
+        "label": "Manter deferred até F1 fechar",
+        "description": "A linha só muda depois que a forma estiver escolhida.",
+        "impact": "Mais conservador e sem retrabalho, mas mantém no documento uma promessa cuja forma já foi contrariada pelo dono.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F5",
+    "section_id": "identified-gaps",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O nó vq-007 diz que uma superfície deve os estados que ela alcança, e o card de deploy alcança quatro: carregando (deploy em curso), erro (deploy ou checksum falhou), vazio (projeto em dia) e desabilitado (papel MEMBER, que por RULE-pdc-06 não publica em produção). O briefing lista esses estados como tema e como risco, mas nunca amarrados à forma de card. O estado vazio é o mais frágil: num card, 'projeto em dia' precisa decidir se o card some da página ou permanece dizendo que não há nada a publicar.",
+    "question": "O card Deploy some quando não há pendência?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "permanece-em-dia",
+        "label": "Permanece, dizendo que está em dia",
+        "description": "O card fica na página com o estado 'em dia' e a data da última publicação.",
+        "impact": "A página não muda de forma entre visitas, e o dono confirma que olhou no lugar certo. Ocupa espaço quando não há o que fazer.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/prd-project-deploy-channel.md"]
+      },
+      {
+        "id": "some-sem-pendencia",
+        "label": "Some quando não há pendência",
+        "description": "O card só aparece quando existe entrega esperando decisão.",
+        "impact": "Página mais limpa no caso comum, mas a ausência do card fica ambígua: o dono não distingue 'nada pendente' de 'este app não é do canal'.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F6",
+    "section_id": "context",
+    "category": "risk",
+    "severity": "high",
+    "blocking": true,
+    "text": "O briefing registra cinco itens que contradizem o PRD selado (escopo restrito a github, cadastro pelo dono em vez de por push, superfície em card, fit de CAP-pdc-staged-deploy classificado como reuse quando o único Project em produção é a âncora interna de bancos criada em apps/core/src/database-services/provisioner.ts:167, e a ausência de Source Coverage). Nenhum foi aplicado, porque o PRD está selado e o @product está barrado enquanto este briefing for draft. O briefing não diz o que acontece se o Product discordar de algum deles, e a aprovação do briefing é o gatilho que libera essa reabertura.",
+    "question": "Os cinco itens de reabertura entram no PRD como bloco único quando o briefing for aprovado?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "bloco-unico",
+        "label": "Bloco único, uma reabertura só",
+        "description": "Product reabre o PRD uma vez e aplica os cinco, com o @sheldon re-selando ao final.",
+        "impact": "Um ciclo de reabertura e um re-selo. Se o Product discordar de um item, a discordância aparece na mesma passada e vira questão de produto, não um segundo ciclo.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/prd-project-deploy-channel.md"]
+      },
+      {
+        "id": "so-os-bloqueantes",
+        "label": "Só o que bloqueia, o resto depois",
+        "description": "Entram agora apenas Source Coverage e a correção de fit; escopo, cadastro e superfície esperam a implementação começar.",
+        "impact": "Reabertura menor agora, mas o @planner planejaria contra um PRD que ainda diz que o push cadastra o projeto e que a superfície é página própria — exatamente as duas coisas que mudaram.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["apps/core/src/database-services/provisioner.ts"]
+  }
+]

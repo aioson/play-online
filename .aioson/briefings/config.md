@@ -1,6 +1,16 @@
 ---
-updated_at: 2026-09-01
+updated_at: 2026-09-03
 briefings:
+  - slug: project-deploy-channel
+    status: approved
+    source_plans: ["conversational", ".aioson/context/prd-project-deploy-channel.md"]
+    created_at: "2026-09-03"
+    approved_at: "2026-09-03"
+    prd_generated: null
+    refinement_status: "applied"
+    refinement_updated_at: "2026-09-03T04:15:57.000Z"
+    review_html: ".aioson/briefings/project-deploy-channel/review.html"
+    refinement_report: ".aioson/briefings/project-deploy-channel/refinement-report.md"
   - slug: aioson-play-online
     status: implemented
     source_plans: ["conversational"]
@@ -35,6 +45,7 @@ briefings:
 
 | slug | status | source_plans | created | approved | prd | refinement |
 |------|--------|-------------|---------|----------|-----|------------|
+| project-deploy-channel | approved | conversational, .aioson/context/prd-project-deploy-channel.md | 2026-09-03 | 2026-09-03 | - | applied |
 | aioson-play-online | implemented | conversational | 2026-05-21 | 2026-05-21 | true | not_started |
 | play-online-studio | draft | conversational | 2026-05-28 | - | - | not_started |
 | dokploy-inspired-paas | implemented | researchs/dokploy/summary.md, researchs/dokploy/docs/01-dokploy-complete-analysis.md, researchs/dokploy/docs/02-aioson-current-state.md, researchs/dokploy/docs/03-gap-analysis.md, researchs/dokploy/docs/04-implementation-roadmap.md, researchs/dokploy/docs/05-gaps-adicionais.md, researchs/dokploy/docs/06-analise-video-fonte.md | 2026-06-03 | 2026-06-03 | .aioson/context/prd-dokploy-inspired-paas.md | not_started |

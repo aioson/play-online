@@ -1,0 +1,370 @@
+{
+ "schema_version": "1.2",
+ "briefing_slug": "project-deploy-channel",
+ "source_briefing_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+ "source_hash": "1f8227648ff9ee189e3be28ad7b346cc70fd4a380476a9fc202a9d8af778a726",
+ "review_generated_at": "2026-09-03T03:55:52.954Z",
+ "last_modified_at": "2026-09-03T04:02:45.018Z",
+ "export_method": "file-system-access",
+ "round": 1,
+ "sections": [
+  {
+   "id": "context",
+   "title": "Context",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "Este briefing roda **fora de ordem de propósito**, e é importante que quem o\nleia depois saiba disso. A feature `project-deploy-channel` já tem PRD selado\n(`sheldon_review: approved`, revisão hash-bound com `review_status: pass`). O\n@planner foi acionado em seguida e **não conseguiu escrever plano**, por uma\nrazão que nenhuma reescrita de escopo resolve: toda saída observável da feature\npassa por uma página que não existe.\n\nO painel tem cinco superfícies hoje (`/apps`, `/install`, `/repository`,\n`/domains`, `/settings`, em `apps/panel/lib/nav-items.ts:17-22`) e nenhuma delas\npode mostrar entrega pendente. E o design system do painel tem **dois\nprimitivos**: `apps/panel/components/ui/button.tsx` e `card.tsx`. Não há tabs.\n\nOu seja: a página de projeto não é variação de um padrão existente, é superfície\nnova de verdade. O `workflow-runtime.md:16` já dizia que superfície visual exige\nprotótipo próprio aprovado **antes** de Product; a via correu fora de ordem e o\n@planner é onde a conta chegou.\n\n**O escopo do produto está selado e não se rediscute aqui.** As seis capacidades,\nas nove regras de negócio e os catorze critérios de aceite do PRD são entrada\ndesta conversa, não pauta. O que este briefing enquadra é uma coisa só: **que\nforma essa superfície deve ter** para que o @refiner produza o protótipo.",
+   "original_hash": "afd1c5ea2b3b0109a75530a748dbad9cbb117a54540637c9ff96746964d4d8d8",
+   "current_text": "Este briefing roda **fora de ordem de propósito**, e é importante que quem o\nleia depois saiba disso. A feature `project-deploy-channel` já tem PRD selado\n(`sheldon_review: approved`, revisão hash-bound com `review_status: pass`). O\n@planner foi acionado em seguida e **não conseguiu escrever plano**, por uma\nrazão que nenhuma reescrita de escopo resolve: toda saída observável da feature\npassa por uma página que não existe.\n\nO painel tem cinco superfícies hoje (`/apps`, `/install`, `/repository`,\n`/domains`, `/settings`, em `apps/panel/lib/nav-items.ts:17-22`) e nenhuma delas\npode mostrar entrega pendente. E o design system do painel tem **dois\nprimitivos**: `apps/panel/components/ui/button.tsx` e `card.tsx`. Não há tabs.\n\nOu seja: a página de projeto não é variação de um padrão existente, é superfície\nnova de verdade. O `workflow-runtime.md:16` já dizia que superfície visual exige\nprotótipo próprio aprovado **antes** de Product; a via correu fora de ordem e o\n@planner é onde a conta chegou.\n\n**O escopo do produto está selado e não se rediscute aqui.** As seis capacidades,\nas nove regras de negócio e os catorze critérios de aceite do PRD são entrada\ndesta conversa, não pauta. O que este briefing enquadra é uma coisa só: **que\nforma essa superfície deve ter** para que o @refiner produza o protótipo.",
+   "status": "unchanged",
+   "comments_count": 0
+  },
+  {
+   "id": "refinamento-do-dono-2026-09-03",
+   "title": "Refinamento do dono — 2026-09-03",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "Quatro definições que chegaram depois do PRD selado e mudam o enquadramento\ndesta superfície. Nenhuma foi aplicada ao PRD: ele está selado e o @product está\nbarrado enquanto este briefing for `draft`. Ficam aqui porque é o artefato vivo.\n\n**1. O canal atende só `installSource: github`.** Apps do Catálogo seguem com\nAtualizar; o canal não é um modo deles. Estreita o escopo de forma relevante.\n\n**2. O vocabulário se resolve assim, e vale cravar porque \"projeto\" estava\nsignificando três coisas.** O **workspace é a empresa**, e é o `Project` do\naioson.com (`prisma/schema.prisma:337`, comentário `play-federation S1A`). O que\no dono chama de \"projeto\" no fluxo — a coisa que se desenvolve e se publica — é o\n**app**, `installSource: github`, que pertence àquele workspace. Uma empresa,\nvários apps. Não existe objeto intermediário, e não é preciso inventar um.\n\n**3. Quem cadastra é o dono, não o push.** O dono do Play Online cria o projeto e\nadiciona quem vai trabalhar nele. Isso **contradiz `CAP-pdc-project-registration`\ncomo escrito** (\"um push cujo projeto ainda não existe no workspace cadastra o\nprojeto ali, sem passo manual\") e, de quebra, **fecha o furo de autorização**\nlevantado nesta mesma sessão: cadastrar deixa de ser efeito colateral de push e\nvolta a ser ato deliberado de quem tem o workspace.\n\n**4. O botão de deploy mora no app instalado, não numa página nova.** O dono\nclica dentro das configurações do app em `/apps`, com as mesmas opções do deploy\ndo Play local. E a notificação é uma triangulação: **workspace → repo do GitHub →\nusuário que fez e notificou pelo Play dele**, disparada de uma aba na tela de\nmanutenção do draft no desktop.\n\nO item 4 é o que mais mexe aqui, e está desenvolvido em `solution-options.md`.",
+   "original_hash": "d84f1267d939bb44a1d1e5ab25c21a6a28b4b870212560eb056b9ad429ae73cd",
+   "current_text": "Quatro definições que chegaram depois do PRD selado e mudam o enquadramento\ndesta superfície. Nenhuma foi aplicada ao PRD: ele está selado e o @product está\nbarrado enquanto este briefing for `draft`. Ficam aqui porque é o artefato vivo.\n\n**1. O canal atende só `installSource: github`.** Apps do Catálogo seguem com\nAtualizar; o canal não é um modo deles. Estreita o escopo de forma relevante.\n\n**2. O vocabulário se resolve assim, e vale cravar porque \"projeto\" estava\nsignificando três coisas.** O **workspace é a empresa**, e é o `Project` do\naioson.com (`prisma/schema.prisma:337`, comentário `play-federation S1A`). O que\no dono chama de \"projeto\" no fluxo — a coisa que se desenvolve e se publica — é o\n**app**, `installSource: github`, que pertence àquele workspace. Uma empresa,\nvários apps. Não existe objeto intermediário, e não é preciso inventar um.\n\n**3. Quem cadastra é o dono, não o push.** O dono do Play Online cria o projeto e\nadiciona quem vai trabalhar nele. Isso **contradiz `CAP-pdc-project-registration`\ncomo escrito** (\"um push cujo projeto ainda não existe no workspace cadastra o\nprojeto ali, sem passo manual\") e, de quebra, **fecha o furo de autorização**\nlevantado nesta mesma sessão: cadastrar deixa de ser efeito colateral de push e\nvolta a ser ato deliberado de quem tem o workspace.\n\n**4. O botão de deploy mora no app instalado, não numa página nova.** O dono\nclica dentro das configurações do app em `/apps`, com as mesmas opções do deploy\ndo Play local. E a notificação é uma triangulação: **workspace → repo do GitHub →\nusuário que fez e notificou pelo Play dele**, disparada de uma aba na tela de\nmanutenção do draft no desktop.\n\nO item 4 é o que mais mexe aqui, e está desenvolvido em `solution-options.md`.\n\n**Round 1 de refinamento fechou os cinco itens como bloco único (F6).** O\n@product reabre o PRD uma vez e aplica os cinco de uma vez: escopo restrito a\n`installSource: github`, cadastro como ato do dono, superfície em card, correção\ndo fit de `CAP-pdc-staged-deploy` de `reuse` para `create`, e o `## Source\nCoverage` das nove promessas. O @sheldon re-sela ao final. A alternativa\nrecusada era aplicar só os bloqueantes agora, o que faria o @planner planejar\ncontra um PRD que ainda diria que o push cadastra o projeto e que a superfície é\npágina própria.",
+   "status": "change_requested",
+   "comments_count": 0
+  },
+  {
+   "id": "problem",
+   "title": "Problem",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "O cliente precisa decidir se publica. Para decidir bem, ele precisa de três\ncoisas ao mesmo tempo e no mesmo lugar: **o que entrou** desde a última\npublicação em produção, **se é seguro** publicar agora (a entrega exige migrate?\no backup foi feito?), e **para onde** mandar (teste ou produção).\n\nHoje essas três coisas moram numa conversa de WhatsApp com o dev. O custo de\nperder a segunda é o app quebrado em produção.\n\nO problema de superfície, então, não é \"listar commits\". É **construir uma\ndecisão**: a página existe para levar alguém que não escreveu o código a um\njulgamento informado sobre publicar ou esperar. Uma tela que apresente os três\nelementos como três blocos de igual peso já falhou, porque a decisão tem uma\nordem natural e a tela precisa carregá-la.",
+   "original_hash": "7cc46285330dd04a1513d422c36f6386dedff8721d7902185a0d2abc80029147",
+   "current_text": "O cliente precisa decidir se publica. Para decidir bem, ele precisa de três\ncoisas ao mesmo tempo e no mesmo lugar: **o que entrou** desde a última\npublicação em produção, **se é seguro** publicar agora (a entrega exige migrate?\no backup foi feito?), e **para onde** mandar (teste ou produção).\n\nHoje essas três coisas moram numa conversa de WhatsApp com o dev. O custo de\nperder a segunda é o app quebrado em produção.\n\nO problema de superfície, então, não é \"listar commits\". É **construir uma\ndecisão**: a página existe para levar alguém que não escreveu o código a um\njulgamento informado sobre publicar ou esperar. Uma tela que apresente os três\nelementos como três blocos de igual peso já falhou, porque a decisão tem uma\nordem natural e a tela precisa carregá-la.",
+   "status": "unchanged",
+   "comments_count": 0
+  },
+  {
+   "id": "proposed-solution",
+   "title": "Proposed solution",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "Uma superfície de projeto no painel. **A forma dela está genuinamente em\naberto**, e as cinco opções abaixo são materialmente diferentes, não variações\ncosméticas. Duas delas evitam inventar um primitivo de tabs, o que importa num\ndesign system de dois componentes.\n\nDetalhamento por opção em `solution-options.md`.\n\n| # | Forma | Primitivo novo | Custo | Observação |\n|---|---|---|---|---|\n| A | Página com duas abas: Deploy \\| Commits | tabs | médio | É a forma que o PRD descreve em prosa, e a que exige o primitivo que não existe |\n| B | Página única em coluna: decisão no topo, histórico abaixo | nenhum | baixo | A ordem da leitura vira a ordem da decisão; o histórico é contexto, não par |\n| C | Lista de projetos com badge de pendência + página de detalhe | nenhum | médio | Resolve também \"onde o canal mora\" na navegação |\n| D | Faixa de pendência dentro de `/apps`, sem superfície nova | nenhum | baixo | Mais barato de todos, mas não acomoda o histórico de commits que o PRD pede |\n| E | Duas rotas irmãs: `/projects/{slug}` e `/projects/{slug}/commits` | nenhum | baixo | Separa como abas separam, sem primitivo: a navegação é a URL |\n\nRecomendação provisória do briefing, **não vinculante**: **B**, com C para a\nnavegação. B põe a decisão em cima e o histórico embaixo, que é a ordem em que a\ndecisão acontece, e não paga primitivo novo. A é a única que obriga a inventar\ntabs, e vale pagar esse preço só se o histórico for consultado com a mesma\nfrequência que a decisão — o que ninguém mediu ainda.",
+   "original_hash": "972ee7bb671978ad94f68d6c37b18d3558caa30379ac1113998971ef2a4345c8",
+   "current_text": "**Decidido no round 1 de refinamento (F1, F2).** A superfície é um **card\nDeploy no detalhe do app instalado**, exibido apenas para\n`installSource: github`, e não uma página nova.\n\nO encaixe é simétrico ao que já existe: `apps/panel/app/(panel)/apps/[slug]/page.tsx`\njá compõe cards e renderiza o card **Atualizar** somente quando\n`app.installSource === 'marketplace'`. O card Deploy ocupa a mesma posição para o\noutro canal, então os dois passam a ter, no mesmo ponto da tela, a ação de trazer\nversão nova — cada um pela sua via.\n\nCard próprio, e não uma ação dentro do card Ações (F2). O nó `vq-004` aceita\ncontainer por limite de interação e por estado, e deploy tem os dois: pendência\nacumulada, escolha de ambiente e um gate de confirmação. Nada disso cabe na\nfileira de botões de disparo imediato que Ações abriga.\n\n**Consequência que fecha o bloqueio do @planner:** estender página existente com\num card que espelha um card existente não é superfície nova. É reuso de padrão\nestabelecido, dentro dos dois primitivos que `apps/panel/components/ui/` oferece.\nA exigência de protótipo de tela cai. O que resta desenhar é o **gate de\nprodução**, que é componente e não tela, e que o design system ainda não tem.\n\nAs cinco formas avaliadas antes desta decisão, e o porquê de cada uma, seguem\nregistradas em `solution-options.md` como histórico. A forma escolhida é a que\naquele documento chama de D, reaberta depois do refinamento do dono: a recusa\noriginal supunha que a unidade da tela era o commit, e a unidade é a\n**notificação**.",
+   "status": "change_requested",
+   "comments_count": 0
+  },
+  {
+   "id": "themes",
+   "title": "Themes",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "1. **Superfície de decisão** — o bloco que responde \"publico agora?\": pendência\n   acumulada, exigência de migrate, escolha de ambiente, ação.\n2. **Histórico de entrega** — os commits desde a última publicação em produção,\n   com autor, mensagem e data.\n3. **Gate de produção** — a confirmação com paridade ao gate do desktop: o que é\n   irreversível, saída de status, backup a confirmar.\n4. **Papel e permissão** — o que muda na tela entre `OWNER`/`ADMIN` e `MEMBER`.\n5. **Estados vazios e de falha** — projeto em dia, workspace sem projeto, deploy\n   falhado, verificação de checksum falhada.\n6. **Lugar na navegação** — onde o canal aparece ao lado de Catálogo e\n   Repositório.\n7. **Autoria e rastreio da entrega** — quem fez cada commit e, eventualmente,\n   para qual tarefa. Levantado pelo dono em 2026-09-03: o canal descreve bem uma\n   equipe, com o techlead na ponta do Play Online e os devs convidados ao\n   workspace. Vale registrar que essa leitura **não pede modelo novo** —\n   `WorkspaceRole` já é `OWNER`, `ADMIN` e `MEMBER`, e `ProjectInvite` já cobre o\n   convite; techlead lê como `ADMIN` e dev como `MEMBER`, que é exatamente a\n   divisão que RULE-pdc-06 já fixou. O que **seria** novo é o commit carregar\n   link de tarefa (Trello, Jira ou o próprio Flow Deck), e isso é escopo de\n   produto, não deste briefing.",
+   "original_hash": "c3d7a1bf1e18fe794e52bb9419936e694c387502239ee14d0a98a0283654da4c",
+   "current_text": "1. **Superfície de decisão** — o bloco que responde \"publico agora?\": pendência\n   acumulada, exigência de migrate, escolha de ambiente, ação.\n2. **Histórico de entrega** — os commits desde a última publicação em produção,\n   com autor, mensagem e data.\n3. **Gate de produção** — a confirmação com paridade ao gate do desktop: o que é\n   irreversível, saída de status, backup a confirmar.\n4. **Papel e permissão** — o que muda na tela entre `OWNER`/`ADMIN` e `MEMBER`.\n5. **Estados vazios e de falha** — projeto em dia, workspace sem projeto, deploy\n   falhado, verificação de checksum falhada.\n6. **Lugar na navegação** — onde o canal aparece ao lado de Catálogo e\n   Repositório.\n7. **Autoria e rastreio da entrega** — quem fez cada commit e, eventualmente,\n   para qual tarefa. Levantado pelo dono em 2026-09-03: o canal descreve bem uma\n   equipe, com o techlead na ponta do Play Online e os devs convidados ao\n   workspace. Vale registrar que essa leitura **não pede modelo novo** —\n   `WorkspaceRole` já é `OWNER`, `ADMIN` e `MEMBER`, e `ProjectInvite` já cobre o\n   convite; techlead lê como `ADMIN` e dev como `MEMBER`, que é exatamente a\n   divisão que RULE-pdc-06 já fixou. O que **seria** novo é o commit carregar\n   link de tarefa (Trello, Jira ou o próprio Flow Deck), e isso é escopo de\n   produto, não deste briefing.",
+   "status": "unchanged",
+   "comments_count": 0
+  },
+  {
+   "id": "risks",
+   "title": "Risks",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "| Risco | Por quê | Mitigação proposta |\n|---|---|---|\n| Inventar tabs por inércia | O PRD descreve \"duas abas\" em prosa, e prosa vira layout sem ninguém decidir. Um primitivo novo num design system de dois componentes é dívida permanente | O protótipo escolhe a forma explicitamente; se for A, o tabs entra como primitivo do design system, não como markup local |\n| Gate divergir do desktop | O gate do desktop tem quatro elementos (irreversível, status, backup, classificação). Um protótipo que mostre só \"tem certeza?\" quebra a paridade que o dono pediu e que RULE-pdc-08 fixou | O protótipo desenha o gate completo, não um placeholder de confirmação |\n| Pendência longa quebrar a tela | Pendência é acumulativa por contrato (RULE-pdc-02). Nada impede vinte commits antes de uma publicação | O protótipo mostra o caso com muitos itens, não só o caso de um |\n| Tela desenhada só para o dono | O ator que motiva a feature é o dev contratado, papel `MEMBER`, que não publica em produção | O protótipo tem o estado de `MEMBER` como estado de primeira classe, não como variação |\n| Anatomia da linha de commit fechar cedo demais | O dono levantou em 2026-09-03 a possibilidade de o commit apontar para uma tarefa. Uma linha desenhada só para autor, mensagem e data não tem onde acomodar isso depois sem redesenho | O protótipo desenha a linha com folga declarada para um identificador de tarefa, e mostra o caso com e sem ele. Não implica compromisso de escopo: é anatomia que não se fecha à toa |\n| Dívida de design system existente | O `verify:artifact` do projeto já registra 38% de aderência a token e 42 espaçamentos fora da grade de 4px | O protótipo não herda o desvio: nasce em token e na grade |",
+   "original_hash": "f092154560ce19006e4507001b72981f0555db6892c66ffbea3ac523ced7e0f6",
+   "current_text": "| Risco | Por quê | Mitigação |\n|---|---|---|\n| ~~Inventar tabs por inércia~~ | **Dissolvido no round 1.** Com a forma decidida como card no detalhe do app, não há tabs a inventar e o design system segue com dois primitivos | — |\n| Gate divergir do desktop | O gate do desktop tem quatro elementos (irreversível, saída de status, backup a confirmar, classificação). Um gate que mostre só \"tem certeza?\" quebra a paridade que o dono pediu e que RULE-pdc-08 fixou | É o único desenho que sobrou para o protótipo. Ele nasce com os quatro elementos, não como placeholder de confirmação |\n| Pendência longa quebrar o card | Pendência é acumulativa por contrato (RULE-pdc-02), então várias entregas antes de uma publicação é o caso normal | **Resolvido no round 1 (F3):** o card mostra as duas ou três notificações mais recentes, o total, e um controle para ver as demais. Altura previsível, decisão sempre no campo de visão |\n| Card desenhado só para o dono | O ator que motiva a feature é o dev contratado, papel `MEMBER`, que por RULE-pdc-06 não publica em produção | O estado de `MEMBER` é estado de primeira classe do card, não variação |\n| Card sumir e virar ambiguidade | Se o card desaparecesse sem pendência, o dono não distinguiria \"nada esperando\" de \"este app não é do canal\" | **Resolvido no round 1 (F5):** o card permanece, com o estado \"em dia\" e a data da última publicação |\n| Dívida de design system existente | O `verify:artifact` do projeto registra 38% de aderência a token e 42 espaçamentos fora da grade de 4px | O card e o gate nascem em token e na grade; não herdam o desvio |",
+   "status": "change_requested",
+   "comments_count": 0
+  },
+  {
+   "id": "identified-gaps",
+   "title": "Identified gaps",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "1. **Não há registro de identidade visual.** Nem `.aioson/context/identity.md`\n   nem feature-owned. O `design_skill: aioson-play-os-ui` governa token e\n   primitivo, e não decide hierarquia de uma tela que não existe.\n2. **Não há primitivo de tabs** e não há precedente de padrão \"trabalho\n   pendente\" em nenhuma das cinco telas atuais.\n3. **Ninguém mediu a frequência de consulta ao histórico** frente à frequência\n   da decisão. É o dado que separa a opção A das outras, e não existe.\n4. **A superfície de lista não tem lugar definido na navegação** — o PRD promete\n   a página do projeto, não onde ela é alcançada.\n5. **O PRD selado não tem `## Source Coverage`, e agora precisa ter.** Ele foi\n   escrito sem briefing, então nunca houve promessa a cobrir. Com este briefing\n   existindo, a cadeia de autoridade exige que cada `PROM-*` tenha uma decisão\n   de cobertura no PRD — `aioson verify:artifact --kind=briefing` já reporta\n   `source_coverage_missing`. Reparar isso é ato do @product, e reabre o selo do\n   @sheldon. É o custo previsto de a via ter corrido fora de ordem, não um\n   defeito deste briefing nem daquele PRD.\n6. **Nenhum dado real existe para povoar o protótipo.** Não há projeto, entrega\n   ou pendência em ambiente nenhum; o protótipo trabalhará com dados inventados\n   e precisa declará-los como tal.",
+   "original_hash": "b46cdcd1649423cf9f5a83796bb64653054bd95b0075e0a7ec4a5c991b10d9e0",
+   "current_text": "1. **A autoridade visual encolheu, mas não zerou.** Com a forma decidida como\n   card em página existente, não há tela a projetar. Resta o **gate de produção**,\n   que é modal, e modal não existe em `apps/panel/components/ui/` (só `button` e\n   `card`). É o que a rota de protótipo tem de cobrir.\n2. ~~Não há primitivo de tabs~~ — **dissolvido no round 1**: a forma escolhida\n   não usa tabs.\n3. ~~Ninguém mediu a frequência de consulta ao histórico~~ — **dissolvido no\n   round 1**: essa medição só existia para justificar o custo do primitivo de\n   tabs, que não será pago.\n4. **A visão de conjunto ficou sem dono.** O card resolve um app por vez. Ver de\n   fora quais projetos esperam decisão não foi contemplado, e a opção que o\n   resolvia (marca de pendência na lista de apps) não foi a escolhida. Fica\n   registrado como ausência consciente, não como esquecimento.\n5. **O PRD selado não tem `## Source Coverage`, e agora precisa ter.** Ele foi\n   escrito sem briefing, então nunca houve promessa a cobrir. Reparar é ato do\n   @product e reabre o selo do @sheldon.\n6. **Nenhum dado real existe para povoar o protótipo.** Não há projeto, entrega\n   ou pendência em ambiente nenhum; o protótipo do gate trabalhará com dados\n   inventados e precisa declará-los como tal.",
+   "status": "change_requested",
+   "comments_count": 0
+  },
+  {
+   "id": "sources",
+   "title": "Sources",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "Este briefing não tem pack sob `plans/`: `aioson briefing:sources . --json`\ndevolveu `packs: []`. As fontes são artefato canônico, código de produção\ninspecionado nesta sessão e a conversa com o dono, e estão listadas como tal.\n\nArtefato canônico (autoridade de escopo, não pauta deste briefing):\n- `.aioson/context/prd-project-deploy-channel.md` — PRD selado,\n  `sha256:55fff5cfd529b6e829503baff538a54820143ce1957a01e087d107832344baf9`\n  conforme registrado por `review:prepare`\n- relatório de revisão do @sheldon, hash de promoção\n  `sha256:8a194caf500e723d941b4848212faf2ec81d0d2343fb59ffa973962a831ad56e` —\n  origem do achado REVIEW-SPEC-007 e da rota de protótipo que este briefing serve\n\nCódigo de produção consultado nesta sessão (grounding real):\n- `apps/panel/components/ui/button.tsx`, `card.tsx` — o design system do painel\n  inteiro, dois primitivos, sem tabs\n- `apps/panel/lib/nav-items.ts` — as cinco superfícies existentes e a ausência de\n  lugar para o canal\n- `apps/panel/app/(panel)/apps/[slug]/page.tsx` — a fronteira mais próxima, que\n  serve app instalado e não tem conceito de entrega pendente\n\nConversa:\n- sessão com o dono em 2026-09-02 — origem do canal, do gate de migrate e do caso\n  do dev contratado\n\nNenhuma busca web foi realizada nesta sessão.\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-pdc-01 | A superfície mostra o que entrou desde a última publicação em produção | conversa, sessão 2026-09-02 | AC-pdc-05 | Histórico visível sustenta a decisão de publicar | required |\n| PROM-pdc-02 | A superfície mostra a exigência de migrate antes da escolha de ambiente | conversa, sessão 2026-09-02 | AC-pdc-08 | O pré-requisito chega antes da decisão, não no log depois | required |\n| PROM-pdc-03 | O gate de produção tem os mesmos elementos do gate do desktop, em modal do design system | conversa, sessão 2026-09-02 | RULE-pdc-08 | Paridade de operação com o Play desktop | required |\n| PROM-pdc-04 | Publicar em teste e em produção são ações distintas, com consequências distintas sobre a pendência | conversa, sessão 2026-09-02 | BR-pdc-03, BR-pdc-04 | Testar sem consumir o sinal é o que informa a decisão | required |\n| PROM-pdc-05 | MEMBER não recebe a ação de produção, e a superfície diz que a limitação é de papel | conversa, sessão 2026-09-02 | AC-pdc-13 | O dev contratado opera sem poder de produção | required |\n| PROM-pdc-06 | Projeto em dia e workspace sem projeto têm estados próprios, nenhum apresentado como erro | conversa, sessão 2026-09-02 | AC-pdc-12 | Vazio não é falha | required |\n| PROM-pdc-07 | Falha de deploy e falha de checksum preservam a pendência e dizem a causa | conversa, sessão 2026-09-02 | AC-pdc-09, AC-pdc-14 | Uma tentativa não consome a entrega | required |\n| PROM-pdc-08 | A superfície é a página do projeto, com aba de deploy e aba de commits | conversa, sessão 2026-09-02 | User flows | Forma de interação, não promessa de escopo: nenhum AC cita abas | deferred |\n| PROM-pdc-09 | O protótipo não herda a dívida de design system medida no projeto | conversa, sessão 2026-09-02 | — | Nasce em token e na grade de 4px | required |\n\n`PROM-pdc-08` está **deferred de propósito**: a promessa de escopo é que a\ndecisão e o histórico estejam disponíveis, e \"duas abas\" é a forma que a prosa\ndo PRD usou para descrevê-la, não uma decisão de interação tomada. As opções A a\nE servem a mesma promessa. Se o @refiner escolher A, PROM-pdc-08 passa a\n`required` sem mudança de escopo; se escolher outra, o PRD não perde promessa\nnenhuma, porque nenhum `AC-*` cita abas.",
+   "original_hash": "bf4934a8f575692f53676f21ea252b1a065376819c28ff00fb95769a9e1792f3",
+   "current_text": "Este briefing não tem pack sob `plans/`: `aioson briefing:sources . --json`\ndevolveu `packs: []`. As fontes são artefato canônico, código de produção\ninspecionado nesta sessão e a conversa com o dono, e estão listadas como tal.\n\nArtefato canônico (autoridade de escopo, não pauta deste briefing):\n- `.aioson/context/prd-project-deploy-channel.md` — PRD selado,\n  `sha256:55fff5cfd529b6e829503baff538a54820143ce1957a01e087d107832344baf9`\n  conforme registrado por `review:prepare`\n- relatório de revisão do @sheldon, hash de promoção\n  `sha256:8a194caf500e723d941b4848212faf2ec81d0d2343fb59ffa973962a831ad56e` —\n  origem do achado REVIEW-SPEC-007 e da rota de protótipo que este briefing serve\n\nCódigo de produção consultado nesta sessão (grounding real):\n- `apps/panel/components/ui/button.tsx`, `card.tsx` — o design system do painel\n  inteiro, dois primitivos, sem tabs\n- `apps/panel/lib/nav-items.ts` — as cinco superfícies existentes e a ausência de\n  lugar para o canal\n- `apps/panel/app/(panel)/apps/[slug]/page.tsx` — a fronteira mais próxima, que\n  serve app instalado e não tem conceito de entrega pendente\n\nConversa:\n- sessão com o dono em 2026-09-02 — origem do canal, do gate de migrate e do caso\n  do dev contratado\n\nNenhuma busca web foi realizada nesta sessão.\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-pdc-01 | A superfície mostra o que entrou desde a última publicação em produção | conversa, sessão 2026-09-02 | AC-pdc-05 | Histórico visível sustenta a decisão de publicar | required |\n| PROM-pdc-02 | A superfície mostra a exigência de migrate antes da escolha de ambiente | conversa, sessão 2026-09-02 | AC-pdc-08 | O pré-requisito chega antes da decisão, não no log depois | required |\n| PROM-pdc-03 | O gate de produção tem os mesmos elementos do gate do desktop, em modal do design system | conversa, sessão 2026-09-02 | RULE-pdc-08 | Paridade de operação com o Play desktop | required |\n| PROM-pdc-04 | Publicar em teste e em produção são ações distintas, com consequências distintas sobre a pendência | conversa, sessão 2026-09-02 | BR-pdc-03, BR-pdc-04 | Testar sem consumir o sinal é o que informa a decisão | required |\n| PROM-pdc-05 | MEMBER não recebe a ação de produção, e a superfície diz que a limitação é de papel | conversa, sessão 2026-09-02 | AC-pdc-13 | O dev contratado opera sem poder de produção | required |\n| PROM-pdc-06 | Projeto em dia e workspace sem projeto têm estados próprios, nenhum apresentado como erro | conversa, sessão 2026-09-02 | AC-pdc-12 | Vazio não é falha | required |\n| PROM-pdc-07 | Falha de deploy e falha de checksum preservam a pendência e dizem a causa | conversa, sessão 2026-09-02 | AC-pdc-09, AC-pdc-14 | Uma tentativa não consome a entrega | required |\n| PROM-pdc-08 | A superfície é a página do projeto, com aba de deploy e aba de commits | conversa, sessão 2026-09-02 | User flows | Forma de interação descartada no round 1: a superfície é card no detalhe do app. A promessa de escopo (decisão e histórico disponíveis) segue coberta pelos ACs, que nunca citaram abas | not_applicable |\n| PROM-pdc-09 | O protótipo não herda a dívida de design system medida no projeto | conversa, sessão 2026-09-02 | — | Nasce em token e na grade de 4px | required |\n\n`PROM-pdc-08` passou a **not_applicable** no round 1 de refinamento (F4). Estava\n`deferred` enquanto a forma seguia em aberto; com a decisão pelo card no detalhe\ndo app, a forma que a promessa nomeia foi descartada, não adiada. Nenhum `AC-*`\ncita abas, então o PRD não perde promessa: o que se perde é uma descrição de\ninteração que a prosa tinha adiantado sem decisão por trás.",
+   "status": "change_requested",
+   "comments_count": 0
+  },
+  {
+   "id": "open-questions",
+   "title": "Open questions",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "1. **[decision-required]** Qual das cinco formas (A–E) o protótipo materializa?\n   É a decisão que este briefing existe para preparar. Recomendação provisória:\n   B para a página, C para a navegação.\n2. **[decision-required]** Se a escolha for A, o primitivo de tabs entra no\n   design system do painel (terceiro componente em `components/ui/`) ou fica\n   local à página? A resposta cria ou não cria dívida para as próximas telas.\n3. **[decision-required]** Onde o canal aparece na navegação principal, ao lado\n   de Catálogo e Repositório, e com que rótulo? Hoje `nav-items.ts` tem cinco\n   entradas e nenhuma serve.\n4. **[testable]** Quantos commits a superfície mostra antes de truncar, e o que\n   o corte oferece? Testável com pendência longa no protótipo.\n5. **[testable]** O estado de `MEMBER` esconde a ação de produção ou a mostra\n   desabilitada com a razão? Os dois satisfazem AC-pdc-13; só um deles ensina o\n   papel ao usuário.\n6. **[research-able]** Com que frequência o histórico é consultado frente à\n   decisão? É o dado que justificaria pagar o primitivo de tabs, e não existe.\n7. **[decision-required]** O @product reabre o PRD para acrescentar\n   `## Source Coverage` cobrindo os nove `PROM-*` deste briefing, com o\n   @sheldon re-selando depois? Enquanto isso não acontecer, a cadeia de\n   autoridade fica incompleta e o Gate C do @planner encontrará a mesma lacuna.\n   Nenhuma promessa deste briefing contradiz o escopo selado, então espera-se\n   cobertura sem mudança de escopo — mas quem decide é o @product, não este\n   briefing.\n8. **[decision-required]** Com o refinamento de 2026-09-03, a superfície ainda\n   precisa de página própria, ou basta um card de deploy no detalhe do app,\n   simétrico ao card Atualizar que o Catálogo já tem? A resposta decide se esta\n   feature ainda exige protótipo próprio ou se passa a estender padrão\n   existente. É a questão mais barata de responder e a de maior efeito.\n9. **[decision-required]** O commit passa a carregar link de tarefa (Trello,\n   Jira ou Flow Deck)? Levantado pelo dono em 2026-09-03. É escopo novo e cabe\n   ao @product; este briefing só registra a consequência de superfície — a\n   anatomia da linha de commit deve nascer com folga para o identificador, e o\n   protótipo mostra os dois casos. Nota: o Flow Deck é o app que a própria\n   simulação instala, então essa integração seria o produto usando a si mesmo.\n10. **[out-of-scope]** Rollback, aprovação por mais de uma pessoa e ambientes\n   além de teste e produção. Já excluídos no PRD § Out of scope.",
+   "original_hash": "84811416c1d47aea95f11ab763db5af9c2a0af0648359734f2fd11bb11636b57",
+   "current_text": "**Resolvidas no round 1 de refinamento (2026-09-03).**\n\n1. ✅ **Forma da superfície** — card Deploy no detalhe do app instalado, só para\n   `installSource: github` (F1). Card próprio, não uma ação dentro de Ações (F2).\n2. ✅ **Primitivo de tabs** — não se aplica: a forma escolhida não usa tabs.\n3. ✅ **Lugar na navegação** — não se aplica: o canal não ganha entrada própria.\n   O acesso é pelo app instalado, em `/apps`.\n4. ✅ **Quantas notificações o card mostra** — as duas ou três mais recentes, o\n   total, e um controle para ver as demais (F3).\n5. ✅ **Estado de `MEMBER`** — o card permanece visível e a ação de produção não é\n   oferecida, com a razão dita: falta papel, não falta entrega (F5 e AC-pdc-13).\n6. ✅ **Frequência de consulta ao histórico** — deixou de ser necessária: o dado\n   só existia para justificar o primitivo de tabs.\n7. ✅ **Reabertura do PRD** — bloco único (F6): o @product reabre uma vez e aplica\n   os cinco itens juntos, com o @sheldon re-selando ao final. Discordância de\n   qualquer item aparece na mesma passada, em vez de virar um segundo ciclo.\n8. ✅ **Página própria ou card** — card, conforme a questão 1.\n\n**Em aberto.**\n\n9. **[decision-required]** O commit passa a carregar link de tarefa (Trello, Jira\n   ou Flow Deck)? Levantado pelo dono em 2026-09-03. É escopo novo e cabe ao\n   @product; este briefing registra só a consequência de superfície — a anatomia\n   da linha de notificação nasce com folga para o identificador, e o protótipo\n   mostra os dois casos. O Flow Deck é o app que a própria simulação instala,\n   então essa integração seria o produto usando a si mesmo.\n10. **[out-of-scope]** Rollback, aprovação por mais de uma pessoa e ambientes\n   além de teste e produção. Já excluídos no PRD § Out of scope.\n11. **[out-of-scope]** Visão de conjunto dos projetos que esperam decisão. A\n   opção que a resolvia não foi escolhida; registrada na lacuna 4 como ausência\n   consciente.",
+   "status": "change_requested",
+   "comments_count": 0
+  },
+  {
+   "id": "additional-files",
+   "title": "Additional files",
+   "source_path": ".aioson/briefings/project-deploy-channel/briefings.md",
+   "original_text": "- `solution-options.md` — as cinco formas em detalhe, com o que cada uma resolve\n  e o que cada uma custa.",
+   "original_hash": "4d450e8bd8ff4f9d80c7007dad084c106fe266561a033d46f11f9e33a4d1cf16",
+   "current_text": "- `solution-options.md` — as cinco formas em detalhe, com o que cada uma resolve\n  e o que cada uma custa.",
+   "status": "unchanged",
+   "comments_count": 0
+  }
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "section_id": "proposed-solution",
+   "category": "pending-decision",
+   "severity": "high",
+   "blocking": true,
+   "text": "O briefing carrega duas leituras conflitantes da mesma superfície. A seção 'Leitura do briefing' em solution-options.md recusa a opção D ('D é recusada por contradizer PROM-pdc-01') e recomenda B com C; a seção anexada depois, 'Releitura após o refinamento de 2026-09-03', reabre D e argumenta que ela é a resposta. As duas continuam no documento, e um leitor tira veredictos opostos dependendo de onde parar. O refinamento do dono é a evidência mais recente: o botão de deploy mora nas configurações do app instalado. Fui verificar o encaixe: apps/panel/app/(panel)/apps/[slug]/page.tsx já compõe cards e renderiza o card Atualizar apenas quando app.installSource === 'marketplace', então um card Deploy exibido apenas para 'github' ocupa posição simétrica, dentro dos dois primitivos que apps/panel/components/ui/ oferece.",
+   "recommendation": "",
+   "status": "accepted",
+   "note": "",
+   "question": "Que forma a superfície do canal assume?",
+   "selection_mode": "single",
+   "options": [
+    {
+     "id": "card-no-detalhe-do-app",
+     "label": "Card Deploy no detalhe do app",
+     "description": "O canal não ganha página. O detalhe do app instalado ganha um card Deploy, exibido só para installSource 'github', simétrico ao card Atualizar do Catálogo. A lista de notificações pendentes vive dentro dele.",
+     "impact": "Não é superfície nova: é extensão de página existente com padrão já estabelecido, dentro de button e card. Provavelmente dispensa protótipo de tela e destrava o @planner, que hoje está bloqueado por não existir fatia vertical sem superfície. Resta desenhar o gate de produção, que é componente e não tela. Em troca, some a visão de vários projetos de uma vez.",
+     "recommended": true,
+     "evidence_refs": [
+      "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+      "apps/panel/components/ui/card.tsx"
+     ]
+    },
+    {
+     "id": "pagina-unica-de-projeto",
+     "label": "Página de projeto em coluna única",
+     "description": "Página própria por projeto: decisão no topo, histórico abaixo. Era a recomendação original do briefing, antes do refinamento do dono.",
+     "impact": "Acomoda histórico longo com folga e dá lugar próprio ao canal, mas é superfície nova de verdade: exige protótipo, identidade visual e uma entrada na navegação que hoje não existe. Mantém o @planner bloqueado até o protótipo ficar pronto.",
+     "recommended": false,
+     "evidence_refs": [
+      "apps/panel/lib/nav-items.ts"
+     ]
+    },
+    {
+     "id": "card-mais-lista",
+     "label": "Card no detalhe mais marca na lista de apps",
+     "description": "O card Deploy do detalhe, mais uma marca de pendência na lista de apps instalados, para o dono ver de fora quais projetos esperam decisão.",
+     "impact": "Recupera a visão de conjunto que o card sozinho perde, sem criar página. Custa desenhar um estado a mais numa tela que já existe e decidir como a marca convive com os apps de Catálogo, que nunca a terão.",
+     "recommended": false,
+     "evidence_refs": [
+      "apps/panel/app/(panel)/apps/[slug]/page.tsx"
+     ]
+    }
+   ],
+   "selected_option_ids": [
+    "card-no-detalhe-do-app"
+   ],
+   "rationale": "",
+   "evidence_refs": [
+    ".aioson/briefings/project-deploy-channel/solution-options.md"
+   ]
+  },
+  {
+   "id": "F2",
+   "section_id": "risks",
+   "category": "risk",
+   "severity": "medium",
+   "blocking": false,
+   "text": "O nó vq-004 do brain de qualidade visual diz que borda, card ou painel só se justificam por agrupamento semântico, limite de interação, estado ou ganho de leitura, e que outra coisa vira ruído. O detalhe do app já tem cinco cards: Ações, Atualizar, Banco gerenciado, Zona de perigo e Informação. Um card Deploy faz seis, e Ações já é o lugar onde as ações do app moram. O briefing propõe o card sem examinar se a colocação passa nesse critério.",
+   "recommendation": "",
+   "status": "accepted",
+   "note": "",
+   "question": "O deploy ganha card próprio ou entra no card Ações que já existe?",
+   "selection_mode": "single",
+   "options": [
+    {
+     "id": "card-proprio",
+     "label": "Card Deploy próprio",
+     "description": "Deploy é um limite de interação distinto: tem pendência acumulada, escolha de ambiente e um gate de confirmação. Nada disso cabe na fileira de botões de Ações.",
+     "impact": "Sexto card na página, mas justificado por estado e por limite de interação — que é exatamente o que vq-004 aceita. Espelha o card Atualizar, então a página fica simétrica entre os dois canais em vez de assimétrica.",
+     "recommended": true,
+     "evidence_refs": [
+      "apps/panel/app/(panel)/apps/[slug]/page.tsx"
+     ]
+    },
+    {
+     "id": "dentro-de-acoes",
+     "label": "Dentro do card Ações",
+     "description": "Deploy entra como mais uma ação ao lado das existentes, sem card novo.",
+     "impact": "Evita multiplicar container, mas comprime pendência, ambiente e gate dentro de um bloco pensado para botões de disparo imediato. O estado de 'há coisa esperando' perde onde morar.",
+     "recommended": false,
+     "evidence_refs": []
+    }
+   ],
+   "selected_option_ids": [
+    "card-proprio"
+   ],
+   "rationale": "",
+   "evidence_refs": []
+  },
+  {
+   "id": "F3",
+   "section_id": "identified-gaps",
+   "category": "gap",
+   "severity": "high",
+   "blocking": true,
+   "text": "O refinamento do dono estabeleceu que a unidade da tela é a notificação e não o commit, e é isso que reabre a forma de card. Mas o briefing não diz quantas notificações a superfície mostra nem o que acontece quando elas se acumulam. RULE-pdc-02 do PRD selado torna a pendência acumulativa por contrato, então várias notificações antes de uma publicação é o caso normal, não a exceção. Sem essa definição, o protótipo desenha o caso de uma e a tela quebra no caso real.",
+   "recommendation": "",
+   "status": "accepted",
+   "note": "",
+   "question": "Como a superfície apresenta várias notificações acumuladas?",
+   "selection_mode": "single",
+   "options": [
+    {
+     "id": "lista-completa",
+     "label": "Lista completa, todas visíveis",
+     "description": "Todas as notificações pendentes aparecem em lista, da mais antiga para a mais recente.",
+     "impact": "O dono vê tudo que entrou desde a última publicação sem clicar. Com muitas entregas o card fica alto e empurra o resto da página.",
+     "recommended": false,
+     "evidence_refs": []
+    },
+    {
+     "id": "resumo-com-expansao",
+     "label": "Resumo com as últimas e expansão",
+     "description": "O card mostra as duas ou três mais recentes, o total, e um controle para ver as demais.",
+     "impact": "A altura do card fica previsível e a decisão continua no campo de visão. Custa um estado de expansão, que é comportamento e não componente novo.",
+     "recommended": true,
+     "evidence_refs": []
+    },
+    {
+     "id": "apenas-agregado",
+     "label": "Só o agregado",
+     "description": "O card diz quantas entregas esperam e desde quando, sem listar uma a uma.",
+     "impact": "Mais enxuto, mas o dono decide publicar sem ver o que entrou, que é exatamente o que o problema descrito no briefing quer evitar.",
+     "recommended": false,
+     "evidence_refs": [
+      ".aioson/context/prd-project-deploy-channel.md"
+     ]
+    }
+   ],
+   "selected_option_ids": [
+    "resumo-com-expansao"
+   ],
+   "rationale": "",
+   "evidence_refs": []
+  },
+  {
+   "id": "F4",
+   "section_id": "sources",
+   "category": "ambiguity",
+   "severity": "medium",
+   "blocking": false,
+   "text": "PROM-pdc-08 ('a superfície é a página do projeto, com aba de deploy e aba de commits') está marcada como deferred, com a justificativa de que nenhum AC cita abas e de que as cinco formas servem à mesma promessa. Com o refinamento do dono apontando para card no detalhe do app, deferred deixou de descrever o estado real: a forma que a promessa nomeia foi ativamente descartada, não adiada. Manter deferred faz o Product ler que a decisão ainda pende quando ela já foi tomada em outra direção.",
+   "recommendation": "",
+   "status": "accepted",
+   "note": "",
+   "question": "PROM-pdc-08 passa a not_applicable?",
+   "selection_mode": "single",
+   "options": [
+    {
+     "id": "not-applicable",
+     "label": "Marcar como not_applicable",
+     "description": "A forma 'página com duas abas' não se aplica mais; a promessa de escopo (decisão e histórico disponíveis) continua coberta pelos ACs existentes, que nunca citaram abas.",
+     "impact": "O Product lê o estado correto e não reabre uma decisão já tomada. Se o dono escolher a forma de página em F1, a linha volta a deferred sem prejuízo.",
+     "recommended": true,
+     "evidence_refs": [
+      ".aioson/briefings/project-deploy-channel/briefings.md"
+     ]
+    },
+    {
+     "id": "manter-deferred",
+     "label": "Manter deferred até F1 fechar",
+     "description": "A linha só muda depois que a forma estiver escolhida.",
+     "impact": "Mais conservador e sem retrabalho, mas mantém no documento uma promessa cuja forma já foi contrariada pelo dono.",
+     "recommended": false,
+     "evidence_refs": []
+    }
+   ],
+   "selected_option_ids": [
+    "not-applicable"
+   ],
+   "rationale": "",
+   "evidence_refs": []
+  },
+  {
+   "id": "F5",
+   "section_id": "identified-gaps",
+   "category": "gap",
+   "severity": "medium",
+   "blocking": false,
+   "text": "O nó vq-007 diz que uma superfície deve os estados que ela alcança, e o card de deploy alcança quatro: carregando (deploy em curso), erro (deploy ou checksum falhou), vazio (projeto em dia) e desabilitado (papel MEMBER, que por RULE-pdc-06 não publica em produção). O briefing lista esses estados como tema e como risco, mas nunca amarrados à forma de card. O estado vazio é o mais frágil: num card, 'projeto em dia' precisa decidir se o card some da página ou permanece dizendo que não há nada a publicar.",
+   "recommendation": "",
+   "status": "accepted",
+   "note": "",
+   "question": "O card Deploy some quando não há pendência?",
+   "selection_mode": "single",
+   "options": [
+    {
+     "id": "permanece-em-dia",
+     "label": "Permanece, dizendo que está em dia",
+     "description": "O card fica na página com o estado 'em dia' e a data da última publicação.",
+     "impact": "A página não muda de forma entre visitas, e o dono confirma que olhou no lugar certo. Ocupa espaço quando não há o que fazer.",
+     "recommended": true,
+     "evidence_refs": [
+      ".aioson/context/prd-project-deploy-channel.md"
+     ]
+    },
+    {
+     "id": "some-sem-pendencia",
+     "label": "Some quando não há pendência",
+     "description": "O card só aparece quando existe entrega esperando decisão.",
+     "impact": "Página mais limpa no caso comum, mas a ausência do card fica ambígua: o dono não distingue 'nada pendente' de 'este app não é do canal'.",
+     "recommended": false,
+     "evidence_refs": []
+    }
+   ],
+   "selected_option_ids": [
+    "permanece-em-dia"
+   ],
+   "rationale": "",
+   "evidence_refs": []
+  },
+  {
+   "id": "F6",
+   "section_id": "context",
+   "category": "risk",
+   "severity": "high",
+   "blocking": true,
+   "text": "O briefing registra cinco itens que contradizem o PRD selado (escopo restrito a github, cadastro pelo dono em vez de por push, superfície em card, fit de CAP-pdc-staged-deploy classificado como reuse quando o único Project em produção é a âncora interna de bancos criada em apps/core/src/database-services/provisioner.ts:167, e a ausência de Source Coverage). Nenhum foi aplicado, porque o PRD está selado e o @product está barrado enquanto este briefing for draft. O briefing não diz o que acontece se o Product discordar de algum deles, e a aprovação do briefing é o gatilho que libera essa reabertura.",
+   "recommendation": "",
+   "status": "accepted",
+   "note": "",
+   "question": "Os cinco itens de reabertura entram no PRD como bloco único quando o briefing for aprovado?",
+   "selection_mode": "single",
+   "options": [
+    {
+     "id": "bloco-unico",
+     "label": "Bloco único, uma reabertura só",
+     "description": "Product reabre o PRD uma vez e aplica os cinco, com o @sheldon re-selando ao final.",
+     "impact": "Um ciclo de reabertura e um re-selo. Se o Product discordar de um item, a discordância aparece na mesma passada e vira questão de produto, não um segundo ciclo.",
+     "recommended": true,
+     "evidence_refs": [
+      ".aioson/context/prd-project-deploy-channel.md"
+     ]
+    },
+    {
+     "id": "so-os-bloqueantes",
+     "label": "Só o que bloqueia, o resto depois",
+     "description": "Entram agora apenas Source Coverage e a correção de fit; escopo, cadastro e superfície esperam a implementação começar.",
+     "impact": "Reabertura menor agora, mas o @planner planejaria contra um PRD que ainda diz que o push cadastra o projeto e que a superfície é página própria — exatamente as duas coisas que mudaram.",
+     "recommended": false,
+     "evidence_refs": []
+    }
+   ],
+   "selected_option_ids": [
+    "bloco-unico"
+   ],
+   "rationale": "",
+   "evidence_refs": [
+    "apps/core/src/database-services/provisioner.ts"
+   ]
+  }
+ ],
+ "comments": [],
+ "decisions": [],
+ "blocking_items": []
+}

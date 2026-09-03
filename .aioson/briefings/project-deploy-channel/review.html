@@ -1,0 +1,1145 @@
+<!doctype html>
+<!-- aioson:review schema=1.2 slug=project-deploy-channel source_hash=25a589f91d3afc37a81423ac9aa88d5f7e13435f0e7c9a32ef8ce86eeb5102d0 -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sala de Decisões do Briefing - project-deploy-channel</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --canvas: #f3f5f2;
+      --surface: #ffffff;
+      --surface-soft: #f8faf7;
+      --ink: #16201b;
+      --muted: #68746d;
+      --line: #d9e0da;
+      --line-strong: #b9c5bc;
+      --accent: #176b4f;
+      --accent-soft: #e5f3ec;
+      --accent-strong: #0e513b;
+      --warn: #9a5b08;
+      --warn-soft: #fff4da;
+      --danger: #a33b32;
+      --danger-soft: #fbeae7;
+      --shadow: 0 18px 50px rgba(28, 47, 37, .08);
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html { max-width: 100%; scroll-behavior: smooth; }
+    body { max-width: 100%; margin: 0; min-width: 320px; overflow-x: hidden; font: 14px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--canvas); }
+    button, select, textarea { font: inherit; color: inherit; }
+    button, select, textarea, [contenteditable] { outline: none; }
+    button:focus-visible, select:focus-visible, textarea:focus-visible, [contenteditable]:focus-visible, a:focus-visible, input:focus-visible + .option-control {
+      box-shadow: 0 0 0 3px rgba(23, 107, 79, .22);
+      border-color: var(--accent);
+    }
+    button { cursor: pointer; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); padding: 9px 13px; font-weight: 650; }
+    button:hover { border-color: var(--accent); }
+    button.primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+    button.primary:hover { background: var(--accent-strong); }
+    button.quiet { color: var(--muted); border-color: transparent; background: transparent; }
+    button:disabled { cursor: not-allowed; opacity: .42; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    .app-header { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); background: rgba(255,255,255,.96); backdrop-filter: blur(14px); }
+    .header-inner { max-width: 1500px; margin: 0 auto; padding: 16px 24px 12px; }
+    .header-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+    .header-row > * { min-width: 0; }
+    .eyebrow, .section-kicker { display: block; color: var(--accent); font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+    h1 { margin: 2px 0 2px; font-size: clamp(21px, 2.5vw, 31px); line-height: 1.15; letter-spacing: -.025em; }
+    .meta { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .view-tabs { min-width: 0; max-width: 100%; display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-soft); }
+    .view-tabs button { min-height: 36px; border: 0; background: transparent; color: var(--muted); padding: 7px 12px; }
+    .view-tabs button.active { background: var(--surface); color: var(--ink); box-shadow: 0 2px 10px rgba(22,32,27,.08); }
+    .restore-banner { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid #efd392; border-radius: 10px; background: var(--warn-soft); color: #704206; }
+    .restore-banner[hidden] { display: none; }
+    .workspace { max-width: 1500px; min-width: 0; margin: 0 auto; display: grid; grid-template-columns: 285px minmax(0, 1fr); gap: 22px; padding: 22px 24px 108px; }
+    .workspace > *, main { min-width: 0; }
+    .rail { position: sticky; top: 106px; align-self: start; min-width: 0; max-width: 100%; max-height: calc(100vh - 128px); overflow: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+    .rail-section { min-width: 0; padding: 16px; border-bottom: 1px solid var(--line); }
+    .rail-section:last-child { border-bottom: 0; }
+    .rail h2 { margin: 0 0 10px; font-size: 13px; }
+    .progress-copy { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
+    .progress-track { height: 7px; margin-top: 8px; overflow: hidden; border-radius: 999px; background: #e8ece8; }
+    .progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent); transition: width .2s ease; }
+    .rail-nav { display: grid; gap: 5px; }
+    .rail-item { width: 100%; min-width: 0; max-width: 100%; overflow: hidden; display: flex; gap: 10px; align-items: flex-start; text-align: left; text-decoration: none; color: var(--ink); border: 1px solid transparent; border-radius: 10px; background: transparent; padding: 9px; }
+    .rail-item > span:last-child { min-width: 0; }
+    .rail-item:hover, .rail-item.active { border-color: #bfd9cd; background: var(--accent-soft); }
+    .rail-item[hidden] { display: none; }
+    .rail-index { flex: 0 0 auto; color: var(--muted); font: 700 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .rail-item b { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; line-height: 1.4; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .rail-item small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .rail-empty { color: var(--muted); font-size: 12px; }
+    .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+    .filters button { min-width: 0; max-width: 100%; min-height: 26px; padding: 3px 8px; overflow-wrap: anywhere; white-space: normal; border-radius: 999px; color: var(--muted); font-size: 10px; }
+    .filters button.active { color: #fff; background: var(--accent); border-color: var(--accent); }
+    .stats { display: grid; gap: 8px; }
+    .stat { min-width: 0; display: flex; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; }
+    .stat span { min-width: 0; overflow-wrap: anywhere; }
+    .stat strong { flex: 0 0 auto; color: var(--ink); }
+    .danger { color: var(--danger) !important; }
+    .view[hidden] { display: none; }
+    .view-heading { margin-bottom: 14px; }
+    .view-heading h2 { margin: 0; font-size: 17px; }
+    .view-heading p { margin: 4px 0 0; color: var(--muted); }
+    .decision-card, .document-section, .summary-panel, .empty-state {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .decision-card { min-height: 510px; padding: clamp(22px, 4vw, 42px); }
+    .decision-card[hidden] { display: none; }
+    .decision-meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .badge { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--muted); background: var(--surface-soft); font-size: 10px; font-weight: 750; }
+    .badge-category { color: var(--accent); border-color: #add1c1; background: var(--accent-soft); }
+    .badge-severity { color: var(--warn); border-color: #efd392; background: var(--warn-soft); }
+    .badge-blocking { color: var(--danger); border-color: #e7b9b4; background: var(--danger-soft); }
+    .badge-recommended { margin-left: 7px; color: var(--accent); border-color: #add1c1; background: var(--accent-soft); vertical-align: 2px; }
+    .decision-id { margin-left: auto; color: var(--muted); font: 700 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .decision-card h2 { max-width: 850px; margin: 18px 0 6px; font-size: clamp(23px, 3vw, 34px); line-height: 1.2; letter-spacing: -.025em; }
+    .decision-context { max-width: 850px; margin: 0 0 24px; color: var(--muted); }
+    .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; border: 0; }
+    .option-card { position: relative; display: flex; gap: 12px; min-height: 150px; padding: 17px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface-soft); cursor: pointer; transition: border-color .15s ease, background .15s ease, transform .15s ease; }
+    .option-card:hover { border-color: #9fc7b5; transform: translateY(-1px); }
+    .option-card:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+    .option-card input { position: absolute; opacity: 0; pointer-events: none; }
+    .option-control { flex: 0 0 20px; width: 20px; height: 20px; margin-top: 1px; border: 2px solid var(--line-strong); border-radius: 50%; background: #fff; }
+    .option-card input[type="checkbox"] + .option-control { border-radius: 5px; }
+    .option-card input:checked + .option-control { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 4px #fff; }
+    .option-card input[type="checkbox"]:checked + .option-control { box-shadow: inset 0 0 0 3px #fff; }
+    .option-copy { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+    .option-title { font-size: 15px; font-weight: 800; }
+    .option-description, .option-impact { color: var(--muted); font-size: 12px; }
+    .legacy-recommendation { margin: 18px 0; padding: 18px; border-left: 4px solid var(--accent); border-radius: 0 12px 12px 0; background: var(--accent-soft); }
+    .legacy-recommendation span { display: block; color: var(--accent); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+    .legacy-recommendation strong { display: block; margin-top: 5px; font-size: 16px; }
+    .evidence { margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .evidence summary { cursor: pointer; font-weight: 700; }
+    .evidence ul { margin: 7px 0 0; padding-left: 18px; }
+    .evidence code { overflow-wrap: anywhere; }
+    .rationale-label { display: block; margin-top: 22px; }
+    .rationale-label > span, .section-note > span { display: block; margin-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 700; }
+    textarea { width: 100%; resize: vertical; border: 1px solid var(--line-strong); border-radius: 10px; background: #fff; padding: 10px 12px; }
+    .decision-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .decision-status { margin-left: auto; border-radius: 999px; padding: 5px 9px; color: var(--muted); background: var(--surface-soft); font-size: 11px; font-weight: 800; }
+    .decision-card[data-status="accepted"] .decision-status { color: var(--accent); background: var(--accent-soft); }
+    .decision-card[data-status="rejected"] .decision-status { color: var(--danger); background: var(--danger-soft); }
+    .decision-card[data-status="deferred"] .decision-status { color: var(--warn); background: var(--warn-soft); }
+    .pager { display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; }
+    .document-index { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .document-index a { border: 1px solid var(--line); border-radius: 999px; background: var(--surface); padding: 5px 9px; color: var(--muted); text-decoration: none; font-size: 11px; }
+    .document-section { margin-bottom: 14px; overflow: hidden; scroll-margin-top: 116px; }
+    .section-head { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 16px 20px; border-bottom: 1px solid var(--line); background: var(--surface-soft); }
+    .section-head h2 { margin: 2px 0 0; font-size: 17px; }
+    .section-controls { display: flex; align-items: flex-end; gap: 8px; }
+    .section-controls label span { display: block; color: var(--muted); font-size: 10px; font-weight: 700; }
+    select { min-height: 38px; border: 1px solid var(--line-strong); border-radius: 9px; background: #fff; padding: 6px 30px 6px 9px; }
+    .reader, .editor { min-height: 120px; padding: 22px; }
+    .reader[hidden], .editor[hidden] { display: none; }
+    .editor { white-space: pre-wrap; background: #fbfcfb; font: 13px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .markdown-body { overflow-wrap: anywhere; }
+    .markdown-body > :first-child { margin-top: 0; }
+    .markdown-body > :last-child { margin-bottom: 0; }
+    .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 { margin: 1.1em 0 .45em; line-height: 1.25; }
+    .markdown-body p { margin: 0 0 .8em; }
+    .markdown-body table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 12px; }
+    .markdown-body th, .markdown-body td { border: 1px solid var(--line); padding: 7px 9px; text-align: left; }
+    .markdown-body th { background: var(--surface-soft); }
+    .markdown-body code { border-radius: 5px; background: #edf1ed; padding: 1px 4px; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .markdown-body pre { overflow: auto; border-radius: 10px; background: #17201b; padding: 13px; color: #edf5f0; }
+    .markdown-body pre code { background: transparent; padding: 0; color: inherit; }
+    .markdown-body blockquote { margin: 12px 0; border-left: 3px solid var(--accent); padding-left: 12px; color: var(--muted); }
+    .section-note { display: block; padding: 0 22px 20px; }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .summary-panel { min-height: 220px; padding: 20px; }
+    .summary-panel h2 { margin: 0 0 10px; font-size: 15px; }
+    .summary-panel ul { margin: 0; padding-left: 18px; }
+    .summary-panel li { margin-bottom: 7px; color: var(--muted); }
+    .empty-state { display: grid; place-items: center; min-height: 420px; padding: 34px; text-align: center; }
+    .empty-state h2 { max-width: 620px; font-size: 20px; }
+    .empty-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--accent); background: var(--accent-soft); font-size: 24px; font-weight: 800; }
+    .action-bar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--line); background: rgba(255,255,255,.97); backdrop-filter: blur(14px); }
+    .action-inner { width: 100%; max-width: 1500px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 12px 24px; }
+    .action-inner > * { min-width: 0; }
+    .action-copy { min-width: 0; margin-right: auto; }
+    .action-copy b { display: block; font-size: 12px; }
+    .action-copy span { display: block; overflow: hidden; color: var(--muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+    .save-status { min-width: 0; color: var(--muted); font-size: 11px; }
+    .technical { max-width: 1500px; margin: 0 auto 95px; padding: 0 24px; }
+    .technical details { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 14px; color: var(--muted); font-size: 11px; }
+    .technical code { overflow-wrap: anywhere; }
+    @media (max-width: 920px) {
+      .header-row { align-items: flex-start; flex-direction: column; gap: 12px; }
+      .app-header { position: static; }
+      .workspace { grid-template-columns: 1fr; padding: 14px 14px 132px; }
+      .rail { position: static; max-height: none; }
+      .rail-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .options, .summary-grid { grid-template-columns: 1fr; }
+      .decision-card { min-height: 0; padding: 22px 18px; }
+      .section-head { align-items: stretch; flex-direction: column; }
+      .section-controls { align-items: stretch; flex-wrap: wrap; }
+      .action-inner { align-items: stretch; flex-wrap: wrap; padding: 10px 14px; }
+      .action-copy { flex-basis: 100%; }
+      .technical { padding: 0 14px; }
+    }
+    @media (max-width: 520px) {
+      .header-inner { padding: 14px; }
+      .meta { white-space: normal; word-break: break-word; }
+      .view-tabs { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+      .view-tabs button { min-width: 0; padding: 6px 4px; white-space: normal; font-size: 12px; }
+      .rail-nav { grid-template-columns: 1fr; }
+      .decision-actions button { flex: 1 1 45%; }
+      .decision-status { flex-basis: 100%; margin-left: 0; text-align: center; }
+      .section-controls > * { flex: 1 1 100%; }
+      .action-inner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .action-copy, .save-status, .action-inner > button:last-child { grid-column: 1 / -1; }
+      .action-inner > button { width: 100%; min-width: 0; padding: 8px 4px; overflow-wrap: anywhere; white-space: normal; }
+    }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="header-row">
+        <div>
+          <span class="eyebrow">Workspace de revisão guiada</span>
+          <h1>Sala de Decisões do Briefing</h1>
+          <div class="meta">project-deploy-channel · rodada 2 · fonte .aioson/briefings/project-deploy-channel/briefings.md</div>
+        </div>
+        <nav class="view-tabs" aria-label="Sala de Decisões do Briefing">
+          <button type="button" class="active" data-view-target="decisions">Decisões</button>
+          <button type="button" data-view-target="document">Documento</button>
+          <button type="button" data-view-target="summary">Resumo final</button>
+        </nav>
+      </div>
+      <div class="restore-banner" id="restore-banner" hidden><span></span><button type="button" id="discard-draft">Descartar rascunho</button></div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="rail">
+      <section class="rail-section">
+        <h2>Progresso das decisões</h2>
+        <div class="progress-copy"><span><strong id="decided-count">0</strong> / 1 decididas</span><span id="progress-percent">0%</span></div>
+        <div class="progress-track" aria-hidden="true"><span id="progress-bar"></span></div>
+      </section>
+      <section class="rail-section" id="decision-rail">
+        <h2>Fila de decisões</h2>
+        <div class="rail-nav" id="decision-nav">
+        <button type="button" class="rail-item active" data-decision-id="F7" data-cat="redundancy">
+          <span class="rail-index">01</span>
+          <span><b>Reparo mecânico de um defeito introduzido no round 1. O contrato do briefing exige que todo item numerado da seção Open questions carregue uma tag de classificação ([research-able], [testable], [decision-required] ou [out-of-scope]). Ao marcar as oito questões resolvidas com ✅ eu removi as tags originais, e `aioson verify:artifact --kind=briefing` passou a reportar três itens sem classificação. As tags voltam junto da marca de resolvida; nenhum texto de decisão muda.</b><small data-nav-status="F7"></small></span>
+        </button></div>
+      </section>
+      <section class="rail-section" id="section-rail" hidden>
+        <h2>Seções do documento</h2>
+        <div class="rail-nav"><a class="rail-item" href="#context"><span>Context</span></a><a class="rail-item" href="#refinamento-do-dono-2026-09-03"><span>Refinamento do dono — 2026-09-03</span></a><a class="rail-item" href="#problem"><span>Problem</span></a><a class="rail-item" href="#proposed-solution"><span>Proposed solution</span></a><a class="rail-item" href="#themes"><span>Themes</span></a><a class="rail-item" href="#risks"><span>Risks</span></a><a class="rail-item" href="#identified-gaps"><span>Identified gaps</span></a><a class="rail-item" href="#sources"><span>Sources</span></a><a class="rail-item" href="#open-questions"><span>Open questions</span></a><a class="rail-item" href="#additional-files"><span>Additional files</span></a></div>
+      </section>
+      <section class="rail-section">
+        <h2>Filtrar decisões</h2>
+        <div class="filters" id="filters"><button type="button" data-cat="all" class="active">todas</button><button type="button" data-cat="ambiguity">ambiguity</button><button type="button" data-cat="redundancy">redundancy</button><button type="button" data-cat="gap">gap</button><button type="button" data-cat="risk">risk</button><button type="button" data-cat="pending-decision">pending-decision</button><button type="button" data-cat="scope-suggestion">scope-suggestion</button></div>
+      </section>
+      <section class="rail-section stats">
+        <div class="stat"><span>Seções alteradas</span><strong id="changed">0</strong></div>
+        <div class="stat"><span>Itens bloqueantes</span><strong id="blocked" class="danger">0</strong></div>
+        <div class="stat"><span>Notas</span><strong id="notes">0</strong></div>
+        <div class="stat"><span>Decisões pendentes</span><strong id="pending-findings">0</strong></div>
+        <div id="blockers" class="danger"></div>
+      </section>
+    </aside>
+
+    <main>
+      <section class="view" id="view-decisions">
+        <div class="view-heading"><h2>Fila de decisões</h2><p>As escolhas são salvas localmente. O JSON só vira canônico após a aplicação confirmada.</p></div>
+        <div id="decision-list">
+      <article class="finding decision-card is-active" data-finding="F7" data-cat="redundancy" data-status="pending">
+        <div class="decision-meta">
+          <span class="badge badge-category">redundancy</span>
+          <span class="badge badge-severity">low</span>
+          
+          <span class="decision-id">F7</span>
+        </div>
+        <h2>Reparo mecânico de um defeito introduzido no round 1. O contrato do briefing exige que todo item numerado da seção Open questions carregue uma tag de classificação ([research-able], [testable], [decision-required] ou [out-of-scope]). Ao marcar as oito questões resolvidas com ✅ eu removi as tags originais, e `aioson verify:artifact --kind=briefing` passou a reportar três itens sem classificação. As tags voltam junto da marca de resolvida; nenhum texto de decisão muda.</h2>
+        <p class="decision-context">Reparo mecânico de um defeito introduzido no round 1. O contrato do briefing exige que todo item numerado da seção Open questions carregue uma tag de classificação ([research-able], [testable], [decision-required] ou [out-of-scope]). Ao marcar as oito questões resolvidas com ✅ eu removi as tags originais, e `aioson verify:artifact --kind=briefing` passou a reportar três itens sem classificação. As tags voltam junto da marca de resolvida; nenhum texto de decisão muda.</p>
+        <div class="legacy-recommendation"><span>Recomendação</span><strong>Restaurar a tag original de cada item resolvido, mantendo a marca de resolução e o resumo da decisão.</strong></div>
+        
+        <label class="rationale-label">
+          <span>Justificativa ou nota</span>
+          <textarea data-role="f-rationale" rows="3" maxlength="2000" placeholder="Por que esta escolha combina com o projeto?"></textarea>
+        </label>
+        <div class="decision-actions">
+          <button type="button" class="primary" data-set-f-status="accepted">Aceitar recomendação</button>
+          <button type="button" data-set-f-status="rejected">Solicitar mudança</button>
+          <button type="button" data-set-f-status="deferred">Adiar</button>
+          <button type="button" class="quiet" data-set-f-status="pending">Reabrir</button>
+          <span class="decision-status" data-role="f-status-text"></span>
+        </div>
+      </article></div>
+        <div class="pager"><button type="button" id="previous-decision">Anterior</button><button type="button" id="next-decision">Próxima</button></div>
+      </section>
+      <section class="view" id="view-document" hidden>
+        <div class="view-heading"><h2>Documento</h2><p>As escolhas são salvas localmente. O JSON só vira canônico após a aplicação confirmada.</p></div>
+        <nav class="document-index"><a class="rail-item" href="#context"><span>Context</span></a><a class="rail-item" href="#refinamento-do-dono-2026-09-03"><span>Refinamento do dono — 2026-09-03</span></a><a class="rail-item" href="#problem"><span>Problem</span></a><a class="rail-item" href="#proposed-solution"><span>Proposed solution</span></a><a class="rail-item" href="#themes"><span>Themes</span></a><a class="rail-item" href="#risks"><span>Risks</span></a><a class="rail-item" href="#identified-gaps"><span>Identified gaps</span></a><a class="rail-item" href="#sources"><span>Sources</span></a><a class="rail-item" href="#open-questions"><span>Open questions</span></a><a class="rail-item" href="#additional-files"><span>Additional files</span></a></nav>
+        
+      <article class="document-section" id="context" data-section="context">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">context</span>
+            <h2>Context</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><p>Este briefing roda <strong>fora de ordem de propósito</strong>, e é importante que quem o</p><p>leia depois saiba disso. A feature <code>project-deploy-channel</code> já tem PRD selado</p><p>(<code>sheldon_review: approved</code>, revisão hash-bound com <code>review_status: pass</code>). O</p><p>@planner foi acionado em seguida e <strong>não conseguiu escrever plano</strong>, por uma</p><p>razão que nenhuma reescrita de escopo resolve: toda saída observável da feature</p><p>passa por uma página que não existe.</p><p>O painel tem cinco superfícies hoje (<code>/apps</code>, <code>/install</code>, <code>/repository</code>,</p><p><code>/domains</code>, <code>/settings</code>, em <code>apps/panel/lib/nav-items.ts:17-22</code>) e nenhuma delas</p><p>pode mostrar entrega pendente. E o design system do painel tem **dois</p><p>primitivos**: <code>apps/panel/components/ui/button.tsx</code> e <code>card.tsx</code>. Não há tabs.</p><p>Ou seja: a página de projeto não é variação de um padrão existente, é superfície</p><p>nova de verdade. O <code>workflow-runtime.md:16</code> já dizia que superfície visual exige</p><p>protótipo próprio aprovado <strong>antes</strong> de Product; a via correu fora de ordem e o</p><p>@planner é onde a conta chegou.</p><p><strong>O escopo do produto está selado e não se rediscute aqui.</strong> As seis capacidades,</p><p>as nove regras de negócio e os catorze critérios de aceite do PRD são entrada</p><p>desta conversa, não pauta. O que este briefing enquadra é uma coisa só: **que</p><p>forma essa superfície deve ter** para que o @refiner produza o protótipo.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>Este briefing roda **fora de ordem de propósito**, e é importante que quem o
+leia depois saiba disso. A feature `project-deploy-channel` já tem PRD selado
+(`sheldon_review: approved`, revisão hash-bound com `review_status: pass`). O
+@planner foi acionado em seguida e **não conseguiu escrever plano**, por uma
+razão que nenhuma reescrita de escopo resolve: toda saída observável da feature
+passa por uma página que não existe.
+
+O painel tem cinco superfícies hoje (`/apps`, `/install`, `/repository`,
+`/domains`, `/settings`, em `apps/panel/lib/nav-items.ts:17-22`) e nenhuma delas
+pode mostrar entrega pendente. E o design system do painel tem **dois
+primitivos**: `apps/panel/components/ui/button.tsx` e `card.tsx`. Não há tabs.
+
+Ou seja: a página de projeto não é variação de um padrão existente, é superfície
+nova de verdade. O `workflow-runtime.md:16` já dizia que superfície visual exige
+protótipo próprio aprovado **antes** de Product; a via correu fora de ordem e o
+@planner é onde a conta chegou.
+
+**O escopo do produto está selado e não se rediscute aqui.** As seis capacidades,
+as nove regras de negócio e os catorze critérios de aceite do PRD são entrada
+desta conversa, não pauta. O que este briefing enquadra é uma coisa só: **que
+forma essa superfície deve ter** para que o @refiner produza o protótipo.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="refinamento-do-dono-2026-09-03" data-section="refinamento-do-dono-2026-09-03">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">refinamento-do-dono-2026-09-03</span>
+            <h2>Refinamento do dono — 2026-09-03</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><p>Quatro definições que chegaram depois do PRD selado e mudam o enquadramento</p><p>desta superfície. Nenhuma foi aplicada ao PRD: ele está selado e o @product está</p><p>barrado enquanto este briefing for <code>draft</code>. Ficam aqui porque é o artefato vivo.</p><p><strong>1. O canal atende só <code>installSource: github</code>.</strong> Apps do Catálogo seguem com</p><p>Atualizar; o canal não é um modo deles. Estreita o escopo de forma relevante.</p><p>**2. O vocabulário se resolve assim, e vale cravar porque &quot;projeto&quot; estava</p><p>significando três coisas.<strong> O </strong>workspace é a empresa**, e é o <code>Project</code> do</p><p>aioson.com (<code>prisma/schema.prisma:337</code>, comentário <code>play-federation S1A</code>). O que</p><p>o dono chama de &quot;projeto&quot; no fluxo — a coisa que se desenvolve e se publica — é o</p><p><strong>app</strong>, <code>installSource: github</code>, que pertence àquele workspace. Uma empresa,</p><p>vários apps. Não existe objeto intermediário, e não é preciso inventar um.</p><p><strong>3. Quem cadastra é o dono, não o push.</strong> O dono do Play Online cria o projeto e</p><p>adiciona quem vai trabalhar nele. Isso **contradiz <code>CAP-pdc-project-registration</code></p><p>como escrito** (&quot;um push cujo projeto ainda não existe no workspace cadastra o</p><p>projeto ali, sem passo manual&quot;) e, de quebra, <strong>fecha o furo de autorização</strong></p><p>levantado nesta mesma sessão: cadastrar deixa de ser efeito colateral de push e</p><p>volta a ser ato deliberado de quem tem o workspace.</p><p><strong>4. O botão de deploy mora no app instalado, não numa página nova.</strong> O dono</p><p>clica dentro das configurações do app em <code>/apps</code>, com as mesmas opções do deploy</p><p>do Play local. E a notificação é uma triangulação: **workspace → repo do GitHub →</p><p>usuário que fez e notificou pelo Play dele**, disparada de uma aba na tela de</p><p>manutenção do draft no desktop.</p><p>O item 4 é o que mais mexe aqui, e está desenvolvido em <code>solution-options.md</code>.</p><p><strong>Round 1 de refinamento fechou os cinco itens como bloco único (F6).</strong> O</p><p>@product reabre o PRD uma vez e aplica os cinco de uma vez: escopo restrito a</p><p><code>installSource: github</code>, cadastro como ato do dono, superfície em card, correção</p><p>do fit de <code>CAP-pdc-staged-deploy</code> de <code>reuse</code> para <code>create</code>, e o `## Source</p><p>Coverage` das nove promessas. O @sheldon re-sela ao final. A alternativa</p><p>recusada era aplicar só os bloqueantes agora, o que faria o @planner planejar</p><p>contra um PRD que ainda diria que o push cadastra o projeto e que a superfície é</p><p>página própria.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>Quatro definições que chegaram depois do PRD selado e mudam o enquadramento
+desta superfície. Nenhuma foi aplicada ao PRD: ele está selado e o @product está
+barrado enquanto este briefing for `draft`. Ficam aqui porque é o artefato vivo.
+
+**1. O canal atende só `installSource: github`.** Apps do Catálogo seguem com
+Atualizar; o canal não é um modo deles. Estreita o escopo de forma relevante.
+
+**2. O vocabulário se resolve assim, e vale cravar porque &quot;projeto&quot; estava
+significando três coisas.** O **workspace é a empresa**, e é o `Project` do
+aioson.com (`prisma/schema.prisma:337`, comentário `play-federation S1A`). O que
+o dono chama de &quot;projeto&quot; no fluxo — a coisa que se desenvolve e se publica — é o
+**app**, `installSource: github`, que pertence àquele workspace. Uma empresa,
+vários apps. Não existe objeto intermediário, e não é preciso inventar um.
+
+**3. Quem cadastra é o dono, não o push.** O dono do Play Online cria o projeto e
+adiciona quem vai trabalhar nele. Isso **contradiz `CAP-pdc-project-registration`
+como escrito** (&quot;um push cujo projeto ainda não existe no workspace cadastra o
+projeto ali, sem passo manual&quot;) e, de quebra, **fecha o furo de autorização**
+levantado nesta mesma sessão: cadastrar deixa de ser efeito colateral de push e
+volta a ser ato deliberado de quem tem o workspace.
+
+**4. O botão de deploy mora no app instalado, não numa página nova.** O dono
+clica dentro das configurações do app em `/apps`, com as mesmas opções do deploy
+do Play local. E a notificação é uma triangulação: **workspace → repo do GitHub →
+usuário que fez e notificou pelo Play dele**, disparada de uma aba na tela de
+manutenção do draft no desktop.
+
+O item 4 é o que mais mexe aqui, e está desenvolvido em `solution-options.md`.
+
+**Round 1 de refinamento fechou os cinco itens como bloco único (F6).** O
+@product reabre o PRD uma vez e aplica os cinco de uma vez: escopo restrito a
+`installSource: github`, cadastro como ato do dono, superfície em card, correção
+do fit de `CAP-pdc-staged-deploy` de `reuse` para `create`, e o `## Source
+Coverage` das nove promessas. O @sheldon re-sela ao final. A alternativa
+recusada era aplicar só os bloqueantes agora, o que faria o @planner planejar
+contra um PRD que ainda diria que o push cadastra o projeto e que a superfície é
+página própria.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="problem" data-section="problem">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">problem</span>
+            <h2>Problem</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><p>O cliente precisa decidir se publica. Para decidir bem, ele precisa de três</p><p>coisas ao mesmo tempo e no mesmo lugar: <strong>o que entrou</strong> desde a última</p><p>publicação em produção, <strong>se é seguro</strong> publicar agora (a entrega exige migrate?</p><p>o backup foi feito?), e <strong>para onde</strong> mandar (teste ou produção).</p><p>Hoje essas três coisas moram numa conversa de WhatsApp com o dev. O custo de</p><p>perder a segunda é o app quebrado em produção.</p><p>O problema de superfície, então, não é &quot;listar commits&quot;. É **construir uma</p><p>decisão**: a página existe para levar alguém que não escreveu o código a um</p><p>julgamento informado sobre publicar ou esperar. Uma tela que apresente os três</p><p>elementos como três blocos de igual peso já falhou, porque a decisão tem uma</p><p>ordem natural e a tela precisa carregá-la.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>O cliente precisa decidir se publica. Para decidir bem, ele precisa de três
+coisas ao mesmo tempo e no mesmo lugar: **o que entrou** desde a última
+publicação em produção, **se é seguro** publicar agora (a entrega exige migrate?
+o backup foi feito?), e **para onde** mandar (teste ou produção).
+
+Hoje essas três coisas moram numa conversa de WhatsApp com o dev. O custo de
+perder a segunda é o app quebrado em produção.
+
+O problema de superfície, então, não é &quot;listar commits&quot;. É **construir uma
+decisão**: a página existe para levar alguém que não escreveu o código a um
+julgamento informado sobre publicar ou esperar. Uma tela que apresente os três
+elementos como três blocos de igual peso já falhou, porque a decisão tem uma
+ordem natural e a tela precisa carregá-la.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="proposed-solution" data-section="proposed-solution">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">proposed-solution</span>
+            <h2>Proposed solution</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><p><strong>Decidido no round 1 de refinamento (F1, F2).</strong> A superfície é um **card</p><p>Deploy no detalhe do app instalado**, exibido apenas para</p><p><code>installSource: github</code>, e não uma página nova.</p><p>O encaixe é simétrico ao que já existe: <code>apps/panel/app/(panel)/apps/[slug]/page.tsx</code></p><p>já compõe cards e renderiza o card <strong>Atualizar</strong> somente quando</p><p><code>app.installSource === &#39;marketplace&#39;</code>. O card Deploy ocupa a mesma posição para o</p><p>outro canal, então os dois passam a ter, no mesmo ponto da tela, a ação de trazer</p><p>versão nova — cada um pela sua via.</p><p>Card próprio, e não uma ação dentro do card Ações (F2). O nó <code>vq-004</code> aceita</p><p>container por limite de interação e por estado, e deploy tem os dois: pendência</p><p>acumulada, escolha de ambiente e um gate de confirmação. Nada disso cabe na</p><p>fileira de botões de disparo imediato que Ações abriga.</p><p><strong>Consequência que fecha o bloqueio do @planner:</strong> estender página existente com</p><p>um card que espelha um card existente não é superfície nova. É reuso de padrão</p><p>estabelecido, dentro dos dois primitivos que <code>apps/panel/components/ui/</code> oferece.</p><p>A exigência de protótipo de tela cai. O que resta desenhar é o **gate de</p><p>produção**, que é componente e não tela, e que o design system ainda não tem.</p><p>As cinco formas avaliadas antes desta decisão, e o porquê de cada uma, seguem</p><p>registradas em <code>solution-options.md</code> como histórico. A forma escolhida é a que</p><p>aquele documento chama de D, reaberta depois do refinamento do dono: a recusa</p><p>original supunha que a unidade da tela era o commit, e a unidade é a</p><p><strong>notificação</strong>.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>**Decidido no round 1 de refinamento (F1, F2).** A superfície é um **card
+Deploy no detalhe do app instalado**, exibido apenas para
+`installSource: github`, e não uma página nova.
+
+O encaixe é simétrico ao que já existe: `apps/panel/app/(panel)/apps/[slug]/page.tsx`
+já compõe cards e renderiza o card **Atualizar** somente quando
+`app.installSource === &#39;marketplace&#39;`. O card Deploy ocupa a mesma posição para o
+outro canal, então os dois passam a ter, no mesmo ponto da tela, a ação de trazer
+versão nova — cada um pela sua via.
+
+Card próprio, e não uma ação dentro do card Ações (F2). O nó `vq-004` aceita
+container por limite de interação e por estado, e deploy tem os dois: pendência
+acumulada, escolha de ambiente e um gate de confirmação. Nada disso cabe na
+fileira de botões de disparo imediato que Ações abriga.
+
+**Consequência que fecha o bloqueio do @planner:** estender página existente com
+um card que espelha um card existente não é superfície nova. É reuso de padrão
+estabelecido, dentro dos dois primitivos que `apps/panel/components/ui/` oferece.
+A exigência de protótipo de tela cai. O que resta desenhar é o **gate de
+produção**, que é componente e não tela, e que o design system ainda não tem.
+
+As cinco formas avaliadas antes desta decisão, e o porquê de cada uma, seguem
+registradas em `solution-options.md` como histórico. A forma escolhida é a que
+aquele documento chama de D, reaberta depois do refinamento do dono: a recusa
+original supunha que a unidade da tela era o commit, e a unidade é a
+**notificação**.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="themes" data-section="themes">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">themes</span>
+            <h2>Themes</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><ol><li><strong>Superfície de decisão</strong> — o bloco que responde &quot;publico agora?&quot;: pendência</li></ol><p>   acumulada, exigência de migrate, escolha de ambiente, ação.</p><ol><li><strong>Histórico de entrega</strong> — os commits desde a última publicação em produção,</li></ol><p>   com autor, mensagem e data.</p><ol><li><strong>Gate de produção</strong> — a confirmação com paridade ao gate do desktop: o que é</li></ol><p>   irreversível, saída de status, backup a confirmar.</p><ol><li><strong>Papel e permissão</strong> — o que muda na tela entre <code>OWNER</code>/<code>ADMIN</code> e <code>MEMBER</code>.</li><li><strong>Estados vazios e de falha</strong> — projeto em dia, workspace sem projeto, deploy</li></ol><p>   falhado, verificação de checksum falhada.</p><ol><li><strong>Lugar na navegação</strong> — onde o canal aparece ao lado de Catálogo e</li></ol><p>   Repositório.</p><ol><li><strong>Autoria e rastreio da entrega</strong> — quem fez cada commit e, eventualmente,</li></ol><p>   para qual tarefa. Levantado pelo dono em 2026-09-03: o canal descreve bem uma</p><p>   equipe, com o techlead na ponta do Play Online e os devs convidados ao</p><p>   workspace. Vale registrar que essa leitura <strong>não pede modelo novo</strong> —</p><p>   <code>WorkspaceRole</code> já é <code>OWNER</code>, <code>ADMIN</code> e <code>MEMBER</code>, e <code>ProjectInvite</code> já cobre o</p><p>   convite; techlead lê como <code>ADMIN</code> e dev como <code>MEMBER</code>, que é exatamente a</p><p>   divisão que RULE-pdc-06 já fixou. O que <strong>seria</strong> novo é o commit carregar</p><p>   link de tarefa (Trello, Jira ou o próprio Flow Deck), e isso é escopo de</p><p>   produto, não deste briefing.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>1. **Superfície de decisão** — o bloco que responde &quot;publico agora?&quot;: pendência
+   acumulada, exigência de migrate, escolha de ambiente, ação.
+2. **Histórico de entrega** — os commits desde a última publicação em produção,
+   com autor, mensagem e data.
+3. **Gate de produção** — a confirmação com paridade ao gate do desktop: o que é
+   irreversível, saída de status, backup a confirmar.
+4. **Papel e permissão** — o que muda na tela entre `OWNER`/`ADMIN` e `MEMBER`.
+5. **Estados vazios e de falha** — projeto em dia, workspace sem projeto, deploy
+   falhado, verificação de checksum falhada.
+6. **Lugar na navegação** — onde o canal aparece ao lado de Catálogo e
+   Repositório.
+7. **Autoria e rastreio da entrega** — quem fez cada commit e, eventualmente,
+   para qual tarefa. Levantado pelo dono em 2026-09-03: o canal descreve bem uma
+   equipe, com o techlead na ponta do Play Online e os devs convidados ao
+   workspace. Vale registrar que essa leitura **não pede modelo novo** —
+   `WorkspaceRole` já é `OWNER`, `ADMIN` e `MEMBER`, e `ProjectInvite` já cobre o
+   convite; techlead lê como `ADMIN` e dev como `MEMBER`, que é exatamente a
+   divisão que RULE-pdc-06 já fixou. O que **seria** novo é o commit carregar
+   link de tarefa (Trello, Jira ou o próprio Flow Deck), e isso é escopo de
+   produto, não deste briefing.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="risks" data-section="risks">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">risks</span>
+            <h2>Risks</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><table><thead><tr><th>Risco</th><th>Por quê</th><th>Mitigação</th></tr></thead><tbody><tr><td>~~Inventar tabs por inércia~~</td><td><strong>Dissolvido no round 1.</strong> Com a forma decidida como card no detalhe do app, não há tabs a inventar e o design system segue com dois primitivos</td><td>—</td></tr><tr><td>Gate divergir do desktop</td><td>O gate do desktop tem quatro elementos (irreversível, saída de status, backup a confirmar, classificação). Um gate que mostre só &quot;tem certeza?&quot; quebra a paridade que o dono pediu e que RULE-pdc-08 fixou</td><td>É o único desenho que sobrou para o protótipo. Ele nasce com os quatro elementos, não como placeholder de confirmação</td></tr><tr><td>Pendência longa quebrar o card</td><td>Pendência é acumulativa por contrato (RULE-pdc-02), então várias entregas antes de uma publicação é o caso normal</td><td><strong>Resolvido no round 1 (F3):</strong> o card mostra as duas ou três notificações mais recentes, o total, e um controle para ver as demais. Altura previsível, decisão sempre no campo de visão</td></tr><tr><td>Card desenhado só para o dono</td><td>O ator que motiva a feature é o dev contratado, papel <code>MEMBER</code>, que por RULE-pdc-06 não publica em produção</td><td>O estado de <code>MEMBER</code> é estado de primeira classe do card, não variação</td></tr><tr><td>Card sumir e virar ambiguidade</td><td>Se o card desaparecesse sem pendência, o dono não distinguiria &quot;nada esperando&quot; de &quot;este app não é do canal&quot;</td><td><strong>Resolvido no round 1 (F5):</strong> o card permanece, com o estado &quot;em dia&quot; e a data da última publicação</td></tr><tr><td>Dívida de design system existente</td><td>O <code>verify:artifact</code> do projeto registra 38% de aderência a token e 42 espaçamentos fora da grade de 4px</td><td>O card e o gate nascem em token e na grade; não herdam o desvio</td></tr></tbody></table></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>| Risco | Por quê | Mitigação |
+|---|---|---|
+| ~~Inventar tabs por inércia~~ | **Dissolvido no round 1.** Com a forma decidida como card no detalhe do app, não há tabs a inventar e o design system segue com dois primitivos | — |
+| Gate divergir do desktop | O gate do desktop tem quatro elementos (irreversível, saída de status, backup a confirmar, classificação). Um gate que mostre só &quot;tem certeza?&quot; quebra a paridade que o dono pediu e que RULE-pdc-08 fixou | É o único desenho que sobrou para o protótipo. Ele nasce com os quatro elementos, não como placeholder de confirmação |
+| Pendência longa quebrar o card | Pendência é acumulativa por contrato (RULE-pdc-02), então várias entregas antes de uma publicação é o caso normal | **Resolvido no round 1 (F3):** o card mostra as duas ou três notificações mais recentes, o total, e um controle para ver as demais. Altura previsível, decisão sempre no campo de visão |
+| Card desenhado só para o dono | O ator que motiva a feature é o dev contratado, papel `MEMBER`, que por RULE-pdc-06 não publica em produção | O estado de `MEMBER` é estado de primeira classe do card, não variação |
+| Card sumir e virar ambiguidade | Se o card desaparecesse sem pendência, o dono não distinguiria &quot;nada esperando&quot; de &quot;este app não é do canal&quot; | **Resolvido no round 1 (F5):** o card permanece, com o estado &quot;em dia&quot; e a data da última publicação |
+| Dívida de design system existente | O `verify:artifact` do projeto registra 38% de aderência a token e 42 espaçamentos fora da grade de 4px | O card e o gate nascem em token e na grade; não herdam o desvio |</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="identified-gaps" data-section="identified-gaps">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">identified-gaps</span>
+            <h2>Identified gaps</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><ol><li><strong>A autoridade visual encolheu, mas não zerou.</strong> Com a forma decidida como</li></ol><p>   card em página existente, não há tela a projetar. Resta o <strong>gate de produção</strong>,</p><p>   que é modal, e modal não existe em <code>apps/panel/components/ui/</code> (só <code>button</code> e</p><p>   <code>card</code>). É o que a rota de protótipo tem de cobrir.</p><ol><li>~~Não há primitivo de tabs~~ — <strong>dissolvido no round 1</strong>: a forma escolhida</li></ol><p>   não usa tabs.</p><ol><li>~~Ninguém mediu a frequência de consulta ao histórico~~ — **dissolvido no</li></ol><p>   round 1**: essa medição só existia para justificar o custo do primitivo de</p><p>   tabs, que não será pago.</p><ol><li><strong>A visão de conjunto ficou sem dono.</strong> O card resolve um app por vez. Ver de</li></ol><p>   fora quais projetos esperam decisão não foi contemplado, e a opção que o</p><p>   resolvia (marca de pendência na lista de apps) não foi a escolhida. Fica</p><p>   registrado como ausência consciente, não como esquecimento.</p><ol><li><strong>O PRD selado não tem <code>## Source Coverage</code>, e agora precisa ter.</strong> Ele foi</li></ol><p>   escrito sem briefing, então nunca houve promessa a cobrir. Reparar é ato do</p><p>   @product e reabre o selo do @sheldon.</p><ol><li><strong>Nenhum dado real existe para povoar o protótipo.</strong> Não há projeto, entrega</li></ol><p>   ou pendência em ambiente nenhum; o protótipo do gate trabalhará com dados</p><p>   inventados e precisa declará-los como tal.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>1. **A autoridade visual encolheu, mas não zerou.** Com a forma decidida como
+   card em página existente, não há tela a projetar. Resta o **gate de produção**,
+   que é modal, e modal não existe em `apps/panel/components/ui/` (só `button` e
+   `card`). É o que a rota de protótipo tem de cobrir.
+2. ~~Não há primitivo de tabs~~ — **dissolvido no round 1**: a forma escolhida
+   não usa tabs.
+3. ~~Ninguém mediu a frequência de consulta ao histórico~~ — **dissolvido no
+   round 1**: essa medição só existia para justificar o custo do primitivo de
+   tabs, que não será pago.
+4. **A visão de conjunto ficou sem dono.** O card resolve um app por vez. Ver de
+   fora quais projetos esperam decisão não foi contemplado, e a opção que o
+   resolvia (marca de pendência na lista de apps) não foi a escolhida. Fica
+   registrado como ausência consciente, não como esquecimento.
+5. **O PRD selado não tem `## Source Coverage`, e agora precisa ter.** Ele foi
+   escrito sem briefing, então nunca houve promessa a cobrir. Reparar é ato do
+   @product e reabre o selo do @sheldon.
+6. **Nenhum dado real existe para povoar o protótipo.** Não há projeto, entrega
+   ou pendência em ambiente nenhum; o protótipo do gate trabalhará com dados
+   inventados e precisa declará-los como tal.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="sources" data-section="sources">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">sources</span>
+            <h2>Sources</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><p>Este briefing não tem pack sob <code>plans/</code>: <code>aioson briefing:sources . --json</code></p><p>devolveu <code>packs: []</code>. As fontes são artefato canônico, código de produção</p><p>inspecionado nesta sessão e a conversa com o dono, e estão listadas como tal.</p><p>Artefato canônico (autoridade de escopo, não pauta deste briefing):</p><ul><li><code>.aioson/context/prd-project-deploy-channel.md</code> — PRD selado,</li></ul><p>  <code>sha256:55fff5cfd529b6e829503baff538a54820143ce1957a01e087d107832344baf9</code></p><p>  conforme registrado por <code>review:prepare</code></p><ul><li>relatório de revisão do @sheldon, hash de promoção</li></ul><p>  <code>sha256:8a194caf500e723d941b4848212faf2ec81d0d2343fb59ffa973962a831ad56e</code> —</p><p>  origem do achado REVIEW-SPEC-007 e da rota de protótipo que este briefing serve</p><p>Código de produção consultado nesta sessão (grounding real):</p><ul><li><code>apps/panel/components/ui/button.tsx</code>, <code>card.tsx</code> — o design system do painel</li></ul><p>  inteiro, dois primitivos, sem tabs</p><ul><li><code>apps/panel/lib/nav-items.ts</code> — as cinco superfícies existentes e a ausência de</li></ul><p>  lugar para o canal</p><ul><li><code>apps/panel/app/(panel)/apps/[slug]/page.tsx</code> — a fronteira mais próxima, que</li></ul><p>  serve app instalado e não tem conceito de entrega pendente</p><p>Conversa:</p><ul><li>sessão com o dono em 2026-09-02 — origem do canal, do gate de migrate e do caso</li></ul><p>  do dev contratado</p><p>Nenhuma busca web foi realizada nesta sessão.</p><h3>Source Promise Map</h3><table><thead><tr><th>PROM</th><th>Promise</th><th>Source</th><th>Locator</th><th>Intent</th><th>State</th></tr></thead><tbody><tr><td>PROM-pdc-01</td><td>A superfície mostra o que entrou desde a última publicação em produção</td><td>conversa, sessão 2026-09-02</td><td>AC-pdc-05</td><td>Histórico visível sustenta a decisão de publicar</td><td>required</td></tr><tr><td>PROM-pdc-02</td><td>A superfície mostra a exigência de migrate antes da escolha de ambiente</td><td>conversa, sessão 2026-09-02</td><td>AC-pdc-08</td><td>O pré-requisito chega antes da decisão, não no log depois</td><td>required</td></tr><tr><td>PROM-pdc-03</td><td>O gate de produção tem os mesmos elementos do gate do desktop, em modal do design system</td><td>conversa, sessão 2026-09-02</td><td>RULE-pdc-08</td><td>Paridade de operação com o Play desktop</td><td>required</td></tr><tr><td>PROM-pdc-04</td><td>Publicar em teste e em produção são ações distintas, com consequências distintas sobre a pendência</td><td>conversa, sessão 2026-09-02</td><td>BR-pdc-03, BR-pdc-04</td><td>Testar sem consumir o sinal é o que informa a decisão</td><td>required</td></tr><tr><td>PROM-pdc-05</td><td>MEMBER não recebe a ação de produção, e a superfície diz que a limitação é de papel</td><td>conversa, sessão 2026-09-02</td><td>AC-pdc-13</td><td>O dev contratado opera sem poder de produção</td><td>required</td></tr><tr><td>PROM-pdc-06</td><td>Projeto em dia e workspace sem projeto têm estados próprios, nenhum apresentado como erro</td><td>conversa, sessão 2026-09-02</td><td>AC-pdc-12</td><td>Vazio não é falha</td><td>required</td></tr><tr><td>PROM-pdc-07</td><td>Falha de deploy e falha de checksum preservam a pendência e dizem a causa</td><td>conversa, sessão 2026-09-02</td><td>AC-pdc-09, AC-pdc-14</td><td>Uma tentativa não consome a entrega</td><td>required</td></tr><tr><td>PROM-pdc-08</td><td>A superfície é a página do projeto, com aba de deploy e aba de commits</td><td>conversa, sessão 2026-09-02</td><td>User flows</td><td>Forma de interação descartada no round 1: a superfície é card no detalhe do app. A promessa de escopo (decisão e histórico disponíveis) segue coberta pelos ACs, que nunca citaram abas</td><td>not_applicable</td></tr><tr><td>PROM-pdc-09</td><td>O protótipo não herda a dívida de design system medida no projeto</td><td>conversa, sessão 2026-09-02</td><td>—</td><td>Nasce em token e na grade de 4px</td><td>required</td></tr></tbody></table><p><code>PROM-pdc-08</code> passou a <strong>not_applicable</strong> no round 1 de refinamento (F4). Estava</p><p><code>deferred</code> enquanto a forma seguia em aberto; com a decisão pelo card no detalhe</p><p>do app, a forma que a promessa nomeia foi descartada, não adiada. Nenhum <code>AC-*</code></p><p>cita abas, então o PRD não perde promessa: o que se perde é uma descrição de</p><p>interação que a prosa tinha adiantado sem decisão por trás.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>Este briefing não tem pack sob `plans/`: `aioson briefing:sources . --json`
+devolveu `packs: []`. As fontes são artefato canônico, código de produção
+inspecionado nesta sessão e a conversa com o dono, e estão listadas como tal.
+
+Artefato canônico (autoridade de escopo, não pauta deste briefing):
+- `.aioson/context/prd-project-deploy-channel.md` — PRD selado,
+  `sha256:55fff5cfd529b6e829503baff538a54820143ce1957a01e087d107832344baf9`
+  conforme registrado por `review:prepare`
+- relatório de revisão do @sheldon, hash de promoção
+  `sha256:8a194caf500e723d941b4848212faf2ec81d0d2343fb59ffa973962a831ad56e` —
+  origem do achado REVIEW-SPEC-007 e da rota de protótipo que este briefing serve
+
+Código de produção consultado nesta sessão (grounding real):
+- `apps/panel/components/ui/button.tsx`, `card.tsx` — o design system do painel
+  inteiro, dois primitivos, sem tabs
+- `apps/panel/lib/nav-items.ts` — as cinco superfícies existentes e a ausência de
+  lugar para o canal
+- `apps/panel/app/(panel)/apps/[slug]/page.tsx` — a fronteira mais próxima, que
+  serve app instalado e não tem conceito de entrega pendente
+
+Conversa:
+- sessão com o dono em 2026-09-02 — origem do canal, do gate de migrate e do caso
+  do dev contratado
+
+Nenhuma busca web foi realizada nesta sessão.
+
+### Source Promise Map
+
+| PROM | Promise | Source | Locator | Intent | State |
+|---|---|---|---|---|---|
+| PROM-pdc-01 | A superfície mostra o que entrou desde a última publicação em produção | conversa, sessão 2026-09-02 | AC-pdc-05 | Histórico visível sustenta a decisão de publicar | required |
+| PROM-pdc-02 | A superfície mostra a exigência de migrate antes da escolha de ambiente | conversa, sessão 2026-09-02 | AC-pdc-08 | O pré-requisito chega antes da decisão, não no log depois | required |
+| PROM-pdc-03 | O gate de produção tem os mesmos elementos do gate do desktop, em modal do design system | conversa, sessão 2026-09-02 | RULE-pdc-08 | Paridade de operação com o Play desktop | required |
+| PROM-pdc-04 | Publicar em teste e em produção são ações distintas, com consequências distintas sobre a pendência | conversa, sessão 2026-09-02 | BR-pdc-03, BR-pdc-04 | Testar sem consumir o sinal é o que informa a decisão | required |
+| PROM-pdc-05 | MEMBER não recebe a ação de produção, e a superfície diz que a limitação é de papel | conversa, sessão 2026-09-02 | AC-pdc-13 | O dev contratado opera sem poder de produção | required |
+| PROM-pdc-06 | Projeto em dia e workspace sem projeto têm estados próprios, nenhum apresentado como erro | conversa, sessão 2026-09-02 | AC-pdc-12 | Vazio não é falha | required |
+| PROM-pdc-07 | Falha de deploy e falha de checksum preservam a pendência e dizem a causa | conversa, sessão 2026-09-02 | AC-pdc-09, AC-pdc-14 | Uma tentativa não consome a entrega | required |
+| PROM-pdc-08 | A superfície é a página do projeto, com aba de deploy e aba de commits | conversa, sessão 2026-09-02 | User flows | Forma de interação descartada no round 1: a superfície é card no detalhe do app. A promessa de escopo (decisão e histórico disponíveis) segue coberta pelos ACs, que nunca citaram abas | not_applicable |
+| PROM-pdc-09 | O protótipo não herda a dívida de design system medida no projeto | conversa, sessão 2026-09-02 | — | Nasce em token e na grade de 4px | required |
+
+`PROM-pdc-08` passou a **not_applicable** no round 1 de refinamento (F4). Estava
+`deferred` enquanto a forma seguia em aberto; com a decisão pelo card no detalhe
+do app, a forma que a promessa nomeia foi descartada, não adiada. Nenhum `AC-*`
+cita abas, então o PRD não perde promessa: o que se perde é uma descrição de
+interação que a prosa tinha adiantado sem decisão por trás.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="open-questions" data-section="open-questions">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">open-questions</span>
+            <h2>Open questions</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><p><strong>Resolvidas no round 1 de refinamento (2026-09-03).</strong></p><ol><li>✅ <strong>Forma da superfície</strong> — card Deploy no detalhe do app instalado, só para</li></ol><p>   <code>installSource: github</code> (F1). Card próprio, não uma ação dentro de Ações (F2).</p><ol><li>✅ <strong>Primitivo de tabs</strong> — não se aplica: a forma escolhida não usa tabs.</li><li>✅ <strong>Lugar na navegação</strong> — não se aplica: o canal não ganha entrada própria.</li></ol><p>   O acesso é pelo app instalado, em <code>/apps</code>.</p><ol><li>✅ <strong>Quantas notificações o card mostra</strong> — as duas ou três mais recentes, o</li></ol><p>   total, e um controle para ver as demais (F3).</p><ol><li>✅ <strong>Estado de <code>MEMBER</code></strong> — o card permanece visível e a ação de produção não é</li></ol><p>   oferecida, com a razão dita: falta papel, não falta entrega (F5 e AC-pdc-13).</p><ol><li>✅ <strong>Frequência de consulta ao histórico</strong> — deixou de ser necessária: o dado</li></ol><p>   só existia para justificar o primitivo de tabs.</p><ol><li>✅ <strong>Reabertura do PRD</strong> — bloco único (F6): o @product reabre uma vez e aplica</li></ol><p>   os cinco itens juntos, com o @sheldon re-selando ao final. Discordância de</p><p>   qualquer item aparece na mesma passada, em vez de virar um segundo ciclo.</p><ol><li>✅ <strong>Página própria ou card</strong> — card, conforme a questão 1.</li></ol><p><strong>Em aberto.</strong></p><ol><li><strong>[decision-required]</strong> O commit passa a carregar link de tarefa (Trello, Jira</li></ol><p>   ou Flow Deck)? Levantado pelo dono em 2026-09-03. É escopo novo e cabe ao</p><p>   @product; este briefing registra só a consequência de superfície — a anatomia</p><p>   da linha de notificação nasce com folga para o identificador, e o protótipo</p><p>   mostra os dois casos. O Flow Deck é o app que a própria simulação instala,</p><p>   então essa integração seria o produto usando a si mesmo.</p><ol><li><strong>[out-of-scope]</strong> Rollback, aprovação por mais de uma pessoa e ambientes</li></ol><p>   além de teste e produção. Já excluídos no PRD § Out of scope.</p><ol><li><strong>[out-of-scope]</strong> Visão de conjunto dos projetos que esperam decisão. A</li></ol><p>   opção que a resolvia não foi escolhida; registrada na lacuna 4 como ausência</p><p>   consciente.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>**Resolvidas no round 1 de refinamento (2026-09-03).**
+
+1. ✅ **Forma da superfície** — card Deploy no detalhe do app instalado, só para
+   `installSource: github` (F1). Card próprio, não uma ação dentro de Ações (F2).
+2. ✅ **Primitivo de tabs** — não se aplica: a forma escolhida não usa tabs.
+3. ✅ **Lugar na navegação** — não se aplica: o canal não ganha entrada própria.
+   O acesso é pelo app instalado, em `/apps`.
+4. ✅ **Quantas notificações o card mostra** — as duas ou três mais recentes, o
+   total, e um controle para ver as demais (F3).
+5. ✅ **Estado de `MEMBER`** — o card permanece visível e a ação de produção não é
+   oferecida, com a razão dita: falta papel, não falta entrega (F5 e AC-pdc-13).
+6. ✅ **Frequência de consulta ao histórico** — deixou de ser necessária: o dado
+   só existia para justificar o primitivo de tabs.
+7. ✅ **Reabertura do PRD** — bloco único (F6): o @product reabre uma vez e aplica
+   os cinco itens juntos, com o @sheldon re-selando ao final. Discordância de
+   qualquer item aparece na mesma passada, em vez de virar um segundo ciclo.
+8. ✅ **Página própria ou card** — card, conforme a questão 1.
+
+**Em aberto.**
+
+9. **[decision-required]** O commit passa a carregar link de tarefa (Trello, Jira
+   ou Flow Deck)? Levantado pelo dono em 2026-09-03. É escopo novo e cabe ao
+   @product; este briefing registra só a consequência de superfície — a anatomia
+   da linha de notificação nasce com folga para o identificador, e o protótipo
+   mostra os dois casos. O Flow Deck é o app que a própria simulação instala,
+   então essa integração seria o produto usando a si mesmo.
+10. **[out-of-scope]** Rollback, aprovação por mais de uma pessoa e ambientes
+   além de teste e produção. Já excluídos no PRD § Out of scope.
+11. **[out-of-scope]** Visão de conjunto dos projetos que esperam decisão. A
+   opção que a resolvia não foi escolhida; registrada na lacuna 4 como ausência
+   consciente.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      <article class="document-section" id="additional-files" data-section="additional-files">
+        <div class="section-head">
+          <div>
+            <span class="section-kicker">additional-files</span>
+            <h2>Additional files</h2>
+          </div>
+          <div class="section-controls">
+            <label><span>Estado da seção</span><select data-role="status"><option value="unchanged" selected>Sem mudança</option><option value="accepted">Aceita</option><option value="change_requested">Mudança solicitada</option><option value="remove_requested">Remoção solicitada</option><option value="blocked">Bloqueada</option></select></label>
+            <button type="button" data-edit-section aria-pressed="false">Editar texto</button>
+          </div>
+        </div>
+        <div class="reader markdown-body" data-role="reader"><ul><li><code>solution-options.md</code> — as cinco formas em detalhe, com o que cada uma resolve</li></ul><p>  e o que cada uma custa.</p></div>
+        <div class="editor" data-role="editor" contenteditable="plaintext-only" spellcheck="true" hidden>- `solution-options.md` — as cinco formas em detalhe, com o que cada uma resolve
+  e o que cada uma custa.</div>
+        <label class="section-note"><span>Notas</span><textarea data-role="note" rows="3" placeholder="Nota em texto puro para esta seção"></textarea></label>
+      </article>
+      </section>
+      <section class="view" id="view-summary" hidden>
+        <div class="view-heading"><h2>Resumo final</h2><p>As escolhas são salvas localmente. O JSON só vira canônico após a aplicação confirmada.</p></div>
+        <div class="summary-grid">
+          <article class="summary-panel"><h2>Decisões aprovadas</h2><ul id="approved-list"></ul></article>
+          <article class="summary-panel"><h2>Decisões pendentes</h2><ul id="unresolved-list"></ul></article>
+          <article class="summary-panel"><h2>Rejeitadas / adiadas</h2><ul id="other-list"></ul></article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="technical">
+    <details>
+      <summary>Detalhes técnicos e exportação</summary>
+      <p>fonte: <code>.aioson/briefings/project-deploy-channel/briefings.md</code></p>
+      <p>source hash: <code>25a589f91d3afc37a81423ac9aa88d5f7e13435f0e7c9a32ef8ce86eeb5102d0</code></p>
+      <p>Destino: <code id="target-path">C:\dev\aioson-play-online\.aioson\briefings\project-deploy-channel\refinement-feedback.json</code> <button type="button" id="copy-path">Copiar caminho</button></p>
+    </details>
+  </div>
+
+  <footer class="action-bar">
+    <div class="action-inner">
+      <div class="action-copy"><b>As escolhas são salvas localmente. O JSON só vira canônico após a aplicação confirmada.</b><span id="autosave"></span><span id="status" class="save-status"></span></div>
+      <button type="button" id="copy">Copiar JSON</button>
+      <button type="button" id="download">Baixar JSON</button>
+      <button type="button" class="primary" id="save">Salvar no arquivo</button>
+    </div>
+  </footer>
+
+  <script>
+    const feedback = {"schema_version":"1.2","briefing_slug":"project-deploy-channel","source_briefing_path":".aioson/briefings/project-deploy-channel/briefings.md","source_hash":"25a589f91d3afc37a81423ac9aa88d5f7e13435f0e7c9a32ef8ce86eeb5102d0","review_generated_at":"2026-09-03T04:15:38.768Z","last_modified_at":"2026-09-03T04:15:38.768Z","export_method":"manual-save","round":2,"sections":[{"id":"context","title":"Context","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"Este briefing roda **fora de ordem de propósito**, e é importante que quem o\nleia depois saiba disso. A feature `project-deploy-channel` já tem PRD selado\n(`sheldon_review: approved`, revisão hash-bound com `review_status: pass`). O\n@planner foi acionado em seguida e **não conseguiu escrever plano**, por uma\nrazão que nenhuma reescrita de escopo resolve: toda saída observável da feature\npassa por uma página que não existe.\n\nO painel tem cinco superfícies hoje (`/apps`, `/install`, `/repository`,\n`/domains`, `/settings`, em `apps/panel/lib/nav-items.ts:17-22`) e nenhuma delas\npode mostrar entrega pendente. E o design system do painel tem **dois\nprimitivos**: `apps/panel/components/ui/button.tsx` e `card.tsx`. Não há tabs.\n\nOu seja: a página de projeto não é variação de um padrão existente, é superfície\nnova de verdade. O `workflow-runtime.md:16` já dizia que superfície visual exige\nprotótipo próprio aprovado **antes** de Product; a via correu fora de ordem e o\n@planner é onde a conta chegou.\n\n**O escopo do produto está selado e não se rediscute aqui.** As seis capacidades,\nas nove regras de negócio e os catorze critérios de aceite do PRD são entrada\ndesta conversa, não pauta. O que este briefing enquadra é uma coisa só: **que\nforma essa superfície deve ter** para que o @refiner produza o protótipo.","original_hash":"8d774629f593c80ca659c7af6e44f61a2b4dae74aa561b2ece637ceaf7530c73","current_text":"Este briefing roda **fora de ordem de propósito**, e é importante que quem o\nleia depois saiba disso. A feature `project-deploy-channel` já tem PRD selado\n(`sheldon_review: approved`, revisão hash-bound com `review_status: pass`). O\n@planner foi acionado em seguida e **não conseguiu escrever plano**, por uma\nrazão que nenhuma reescrita de escopo resolve: toda saída observável da feature\npassa por uma página que não existe.\n\nO painel tem cinco superfícies hoje (`/apps`, `/install`, `/repository`,\n`/domains`, `/settings`, em `apps/panel/lib/nav-items.ts:17-22`) e nenhuma delas\npode mostrar entrega pendente. E o design system do painel tem **dois\nprimitivos**: `apps/panel/components/ui/button.tsx` e `card.tsx`. Não há tabs.\n\nOu seja: a página de projeto não é variação de um padrão existente, é superfície\nnova de verdade. O `workflow-runtime.md:16` já dizia que superfície visual exige\nprotótipo próprio aprovado **antes** de Product; a via correu fora de ordem e o\n@planner é onde a conta chegou.\n\n**O escopo do produto está selado e não se rediscute aqui.** As seis capacidades,\nas nove regras de negócio e os catorze critérios de aceite do PRD são entrada\ndesta conversa, não pauta. O que este briefing enquadra é uma coisa só: **que\nforma essa superfície deve ter** para que o @refiner produza o protótipo.","status":"unchanged","comments_count":0},{"id":"refinamento-do-dono-2026-09-03","title":"Refinamento do dono — 2026-09-03","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"Quatro definições que chegaram depois do PRD selado e mudam o enquadramento\ndesta superfície. Nenhuma foi aplicada ao PRD: ele está selado e o @product está\nbarrado enquanto este briefing for `draft`. Ficam aqui porque é o artefato vivo.\n\n**1. O canal atende só `installSource: github`.** Apps do Catálogo seguem com\nAtualizar; o canal não é um modo deles. Estreita o escopo de forma relevante.\n\n**2. O vocabulário se resolve assim, e vale cravar porque \"projeto\" estava\nsignificando três coisas.** O **workspace é a empresa**, e é o `Project` do\naioson.com (`prisma/schema.prisma:337`, comentário `play-federation S1A`). O que\no dono chama de \"projeto\" no fluxo — a coisa que se desenvolve e se publica — é o\n**app**, `installSource: github`, que pertence àquele workspace. Uma empresa,\nvários apps. Não existe objeto intermediário, e não é preciso inventar um.\n\n**3. Quem cadastra é o dono, não o push.** O dono do Play Online cria o projeto e\nadiciona quem vai trabalhar nele. Isso **contradiz `CAP-pdc-project-registration`\ncomo escrito** (\"um push cujo projeto ainda não existe no workspace cadastra o\nprojeto ali, sem passo manual\") e, de quebra, **fecha o furo de autorização**\nlevantado nesta mesma sessão: cadastrar deixa de ser efeito colateral de push e\nvolta a ser ato deliberado de quem tem o workspace.\n\n**4. O botão de deploy mora no app instalado, não numa página nova.** O dono\nclica dentro das configurações do app em `/apps`, com as mesmas opções do deploy\ndo Play local. E a notificação é uma triangulação: **workspace → repo do GitHub →\nusuário que fez e notificou pelo Play dele**, disparada de uma aba na tela de\nmanutenção do draft no desktop.\n\nO item 4 é o que mais mexe aqui, e está desenvolvido em `solution-options.md`.\n\n**Round 1 de refinamento fechou os cinco itens como bloco único (F6).** O\n@product reabre o PRD uma vez e aplica os cinco de uma vez: escopo restrito a\n`installSource: github`, cadastro como ato do dono, superfície em card, correção\ndo fit de `CAP-pdc-staged-deploy` de `reuse` para `create`, e o `## Source\nCoverage` das nove promessas. O @sheldon re-sela ao final. A alternativa\nrecusada era aplicar só os bloqueantes agora, o que faria o @planner planejar\ncontra um PRD que ainda diria que o push cadastra o projeto e que a superfície é\npágina própria.","original_hash":"d3dd2d52b8c9113320d90acaa47874b1713712a04985be3718f946e736031f4d","current_text":"Quatro definições que chegaram depois do PRD selado e mudam o enquadramento\ndesta superfície. Nenhuma foi aplicada ao PRD: ele está selado e o @product está\nbarrado enquanto este briefing for `draft`. Ficam aqui porque é o artefato vivo.\n\n**1. O canal atende só `installSource: github`.** Apps do Catálogo seguem com\nAtualizar; o canal não é um modo deles. Estreita o escopo de forma relevante.\n\n**2. O vocabulário se resolve assim, e vale cravar porque \"projeto\" estava\nsignificando três coisas.** O **workspace é a empresa**, e é o `Project` do\naioson.com (`prisma/schema.prisma:337`, comentário `play-federation S1A`). O que\no dono chama de \"projeto\" no fluxo — a coisa que se desenvolve e se publica — é o\n**app**, `installSource: github`, que pertence àquele workspace. Uma empresa,\nvários apps. Não existe objeto intermediário, e não é preciso inventar um.\n\n**3. Quem cadastra é o dono, não o push.** O dono do Play Online cria o projeto e\nadiciona quem vai trabalhar nele. Isso **contradiz `CAP-pdc-project-registration`\ncomo escrito** (\"um push cujo projeto ainda não existe no workspace cadastra o\nprojeto ali, sem passo manual\") e, de quebra, **fecha o furo de autorização**\nlevantado nesta mesma sessão: cadastrar deixa de ser efeito colateral de push e\nvolta a ser ato deliberado de quem tem o workspace.\n\n**4. O botão de deploy mora no app instalado, não numa página nova.** O dono\nclica dentro das configurações do app em `/apps`, com as mesmas opções do deploy\ndo Play local. E a notificação é uma triangulação: **workspace → repo do GitHub →\nusuário que fez e notificou pelo Play dele**, disparada de uma aba na tela de\nmanutenção do draft no desktop.\n\nO item 4 é o que mais mexe aqui, e está desenvolvido em `solution-options.md`.\n\n**Round 1 de refinamento fechou os cinco itens como bloco único (F6).** O\n@product reabre o PRD uma vez e aplica os cinco de uma vez: escopo restrito a\n`installSource: github`, cadastro como ato do dono, superfície em card, correção\ndo fit de `CAP-pdc-staged-deploy` de `reuse` para `create`, e o `## Source\nCoverage` das nove promessas. O @sheldon re-sela ao final. A alternativa\nrecusada era aplicar só os bloqueantes agora, o que faria o @planner planejar\ncontra um PRD que ainda diria que o push cadastra o projeto e que a superfície é\npágina própria.","status":"unchanged","comments_count":0},{"id":"problem","title":"Problem","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"O cliente precisa decidir se publica. Para decidir bem, ele precisa de três\ncoisas ao mesmo tempo e no mesmo lugar: **o que entrou** desde a última\npublicação em produção, **se é seguro** publicar agora (a entrega exige migrate?\no backup foi feito?), e **para onde** mandar (teste ou produção).\n\nHoje essas três coisas moram numa conversa de WhatsApp com o dev. O custo de\nperder a segunda é o app quebrado em produção.\n\nO problema de superfície, então, não é \"listar commits\". É **construir uma\ndecisão**: a página existe para levar alguém que não escreveu o código a um\njulgamento informado sobre publicar ou esperar. Uma tela que apresente os três\nelementos como três blocos de igual peso já falhou, porque a decisão tem uma\nordem natural e a tela precisa carregá-la.","original_hash":"b7e4d6ed9f1425a7e201053bf507b64732361b3dc52a3bc1cde73337aa83218d","current_text":"O cliente precisa decidir se publica. Para decidir bem, ele precisa de três\ncoisas ao mesmo tempo e no mesmo lugar: **o que entrou** desde a última\npublicação em produção, **se é seguro** publicar agora (a entrega exige migrate?\no backup foi feito?), e **para onde** mandar (teste ou produção).\n\nHoje essas três coisas moram numa conversa de WhatsApp com o dev. O custo de\nperder a segunda é o app quebrado em produção.\n\nO problema de superfície, então, não é \"listar commits\". É **construir uma\ndecisão**: a página existe para levar alguém que não escreveu o código a um\njulgamento informado sobre publicar ou esperar. Uma tela que apresente os três\nelementos como três blocos de igual peso já falhou, porque a decisão tem uma\nordem natural e a tela precisa carregá-la.","status":"unchanged","comments_count":0},{"id":"proposed-solution","title":"Proposed solution","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"**Decidido no round 1 de refinamento (F1, F2).** A superfície é um **card\nDeploy no detalhe do app instalado**, exibido apenas para\n`installSource: github`, e não uma página nova.\n\nO encaixe é simétrico ao que já existe: `apps/panel/app/(panel)/apps/[slug]/page.tsx`\njá compõe cards e renderiza o card **Atualizar** somente quando\n`app.installSource === 'marketplace'`. O card Deploy ocupa a mesma posição para o\noutro canal, então os dois passam a ter, no mesmo ponto da tela, a ação de trazer\nversão nova — cada um pela sua via.\n\nCard próprio, e não uma ação dentro do card Ações (F2). O nó `vq-004` aceita\ncontainer por limite de interação e por estado, e deploy tem os dois: pendência\nacumulada, escolha de ambiente e um gate de confirmação. Nada disso cabe na\nfileira de botões de disparo imediato que Ações abriga.\n\n**Consequência que fecha o bloqueio do @planner:** estender página existente com\num card que espelha um card existente não é superfície nova. É reuso de padrão\nestabelecido, dentro dos dois primitivos que `apps/panel/components/ui/` oferece.\nA exigência de protótipo de tela cai. O que resta desenhar é o **gate de\nprodução**, que é componente e não tela, e que o design system ainda não tem.\n\nAs cinco formas avaliadas antes desta decisão, e o porquê de cada uma, seguem\nregistradas em `solution-options.md` como histórico. A forma escolhida é a que\naquele documento chama de D, reaberta depois do refinamento do dono: a recusa\noriginal supunha que a unidade da tela era o commit, e a unidade é a\n**notificação**.","original_hash":"076031e9cd630f5856265938efbceade0b8ad1dd23339023eae6f3b1087cba2f","current_text":"**Decidido no round 1 de refinamento (F1, F2).** A superfície é um **card\nDeploy no detalhe do app instalado**, exibido apenas para\n`installSource: github`, e não uma página nova.\n\nO encaixe é simétrico ao que já existe: `apps/panel/app/(panel)/apps/[slug]/page.tsx`\njá compõe cards e renderiza o card **Atualizar** somente quando\n`app.installSource === 'marketplace'`. O card Deploy ocupa a mesma posição para o\noutro canal, então os dois passam a ter, no mesmo ponto da tela, a ação de trazer\nversão nova — cada um pela sua via.\n\nCard próprio, e não uma ação dentro do card Ações (F2). O nó `vq-004` aceita\ncontainer por limite de interação e por estado, e deploy tem os dois: pendência\nacumulada, escolha de ambiente e um gate de confirmação. Nada disso cabe na\nfileira de botões de disparo imediato que Ações abriga.\n\n**Consequência que fecha o bloqueio do @planner:** estender página existente com\num card que espelha um card existente não é superfície nova. É reuso de padrão\nestabelecido, dentro dos dois primitivos que `apps/panel/components/ui/` oferece.\nA exigência de protótipo de tela cai. O que resta desenhar é o **gate de\nprodução**, que é componente e não tela, e que o design system ainda não tem.\n\nAs cinco formas avaliadas antes desta decisão, e o porquê de cada uma, seguem\nregistradas em `solution-options.md` como histórico. A forma escolhida é a que\naquele documento chama de D, reaberta depois do refinamento do dono: a recusa\noriginal supunha que a unidade da tela era o commit, e a unidade é a\n**notificação**.","status":"unchanged","comments_count":0},{"id":"themes","title":"Themes","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"1. **Superfície de decisão** — o bloco que responde \"publico agora?\": pendência\n   acumulada, exigência de migrate, escolha de ambiente, ação.\n2. **Histórico de entrega** — os commits desde a última publicação em produção,\n   com autor, mensagem e data.\n3. **Gate de produção** — a confirmação com paridade ao gate do desktop: o que é\n   irreversível, saída de status, backup a confirmar.\n4. **Papel e permissão** — o que muda na tela entre `OWNER`/`ADMIN` e `MEMBER`.\n5. **Estados vazios e de falha** — projeto em dia, workspace sem projeto, deploy\n   falhado, verificação de checksum falhada.\n6. **Lugar na navegação** — onde o canal aparece ao lado de Catálogo e\n   Repositório.\n7. **Autoria e rastreio da entrega** — quem fez cada commit e, eventualmente,\n   para qual tarefa. Levantado pelo dono em 2026-09-03: o canal descreve bem uma\n   equipe, com o techlead na ponta do Play Online e os devs convidados ao\n   workspace. Vale registrar que essa leitura **não pede modelo novo** —\n   `WorkspaceRole` já é `OWNER`, `ADMIN` e `MEMBER`, e `ProjectInvite` já cobre o\n   convite; techlead lê como `ADMIN` e dev como `MEMBER`, que é exatamente a\n   divisão que RULE-pdc-06 já fixou. O que **seria** novo é o commit carregar\n   link de tarefa (Trello, Jira ou o próprio Flow Deck), e isso é escopo de\n   produto, não deste briefing.","original_hash":"57ae0ebb1019ea017452fb7078e352e152d1ac53e5eacccad670720a4d67047e","current_text":"1. **Superfície de decisão** — o bloco que responde \"publico agora?\": pendência\n   acumulada, exigência de migrate, escolha de ambiente, ação.\n2. **Histórico de entrega** — os commits desde a última publicação em produção,\n   com autor, mensagem e data.\n3. **Gate de produção** — a confirmação com paridade ao gate do desktop: o que é\n   irreversível, saída de status, backup a confirmar.\n4. **Papel e permissão** — o que muda na tela entre `OWNER`/`ADMIN` e `MEMBER`.\n5. **Estados vazios e de falha** — projeto em dia, workspace sem projeto, deploy\n   falhado, verificação de checksum falhada.\n6. **Lugar na navegação** — onde o canal aparece ao lado de Catálogo e\n   Repositório.\n7. **Autoria e rastreio da entrega** — quem fez cada commit e, eventualmente,\n   para qual tarefa. Levantado pelo dono em 2026-09-03: o canal descreve bem uma\n   equipe, com o techlead na ponta do Play Online e os devs convidados ao\n   workspace. Vale registrar que essa leitura **não pede modelo novo** —\n   `WorkspaceRole` já é `OWNER`, `ADMIN` e `MEMBER`, e `ProjectInvite` já cobre o\n   convite; techlead lê como `ADMIN` e dev como `MEMBER`, que é exatamente a\n   divisão que RULE-pdc-06 já fixou. O que **seria** novo é o commit carregar\n   link de tarefa (Trello, Jira ou o próprio Flow Deck), e isso é escopo de\n   produto, não deste briefing.","status":"unchanged","comments_count":0},{"id":"risks","title":"Risks","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"| Risco | Por quê | Mitigação |\n|---|---|---|\n| ~~Inventar tabs por inércia~~ | **Dissolvido no round 1.** Com a forma decidida como card no detalhe do app, não há tabs a inventar e o design system segue com dois primitivos | — |\n| Gate divergir do desktop | O gate do desktop tem quatro elementos (irreversível, saída de status, backup a confirmar, classificação). Um gate que mostre só \"tem certeza?\" quebra a paridade que o dono pediu e que RULE-pdc-08 fixou | É o único desenho que sobrou para o protótipo. Ele nasce com os quatro elementos, não como placeholder de confirmação |\n| Pendência longa quebrar o card | Pendência é acumulativa por contrato (RULE-pdc-02), então várias entregas antes de uma publicação é o caso normal | **Resolvido no round 1 (F3):** o card mostra as duas ou três notificações mais recentes, o total, e um controle para ver as demais. Altura previsível, decisão sempre no campo de visão |\n| Card desenhado só para o dono | O ator que motiva a feature é o dev contratado, papel `MEMBER`, que por RULE-pdc-06 não publica em produção | O estado de `MEMBER` é estado de primeira classe do card, não variação |\n| Card sumir e virar ambiguidade | Se o card desaparecesse sem pendência, o dono não distinguiria \"nada esperando\" de \"este app não é do canal\" | **Resolvido no round 1 (F5):** o card permanece, com o estado \"em dia\" e a data da última publicação |\n| Dívida de design system existente | O `verify:artifact` do projeto registra 38% de aderência a token e 42 espaçamentos fora da grade de 4px | O card e o gate nascem em token e na grade; não herdam o desvio |","original_hash":"246c8e6fd1684d91e9aa4289bd5eeb9b48b4a5001f97cfc8e60b749878120799","current_text":"| Risco | Por quê | Mitigação |\n|---|---|---|\n| ~~Inventar tabs por inércia~~ | **Dissolvido no round 1.** Com a forma decidida como card no detalhe do app, não há tabs a inventar e o design system segue com dois primitivos | — |\n| Gate divergir do desktop | O gate do desktop tem quatro elementos (irreversível, saída de status, backup a confirmar, classificação). Um gate que mostre só \"tem certeza?\" quebra a paridade que o dono pediu e que RULE-pdc-08 fixou | É o único desenho que sobrou para o protótipo. Ele nasce com os quatro elementos, não como placeholder de confirmação |\n| Pendência longa quebrar o card | Pendência é acumulativa por contrato (RULE-pdc-02), então várias entregas antes de uma publicação é o caso normal | **Resolvido no round 1 (F3):** o card mostra as duas ou três notificações mais recentes, o total, e um controle para ver as demais. Altura previsível, decisão sempre no campo de visão |\n| Card desenhado só para o dono | O ator que motiva a feature é o dev contratado, papel `MEMBER`, que por RULE-pdc-06 não publica em produção | O estado de `MEMBER` é estado de primeira classe do card, não variação |\n| Card sumir e virar ambiguidade | Se o card desaparecesse sem pendência, o dono não distinguiria \"nada esperando\" de \"este app não é do canal\" | **Resolvido no round 1 (F5):** o card permanece, com o estado \"em dia\" e a data da última publicação |\n| Dívida de design system existente | O `verify:artifact` do projeto registra 38% de aderência a token e 42 espaçamentos fora da grade de 4px | O card e o gate nascem em token e na grade; não herdam o desvio |","status":"unchanged","comments_count":0},{"id":"identified-gaps","title":"Identified gaps","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"1. **A autoridade visual encolheu, mas não zerou.** Com a forma decidida como\n   card em página existente, não há tela a projetar. Resta o **gate de produção**,\n   que é modal, e modal não existe em `apps/panel/components/ui/` (só `button` e\n   `card`). É o que a rota de protótipo tem de cobrir.\n2. ~~Não há primitivo de tabs~~ — **dissolvido no round 1**: a forma escolhida\n   não usa tabs.\n3. ~~Ninguém mediu a frequência de consulta ao histórico~~ — **dissolvido no\n   round 1**: essa medição só existia para justificar o custo do primitivo de\n   tabs, que não será pago.\n4. **A visão de conjunto ficou sem dono.** O card resolve um app por vez. Ver de\n   fora quais projetos esperam decisão não foi contemplado, e a opção que o\n   resolvia (marca de pendência na lista de apps) não foi a escolhida. Fica\n   registrado como ausência consciente, não como esquecimento.\n5. **O PRD selado não tem `## Source Coverage`, e agora precisa ter.** Ele foi\n   escrito sem briefing, então nunca houve promessa a cobrir. Reparar é ato do\n   @product e reabre o selo do @sheldon.\n6. **Nenhum dado real existe para povoar o protótipo.** Não há projeto, entrega\n   ou pendência em ambiente nenhum; o protótipo do gate trabalhará com dados\n   inventados e precisa declará-los como tal.","original_hash":"f566c4fc8c774d9c3e26118ceffb76a33079d7e3278457bb4a2f6376dad60704","current_text":"1. **A autoridade visual encolheu, mas não zerou.** Com a forma decidida como\n   card em página existente, não há tela a projetar. Resta o **gate de produção**,\n   que é modal, e modal não existe em `apps/panel/components/ui/` (só `button` e\n   `card`). É o que a rota de protótipo tem de cobrir.\n2. ~~Não há primitivo de tabs~~ — **dissolvido no round 1**: a forma escolhida\n   não usa tabs.\n3. ~~Ninguém mediu a frequência de consulta ao histórico~~ — **dissolvido no\n   round 1**: essa medição só existia para justificar o custo do primitivo de\n   tabs, que não será pago.\n4. **A visão de conjunto ficou sem dono.** O card resolve um app por vez. Ver de\n   fora quais projetos esperam decisão não foi contemplado, e a opção que o\n   resolvia (marca de pendência na lista de apps) não foi a escolhida. Fica\n   registrado como ausência consciente, não como esquecimento.\n5. **O PRD selado não tem `## Source Coverage`, e agora precisa ter.** Ele foi\n   escrito sem briefing, então nunca houve promessa a cobrir. Reparar é ato do\n   @product e reabre o selo do @sheldon.\n6. **Nenhum dado real existe para povoar o protótipo.** Não há projeto, entrega\n   ou pendência em ambiente nenhum; o protótipo do gate trabalhará com dados\n   inventados e precisa declará-los como tal.","status":"unchanged","comments_count":0},{"id":"sources","title":"Sources","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"Este briefing não tem pack sob `plans/`: `aioson briefing:sources . --json`\ndevolveu `packs: []`. As fontes são artefato canônico, código de produção\ninspecionado nesta sessão e a conversa com o dono, e estão listadas como tal.\n\nArtefato canônico (autoridade de escopo, não pauta deste briefing):\n- `.aioson/context/prd-project-deploy-channel.md` — PRD selado,\n  `sha256:55fff5cfd529b6e829503baff538a54820143ce1957a01e087d107832344baf9`\n  conforme registrado por `review:prepare`\n- relatório de revisão do @sheldon, hash de promoção\n  `sha256:8a194caf500e723d941b4848212faf2ec81d0d2343fb59ffa973962a831ad56e` —\n  origem do achado REVIEW-SPEC-007 e da rota de protótipo que este briefing serve\n\nCódigo de produção consultado nesta sessão (grounding real):\n- `apps/panel/components/ui/button.tsx`, `card.tsx` — o design system do painel\n  inteiro, dois primitivos, sem tabs\n- `apps/panel/lib/nav-items.ts` — as cinco superfícies existentes e a ausência de\n  lugar para o canal\n- `apps/panel/app/(panel)/apps/[slug]/page.tsx` — a fronteira mais próxima, que\n  serve app instalado e não tem conceito de entrega pendente\n\nConversa:\n- sessão com o dono em 2026-09-02 — origem do canal, do gate de migrate e do caso\n  do dev contratado\n\nNenhuma busca web foi realizada nesta sessão.\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-pdc-01 | A superfície mostra o que entrou desde a última publicação em produção | conversa, sessão 2026-09-02 | AC-pdc-05 | Histórico visível sustenta a decisão de publicar | required |\n| PROM-pdc-02 | A superfície mostra a exigência de migrate antes da escolha de ambiente | conversa, sessão 2026-09-02 | AC-pdc-08 | O pré-requisito chega antes da decisão, não no log depois | required |\n| PROM-pdc-03 | O gate de produção tem os mesmos elementos do gate do desktop, em modal do design system | conversa, sessão 2026-09-02 | RULE-pdc-08 | Paridade de operação com o Play desktop | required |\n| PROM-pdc-04 | Publicar em teste e em produção são ações distintas, com consequências distintas sobre a pendência | conversa, sessão 2026-09-02 | BR-pdc-03, BR-pdc-04 | Testar sem consumir o sinal é o que informa a decisão | required |\n| PROM-pdc-05 | MEMBER não recebe a ação de produção, e a superfície diz que a limitação é de papel | conversa, sessão 2026-09-02 | AC-pdc-13 | O dev contratado opera sem poder de produção | required |\n| PROM-pdc-06 | Projeto em dia e workspace sem projeto têm estados próprios, nenhum apresentado como erro | conversa, sessão 2026-09-02 | AC-pdc-12 | Vazio não é falha | required |\n| PROM-pdc-07 | Falha de deploy e falha de checksum preservam a pendência e dizem a causa | conversa, sessão 2026-09-02 | AC-pdc-09, AC-pdc-14 | Uma tentativa não consome a entrega | required |\n| PROM-pdc-08 | A superfície é a página do projeto, com aba de deploy e aba de commits | conversa, sessão 2026-09-02 | User flows | Forma de interação descartada no round 1: a superfície é card no detalhe do app. A promessa de escopo (decisão e histórico disponíveis) segue coberta pelos ACs, que nunca citaram abas | not_applicable |\n| PROM-pdc-09 | O protótipo não herda a dívida de design system medida no projeto | conversa, sessão 2026-09-02 | — | Nasce em token e na grade de 4px | required |\n\n`PROM-pdc-08` passou a **not_applicable** no round 1 de refinamento (F4). Estava\n`deferred` enquanto a forma seguia em aberto; com a decisão pelo card no detalhe\ndo app, a forma que a promessa nomeia foi descartada, não adiada. Nenhum `AC-*`\ncita abas, então o PRD não perde promessa: o que se perde é uma descrição de\ninteração que a prosa tinha adiantado sem decisão por trás.","original_hash":"af4a140e097afef3b94d5c5fac5e76c42f66f9e4128d63f1b14d4f9bb23ad3db","current_text":"Este briefing não tem pack sob `plans/`: `aioson briefing:sources . --json`\ndevolveu `packs: []`. As fontes são artefato canônico, código de produção\ninspecionado nesta sessão e a conversa com o dono, e estão listadas como tal.\n\nArtefato canônico (autoridade de escopo, não pauta deste briefing):\n- `.aioson/context/prd-project-deploy-channel.md` — PRD selado,\n  `sha256:55fff5cfd529b6e829503baff538a54820143ce1957a01e087d107832344baf9`\n  conforme registrado por `review:prepare`\n- relatório de revisão do @sheldon, hash de promoção\n  `sha256:8a194caf500e723d941b4848212faf2ec81d0d2343fb59ffa973962a831ad56e` —\n  origem do achado REVIEW-SPEC-007 e da rota de protótipo que este briefing serve\n\nCódigo de produção consultado nesta sessão (grounding real):\n- `apps/panel/components/ui/button.tsx`, `card.tsx` — o design system do painel\n  inteiro, dois primitivos, sem tabs\n- `apps/panel/lib/nav-items.ts` — as cinco superfícies existentes e a ausência de\n  lugar para o canal\n- `apps/panel/app/(panel)/apps/[slug]/page.tsx` — a fronteira mais próxima, que\n  serve app instalado e não tem conceito de entrega pendente\n\nConversa:\n- sessão com o dono em 2026-09-02 — origem do canal, do gate de migrate e do caso\n  do dev contratado\n\nNenhuma busca web foi realizada nesta sessão.\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-pdc-01 | A superfície mostra o que entrou desde a última publicação em produção | conversa, sessão 2026-09-02 | AC-pdc-05 | Histórico visível sustenta a decisão de publicar | required |\n| PROM-pdc-02 | A superfície mostra a exigência de migrate antes da escolha de ambiente | conversa, sessão 2026-09-02 | AC-pdc-08 | O pré-requisito chega antes da decisão, não no log depois | required |\n| PROM-pdc-03 | O gate de produção tem os mesmos elementos do gate do desktop, em modal do design system | conversa, sessão 2026-09-02 | RULE-pdc-08 | Paridade de operação com o Play desktop | required |\n| PROM-pdc-04 | Publicar em teste e em produção são ações distintas, com consequências distintas sobre a pendência | conversa, sessão 2026-09-02 | BR-pdc-03, BR-pdc-04 | Testar sem consumir o sinal é o que informa a decisão | required |\n| PROM-pdc-05 | MEMBER não recebe a ação de produção, e a superfície diz que a limitação é de papel | conversa, sessão 2026-09-02 | AC-pdc-13 | O dev contratado opera sem poder de produção | required |\n| PROM-pdc-06 | Projeto em dia e workspace sem projeto têm estados próprios, nenhum apresentado como erro | conversa, sessão 2026-09-02 | AC-pdc-12 | Vazio não é falha | required |\n| PROM-pdc-07 | Falha de deploy e falha de checksum preservam a pendência e dizem a causa | conversa, sessão 2026-09-02 | AC-pdc-09, AC-pdc-14 | Uma tentativa não consome a entrega | required |\n| PROM-pdc-08 | A superfície é a página do projeto, com aba de deploy e aba de commits | conversa, sessão 2026-09-02 | User flows | Forma de interação descartada no round 1: a superfície é card no detalhe do app. A promessa de escopo (decisão e histórico disponíveis) segue coberta pelos ACs, que nunca citaram abas | not_applicable |\n| PROM-pdc-09 | O protótipo não herda a dívida de design system medida no projeto | conversa, sessão 2026-09-02 | — | Nasce em token e na grade de 4px | required |\n\n`PROM-pdc-08` passou a **not_applicable** no round 1 de refinamento (F4). Estava\n`deferred` enquanto a forma seguia em aberto; com a decisão pelo card no detalhe\ndo app, a forma que a promessa nomeia foi descartada, não adiada. Nenhum `AC-*`\ncita abas, então o PRD não perde promessa: o que se perde é uma descrição de\ninteração que a prosa tinha adiantado sem decisão por trás.","status":"unchanged","comments_count":0},{"id":"open-questions","title":"Open questions","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"**Resolvidas no round 1 de refinamento (2026-09-03).**\n\n1. ✅ **Forma da superfície** — card Deploy no detalhe do app instalado, só para\n   `installSource: github` (F1). Card próprio, não uma ação dentro de Ações (F2).\n2. ✅ **Primitivo de tabs** — não se aplica: a forma escolhida não usa tabs.\n3. ✅ **Lugar na navegação** — não se aplica: o canal não ganha entrada própria.\n   O acesso é pelo app instalado, em `/apps`.\n4. ✅ **Quantas notificações o card mostra** — as duas ou três mais recentes, o\n   total, e um controle para ver as demais (F3).\n5. ✅ **Estado de `MEMBER`** — o card permanece visível e a ação de produção não é\n   oferecida, com a razão dita: falta papel, não falta entrega (F5 e AC-pdc-13).\n6. ✅ **Frequência de consulta ao histórico** — deixou de ser necessária: o dado\n   só existia para justificar o primitivo de tabs.\n7. ✅ **Reabertura do PRD** — bloco único (F6): o @product reabre uma vez e aplica\n   os cinco itens juntos, com o @sheldon re-selando ao final. Discordância de\n   qualquer item aparece na mesma passada, em vez de virar um segundo ciclo.\n8. ✅ **Página própria ou card** — card, conforme a questão 1.\n\n**Em aberto.**\n\n9. **[decision-required]** O commit passa a carregar link de tarefa (Trello, Jira\n   ou Flow Deck)? Levantado pelo dono em 2026-09-03. É escopo novo e cabe ao\n   @product; este briefing registra só a consequência de superfície — a anatomia\n   da linha de notificação nasce com folga para o identificador, e o protótipo\n   mostra os dois casos. O Flow Deck é o app que a própria simulação instala,\n   então essa integração seria o produto usando a si mesmo.\n10. **[out-of-scope]** Rollback, aprovação por mais de uma pessoa e ambientes\n   além de teste e produção. Já excluídos no PRD § Out of scope.\n11. **[out-of-scope]** Visão de conjunto dos projetos que esperam decisão. A\n   opção que a resolvia não foi escolhida; registrada na lacuna 4 como ausência\n   consciente.","original_hash":"c2999faed90415752923950dfc162ca6731e46f3834bbc35e160d11a4694367c","current_text":"**Resolvidas no round 1 de refinamento (2026-09-03).**\n\n1. ✅ **Forma da superfície** — card Deploy no detalhe do app instalado, só para\n   `installSource: github` (F1). Card próprio, não uma ação dentro de Ações (F2).\n2. ✅ **Primitivo de tabs** — não se aplica: a forma escolhida não usa tabs.\n3. ✅ **Lugar na navegação** — não se aplica: o canal não ganha entrada própria.\n   O acesso é pelo app instalado, em `/apps`.\n4. ✅ **Quantas notificações o card mostra** — as duas ou três mais recentes, o\n   total, e um controle para ver as demais (F3).\n5. ✅ **Estado de `MEMBER`** — o card permanece visível e a ação de produção não é\n   oferecida, com a razão dita: falta papel, não falta entrega (F5 e AC-pdc-13).\n6. ✅ **Frequência de consulta ao histórico** — deixou de ser necessária: o dado\n   só existia para justificar o primitivo de tabs.\n7. ✅ **Reabertura do PRD** — bloco único (F6): o @product reabre uma vez e aplica\n   os cinco itens juntos, com o @sheldon re-selando ao final. Discordância de\n   qualquer item aparece na mesma passada, em vez de virar um segundo ciclo.\n8. ✅ **Página própria ou card** — card, conforme a questão 1.\n\n**Em aberto.**\n\n9. **[decision-required]** O commit passa a carregar link de tarefa (Trello, Jira\n   ou Flow Deck)? Levantado pelo dono em 2026-09-03. É escopo novo e cabe ao\n   @product; este briefing registra só a consequência de superfície — a anatomia\n   da linha de notificação nasce com folga para o identificador, e o protótipo\n   mostra os dois casos. O Flow Deck é o app que a própria simulação instala,\n   então essa integração seria o produto usando a si mesmo.\n10. **[out-of-scope]** Rollback, aprovação por mais de uma pessoa e ambientes\n   além de teste e produção. Já excluídos no PRD § Out of scope.\n11. **[out-of-scope]** Visão de conjunto dos projetos que esperam decisão. A\n   opção que a resolvia não foi escolhida; registrada na lacuna 4 como ausência\n   consciente.","status":"unchanged","comments_count":0},{"id":"additional-files","title":"Additional files","source_path":".aioson/briefings/project-deploy-channel/briefings.md","original_text":"- `solution-options.md` — as cinco formas em detalhe, com o que cada uma resolve\n  e o que cada uma custa.","original_hash":"77e014265d871460aef61cad970b648a0722b44b739d0c3e111c79316c3076b8","current_text":"- `solution-options.md` — as cinco formas em detalhe, com o que cada uma resolve\n  e o que cada uma custa.","status":"unchanged","comments_count":0}],"findings":[{"id":"F7","section_id":"open-questions","category":"redundancy","severity":"low","blocking":false,"text":"Reparo mecânico de um defeito introduzido no round 1. O contrato do briefing exige que todo item numerado da seção Open questions carregue uma tag de classificação ([research-able], [testable], [decision-required] ou [out-of-scope]). Ao marcar as oito questões resolvidas com ✅ eu removi as tags originais, e `aioson verify:artifact --kind=briefing` passou a reportar três itens sem classificação. As tags voltam junto da marca de resolvida; nenhum texto de decisão muda.","recommendation":"Restaurar a tag original de cada item resolvido, mantendo a marca de resolução e o resumo da decisão.","status":"pending","note":"","question":"","selection_mode":null,"options":[],"selected_option_ids":[],"rationale":"","evidence_refs":[]}],"comments":[],"decisions":[],"blocking_items":[]};
+    const L = {"title":"Sala de Decisões do Briefing","eyebrow":"Workspace de revisão guiada","round":"rodada","source":"fonte","decisions":"Decisões","document":"Documento","review_summary":"Resumo final","decision_queue":"Fila de decisões","section_index":"Seções do documento","queue_empty":"Não há decisões guiadas pendentes. Leia o documento completo ou salve a revisão como está.","open_document":"Abrir documento","previous":"Anterior","next":"Próxima","question_fallback":"Revise este achado","recommendation":"Recomendação","recommended":"Recomendado","tradeoff":"Impacto / trade-off","evidence":"Evidências de apoio","no_evidence":"Nenhuma referência de evidência informada","rationale":"Justificativa ou nota","rationale_placeholder":"Por que esta escolha combina com o projeto?","approve_selection":"Aprovar seleção","accept_recommendation":"Aceitar recomendação","request_change":"Solicitar mudança","defer":"Adiar","reopen":"Reabrir","status_pending":"Pendente","status_accepted":"Aprovada","status_rejected":"Mudança solicitada","status_deferred":"Adiada","blocking_chip":"bloqueante","progress":"Progresso das decisões","decided":"decididas","approved":"Decisões aprovadas","unresolved":"Decisões pendentes","other_states":"Rejeitadas / adiadas","changed_sections":"Seções alteradas","blocking_items":"Itens bloqueantes","notes":"Notas","pending_findings":"Decisões pendentes","filters_title":"Filtrar decisões","filter_all":"todas","edit":"Editar texto","finish_editing":"Concluir edição","section_status":"Estado da seção","section_statuses":{"unchanged":"Sem mudança","accepted":"Aceita","change_requested":"Mudança solicitada","remove_requested":"Remoção solicitada","blocked":"Bloqueada"},"note_placeholder":"Nota em texto puro para esta seção","btn_download":"Baixar JSON","btn_copy":"Copiar JSON","btn_save":"Salvar no arquivo","btn_copy_path":"Copiar caminho","target_hint":"Destino:","save_hint":"As escolhas são salvas localmente. O JSON só vira canônico após a aplicação confirmada.","details":"Detalhes técnicos e exportação","discard_draft":"Descartar rascunho","section_blocked":"Seção marcada como bloqueada","blocks_prd":"Bloqueia o PRD:","autosaved":"Rascunho salvo localmente às","draft_restored":"Rascunho local restaurado","downloaded":"refinement-feedback.json baixado — mova por cima do arquivo existente na pasta do briefing.","copied":"JSON copiado — cole no chat ou dentro de refinement-feedback.json.","saved":"refinement-feedback.json salvo.","path_copied":"Caminho copiado.","no_fsa":"Salvamento direto indisponível neste navegador; o JSON foi baixado.","sandbox_fallback":"Salvamento direto bloqueado aqui; o JSON foi baixado. Abra este arquivo num navegador de verdade para salvar direto.","selection_required":"Escolha a opção obrigatória antes de aprovar esta decisão."};
+    const LS_KEY = 'aioson-review:' + feedback.briefing_slug + ':' + feedback.source_hash;
+    const sectionById = new Map(feedback.sections.map(section => [section.id, section]));
+    const findingById = new Map((feedback.findings || []).map(finding => [finding.id, finding]));
+    const statusEl = document.getElementById('status');
+    const autosaveEl = document.getElementById('autosave');
+    let activeCategory = 'all';
+    let currentFindingId = feedback.findings && feedback.findings[0] ? feedback.findings[0].id : null;
+
+    const escapeHtml = function escapeHtml(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+};
+const renderInlineMarkdown = function renderInlineMarkdown(value) {
+  return String(value || '')
+    .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/__([^_\n]+)__/g, '<strong>$1</strong>')
+    .replace(/(^|[\s(])\*([^*\n]+)\*(?=$|[\s).,;:!?])/g, '$1<em>$2</em>')
+    .replace(/(^|[\s(])_([^_\n]+)_(?=$|[\s).,;:!?])/g, '$1<em>$2</em>');
+};
+const renderSafeMarkdown = function renderSafeMarkdown(markdown) {
+  const lines = escapeHtml(markdown).split('\n');
+  const output = [];
+  let listType = '';
+  let isCode = false;
+
+  function closeList() {
+    if (!listType) return;
+    output.push(`</${listType}>`);
+    listType = '';
+  }
+
+  function openList(type) {
+    if (listType === type) return;
+    closeList();
+    listType = type;
+    output.push(`<${type}>`);
+  }
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+
+    if (/^\s*```/.test(line)) {
+      closeList();
+      output.push(isCode ? '</code></pre>' : '<pre><code>');
+      isCode = !isCode;
+      continue;
+    }
+    if (isCode) {
+      output.push(`${line}\n`);
+      continue;
+    }
+    if (!line.trim()) {
+      closeList();
+      continue;
+    }
+
+    const tableDivider = lines[index + 1] && /^\s*\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-{3,}:?\s*\|?\s*$/.test(lines[index + 1]);
+    if (line.includes('|') && tableDivider) {
+      closeList();
+      const headers = line.replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
+      output.push(`<table><thead><tr>${headers.map((cell) => `<th>${renderInlineMarkdown(cell)}</th>`).join('')}</tr></thead><tbody>`);
+      index += 2;
+      while (index < lines.length && lines[index].includes('|') && lines[index].trim()) {
+        const cells = lines[index].replace(/^\||\|$/g, '').split('|').map((cell) => cell.trim());
+        output.push(`<tr>${cells.map((cell) => `<td>${renderInlineMarkdown(cell)}</td>`).join('')}</tr>`);
+        index += 1;
+      }
+      output.push('</tbody></table>');
+      index -= 1;
+      continue;
+    }
+
+    const heading = line.match(/^(#{1,4})\s+(.+)$/);
+    if (heading) {
+      closeList();
+      const level = heading[1].length;
+      output.push(`<h${level}>${renderInlineMarkdown(heading[2])}</h${level}>`);
+      continue;
+    }
+    const unordered = line.match(/^\s*[-*]\s+(.+)$/);
+    if (unordered) {
+      openList('ul');
+      output.push(`<li>${renderInlineMarkdown(unordered[1])}</li>`);
+      continue;
+    }
+    const ordered = line.match(/^\s*\d+\.\s+(.+)$/);
+    if (ordered) {
+      openList('ol');
+      output.push(`<li>${renderInlineMarkdown(ordered[1])}</li>`);
+      continue;
+    }
+    const quote = line.match(/^\s*&gt;\s?(.+)$/);
+    if (quote) {
+      closeList();
+      output.push(`<blockquote>${renderInlineMarkdown(quote[1])}</blockquote>`);
+      continue;
+    }
+
+    closeList();
+    output.push(`<p>${renderInlineMarkdown(line)}</p>`);
+  }
+
+  closeList();
+  if (isCode) output.push('</code></pre>');
+  return output.join('');
+};
+
+    function plainText(node) {
+      return (node.innerText || node.textContent || '').replace(/\r\n?/g, '\n');
+    }
+
+    function setText(id, value) {
+      const node = document.getElementById(id);
+      if (node) node.textContent = String(value);
+    }
+
+    function statusLabel(status) {
+      return L['status_' + status] || status;
+    }
+
+    function visibleFindingIds() {
+      return (feedback.findings || [])
+        .filter(finding => activeCategory === 'all' || finding.category === activeCategory)
+        .map(finding => finding.id);
+    }
+
+    function showFinding(id) {
+      const visible = visibleFindingIds();
+      if (!visible.includes(id)) id = visible[0] || null;
+      currentFindingId = id;
+      document.querySelectorAll('.decision-card').forEach(card => {
+        const isActive = card.dataset.finding === id;
+        card.hidden = !isActive;
+        card.classList.toggle('is-active', isActive);
+      });
+      document.querySelectorAll('[data-decision-id]').forEach(button => {
+        const isVisible = activeCategory === 'all' || button.dataset.cat === activeCategory;
+        button.hidden = !isVisible;
+        button.classList.toggle('active', isVisible && button.dataset.decisionId === id);
+      });
+      const position = visible.indexOf(id);
+      const previous = document.getElementById('previous-decision');
+      const next = document.getElementById('next-decision');
+      if (previous) previous.disabled = position <= 0;
+      if (next) next.disabled = position < 0 || position >= visible.length - 1;
+    }
+
+    function moveFinding(offset) {
+      const visible = visibleFindingIds();
+      const current = visible.indexOf(currentFindingId);
+      const target = visible[current + offset];
+      if (target) showFinding(target);
+    }
+
+    function showView(name) {
+      document.querySelectorAll('[data-view-target]').forEach(button => {
+        button.classList.toggle('active', button.dataset.viewTarget === name);
+      });
+      document.querySelectorAll('.view').forEach(view => {
+        view.hidden = view.id !== 'view-' + name;
+      });
+      document.getElementById('decision-rail').hidden = name !== 'decisions';
+      document.getElementById('section-rail').hidden = name !== 'document';
+      if (name === 'summary') collect();
+    }
+
+    function selectedOptionIds(card) {
+      return [...card.querySelectorAll('[data-role="options"] input:checked')].map(input => input.value);
+    }
+
+    function hasValidSelection(card, finding) {
+      if (!finding.options || finding.options.length === 0) return Boolean(finding.recommendation);
+      const count = selectedOptionIds(card).length;
+      return finding.selection_mode === 'single' ? count === 1 : count > 0;
+    }
+
+    function setFindingStatus(card, status) {
+      const finding = findingById.get(card.dataset.finding);
+      if (!finding) return;
+      if (status === 'accepted' && !hasValidSelection(card, finding)) {
+        statusEl.textContent = L.selection_required;
+        const firstInput = card.querySelector('[data-role="options"] input');
+        if (firstInput) firstInput.focus();
+        return;
+      }
+      finding.status = status;
+      card.dataset.status = status;
+      touch();
+      const visible = visibleFindingIds();
+      const position = visible.indexOf(finding.id);
+      if (status !== 'pending' && position >= 0 && position < visible.length - 1) {
+        showFinding(visible[position + 1]);
+      }
+    }
+
+    function appendSummaryItem(list, text) {
+      const item = document.createElement('li');
+      item.textContent = text;
+      list.appendChild(item);
+    }
+
+    function updateSummaryLists() {
+      const approvedList = document.getElementById('approved-list');
+      const unresolvedList = document.getElementById('unresolved-list');
+      const otherList = document.getElementById('other-list');
+      for (const list of [approvedList, unresolvedList, otherList]) list.replaceChildren();
+      (feedback.findings || []).forEach(finding => {
+        const selected = (finding.selected_option_ids || []).map(id => {
+          const option = (finding.options || []).find(candidate => candidate.id === id);
+          return option ? option.label : id;
+        });
+        const suffix = selected.length ? ': ' + selected.join(', ') : finding.recommendation ? ': ' + finding.recommendation : '';
+        const text = finding.id + ' — ' + (finding.question || finding.text) + suffix;
+        if (finding.status === 'accepted') appendSummaryItem(approvedList, text);
+        else if (finding.status === 'pending') appendSummaryItem(unresolvedList, text);
+        else appendSummaryItem(otherList, text + ' (' + statusLabel(finding.status) + ')');
+      });
+      for (const list of [approvedList, unresolvedList, otherList]) {
+        if (!list.children.length) appendSummaryItem(list, '—');
+      }
+    }
+
+    function collect() {
+      feedback.last_modified_at = new Date().toISOString();
+      let changed = 0;
+      let notes = 0;
+      document.querySelectorAll('.document-section[data-section]').forEach(sectionEl => {
+        const section = sectionById.get(sectionEl.dataset.section);
+        if (!section) return;
+        const editor = sectionEl.querySelector('[data-role="editor"]');
+        const reader = sectionEl.querySelector('[data-role="reader"]');
+        section.current_text = plainText(editor);
+        reader.innerHTML = renderSafeMarkdown(section.current_text);
+        section.status = sectionEl.querySelector('[data-role="status"]').value;
+        const note = sectionEl.querySelector('[data-role="note"]').value.trim();
+        section.comments_count = note ? 1 : 0;
+        if (section.current_text !== section.original_text || section.status !== 'unchanged') changed += 1;
+        if (note) notes += 1;
+        sectionEl.classList.toggle('is-blocked', section.status === 'blocked');
+      });
+
+      document.querySelectorAll('.decision-card').forEach(card => {
+        const finding = findingById.get(card.dataset.finding);
+        if (!finding) return;
+        finding.selected_option_ids = selectedOptionIds(card);
+        finding.rationale = card.querySelector('[data-role="f-rationale"]').value.trim();
+        finding.note = finding.rationale;
+        finding.status = card.dataset.status || 'pending';
+        const statusText = card.querySelector('[data-role="f-status-text"]');
+        if (statusText) statusText.textContent = statusLabel(finding.status);
+        const navStatus = document.querySelector('[data-nav-status="' + finding.id + '"]');
+        if (navStatus) navStatus.textContent = statusLabel(finding.status);
+      });
+
+      feedback.comments = [];
+      feedback.blocking_items = [];
+      document.querySelectorAll('.document-section[data-section]').forEach(sectionEl => {
+        const section = sectionById.get(sectionEl.dataset.section);
+        if (!section) return;
+        const note = sectionEl.querySelector('[data-role="note"]').value.trim();
+        if (note) {
+          const severity = section.status === 'blocked' ? 'blocking' : 'note';
+          feedback.comments.push({ id: 'comment-' + section.id, section_id: section.id, target_text_hash: null, note, severity, resolved: false });
+        }
+        if (section.status === 'blocked') {
+          feedback.blocking_items.push({ id: 'block-' + section.id, section_id: section.id, note: note || L.section_blocked, resolved: false });
+        }
+      });
+      (feedback.findings || []).forEach(finding => {
+        if (finding.blocking && finding.status === 'pending') {
+          feedback.blocking_items.push({ id: 'block-' + finding.id, section_id: finding.section_id, note: finding.text, resolved: false });
+        }
+      });
+
+      const total = (feedback.findings || []).length;
+      const decided = (feedback.findings || []).filter(finding => finding.status !== 'pending').length;
+      const pending = total - decided;
+      const percent = total ? Math.round(decided / total * 100) : 100;
+      setText('decided-count', decided);
+      setText('progress-percent', percent + '%');
+      document.getElementById('progress-bar').style.width = percent + '%';
+      setText('changed', changed);
+      setText('blocked', feedback.blocking_items.length);
+      setText('notes', notes);
+      setText('pending-findings', pending);
+      const blockersEl = document.getElementById('blockers');
+      blockersEl.textContent = feedback.blocking_items.length
+        ? L.blocks_prd + '\n' + feedback.blocking_items.map(item => '- ' + item.note).join('\n')
+        : '';
+      updateSummaryLists();
+    }
+
+    function autosave() {
+      try {
+        localStorage.setItem(LS_KEY, JSON.stringify(feedback));
+        autosaveEl.textContent = L.autosaved + ' ' + new Date().toTimeString().slice(0, 5);
+      } catch (error) { /* storage unavailable — export remains usable */ }
+    }
+
+    function touch() {
+      collect();
+      autosave();
+    }
+
+    function restoreDraft() {
+      let raw = null;
+      try { raw = localStorage.getItem(LS_KEY); } catch (error) { return; }
+      if (!raw) return;
+      let draft;
+      try { draft = JSON.parse(raw); } catch (error) { return; }
+      if (!draft || draft.source_hash !== feedback.source_hash) return;
+      (draft.sections || []).forEach(draftSection => {
+        const sectionEl = document.querySelector('.document-section[data-section="' + draftSection.id + '"]');
+        if (!sectionEl) return;
+        if (typeof draftSection.current_text === 'string') {
+          sectionEl.querySelector('[data-role="editor"]').innerText = draftSection.current_text;
+          sectionEl.querySelector('[data-role="reader"]').innerHTML = renderSafeMarkdown(draftSection.current_text);
+        }
+        sectionEl.querySelector('[data-role="status"]').value = draftSection.status || 'unchanged';
+        const draftNote = (draft.comments || []).find(comment => comment.section_id === draftSection.id);
+        sectionEl.querySelector('[data-role="note"]').value = draftNote ? draftNote.note : '';
+      });
+      (draft.findings || []).forEach(draftFinding => {
+        const card = document.querySelector('.decision-card[data-finding="' + draftFinding.id + '"]');
+        if (!card) return;
+        card.dataset.status = draftFinding.status || 'pending';
+        card.querySelectorAll('[data-role="options"] input').forEach(input => {
+          input.checked = (draftFinding.selected_option_ids || []).includes(input.value);
+        });
+        card.querySelector('[data-role="f-rationale"]').value = draftFinding.rationale || draftFinding.note || '';
+      });
+      const banner = document.getElementById('restore-banner');
+      banner.hidden = false;
+      banner.querySelector('span').textContent = L.draft_restored
+        + (draft.last_modified_at ? ' (' + draft.last_modified_at.slice(0, 16).replace('T', ' ') + ')' : '');
+    }
+
+    function jsonText(method) {
+      feedback.export_method = method;
+      collect();
+      return JSON.stringify(feedback, null, 2);
+    }
+
+    function download() {
+      const blob = new Blob([jsonText('download')], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'refinement-feedback.json';
+      link.click();
+      URL.revokeObjectURL(link.href);
+      statusEl.textContent = L.downloaded;
+      autosave();
+    }
+
+    async function copyJson() {
+      await navigator.clipboard.writeText(jsonText('copy-paste'));
+      statusEl.textContent = L.copied;
+      autosave();
+    }
+
+    let fileHandle = null;
+    async function saveDirect() {
+      if (!window.showSaveFilePicker) {
+        download();
+        statusEl.textContent = L.no_fsa;
+        return;
+      }
+      try {
+        if (!fileHandle) {
+          fileHandle = await window.showSaveFilePicker({
+            id: 'aioson-refinement-feedback',
+            suggestedName: 'refinement-feedback.json',
+            types: [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
+          });
+        }
+        const writable = await fileHandle.createWritable();
+        await writable.write(jsonText('file-system-access'));
+        await writable.close();
+        statusEl.textContent = L.saved;
+        autosave();
+      } catch (error) {
+        if (error && error.name === 'AbortError') return;
+        fileHandle = null;
+        download();
+        statusEl.textContent = L.sandbox_fallback;
+      }
+    }
+
+    document.addEventListener('input', event => {
+      if (event.target.matches('[data-role="options"] input') || event.target.matches('textarea') || event.target.matches('[contenteditable]')) touch();
+    });
+    document.addEventListener('change', event => {
+      if (event.target.matches('select') || event.target.matches('[data-role="options"] input')) touch();
+    });
+    document.addEventListener('click', event => {
+      const viewButton = event.target.closest('[data-view-target]');
+      if (viewButton) showView(viewButton.dataset.viewTarget);
+      const navButton = event.target.closest('[data-decision-id]');
+      if (navButton) showFinding(navButton.dataset.decisionId);
+      const statusButton = event.target.closest('[data-set-f-status]');
+      if (statusButton) setFindingStatus(statusButton.closest('.decision-card'), statusButton.dataset.setFStatus);
+      const editButton = event.target.closest('[data-edit-section]');
+      if (editButton) {
+        const sectionEl = editButton.closest('.document-section');
+        const editor = sectionEl.querySelector('[data-role="editor"]');
+        const reader = sectionEl.querySelector('[data-role="reader"]');
+        const isEditing = !editor.hidden;
+        if (isEditing) {
+          const text = plainText(editor);
+          reader.innerHTML = renderSafeMarkdown(text);
+          editor.hidden = true;
+          reader.hidden = false;
+          editButton.textContent = L.edit;
+          editButton.setAttribute('aria-pressed', 'false');
+          touch();
+        } else {
+          reader.hidden = true;
+          editor.hidden = false;
+          editButton.textContent = L.finish_editing;
+          editButton.setAttribute('aria-pressed', 'true');
+          editor.focus();
+        }
+      }
+      if (event.target.closest('[data-open-document]')) showView('document');
+    });
+    document.getElementById('download').addEventListener('click', download);
+    document.getElementById('copy').addEventListener('click', () => copyJson().catch(() => download()));
+    document.getElementById('save').addEventListener('click', saveDirect);
+    const previousButton = document.getElementById('previous-decision');
+    const nextButton = document.getElementById('next-decision');
+    if (previousButton) previousButton.addEventListener('click', () => moveFinding(-1));
+    if (nextButton) nextButton.addEventListener('click', () => moveFinding(1));
+    const copyPathButton = document.getElementById('copy-path');
+    if (copyPathButton) copyPathButton.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('target-path').textContent);
+        statusEl.textContent = L.path_copied;
+      } catch (error) { /* path remains visible for manual copy */ }
+    });
+    document.getElementById('discard-draft').addEventListener('click', () => {
+      try { localStorage.removeItem(LS_KEY); } catch (error) { /* ignore */ }
+      location.reload();
+    });
+    document.getElementById('filters').addEventListener('click', event => {
+      const button = event.target.closest('button[data-cat]');
+      if (!button) return;
+      document.querySelectorAll('#filters button').forEach(other => other.classList.remove('active'));
+      button.classList.add('active');
+      activeCategory = button.dataset.cat;
+      showFinding(visibleFindingIds()[0] || null);
+    });
+
+    restoreDraft();
+    collect();
+    showFinding(currentFindingId);
+    autosave();
+  </script>
+</body>
+</html>
