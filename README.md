@@ -71,7 +71,11 @@ pnpm build
 
 ## Licença
 
-MIT — veja [LICENSE](LICENSE).
+AGPL-3.0-only — veja [LICENSE](LICENSE). Mesma licença do `aioson`.
+
+O painel é livre e self-hosted: o cliente paga só o VPS. A cláusula §13 do
+AGPL cobre o caso que o MIT deixaria aberto — quem modificar este painel e
+oferecê-lo como serviço em rede precisa publicar as modificações.
 
 ## Contribuindo
 

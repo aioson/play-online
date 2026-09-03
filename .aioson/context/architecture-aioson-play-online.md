@@ -218,7 +218,7 @@ aioson-play-online/                             # repo novo (a criar)
 ├── pnpm-lock.yaml
 ├── tsconfig.base.json                          # shared config
 ├── .gitignore
-├── LICENSE                                     # MIT ou Apache 2.0 (decisão @product follow-up)
+├── LICENSE                                     # AGPL-3.0-only (decidido: mesma do aioson)
 └── README.md
 ```
 

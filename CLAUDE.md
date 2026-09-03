@@ -63,7 +63,9 @@ Node 22 LTS + pnpm 9 + TypeScript 5 + Prisma 5 + Fastify + tRPC v10 + oclif + PM
 
 ### License
 
-MIT
+AGPL-3.0-only — mesma licença do `aioson`. A cláusula §13 é o ponto: quem
+modificar o painel e oferecê-lo como serviço em rede precisa publicar as
+modificações.
 
 <!-- AIOSON:BEGIN -->
 > AIOSON-managed: `aioson update` replaces this block. Keep project rules outside it.
