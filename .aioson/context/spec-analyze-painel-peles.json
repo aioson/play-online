@@ -3,12 +3,13 @@
   "feature": "painel-peles",
   "classification": "MEDIUM",
   "strict": false,
-  "analyzed_at": "2026-09-03T23:33:19.393Z",
+  "analyzed_at": "2026-09-04T01:14:52.436Z",
   "artifacts_present": [
     "project_context",
     "prd",
     "architecture",
     "implementation_plan",
+    "qa_report",
     "dev_state",
     "features"
   ],
@@ -32,7 +33,7 @@
       "errors": 0
     }
   },
-  "stage": "dev",
+  "stage": "qa",
   "delivery_drift": {
     "base": "d3dfa97b9b6e7a4d22f0c7255a0baf6021753537",
     "base_source": "parent of first feature commit (39a549f5)",
@@ -69,6 +70,7 @@
       "M apps/panel/app/globals.css",
       "M apps/panel/app/layout.tsx",
       "M apps/panel/components/features/AppLauncherTile.tsx",
+      "A apps/panel/components/features/AppearanceCard.tsx",
       "M apps/panel/components/features/AuthForm.tsx",
       "M apps/panel/components/features/DeployChannelCard.tsx",
       "M apps/panel/components/features/DeployGateDialog.tsx",
@@ -94,10 +96,17 @@
       "M apps/panel/components/ui/dialog.tsx",
       "M apps/panel/i18n/messages/en.json",
       "M apps/panel/i18n/messages/pt-BR.json",
+      "A apps/panel/lib/appearance-actions.ts",
+      "A apps/panel/lib/skins.ts",
       "M apps/panel/lib/theme.ts",
       "M apps/panel/tailwind.config.ts",
+      "A apps/panel/tests/lib/appearance-actions.test.ts",
+      "A apps/panel/tests/lib/appearance-card.test.ts",
       "M apps/panel/tests/lib/deploy-channel-card.test.ts",
       "M apps/panel/tests/lib/deploy-gate-dialog.test.ts",
+      "A apps/panel/tests/lib/nav-active-state.test.ts",
+      "A apps/panel/tests/lib/skin-contrast.test.ts",
+      "A apps/panel/tests/lib/skin-tokens.test.ts",
       "M apps/panel/vitest.config.ts",
       "M apps/portal/app/globals.css",
       "M apps/portal/app/layout.tsx",
@@ -113,15 +122,7 @@
       "M apps/portal/tailwind.config.ts",
       "A docker/dev-vps/.aioson/context/rules-check.json",
       "M package.json",
-      "A plans/painel-peles/visual-exploration.md",
-      "A apps/panel/components/features/AppearanceCard.tsx",
-      "A apps/panel/lib/appearance-actions.ts",
-      "A apps/panel/lib/skins.ts",
-      "A apps/panel/tests/lib/appearance-actions.test.ts",
-      "A apps/panel/tests/lib/appearance-card.test.ts",
-      "A apps/panel/tests/lib/nav-active-state.test.ts",
-      "A apps/panel/tests/lib/skin-contrast.test.ts",
-      "A apps/panel/tests/lib/skin-tokens.test.ts"
+      "A plans/painel-peles/visual-exploration.md"
     ],
     "untouched": [
       ".aioson/qa/walkthroughs/painel-peles/boot.json",
@@ -169,6 +170,15 @@
   "findings": [
     {
       "severity": "warning",
+      "check": "stale_downstream",
+      "message": "prd was modified after implementation-plan was produced — implementation-plan may be stale (re-run its owner agent or confirm the change is editorial)",
+      "artifacts": [
+        "prd",
+        "implementation_plan"
+      ]
+    },
+    {
+      "severity": "warning",
       "check": "plan_path_untouched",
       "message": "2 planned path(s) carry no change since parent of first feature commit (39a549f5): .aioson/qa/walkthroughs/painel-peles/boot.json, .aioson/qa/walkthroughs/painel-peles/aparencia.json — either the work is undone or the plan over-declared; deliver it or record the deviation in the plan",
       "artifacts": [
@@ -188,7 +198,7 @@
   ],
   "summary": {
     "errors": 0,
-    "warnings": 2,
+    "warnings": 3,
     "info": 0
   }
 }

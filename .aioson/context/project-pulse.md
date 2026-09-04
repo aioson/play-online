@@ -1,24 +1,24 @@
 ---
-last_updated: 2026-09-03
-last_agent: dev
+last_updated: 2026-09-04
+last_agent: briefing
 last_gate: Gate D: rejected
-active_feature: painel-peles
-active_work: "painel-peles → @dev → in_progress"
+active_feature: auth-servico-embarcado
+active_work: "auth-servico-embarcado → @briefing → in_progress"
 blockers: none
-next_recommendation: "@qa verifica no painel rodando; o gate de harness ainda espera uma passagem isolada do @validator antes de workflow:next --complete=dev"
+next_recommendation: "@refiner before user approval (prototype for Serviços surface required)"
 ---
 
 # Project Pulse
 
 ## Status
 
-- **Last agent:** @dev
-- **Active feature:** painel-peles
-- **Active work:** painel-peles → @dev → in_progress
-- **Next:** @qa verifica no painel rodando; o gate de harness ainda espera uma passagem isolada do @validator antes de workflow:next --complete=dev
+- **Last agent:** @briefing
+- **Active feature:** auth-servico-embarcado
+- **Active work:** auth-servico-embarcado → @briefing → in_progress
+- **Next:** @refiner before user approval (prototype for Serviços surface required)
 
 ## Recent Activity
 
-- 2026-09-03 @qa → project-deploy-channel (Gate D: rejected) VERDICT: FAIL
-- 2026-09-03 @planner → painel-peles: Plano vertical aprovado: 4 fases, 22 arquivos, Gate C PASS, harness com build e testes passando de verdade
-- 2026-09-03 @dev → painel-peles: Fases 1-4 implementadas e verificadas pelo caminho de producao; harness 6/6, ac:test-audit PASS 29/29, 352 testes, 5 walkthroughs verdes
+- 2026-09-04 @sheldon → painel-peles: PRD reselado apos as emendas do Product; seis lacunas reparadas no lugar
+- 2026-09-04 @qa → painel-peles: QA verdict PASS: 29/29 ACs provados na superficie real; AC-pp-14 fechado (77ms), AC-pp-10 e AC-pp-28 passam contra o PRD reselado
+- 2026-09-04 @briefing → auth-servico-embarcado: Briefing draft auth-servico-embarcado written from plans/auth-online-subdomain.md + conversation; owner fixed order (Play-managed first), DB (VPS engine v1) and panel role (activate/health/handoff)
