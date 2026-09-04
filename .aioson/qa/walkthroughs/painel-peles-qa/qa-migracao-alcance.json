@@ -1,0 +1,21 @@
+{
+  "name": "qa-migracao-alcance",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.setItem('aioson_theme','light'), 'armed')", "equals": "armed" },
+    { "do": "reload" },
+    { "do": "wait", "ms": 1500 },
+    { "do": "eval", "expression": "JSON.stringify({theme:document.documentElement.getAttribute('data-theme'),cookie:document.cookie.split('; ').find(c=>c.startsWith('aioson_theme='))||'ABSENT'})", "note": "first load after migration: what the operator sees vs what got stored" },
+    { "do": "click", "target": "role=link[name=\"Configurações\"]", "note": "a normal in-app navigation, not a reload" },
+    { "do": "wait", "idle": true },
+    { "do": "eval", "expression": "JSON.stringify({url:location.pathname,theme:document.documentElement.getAttribute('data-theme')})", "note": "does client navigation pick up the promoted preference?" },
+    { "do": "click", "target": "role=link[name=\"Apps\"]" },
+    { "do": "wait", "idle": true },
+    { "do": "eval", "expression": "JSON.stringify({url:location.pathname,theme:document.documentElement.getAttribute('data-theme')})", "note": "second in-app navigation" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "note": "only a full reload corrects it?" }
+  ]
+}

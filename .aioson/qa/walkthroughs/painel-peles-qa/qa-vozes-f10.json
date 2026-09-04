@@ -1,0 +1,19 @@
+{
+  "name": "qa-vozes-f10",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=aioson; path=/', document.cookie='aioson_theme=dark; path=/', 'aioson')", "equals": "aioson" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "(()=>{const f=[...document.fonts].map(f=>f.family);return 'loadedFamilies=['+[...new Set(f)].join(', ')+'] netFonts='+performance.getEntriesByType('resource').filter(r=>r.name.includes('.woff')).length})()", "ac": "AC-pp-12", "note": "F10: the default skin first load must not pull other skins' exclusive faces" },
+    { "do": "goto", "url": "/settings" },
+    { "do": "click", "target": "role=radio[name=/Papel/]" },
+    { "do": "click", "target": "role=button[name=\"Aplicar\"]", "boundary": "POST /settings" },
+    { "do": "wait", "idle": true },
+    { "do": "reload" },
+    { "do": "wait", "ms": 1200 },
+    { "do": "eval", "expression": "(()=>{const h=document.querySelector('h1');const fam=getComputedStyle(h).fontFamily;const n=performance.getEntriesByType('resource').filter(r=>r.name.includes('.woff')).length;return 'skin='+document.documentElement.getAttribute('data-skin')+' h1Family='+fam+' netFonts='+n})()", "ac": "AC-pp-11", "note": "F10: switching to Papel must fetch its serif only then, and the heading must actually use it" }
+  ]
+}

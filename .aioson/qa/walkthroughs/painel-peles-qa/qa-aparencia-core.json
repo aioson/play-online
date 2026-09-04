@@ -1,0 +1,240 @@
+{
+  "name": "qa-aparencia-core",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login",
+      "note": "QA independent operator session on the dev VPS; no credential is scripted"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.removeItem('aioson_theme'), 'reset')",
+      "equals": "reset",
+      "note": "QA resets the install to a first-visit state"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').filter(c=>c.startsWith('aioson_skin=')||c.startsWith('aioson_theme=')).length",
+      "equals": 0,
+      "ac": "AC-pp-02",
+      "note": "no stored appearance preference"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')",
+      "equals": "aioson/dark",
+      "ac": "AC-pp-02",
+      "note": "first open is skin Aioson in ink"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const c=getComputedStyle(document.documentElement);return [c.getPropertyValue('--superficie'),c.getPropertyValue('--tinta'),c.getPropertyValue('--marca'),c.getPropertyValue('--foco')].every(v=>v.trim().length>0)})()",
+      "equals": true,
+      "ac": "AC-pp-05",
+      "note": "no empty slot on the default combination"
+    },
+    {
+      "do": "goto",
+      "url": "/settings"
+    },
+    {
+      "do": "expect",
+      "target": "role=radio",
+      "count": 8,
+      "ac": "AC-pp-04",
+      "note": "eight named skins offered"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Grafite/]",
+      "ac": "AC-pp-04"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Papel/]",
+      "ac": "AC-pp-04"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Legado/]",
+      "ac": "AC-pp-04"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Forja/]",
+      "ac": "AC-pp-04"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Aurora/]",
+      "ac": "AC-pp-04"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Cobalto/]",
+      "ac": "AC-pp-04"
+    },
+    {
+      "do": "expect",
+      "visible": "role=radio[name=/Solar/]",
+      "ac": "AC-pp-04"
+    },
+    {
+      "do": "click",
+      "target": "role=radio[name=/Grafite/]",
+      "ac": "AC-pp-18",
+      "note": "preview only"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "grafite",
+      "ac": "AC-pp-18",
+      "note": "the whole panel renders in the previewed skin"
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').filter(c=>c.startsWith('aioson_skin=')).length",
+      "equals": 0,
+      "ac": "AC-pp-18",
+      "note": "preview writes nothing"
+    },
+    {
+      "do": "expect",
+      "target": "role=status",
+      "contains": "Grafite",
+      "ac": "AC-pp-18",
+      "note": "the surface names the pending choice"
+    },
+    {
+      "do": "expect",
+      "enabled": "role=button[name=\"Aplicar\"]",
+      "ac": "AC-pp-18"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Cancelar\"]",
+      "ac": "AC-pp-20"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "aioson",
+      "ac": "AC-pp-20",
+      "note": "cancel returns the applied skin"
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').filter(c=>c.startsWith('aioson_skin=')).length",
+      "equals": 0,
+      "ac": "AC-pp-20",
+      "note": "cancel stored nothing"
+    },
+    {
+      "do": "click",
+      "target": "role=radio[name=/Cobalto/]",
+      "ac": "AC-pp-19"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Aplicar\"]",
+      "boundary": "POST /settings",
+      "ac": "AC-pp-19",
+      "note": "apply must reach the server action, not just repaint"
+    },
+    {
+      "do": "wait",
+      "idle": true
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').find(c=>c.startsWith('aioson_skin='))||'ABSENT'",
+      "equals": "aioson_skin=cobalto",
+      "ac": "AC-pp-19",
+      "note": "the choice is persisted"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "cobalto",
+      "ac": "AC-pp-19",
+      "note": "survives a reload"
+    },
+    {
+      "do": "goto",
+      "url": "/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "cobalto",
+      "ac": "AC-pp-19",
+      "note": "survives navigation to another route"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.cookie='aioson_skin=pele-inexistente; path=/', 'set')",
+      "equals": "set",
+      "ac": "AC-pp-15",
+      "note": "a cookie naming a skin that does not exist"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')",
+      "equals": "aioson",
+      "ac": "AC-pp-15",
+      "note": "falls back to the product default"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const c=getComputedStyle(document.documentElement);return [c.getPropertyValue('--superficie'),c.getPropertyValue('--tinta'),c.getPropertyValue('--marca')].every(v=>v.trim().length>0)})()",
+      "equals": true,
+      "ac": "AC-pp-15",
+      "note": "no unstyled screen"
+    },
+    {
+      "do": "goto",
+      "url": "/settings"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=/Restaurar o padrão do produto/]",
+      "boundary": "POST /settings",
+      "ac": "AC-pp-21"
+    },
+    {
+      "do": "wait",
+      "idle": true
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')",
+      "equals": "aioson/dark",
+      "ac": "AC-pp-21",
+      "note": "restore returns Aioson in ink and persists it"
+    },
+    {
+      "do": "screenshot",
+      "name": "qa-restaurado-aioson-tinta"
+    }
+  ]
+}

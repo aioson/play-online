@@ -1,0 +1,27 @@
+{
+  "name": "qa-mobile-i18n",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "viewport": { "width": 360, "height": 800 },
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/settings" },
+
+    { "do": "eval", "expression": "JSON.stringify({pageScrollW:document.documentElement.scrollWidth,clientW:document.documentElement.clientWidth})", "note": "the page-level number, kept as context only: the top bar is out of this criterion by decision F7 (CAP-pp-mobile-shell deferred), named in Out of scope with PROM-pp-15 as owner" },
+
+    { "do": "eval", "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar|Restore/.test(b.textContent))))card=card.parentElement;const r=card.getBoundingClientRect();const vw=document.documentElement.clientWidth;return JSON.stringify({measured:card.tagName+'.'+String(card.className).split(' ').slice(0,3).join('.'),cardScrollW:card.scrollWidth,cardWidth:Math.round(r.width),cardRight:Math.round(r.right),viewportW:vw,overflowingDescendants:[...card.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>vw+1).length})})()", "ac": "AC-pp-28", "note": "the measured element is the Appearance card: the ancestor of the skin radiogroup that also carries the Restore button" },
+
+    { "do": "eval", "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar|Restore/.test(b.textContent))))card=card.parentElement;return card.scrollWidth<=document.documentElement.clientWidth})()", "equals": true, "ac": "AC-pp-28", "note": "the card fits the available width, as AC-pp-28 measures it" },
+
+    { "do": "eval", "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar|Restore/.test(b.textContent))))card=card.parentElement;const ctrls=[...card.querySelectorAll('[role=radio],button')];const small=ctrls.map(c=>{const r=c.getBoundingClientRect();return {n:(c.getAttribute('aria-label')||c.textContent||'').trim().slice(0,24),w:Math.round(r.width),h:Math.round(r.height)}}).filter(c=>c.h<44||c.w<44);return JSON.stringify({total:ctrls.length,under44:small})})()", "contains": "\"under44\":[]", "ac": "AC-pp-28", "note": "every control of the card measures at least 44px on touch" },
+
+    { "do": "select", "target": "role=combobox[name=\"Trocar idioma\"]", "value": "en", "ac": "AC-pp-22", "note": "switch the panel to English" },
+    { "do": "wait", "idle": true },
+    { "do": "goto", "url": "/settings" },
+    { "do": "eval", "expression": "(()=>{const g=document.querySelector('[role=radiogroup]');return JSON.stringify({group:g&&g.getAttribute('aria-label'),first:g&&g.querySelector('[role=radio]').textContent.trim().slice(0,90)})})()", "ac": "AC-pp-22", "note": "the skin selector labels and theses exist in English" },
+    { "do": "eval", "expression": "(()=>{const t=document.body.innerText;return JSON.stringify({leaked:['Escolha a pele','Pré-visualização','Restaurar o padrão do produto'].filter(s=>t.includes(s))})})()", "contains": "\"leaked\":[]", "ac": "AC-pp-22", "note": "no pt-BR string leaks into the English panel" },
+    { "do": "screenshot", "name": "qa-aparencia-360-en" },
+    { "do": "select", "target": "role=combobox", "value": "pt-BR", "note": "restore the panel locale" }
+  ]
+}

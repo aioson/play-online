@@ -1,0 +1,13 @@
+{
+  "name": "qa-refresh-diag",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 40000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/settings" },
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.removeItem('aioson_theme'), 'clean')", "equals": "clean", "note": "brand new browser: nothing stored anywhere" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "(async()=>{const rec=[];const obs=new MutationObserver(m=>{for(const r of m)rec.push({t:Math.round(performance.now()),a:r.attributeName,old:r.oldValue,now:document.documentElement.getAttribute(r.attributeName)});});obs.observe(document.documentElement,{attributes:true,attributeOldValue:true,attributeFilter:['data-theme','data-skin','style','class']});const urls=[];const of=window.fetch;window.fetch=function(){try{const a=arguments[0];urls.push({t:Math.round(performance.now()),u:String(typeof a==='string'?a:(a&&a.url)||a).slice(0,90)});}catch(e){}return of.apply(this,arguments);};await new Promise(r=>setTimeout(r,10000));obs.disconnect();return JSON.stringify({mutations:rec,fetches:urls,final:document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')});})()", "timeout": 35000, "note": "10s of surveillance on a clean browser: every attribute mutation and every fetch, with timestamps" }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "name": "qa-tema-e-portal",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.removeItem('aioson_theme'), 'reset')", "equals": "reset" },
+
+    { "do": "eval", "expression": "(window.localStorage.setItem('aioson_theme','light'), 'stored')", "equals": "stored", "ac": "AC-pp-14", "note": "a theme the browser already kept before the migration" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "note": "the load event itself: the server had no cookie to read, so the HTML is the product default. AC-pp-14 is not a first-byte criterion — AC-pp-13's first-byte guarantee is scoped to a preference already stored, which this branch (BR-pp-03) is precisely creating" },
+    { "do": "wait", "ms": 1200, "note": "settling window: the promotion writes the cookie and asks the server for the corrected render. Measured at 77ms after loadEventEnd in qa-migracao-latencia" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "equals": "light", "ac": "AC-pp-14", "note": "the pre-existing choice is honoured, nobody is asked to choose again" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.cookie.split('; ').find(c=>c.startsWith('aioson_theme='))||'ABSENT'", "equals": "aioson_theme=light", "ac": "AC-pp-14", "note": "promoted to a cookie once, so the server render is right from the first byte" },
+
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.removeItem('aioson_theme'), 'reset')", "equals": "reset" },
+    { "do": "goto", "url": "/settings" },
+    { "do": "click", "target": "role=radio[name=/Solar/]" },
+    { "do": "click", "target": "role=button[name=\"Aplicar\"]", "boundary": "POST /settings" },
+    { "do": "wait", "idle": true },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')", "equals": "solar/light", "ac": "AC-pp-16", "note": "with no chosen theme, a skin opens in its own declared theme" },
+
+    { "do": "click", "target": "role=button[name=\"Escuro\"][exact]", "boundary": "POST /settings", "ac": "AC-pp-16", "note": "explicit choice through the Appearance segment" },
+    { "do": "wait", "idle": true },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.cookie.split('; ').find(c=>c.startsWith('aioson_theme='))||'ABSENT'", "equals": "aioson_theme=dark", "ac": "AC-pp-16", "note": "the choice reached storage" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "equals": "dark", "ac": "AC-pp-16" },
+
+    { "do": "click", "target": "role=radio[name=/Papel/]" },
+    { "do": "click", "target": "role=button[name=\"Aplicar\"]", "boundary": "POST /settings" },
+    { "do": "wait", "idle": true },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')", "equals": "papel/dark", "ac": "AC-pp-16", "note": "Papel declares light, but the chosen theme wins in any skin" },
+
+    { "do": "click", "target": "role=button[name=\"Tema claro\"]", "boundary": "POST /settings", "ac": "AC-pp-16", "note": "the same choice from the top-bar shortcut" },
+    { "do": "wait", "idle": true },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "equals": "light", "ac": "AC-pp-16", "note": "topbar.alternar-tema reaches the same stored preference" },
+
+    { "do": "goto", "url": "https://127-0-0-1.sslip.io/" },
+    { "do": "eval", "expression": "(()=>{const c=getComputedStyle(document.documentElement);return JSON.stringify({marca:c.getPropertyValue('--marca').trim(),tinta:c.getPropertyValue('--tinta').trim(),superficie:c.getPropertyValue('--superficie').trim(),theme:document.documentElement.getAttribute('data-theme')})})()", "ac": "AC-pp-23", "note": "the portal must still carry the Aioson slot values while the panel sits on Papel/light" }
+  ]
+}

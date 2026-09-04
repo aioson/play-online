@@ -1,0 +1,34 @@
+{
+  "name": "qa-aparencia-360",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "viewport": {
+    "width": 360,
+    "height": 800
+  },
+  "timeout": 25000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login"
+    },
+    {
+      "do": "goto",
+      "url": "/settings"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar/.test(b.textContent))))card=card.parentElement;const r=card.getBoundingClientRect();const vw=document.documentElement.clientWidth;const over=[...card.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>vw+1).length;return 'card right='+Math.round(r.right)+' w='+Math.round(r.width)+' vw='+vw+' scrollW='+card.scrollWidth+' childrenOverflowing='+over})()",
+      "note": "does the Appearance card itself overflow 360px?"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar/.test(b.textContent))))card=card.parentElement;const ctrls=[...card.querySelectorAll('[role=radio],button')];const small=ctrls.filter(c=>{const r=c.getBoundingClientRect();return r.height<44||r.width<44}).map(c=>{const r=c.getBoundingClientRect();return (c.textContent||'').trim().slice(0,18)+'='+Math.round(r.width)+'x'+Math.round(r.height)});return 'controls='+ctrls.length+' under44=['+small.join(', ')+']'})()",
+      "note": "44px touch target on every Appearance control"
+    },
+    {
+      "do": "screenshot",
+      "name": "qa-aparencia-card-360"
+    }
+  ]
+}

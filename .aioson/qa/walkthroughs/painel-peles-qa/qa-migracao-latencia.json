@@ -1,0 +1,26 @@
+{
+  "name": "qa-migracao-latencia",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/settings", "note": "a route with no AppsAutoRefresh poll, so the only refresh that can fire is the theme hook" },
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.setItem('aioson_theme','light'), 'armed')", "equals": "armed", "note": "pre-migration browser: the theme only in localStorage, no cookie" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "note": "the residual: what an eval with no settling window reads right after load" },
+    { "do": "eval", "expression": "(async()=>{const nav=performance.getEntriesByType('navigation')[0];const t0=performance.now();const at=()=>document.documentElement.getAttribute('data-theme');if(at()==='light')return JSON.stringify({attachedAfterLoadMs:Math.round(t0-nav.loadEventEnd),flipAfterLoadMs:'already-light-at-attach',final:at()});const flip=await new Promise((res)=>{const obs=new MutationObserver(()=>{if(at()==='light'){obs.disconnect();res(performance.now());}});obs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});setTimeout(()=>{obs.disconnect();res(-1);},20000);});return JSON.stringify({attachedAfterLoadMs:Math.round(t0-nav.loadEventEnd),flipAfterLoadMs:flip<0?-1:Math.round(flip-nav.loadEventEnd),final:at()});})()", "contains": "\"final\":\"light\"", "ac": "AC-pp-14", "timeout": 25000, "note": "how long after the load event the inherited theme reaches the screen" },
+    { "do": "eval", "expression": "document.cookie.split('; ').find(c=>c.startsWith('aioson_theme='))||'ABSENT'", "equals": "aioson_theme=light", "ac": "AC-pp-14", "note": "promoted on that same load" },
+    { "do": "eval", "expression": "(async()=>{window.__rsc=0;const of=window.fetch;window.fetch=function(){window.__rsc++;return of.apply(this,arguments);};await new Promise(r=>setTimeout(r,4000));return JSON.stringify({fetchesIn4s:window.__rsc,theme:document.documentElement.getAttribute('data-theme')});})()", "contains": "\"fetchesIn4s\":0", "timeout": 15000, "ac": "AC-pp-14", "note": "the corrected page settles: no refresh loop after the promotion" },
+
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=papel; path=/', document.cookie='aioson_theme=dark; path=/', 'set')", "equals": "set", "note": "now a preference already stored — the AC-pp-13 case" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')", "equals": "papel/dark", "ac": "AC-pp-13", "note": "right at the first paint, with no settling window at all" },
+    { "do": "eval", "expression": "(async()=>{const seen=[];const obs=new MutationObserver(m=>{for(const r of m)seen.push(r.attributeName+'='+document.documentElement.getAttribute(r.attributeName));});obs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-skin']});window.__rsc=0;const of=window.fetch;window.fetch=function(){window.__rsc++;return of.apply(this,arguments);};await new Promise(r=>setTimeout(r,4000));obs.disconnect();return JSON.stringify({mutations:seen,fetchesIn4s:window.__rsc,final:document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')});})()", "contains": "\"mutations\":[]", "timeout": 15000, "ac": "AC-pp-13", "note": "an honoured preference fires no refresh and mutates no attribute — the no-flash guarantee is intact" },
+    { "do": "eval", "expression": "JSON.parse(JSON.stringify({final:document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')})).final", "equals": "papel/dark", "ac": "AC-pp-13" },
+
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.removeItem('aioson_theme'), 'clean')", "equals": "clean" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "(async()=>{const seen=[];const obs=new MutationObserver(m=>{for(const r of m)seen.push(r.attributeName);});obs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','data-skin']});window.__rsc=0;const of=window.fetch;window.fetch=function(){window.__rsc++;return of.apply(this,arguments);};await new Promise(r=>setTimeout(r,4000));obs.disconnect();return JSON.stringify({mutations:seen,fetchesIn4s:window.__rsc,final:document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')});})()", "contains": "\"final\":\"aioson/dark\"", "timeout": 15000, "ac": "AC-pp-02", "note": "a browser with nothing stored: product default, no refresh, no swap" }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "qa-composicao",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=aioson; path=/', document.cookie='aioson_theme=dark; path=/', 'aioson')", "equals": "aioson" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "(async()=>{const routes=['/apps','/install','/repository','/domains','/settings'];const out=[];for(const r of routes){const res=await fetch(r,{headers:{'accept':'text/html'}});const t=await res.text();const d=new DOMParser().parseFromString(t,'text/html');out.push(r+':h'+d.querySelectorAll('h1,h2,h3,h4').length+'/a'+d.querySelectorAll('a').length+'/b'+d.querySelectorAll('button').length)}return out.join(' ')})()", "ac": "AC-pp-08", "note": "screen/action inventory of every panel route under the Aioson skin" },
+
+    { "do": "goto", "url": "/settings" },
+    { "do": "click", "target": "role=radio[name=/Solar/]" },
+    { "do": "click", "target": "role=button[name=\"Aplicar\"]", "boundary": "POST /settings" },
+    { "do": "wait", "idle": true },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-skin')", "equals": "solar", "ac": "AC-pp-08" },
+    { "do": "eval", "expression": "(async()=>{const routes=['/apps','/install','/repository','/domains','/settings'];const out=[];for(const r of routes){const res=await fetch(r,{headers:{'accept':'text/html'}});const t=await res.text();const d=new DOMParser().parseFromString(t,'text/html');out.push(r+':h'+d.querySelectorAll('h1,h2,h3,h4').length+'/a'+d.querySelectorAll('a').length+'/b'+d.querySelectorAll('button').length)}return out.join(' ')})()", "ac": "AC-pp-08", "note": "the same inventory under Solar — must be identical" },
+
+    { "do": "goto", "url": "/apps" },
+    { "do": "eval", "expression": "(()=>{const badge=[...document.querySelectorAll('*')].find(e=>e.children.length===0&&/^(Online|Parado|Instalando|Falhou|Atualizando|Removido)$/.test((e.textContent||'').trim()));if(!badge)return'NO-BADGE';const s=getComputedStyle(badge);return JSON.stringify({state:badge.textContent.trim(),color:s.color,bg:s.backgroundColor})})()", "ac": "AC-pp-09", "note": "lifecycle state stays visually carried under a second skin" },
+    { "do": "screenshot", "name": "qa-apps-solar" }
+  ]
+}

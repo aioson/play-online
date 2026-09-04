@@ -1,0 +1,12 @@
+{
+  "name": "qa-overflow-diag",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "viewport": { "width": 360, "height": 800 },
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/settings" },
+    { "do": "eval", "expression": "(()=>{const vw=document.documentElement.clientWidth;const out=[];for(const el of document.querySelectorAll('body *')){const r=el.getBoundingClientRect();if(r.right>vw+1||r.width>vw+1){out.push(Math.round(r.right)+' w='+Math.round(r.width)+' '+el.tagName+' | '+((el.className&&el.className.toString().slice(0,40))||'')+' | '+(el.textContent||'').trim().slice(0,40))}}return out.slice(0,12).join(' ;; ')})()", "note": "every element wider than the 360px viewport" }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "qa-card-360-diag",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "viewport": { "width": 360, "height": 800 },
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/settings" },
+    { "do": "eval", "expression": "(()=>{const rgs=[...document.querySelectorAll('[role=radiogroup]')].map(g=>({label:g.getAttribute('aria-label'),radios:g.querySelectorAll('[role=radio]').length}));return JSON.stringify({radiogroups:rgs})})()", "note": "how many radiogroups the settings page has and which is first" },
+    { "do": "eval", "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar|Restore/.test(b.textContent))))card=card.parentElement;const chain=[];let e=card;while(e&&e!==document.documentElement){const r=e.getBoundingClientRect();chain.push({tag:e.tagName,cls:String(e.className).slice(0,60),left:Math.round(r.left),w:Math.round(r.width),scrollW:e.scrollWidth});e=e.parentElement;}return JSON.stringify(chain)})()", "note": "the card and every ancestor up to html, with left offset and width" },
+    { "do": "eval", "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar|Restore/.test(b.textContent))))card=card.parentElement;return JSON.stringify({heading:(card.querySelector('h1,h2,h3')||{}).textContent,text:card.innerText.slice(0,120)})})()", "note": "prove the measured element is the Appearance card" },
+    { "do": "screenshot", "name": "qa-settings-360-full", "full_page": true }
+  ]
+}

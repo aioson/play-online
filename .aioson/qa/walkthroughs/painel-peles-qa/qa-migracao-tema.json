@@ -1,0 +1,23 @@
+{
+  "name": "qa-migracao-tema",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=; Max-Age=0; path=/', document.cookie='aioson_theme=; Max-Age=0; path=/', window.localStorage.setItem('aioson_theme','light'), 'armed')", "equals": "armed", "note": "pre-migration browser: theme only in localStorage, no cookie" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "note": "theme at the instant the eval runs" },
+    { "do": "wait", "ms": 1200 },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "equals": "light", "ac": "AC-pp-14", "note": "after hydration settles, the inherited theme is the one on screen — same load, no second visit" },
+    { "do": "eval", "expression": "document.cookie.split('; ').find(c=>c.startsWith('aioson_theme='))||'ABSENT'", "equals": "aioson_theme=light", "ac": "AC-pp-14", "note": "promoted to a cookie on that same load" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-theme')", "equals": "light", "ac": "AC-pp-14", "note": "and the server now renders it directly" },
+
+    { "do": "eval", "expression": "(document.cookie='aioson_skin=papel; path=/', document.cookie='aioson_theme=dark; path=/', 'set')", "equals": "set", "note": "a stored preference, the AC-pp-13 case" },
+    { "do": "reload" },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')", "equals": "papel/dark", "ac": "AC-pp-13", "note": "correct at the first paint" },
+    { "do": "wait", "ms": 1200 },
+    { "do": "eval", "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')", "equals": "papel/dark", "ac": "AC-pp-13", "note": "and unchanged after hydration — no post-hydration swap" }
+  ]
+}

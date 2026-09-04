@@ -1,0 +1,115 @@
+{
+  "name": "qa-isolamento-acesso",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/settings",
+      "note": "no session yet in this context"
+    },
+    {
+      "do": "expect",
+      "url": "/login",
+      "ac": "AC-pp-26",
+      "note": "the appearance surface is behind the same auth wall as the rest of the group"
+    },
+    {
+      "do": "goto",
+      "url": "/dev-login"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('nav a')].filter(a=>a.getAttribute('aria-current')==='page').map(a=>a.textContent.trim()).join(',')",
+      "equals": "Apps",
+      "ac": "AC-pp-17",
+      "note": "the current section is announced as current"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const l=[...document.querySelectorAll('a')].find(a=>a.getAttribute('href')==='/apps/flow-deck');if(!l)return'ABSENT';const s=getComputedStyle(l);const r=l.getBoundingClientRect();return JSON.stringify({opacity:s.opacity,visibility:s.visibility,display:s.display,w:Math.round(r.width),h:Math.round(r.height)})})()",
+      "ac": "AC-pp-17",
+      "note": "the admin link must be visible without a pointer"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const e=performance.getEntriesByType('resource').filter(r=>r.name.includes('.woff'));return JSON.stringify({count:e.length,names:e.map(r=>r.name.split('/').pop())})})()",
+      "ac": "AC-pp-12",
+      "note": "which font faces the first load actually fetched"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const h=document.querySelector('h1');return JSON.stringify({family:getComputedStyle(h).fontFamily,ready:document.fonts.status})})()",
+      "ac": "AC-pp-11",
+      "note": "the face declared by the skin in use is the one applied"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{let n=0;for(const ss of document.styleSheets){try{for(const r of ss.cssRules){if(r.conditionText&&/prefers-reduced-motion/.test(r.conditionText))n++;}}catch(e){}}return n})()",
+      "ac": "AC-pp-24",
+      "note": "reduced-motion handling shipped in the served stylesheet"
+    },
+    {
+      "do": "goto",
+      "url": "/settings"
+    },
+    {
+      "do": "wait",
+      "idle": true
+    },
+    {
+      "do": "wait",
+      "idle": true
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "wait",
+      "idle": true
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').filter(c=>c.startsWith('aioson_')).sort().join(' | ')",
+      "ac": "AC-pp-29",
+      "note": "the panel's appearance cookies as the panel host sees them"
+    },
+    {
+      "do": "goto",
+      "url": "https://127-0-0-1.sslip.io/",
+      "ac": "AC-pp-23",
+      "note": "the customer portal, a different host"
+    },
+    {
+      "do": "eval",
+      "expression": "document.cookie.split('; ').filter(c=>c.startsWith('aioson_')).sort().join(' | ')||'NONE'",
+      "ac": "AC-pp-29",
+      "note": "no appearance cookie may cross to the portal host"
+    },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.getAttribute('data-skin')+'/'+document.documentElement.getAttribute('data-theme')",
+      "ac": "AC-pp-23",
+      "note": "the portal keeps the fixed Aioson skin while the panel is on Papel"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[role=radio]')].length",
+      "equals": 0,
+      "ac": "AC-pp-23",
+      "note": "the portal exposes no skin selector"
+    },
+    {
+      "do": "screenshot",
+      "name": "qa-portal-aioson-fixo"
+    }
+  ]
+}

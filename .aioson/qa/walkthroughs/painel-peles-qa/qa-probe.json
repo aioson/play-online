@@ -1,0 +1,13 @@
+{
+  "name": "qa-probe",
+  "feature": "painel-peles",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login" },
+    { "do": "eval", "expression": "JSON.stringify({skin:document.documentElement.getAttribute('data-skin'),theme:document.documentElement.getAttribute('data-theme'),cookies:document.cookie})" },
+    { "do": "goto", "url": "/settings" },
+    { "do": "eval", "expression": "JSON.stringify({radios:[...document.querySelectorAll('[role=radio]')].map(r=>({v:r.getAttribute('data-skin-value')||r.getAttribute('value')||r.id,checked:r.getAttribute('aria-checked')}))})" },
+    { "do": "eval", "expression": "(()=>{const cs=getComputedStyle(document.documentElement);return JSON.stringify({fundo:cs.getPropertyValue('--fundo'),tinta:cs.getPropertyValue('--tinta'),marca:cs.getPropertyValue('--marca'),foco:cs.getPropertyValue('--foco')})})()" }
+  ]
+}
