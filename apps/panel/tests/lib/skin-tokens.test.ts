@@ -232,11 +232,17 @@ describe('the Legado skin preserves the panel it replaces (AC-pp-10, RULE-pp-08)
   /**
    * As divergências aceitas, cada uma com a medição que a exige.
    *
-   * O PRD (AC-pp-10) fala em duas correções: o texto sobre a marca no claro e a
-   * fumaça nos dois temas. As outras três abaixo caem do mesmo remapeamento —
-   * o painel tinha quatro postos de texto e três degraus de escrita, e um verde
-   * que preenche legivelmente não escreve legivelmente. Estão enumeradas aqui
-   * para a promessa de reversibilidade ser verificável e não asseverada.
+   * O PRD (AC-pp-10, RULE-pp-08) conta cinco pares slot×tema. Três são os que
+   * F9 já nomeava: o texto sobre a marca no claro e a fumaça nos dois temas.
+   * Os outros dois decorrem do piso de contraste (AC-pp-06/07), que prevalece
+   * sobre F9 neste ponto — `marca` no claro, porque o painel tinha quatro
+   * postos de texto e três degraus de escrita e um verde que preenche
+   * legivelmente não escreve legivelmente; e `marfim-2` no escuro, em cascata
+   * da própria correção da fumaça.
+   *
+   * Estão enumeradas aqui para a promessa de reversibilidade ser verificável e
+   * não asseverada: a igualdade de conjunto abaixo falha tanto por divergência
+   * a mais quanto por correção enumerada que não aconteça.
    */
   const CORRECTIONS: Record<'dark' | 'light', Record<string, string>> = {
     light: {
