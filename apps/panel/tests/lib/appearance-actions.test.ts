@@ -238,6 +238,25 @@ describe('the first paint carries the resolved appearance (AC-pp-13)', () => {
     expect(provider).toContain('forcedTheme={theme}');
   });
 
+  it('asks the server for the corrected render instead of waiting for the next load (AC-pp-14)', () => {
+    // Gravar o cookie não basta: o HTML que está na tela foi renderizado antes
+    // de ele existir, e sem pedir o re-render o tema herdado só apareceria na
+    // carga seguinte. Era o defeito que a superfície real mostrava e que o
+    // teste de unidade da action, sozinho, não pegava.
+    const hook = provider.slice(provider.indexOf('function useStoredThemeOnScreen'));
+
+    // Dois caminhos, um pedido cada: a promoção que este render efetivou e o
+    // render que não enxergou a preferência já gravada.
+    expect(hook.match(/router\.refresh\(\)/g)).toHaveLength(2);
+
+    // O resultado da action é lido — descartá-lo era metade do defeito.
+    expect(hook).toContain('promoteStoredThemeAction(inherited).then(');
+
+    // E quem decide o tema continua sendo o servidor: o provider não escreve o
+    // atributo por conta própria (AC-pp-13).
+    expect(hook).not.toContain('setAttribute');
+  });
+
   it('delivers the faces of the default skin instead of naming them (AC-pp-11)', () => {
     expect(layout).toContain("from 'next/font/google'");
     expect(layout).toContain("variable: '--font-structure'");

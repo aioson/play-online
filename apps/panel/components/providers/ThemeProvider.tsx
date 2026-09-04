@@ -2,6 +2,7 @@
 
 import { ThemeProvider as NextThemesProvider } from 'next-themes';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
 import { promoteStoredThemeAction } from '../../lib/appearance-actions.js';
 import {
   DEFAULT_SKIN,
@@ -46,7 +47,7 @@ export function ThemeProvider({
   theme: Theme;
   themeChosen: boolean;
 }) {
-  usePromoteStoredTheme();
+  useStoredThemeOnScreen(theme);
 
   return (
     <AppearanceContext.Provider value={{ skin, theme, themeChosen }}>
@@ -64,26 +65,70 @@ export function ThemeProvider({
 }
 
 /**
- * Promove uma vez o tema herdado do navegador (BR-pp-03, AC-pp-14).
+ * Põe na tela o tema que a preferência já diz (BR-pp-03, AC-pp-14).
  *
  * Quem já usava o painel tem a escolha em `localStorage`, que o servidor não
  * enxerga. Sem cookie de tema, esse valor é entregue à server action e vira
- * cookie sem pedir nova escolha. Com cookie já gravado nada acontece, então a
- * promoção roda uma vez na vida da instalação de cada navegador.
+ * cookie sem pedir nova escolha — uma vez na vida da instalação de cada
+ * navegador. Gravar, porém, não basta: quem decide o tema é o servidor, e o
+ * HTML que a pessoa está vendo foi renderizado antes de o cookie existir. Sem
+ * pedir o re-render, o tema herdado só apareceria na carga seguinte, que é
+ * exatamente o que AC-pp-14 proíbe.
+ *
+ * São dois casos, e os dois terminam no mesmo `router.refresh()`:
+ *
+ * 1. **este** render promoveu o cookie — a action devolve o tema promovido;
+ * 2. o cookie já existia e **este** render não o enxergou. Acontece quando a
+ *    gravação chega depois de o pedido sair (outra aba, ou uma promoção em
+ *    voo na navegação anterior): a preferência está guardada e a tela mostra
+ *    outro tema, e só uma recarga manual corrigiria.
+ *
+ * A guarda de AC-pp-13 fica intacta: o valor vem sempre do servidor, com o
+ * cookie no pedido. Uma preferência que o render já honrou não dispara nada, e
+ * o `localStorage` nunca vence o cookie.
  */
-function usePromoteStoredTheme() {
-  useEffect(() => {
-    if (document.cookie.split('; ').some((entry) => entry.startsWith(`${THEME_COOKIE}=`))) return;
+function useStoredThemeOnScreen(theme: Theme) {
+  const router = useRouter();
 
-    let stored: string | null = null;
+  useEffect(() => {
+    const chosen = readThemeCookie();
+
+    if (chosen) {
+      if (chosen !== theme) router.refresh();
+      return;
+    }
+
+    let inherited: string | null = null;
     try {
-      stored = window.localStorage.getItem('aioson_theme');
+      inherited = window.localStorage.getItem('aioson_theme');
     } catch {
       // Armazenamento bloqueado pelo navegador: não há valor herdado a promover.
       return;
     }
 
-    if (!isTheme(stored)) return;
-    void promoteStoredThemeAction(stored);
-  }, []);
+    if (!isTheme(inherited)) return;
+
+    let active = true;
+    void promoteStoredThemeAction(inherited).then((result) => {
+      // `theme` só volta quando a promoção gravou o cookie de fato; com uma
+      // preferência já gravada a action devolve `{ ok: true }` seco.
+      if (active && result.ok && result.theme) router.refresh();
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [router, theme]);
+}
+
+/** A preferência de tema já gravada, ou `null` quando não há uma válida. */
+function readThemeCookie(): Theme | null {
+  const entry = document.cookie
+    .split('; ')
+    .find((item) => item.startsWith(`${THEME_COOKIE}=`));
+
+  if (!entry) return null;
+
+  const value = decodeURIComponent(entry.slice(THEME_COOKIE.length + 1));
+  return isTheme(value) ? value : null;
 }
