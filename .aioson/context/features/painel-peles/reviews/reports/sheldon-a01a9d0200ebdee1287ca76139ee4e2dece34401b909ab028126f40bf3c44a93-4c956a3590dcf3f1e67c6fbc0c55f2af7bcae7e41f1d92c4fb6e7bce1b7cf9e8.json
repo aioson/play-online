@@ -1,0 +1,256 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:a01a9d0200ebdee1287ca76139ee4e2dece34401b909ab028126f40bf3c44a93",
+  "feature_slug": "painel-peles",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-painel-peles.md",
+    "sha256": "2ec994689b6fee4e7d03de19ef48b4c720b7a3704307195859a9c98c36a8b018"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Segunda revisao independente do PRD de painel-peles, aberta porque tres emendas do Product quebraram o selo anterior. A cadeia de autoridade foi reaberta e reconferida byte a byte: relatorio applied e binding, arquivo exato da rodada 2, briefing_slug, round e source_hash batendo, applied_hash igual ao sha256 corrente do briefings.md, 15 de 15 achados accepted, F7 com selecao unica valida e F9 com recomendacao legacy nao vazia. As tres emendas foram julgadas uma a uma: a supersessao de F9 pelo piso de contraste e solida e mais estreita do que o texto declarava, a emenda de RULE-pp-08 e obrigatoria e nao deve ser revertida, e o recorte de AC-pp-28 ao card e honesto sob F7. Seis lacunas materiais que as emendas deixaram abertas foram reparadas no lugar, entre elas tres pontos do PRD que continuavam afirmando duas correcoes, uma aritmetica que nao fechava dentro do proprio AC-pp-10, e a ausencia de registro da adiamento da barra do topo. O contrato mecanico mede limpo, o vinculo do prototipo passa em modo estrito com 16 de 16 interacoes, e nao resta questao bloqueante.",
+  "findings": [
+    {
+      "id": "REVIEW-SH-101",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A emenda de AC-pp-10 contava a mesma lista em duas unidades dentro de uma frase so. Ela enumerava cinco divergencias em pares slot x tema e logo em seguida dizia 'os tres alem dos dois originais'. Os 'dois originais' do texto anterior eram 'o texto sobre a marca no tema claro e a fumaca nos dois temas', que sao tres dos cinco pares enumerados, nao dois. Sob qualquer unidade coerente o excedente e dois, nao tres: dois pares (marca no claro, marfim-2 no escuro) ou dois slots. A aritmetica so fecha misturando cinco pares com dois slots.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-painel-peles.md",
+          "detail": "AC-pp-10 enumerava claro sobre-marca, fumaca, marca; escuro fumaca, marfim-2, e afirmava tres excedentes sobre dois originais."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/tests/lib/skin-tokens.test.ts",
+          "detail": "O mapa CORRECTIONS tem cinco entradas em pares slot x tema; o comentario do arquivo propaga a mesma contagem de tres excedentes."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-painel-peles.md",
+          "detail": "FIND-QA-03 repete 'os tres extras', herdando a contagem do comentario do teste."
+        }
+      ],
+      "impact": "Um criterio de aceitacao cujo numero nao fecha contra a propria enumeracao obriga o QA a escolher a unidade de contagem. Foi exatamente essa ambiguidade que produziu o FAIL anterior, e ela sobreviveria a emenda.",
+      "recommendation": "Reparado no lugar: AC-pp-10 passa a declarar a unidade ('cinco pares slot x tema'), nomeia quais tres pares F9 ja previa e quais dois decorrem do piso, e RULE-pp-08 recebe a mesma unidade explicita.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum; a lista enumerada e a unidade agora coincidem com o que o teste focado afirma."
+    },
+    {
+      "id": "REVIEW-SH-102",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A emenda tocou AC-pp-10 e RULE-pp-08 e deixou tres outros pontos do PRD afirmando a definicao superada. O mapa de capacidades prometia a Legado 'com duas correcoes de contraste e nenhum outro valor alterado', a linha de encaixe de CAP-pp-skin-legacy mandava corrigir 'apenas --color-primary-fg no tema claro e --color-muted nos dois temas', e o escopo do MVP repetia 'com as duas correcoes de contraste'. O PRD afirmava duas e cinco ao mesmo tempo em quatro lugares.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-painel-peles.md",
+          "detail": "Linhas de CAP-pp-skin-legacy no Feature Capability Map, de CAP-pp-skin-legacy no Current System Fit e da Fatia 1 do MVP scope."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/tests/lib/skin-tokens.test.ts",
+          "detail": "O mapa BEFORE transcreve os valores pre-migracao e liga sobre-marca ao antigo --color-primary-fg, fumaca ao --color-muted e marca ao --color-primary no tema claro."
+        }
+      ],
+      "impact": "Um Planner ou um QA que entrasse pelo mapa de capacidades ou pelo escopo do MVP encontraria a promessa antiga e reabriria o mesmo achado que a emenda foi feita para fechar.",
+      "recommendation": "Reparado no lugar: os tres pontos passam a apontar para a enumeracao de RULE-pp-08 em vez de repetir um numero, e a linha de encaixe nomeia os cinco pares mantendo os nomes das variaveis atuais como evidencia do estado corrente.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum; a unica mencao remanescente a 'duas correcoes' e a citacao da premissa de F9 na celula Source de RULE-pp-08, marcada como historico."
+    },
+    {
+      "id": "REVIEW-SH-103",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O recorte de AC-pp-28 ao card e correto sob F7, mas o criterio passou a declarar que a composicao da barra do topo 'permanece fora de escopo' sem que nada em Out of scope nomeasse a barra do topo. A linha de exclusao falava so em 'quebra de linha da navegacao e das abas', e CAP-pp-mobile-shell repetia 'navegacao e abas'. O estouro medido a 360px vem da barra do topo, entao a deferral existia na decisao e nao no registro.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/refinement-feedback.applied-round2.json",
+          "detail": "F7 accepted com selecao unica par-a11y-entra-mobile-adiado: 11a required, 11b deferred com quebra de linha mobile e alvos por largura roteados ao briefing visual do painel."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-painel-peles.md",
+          "detail": "FIND-QA-02 isola a causa na barra do topo (371px de conteudo em 360px) e mede o card em scrollWidth 264 com 13 de 13 controles acima de 44px."
+        }
+      ],
+      "impact": "Sem a barra do topo nomeada na exclusao, o painel entregaria uma rota que rola horizontalmente no celular sem nenhum registro dizendo que isso foi adiado e por quem. O contrato de aprovacao trata um estado responsivo sem criterio e sem deferral registrada como perda silenciosa.",
+      "recommendation": "Reparado no lugar: Out of scope passa a nomear a barra do topo com a medicao e com o mesmo dono de PROM-pp-15, CAP-pp-mobile-shell passa a incluir a barra do topo na capacidade adiada, e AC-pp-28 aponta para esse registro.",
+      "alternatives": [
+        "Trazer a quebra de linha da barra do topo para esta feature, o que contraria a decisao vinculante F7 e o dono ja recusou."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Baixo; a rota /settings continua rolando horizontalmente a 360px ate o briefing visual do painel tratar o shell, agora com registro e dono."
+    },
+    {
+      "id": "REVIEW-SH-104",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "AC-pp-28 recortado ao card nao dizia qual elemento medir. A versao anterior era de pagina e o QA mediu document.documentElement.scrollWidth; a versao de card nao nomeia nem o elemento nem a comparacao, e um card nao rola sozinho. Dois avaliadores competentes mediriam coisas diferentes.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-painel-peles.md",
+          "detail": "O QA mediu scrollWidth 538 contra clientWidth 360 na pagina e scrollWidth 264 no card; sao dois elementos e dois resultados opostos."
+        }
+      ],
+      "impact": "Um criterio sem elemento nomeado volta a virar discussao no fechamento em vez de medicao.",
+      "recommendation": "Reparado no lugar: AC-pp-28 nomeia a comparacao (o scrollWidth do card nao excede a largura do viewport de 360px) e a coluna de evidencia diz que o smoke mede o card.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SH-105",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A celula de racional de PROM-pp-08 em Source Coverage lia 'definicao mensuravel fixada no achado F9 aceito'. O Product julgou que era historico e deixou como estava. Julgo diferente: a frase esta no presente e e o unico fio que liga PROM-pp-08 ao criterio que a torna mensuravel. Depois da emenda, a definicao mensuravel nao e mais a de F9 sozinha, entao quem seguisse a linha de cobertura chegaria ao texto superado.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/refinement-report.md",
+          "detail": "F9 legacy_recommendation accepted fixa o criterio como 'nenhum slot da Legado muda de valor alem dos dois corrigidos, medivel por diff de tokens'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-painel-peles.md",
+          "detail": "RULE-pp-08 e AC-pp-10 passaram a enumerar cinco pares; PROM-pp-08 continuava apontando so para F9."
+        }
+      ],
+      "impact": "Um ponteiro obsoleto na tabela de cobertura leva o Planner e o QA a autoridade superada em vez da vigente.",
+      "recommendation": "Reparado no lugar com uma clausula: a celula continua citando F9, e acrescenta que a definicao foi emendada em RULE-pp-08 onde o piso de contraste prevalece. A historia fica preservada e o ponteiro passa a levar ao texto vigente.",
+      "alternatives": [
+        "Deixar a celula como historico puro, que era a leitura do Product; recusada porque a celula nao e datada e e o unico ponteiro da promessa para o criterio."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SH-106",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A secao Visual identity afirmava que a linha do gate de UX em project.context.md e a secao de cor da ui-spec 'continuam apontando para o sistema aposentado'. Conferi os dois arquivos: ambos ja foram reescritos. O gate de UX agora registra a pele Aioson em tinta, e a secao de cor da ui-spec registra a troca de autoridade. O que continua aposentado e o resto da ui-spec, que declara claro como padrao do painel em pelo menos quatro lugares fora da secao de cor, contra a decisao vinculante F1.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/project.context.md",
+          "detail": "Linha do gate de UX ja reescrita para 'pele Aioson em tinta por padrao + porcelana a um clique'; design_skill ja em interface-design."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/ui-spec-aioson-play-online.md",
+          "detail": "Secao de cor reescrita e datada em 2026-09-03; fora dela, as linhas 43, 127, 646 e 661 ainda declaram light como default do painel."
+        }
+      ],
+      "impact": "O PRD descrevia um estado que deixou de existir e nao nomeava o unico registro que ainda contradiz o produto entregue. Uma feature futura poderia ser construida contra a declaracao de light default que sobrevive na ui-spec.",
+      "recommendation": "Reparado no lugar apenas no PRD: a secao Visual identity passa a descrever o estado real e nomeia as linhas remanescentes da ui-spec como a ultima pendencia de registro, fora do escopo desta feature pela linha correspondente em Out of scope. Nao editei project.context.md nem a ui-spec: nao sao artefatos deste agente, e uma edicao em project.context.md foi o que invalidou a revisao anterior.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Medio ate o dono do plano reescrever as declaracoes de light default remanescentes na ui-spec."
+    },
+    {
+      "id": "REVIEW-SH-107",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Julguei a supersessao em si. F9 e um achado legacy de severidade baixa cuja premissa diz literalmente que 'A pele Legado reproduz o painel atual com as duas correcoes de contraste e nada mais' nao e literalmente atingivel, porque toda pele vive no contrato e o contrato obriga faces entregues, chrome tematizado e --foco, e conclui 'Isso e mais do que duas correcoes'. A recomendacao aceita entao fixou duas correcoes conhecidas mais 'as obrigacoes do contrato que valem para toda pele'. O piso de contraste e uma dessas obrigacoes, declarada em CAP-pp-contrast-floor por PROM-pp-07. Ou seja, a emenda resolve F9 na direcao para a qual a propria premissa de F9 aponta, e nao contra ela. Alem disso a supersessao e mais estreita do que o texto declarava: dos dois pares excedentes, marfim-2 no escuro e cascata da correcao de fumaca que F9 sancionou, e so marca no claro e correcao nova exigida pelo piso.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/refinement-findings.applied-round2.json",
+          "detail": "Texto de F9: o criterio candidato nao e literalmente atingivel e 'Isso e mais do que duas correcoes'; sha256 8292486851d79223d8032aaff10efea3ebd64f159e599dab47c6cde46b9d55c8, inalterado."
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/tests/lib/skin-tokens.test.ts",
+          "detail": "Razao registrada de marfim-2 no escuro: 'o texto secundario sobe um degrau porque a fumaca tomou o valor dele'; razao de marca no claro: 'um verde que preenche legivelmente nao escreve legivelmente'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-painel-peles.md",
+          "detail": "skin-contrast.test.ts com 49 testes verdes sobre as 16 combinacoes, piso 4,5:1 em texto e 3:1 no anel de foco, re-executado pelo QA."
+        }
+      ],
+      "impact": "Se a supersessao fosse mal fundada, o caminho correto seria devolver a decisao ao dono em vez de emendar o PRD. Nao e o caso, e registrar isso evita que a proxima revisao reabra a mesma tensao.",
+      "recommendation": "Nenhuma reversao. A celula Source de RULE-pp-08 passou a registrar que a propria F9 antecipa o excedente, para o fundamento ficar no artefato e nao so nesta revisao.",
+      "alternatives": [
+        "Rotear a tensao de volta ao dono como decisao aberta; desnecessario, porque a premissa de F9 ja a resolve e o piso de contraste e vinculante por PROM-pp-07."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum enquanto o arquivo aplicado da rodada 2 permanecer intacto; qualquer reescrita dele invalida esta conferencia."
+    },
+    {
+      "id": "REVIEW-SH-108",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Julguei se a emenda de RULE-pp-08 excedeu o que o dono aprovou. Nao excedeu, e reverte-la seria pior. RULE-pp-08 carregava a mesma frase superada e AC-pp-10 termina em 'Cumpre RULE-pp-08': manter a regra em duas com o criterio em cinco deixaria o PRD afirmando os dois numeros ao mesmo tempo, com a regra vencendo o criterio pela ordem de precedencia. A regra de projeto prd-section-ownership autoriza reparo de contradicao preservando a intencao confirmada, e a intencao confirmada e a reversibilidade medivel, nao o numero dois.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/rules/prd-section-ownership.md",
+          "detail": "O PRD e uma autoridade unica; contradicao material se repara no PRD, nunca em spec paralela."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-painel-peles.md",
+          "detail": "AC-pp-10 encerra com 'Cumpre RULE-pp-08', o que torna as duas linhas indissociaveis."
+        }
+      ],
+      "impact": "Reverter a emenda de RULE-pp-08, como o Product ofereceu, reintroduziria a contradicao direta que motivou o FAIL do QA.",
+      "recommendation": "Manter a emenda. Nao ha reversao a fazer.",
+      "alternatives": [
+        "Reverter RULE-pp-08 para 'exatamente duas correcoes'; recusada por reintroduzir a contradicao com AC-pp-10."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SH-109",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Reconferi a cadeia de autoridade inteira em vez de confiar no selo anterior, porque o selo foi quebrado. Relatorio com Status applied e Approved review authority binding, nomeando o arquivo exato refinement-feedback.applied-round2.json; briefing_slug painel-peles, round 2 e source_hash 17e644ea batendo com o relatorio; applied_hash dce7b089 igual ao sha256 corrente de briefings.md, recalculado nesta sessao; 15 achados, todos accepted, zero pending, rejected, deferred ou malformado; F7 em modo single com exatamente uma selecao valida; F9 legacy com recomendacao nao vazia. Os dois arquivos aplicados continuam byte a byte iguais aos hashes que o QA verificou.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/refinement-feedback.applied-round2.json",
+          "detail": "sha256 6edc6626a20f15f3ca824aa22cac40ce013f8cb7b8499167412745084f49ed43, inalterado."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/painel-peles/briefings.md",
+          "detail": "sha256 dce7b089bcfcea7075d692caf540dd08d53a8b2cdb84ac68b35021bf65772842, igual ao applied_hash do relatorio."
+        }
+      ],
+      "impact": "Sem a reconferencia, uma decisao nao vinculante poderia entrar no PRD como autoridade durante a emenda.",
+      "recommendation": "Nenhuma acao. O arquivo selado do refinamento nao foi tocado e nao deve ser.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Qualquer edicao futura do briefing ou do arquivo aplicado invalida esta conferencia e exige nova rodada."
+    }
+  ],
+  "completed_at": "2026-09-04T00:50:00.000Z"
+}

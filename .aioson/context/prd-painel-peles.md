@@ -59,7 +59,7 @@ uma troca de paleta.
 | CAP-pp-slot-contract | Toda cor do painel vem de um slot nomeado, e uma pele é um bloco desses slots trocável em runtime | Sistema, em todo render | required | É a fundação: sem ela, cada pele seria uma repintura e a próxima feature nasceria fora do contrato |
 | CAP-pp-skin-aioson | O painel abre na pele Aioson, que aplica o Design-DNA, com o ouro reservado à marca, à ação primária e ao gate | Qualquer pessoa que abre o painel | required | É a assinatura do ecossistema e a primeira impressão do produto |
 | CAP-pp-skin-catalog | O operador dispõe de oito peles, três clássicas e quatro chamativas além da Aioson, cada uma com tema claro e escuro | Operador, em Configurações | required | Pedido nominal do dono; nenhuma pele existe em um tema só |
-| CAP-pp-skin-legacy | A paleta atual sobrevive como a pele Legado, com duas correções de contraste e nenhum outro valor alterado | Operador que quer voltar ao visual anterior | required | Torna a migração reversível sem manter o sistema antigo como autoridade |
+| CAP-pp-skin-legacy | A paleta atual sobrevive como a pele Legado, com as correções de contraste que RULE-pp-08 enumera e nenhum outro valor alterado | Operador que quer voltar ao visual anterior | required | Torna a migração reversível sem manter o sistema antigo como autoridade |
 | CAP-pp-appearance-surface | O operador pré-visualiza uma pele no painel inteiro, aplica, cancela ou restaura o padrão do produto, e alterna o tema | Operador, em Configurações › Aparência e pela barra do topo | required | É a capacidade central: sem superfície de escolha, as oito peles são inalcançáveis |
 | CAP-pp-preference-persistence | A escolha de pele e tema é da pessoa, sobrevive à navegação e chega correta já no primeiro render do servidor | Sistema, a cada requisição autenticada | required | Corrige o tema que hoje pisca no SSR e evita reescolher a cada página |
 | CAP-pp-contrast-floor | Toda combinação de pele e tema entregue cumpre o piso de contraste em texto, estado e anel de foco | Sistema, em toda tela | required | A dívida medida está nos elementos mais usados; sem piso por contrato ela volta na próxima pele |
@@ -67,7 +67,7 @@ uma troca de paleta.
 | CAP-pp-composition-preserved | Trocar de pele não altera nenhuma tela, ação ou estado, e a semântica de ciclo de vida do app continua distinguível | Operador que troca de pele | required | Promessa explícita do dono; é o que separa pele de redesenho |
 | CAP-pp-nav-active-state | A navegação marca a seção atual e o link de administrar de cada app fica sempre visível, com alvo de toque adequado | Qualquer pessoa navegando no painel | required | Acessibilidade que o protótipo já carrega e que o painel não tem |
 | CAP-pp-portal-skin | O portal do cliente usa o contrato de slots com a pele Aioson fixa, sem seletor | Cliente final do dono | required | O portal é uma cópia dos tokens do painel; sem isto ele fica no sistema aposentado |
-| CAP-pp-mobile-shell | Navegação e abas quebrando linha no mobile, com alvos por largura de tela | Operador no celular | deferred | Comportamento de shell que o painel não tem (R1-D-21); roteado ao briefing visual do painel por decisão do dono |
+| CAP-pp-mobile-shell | Navegação, abas e barra do topo quebrando linha no mobile, com alvos por largura de tela | Operador no celular | deferred | Comportamento de shell que o painel não tem (R1-D-21); roteado ao briefing visual do painel por decisão do dono |
 | CAP-pp-custom-skin | Editor de pele ou cor customizável pelo cliente | Operador que quisesse derivar a própria paleta | not_applicable | O dono não pediu; a única cor editável hoje é a do portal, e o destino dela é outra decisão |
 
 ## Source Coverage
@@ -81,7 +81,7 @@ uma troca de paleta.
 | PROM-pp-05 | required | CAP-pp-slot-contract, CAP-pp-skin-catalog; AC-pp-01, AC-pp-04, AC-pp-05 | Direção selecionada pelo dono: oito peles sobre um contrato de slots, cada uma com os dois temas |
 | PROM-pp-06 | required | CAP-pp-composition-preserved; AC-pp-08, AC-pp-09 | Preservação exigida pelo pacote promovido e confirmada no protótipo aprovado |
 | PROM-pp-07 | required | CAP-pp-contrast-floor; AC-pp-06, AC-pp-07 | Piso por contrato, não por tela; `--foco` é slot separado por medição |
-| PROM-pp-08 | required | CAP-pp-skin-legacy; AC-pp-10 | Reversibilidade da migração; definição mensurável fixada no achado F9 aceito |
+| PROM-pp-08 | required | CAP-pp-skin-legacy; AC-pp-10 | Reversibilidade da migração; definição mensurável fixada no achado F9 aceito e emendada em RULE-pp-08, onde o piso de contraste prevalece |
 | PROM-pp-09 | required | CAP-pp-skin-aioson; AC-pp-02, AC-pp-16 | Aioson é a pele padrão e o tema padrão do produto é tinta, por decisão F1 |
 | PROM-pp-10 | required | CAP-pp-skin-aioson; AC-pp-03 | Fidelidade ao DNA onde ele é assinatura |
 | PROM-pp-11 | required | CAP-pp-nav-active-state; AC-pp-17 | Estreitada pela decisão F7: estado ativo e link de administrar entram nesta feature |
@@ -97,7 +97,7 @@ uma troca de paleta.
 | CAP-pp-slot-contract | `apps/panel/app/globals.css` define dois blocos de tema (`:root,[data-theme='light']` e `[data-theme='dark']`) com valores `--color-*` em RGB, e `apps/panel/tailwind.config.ts` mapeia cada utilitário para eles | replace | Os dois blocos viram blocos por pele; o mapa de utilitários passa a apontar para os slots, preservando os nomes de classe para a migração ser troca de valor e não de markup |
 | CAP-pp-skin-aioson | `apps/panel/app/globals.css` não tem conceito de pele: a paleta é fixa, navy e verde, com `--color-primary` em `34 197 94` | new | Bloco da pele Aioson com os valores do DNA calibrados, e ela como padrão do produto. A fronteira inspecionada é `globals.css`, que não tem nenhum conceito de pele |
 | CAP-pp-skin-catalog | O único controle de aparência do painel é o `ThemeToggle` montado em `apps/panel/components/features/UserMenu.tsx`; a página de Configurações é uma pilha de cards sem card de aparência | new | Sete blocos de pele adicionais, cada um com os dois temas, e a lista alcançável a partir de Configurações |
-| CAP-pp-skin-legacy | Os valores atuais de `apps/panel/app/globals.css` são exatamente o que a pele Legado precisa preservar | extend | Reaproveitar os valores atuais como um bloco de pele, corrigindo apenas `--color-primary-fg` no tema claro e `--color-muted` nos dois temas |
+| CAP-pp-skin-legacy | Os valores atuais de `apps/panel/app/globals.css` são exatamente o que a pele Legado precisa preservar | extend | Reaproveitar os valores atuais como um bloco de pele, corrigindo só os cinco pares slot×tema que RULE-pp-08 enumera — no claro `sobre-marca` (hoje `--color-primary-fg`), `fumaca` (hoje `--color-muted`) e `marca` (hoje `--color-primary`); no escuro `fumaca` e `marfim-2`. Nenhum outro slot mapeado muda de valor |
 | CAP-pp-appearance-surface | `apps/panel/components/features/ThemeToggle.tsx` alterna o tema pelo `useTheme` do next-themes e vive na barra do topo via `apps/panel/components/features/UserMenu.tsx`; Configurações não tem nada de aparência | extend | Card Aparência em Configurações com pré-visualização, aplicar, cancelar e restaurar; o atalho de tema continua onde está |
 | CAP-pp-preference-persistence | `apps/panel/lib/theme.ts` expõe `getTheme()` e `setThemeCookie()`, mas nenhum arquivo chama `setThemeCookie`; o `ThemeProvider` guarda a escolha em `localStorage` com `storageKey="aioson_theme"` e `enableSystem={false}`; `apps/panel/app/layout.tsx` lê o cookie e escreve `data-theme` no elemento raiz | extend | O servidor passa a gravar os dois cookies quando a pessoa escolhe, o layout raiz passa a ler pele e tema, e o valor herdado do `localStorage` é promovido a cookie uma vez |
 | CAP-pp-contrast-floor | Nenhum teste do painel mede contraste: `apps/panel/tests/lib/catalog-states.test.ts` e os demais cobrem comportamento, e `apps/panel/vitest.config.ts` não tem nenhuma verificação de token | new | Piso de contraste como critério de aceitação, com verificação repetível sobre os blocos de pele |
@@ -115,7 +115,8 @@ inteiro funcionando pela entrada normal.
 
 - Contrato de slots em `globals.css` e no mapa de utilitários do Tailwind.
 - Pele Aioson, padrão do produto, nos dois temas.
-- Pele Legado, nos dois temas, com as duas correções de contraste.
+- Pele Legado, nos dois temas, com as correções de contraste que RULE-pp-08
+  enumera.
 - Persistência de pele e tema em cookie gravado pelo servidor, lida no layout
   raiz, com a migração do valor herdado do `localStorage`.
 - Card Aparência em Configurações, com as peles disponíveis, pré-visualização,
@@ -132,8 +133,13 @@ inteiro funcionando pela entrada normal.
 
 ## Out of scope
 
-- **Comportamento mobile do shell** (PROM-pp-15): quebra de linha da navegação e
-  das abas, alvos por largura de tela. Vai para o briefing visual do painel.
+- **Comportamento mobile do shell** (PROM-pp-15): quebra de linha da navegação,
+  das abas e da barra do topo, alvos por largura de tela. Inclui explicitamente a
+  barra do topo, cuja composição é anterior a esta feature e que a 360px não cabe
+  na largura do viewport — o nome da pessoa, o seletor de idioma e os dois botões
+  de ícone somam mais que a tela. Esta feature repinta esses controles e não
+  recompõe a barra; AC-pp-28 mede o card Aparência e não a barra. Vai para o
+  briefing visual do painel, com o mesmo dono de PROM-pp-15.
 - **Widgets de decisão na home** (regra `management-home-widgets`, achado R1-D-25
   da auditoria). A regra é deslocada aqui por promessa explícita do dono
   (PROM-pp-06): pele não muda composição. A lacuna segue com dono no briefing
@@ -194,7 +200,7 @@ gravação falha mantém a pele anterior e informa que a escolha não foi salva.
 | RULE-pp-05 | O padrão declarado de uma pele é o tema em que ela abre enquanto a pessoa não escolheu tema. Depois da primeira escolha, o tema da pessoa vale em qualquer pele | rule | CAP-pp-preference-persistence | Decisão F1 do dono |
 | RULE-pp-06 | A pele escolhida pelo operador nunca atravessa para o portal do cliente | invariant | CAP-pp-portal-skin | Decisão F13 do dono: o portal é a marca, não a preferência de quem opera |
 | RULE-pp-07 | Nenhuma cor literal de estilo sobrevive fora dos blocos de pele. Cores de marca de terceiros ficam numa lista de exceção nomeada, e valores de cor que são dado não contam | rule | CAP-pp-composition-preserved | Decisão F12 do dono |
-| RULE-pp-08 | A pele Legado mantém os valores atuais em cada slot que mapeia, com exatamente duas correções de contraste | rule | CAP-pp-skin-legacy | Decisão F9 do dono |
+| RULE-pp-08 | A pele Legado mantém os valores atuais em cada slot que mapeia, com exatamente cinco correções de contraste, contadas em pares slot×tema — claro: `sobre-marca`, `fumaca`, `marca`; escuro: `fumaca`, `marfim-2` | rule | CAP-pp-skin-legacy | Decisão F9 do dono, emendada: o piso de contraste (AC-pp-06/07) prevalece sobre F9 neste ponto (AC-pp-10). A própria F9 registra que a Legado seria mais do que duas correções, por viver no contrato de slots |
 | RULE-pp-09 | Os cookies de pele e de tema do painel não recebem `domain` compartilhado, ao contrário dos cookies de sessão e de locale | invariant | CAP-pp-preference-persistence, CAP-pp-portal-skin | `apps/portal/lib/theme.ts` lê um cookie de mesmo nome, `aioson_theme`, e não conhece as peles: com `domain` compartilhado a escolha do operador atravessaria para o portal do cliente e violaria RULE-pp-06 |
 
 ## Decision Branches
@@ -224,7 +230,7 @@ gravação falha mantém a pele anterior e informa que a escolha não foi salva.
 | AC-pp-07 | CAP-pp-contrast-floor | Em toda combinação entregue, o anel de foco mede no mínimo 3:1 sobre a superfície, e nenhum marcador fino usa o slot da marca. Cumpre RULE-pp-02 | mesmo teste focado + inspeção do foco visível por teclado |
 | AC-pp-08 | CAP-pp-composition-preserved | Trocar de pele não altera a quantidade nem a ordem de telas, ações e estados de nenhuma rota do painel. As ações herdadas do canal Projetos continuam disparando o mesmo resultado em qualquer pele: `deploy.trocar-ambiente`, `deploy.publicar-em-teste`, `deploy.abrir-gate-de-producao`, `deploy.confirmar-backup`, `deploy.publicar-em-producao` e `app.desinstalar-com-confirmacao`. Cumpre RULE-pp-01 | smoke visual comparando as mesmas rotas em duas peles |
 | AC-pp-09 | CAP-pp-composition-preserved | Os seis estados de ciclo de vida de um app e a semântica de terminal continuam visualmente distinguíveis em todas as peles, nos dois temas | smoke visual da lista de apps e do detalhe em cada combinação |
-| AC-pp-10 | CAP-pp-skin-legacy | Na pele Legado, cada slot mapeado tem o mesmo valor do `globals.css` anterior à migração, exceto o texto sobre a marca no tema claro e a fumaça nos dois temas. Cumpre RULE-pp-08 | teste focado que compara os valores da pele Legado com os valores registrados |
+| AC-pp-10 | CAP-pp-skin-legacy | Na pele Legado, cada slot mapeado tem o mesmo valor do `globals.css` anterior à migração. Nenhum slot muda de valor além dos **cinco pares slot×tema** enumerados — claro: `sobre-marca`, `fumaca`, `marca`; escuro: `fumaca`, `marfim-2`. Três deles são os que F9 já nomeava (`sobre-marca` no claro e `fumaca` nos dois temas); os outros dois decorrem do piso de contraste (AC-pp-06/07), que é vinculante e **prevalece** sobre F9 neste ponto — `marca` no claro, porque o verde que preenche legivelmente não escreve legivelmente, e `marfim-2` no escuro, em cascata da própria correção da `fumaca`. A reversibilidade segue medível por diff de tokens: o teste focado afirma igualdade exata contra essa lista e falha em qualquer divergência não enumerada. Cumpre RULE-pp-08 | teste focado que compara os valores da pele Legado com os valores registrados |
 | AC-pp-11 | CAP-pp-voices-delivered | Numa carga do painel, as faces declaradas pela pele em uso chegam ao navegador e são as efetivamente aplicadas ao texto | smoke visual com inspeção das fontes carregadas na rota de entrada |
 | AC-pp-12 | CAP-pp-voices-delivered | Uma pele que não está em uso não faz o navegador baixar as faces exclusivas dela na primeira carga | inspeção de rede na primeira carga da pele padrão |
 | AC-pp-13 | CAP-pp-preference-persistence | Com JavaScript desligado, o HTML entregue pelo servidor já carrega a pele e o tema da preferência gravada, e a página não troca de aparência depois da hidratação | smoke visual com JavaScript desligado + inspeção do HTML do servidor |
@@ -242,7 +248,7 @@ gravação falha mantém a pele anterior e informa que a escolha não foi salva.
 | AC-pp-25 | CAP-pp-appearance-surface | Enquanto a gravação da preferência está em andamento, o controle mostra que a ação está em curso e não aceita um segundo envio | teste focado no estado em curso + smoke visual pela entrada normal |
 | AC-pp-26 | CAP-pp-appearance-surface | Quem não tem sessão válida não alcança a tela de Aparência: a rota devolve o login, como as demais rotas do grupo autenticado | teste focado no gate de sessão + smoke visual sem sessão |
 | AC-pp-27 | CAP-pp-composition-preserved | Os estados em curso, vazios e de erro que o painel já renderiza continuam visíveis e distinguíveis em todas as peles nos dois temas: a publicação em andamento, a lista de apps sem nenhum app instalado (`apps/panel/app/(panel)/apps/page.tsx`, ramo `apps.length === 0`), o canal em dia, a falha de deploy e o login bloqueado. Cumpre RULE-pp-01 | smoke visual das rotas de estado em cada combinação |
-| AC-pp-28 | CAP-pp-appearance-surface | A 360px de largura, a tela de Aparência não produz rolagem horizontal e todo controle dela mede ao menos 44px no toque | smoke visual em viewport de 360px |
+| AC-pp-28 | CAP-pp-appearance-surface | Num viewport de 360px, o **card** Aparência cabe na largura disponível — o `scrollWidth` do card não excede a largura do viewport — e todo controle dele mede ao menos 44px no toque. A composição da barra do topo fica fora deste critério pela decisão F7 (`CAP-pp-mobile-shell` = `deferred`) e está nomeada em Out of scope, com dono | smoke visual em viewport de 360px medindo o card |
 | AC-pp-29 | CAP-pp-preference-persistence | O cookie de pele e o de tema são gravados sem `domain` compartilhado, e trocar a pele no painel não altera nenhum cookie lido pelo portal. Cumpre RULE-pp-09 | teste focado nos atributos do cookie |
 
 ## Prototype contract
@@ -302,11 +308,17 @@ temas, as três vozes e o assunto de cada uma, a escada de raios, a estratégia
 três dispositivos de assinatura. Não constrange composição, que continua com o
 protótipo.
 
-`project.context.md` já passou a `design_skill: interface-design` nesta feature.
-Continuam apontando para o sistema aposentado, e são reescritos junto com a
-entrega: a linha do gate de UX em `project.context.md`, que registra claro como
-padrão, e a seção de cor de `ui-spec-aioson-play-online.md`, que fixa "cool
-slate, sem cores quentes".
+`project.context.md` já passou a `design_skill: interface-design` nesta feature, e
+a linha do gate de UX já foi reescrita para a pele Aioson em tinta. A seção de cor
+de `ui-spec-aioson-play-online.md` também já foi reescrita e registra a troca de
+autoridade em lugar de "cool slate, sem cores quentes".
+
+Continua apontando para o sistema aposentado o **resto** da `ui-spec`, fora da
+seção de cor: ela ainda declara claro como padrão do painel em pelo menos quatro
+lugares (`ui-spec-aioson-play-online.md:43`, `:127`, `:646`, `:661`), o que
+contradiz a decisão F1 e o produto entregue. Essa reescrita está fora do escopo
+desta feature pela linha correspondente em Out of scope, e é a última pendência de
+registro desta migração: precisa de dono no plano, não aqui.
 
 ## Success metrics
 
