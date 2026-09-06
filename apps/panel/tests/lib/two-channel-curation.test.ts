@@ -8,6 +8,11 @@ import { NAV_ITEMS, PUBLISH_CHANNELS } from '../../lib/nav-items.js';
 // ("Instalar do Catálogo" e "Conectar Repositório") e nenhuma superfície PaaS
 // genérica responde. A verificação é estrutural (rotas e libs no disco) porque
 // a ausência de uma rota é o comportamento observável: /projects dá 404.
+//
+// AC-ase-01 (auth-servico-embarcado) — "Serviços" entra como superfície curada
+// de serviços de plataforma. Não é a rota PaaS genérica retirada na refundação
+// (aquela listava serviços por app); a curadoria segue proibindo Projects e
+// Environments.
 
 const PANEL_ROOT = join(__dirname, '..', '..');
 const ROUTE_GROUP = join(PANEL_ROOT, 'app', '(panel)');
@@ -36,11 +41,19 @@ describe('two-channel curation', () => {
     expect(hrefs.filter((href) => href === PUBLISH_CHANNELS.repository)).toHaveLength(1);
   });
 
-  it('AC-refound-01: keeps no Projects/Environments/Services entry in the navigation', () => {
+  it('AC-refound-01: keeps no Projects/Environments entry in the navigation', () => {
     for (const item of NAV_ITEMS) {
-      expect(item.href).not.toMatch(/\/(projects|environments|services)\b/);
-      expect(item.labelKey).not.toMatch(/^(projects|environments|services)$/);
+      expect(item.href).not.toMatch(/\/(projects|environments)\b/);
+      expect(item.labelKey).not.toMatch(/^(projects|environments)$/);
     }
+  });
+
+  it('AC-ase-01: exposes Serviços as its own curated entry, exactly once, among seven', () => {
+    expect(NAV_ITEMS).toHaveLength(7);
+
+    const services = NAV_ITEMS.filter((item) => item.href === '/services');
+    expect(services).toHaveLength(1);
+    expect(services[0]).toEqual({ href: '/services', labelKey: 'services', icon: 'services' });
   });
 
   it('AC-refound-01: serves no generic PaaS route in the panel route group', () => {
@@ -50,7 +63,6 @@ describe('two-channel curation', () => {
 
     expect(routes).not.toContain('projects');
     expect(routes).not.toContain('environments');
-    expect(routes).not.toContain('services');
     // The curated surfaces stay: apps + both channels + domains + settings.
     expect(routes).toEqual(expect.arrayContaining(['apps', 'install', 'repository', 'domains', 'settings']));
   });
@@ -78,6 +90,16 @@ describe('two-channel curation', () => {
       expect(lookup(dict, 'shell.nav.projects')).toBeUndefined();
       expect(dict.projects).toBeUndefined();
     }
+  });
+
+  it('AC-ase-01: keeps the shell.nav bundles in key parity across pt-BR and en', () => {
+    // A entrada Serviços precisa existir nos dois locales ao mesmo tempo — um
+    // locale com a chave e o outro sem quebraria a navegação de metade das
+    // pessoas. A paridade cobre isso sem fixar aqui o texto de cada rótulo.
+    const navKeys = (locale: 'pt-BR' | 'en') =>
+      Object.keys((lookup(messages(locale), 'shell.nav') ?? {}) as Record<string, unknown>).sort();
+
+    expect(navKeys('pt-BR')).toEqual(navKeys('en'));
   });
 
   it('AC-refound-01: makes both channels the primary CTAs of the empty dashboard', () => {

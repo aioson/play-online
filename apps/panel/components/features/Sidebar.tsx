@@ -8,6 +8,7 @@ import {
   Store,
   GitBranch,
   Globe,
+  Server,
   Settings,
   ScrollText,
   type LucideIcon,
@@ -29,6 +30,7 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   catalog: Store,
   repository: GitBranch,
   domains: Globe,
+  services: Server,
   settings: Settings,
   logs: ScrollText,
 };

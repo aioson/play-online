@@ -22,10 +22,13 @@ describe('the navigation says where the person is (AC-pp-17)', () => {
     expect(isCurrent('/apps/flow-deck', '/apps')).toBe(true);
     expect(isCurrent('/apps/flow-deck/logs', '/apps')).toBe(true);
     expect(isCurrent('/domains/connect', '/domains')).toBe(true);
+    // AC-ase-01 (auth-servico-embarcado): Serviços é seção própria e se marca
+    // como atual quando aberta.
+    expect(isCurrent('/services', '/services')).toBe(true);
   });
 
   it('never marks two sections at once', () => {
-    for (const pathname of ['/apps', '/apps/flow-deck', '/install', '/install/wizard', '/domains', '/settings', '/repository']) {
+    for (const pathname of ['/apps', '/apps/flow-deck', '/install', '/install/wizard', '/domains', '/services', '/settings', '/repository']) {
       const marked = NAV_ITEMS.filter((item) => isCurrent(pathname, item.href));
       expect(marked.length, `${pathname} marks ${marked.map((i) => i.href).join(', ')}`).toBe(1);
     }

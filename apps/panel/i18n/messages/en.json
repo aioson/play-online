@@ -6,7 +6,8 @@
     "cancel": "Cancel",
     "confirm": "Confirm",
     "back": "Back",
-    "open": "Open"
+    "open": "Open",
+    "close": "Close"
   },
   "shell": {
     "nav": {
@@ -14,6 +15,7 @@
       "catalog": "Catalog",
       "repository": "Repository",
       "domains": "Domains",
+      "services": "Services",
       "settings": "Settings",
       "logs": "Logs"
     },
@@ -304,6 +306,28 @@
       "savedSkipped": ".env saved — restart skipped (app not running)",
       "savedNoRestart": ".env saved",
       "restartErrorSuffix": "(restart error: {error})"
+    },
+    "authBinding": {
+      "title": "Auth binding",
+      "description": "People sign in to this app through the VPS auth service. The binding registers the app and the origins where the login is accepted.",
+      "embeddedDescription": "This app declares embedded authentication: the VPS Auth stays out, and no binding is created.",
+      "bindingIdLabel": "Binding id",
+      "recreate": "Recreate binding",
+      "recreating": "Recreating…",
+      "status": {
+        "active": "Active",
+        "failed": "Failed",
+        "origin_pending": "Origin pending",
+        "embedded": "Embedded",
+        "unknown": "Not registered"
+      },
+      "failure": {
+        "no_session": "No owner session. Sign in to the panel again and retry.",
+        "expired": "The owner session expired. Sign in to the panel again and retry.",
+        "misconfigured": "The Auth address or the installation identity is not configured on the panel.",
+        "unavailable": "The Auth did not answer. Check the service under Services and retry.",
+        "rejected": "The Auth refused the request. Check that the owner of this installation is the one signed in."
+      }
     }
   },
   "domains": {
@@ -362,6 +386,10 @@
         "hostnameTaken": "{hostname} is already bound to another app.",
         "bindFailed": "could not connect the domain",
         "retryFailed": "could not force issuance right now"
+      },
+      "originSync": {
+        "notRegistered": "The domain is published, but its origin was not registered on the Auth: signing in through it does not work yet.",
+        "retry": "Register the origin again"
       }
     },
     "activeCount": "{count} active",
@@ -376,7 +404,8 @@
       "description": "Sorted by most recent bind. Click an app slug to open per-app detail.",
       "boundTo": "bound to",
       "noChallenge": "no challenge",
-      "expires": "expires {date}"
+      "expires": "expires {date}",
+      "originPending": "Origin not registered on the Auth"
     },
     "cert": {
       "issued": "TLS issued",
@@ -389,6 +418,77 @@
       "body": "Point a domain at this VPS and get HTTPS. The guide shows the public IP, validates propagation and issues the certificate — no SSH needed.",
       "primaryCta": "Connect domain",
       "secondaryCta": "Domain binding guide"
+    },
+    "remove": {
+      "openButton": "Remove",
+      "ariaLabel": "Remove the domain {hostname}",
+      "title": "Remove {hostname}?",
+      "consequence": "The domain stops answering through Caddy and its origin leaves the {slug} binding on the Auth: signing in through it is refused from now on. The app and its other domains stay as they are.",
+      "confirm": "Remove domain",
+      "removing": "Removing…",
+      "originPending": "The domain was removed, but its origin is still registered on the Auth — signing in through it is still accepted. Use \"Recover connection\" under Services to reconcile.",
+      "failed": "The domain could not be removed."
+    }
+  },
+  "services": {
+    "title": "Services",
+    "subtitle": "Platform services this panel operates on this VPS.",
+    "auth": {
+      "name": "Auth",
+      "description": "Embedded identity service — accounts, sessions and bindings for published apps.",
+      "state": {
+        "checking": "Checking…",
+        "active": "Active",
+        "stopped": "Stopped",
+        "error": "Error",
+        "awaiting_setup": "Awaiting setup",
+        "restarting": "Restarting…"
+      },
+      "meta": {
+        "version": "Version",
+        "versionUnknown": "unknown",
+        "domain": "Domain",
+        "domainUnset": "no domain set",
+        "httpsOn": "HTTPS",
+        "httpsOff": "HTTP",
+        "database": "Database",
+        "databaseUnknown": "unknown"
+      },
+      "signals": {
+        "title": "Attention signals",
+        "serviceDown": "The Auth service is down.",
+        "databaseDown": "The Auth database is down.",
+        "failedBindings": "{count, plural, one {# app with a failed binding} other {# apps with failed bindings}}",
+        "httpOnly": "{hostname} has no HTTPS — the certificate has not been issued yet.",
+        "httpOnlyNoDomain": "The Auth domain is not set yet — no HTTPS.",
+        "managerBlocked": "Without HTTPS, the manager stays blocked.",
+        "retryNow": "Try now",
+        "retrying": "Trying…",
+        "retryFailed": "The certificate retry failed."
+      },
+      "actions": {
+        "restart": "Restart",
+        "recover": "Recover connection",
+        "openManager": "Open manager"
+      },
+      "restartDialog": {
+        "title": "Restart the Auth service",
+        "consequence": "Logins and sessions of published apps become unavailable for a few seconds while Auth restarts.",
+        "confirm": "Restart the service",
+        "restarting": "Restarting…"
+      },
+      "errors": {
+        "unreachable": "Could not query the Auth service state.",
+        "restartFailed": "The restart did not complete.",
+        "recoverFailed": "The connection recovery failed.",
+        "restart_unavailable": "Restart unavailable — re-run the installer to restore the Auth restart path. The service stays as it was.",
+        "unit_failed": "The Auth unit failed to restart.",
+        "caddy_unavailable": "Caddy did not respond to republish the route.",
+        "https_required": "The manager requires HTTPS on the Auth domain. Retry the certificate and come back.",
+        "misconfigured": "The panel could not prepare the manager access. Check the Auth configuration on the VPS.",
+        "unavailable": "The Auth service did not respond. Try again in a moment.",
+        "rejected": "The Auth service refused the request. Open it again from the panel."
+      }
     }
   },
   "catalog": {
@@ -455,7 +555,18 @@
     },
     "auth": {
       "title": "Embedded authentication",
-      "body": "This app uses AIOSON Auth in embedded mode: the schema and the JWT secret are created automatically during the install."
+      "body": "This app uses AIOSON Auth in embedded mode: the schema and the JWT secret are created automatically during the install.",
+      "bindingTitle": "Auth binding",
+      "bindingBody": "The app will authenticate on this VPS auth service. On continue, the panel creates the binding and registers the app domain as an origin.",
+      "createBinding": "Create binding and continue",
+      "retry": "Try again",
+      "failure": {
+        "no_session": "No owner session. Sign in to the panel again and retry.",
+        "expired": "The owner session expired. Sign in to the panel again and retry.",
+        "misconfigured": "The Auth address or the installation identity is not configured on the panel.",
+        "unavailable": "The Auth did not answer. Check the service under Services and retry.",
+        "rejected": "The Auth refused the request. Check that the owner of this installation is the one signed in."
+      }
     },
     "review": {
       "title": "Review",

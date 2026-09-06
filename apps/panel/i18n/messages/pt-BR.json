@@ -6,7 +6,8 @@
     "cancel": "Cancelar",
     "confirm": "Confirmar",
     "back": "Voltar",
-    "open": "Abrir"
+    "open": "Abrir",
+    "close": "Fechar"
   },
   "shell": {
     "nav": {
@@ -14,6 +15,7 @@
       "catalog": "Catálogo",
       "repository": "Repositório",
       "domains": "Domínios",
+      "services": "Serviços",
       "settings": "Configurações",
       "logs": "Logs"
     },
@@ -304,6 +306,28 @@
       "savedSkipped": ".env salvo — restart pulado (app não está rodando)",
       "savedNoRestart": ".env salvo",
       "restartErrorSuffix": "(erro no restart: {error})"
+    },
+    "authBinding": {
+      "title": "Vínculo com o Auth",
+      "description": "Quem entra neste app autentica no serviço de auth do VPS. O vínculo registra o app e as origens em que o login é aceito.",
+      "embeddedDescription": "Este app declara autenticação embutida: o Auth do VPS não participa, e nenhum vínculo é criado.",
+      "bindingIdLabel": "Identificador do vínculo",
+      "recreate": "Recriar vínculo",
+      "recreating": "Recriando…",
+      "status": {
+        "active": "Ativo",
+        "failed": "Falhou",
+        "origin_pending": "Origem pendente",
+        "embedded": "Embutido",
+        "unknown": "Não registrado"
+      },
+      "failure": {
+        "no_session": "Sem sessão do dono. Entre de novo no painel e tente outra vez.",
+        "expired": "A sessão do dono venceu. Entre de novo no painel e tente outra vez.",
+        "misconfigured": "O endereço do Auth ou a identidade da instalação não estão configurados no painel.",
+        "unavailable": "O Auth não respondeu. Confira o serviço em Serviços e tente de novo.",
+        "rejected": "O Auth recusou o pedido. Confira se o dono desta instalação é quem está conectado."
+      }
     }
   },
   "domains": {
@@ -362,6 +386,10 @@
         "hostnameTaken": "{hostname} já está vinculado a outro app.",
         "bindFailed": "não foi possível conectar o domínio",
         "retryFailed": "não foi possível forçar a emissão agora"
+      },
+      "originSync": {
+        "notRegistered": "O domínio está publicado, mas a origem não foi registrada no Auth: o login por ele ainda não funciona.",
+        "retry": "Registrar origem de novo"
       }
     },
     "activeCount": "{count} ativos",
@@ -376,7 +404,8 @@
       "description": "Ordenados pelo bind mais recente. Clique no slug do app para abrir o detalhe.",
       "boundTo": "vinculado a",
       "noChallenge": "sem challenge",
-      "expires": "expira {date}"
+      "expires": "expira {date}",
+      "originPending": "Origem não registrada no Auth"
     },
     "cert": {
       "issued": "TLS emitido",
@@ -389,6 +418,77 @@
       "body": "Aponte um domínio para este VPS e receba HTTPS. O guia mostra o IP público, valida a propagação e emite o certificado — sem SSH.",
       "primaryCta": "Conectar domínio",
       "secondaryCta": "Guia de binding de domínios"
+    },
+    "remove": {
+      "openButton": "Remover",
+      "ariaLabel": "Remover o domínio {hostname}",
+      "title": "Remover {hostname}?",
+      "consequence": "O domínio deixa de responder pelo Caddy e a origem sai do vínculo do app {slug} no Auth: quem entrar por ele passa a ser recusado. O app e os outros domínios continuam como estão.",
+      "confirm": "Remover domínio",
+      "removing": "Removendo…",
+      "originPending": "O domínio foi removido, mas a origem continua registrada no Auth — o login por ele ainda é aceito. Use \"Recuperar conexão\" em Serviços para reconciliar.",
+      "failed": "Não foi possível remover o domínio."
+    }
+  },
+  "services": {
+    "title": "Serviços",
+    "subtitle": "Serviços de plataforma que o painel opera nesta VPS.",
+    "auth": {
+      "name": "Auth",
+      "description": "Serviço de identidade embarcado — contas, sessões e vínculos dos apps publicados.",
+      "state": {
+        "checking": "Verificando…",
+        "active": "Ativo",
+        "stopped": "Parado",
+        "error": "Erro",
+        "awaiting_setup": "Aguardando setup",
+        "restarting": "Reiniciando…"
+      },
+      "meta": {
+        "version": "Versão",
+        "versionUnknown": "desconhecida",
+        "domain": "Domínio",
+        "domainUnset": "sem domínio definido",
+        "httpsOn": "HTTPS",
+        "httpsOff": "HTTP",
+        "database": "Banco",
+        "databaseUnknown": "desconhecido"
+      },
+      "signals": {
+        "title": "Sinais de atenção",
+        "serviceDown": "O serviço Auth está fora do ar.",
+        "databaseDown": "O banco do Auth está fora do ar.",
+        "failedBindings": "{count, plural, one {# app com vínculo falhado} other {# apps com vínculo falhado}}",
+        "httpOnly": "{hostname} está sem HTTPS — o certificado ainda não foi emitido.",
+        "httpOnlyNoDomain": "O domínio do Auth ainda não foi definido — sem HTTPS.",
+        "managerBlocked": "Sem HTTPS, o gerenciador fica bloqueado.",
+        "retryNow": "Tentar agora",
+        "retrying": "Tentando…",
+        "retryFailed": "A nova tentativa de certificado falhou."
+      },
+      "actions": {
+        "restart": "Reiniciar",
+        "recover": "Recuperar conexão",
+        "openManager": "Abrir gerenciador"
+      },
+      "restartDialog": {
+        "title": "Reiniciar o serviço Auth",
+        "consequence": "Logins e sessões dos apps publicados ficam indisponíveis por alguns segundos enquanto o Auth reinicia.",
+        "confirm": "Reiniciar o serviço",
+        "restarting": "Reiniciando…"
+      },
+      "errors": {
+        "unreachable": "Não foi possível consultar o estado do Auth.",
+        "restartFailed": "O reinício não completou.",
+        "recoverFailed": "A recuperação da conexão falhou.",
+        "restart_unavailable": "Reinício indisponível — reexecute o instalador para restabelecer o caminho de reinício do Auth. O serviço segue como estava.",
+        "unit_failed": "A unit do Auth falhou ao reiniciar.",
+        "caddy_unavailable": "O Caddy não respondeu para republicar a rota.",
+        "https_required": "O gerenciador exige HTTPS no domínio do Auth. Tente o certificado de novo e volte aqui.",
+        "misconfigured": "O painel não conseguiu preparar o acesso ao gerenciador. Confira a configuração do Auth no VPS.",
+        "unavailable": "O serviço Auth não respondeu. Tente de novo em instantes.",
+        "rejected": "O Auth recusou a solicitação. Abra de novo pelo painel."
+      }
     }
   },
   "catalog": {
@@ -455,7 +555,18 @@
     },
     "auth": {
       "title": "Autenticação embutida",
-      "body": "Este app usa o modo embedded do AIOSON Auth: o schema e o segredo JWT são criados automaticamente durante a instalação."
+      "body": "Este app usa o modo embedded do AIOSON Auth: o schema e o segredo JWT são criados automaticamente durante a instalação.",
+      "bindingTitle": "Vínculo com o Auth",
+      "bindingBody": "O app vai autenticar no serviço de auth deste VPS. Ao avançar, o painel cria o vínculo e registra o domínio do app como origem.",
+      "createBinding": "Criar vínculo e avançar",
+      "retry": "Tentar de novo",
+      "failure": {
+        "no_session": "Sem sessão do dono. Entre de novo no painel e tente outra vez.",
+        "expired": "A sessão do dono venceu. Entre de novo no painel e tente outra vez.",
+        "misconfigured": "O endereço do Auth ou a identidade da instalação não estão configurados no painel.",
+        "unavailable": "O Auth não respondeu. Confira o serviço em Serviços e tente de novo.",
+        "rejected": "O Auth recusou o pedido. Confira se o dono desta instalação é quem está conectado."
+      }
     },
     "review": {
       "title": "Revisão",
