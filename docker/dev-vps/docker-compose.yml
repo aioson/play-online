@@ -75,6 +75,21 @@ services:
       # nome, na rede compartilhada.
       AIOSON_COM_URL: ${AIOSON_COM_URL:-http://marketplace:8080}
 
+      # O gate do seed (RULE-ase-01). `vps-seed-auth` roda o seed do próprio
+      # aioson-auth, que cria a credencial administrativa default
+      # `admin@admin.com / 12345678` — e por isso recusa rodar sem esta
+      # variável. Ela existe aqui e em nenhum caminho de produção: o
+      # `scripts/install.sh` nunca a escreve. Ligá-la não semeia nada; só
+      # dispensa o `-e AIOSON_SEED_ALLOWED=1` de quem chama o script à mão
+      # neste ambiente descartável.
+      AIOSON_SEED_ALLOWED: "1"
+
+      # Segundo apex de teste, para o SSO entre domínios raiz distintos. Tanto
+      # `127-0-0-1.sslip.io` quanto `127.0.0.1.nip.io` resolvem para 127.0.0.1
+      # sem tocar no hosts do Windows, e são domínios registráveis diferentes —
+      # que é o ponto: cookies de um não valem no outro.
+      PLAY_SECOND_DOMAIN: ${PLAY_SECOND_DOMAIN:-127.0.0.1.nip.io}
+
   # O aioson.com de mentira. O painel busca o Catálogo e o core baixa o build
   # dele; nenhuma das duas rotas existe no aioson.com de verdade ainda
   # (QA-FINDING-04 / OQ-5). Sem imagem própria: node:22-alpine + o diretório
@@ -106,6 +121,33 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # O servidor SMTP de teste (CAP-ase-email-transport, AC-ase-23). O aioson-auth
+  # da simulação sai apontado para cá — `vps-provision` grava SMTP_HOST=mailpit
+  # e SMTP_PORT=1025 no .env dele —, então "esqueci a senha" e a confirmação de
+  # e-mail entregam de verdade e a mensagem fica visível em
+  # http://127.0.0.1:8025 sem nenhuma conta de e-mail real no meio.
+  #
+  # A porta 1025 (SMTP) fica só na rede interna: quem envia é o VPS, pelo nome
+  # do serviço. Para o host exposto vai apenas a caixa de entrada.
+  mailpit:
+    image: axllent/mailpit:v1.21
+    container_name: aioson-mailpit
+    restart: unless-stopped
+    environment:
+      # Nenhuma credencial: o Auth envia sem autenticar (o `.env` da simulação
+      # não tem SMTP_USER). Aceitar qualquer par em conexão simples mantém o
+      # ambiente pronto para um teste que queira exercitar autenticação.
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+      MP_MAX_MESSAGES: 200
+    ports:
+      - "${VPS_MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   # Provider secundário. O contrato exige que as migrations rodem em MariaDB
   # *e* Postgres (BR-RC-13); o MariaDB é o operacional, dentro do VPS.

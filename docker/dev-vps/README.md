@@ -52,6 +52,117 @@ interno do Caddy; o navegador avisa uma vez por host e aceitar é o esperado.
 O passo a passo completo — instalar o Flow Deck pelo painel e vê-lo servindo
 num subdomínio — está em [`tutorials/index.html`](../../tutorials/index.html).
 
+## Auth: dono, gerenciador e operadores
+
+O caminho normal **não tem seed**. Numa instalação limpa o `install.sh` sobe o
+aioson-auth sem dono nenhum, e é o painel que cria o primeiro:
+
+1. **Serviços** (`/services`) mostra o card do Auth em *Aguardando setup*
+   enquanto não existe dono. A única tela administrativa que responde sem
+   principal é `https://auth.127-0-0-1.sslip.io/setup`.
+2. **Abrir gerenciador** faz o handoff: a server action pede um código de uso
+   único ao Auth com o Bearer do dono — que fica no servidor do painel, nunca
+   no browser — e abre o gerenciador já autenticado. No primeiro handoff é ele
+   que cria o dono; o setup fecha em seguida.
+3. **Instalar um app** (Catálogo ou Repositório) cria o vínculo e a origem
+   pública no Auth com esse mesmo Bearer, e grava `VITE_AIOSON_AUTH_URL` e
+   `VITE_AIOSON_AUTH_BINDING_ID` no `.env` do app. O processo do app serve os
+   dois em `/config.json`, que é o que a interface lê antes de renderizar:
+
+   ```bash
+   curl -sk https://flow-deck.127-0-0-1.sslip.io/config.json
+   # {"authUrl":"https://auth.127-0-0-1.sslip.io","bindingId":"cm..."}
+   ```
+
+   `authUrl` precisa ser a origem **pública**: o bundle roda no browser do
+   usuário. Um endereço interno (`http://127.0.0.1:3091`) preenche o campo e
+   ainda assim quebra o login.
+4. **Quem entra no app** é criado no gerenciador: *Pessoas → Nova pessoa* (nome,
+   e-mail, senha) e, na página do app, *Novo perfil* seguido de *Vincular
+   pessoa*. Sem esse vínculo o login é recusado — é o que o app pede ao Auth
+   pelo `bindingId`.
+
+### `vps-seed-auth` é depuração, não o caminho
+
+O script existe para destravar investigação, e **recusa rodar** sem
+`AIOSON_SEED_ALLOWED=1`:
+
+```bash
+docker compose exec -e AIOSON_SEED_ALLOWED=1 vps vps-seed-auth flow-deck
+```
+
+A trava não é burocracia. O passo 1 dele roda o seed do próprio aioson-auth,
+que cria `admin@admin.com / 12345678` — credencial administrativa default,
+exatamente o que uma instalação de produção não pode ter. Rodá-lo num ambiente
+onde se pretende ensaiar o caminho do cliente faz o ensaio mentir: o dono
+nasceria semeado e a checagem de "aguardando setup" passaria por acidente.
+
+## Roteiros de browser
+
+Os roteiros replayáveis dirigem este ambiente com `aioson browser:run` — o
+passeio do ambiente e, em `.aioson/qa/walkthroughs/auth-servico-embarcado/`,
+os seis da feature (instalação limpa, vínculo do Flow Deck, kit do usuário
+final em duas partes — conta e e-mail —, SSO entre apex distintos, SDK em modo
+serviço). O e-mail que o Auth
+manda cai na caixa do mailpit em http://127.0.0.1:8025. Rodando fora do WSL2,
+o CA interno do Caddy precisa estar confiado pelo Chromium do runner (ou use
+`--cdp` apontando para um Chromium com `--ignore-certificate-errors`).
+(precisa do Chromium do Playwright — `aioson qa:doctor .` diz o que falta):
+
+```bash
+# passeio do ambiente: instalar o Flow Deck, criar o operador, entrar no app
+aioson browser:run . --script=docker/dev-vps/walkthrough-flow-deck.json
+
+# evidência de entrega (AC-ase-12): instalação do zero, /config.json, login sem
+# seed, reinício e login de novo
+aioson browser:run . \
+  --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json \
+  --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado
+```
+
+Os dois instalam o Flow Deck do zero, então **desinstale antes de replayar** —
+o slug é único:
+
+```bash
+docker compose exec vps sudo -u aioson \
+  node /opt/aioson/play-online-src/apps/core/dist/cli/index.js \
+  uninstall flow-deck --actor dev-user-local
+```
+
+Nenhum roteiro da feature é idempotente: cada um deixa no VPS o estado que
+prova. Para replayar sem reprovisionar (`vps-provision` do zero é sempre o
+caminho limpo), desfaça o estado no banco do Auth (`mariadb aioson_auth`
+dentro do container) antes de cada um:
+
+| Roteiro | O que precisa não existir | Como desfazer |
+|---|---|---|
+| `clean-install-setup` | dono do Auth | `DELETE FROM AdminSession; DELETE FROM SetupToken; DELETE FROM AdminUser;` — o painel volta a mostrar "Aguardando setup" |
+| `flow-deck-binding` | o app, a sessão do wizard, o vínculo e a pessoa `operador.simulacao@flow-deck.test` | `uninstall flow-deck` acima; apagar `AppAccess`, `AuthSession`, `UserRole`, `GlobalUser` da pessoa e `AppAccess`, `AppProfilePermission`, `AppProfile`, `BindingPermission`, `UserRole`, `AuthSession`, `AppBinding` do slug |
+| `end-user-kit` e `end-user-kit-email` | sessões, 2FA, códigos de recuperação e verificação da pessoa; as contas `kit-*@flow-deck.test`; política do projeto nos padrões | apagar `AuthSession`, `RecoveryCode`, `RecoveryToken`, `EmailVerificationToken`, `TokenRevocation` das pessoas `%@flow-deck.test`; `UPDATE GlobalUser SET totp_secret=NULL, email_verified_at=NULL` e a senha `simulacao-2026` de volta; apagar as `kit-*`; `UPDATE AppBinding SET registration_policy='auto', require_email_verification=0, enable_2fa=1` |
+| `sso-two-domains` | o vínculo `loja` e o hostname do segundo apex | apagar o vínculo `loja` como acima; `domain-rm flow-deck loja.127.0.0.1.nip.io --actor dev-user-local` pela CLI do core |
+| `sdk-service-mode` | sessão de SSO no browser do runner | um perfil limpo do Chromium (com o cookie `aioson_sso_session` ainda válido o serviço nem mostra o login) e o `.env.local` do exemplo apontando para o `bindingId` atual de `/config.json` |
+| `qa-restart-defect` (replay do QA, AC-ase-04) | nada a desfazer — só a unit de socket ativa: `systemctl is-active aioson-auth-restart.socket` | reinicia o Auth de verdade; confira `systemctl show aioson-auth.service -p MainPID -p ActiveEnterTimestamp` antes e depois |
+| `restart-unavailable` (BR-ase-17) | a unit de socket **parada**: `systemctl stop aioson-auth-restart.socket` (ou um host provisionado antes dela) | `systemctl start aioson-auth-restart.socket` devolve o reinício |
+| `qa-origin-backfill` (replay do QA, AC-ase-14/15) | o Flow Deck instalado com o segundo domínio `loja.127.0.0.1.nip.io` vinculado — o estado que `sso-two-domains` deixa | nada a desfazer: "Recuperar conexão" é idempotente |
+
+Quem executa o `harness:check` da feature (RG-smoke) precisa dos três primeiros
+nesse estado, na ordem — os dois replays do QA correm em seguida sobre o estado
+que eles deixam; `AIOSON_BROWSER_CDP` faz o runner usar o Chromium que
+ignora o certificado da simulação. O gate de estágio (`workflow:next
+--complete=dev`) roda o mesmo harness por conta própria, então vale a mesma
+preparação antes dele — e cada execução reescreve os relatórios em
+`.aioson/context/features/auth-servico-embarcado/browser/`.
+
+O reinício do VPS inteiro — que o roteiro de entrega cobre pelos controles do
+painel, um serviço de cada vez — se faz assim:
+
+```bash
+docker compose restart vps
+```
+
+Depois dele, o login do operador tem de continuar valendo: o vínculo mora no
+`.env` do app e no banco do Auth, não na memória de nenhum processo.
+
 `sslip.io` resolve qualquer `*.127-0-0-1.sslip.io` para 127.0.0.1, então o
 roteamento por subdomínio — que é o ponto do produto — funciona sem editar o
 `hosts` do Windows. Offline, use `PLAY_DOMAIN=aioson.test` e adicione as
@@ -62,6 +173,23 @@ entradas manualmente.
 ```bash
 PLAY_DOMAIN=meudominio.test docker compose up -d
 docker compose exec vps vps-provision
+```
+
+### Reiniciar o Auth pelo painel
+
+O core roda sob `NoNewPrivileges=true`, então "Reiniciar" em Serviços não usa
+`sudo`: conecta a `/run/aioson/auth-restart.sock`, a unit de socket que o
+`install.sh` habilita (`install_auth_restart_units`), e o systemd executa como
+root o `systemctl restart aioson-auth.service` fixo de
+`aioson-auth-restart@.service` (ADR-ase-04). Num VPS provisionado antes dessa
+unit, reexecutar `vps-provision` é o caminho de upgrade: instala o socket,
+grava `AIOSON_AUTH_RESTART_SOCKET` no `.env` e remove a regra
+`/etc/sudoers.d/aioson-auth-restart` que a versão anterior gravava.
+
+```bash
+docker compose exec vps systemctl is-active aioson-auth-restart.socket
+docker compose exec vps test ! -e /etc/sudoers.d/aioson-auth-restart && echo "sem regra sudoers"
+docker compose exec vps systemctl show aioson-play-online.service -p NoNewPrivileges
 ```
 
 ## Operação
@@ -179,7 +307,16 @@ fasado continua exercitável — basta não rodar aquele passo.
 **Auth cai para stub sem o tree montado.** Com `/upstream/aioson-auth`
 disponível, o `vps-provision` semeia o serviço de verdade e o `install.sh` o
 liga no MariaDB. Sem ele, semeia um stub que responde `/health` e nada mais —
-não emite nem valida token nenhum.
+não emite nem valida token nenhum. Com o stub no lugar, nada da seção
+[Auth](#auth-dono-gerenciador-e-operadores) acontece: não há setup, handoff,
+vínculo nem login de operador, e os dois roteiros de browser param no primeiro
+passo que depende do Auth.
+
+**O `vps-provision` não atualiza um Auth já semeado.** Ele só semeia quando
+`/opt/aioson/auth-service/.git` ainda não existe. Depois de mexer no tree do
+aioson-auth, o caminho previsível é `docker compose down -v` e provisionar de
+novo — que é também o único jeito de voltar ao estado "instalação limpa, sem
+dono" que a tela de setup exercita.
 
 **`privileged: true`.** systemd exige. Ambiente local descartável apenas —
 nunca num host compartilhado.

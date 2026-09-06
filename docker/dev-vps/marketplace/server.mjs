@@ -278,6 +278,13 @@ const server = createServer((req, res) => {
     return json(res, 200, { apps });
   }
 
+  // Quem é o dono por trás do Bearer — o que o aioson-auth pergunta antes de
+  // aceitar um handoff ou criar um vínculo (validate_owner_bearer.ts).
+  if (path === '/api/app-auth/me') {
+    if (!bearer) return json(res, 401, { error: 'bearer ausente' });
+    return json(res, 200, { user_id: 'dev-user', email: 'dev@localhost', plan: 'jedi', expires_at: null });
+  }
+
   if (path === '/api/workspaces') {
     if (!bearer) return json(res, 401, { error: 'bearer ausente' });
     return json(res, 200, [

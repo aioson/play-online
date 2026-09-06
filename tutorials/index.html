@@ -459,25 +459,21 @@ Import-Certificate -FilePath .\aioson-caddy-root.crt -CertStoreLocation Cert:\Lo
 <h3>Um operador que consiga entrar no app</h3>
 
 <p>
-  O app já está no ar, mas ninguém consegue entrar nele ainda: o vínculo entre
-  app e AIOSON Auth deveria nascer durante a instalação e não nasce (achado 8).
-  Um comando cobre a lacuna:
+  O app já está no ar, e o <strong>vínculo</strong> com o AIOSON Auth nasceu
+  durante a instalação (o achado 8 desta seção foi fechado pela feature
+  <code>auth-servico-embarcado</code>): a instalação autoriza a origem pública
+  do app, grava o <code>binding_id</code> no <code>.env</code> e o card
+  "Serviço de Auth" no detalhe do app mostra o vínculo ativo. Quem ainda não
+  existe é a pessoa que vai entrar. Ela nasce no gerenciador do Auth:
+  <strong>Serviços → Abrir gerenciador</strong> abre a sessão do dono sem
+  senha local, e em <em>Apps conectados → Flow Deck → Pessoas</em> você cria o
+  operador com o perfil que o manifest do app declara.
 </p>
 
-<pre><code>docker compose exec vps vps-seed-auth</code></pre>
-
-<p>Ele faz o que a instalação faria — e imprime as credenciais no fim:</p>
-
-<ul>
-  <li>roda o seed do próprio <code>aioson-auth</code> (admin da UI de administração + os cinco roles);</li>
-  <li>cria o <strong>vínculo</strong> do app com esta instalação e autoriza a origem pública dele;</li>
-  <li>cria um <strong>operador</strong> com as permissões que o manifest do app declara;</li>
-  <li>entrega o <code>binding_id</code> ao app pelo <code>.env</code> e reinicia o processo.</li>
-</ul>
-
 <p>
-  Para outro app, ou outras credenciais:
-  <code>vps-seed-auth &lt;slug&gt; &lt;email&gt; &lt;senha&gt;</code>.
+  Para depuração existe o atalho <code>docker compose exec vps vps-seed-auth</code>,
+  que faz tudo isso por fora do painel com credenciais fixas — não é o caminho
+  do produto, e o README do <code>docker/dev-vps</code> explica quando usá-lo.
 </p>
 
 <h2><span class="num">6</span> O que conferir</h2>
@@ -519,8 +515,8 @@ Import-Certificate -FilePath .\aioson-caddy-root.crt -CertStoreLocation Cert:\Lo
 <figure>
   <img src="assets/07-app-logado.png" alt="Flow Deck autenticado: shell completo com workspaces, boards, equipe e exportação, e um aviso de falha ao carregar o board.">
   <figcaption>
-    Depois do <code>vps-seed-auth</code>, o mesmo endereço com
-    <code>operador@aioson.test</code> / <code>simulacao123</code>. O shell
+    Depois de criar o operador no gerenciador, o mesmo endereço com as
+    credenciais que você escolheu. O shell
     inteiro carrega autenticado — e o "Falha ao carregar o board" é a fronteira
     honesta desta build: as chamadas <code>/api/*</code> respondem 501, porque o
     backend Express + Prisma não vem no pacote. É exatamente o que
@@ -586,7 +582,7 @@ curl http://localhost:15080/__repack</code></pre>
   <figcaption>
     Depois de atualizar: <code>v0.1.5-vps.1</code>, o card volta a "na versão
     publicada" e o <code>.env</code> sobrevive à troca — o vínculo de auth
-    continua valendo, sem precisar rodar o <code>vps-seed-auth</code> de novo.
+    continua valendo, sem precisar refazer o vínculo.
   </figcaption>
 </figure>
 
@@ -881,7 +877,10 @@ docker compose exec vps mysql -N -B -e \
     A metade da URL está fechada (seção 7): o <code>write_env</code> da
     instalação entrega <code>VITE_AIOSON_AUTH_URL</code> e o app lê
     <code>/config.json</code> em runtime. O que ainda não fecha é o vínculo
-    entre app e operador — é o que o <code>vps-seed-auth</code> cobre à mão.
+    entre app e operador — era o que o <code>vps-seed-auth</code> cobria à mão.
+    <strong>Fechado pela feature <code>auth-servico-embarcado</code></strong>:
+    a instalação cria o vínculo com o Bearer do dono e o operador nasce no
+    gerenciador (seção 5).
   </p>
   <p>
     Junto disso: <code>createAuthBinding</code> chama

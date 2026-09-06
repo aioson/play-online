@@ -146,7 +146,50 @@ bash "$REPO_MOUNT/scripts/install.sh" \
   --domain "$DOMAIN" \
   --caddy-binary /usr/local/share/aioson/caddy
 
-# ---------- 7. pós-install: acesso do serviço ao Docker ----------
+# ---------- 7. SMTP de teste ----------
+# O `write_auth_env` do instalador não escreve SMTP nenhum, e está certo: num
+# VPS real quem configura o transporte é o dono, pelo gerenciador. A simulação
+# precisa dele já ligado para que "esqueci a senha" e a confirmação de e-mail
+# entreguem em algum lugar visível — o serviço `mailpit` do compose, cuja caixa
+# de entrada fica em http://127.0.0.1:8025 (AC-ase-23).
+#
+# O `mailer.ts` do Auth lê a configuração do gerenciador primeiro e só cai
+# nestas variáveis quando não há nada gravado (ADR-ase-05): o que o dono
+# configurar na tela continua vencendo, aqui como em produção.
+SMTP_RELAY_HOST="${SMTP_RELAY_HOST:-mailpit}"
+SMTP_RELAY_PORT="${SMTP_RELAY_PORT:-1025}"
+SMTP_SENDER="${SMTP_SENDER:-nao-responda@simulacao.aioson.test}"
+
+if [[ ! -f "$AUTH_SRC/.env" ]]; then
+  warn "sem $AUTH_SRC/.env — o instalador não gerou o ambiente do Auth; sem transporte de e-mail"
+elif grep -q '^SMTP_HOST=' "$AUTH_SRC/.env"; then
+  log 'transporte de e-mail já configurado no .env do aioson-auth'
+else
+  log "apontando o aioson-auth para ${SMTP_RELAY_HOST}:${SMTP_RELAY_PORT}"
+  # Append preserva dono e modo 0600 que o instalador deu ao arquivo.
+  {
+    printf 'SMTP_HOST=%s\n' "$SMTP_RELAY_HOST"
+    printf 'SMTP_PORT=%s\n' "$SMTP_RELAY_PORT"
+    printf 'SMTP_FROM_EMAIL=%s\n' "$SMTP_SENDER"
+  } >> "$AUTH_SRC/.env"
+  # systemd só lê o EnvironmentFile ao iniciar: sem o restart o processo que
+  # já está de pé continua sem transporte nenhum.
+  systemctl restart aioson-auth.service
+  log 'aioson-auth reiniciado com o transporte de e-mail'
+fi
+
+# ---------- 7b. identidade do dono: o Auth valida o Bearer no aioson.com ----------
+# O handoff e a criação de vínculos chegam ao Auth com o Bearer do dono, e o
+# Auth confirma quem ele é em `AIOSON_COM_BASE_URL` (`/api/app-auth/me` e a
+# posse da instalação). Aqui quem responde por isso é o marketplace simulado,
+# o mesmo que o painel já usa como Catálogo.
+if [[ -f "$AUTH_SRC/.env" ]] && ! grep -q '^AIOSON_COM_BASE_URL=' "$AUTH_SRC/.env"; then
+  printf 'AIOSON_COM_BASE_URL=%s\n' "${AIOSON_COM_URL:-http://marketplace:8080}" >> "$AUTH_SRC/.env"
+  systemctl restart aioson-auth.service
+  log 'aioson-auth apontado para o aioson.com simulado'
+fi
+
+# ---------- 8. pós-install: acesso do serviço ao Docker ----------
 # Só agora o usuário existe (o install.sh o cria). A API roda como ele e
 # precisa do socket para a camada PaaS funcionar.
 usermod -aG "$sock_group" "$USER_NAME"
@@ -163,8 +206,9 @@ cat <<EOF
     portal   http://${DOMAIN}
     painel   http://play.${DOMAIN}
     apps     http://<slug>.${DOMAIN}
+    e-mail   http://127.0.0.1:8025  (caixa do mailpit: reset e confirmação)
 
-  Auth está em modo stub — ver "Limitações" no README.
+  Auth:    $( [[ -f "$AUTH_SRC/src/app.ts" ]] && echo "aioson-auth real, semeado de $AUTH_UPSTREAM" || echo 'modo stub — ver "Limitações" no README' )
 
   Estado:   docker compose exec vps systemctl status aioson-play-online
   Logs:     docker compose exec vps journalctl -u aioson-play-online -f

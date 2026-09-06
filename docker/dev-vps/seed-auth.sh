@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Dá ao app instalado um operador que consegue entrar nele.
 #
-#   docker compose exec vps vps-seed-auth [slug] [email] [senha]
+#   docker compose exec -e AIOSON_SEED_ALLOWED=1 vps vps-seed-auth [slug] [email] [senha]
+#
+# Só roda com `AIOSON_SEED_ALLOWED=1`: o passo 1 cria credencial administrativa
+# default, e nenhuma instalação que se pareça com produção pode ter uma.
 #
 # Três coisas, nesta ordem:
 #
@@ -11,17 +14,33 @@
 #      manifest do app declara;
 #   3. entrega o `binding_id` ao app pelo `.env` e reinicia o processo.
 #
-# O passo 2 existe porque o caminho de produção desse vínculo está quebrado:
-# `createAuthBinding` chama `POST /api/auth/admin/bindings` sem
-# `Authorization`, a rota exige `validateOwnerBearer`, e o 401 morre num
-# `catch`. Enquanto isso não fecha, a tela de login do app aparece sem ter
-# operador que a aceite.
+# O passo 2 é atalho de depuração: o caminho normal cria o vínculo na
+# instalação, com o Bearer do dono (auth-servico-embarcado, AC-ase-10), e o
+# operador nasce no gerenciador. Este script só existe para investigar um
+# ambiente já semeado — por isso a trava AIOSON_SEED_ALLOWED abaixo.
 
 set -euo pipefail
 
 log()  { printf '\033[1;36m[auth]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[auth]\033[0m WARN: %s\n' "$*" >&2; }
 fail() { printf '\033[1;31m[auth]\033[0m ERRO: %s\n' "$*" >&2; exit 1; }
+
+# Gate de simulação (RULE-ase-01). O passo 1 deste script roda o seed do
+# aioson-auth, que cria `admin@admin.com / 12345678` — uma credencial
+# administrativa default, exatamente o que uma instalação de produção não pode
+# ter. O binário `vps-seed-auth` vive na imagem do dev-vps, mas a imagem também
+# é o que a gente usa para ensaiar o caminho real; sem esta trava, um ensaio de
+# instalação limpa nasceria com dono e a checagem de "aguardando setup" passaria
+# por acidente.
+#
+# O compose da simulação passa a exportá-la na Fase 5 (CAP-ase-email-transport);
+# até lá, e sempre que alguém rodar à mão, ela vai na linha de comando — que é o
+# ponto: ninguém liga o seed sem escrever que sabe o que está ligando.
+if [[ "${AIOSON_SEED_ALLOWED:-}" != "1" ]]; then
+  fail "seed recusado — este script cria credencial administrativa default e só roda na simulação.
+       Ligue com AIOSON_SEED_ALLOWED=1 se é isso mesmo que você quer:
+         docker compose exec -e AIOSON_SEED_ALLOWED=1 vps vps-seed-auth <slug> <e-mail> <senha>"
+fi
 
 AUTH_SRC="${AUTH_SRC:-/opt/aioson/auth-service}"
 ROOT="${ROOT:-/opt/aioson/play-online}"
