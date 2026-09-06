@@ -45,7 +45,13 @@ export type AuditAction =
   | 'paas_database_destructive_action'
   | 'paas_database_backup'
   | 'paas_deployment_create'
-  | 'paas_webhook_deploy';
+  | 'paas_webhook_deploy'
+  // auth-servico-embarcado (migration 0019).
+  | 'auth_service_restart'
+  | 'auth_service_recover'
+  | 'auth_binding_created'
+  | 'auth_binding_failed'
+  | 'auth_origin_synced';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

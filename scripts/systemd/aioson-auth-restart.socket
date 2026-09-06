@@ -1,0 +1,32 @@
+# AIOSON Play Online — restart trigger for aioson-auth.service.
+#
+# The core (aioson-play-online.service) runs as the service user under
+# NoNewPrivileges=true, so it can never elevate: this socket is the one
+# privilege the installer grants it over the Auth unit (RULE-ase-05,
+# RULE-ase-14, ADR-ase-04). Connecting is the trigger: every accepted
+# connection spawns one root instance of aioson-auth-restart@.service, whose
+# ExecStart is fixed, and systemd closes the connection when that instance
+# exits — the core waits for the close, then for the Auth's /ready.
+#
+# Installed and enabled by scripts/install.sh (install_auth_restart_units);
+# SocketUser/SocketGroup are rewritten there when --user is not `aioson`.
+
+[Unit]
+Description=AIOSON Play Online — restart trigger for aioson-auth.service
+Documentation=file:///opt/aioson/play-online-src/scripts/systemd/README.md
+
+[Socket]
+ListenStream=/run/aioson/auth-restart.sock
+# Only the core's user can open it; nothing else on the host restarts the Auth.
+SocketUser=aioson
+SocketGroup=aioson
+SocketMode=0600
+DirectoryMode=0755
+# One service instance per connection, never more than one at a time: a second
+# connection while a restart runs is dropped, and the core reports that the
+# unit did not cycle instead of queuing another restart.
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target

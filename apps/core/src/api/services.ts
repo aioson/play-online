@@ -2,6 +2,16 @@ import type { PrismaClient } from '@prisma/client';
 
 import { AuditLogger, PrismaAuditAdapter, RetentionCron, RetentionPolicy } from '../audit/index.js';
 import {
+  AuthServiceMonitor,
+  type AuthServiceCaddyDeps,
+  type FailedBindingLookup,
+} from '../auth-service/monitor.js';
+import {
+  DEFAULT_AUTH_RESTART_SOCKET,
+  SocketRestartTrigger,
+  type RestartTrigger,
+} from '../auth-service/restart-trigger.js';
+import {
   CaddyProxy,
   HostnameLock,
   PrismaAppDomainStore,
@@ -102,6 +112,13 @@ export interface AppServices {
   /** Dokploy-inspired PaaS — Docker command adapter and runtime health checks. */
   dockerRunner: DockerCommandRunner;
   dockerRuntime: DockerRuntimeChecker;
+  /**
+   * auth-servico-embarcado Phase 1 — the bundled Auth service as seen by the
+   * Serviços page. Never null: `install.sh` always installs the service, so a
+   * missing `AIOSON_AUTH_URL` means "probe the loopback default", not "there is
+   * no Auth".
+   */
+  authService: AuthServiceMonitor;
 }
 
 export interface BuildServicesOptions {
@@ -151,7 +168,28 @@ export interface BuildServicesOptions {
   caddyStateDir?: string;
   /** Test override for Docker runtime checks. Production uses the docker CLI. */
   dockerRunner?: DockerCommandRunner;
+  /**
+   * auth-servico-embarcado Phase 1 — where the bundled Auth answers.
+   * `authPublicUrl` is `AIOSON_AUTH_URL` (what apps and operators reach) and
+   * `authInternalUrl` is the loopback the core probes for `/health` and
+   * `/ready`. Both default to the installer's loopback port so a host that
+   * predates the backfill still reports a real state.
+   */
+  authPublicUrl?: string;
+  authInternalUrl?: string;
+  /**
+   * `AIOSON_AUTH_RESTART_SOCKET` — the socket unit the installer enables so the
+   * core can restart the Auth without ever elevating (ADR-ase-04, RULE-ase-14).
+   * Defaults to the installer's path; a host that predates the backfill still
+   * finds the socket where `install_auth_restart_units` put it.
+   */
+  authRestartSocketPath?: string;
+  /** Test override for the restart boundary. Production connects to the socket unit. */
+  authRestartTrigger?: RestartTrigger;
 }
+
+/** Default `AUTH_PORT` in `scripts/install.sh`. */
+const DEFAULT_AUTH_INTERNAL_URL = 'http://127.0.0.1:3001';
 
 export function buildServices(opts: BuildServicesOptions): AppServices {
   const audit = new AuditLogger({ adapter: new PrismaAuditAdapter(opts.prisma) });
@@ -238,6 +276,26 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   const dockerRunner = opts.dockerRunner ?? new DockerClient();
   const dockerRuntime = new DockerRuntimeChecker(dockerRunner);
 
+  // auth-servico-embarcado Phase 1 — the Auth answers on the loopback port the
+  // installer chose; the public URL is only what the page shows and what the
+  // HTTPS verdict is measured against.
+  const authInternalUrl = opts.authInternalUrl ?? DEFAULT_AUTH_INTERNAL_URL;
+  const authServiceCaddy: AuthServiceCaddyDeps | null = caddy
+    ? { admin: caddy.admin, certLister: resolveCertLister(caddy.admin, opts.caddyStateDir) }
+    : null;
+  const authService = new AuthServiceMonitor({
+    publicUrl: opts.authPublicUrl ?? authInternalUrl,
+    internalUrl: authInternalUrl,
+    scripts,
+    restartTrigger:
+      opts.authRestartTrigger ??
+      new SocketRestartTrigger({
+        socketPath: opts.authRestartSocketPath ?? DEFAULT_AUTH_RESTART_SOCKET,
+      }),
+    caddy: authServiceCaddy,
+    failedBindings: buildFailedBindingLookup(opts.prisma),
+  });
+
   return {
     prisma: opts.prisma,
     audit,
@@ -258,7 +316,43 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     sshKeyManager,
     dockerRunner,
     dockerRuntime,
+    authService,
   };
+}
+
+/**
+ * Second attention signal of AC-ase-03 — the apps whose Auth binding failed.
+ *
+ * `App.authBindingStatus` is added by migration `0019` in Phase 3. Until it
+ * exists Prisma rejects the filter before touching the database, the monitor
+ * treats the rejection as "nothing to report", and the signal stays quiet; once
+ * the column lands the same query starts answering with no rewiring here.
+ */
+function buildFailedBindingLookup(prisma: PrismaClient): FailedBindingLookup {
+  return {
+    async listFailedBindings(): Promise<string[]> {
+      const findMany = prisma.app.findMany as unknown as (
+        args: unknown,
+      ) => Promise<Array<{ slug: string }>>;
+      const rows = await findMany({
+        where: { authBindingStatus: 'failed' },
+        select: { slug: true },
+        orderBy: { slug: 'asc' },
+      });
+      return rows.map((row) => row.slug);
+    },
+  };
+}
+
+/**
+ * C-02 (slice 26): with CADDY_STATE_DIR set, live certificates come from
+ * Caddy's persisted state; the admin endpoint only returns config-shape. Shared
+ * by the cert workers and by the HTTPS verdict of the Auth domain (AC-ase-30).
+ */
+function resolveCertLister(admin: CaddyAdminClient, caddyStateDir?: string): CertLister {
+  return caddyStateDir
+    ? () => listCertificatesFromState(caddyStateDir)
+    : () => admin.listCertificates();
 }
 
 interface CaddyWireOptions {
@@ -311,9 +405,7 @@ function buildCaddyServices(opts: CaddyWireOptions): CaddyServices {
   // `/config/apps/tls/certificates` returns config-shape (cert sources, not
   // live state) so without this swap CertWatcher + the default executor
   // always see 0 certs and every CertJob abandons after 24h.
-  const certLister: CertLister = opts.caddyStateDir
-    ? () => listCertificatesFromState(opts.caddyStateDir!)
-    : () => opts.admin.listCertificates();
+  const certLister: CertLister = resolveCertLister(opts.admin, opts.caddyStateDir);
 
   const executor =
     opts.certJobExecutor ?? buildCaddyProbeExecutor(certLister);

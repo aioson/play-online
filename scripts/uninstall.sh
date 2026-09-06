@@ -58,6 +58,7 @@ if [[ "$YES" != "1" ]]; then
   echo
   echo "This will REMOVE:"
   echo "  - systemd units: aioson-play-online.service + aioson-play-online-resurrect.service"
+  echo "  - Auth restart units: aioson-auth-restart.socket + aioson-auth-restart@.service"
   echo "  - PM2 startup unit (pm2-${USER_NAME}.service)"
   echo "  - $ROOT (all runtime data, installed apps, audit log)"
   echo "  - $SRC (source tree)"
@@ -70,13 +71,16 @@ if [[ "$YES" != "1" ]]; then
 fi
 
 # 1. Stop + disable services.
-for unit in aioson-play-online.service aioson-play-online-resurrect.service; do
+for unit in aioson-play-online.service aioson-play-online-resurrect.service aioson-auth-restart.socket; do
   if systemctl list-unit-files | grep -q "^$unit"; then
     log "disabling $unit"
     systemctl disable --now "$unit" || true
     rm -f "/etc/systemd/system/$unit"
   fi
 done
+# The template behind the socket has no instance of its own to stop; the file
+# goes with the socket. The sudoers rule older installers wrote goes too.
+rm -f /etc/systemd/system/aioson-auth-restart@.service /etc/sudoers.d/aioson-auth-restart
 
 # 1.5 Caddy teardown (skipped with --keep-caddy).
 if [[ "$KEEP_CADDY" != "1" ]]; then

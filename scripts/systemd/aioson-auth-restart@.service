@@ -1,0 +1,27 @@
+# AIOSON Play Online — the root instance aioson-auth-restart.socket spawns.
+#
+# One fixed command, nothing read from the connection, nothing derived from
+# the instance name: the socket decides *whether* a restart happens, this unit
+# decides *what* happens, and neither can be steered by the caller
+# (RULE-ase-05). It runs as root because restarting a system unit needs it —
+# that privilege never reaches the core process (RULE-ase-14).
+#
+# Type=oneshot with StandardInput=socket keeps the accepted connection open
+# for exactly as long as `systemctl restart` runs; its exit closes the
+# connection, which is the completion signal the core waits for.
+
+[Unit]
+Description=AIOSON Play Online — restart aioson-auth.service on request
+Documentation=file:///opt/aioson/play-online-src/scripts/systemd/README.md
+
+[Service]
+Type=oneshot
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+ExecStart=/usr/bin/systemctl restart aioson-auth.service
+
+# Hardening — the instance only talks to systemd over D-Bus.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true

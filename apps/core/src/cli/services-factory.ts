@@ -31,6 +31,23 @@ export async function buildCliServices(config: CliConfig): Promise<CliServicesHa
     extractor: new TarExtractor(),
   };
 
+  // auth-servico-embarcado Phase 1: both URLs come from the `.env` that
+  // `backfill_auth_env` writes and systemd hands to this process —
+  // AIOSON_AUTH_URL is the public face (`https://auth.<domain>`) and
+  // AIOSON_AUTH_INTERNAL_URL the loopback the monitor probes. Hosts installed
+  // before that backfill only have the first one; the monitor falls back to the
+  // installer's default port rather than reporting a service that never answers.
+  const authPublicUrl = process.env['AIOSON_AUTH_URL'];
+  const authInternalUrl = process.env['AIOSON_AUTH_INTERNAL_URL'];
+  if (authPublicUrl) buildOpts.authPublicUrl = authPublicUrl;
+  if (authInternalUrl) buildOpts.authInternalUrl = authInternalUrl;
+  // QA-ASE-401 correction: the restart goes through the socket unit the
+  // installer enables (`aioson-auth-restart.socket`), never through `sudo` —
+  // this unit runs under NoNewPrivileges=true (RULE-ase-14). The path is
+  // backfilled into the .env; absent, the installer's default applies.
+  const authRestartSocket = process.env['AIOSON_AUTH_RESTART_SOCKET'];
+  if (authRestartSocket) buildOpts.authRestartSocketPath = authRestartSocket;
+
   // Phase 2: wire Caddy unless explicitly disabled via empty URL — operators
   // running pre-Phase-2 hosts can set CADDY_ADMIN_URL="" to keep the CLI
   // usable without Caddy installed.

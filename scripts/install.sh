@@ -48,6 +48,11 @@ CADDY_STATE_DIR="/var/lib/caddy/.local/share/caddy"
 AUTH_SRC="/opt/aioson/auth-service"
 AUTH_REPO="https://github.com/aioson/auth.git"
 AUTH_PORT="3001"
+# Bootstrap do Auth sem credencial default (RULE-ase-01). O disco guarda só o
+# hash; o token cru existe apenas nesta execução, para ser impresso uma vez no
+# resumo final. Vazio quando o .env do Auth já existia.
+AUTH_SETUP_TOKEN=""
+AUTH_SETUP_TOKEN_HASH=""
 PANEL_PORT="3003"
 PORTAL_PORT="3100"
 PLAY_DOMAIN=""
@@ -627,9 +632,45 @@ auth_database_provider() {
   esac
 }
 
+# Uma instalação limpa do Auth não tem administrador nenhum (RULE-ase-01): o
+# owner nasce de um token de uso único que só o dono vê, ou do primeiro Bearer
+# válido dele vindo do painel. O que vai ao disco é o sha256 em hex minúsculo,
+# que é exatamente o que `SetupAction.hashSetupToken` compara.
+#
+# Token e hash saem da mesma chamada do node de propósito: o valor cru nunca
+# entra em argv nem no ambiente de um segundo processo, onde qualquer usuário
+# do host poderia lê-lo enquanto o instalador roda.
+generate_auth_setup_token() {
+  local pair
+  pair="$(node -e "
+    const crypto = require('crypto');
+    const token = crypto.randomBytes(32).toString('base64url');
+    process.stdout.write(token + ' ' + crypto.createHash('sha256').update(token, 'utf8').digest('hex'));
+  ")"
+  AUTH_SETUP_TOKEN="${pair%% *}"
+  AUTH_SETUP_TOKEN_HASH="${pair##* }"
+}
+
+# Upgrade de um host que já tinha o Auth: o .env é preservado, então as chaves
+# do bootstrap entram uma a uma, como em `backfill_auth_env`. Sem isto o
+# instalador só cumpriria RULE-ase-01 em instalação nova, e justamente os hosts
+# que o upgrade precisa alcançar ficariam sem caminho de setup local.
+backfill_auth_bootstrap_env() {
+  if ! grep -q '^AUTH_MANAGED_BY=' "$AUTH_SRC/.env" 2>/dev/null; then
+    log "backfilling AUTH_MANAGED_BY into aioson-auth .env"
+    printf 'AUTH_MANAGED_BY=play\n' >> "$AUTH_SRC/.env"
+  fi
+  if ! grep -q '^AUTH_SETUP_TOKEN_HASH=' "$AUTH_SRC/.env" 2>/dev/null; then
+    log "backfilling AUTH_SETUP_TOKEN_HASH into aioson-auth .env"
+    generate_auth_setup_token
+    printf 'AUTH_SETUP_TOKEN_HASH=%s\n' "$AUTH_SETUP_TOKEN_HASH" >> "$AUTH_SRC/.env"
+  fi
+}
+
 write_auth_env() {
   if [[ -f "$AUTH_SRC/.env" ]] && grep -q '^JWT_SECRET=' "$AUTH_SRC/.env"; then
     log "aioson-auth .env already exists — preserving"
+    backfill_auth_bootstrap_env
     return
   fi
   log "generating aioson-auth .env"
@@ -668,6 +709,12 @@ write_auth_env() {
   local auth_provider
   auth_provider="$(auth_database_provider)"
 
+  # `AUTH_MANAGED_BY=play` diz ao Auth que quem administra é o painel: o
+  # primeiro Bearer válido do dono — handoff ou criação de vínculo — completa o
+  # setup sem senha local (RULE-ase-01). `local` é o outro modo, para quem roda
+  # o Auth sozinho; o instalador nunca o escolhe.
+  generate_auth_setup_token
+
   install -o "$USER_NAME" -g "$USER_NAME" -m 0600 /dev/null "$AUTH_SRC/.env"
   cat > "$AUTH_SRC/.env" <<EOF
 PORT=${AUTH_PORT}
@@ -678,6 +725,8 @@ DATABASE_URL=${auth_db_url}
 JWT_SECRET=${jwt_secret}
 MASTER_KEY=${master_key}
 ALLOWED_ORIGINS=${allowed_origins}
+AUTH_MANAGED_BY=play
+AUTH_SETUP_TOKEN_HASH=${AUTH_SETUP_TOKEN_HASH}
 EOF
   chown "$USER_NAME:$USER_NAME" "$AUTH_SRC/.env"
 }
@@ -728,6 +777,51 @@ EOF
   systemctl enable --now aioson-auth.service
 }
 
+# O painel reinicia o Auth pela página de Serviços, e o core roda como
+# `$USER_NAME` sob `NoNewPrivileges=true` — ali o `sudo` não eleva nunca
+# (QA-ASE-401), e o endurecimento fica (RULE-ase-14). O privilégio mínimo é
+# uma unit de socket (ADR-ase-04): o core conecta a
+# /run/aioson/auth-restart.sock (dono `$USER_NAME`, 0600) e o systemd dispara,
+# como root, a instância `aioson-auth-restart@.service`, cujo ExecStart é fixo
+# em `systemctl restart aioson-auth.service` (RULE-ase-05). Nada é lido da
+# conexão; ela fecha quando o restart termina, e é isso que o core espera.
+#
+# Idempotente: reinstala as duas units a cada execução — o caminho documentado
+# de upgrade — e remove a regra sudoers que versões anteriores gravavam, que
+# sob NoNewPrivileges nunca chegou a funcionar (RULE-ase-14).
+install_auth_restart_units() {
+  log "installing aioson-auth restart socket units"
+  install -m 0644 "$SRC/scripts/systemd/aioson-auth-restart.socket"   /etc/systemd/system/
+  install -m 0644 "$SRC/scripts/systemd/aioson-auth-restart@.service" /etc/systemd/system/
+  if [[ "$USER_NAME" != "aioson" ]]; then
+    sed -i \
+      -e "s|^SocketUser=aioson|SocketUser=$USER_NAME|" \
+      -e "s|^SocketGroup=aioson|SocketGroup=$USER_NAME|" \
+      /etc/systemd/system/aioson-auth-restart.socket
+  fi
+  local systemctl_bin
+  systemctl_bin="$(command -v systemctl || echo /usr/bin/systemctl)"
+  if [[ "$systemctl_bin" != "/usr/bin/systemctl" ]]; then
+    sed -i "s|^ExecStart=/usr/bin/systemctl |ExecStart=$systemctl_bin |" \
+      /etc/systemd/system/aioson-auth-restart@.service
+  fi
+  systemctl daemon-reload
+  systemctl enable aioson-auth-restart.socket >/dev/null 2>&1 || true
+  # restart, não só enable --now: um socket já ativo de uma versão anterior
+  # precisa reler a unit que acabou de ser reinstalada.
+  systemctl restart aioson-auth-restart.socket
+
+  if [[ -e /etc/sudoers.d/aioson-auth-restart ]]; then
+    log "removing the legacy sudoers rule /etc/sudoers.d/aioson-auth-restart (RULE-ase-14)"
+    rm -f /etc/sudoers.d/aioson-auth-restart
+  fi
+  if systemctl is-active --quiet aioson-auth-restart.socket; then
+    log "✔ aioson-auth-restart.socket listening at /run/aioson/auth-restart.sock"
+  else
+    warn "aioson-auth-restart.socket is not active — restarting the Auth from the panel will report 'restart unavailable'"
+  fi
+}
+
 setup_caddy_auth_route() {
   if [[ "$SKIP_CADDY" == "1" ]] || [[ -z "$PLAY_DOMAIN" ]]; then
     log "skipping Caddy auth route (no domain or caddy skipped)"
@@ -750,19 +844,55 @@ ROUTEJSON
   publish_caddy_route 'aioson-auth-route' "$route_json" 'auth'
 }
 
-backfill_auth_env() {
-  # Add auth-related vars to the Play Online .env
-  if [[ -f "$ROOT/.env" ]] && grep -q '^AIOSON_AUTH_URL=' "$ROOT/.env"; then
-    return
+# The panel decides "HTTPS is real" for auth.<domain> by reading the
+# certificates Caddy persisted (CADDY_STATE_DIR). Caddy keeps that tree 0700
+# under its own user, so the core's user gets a read-only ACL — and a default
+# ACL, so the directories Caddy creates for new hostnames inherit it. Without
+# this the Services page never sees a certificate and "Abrir gerenciador"
+# stays disabled (RULE-ase-13).
+grant_caddy_state_access() {
+  local state="$CADDY_STATE_DIR"
+  if [[ "$SKIP_CADDY" == "1" ]] || [[ -z "$state" ]] || [[ ! -d "$state" ]]; then return; fi
+  if ! command -v setfacl >/dev/null 2>&1; then
+    apt_install acl
   fi
+  log "granting $USER_NAME read access to Caddy certificate state"
+  setfacl -m "u:${USER_NAME}:x" "$(dirname "$(dirname "$(dirname "$state")")")" "$(dirname "$(dirname "$state")")" "$(dirname "$state")" "$state"
+  mkdir -p "$state/certificates"
+  chown caddy:caddy "$state/certificates" 2>/dev/null || true
+  setfacl -R -m "u:${USER_NAME}:rX" "$state/certificates"
+  setfacl -R -d -m "u:${USER_NAME}:rX" "$state/certificates"
+}
+
+backfill_auth_env() {
+  # Add auth-related vars to the Play Online .env.
+  #
+  # Chave a chave, não em bloco: uma instalação anterior já tem
+  # AIOSON_AUTH_URL, e um `return` no primeiro acerto deixaria as chaves novas
+  # de fora justamente nos hosts que o upgrade precisa alcançar.
   local auth_url="http://127.0.0.1:${AUTH_PORT}"
   if [[ -n "$PLAY_DOMAIN" ]]; then
     auth_url="https://auth.${PLAY_DOMAIN}"
   fi
-  log "backfilling AIOSON_AUTH_URL into Play Online .env"
-  printf 'AIOSON_AUTH_URL=%s\n' "$auth_url" >> "$ROOT/.env"
+  if ! grep -q '^AIOSON_AUTH_URL=' "$ROOT/.env" 2>/dev/null; then
+    log "backfilling AIOSON_AUTH_URL into Play Online .env"
+    printf 'AIOSON_AUTH_URL=%s\n' "$auth_url" >> "$ROOT/.env"
+  fi
+  # A pública passa por Caddy e TLS; a interna é onde o core lê `/health` e
+  # `/ready` do Auth (CAP-ase-services-surface). Separar as duas é o que faz a
+  # página de Serviços distinguir "serviço fora" de "certificado ainda não saiu".
+  if ! grep -q '^AIOSON_AUTH_INTERNAL_URL=' "$ROOT/.env" 2>/dev/null; then
+    log "backfilling AIOSON_AUTH_INTERNAL_URL into Play Online .env"
+    printf 'AIOSON_AUTH_INTERNAL_URL=http://127.0.0.1:%s\n' "$AUTH_PORT" >> "$ROOT/.env"
+  fi
+  # O socket que `install_auth_restart_units` habilita (ADR-ase-04): é por ele
+  # que o core reinicia o Auth sem elevar privilégio (RULE-ase-14).
+  if ! grep -q '^AIOSON_AUTH_RESTART_SOCKET=' "$ROOT/.env" 2>/dev/null; then
+    log "backfilling AIOSON_AUTH_RESTART_SOCKET into Play Online .env"
+    printf 'AIOSON_AUTH_RESTART_SOCKET=/run/aioson/auth-restart.sock\n' >> "$ROOT/.env"
+  fi
   if [[ -n "$PLAY_DOMAIN" ]]; then
-    if ! grep -q '^PLAY_ONLINE_DOMAIN=' "$ROOT/.env"; then
+    if ! grep -q '^PLAY_ONLINE_DOMAIN=' "$ROOT/.env" 2>/dev/null; then
       printf 'PLAY_ONLINE_DOMAIN=%s\n' "$PLAY_DOMAIN" >> "$ROOT/.env"
     fi
   fi
@@ -779,6 +909,30 @@ smoke_auth() {
     sleep 1
   done
   warn "aioson-auth did not answer /health — check 'journalctl -u aioson-auth.service'"
+}
+
+# O token de setup aparece aqui e em lugar nenhum mais: o .env guarda só o
+# hash, e nem o instalador nem o Auth sabem reconstruí-lo. Perder o token não
+# tranca o dono para fora — em modo play-managed o painel completa o setup pelo
+# Bearer dele —, então o texto diz isso em vez de pedir que alguém o anote.
+print_auth_setup_token() {
+  [[ -n "$AUTH_SETUP_TOKEN" ]] || return 0
+  local setup_url="http://127.0.0.1:${AUTH_PORT}/setup"
+  if [[ -n "$PLAY_DOMAIN" ]]; then
+    setup_url="https://auth.${PLAY_DOMAIN}/setup"
+  fi
+  cat <<EOF
+
+  Auth setup token — shown once, stored nowhere:
+
+    $AUTH_SETUP_TOKEN
+
+  It creates the owner account with a local password at $setup_url.
+  You do not need it: in the panel, Services > Auth > "Abrir gerenciador"
+  makes the same owner from your aioson.com session, and that is the path
+  the product expects. No default credential exists on this install.
+
+EOF
 }
 
 # ---------- portal (apps/portal — user-facing dashboard) ----------
@@ -1017,8 +1171,10 @@ build_auth
 write_auth_env
 setup_auth_prisma
 install_auth_systemd
+install_auth_restart_units
 setup_caddy_auth_route
 backfill_auth_env
+grant_caddy_state_access
 smoke_auth
 
 # Portal + Panel as Next.js services
@@ -1034,3 +1190,4 @@ log "  panel:    127.0.0.1:$PANEL_PORT${PLAY_DOMAIN:+ (https://play.${PLAY_DOMAI
 log "  portal:   127.0.0.1:$PORTAL_PORT${PLAY_DOMAIN:+ (https://${PLAY_DOMAIN})}"
 log "  auth:     127.0.0.1:$AUTH_PORT${PLAY_DOMAIN:+ (https://auth.${PLAY_DOMAIN})}"
 log "  CLI:      sudo -u $USER_NAME node $SRC/apps/core/dist/cli/index.js list"
+print_auth_setup_token
