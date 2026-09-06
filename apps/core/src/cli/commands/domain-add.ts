@@ -1,6 +1,7 @@
 import { Args, Flags } from '@oclif/core';
 import type { PrismaClient } from '@prisma/client';
 
+import { authOriginDriftNote } from '../auth-origin-note.js';
 import { BaseCommand } from '../base.js';
 
 export default class DomainAdd extends BaseCommand {
@@ -58,6 +59,18 @@ export default class DomainAdd extends BaseCommand {
       this.exit(1);
     }
 
+    // AC-ase-14 / QA-ASE-403: binding here reaches Caddy but not the Auth, so
+    // login through the new hostname is refused until someone reconciles.
+    const driftNote = await authOriginDriftNote(handle.services.prisma, args.slug);
+
+    const humanOutput = [
+      `✔ ${args.hostname} bound to ${args.slug}`,
+      `  app_domain_id: ${result.appDomainId.toString()}`,
+      `  caddy_route_id: ${result.caddyRouteId}`,
+      `  cert_status: ${result.certStatus} (CertJobScheduler will reconcile)`,
+    ];
+    if (driftNote) humanOutput.push(driftNote);
+
     this.output(
       flags.json,
       {
@@ -65,13 +78,9 @@ export default class DomainAdd extends BaseCommand {
         appDomainId: result.appDomainId.toString(),
         caddyRouteId: result.caddyRouteId,
         certStatus: result.certStatus,
+        authOriginDrift: driftNote !== null,
       },
-      [
-        `✔ ${args.hostname} bound to ${args.slug}`,
-        `  app_domain_id: ${result.appDomainId.toString()}`,
-        `  caddy_route_id: ${result.caddyRouteId}`,
-        `  cert_status: ${result.certStatus} (CertJobScheduler will reconcile)`,
-      ],
+      humanOutput,
     );
   }
 }

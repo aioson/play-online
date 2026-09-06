@@ -1,5 +1,6 @@
 import { Args, Flags } from '@oclif/core';
 
+import { authOriginDriftNote } from '../auth-origin-note.js';
 import { BaseCommand } from '../base.js';
 
 export default class DomainRm extends BaseCommand {
@@ -43,10 +44,21 @@ export default class DomainRm extends BaseCommand {
       this.exit(1);
     }
 
+    // AC-ase-14 / QA-ASE-403: this path cannot sync the Auth binding, so it
+    // says what it left behind. See `../auth-origin-note.js`.
+    const driftNote = await authOriginDriftNote(handle.services.prisma, args.slug);
+
+    const humanOutput = [`✔ ${args.hostname} unbound from ${args.slug}`];
+    if (driftNote) humanOutput.push(driftNote);
+
     this.output(
       flags.json,
-      { ok: true, appDomainId: result.appDomainId.toString() },
-      [`✔ ${args.hostname} unbound from ${args.slug}`],
+      {
+        ok: true,
+        appDomainId: result.appDomainId.toString(),
+        authOriginDrift: driftNote !== null,
+      },
+      humanOutput,
     );
   }
 }

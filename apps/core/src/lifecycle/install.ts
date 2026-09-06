@@ -119,7 +119,10 @@ export type InstallStep =
 export class LifecycleInstall {
   constructor(private readonly deps: InstallDeps) {}
 
-  async install(input: InstallInput): Promise<InstallResult> {
+  async install(rawInput: InstallInput): Promise<InstallResult> {
+    // The pipeline adds keys to the env it writes (JWT_SECRET, the auth
+    // variables); the caller's object stays as it was handed in.
+    const input: InstallInput = { ...rawInput, env: { ...rawInput.env } };
     const rollback = new RollbackStack();
     let currentStep: InstallStep = 'validate_manifest';
     let appId: bigint | null = null;
@@ -133,6 +136,17 @@ export class LifecycleInstall {
       slug = manifest.parsed.slug;
       const installDir = join(input.installRoot, 'apps', slug);
 
+      // auth-servico-embarcado (AC-ase-10, RULE-ase-06): the binding the
+      // wizard created travels in the env; the row is born knowing it, so the
+      // detail page never depends on a second write racing the install.
+      const requiresAuthEmbedded = Boolean(manifest.snapshot['requires_auth_embedded']);
+      const wizardBindingId = requiresAuthEmbedded ? null : (input.env['VITE_AIOSON_AUTH_BINDING_ID'] || null);
+      const authBinding = requiresAuthEmbedded
+        ? { authBindingId: null, authBindingStatus: 'embedded' as const }
+        : wizardBindingId
+          ? { authBindingId: wizardBindingId, authBindingStatus: (input.hostname ? 'active' : 'origin_pending') as 'active' | 'origin_pending' }
+          : {};
+
       // Step 2 — create apps row (status=installing).
       currentStep = 'create_app_row';
       const app = await this.deps.prisma.app.create({
@@ -143,6 +157,7 @@ export class LifecycleInstall {
           installDir,
           manifestSnapshot: manifest.snapshot as object,
           status: 'installing',
+          ...authBinding,
         },
         select: { id: true },
       });

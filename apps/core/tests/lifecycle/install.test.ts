@@ -289,6 +289,126 @@ describe('LifecycleInstall — endereço do aioson-auth no .env do app', () => {
   });
 });
 
+describe('LifecycleInstall — app embedded continua como na Phase 6 (AC-ase-27)', () => {
+  // RULE-ase-06: todo app instalado passa a receber vínculo com o serviço de
+  // Auth, EXCETO o que declara `requires_auth_embedded`. Para esse, o passo 7.5
+  // desta instalação continua sendo o contrato inteiro — SDK embutido, segredo
+  // próprio e binding local igual ao slug. Nada aqui fala com o Auth: o vínculo
+  // com o serviço é criado pelo painel (`install-actions.ts`,
+  // `wizard-actions.ts`), que pula esse passo quando o manifest declara
+  // embedded.
+  const embeddedManifest = { slug: 'demo', version: '1.0.0', requires_auth_embedded: true };
+
+  function makeScriptsWithPackageJson(): ScriptRunner {
+    return {
+      run: vi.fn().mockResolvedValue({ exitCode: 0, stdout: '', stderr: '', durationMs: 1 }),
+      hasPackageJson: vi.fn().mockResolvedValue(true),
+      hasNpmScript: vi.fn().mockResolvedValue(false),
+      hasPrismaSchema: vi.fn().mockResolvedValue(false),
+    };
+  }
+
+  function envWritten(envWriter: EnvWriter): Record<string, string> {
+    const write = envWriter.write as unknown as { mock: { calls: [{ values: Record<string, string> }][] } };
+    return write.mock.calls[0]![0].values;
+  }
+
+  it('AC-ase-27 mantém VITE_AIOSON_AUTH_EMBEDDED=true, segredo próprio e binding local igual ao slug', async () => {
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+    // O VPS desta feature anuncia o serviço de Auth para todo app instalado; o
+    // app embedded convive com essa variável sem mudar de modo, porque
+    // `VITE_AIOSON_AUTH_EMBEDDED` é lido antes da URL na resolução de modo do
+    // SDK (`sdk/src/core/mode.ts`).
+    vi.stubEnv('AIOSON_AUTH_URL', 'https://auth.exemplo.test');
+
+    const scripts = makeScriptsWithPackageJson();
+    const { deps, envWriter } = makeDeps({
+      scripts,
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      manifest: embeddedManifest,
+      installRoot,
+      env: { NODE_ENV: 'production' },
+    });
+
+    expect(result.ok).toBe(true);
+
+    const values = envWritten(envWriter);
+    expect(values['VITE_AIOSON_AUTH_EMBEDDED']).toBe('true');
+    expect(values['VITE_AIOSON_AUTH_BINDING_ID']).toBe('demo');
+    expect(values['JWT_SECRET']).toMatch(/^[0-9a-f]{64}$/);
+
+    // O SDK embutido entra na instalação, como na Phase 6.
+    expect(scripts.run).toHaveBeenCalledWith(
+      expect.objectContaining({ command: 'npm', args: ['install', '@aioson/auth-sdk', 'bcryptjs'] }),
+    );
+    vi.unstubAllEnvs();
+  });
+
+  it('AC-ase-27 não recebe vínculo do serviço: nada é gravado em auth_binding_* pela instalação', async () => {
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+
+    const { deps, prisma } = makeDeps({
+      scripts: makeScriptsWithPackageJson(),
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      manifest: embeddedManifest,
+      installRoot,
+      // O passo 7.5 escreve dentro de `input.env`, então cada caso traz o seu
+      // próprio objeto: reaproveitar o de `baseInput` vazaria o segredo do app
+      // embedded para as instalações seguintes.
+      env: { NODE_ENV: 'production' },
+    });
+
+    expect(result.ok).toBe(true);
+    // RULE-ase-06: o app embedded não recebe vínculo nenhum. A linha nasce
+    // com o estado `embedded` (é o que o detalhe do app mostra, AC-ase-13) e
+    // nunca com um id de vínculo ou com `active`.
+    const written = [
+      ...prisma.app.create.mock.calls.map(([args]) => args.data as Record<string, unknown>),
+      ...prisma.app.update.mock.calls.map(([args]) => args.data as Record<string, unknown>),
+    ];
+    for (const data of written) {
+      expect(data.authBindingId ?? null).toBeNull();
+      expect(['embedded', undefined]).toContain(data.authBindingStatus);
+    }
+    const created = prisma.app.create.mock.calls[0]?.[0].data as Record<string, unknown>;
+    expect(created.authBindingStatus).toBe('embedded');
+  });
+
+  it('app sem requires_auth_embedded não ganha o contrato embedded', async () => {
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+
+    const scripts = makeScriptsWithPackageJson();
+    const { deps, envWriter } = makeDeps({
+      scripts,
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    await new LifecycleInstall(deps).install({
+      ...baseInput,
+      installRoot,
+      env: { NODE_ENV: 'production' },
+    });
+
+    const values = envWritten(envWriter);
+    expect(values['VITE_AIOSON_AUTH_EMBEDDED']).toBeUndefined();
+    expect(values['JWT_SECRET']).toBeUndefined();
+    expect(scripts.run).not.toHaveBeenCalledWith(
+      expect.objectContaining({ args: ['install', '@aioson/auth-sdk', 'bcryptjs'] }),
+    );
+  });
+});
+
 describe('LifecycleInstall — rollback paths', () => {
   let installRoot: string;
   beforeEach(() => {

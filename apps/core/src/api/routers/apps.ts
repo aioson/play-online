@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
+import type { AuditAction, AuditResult } from '../../audit/types.js';
 import { isSecretKey, readEnvFile } from '../../lifecycle/runners/env-reader.js';
 import { downloadTarball, readTarballEntries } from '../../install-wizard/index.js';
 import { readAppLogs, type LogStream } from '../log-reader.js';
-import { protectedProcedure, router } from '../trpc.js';
+import { protectedProcedure, requireActorUserId, router } from '../trpc.js';
 
 // All mutations require X-Internal-Auth. Inputs are validated by Zod; the
 // router delegates business logic to lifecycle orchestrators (slices 6 + 7)
@@ -44,6 +45,11 @@ const slugActor = z.object({
 const updateInput = installInput.extend({
   slug,
 });
+
+/** Mirrors the `AuthBindingStatus` enum of migration `0019`. */
+const authBindingStatus = z.enum(['active', 'failed', 'origin_pending', 'embedded']);
+
+type AuthBindingStatus = z.infer<typeof authBindingStatus>;
 
 export const appsRouter = router({
   list: protectedProcedure
@@ -83,6 +89,12 @@ export const appsRouter = router({
       };
     }),
 
+  /**
+   * The app detail read. `include` (never `select`) is what makes it return
+   * every scalar of the row, so `authBindingId` / `authBindingStatus` travel
+   * with it from migration `0019` on — the read side of the binding
+   * (CAP-ase-app-binding) needs no extra field here.
+   */
   bySlug: protectedProcedure
     .input(z.object({ slug }))
     .query(async ({ ctx, input }) => {
@@ -108,6 +120,84 @@ export const appsRouter = router({
       return {
         ...app,
         id: app.id.toString(),
+      };
+    }),
+
+  /**
+   * IF-ase-06 / AC-ase-10, AC-ase-11, AC-ase-13 — records on the app what the
+   * binding step of the install (or of the wizard) got out of the Auth.
+   *
+   * The panel owns the call to the Auth because only it can resolve the
+   * owner's Bearer; the core owns the record, and refuses the ones that would
+   * lie. `active` without a `bindingId` is the lie that matters: the detail
+   * would say "vínculo com o Auth: ativo" for an app whose
+   * `VITE_AIOSON_AUTH_BINDING_ID` is empty (AC-ase-10). The failure is written
+   * the same way as the success — never swallowed (AC-ase-11) — and `embedded`
+   * is the deliberate skip of an app that declares `requires_auth_embedded`
+   * (RULE-ase-06), which is why it clears any id instead of keeping one.
+   *
+   * Re-running it is idempotent: the same input leaves the same row, which is
+   * what "tentar de novo" and a reinstall both depend on.
+   */
+  setAuthBinding: protectedProcedure
+    .input(
+      z.object({
+        slug,
+        status: authBindingStatus,
+        // The panel's install action carries its nullable Prisma value through
+        // for the intentional embedded case; normalize null below as omission.
+        bindingId: z.string().min(1).max(64).optional().nullable(),
+        /** Why it is not `active` — the typed cause of `auth-service-client`. */
+        reason: z.string().min(1).max(255).optional(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const actorUserId = requireActorUserId(ctx);
+      const app = await ctx.services.prisma.app.findUnique({
+        where: { slug: input.slug },
+        select: { id: true, slug: true, authBindingId: true },
+      });
+      if (!app) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: `app '${input.slug}' not found` });
+      }
+
+      const bindingId = resolveAuthBindingId(
+        input.status,
+        input.bindingId ?? undefined,
+        app.authBindingId,
+      );
+
+      await ctx.services.prisma.app.update({
+        where: { id: app.id },
+        data: { authBindingId: bindingId, authBindingStatus: input.status },
+      });
+
+      const event = AUTH_BINDING_AUDIT[input.status];
+      if (event) {
+        ctx.services.audit.log({
+          appId: app.id,
+          appSlug: app.slug,
+          // Migration `0019` ships in this same slice, so the database accepts
+          // these values. The hand-maintained union in `src/audit/types.ts` is
+          // outside this lane's write paths; the assertion goes away once that
+          // union gains the members.
+          action: event.action as AuditAction,
+          actorUserId,
+          result: event.result,
+          ...(input.status === 'failed' && input.reason ? { errorMessage: input.reason } : {}),
+          metadata: {
+            binding_status: input.status,
+            binding_id: bindingId,
+            ...(input.reason !== undefined ? { reason: input.reason } : {}),
+          },
+        });
+      }
+
+      return {
+        ok: true as const,
+        slug: app.slug,
+        authBindingId: bindingId,
+        authBindingStatus: input.status,
       };
     }),
 
@@ -485,3 +575,58 @@ export const appsRouter = router({
       return result;
     }),
 });
+
+/**
+ * Which audit event each outcome of the binding step is. `embedded` has none
+ * on purpose: nothing was created in the Auth and nothing failed — the skip of
+ * RULE-ase-06 is recorded by the app row itself, and naming it after a
+ * creation or a failure would put a wrong event in an append-only trail.
+ */
+const AUTH_BINDING_AUDIT: Record<
+  AuthBindingStatus,
+  { action: string; result: AuditResult } | null
+> = {
+  active: { action: 'auth_binding_created', result: 'success' },
+  failed: { action: 'auth_binding_failed', result: 'fail' },
+  origin_pending: { action: 'auth_origin_synced', result: 'partial' },
+  embedded: null,
+};
+
+/**
+ * The id each outcome may keep. A failed re-bind preserves the id the app
+ * already had — "we have a binding and the last attempt failed" is the honest
+ * record, and dropping the id would make the next origin sync unable to find
+ * it. `origin_pending` needs a binding to exist at all, from the input or from
+ * the row.
+ */
+function resolveAuthBindingId(
+  status: AuthBindingStatus,
+  incoming: string | undefined,
+  stored: string | null,
+): string | null {
+  if (status === 'embedded') {
+    if (incoming) {
+      throw new TRPCError({
+        code: 'BAD_REQUEST',
+        message: 'embedded apps get no auth binding (RULE-ase-06) — drop bindingId',
+      });
+    }
+    return null;
+  }
+
+  if (status === 'active' && !incoming) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'an active auth binding requires a bindingId',
+    });
+  }
+
+  const resolved = incoming ?? stored;
+  if (status === 'origin_pending' && !resolved) {
+    throw new TRPCError({
+      code: 'BAD_REQUEST',
+      message: 'origin_pending requires a binding — none given and none stored',
+    });
+  }
+  return resolved;
+}

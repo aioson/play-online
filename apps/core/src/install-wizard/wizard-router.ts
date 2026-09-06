@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { protectedProcedure, router } from '../api/trpc.js';
 import {
+  decryptWizardFormData,
   encryptWizardFormData,
   prepareWizardSession,
   runWizardInstall,
@@ -115,7 +116,22 @@ export const installWizardRouter = router({
       }
 
       const updateFields = input.data ? extractUpdateFields(input.data) : undefined;
-      await ctx.services.wizardSessionStore.updateStep(input.sessionId, nextStep, updateFields);
+      // auth-servico-embarcado: a patch merges into the stored form data (the
+      // auth step reloaded without the form still needs its binding values).
+      if (input.data && isEnvPatch(input.data.envPatch)) {
+        let stored: Record<string, string> = {};
+        if (session.formDataEncrypted && session.formDataIv && session.formDataAuthTag) {
+          stored = decryptWizardFormData({
+            formDataEncrypted: session.formDataEncrypted,
+            formDataIv: session.formDataIv,
+            formDataAuthTag: session.formDataAuthTag,
+          });
+        }
+        const merged = encryptWizardFormData({ ...stored, ...input.data.envPatch });
+        await ctx.services.wizardSessionStore.updateStep(input.sessionId, nextStep, { ...(updateFields ?? {}), ...merged });
+      } else {
+        await ctx.services.wizardSessionStore.updateStep(input.sessionId, nextStep, updateFields);
+      }
 
       // AC-refound-02 — a transição para `installing` dispara o pipeline real
       // (fire-and-forget: o painel acompanha via SSE /install/events).
@@ -210,6 +226,11 @@ export const installWizardRouter = router({
       return { events };
     }),
 });
+
+function isEnvPatch(value: unknown): value is Record<string, string> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+    && Object.values(value as Record<string, unknown>).every((item) => typeof item === 'string');
+}
 
 function extractUpdateFields(data: Record<string, unknown>): Record<string, unknown> {
   const allowed = [

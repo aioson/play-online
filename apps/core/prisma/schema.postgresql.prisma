@@ -100,6 +100,14 @@ enum AuditAction {
   panel_2fa_enrolled
   panel_2fa_disabled
   panel_login_throttled
+  // auth-servico-embarcado Phase 3 — restart/recover of the bundled Auth
+  // (CAP-ase-service-restart) and the app binding plus its origin
+  // (CAP-ase-app-binding, CAP-ase-origin-sync).
+  auth_service_restart
+  auth_service_recover
+  auth_binding_created
+  auth_binding_failed
+  auth_origin_synced
 }
 
 enum AuditResult {
@@ -286,6 +294,18 @@ enum BackupJobStatus {
   failed
 }
 
+/// auth-servico-embarcado Phase 3 (CAP-ase-app-binding, AC-ase-10, AC-ase-11).
+/// `origin_pending` is the binding that exists in the Auth while its public
+/// origin did not register (CAP-ase-origin-sync); `embedded` is the app that
+/// declares `requires_auth_embedded` and keeps the Phase 6 contract instead of
+/// getting a binding (RULE-ase-06).
+enum AuthBindingStatus {
+  active
+  failed
+  origin_pending
+  embedded
+}
+
 // ---- Models ---------------------------------------------------------------
 
 /// Singleton: exatamente 1 row em produção (BR-RC-01).
@@ -366,6 +386,13 @@ model App {
   /// byte-for-byte the app of today.
   deliveryChannelEnabled   Boolean       @default(false) @map("delivery_channel_enabled")
   deliveryChannelEnabledAt DateTime?     @map("delivery_channel_enabled_at")
+  /// auth-servico-embarcado Phase 3 (CAP-ase-app-binding, AC-ase-10).
+  /// The binding the app has in the bundled Auth — the same id the install
+  /// writes to `VITE_AIOSON_AUTH_BINDING_ID`. Nullable and without default so
+  /// every app installed before this feature keeps the behaviour it has today;
+  /// `null` status means "never went through the binding step".
+  authBindingId         String?            @map("auth_binding_id") @db.VarChar(64)
+  authBindingStatus     AuthBindingStatus? @map("auth_binding_status")
   isSiteApp             Boolean          @default(false) @map("is_site_app")
   widgetEnabled         Boolean          @default(true) @map("widget_enabled")
   displayOrder          Int              @default(0) @map("display_order")
