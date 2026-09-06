@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "a2009dbd-94bf-4463-975d-ddac09344d7d",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-5.6-terra",
+  "model_resolved": "gpt-5.6-terra",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-09-04T03:52:00.000Z",
+  "finished_at": "2026-09-04T03:58:00.000Z",
+  "verdict": "FAIL",
+  "corrections": [
+    {
+      "path": "apps/core/src/api/routers/apps.ts",
+      "summary": "setAuthBinding now derives the audit actor from the authenticated x-actor-user transport, consistent with SF-04, and accepts the panel's nullable embedded bindingId by normalizing null to omission. This removes the live tRPC input rejection for all current panel callers."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-12",
+      "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+      "summary": "The required browser walkthrough artifact does not exist. The prescribed aioson browser:run command exits before launch with ENOENT, so the clean Flow Deck installation, non-empty config authUrl/bindingId, and post-restart login path are not delivered or verifiable. It is outside this unit's permitted correction files."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-10, AC-ase-11, AC-ase-13",
+      "path": "apps/core/tests/api/apps-auth-binding.test.ts; apps/panel/tests/lib/auth-binding-actions.test.ts",
+      "summary": "IF-ase-06 has no committed core-side router test. The passing panel binding tests mock mutationCall and therefore never validate the production tRPC input, protected procedure, state update, or audit boundary. No allowed unit file is a core test path, so this cannot be corrected within the unit."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-10, AC-ase-11, AC-ase-13",
+      "path": "apps/core/src/audit/types.ts",
+      "summary": "The hand-maintained AuditAction union still omits all five values added by migration 0019. apps.setAuthBinding suppresses that drift with an assertion, so compilation passes but the schema and application audit contracts remain divergent. The type file is outside this unit's correction boundary."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-3-frontend-install",
+      "kind": "contract_change",
+      "text": "Corrected IF-ase-06 contract: apps.setAuthBinding input is { slug, status, bindingId?: string | null, reason?: string }; actor identity is derived only from the secure x-actor-user header that internal-api already sends, never from the body. Current panel calls (including embedded bindingId: null) now match the router. Output remains { ok: true, slug, authBindingId, authBindingStatus }.",
+      "paths": ["apps/core/src/api/routers/apps.ts", "apps/panel/lib/internal-api.ts", "apps/panel/lib/install-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Create the missing flow-deck-binding walkthrough and add an in-repo createCaller test for apps.setAuthBinding before re-running QA. The browser script is the AC-ase-12 acceptance evidence; panel tests alone mock the core boundary.",
+      "paths": [".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json", "apps/core/tests/api/apps-auth-binding.test.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Add auth_service_restart, auth_service_recover, auth_binding_created, auth_binding_failed, and auth_origin_synced to AuditAction in apps/core/src/audit/types.ts, then remove the assertion in apps.ts and use the dedicated restart/recover actions in auth-service.ts.",
+      "paths": ["apps/core/src/audit/types.ts", "apps/core/src/api/routers/apps.ts", "apps/core/src/api/routers/auth-service.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "migration",
+      "command": "pnpm --filter @aioson-play-online/core prisma:migrate:dev",
+      "result": "FAIL in this workspace before database access: Prisma P1012 reports DATABASE_URL is not set. The prescribed command therefore did not complete.",
+      "ac": ["AC-ase-10", "AC-ase-13"]
+    },
+    {
+      "kind": "migration",
+      "command": "Replay apps/core/prisma/migrations/0001..0019 against disposable MariaDB database aioson_qa_ase_0019 in aioson-vps, then inspect apps and install_audit_log",
+      "result": "PASS: the complete MySQL/MariaDB history applied. apps has nullable auth_binding_id varchar(64) and auth_binding_status enum(active, failed, origin_pending, embedded); install_audit_log.action contains the five new values. The disposable database was dropped after inspection.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "migration",
+      "command": "Apply PostgreSQL migrations 0001_init through 0005_phase8_github_deploy and then 0019_app_auth_binding to disposable Postgres database aioson_qa_ase_0019_pg",
+      "result": "PASS for the available pre-0019 baseline: 0019 applied and creates auth_binding_id varchar plus auth_binding_status AuthBindingStatus. The disposable database was dropped afterwards.",
+      "ac": ["AC-ase-10", "AC-ase-13"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core prisma:generate; pnpm --filter @aioson-play-online/core typecheck; pnpm --filter @aioson-play-online/core test",
+      "result": "PASS after correction: Prisma client generated, typecheck exited 0, and Vitest reported 74 files passed / 4 skipped and 587 tests passed / 7 skipped.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 32 files and 415 tests passed, including auth-binding-actions and wizard-form-parity. These tests mock the core mutation boundary; that coverage limitation is recorded as a high finding.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "smoke",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado",
+      "result": "FAIL before browser launch: ENOENT for the required flow-deck-binding.json script.",
+      "ac": ["AC-ase-12"]
+    }
+  ]
+}

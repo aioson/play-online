@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "a26e4bea-1c93-4657-8b71-2cb23be2d86a",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "started_at": "2026-09-04T03:05:00Z",
+  "finished_at": "2026-09-04T03:52:00Z",
+  "verdict": "PASS",
+  "unit": "phase-3-backend",
+  "phase": "3-backend",
+  "capabilities": ["CAP-ase-app-binding"],
+  "acceptance_criteria": ["AC-ase-10", "AC-ase-11", "AC-ase-12", "AC-ase-13"],
+  "files_modified": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts"
+  ],
+  "summary": "Migration 0019 gives App the binding it never had (auth_binding_id, auth_binding_status with active/failed/origin_pending/embedded) and extends AuditAction with the five values the plan's observability row names (auth_service_restart, auth_service_recover, auth_binding_created, auth_binding_failed, auth_origin_synced). The DDL is additive in all three migration sets — nullable columns, an extended enum, no destructive statement — so every app installed before this slice keeps NULL in both columns, which reads as 'never went through the binding step' and never as a failure. apps.setAuthBinding serves IF-ase-06: the panel owns the call to the Auth because only it resolves the owner's Bearer, and the core owns the record and refuses the ones that would lie. 'active' without a bindingId is BAD_REQUEST, which is what keeps the detail from saying 'vínculo com o Auth: ativo' for an app whose VITE_AIOSON_AUTH_BINDING_ID is empty (AC-ase-10); 'failed' is written with its cause into the trail instead of being swallowed (AC-ase-11); 'embedded' clears any id and emits no binding event, because a requires_auth_embedded app deliberately keeps the Phase 6 contract (AC-ase-13 / RULE-ase-06); 'origin_pending' reuses the stored id and needs a binding to exist at all. The read side needed no field: apps.bySlug uses include, so both columns travel with the row, and the panel's app detail reads them straight off Prisma. Verified by applying the whole migration history end to end on a real MariaDB 10.6 and 0019 on a real Postgres 16, both on throwaway databases that were dropped afterwards.",
+  "findings": [
+    {
+      "id": "audit-action-union-still-outside-every-lane-write-path",
+      "severity": "medium",
+      "text": "The five new AuditAction values are in prisma/schema.prisma and in all three 0019 migrations (verified on a live MariaDB: install_audit_log.action now declares 43 values). The hand-maintained union in apps/core/src/audit/types.ts is NOT in this unit's allowed files nor anywhere in the backend lane's write paths, so it still lists 38. Consequence: (1) apps/core/src/api/routers/apps.ts emits the real values through a single documented `event.action as AuditAction` assertion at the audit.log call — the database accepts them because 0019 ships in the same slice, but the type system does not know it yet; (2) logServiceAction in apps/core/src/api/routers/auth-service.ts still borrows 'restart' and 'status_change' with metadata.operation, exactly as phase-1-backend flagged. Integration owner: add the five members to the union, then delete the assertion in apps.ts and switch the two values in auth-service.ts. Both are one-line changes and nothing else depends on the ordering."
+    },
+    {
+      "id": "no-core-test-file-in-this-unit-allowed-set",
+      "severity": "medium",
+      "text": "The unit's allowed files are the two schemas, the three migration.sql and apps/core/src/api/routers/apps.ts — no test file. The plan puts the focused tests for CAP-ase-app-binding in the panel lane (apps/panel/tests/lib/auth-binding-actions.test.ts), and apps/core/tests/api/ has no apps-router file in any lane write path, so IF-ase-06 ships with no committed core-side test. I proved the contract by running the real router through appRouter.createCaller with stubbed prisma/audit from a scratch script outside the repo (21 checks, all pass — see evidence 'if-ase-06-causal-check'), but that run is not a committed artifact. Integration owner: turn it into apps/core/tests/api/apps-auth-binding.test.ts; the script is at %TEMP%/ase-0019-pg-run1/if-ase-06-check.mts and covers AC-ase-10, AC-ase-11, AC-ase-13, NOT_FOUND, idempotency and the protectedProcedure gate."
+    },
+    {
+      "id": "postgres-deploy-script-points-at-the-mysql-migration-set",
+      "severity": "high",
+      "text": "Pre-existing, not introduced here, and it makes AC-ase-12's Postgres half unreachable. `prisma:migrate:deploy:postgres` in apps/core/package.json runs `prisma migrate deploy --schema prisma/schema.postgresql.prisma`; Prisma resolves the migrations directory as the folder next to the schema, which is prisma/migrations — the MySQL set. Nothing in scripts/install.sh (run_migrations, line ~492) or in apps/core/scripts/gen-postgres-schema.mjs swaps prisma/migrations-postgresql into place, so `install.sh --db postgres` would feed backtick-quoted MySQL DDL to Postgres and die on the first statement. The three-set convention and the contract test that enforces it (tests/migrations/delivery-channel-migrations-contract.test.ts) are therefore guarding a set nobody applies. Both files are outside this unit's allowed set. The plan's own harness change for Phase 3 — RG-migrate running prisma:migrate:deploy on a throwaway database — is what turns this from invisible into a failing gate."
+    },
+    {
+      "id": "postgres-migration-0008-fails-to-apply",
+      "severity": "high",
+      "text": "Pre-existing and independent of 0019. Replaying prisma/migrations-postgresql end to end against a throwaway Postgres 16 dies at 0008_dokploy_paas_foundation: `ERROR: column \"status\" is of type \"ServiceStatus\" but expression is of type text` (SQLSTATE 42804) — the backfill INSERT ... SELECT feeds string literals ('application', 'pm2', and a CASE) into enum columns with no cast. 0001-0005 apply cleanly; 0006/0007 are the two pinned Postgres gaps the contract test already documents. So the Postgres history has been unapplicable since 0008 landed, which is consistent with the finding above (nobody ever ran that set). I verified 0019 itself on Postgres by applying it on top of the 0001-0005 state and asserting the result, so 0019 is not the blocker — but a clean Postgres install cannot reach 0019 until 0008 is fixed with explicit ::\"ServiceStatus\" / ::\"ServiceType\" / ::\"ServiceRuntime\" casts."
+    },
+    {
+      "id": "binding-failure-cause-is-durable-in-the-audit-trail-not-in-a-column",
+      "severity": "low",
+      "text": "The Implementation Delta gives App exactly two new columns (authBindingId, authBindingStatus) and no place for the cause, so setAuthBinding writes `reason` to install_audit_log — errorMessage plus metadata.reason on the auth_binding_failed row — and echoes the persisted state back to the caller. That covers AC-ase-11 for the install step (the panel has the cause in hand and shows it), but a card that wants to render 'falhou com causa' after a page reload has to read the latest auth_binding_failed audit row for the slug, not an App column. Flagged for the frontend unit and for QA rather than solved by inventing a third column outside the plan."
+    },
+    {
+      "id": "no-index-on-auth-binding-status",
+      "severity": "low",
+      "text": "buildFailedBindingLookup in apps/core/src/api/services.ts sweeps `where: { authBindingStatus: 'failed' }` on every poll of the Serviços page, and 0019 adds no index for it. Deliberate: `apps` holds one row per installed app (dozens on a real VPS), so the scan is cheaper than the index it would need to maintain. Worth revisiting only if that table ever grows a different order of magnitude."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "migration",
+      "command": "cat apps/core/prisma/migrations/0*/migration.sql | docker exec -i aioson-vps mariadb play_online_ase_0019",
+      "result": "The whole history 0001..0019 applies with no error on the dev-vps MariaDB 10.6.23, on a throwaway database created for the run and dropped afterwards (SHOW DATABASES confirms only aioson_auth, aioson_play_online and the system schemas remain). This is the substance of the unit's `prisma:migrate:dev` gate: the CLI itself could not run because no MySQL is reachable from the host (MariaDB lives inside the aioson-vps container and is not port-mapped), so the migration files were replayed against that same server instead.",
+      "ac": ["AC-ase-10", "AC-ase-13"]
+    },
+    {
+      "kind": "migration",
+      "command": "docker exec aioson-vps mariadb play_online_ase_0019 -e \"SHOW COLUMNS FROM apps WHERE Field LIKE 'auth_binding%'\" and information_schema COLUMN_TYPE for install_audit_log.action",
+      "result": "apps.auth_binding_id = varchar(64) NULL; apps.auth_binding_status = enum('active','failed','origin_pending','embedded') NULL; install_audit_log.action = 43 values ending in auth_service_restart, auth_service_recover, auth_binding_created, auth_binding_failed, auth_origin_synced. The shape the schema declares is the shape the database got.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "migration",
+      "command": "prisma db execute --url postgresql://play:playpw@127.0.0.1:15432/play_online_ase_0019 --file prisma/migrations-postgresql/0019_app_auth_binding/migration.sql, then an assertion script",
+      "result": "0019 applies on Postgres 16 and a DO block asserts both columns (varchar, nullable), all four AuthBindingStatus labels and all five new AuditAction labels. A negative control asserting a value that does not exist raises as expected, so the assertion is not vacuous. Applied on top of the 0001-0005 state because the full Postgres history dies at 0008 (see finding postgres-migration-0008-fails-to-apply). Scratch database dropped after the run.",
+      "ac": ["AC-ase-10", "AC-ase-13"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "74 files passed, 4 skipped — 587 tests passed, 7 skipped. Same count as the phase-1-backend baseline: this unit adds no test file (see finding no-core-test-file-in-this-unit-allowed-set). The directory-sweep guard in tests/migrations/delivery-channel-migrations-contract.test.ts now covers 0019 without being edited — it enumerates the three sets, so it proves 0019 exists in all three and that migrations-mysql/0019 is byte-identical to migrations/0019.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core typecheck (tsc --noEmit) after prisma generate",
+      "result": "Clean. The Prisma client was regenerated from the edited schema, so App.authBindingId / App.authBindingStatus are real fields on the client — which is also what makes buildFailedBindingLookup in api/services.ts (phase-1's forward-declared query for the AC-ase-03 signal) start answering instead of being rejected by Prisma.",
+      "ac": ["AC-ase-10"]
+    },
+    {
+      "kind": "manual",
+      "id": "if-ase-06-causal-check",
+      "command": "pnpm exec tsx %TEMP%/ase-0019-pg-run1/if-ase-06-check.mts — appRouter.createCaller against the real router with stubbed prisma/audit",
+      "result": "21/21 checks pass. active returns and persists the id and audits auth_binding_created/success; active without bindingId is BAD_REQUEST with nothing written; each of the three AC-ase-11 causes (no_session, unavailable, rejected) persists status failed and audits auth_binding_failed/fail carrying the cause in errorMessage and metadata.reason; a failed re-bind preserves the stored id; embedded clears the id and emits no audit event; embedded + bindingId is BAD_REQUEST; origin_pending reuses the stored id and audits auth_origin_synced/partial, and is BAD_REQUEST when no binding exists anywhere; an unknown slug is NOT_FOUND; the same input twice returns the same result; an unauthenticated transport is UNAUTHORIZED before anything is read.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "manual",
+      "command": "node %TEMP%/ase-0019-pg-run1/enum-parity.mjs — schema.prisma vs the MySQL 0019",
+      "result": "AuditAction: 43 values on both sides, same order, none missing or extra. Both new columns are @map'd in the App model and present in the migration. All four AuthBindingStatus labels appear in the MySQL DDL. This is the drift a MODIFY COLUMN ENUM silently produces when someone adds a value to only one of the two files.",
+      "ac": ["AC-ase-13"]
+    },
+    {
+      "kind": "not_run",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json (AC-ase-12) and pnpm --filter @aioson-play-online/panel test (AC-ase-10/11/13 panel half)",
+      "result": "Out of this unit's scope and files: AC-ase-12 needs the install path, the walkthrough JSON and the dev-vps README, which belong to the frontend-install unit and to the integration owner; the panel suite covers apps/panel/lib/install-actions.ts and wizard-actions.ts, which unit 3-frontend-install owns. This unit delivers the persistence and the tRPC contract those two depend on."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-3-frontend-install",
+      "kind": "contract_change",
+      "text": "IF-ase-06 as served. Procedure: apps.setAuthBinding (tRPC mutation, so mutationCall('apps.setAuthBinding', input) from lib/internal-api.ts). Input: {slug, status: 'active'|'failed'|'origin_pending'|'embedded', bindingId?: string (1..64), reason?: string (1..255), actorUserId: string}. actorUserId stays in the body like every other mutation in the apps router (install, uninstall, env.set); the x-actor-user header your call already sends is not read by this procedure. Output: {ok: true, slug, authBindingId: string|null, authBindingStatus} — use the returned authBindingId as the value for VITE_AIOSON_AUTH_BINDING_ID rather than the one you sent, so the env and the row can never disagree. Refusals, all TRPCError so InternalApiResult gives you ok:false with code: NOT_FOUND for an unknown slug; BAD_REQUEST for status 'active' with no bindingId (this is the guard behind AC-ase-10 — record 'failed' with the cause instead of 'active' with an empty id), for status 'embedded' with a bindingId (RULE-ase-06), and for status 'origin_pending' when neither the input nor the row has a binding. 'failed' accepts your auth-service-client reason verbatim ('no_session' | 'expired' | 'misconfigured' | 'unavailable' | 'rejected') and preserves whatever bindingId the app already had. Re-running with the same input is idempotent, which is what 'tentar de novo' and a reinstall both need. The durable cause of a failure is the install_audit_log row (action auth_binding_failed, errorMessage and metadata.reason), not an App column — AuthBindingCard has to read that row if it wants to show the cause after a reload.",
+      "paths": ["apps/core/src/api/routers/apps.ts"]
+    },
+    {
+      "to": "unit:phase-3-frontend-install",
+      "kind": "note",
+      "text": "The read side needs nothing new from the core. App gained auth_binding_id and auth_binding_status, and apps/panel/app/(panel)/apps/[slug]/page.tsx already reads the app row through prisma.app.findUnique, so AuthBindingCard can select both columns directly. apps.bySlug also returns them (it uses include, not select) if you prefer the tRPC path. Column semantics: NULL = the app never went through the binding step (every app installed before this migration), which is not a failure and should not render as one.",
+      "paths": ["apps/core/prisma/schema.prisma"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Two one-line follow-ups that need apps/core/src/audit/types.ts, which is outside every write path in the backend lane. (1) Add the five members to the AuditAction union: auth_service_restart, auth_service_recover, auth_binding_created, auth_binding_failed, auth_origin_synced — schema.prisma and all three 0019 migrations already declare them and a live MariaDB accepts them. (2) Then delete the `event.action as AuditAction` assertion in apps/core/src/api/routers/apps.ts (the comment there marks the exact spot) and switch logServiceAction in apps/core/src/api/routers/auth-service.ts from 'restart'/'status_change' to 'auth_service_restart'/'auth_service_recover', dropping the paragraph of its doc comment that explains the stopgap. This closes the hook phase-1-backend left for this unit; I could not close it here because neither file is in my allowed set.",
+      "paths": ["apps/core/src/audit/types.ts", "apps/core/src/api/routers/apps.ts", "apps/core/src/api/routers/auth-service.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "IF-ase-06 has no committed core-side test — the unit's allowed files contain no test path and apps/core/tests/api/ has no apps-router file in any lane write path. The contract is proven by a scratch run through appRouter.createCaller (21 checks, listed in evidence if-ase-06-causal-check, script at %TEMP%/ase-0019-pg-run1/if-ase-06-check.mts); promoting it to apps/core/tests/api/apps-auth-binding.test.ts is a mechanical port — the stub is just {prisma:{app:{findUnique,update}}, audit:{log}} and the existing tests/api/routers.test.ts shows the same pattern.",
+      "paths": ["apps/core/tests/api/apps-auth-binding.test.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "The Phase 3 harness change (RG-migrate running prisma:migrate:deploy on a throwaway database) will fail on the Postgres side for two reasons that predate this feature: prisma:migrate:deploy:postgres feeds Prisma the MySQL migration folder, and migrations-postgresql/0008_dokploy_paas_foundation fails with SQLSTATE 42804 on uncast enum literals. Both files (apps/core/package.json, the 0008 SQL) are outside this unit's allowed set, so I left them alone. Assumption I proceeded under: RG-migrate is expected to run MariaDB green and Postgres is a known-broken lane to be repaired by whoever owns the PaaS surface — if instead AC-ase-12's Postgres half is meant to be green in this feature, that repair needs an owner and a unit.",
+      "paths": ["apps/core/package.json", "apps/core/prisma/migrations-postgresql/0008_dokploy_paas_foundation/migration.sql", "scripts/install.sh"]
+    }
+  ]
+}

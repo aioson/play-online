@@ -1,0 +1,102 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:1000a63dc771652da615eb0f000cd16e799797e4251d7cf641f992b69b1dcf0b",
+  "feature_slug": "auth-servico-embarcado",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+    "sha256": "7a6799ad32a3c44c39ffc5f3c981ab71c5887db49cfde6917288eae4bae56455"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Auditoria independente do briefing com 13 findings em refinement-findings.json (6 bloqueantes). Pass 1: enquadramento sólido (problema separado da solução, JTBD de dois atores, 16 promessas com estado, fontes re-hasheadas sem perda). Pass 2 encontrou duas suposições de sistema atual contraditas pelo código que o Product precisa absorver como capacidades: o SDK não tem modo 'serviço remoto' (resolve client/standalone só por AIOSON_PLAY_HOST) e as origens permitidas no Auth não acompanham o ciclo de vida dos domínios do painel. Quatro decisões ficam com o dono (forma da superfície, e-mail, recorte do kit, reinício do serviço) e a dispensa do protótipo declarada em 04/set precisa ser confirmada no round para virar autoridade.",
+  "findings": [
+    {
+      "id": "REVIEW-RFN-001",
+      "lens": "assumptions",
+      "status": "open",
+      "severity": "warning",
+      "description": "O briefing assume que o SDK atual atende Node/Next contra auth.dominio.com. O código resolve o modo apenas por AIOSON_PLAY_HOST: ausente → standalone com motor embedded. Um app Next no VPS cairia em embedded mesmo com VITE_AIOSON_AUTH_URL definido. Findings F4.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/refinement-findings.json", "detail": "F4: sdk/src/core/mode.ts, sdk/src/next/factory.ts, sdk/src/next/route-handler.ts no repo aioson-auth" },
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/briefings.md", "detail": "## Proposed solution item 4 e PROM-09" }
+      ],
+      "impact": "Sem um modo 'service' no SDK a promessa 'fácil para Next' não se cumpre e o app cria tabelas embedded no próprio banco.",
+      "recommendation": "Product registra capacidade nova no SDK (modo service por AIOSON_AUTH_URL) com AC de app Next de exemplo autenticando no serviço sem tabelas locais.",
+      "alternatives": ["Restringir o v1 ao entry react/Vite (como o Flow Deck) e adiar Next — reduz a promessa PROM-08."],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Apps Next já publicados com o SDK 0.2 podem estar rodando embedded sem saber."
+    },
+    {
+      "id": "REVIEW-RFN-002",
+      "lens": "future-state",
+      "status": "open",
+      "severity": "warning",
+      "description": "Depois do primeiro login, o cliente vincula um segundo domínio ao app em /domains e o login passa a falhar por CORS/redirect: as origens permitidas do Auth só são gravadas na instalação e o instalador compara por igualdade exata. Findings F5.",
+      "evidence": [
+        { "type": "artifact", "path": "scripts/install.sh", "detail": "linha 642: ALLOWED_ORIGINS comparado por igualdade exata; 649: allowed_origins_json gravado ao criar o vínculo" },
+        { "type": "artifact", "path": "apps/core/src/api/routers/domains.ts", "detail": "publicIp/probe/bindDocker; nenhuma chamada ao Auth ao vincular domínio" }
+      ],
+      "impact": "PROM-03 ('todos os domínios e subdomínios') não se cumpre sem sincronização no ciclo de vida do AppDomain.",
+      "recommendation": "Capacidade: sincronizar origens e redirect allowlist do binding ao vincular, trocar esquema ou remover domínio, com falha visível.",
+      "alternatives": ["Aceitar wildcard por apex no Auth — rejeitado: o serviço compara origem exata por segurança e o plano §13 proíbe wildcard em produção."],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Domínios vinculados antes da feature precisam de backfill único."
+    },
+    {
+      "id": "REVIEW-RFN-003",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Forma da superfície Serviços (F1), transporte de e-mail (F2), recorte do kit (F3) e privilégio de reinício (F6) são escolhas do dono que mudam o tamanho do PRD. Todas têm opção recomendada com evidência.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/refinement-findings.json", "detail": "F1, F2, F3, F6 com options e recommended: true" },
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/review.html", "detail": "cards de decisão para o dono" }
+      ],
+      "impact": "Sem as respostas o Product escreve escopo aberto em quatro eixos.",
+      "recommendation": "Responder no review.html; defaults recomendados: nav Serviços, SMTP opcional, núcleo v1, sudoers restrito.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Nenhum além do próprio adiamento."
+    },
+    {
+      "id": "REVIEW-RFN-004",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O dono dispensou o protótipo em 04/set ('Não precisa fazer o protótipo, siga direto para o product'). A superfície é visual; a dispensa precisa ser confirmada no round (F12) para o briefing registrar prototype: not_applicable com baseline = painel v1, como play-online-refoundation.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/briefings.md", "detail": "frontmatter prototype: pending" },
+        { "type": "artifact", "path": ".aioson/briefings/play-online-refoundation/briefings.md", "detail": "precedente prototype: not_applicable com baseline painel v1" }
+      ],
+      "impact": "briefing:approve recusa enquanto o campo ficar pending.",
+      "recommendation": "Aceitar F12 'sem-prototipo'; o @refiner reflete o campo no apply com a instrução do dono citada.",
+      "alternatives": ["Construir o protótipo da superfície Serviços (mais um round)."],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "A forma escolhida em F1 vira contrato textual sem validação visual prévia."
+    },
+    {
+      "id": "REVIEW-RFN-005",
+      "lens": "problem",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Inventário de fontes re-hasheado: 2 fontes presentes, 0 ausentes, 16 promessas (12 required), 0 research sem pin, nenhuma promessa descartada. O único item do verificador é source_coverage_missing, que pertence ao PRD.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/briefings.md", "detail": "### Source Inventory e ### Source Promise Map" }
+      ],
+      "impact": "Nenhum.",
+      "recommendation": "Nenhuma ação.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Nenhum."
+    }
+  ],
+  "completed_at": "2026-09-04T01:40:00.000Z"
+}

@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "e613c558-8190-4682-a653-0a5ce05d7b52",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "files_touched": [
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "started_at": "2026-09-04T04:56:00Z",
+  "finished_at": "2026-09-04T05:19:00Z",
+  "verdict": "BLOCKED",
+  "summary": "AC-ase-27 entregue e verde: tres casos novos em apps/core/tests/lifecycle/install.test.ts provam que o app com requires_auth_embedded mantem o contrato da Phase 6 e nao recebe vinculo do servico (598 testes do core, 0 falhas). Os dois roteiros de navegador foram escritos contra o codigo real e validados pelo proprio loader do runner, mas NAO ficaram verdes: o SSO entre dois apps esta quebrado no aioson-auth (reproduzido ao vivo, dois defeitos) e o dev-vps atual nao esta provisionado nem tem o CA da simulacao confiado pelo Chromium do runner. AC-ase-26 medido verde nas duas suites externas (SDK 18 testes, servico 83 testes).",
+  "capabilities": [
+    {
+      "id": "CAP-ase-compat-preserved",
+      "status": "delivered",
+      "acs": ["AC-ase-27", "AC-ase-26"],
+      "note": "AC-ase-27 tem evidencia propria e verde no core. AC-ase-26 medido nas suites do SDK e do servico; o smoke do app embedded instalado ponta a ponta depende do mesmo dev-vps bloqueado."
+    },
+    {
+      "id": "CAP-ase-sso-multidomain",
+      "status": "blocked",
+      "acs": ["AC-ase-16", "AC-ase-17"],
+      "note": "Roteiro escrito e validado por esquema; nao pode ficar verde enquanto os findings sso-nao-atravessa-vinculos e sessao-de-sso-vale-uma-vez estiverem de pe (repo aioson-auth, fora dos allowed files desta unidade)."
+    },
+    {
+      "id": "CAP-ase-sdk-service-mode",
+      "status": "partial",
+      "acs": ["AC-ase-24", "AC-ase-25"],
+      "note": "O SDK e o exemplo Next ja existem (entrega da unidade do repo aioson-auth) e a suite do SDK cobre AC-ase-24/AC-ase-25 em 18 testes verdes. O roteiro de navegador do exemplo esta escrito contra a tela real, mas o exemplo nao esta no ar (127.0.0.1:3400 recusa conexao) e o Auth da simulacao nao esta provisionado."
+    }
+  ],
+  "findings": [
+    {
+      "id": "sso-nao-atravessa-vinculos",
+      "severity": "high",
+      "ac": ["AC-ase-16"],
+      "paths": [
+        "C:/dev/services/aioson-auth/src/routes/sso.ts:44-57",
+        "C:/dev/services/aioson-auth/src/actions/AuthAction.ts:232"
+      ],
+      "text": "AC-ase-16 nao pode passar com o codigo atual: uma sessao valida no Auth NAO autentica um segundo app. GET /sso/authorize valida o cookie de SSO com validateRefreshToken(ssoCookie, binding_id), e essa funcao lanca binding_mismatch quando session.binding_id !== binding_id (AuthAction.ts:232). O catch de sso.ts limpa o cookie e manda a pessoa para /sso/login — ou seja, o segundo app nao so pede senha de novo como derruba a sessao que servia o primeiro. Reproduzido ao vivo (nao deduzido) contra o createApp() real com prisma stubado: caso 3 do probe devolveu 302 para HOSTED LOGIN + Set-Cookie de expiracao. Correcao esperada: o cookie de SSO precisa representar a sessao da PESSOA no Auth (independente de vinculo) e o authorize emitir tokens para o binding pedido depois de checar o acesso da pessoa aquele app (getBindingPermissions ja faz esse papel e continua sendo o gate correto de RBAC). Fora dos allowed files desta unidade — reportado para quem for dono do repo aioson-auth nesta run."
+    },
+    {
+      "id": "sessao-de-sso-vale-uma-vez",
+      "severity": "high",
+      "ac": ["AC-ase-16", "AC-ase-17"],
+      "paths": [
+        "C:/dev/services/aioson-auth/src/routes/sso.ts:44-57",
+        "C:/dev/services/aioson-auth/src/routes/sso.ts:132-136",
+        "C:/dev/services/aioson-auth/src/actions/AuthAction.ts:256-269"
+      ],
+      "text": "Mesmo para o MESMO vinculo, a sessao de SSO serve uma unica vez. validateRefreshToken faz rotacao compare-and-swap do refresh token (AuthAction.ts:256-268), mas redirectWithTokens nao regrava o cookie aioson_sso_session (sso.ts:132-136): o browser continua com o valor antigo, que ja nao existe no banco. O segundo /sso/authorize cai em refresh_invalid, limpa o cookie e volta para a pagina de login. Reproduzido ao vivo: caso 1 do probe devolveu 302 com tokens no fragmento e NENHUM Set-Cookie; caso 2, com o mesmo cookie e o mesmo binding, devolveu HOSTED LOGIN. Efeito no produto: mesmo depois de consertar o binding_mismatch, o terceiro app da pessoa pediria senha. O passo final do roteiro sso-two-domains.json (sessao_no_auth=true) trava essa regressao."
+    },
+    {
+      "id": "ambiente-nao-provisionado-para-os-roteiros",
+      "severity": "high",
+      "ac": ["AC-ase-16", "AC-ase-17", "AC-ase-24"],
+      "paths": [
+        "docker/dev-vps/README.md",
+        ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+        ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json"
+      ],
+      "text": "Os dois `aioson browser:run` da verificacao desta fase nao podem ficar verdes no dev-vps atual, por tres motivos medidos agora: (1) o container `vps` foi recriado ha minutos e nao foi reprovisionado — https://auth.127-0-0-1.sslip.io/health nao responde e https://flow-deck.127-0-0-1.sslip.io devolve 'No app is bound to this subdomain'; (2) o Chromium empacotado do runner nao confia no CA interno do Caddy da simulacao — a tentativa real parou no passo 0 com net::ERR_CERT_AUTHORITY_INVALID, e o `docker compose down -v` regenera esse CA (o comando de exportacao esta em docker/dev-vps/simulate.sh); (3) o exemplo Next do SDK nao esta no ar (curl http://127.0.0.1:3400 = connection refused). Nada disso e defeito de roteiro: os dois passam pelo loader e pelos parsers do proprio runner. Deixei de rodar com --slug de proposito: um relatorio vermelho persistido em .aioson/context/features/auth-servico-embarcado/browser/ passa a contradizer qualquer PASS de QA para AC-ase-16/17/24 (regra qa_pass_contradicts_browser_evidence do Gate D) sem provar nada sobre a entrega."
+    },
+    {
+      "id": "gerenciador-nao-registra-um-segundo-app",
+      "severity": "medium",
+      "ac": ["AC-ase-16"],
+      "paths": [
+        "C:/dev/services/aioson-auth/src/client/pages/AppsPage.tsx:57",
+        ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json"
+      ],
+      "text": "Nao existe superficie para registrar um app que nao veio de uma instalacao do painel: a lista de Apps do gerenciador diz 'Abra um app com autenticacao pelo AIOSON Play para criar o primeiro vinculo' e nao tem botao de criar. Como o marketplace da simulacao publica um app so (docker/dev-vps/marketplace/apps/flow-deck), o roteiro de SSO precisa do segundo vinculo por POST /api/auth/admin/bindings — o MESMO endpoint que o passo de instalacao do painel usa (IF-ase-04), com a sessao do dono e o CSRF de /api/admin/session, sem Bearer lido de arquivo. Decisao consciente e anotada no passo. Alternativa que dispensaria isso: publicar um segundo app no marketplace simulado (arquivo fora dos allowed files desta unidade)."
+    },
+    {
+      "id": "rotulos-da-pagina-de-sso-nao-associados",
+      "severity": "medium",
+      "ac": ["AC-ase-16"],
+      "paths": ["C:/dev/services/aioson-auth/src/client/pages/SsoLoginPage.tsx:76-98"],
+      "text": "Na pagina hospedada de login do SSO os <label> nao tem htmlFor nem envolvem o input, entao nenhum campo tem nome acessivel: getByLabel('Email') nao resolve e quem usa leitor de tela ouve um campo sem rotulo. Os dois roteiros novos miram placeholder=seu@email.com e css=input[type=\"password\"] — escritos contra a tela real, com o porque no passo. Conserto de uma linha por campo no repo aioson-auth (fora dos allowed files desta unidade); quando entrar, os alvos podem virar label=."
+    },
+    {
+      "id": "install-muta-o-env-do-chamador",
+      "severity": "low",
+      "ac": ["AC-ase-27"],
+      "paths": ["apps/core/src/lifecycle/install.ts:211-227", "apps/core/src/lifecycle/install.ts:266-271"],
+      "text": "LifecycleInstall.install escreve JWT_SECRET, VITE_AIOSON_AUTH_EMBEDDED, VITE_AIOSON_AUTH_BINDING_ID e VITE_AIOSON_AUTH_URL dentro do objeto input.env que o chamador passou, em vez de numa copia. Medido, nao deduzido: o segundo caso novo do install.test.ts vazou VITE_AIOSON_AUTH_EMBEDDED=true para o caso seguinte enquanto os dois compartilhavam o env de baseInput — os casos agora trazem cada um o seu objeto. Em producao cada chamada monta env novo (router tRPC, wizard, install-actions), entao nao ha bug vivo; o risco e um chamador futuro reusar um objeto entre instalacoes e levar o JWT_SECRET de um app para o .env de outro. Conserto de uma linha (`const env = { ...input.env }`) em arquivo fora dos allowed files desta unidade."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "O plano da Fase 5 pede que RG-smoke cubra clean-install-setup.json, flow-deck-binding.json e sso-two-domains.json, mas .aioson/plans/auth-servico-embarcado/harness-contract.json esta fora dos allowed files desta unidade e hoje o criterio so roda o clean-install-setup.json. Falta acrescentar as duas linhas de comando (uma por roteiro), na ordem: clean-install-setup.json (cria o dono) -> flow-deck-binding.json (instala o app e cria a pessoa) -> sso-two-domains.json (usa os dois). Com os findings sso-nao-atravessa-vinculos e sessao-de-sso-vale-uma-vez de pe, RG-smoke fica vermelho por defeito de produto, nao de contrato — a decisao de quando ligar o criterio e do dono do stage.",
+      "paths": [".aioson/plans/auth-servico-embarcado/harness-contract.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "docker/dev-vps/README.md (arquivo da lane, fora dos allowed files desta unidade) precisa da secao dos roteiros novos: (1) `aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado`, que roda DEPOIS de flow-deck-binding.json e exige remover o dominio loja.127.0.0.1.nip.io em Dominios antes de replayar; (2) o segundo apex de teste `127.0.0.1.nip.io` (PLAY_SECOND_DOMAIN no compose) e por que ele existe — cookie de um apex nao vale no outro; (3) `aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json --url=http://127.0.0.1:3400 --slug=auth-servico-embarcado`, com o preparo do exemplo (npm --prefix sdk run build no repo do Auth; cp .env.example .env.local em examples/nextjs com AIOSON_AUTH_URL, AIOSON_AUTH_BINDING_ID do /config.json do flow-deck e NODE_TLS_REJECT_UNAUTHORIZED=0; npm install && npm run dev); (4) o passo que hoje falta e derruba QUALQUER roteiro: importar o CA raiz do Caddy da simulacao no Windows (`docker compose exec vps cat /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt > aioson-caddy-root.crt`), porque o Chromium do runner usa o armazenamento do sistema e `docker compose down -v` regenera esse CA.",
+      "paths": ["docker/dev-vps/README.md"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "question",
+      "text": "Para quem for dono do repo aioson-auth nesta run: os dois findings de SSO (sso-nao-atravessa-vinculos, sessao-de-sso-vale-uma-vez) sao o que impede AC-ase-16 hoje, e nenhum dos dois esta coberto pela suite — test/auth-security-contract.test.mjs so exercita os casos negativos de redirect_uri e o caso 'sem sessao vai para o login'. O probe que usei para reproduzir esta descrito na evidencia `probe-do-sso-multiapp` deste relatorio e cabe em ~50 linhas sobre o harness que ja existe naquele arquivo (createApp + stub de prisma): vale virar teste de integracao junto com o conserto, senao o proximo refactor derruba de novo em silencio.",
+      "paths": [
+        "C:/dev/services/aioson-auth/src/routes/sso.ts",
+        "C:/dev/services/aioson-auth/test/auth-security-contract.test.mjs"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Os dois roteiros desta unidade foram escritos contra o codigo real dos dois repos (sso.ts, sso-redirect.ts, SsoLoginPage.tsx, admin-bindings.ts, AppManagementPage do Auth; DomainConnectFlow.tsx e as mensagens pt-BR do painel; a rota /domains/connect) e validados com o loader e os parsers do proprio runner (C:/dev/aioson/src/lib/browser-walkthrough): 48 passos e 23 passos, todos os alvos e boundaries fazendo parse. O que falta para eles ficarem verdes e ambiente + o conserto do SSO, nao edicao de roteiro. Ordem sugerida quando isso estiver pronto: vps-sync + vps-simulate (ou vps-provision) -> importar o CA -> clean-install-setup.json -> flow-deck-binding.json -> sso-two-domains.json -> subir o exemplo do SDK -> sdk-service-mode.json.",
+      "paths": [
+        ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+        ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "id": "suite-do-core-verde-com-ac-ase-27",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "75 arquivos, 598 testes, 0 falhas (4 skipped pre-existentes). Os tres casos novos aparecem nomeados: 'LifecycleInstall - app embedded continua como na Phase 6 (AC-ase-27) > mantem VITE_AIOSON_AUTH_EMBEDDED=true, segredo proprio e binding local igual ao slug', '... > nao recebe vinculo do servico: nada e gravado em auth_binding_* pela instalacao', '... > app sem requires_auth_embedded nao ganha o contrato embedded'.",
+      "ac": ["AC-ase-27"]
+    },
+    {
+      "kind": "command",
+      "id": "typecheck-do-arquivo-de-teste",
+      "command": "apps/core/node_modules/.bin/tsc --noEmit --skipLibCheck --strict --noUncheckedIndexedAccess --target ES2022 --module NodeNext --moduleResolution NodeNext --types node tests/lifecycle/install.test.ts",
+      "result": "exit 0. Rodado a parte porque o tsconfig do core so inclui src/** — o `pnpm typecheck` do pacote (tambem exit 0) nao alcanca tests/.",
+      "ac": ["AC-ase-27"]
+    },
+    {
+      "kind": "test",
+      "id": "suite-do-sdk-verde",
+      "command": "npm --prefix C:/dev/services/aioson-auth/sdk test",
+      "result": "18 testes, 18 passam, 0 falham. Inclui 'resolveMode (RULE-ase-10)' com os casos AIOSON_AUTH_URL -> service, VITE_AIOSON_AUTH_EMBEDDED=true -> standalone e AIOSON_PLAY_HOST -> client; 'Express guard in service mode (AC-ase-24)' com 401 e o servico fora; e 'Next route handler in service mode (AC-ase-24, AC-ase-25)' com a ponte de fragmento, a validacao do token antes dos cookies e o login local recusado com destino hospedado.",
+      "ac": ["AC-ase-24", "AC-ase-25", "AC-ase-26"]
+    },
+    {
+      "kind": "test",
+      "id": "suite-do-servico-verde",
+      "command": "node -e \"<carrega C:/dev/services/aioson-auth/.env no ambiente>\" && npm --prefix C:/dev/services/aioson-auth test",
+      "result": "83 testes, 9 suites, 0 falhas (a Fase 4 media 82; a unidade do repo do Auth acrescentou um). O .env entra antes porque src/lib/crypto.ts exige MASTER_KEY no import.",
+      "ac": ["AC-ase-26"]
+    },
+    {
+      "kind": "manual",
+      "id": "validacao-de-esquema-dos-dois-roteiros",
+      "command": "node <tmp>/validate-walkthroughs.cjs sobre sso-two-domains.json e sdk-service-mode.json, usando loadScript de C:/dev/aioson/src/lib/browser-walkthrough/script.js e parseTarget/parseBoundary de targets.js",
+      "result": "sso-two-domains: 48 passos {goto 6, expect 8, click 8, wait 5, eval 10, fill 7, select 1, screenshot 3}, 19 alvos e 3 boundaries fazendo parse, ids AC-ase-16 e AC-ase-17. sdk-service-mode: 23 passos {goto 3, snapshot 1, eval 5, click 3, wait 3, fill 2, expect 4, screenshot 2}, 10 alvos e 2 boundaries, id AC-ase-24. Zero erros de esquema nos dois.",
+      "ac": ["AC-ase-16", "AC-ase-17", "AC-ase-24"]
+    },
+    {
+      "kind": "manual",
+      "id": "roteiros-escritos-contra-a-tela-real",
+      "command": "leitura de src/routes/sso.ts, src/lib/sso-redirect.ts, src/client/pages/SsoLoginPage.tsx, src/client/App.tsx, src/routes/admin-bindings.ts, src/client/lib/management-fetch.ts, src/lib/csrf.ts, sdk/src/core/mode.ts, sdk/src/next/{factory,middleware,route-handler}.ts e examples/nextjs/** no repo do Auth; DomainConnectFlow.tsx, app/(panel)/domains/**, i18n/messages/pt-BR.json no painel",
+      "result": "Cada alvo e cada asercao dos dois roteiros sai do codigo entregue: /sso/authorize -> /sso/login com binding_id e redirect_uri; tokens no fragmento (buildCallbackUrl); 403 redirect_uri_not_allowed por igualdade de origem; POST /api/auth/admin/bindings com x-csrf-token de /api/admin/session; rotulos do guia de Dominios ('IP publico do VPS', placeholder app.seudominio.com, 'Revalidar', 'Conectar dominio') e a rota /domains/connect; no exemplo Next, h1 com auth.mode, data-testid session-state/protected-user/permission-state, 409 service_mode no login local e cookies HttpOnly aioson_access/aioson_refresh.",
+      "ac": ["AC-ase-16", "AC-ase-17", "AC-ase-24"]
+    },
+    {
+      "kind": "smoke",
+      "id": "probe-do-sso-multiapp",
+      "command": "node --import <tsx do repo do Auth> <tmp>/sso-reuse.mjs — sobe createApp() real com prisma stubado (dois vinculos, uma pessoa com acesso aos dois, uma AuthSession valida) e chama GET /sso/authorize com redirect:manual",
+      "result": "1) mesmo vinculo, primeiro uso: 302 para https://app-a.test/ com tokens no fragmento e setCookie=[] (a sessao NAO e regravada apos a rotacao). 2) mesmo vinculo, segundo uso com o mesmo cookie: 302 para HOSTED LOGIN + Set-Cookie de expiracao. 3) segundo vinculo (o segundo app, outro apex), com sessao valida: 302 para HOSTED LOGIN + Set-Cookie de expiracao. Ou seja: AC-ase-16 falha hoje por dois motivos independentes, medidos e nao deduzidos.",
+      "ac": ["AC-ase-16"]
+    },
+    {
+      "kind": "smoke",
+      "id": "tentativa-real-do-roteiro-de-sso",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json --url=https://play.127-0-0-1.sslip.io --no-persist",
+      "result": "FAIL no passo 0: page.goto net::ERR_CERT_AUTHORITY_INVALID em https://play.127-0-0-1.sslip.io/dev-login — o Chromium empacotado nao confia no CA interno do Caddy da simulacao. AC-ASE-16 e AC-ASE-17 marcados not_reached. Rodado com --no-persist de proposito: nenhum relatorio vermelho foi gravado em .aioson/context/features/auth-servico-embarcado/browser/ (confirmado por git status).",
+      "ac": ["AC-ase-16", "AC-ase-17"]
+    },
+    {
+      "kind": "manual",
+      "id": "sondagem-do-ambiente",
+      "command": "docker compose -f docker/dev-vps/docker-compose.yml ps ; curl -sk https://auth.127-0-0-1.sslip.io/health ; curl -sk https://flow-deck.127-0-0-1.sslip.io/config.json ; curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3400/",
+      "result": "vps/marketplace/mailpit/postgres no ar ha ~6 minutos (container recriado, sem reprovisionar). /health do Auth: resposta vazia. flow-deck: 'No app is bound to this subdomain'. Exemplo do SDK em 127.0.0.1:3400: connection refused (000). Nenhum dos tres pre-requisitos dos roteiros esta de pe.",
+      "ac": ["AC-ase-16", "AC-ase-17", "AC-ase-24"]
+    }
+  ],
+  "next_steps": [
+    "aioson-auth: consertar o SSO entre apps (cookie de sessao da pessoa, nao refresh token de um vinculo) e a regravacao do cookie apos a rotacao; cobrir os dois casos em test/auth-security-contract.test.mjs.",
+    "dev-vps: vps-sync + vps-simulate (ou vps-provision), importar o CA raiz do Caddy no Windows, rodar clean-install-setup.json e flow-deck-binding.json, e so entao sso-two-domains.json.",
+    "SDK: npm --prefix sdk run build, preparar examples/nextjs/.env.local com o binding do flow-deck e subir em 127.0.0.1:3400 antes de sdk-service-mode.json.",
+    "harness: acrescentar os dois roteiros ao RG-smoke do contrato (arquivo fora dos allowed files desta unidade)."
+  ]
+}

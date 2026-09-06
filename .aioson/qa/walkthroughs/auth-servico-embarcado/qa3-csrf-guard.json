@@ -1,0 +1,12 @@
+{
+  "name": "qa3-csrf-guard",
+  "feature": "auth-servico-embarcado",
+  "url": "https://auth.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    { "do": "goto", "url": "/auth/apps", "note": "QA passagem 3: AC-ase-07 medido de dentro da sessao administrativa viva aberta pelo handoff — o cookie vai na requisicao automaticamente, e a unica variavel e o cabecalho CSRF." },
+    { "do": "expect", "contains": "flow-deck", "note": "QA: a sessao administrativa esta de pe" },
+    { "do": "eval", "expression": "fetch('/api/auth/settings', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(r => 'no-csrf=' + r.status)", "equals": "no-csrf=403", "ac": "AC-ase-07", "note": "QA: mutacao administrativa autenticada por cookie, sem token CSRF — recusada com 403, nao aplicada" },
+    { "do": "eval", "expression": "fetch('/api/auth/settings', { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'x-csrf-token': 'forjado-por-qa' }, body: '{}' }).then(r => 'bad-csrf=' + r.status)", "equals": "bad-csrf=403", "ac": "AC-ase-07", "note": "QA: um token CSRF inventado tambem e recusado — a guarda compara, nao so verifica presenca" }
+  ]
+}

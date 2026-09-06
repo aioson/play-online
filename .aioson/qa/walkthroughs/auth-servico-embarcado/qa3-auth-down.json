@@ -1,0 +1,27 @@
+{
+  "name": "qa3-auth-down",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/services", "note": "QA passagem 3: precondicao montada fora do roteiro — systemctl stop aioson-auth.service no host, e qa3.127-0-0-1.sslip.io ainda nao vinculado neste provisionamento." },
+    { "do": "expect", "text": "Parado", "ac": "AC-ase-02", "note": "QA: o servico realmente fora, nao um estado simulado" },
+    { "do": "expect", "contains": "desconhecida", "ac": "AC-ase-02", "note": "QA: sem /health respondendo, a versao e declarada desconhecida em vez de inventada" },
+    { "do": "expect", "contains": "O serviço Auth está fora do ar", "ac": "AC-ase-03", "note": "QA: o sinal de atencao que AC-ase-03 exige" },
+
+    { "do": "goto", "url": "/domains/connect", "note": "QA: BR-ase-06 — operacao de dominio com o Auth fora conclui no Caddy e declara a origem pendente" },
+    { "do": "fill", "target": "label=IP público do VPS", "value": "127.0.0.1" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "qa3.127-0-0-1.sslip.io" },
+    { "do": "select", "target": "label=App que responderá neste domínio", "value": "flow-deck" },
+    { "do": "click", "target": "role=button[name=\"Revalidar\"]" },
+    { "do": "expect", "enabled": "role=button[name=\"Conectar domínio\"]", "timeout": 25000 },
+    { "do": "click", "target": "role=button[name=\"Conectar domínio\"]", "boundary": "POST /domains/connect", "ac": ["AC-ase-15", "AC-ase-11"] },
+    { "do": "expect", "contains": "Domínio conectado", "timeout": 30000, "ac": "AC-ase-15", "note": "QA: o bind conclui no Caddy mesmo com o Auth fora" },
+    { "do": "expect", "contains": "a origem não foi registrada no Auth", "ac": ["AC-ase-15", "AC-ase-11"], "note": "QA: a falha e visivel e diz a consequencia, em vez de um sucesso silencioso" },
+    { "do": "expect", "visible": "role=button[name=\"Registrar origem de novo\"]", "ac": "AC-ase-15", "note": "QA: 'tentar de novo' esta na tela" },
+    { "do": "goto", "url": "/apps/flow-deck" },
+    { "do": "expect", "text": "Origem pendente", "ac": ["AC-ase-11", "AC-ase-15"], "note": "QA: o estado ficou persistido no vinculo, nao so no toast" },
+    { "do": "screenshot", "name": "qa3-auth-down" }
+  ]
+}

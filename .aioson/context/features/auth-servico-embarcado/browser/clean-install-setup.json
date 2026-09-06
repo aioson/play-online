@@ -1,0 +1,946 @@
+{
+  "schema": 1,
+  "name": "clean-install-setup",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-06T06:13:31.676Z",
+  "finished_at": "2026-09-06T06:13:33.654Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 2,
+    "bytes": 4255
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "sessão de operador do dev-vps (PANEL_DEV_LOGIN=1); nenhuma credencial é roteirizada. Este roteiro só é verdadeiro numa instalação limpa — o passo do handoff cria o dono, então uma reexecução precisa d…",
+      "ok": true,
+      "ms": 223,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/dev-login",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "url is https://play.127-0-0-1.sslip.io/apps",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "expected": "url contains \"/apps\""
+    },
+    {
+      "index": 2,
+      "do": "goto",
+      "ids": [],
+      "note": "a página Serviços, onde o estado do Auth aparece antes de existir dono",
+      "ok": true,
+      "ms": 139,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/services",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 49,
+      "detail": "aria snapshot: 44 lines",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/clean-install-setup/clean-install-setup-step-03-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 44,
+        "preview": "- banner:\n  - text: AIOSON Play Online · localhost\n  - region \"Menu do usuário\":\n    - text: dev@localhost\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - heading \"Serviços\" [level=1]\n  - paragraph: Serviços de plataforma que o painel opera nesta VPS.\n  - heading \"Auth\" [level=3]\n  - text: Verificando…\n  - paragraph: Serviço de identidade embarcado — contas, sessões e vínculos dos apps publicados.\n  - button \"Reiniciar\" [disabled]\n  - button \"Recuperar conexão\" [disabled]\n  - button \"Abrir gerenciador\" [disabled]\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 4,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 4,
+      "detail": "role=heading[name=\"Serviços\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Serviços\"]"
+    },
+    {
+      "index": 5,
+      "do": "expect",
+      "ids": [],
+      "note": "o card abre em \"Verificando…\" (fallback do Suspense) e só troca de estado quando o status do core chega pelo stream; a asserção seguinte lê o estado resolvido, não o provisório",
+      "target": "[data-service=\"auth\"] [data-state=\"awaiting_setup\"]",
+      "ok": true,
+      "ms": 117,
+      "detail": "[data-service=\"auth\"] [data-state=\"awaiting_setup\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "[data-service=\"auth\"] [data-state=\"awaiting_setup\"] >= 1"
+    },
+    {
+      "index": 6,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-05"
+      ],
+      "note": "instalação limpa: o card do Auth abre em \"aguardando setup\", que é o estado que o monitor deriva de setupRequired em /health ou /ready",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → awaiting_setup",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "value": "awaiting_setup"
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-05"
+      ],
+      "note": "e o dono lê isso na tela, não só no atributo",
+      "target": "[data-service=\"auth\"]",
+      "ok": true,
+      "ms": 21,
+      "detail": "text of [data-service=\"auth\"] (1): \"AuthAguardando setupServiço de identidade embarcado — contas, sessões e vínculos dos apps publicados.Versão1.0.0Domínioh…\"",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "[data-service=\"auth\"] contains \"Aguardando setup\""
+    },
+    {
+      "index": 8,
+      "do": "goto",
+      "ids": [],
+      "note": "a única tela administrativa que responde sem principal — é assim que o primeiro principal passa a existir",
+      "ok": true,
+      "ms": 277,
+      "detail": "navigated to https://auth.127-0-0-1.sslip.io/setup",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": []
+    },
+    {
+      "index": 9,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-05"
+      ],
+      "note": "o próprio Auth confirma o invariante: sem dono, e administrado pelo painel (AUTH_MANAGED_BY=play, gravado por scripts/install.sh)",
+      "ok": true,
+      "ms": 44,
+      "detail": "eval → status=200 has_owner=false managed_by=play",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": [],
+      "value": "status=200 has_owner=false managed_by=play"
+    },
+    {
+      "index": 10,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-05"
+      ],
+      "note": "rota administrativa sem Bearer válido devolve \"aguardando setup\" — não um 500, não um vazamento, não acesso",
+      "ok": true,
+      "ms": 9,
+      "detail": "eval → 401:setup_pending",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": [],
+      "value": "401:setup_pending"
+    },
+    {
+      "index": 11,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-05"
+      ],
+      "note": "a credencial default do seed do aioson-auth (admin@admin.com / 12345678) não entra: numa instalação limpa esse seed nunca rodou, e docker/dev-vps/seed-auth.sh agora recusa rodar sem AIOSON_SEED_ALLOWE…",
+      "ok": true,
+      "ms": 13,
+      "detail": "eval → ok=false status=true",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": [],
+      "value": "ok=false status=true"
+    },
+    {
+      "index": 12,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "nenhum Bearer administrativo mora no browser — nem antes do handoff",
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → nenhum",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": [],
+      "value": "nenhum"
+    },
+    {
+      "index": 13,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-28"
+      ],
+      "note": "a tela de setup resolve o ouro da identidade do projeto como token no navegador, não como literal solto",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → #E8BA52",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": [],
+      "value": "#E8BA52"
+    },
+    {
+      "index": 14,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-28"
+      ],
+      "note": "quem chega por teclado vê onde está: o campo focado ganha contorno de 2px, medido no navegador",
+      "ok": true,
+      "ms": 5,
+      "detail": "eval → foco=true contorno=2px solid",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": [],
+      "value": "foco=true contorno=2px solid"
+    },
+    {
+      "index": 15,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-28"
+      ],
+      "note": "a folha servida carrega a regra de movimento reduzido (o giro do spinner e as transições param). É evidência do CSS entregue; emular a mídia exige o runner, não a página",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → true",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 16,
+      "do": "goto",
+      "ids": [],
+      "note": "de volta ao painel para o primeiro handoff do dono",
+      "ok": true,
+      "ms": 143,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/services",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 17,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "com HTTPS emitido para auth.127-0-0-1.sslip.io o botão abre; sem certificado ele fica desabilitado (RULE-ase-13)",
+      "ok": true,
+      "ms": 152,
+      "detail": "role=button[name=\"Abrir gerenciador\"] is enabled",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "enabled: role=button[name=\"Abrir gerenciador\"]"
+    },
+    {
+      "index": 18,
+      "do": "click",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "a server action emite o código de handoff com o Bearer do dono no servidor e redireciona; o browser nunca vê o Bearer",
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "ok": true,
+      "ms": 135,
+      "detail": "click role=button[name=\"Abrir gerenciador\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/handoff/u0c888ZonXzSbb8RQTQbbkM4e3q3jSxSId5ami0ViW8/apps",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /services",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/services → 303",
+        "status": 303
+      }
+    },
+    {
+      "index": 19,
+      "do": "wait",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "primeiro handoff abre a lista de Apps sem tela de login — o dono foi criado sem senha local",
+      "ok": true,
+      "ms": 85,
+      "detail": "\"Apps conectados\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": []
+    },
+    {
+      "index": 20,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "o código foi trocado por sessão e apagado da URL (RULE-ase-02); o que sobra é o caminho da lista, sem segredo nenhum nele",
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://auth.127-0-0-1.sslip.io/auth/apps",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "expected": "url contains \"/auth\\.127-0-0-1\\.sslip\\.io\\/auth\\/apps$/\""
+    },
+    {
+      "index": 21,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "o dono existe agora, e o setup fechou — a mesma requisição que abriu o gerenciador completou o bootstrap play-managed",
+      "ok": true,
+      "ms": 9,
+      "detail": "eval → has_owner=true setup_available=false",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "value": "has_owner=true setup_available=false"
+    },
+    {
+      "index": 22,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "a sessão administrativa é HttpOnly: o cookie aioson_auth_admin não aparece para o script, e nenhum Bearer foi guardado no browser",
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → sessao_visivel=false storage=0",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "value": "sessao_visivel=false storage=0"
+    },
+    {
+      "index": 23,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-06"
+      ],
+      "note": "o cookie invisível ao script é o que autentica: o servidor reconhece o principal do dono pela sessão, não por um Bearer no browser",
+      "ok": true,
+      "ms": 9,
+      "detail": "eval → status=200 kind=aioson_owner transport=session",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "value": "status=200 kind=aioson_owner transport=session"
+    },
+    {
+      "index": 24,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 75,
+      "detail": "screenshot clean-install-setup-step-24-handoff-abriu-o-gerenciador.png",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/clean-install-setup/clean-install-setup-step-24-handoff-abriu-o-gerenciador.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-ASE-05": {
+      "status": "pass",
+      "steps": [
+        6,
+        7,
+        9,
+        10,
+        11
+      ],
+      "error": null
+    },
+    "AC-ASE-06": {
+      "status": "pass",
+      "steps": [
+        12,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "error": null
+    },
+    "AC-ASE-28": {
+      "status": "pass",
+      "steps": [
+        13,
+        14,
+        15
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/apps",
+    "trigger": "click role=button[name=\"Abrir gerenciador\"]",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/services → 303",
+    "state": "eval → awaiting_setup; eval → status=200 has_owner=false managed_by=play; eval → 401:setup_pending; eval → ok=false status=true; eval → nenhum; eval → #E8BA52; eval → foco=true contorno=2px solid; eval → true; eval → has_owner=true setup_available=false; eval → sessao_visivel=false storage=0; eval → status=200 kind=aioson_owner transport=session",
+    "visible": "url contains \"/apps\"; visible: role=heading[name=\"Serviços\"]; [data-service=\"auth\"] [data-state=\"awaiting_setup\"] >= 1; [data-service=\"auth\"] contains \"Aguardando setup\"; enabled: role=button[name=\"Abrir gerenciador\"]; url contains \"/auth\\.127-0-0-1\\.sslip\\.io\\/auth\\/apps$/\""
+  },
+  "console": {
+    "errors": 2,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 ()"
+      }
+    ]
+  },
+  "network": {
+    "requests": 84,
+    "failed": 7,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/dev-login",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-0f6735a1a641a761.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/services/page-5c2cb66285c77c6e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/setup",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/setup/state",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/setup/state",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/settings",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/login",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/services/page-5c2cb66285c77c6e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/handoff/u0c888ZonXzSbb8RQTQbbkM4e3q3jSxSId5ami0ViW8/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/dashboard-context/consume",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/bindings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/setup/state",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "sha256": "73d2c580925217a34935826ea780c4295cc218cc8debc7298258014ec0193a85"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

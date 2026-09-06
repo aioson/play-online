@@ -1,0 +1,21 @@
+{
+  "name": "qa3-handoff-first-owner",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/services", "note": "QA passagem 3: BR-ase-02 / AC-ase-06 no caminho que o criterio nomeia — o primeiro Bearer valido do dono chega pelo handoff, sem setup local antes. Precondicao: a instalacao esta sem dono (reset documentado), e a tela de setup foi vista sem ser preenchida." },
+    { "do": "expect", "text": "Aguardando setup", "ac": ["AC-ase-05", "AC-ase-06"], "note": "QA: o painel declara o estado sem dono antes do handoff (BR-ase-01)" },
+    { "do": "click", "target": "role=button[name=\"Abrir gerenciador\"]", "boundary": "POST /services", "ac": ["AC-ase-06", "AC-ase-08"], "note": "QA: fronteira real — POST /api/auth/admin/dashboard-context com o Bearer do dono cria o owner e abre a sessao administrativa" },
+    { "do": "wait", "url": "/auth/apps", "timeout": 25000 },
+    { "do": "expect", "url": "/^https:\\/\\/auth\\.127-0-0-1\\.sslip\\.io\\/auth\\/apps/", "ac": ["AC-ase-06", "AC-ase-08"], "note": "QA: a sessao administrativa abriu — o gerenciador respondeu sem tela de login" },
+    { "do": "expect", "contains": "flow-deck", "ac": "AC-ase-08", "note": "QA: dados reais do Auth na tela de handoff" },
+
+    { "do": "eval", "expression": "(() => { const hexes = {'tinta':'#0B0A08','tinta-claro':'#F1EDE3','superficie':'#161310','marfim':'#F5F1E8','marca':'#E8BA52','marca-claro':'#8A6512','produto':'#D8895B','vivo':'#6EC6A2','perigo':'#F07070','neutro':'#B3C2D6'}; let css = ''; for (const s of document.styleSheets) { let rs; try { rs = s.cssRules; } catch { continue; } for (const r of rs) css += r.cssText; } const up = css.toUpperCase(); return JSON.stringify({ absent: Object.entries(hexes).filter(([,h]) => !up.includes(h.toUpperCase())).map(([k]) => k) }); })()", "equals": "{\"absent\":[]}", "ac": "AC-ase-28", "note": "QA: a tela de handoff tambem carrega a paleta de identity.md (RULE-ase-12)" },
+    { "do": "press", "key": "Tab" },
+    { "do": "eval", "expression": "(() => { const a = document.activeElement; const cs = getComputedStyle(a); return JSON.stringify({reached: a.tagName, ring: cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0}); })()", "contains": "\"ring\":true", "ac": "AC-ase-28", "note": "QA: foco visivel por teclado na tela de handoff" },
+    { "do": "eval", "expression": "document.cookie.includes('aioson_mgmt') || document.cookie.includes('session')", "equals": "false", "ac": ["AC-ase-06", "AC-ase-09"], "note": "QA: o cookie da sessao administrativa e HttpOnly — o script da propria pagina nao o le" },
+    { "do": "screenshot", "name": "qa3-handoff-first-owner" }
+  ]
+}

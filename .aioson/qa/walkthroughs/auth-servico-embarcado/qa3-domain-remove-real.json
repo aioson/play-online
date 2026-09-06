@@ -1,0 +1,40 @@
+{
+  "name": "qa3-domain-remove-real",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/domains/connect", "note": "QA passagem 3: ciclo completo de AC-ase-14 depois da correcao QA-ASE-403. O hostname qa5.127-0-0-1.sslip.io nao existia antes deste roteiro; as origens do vinculo no Auth e o /sso/authorize sao lidos fora do browser, antes e depois." },
+    { "do": "fill", "target": "label=IP público do VPS", "value": "127.0.0.1" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "qa5.127-0-0-1.sslip.io" },
+    { "do": "select", "target": "label=App que responderá neste domínio", "value": "flow-deck" },
+    { "do": "click", "target": "role=button[name=\"Revalidar\"]" },
+    { "do": "expect", "enabled": "role=button[name=\"Conectar domínio\"]", "timeout": 25000 },
+    { "do": "click", "target": "role=button[name=\"Conectar domínio\"]", "boundary": "POST /domains/connect", "ac": "AC-ase-14", "note": "QA: metade de adicao — proxy.bind no Caddy e PUT /api/auth/admin/bindings/:id/origins no Auth na mesma operacao" },
+    { "do": "expect", "contains": "Domínio conectado", "timeout": 30000, "ac": "AC-ase-14" },
+    { "do": "expect", "hidden": "text=origem não registrada no Auth", "ac": "AC-ase-14" },
+
+    { "do": "goto", "url": "/domains", "note": "QA: a superficie de remocao que a correcao criou — CAP-ase-origin-sync promete 'remover um dominio de app em Dominios'" },
+    { "do": "expect", "visible": "role=button[name=\"Remover o domínio qa5.127-0-0-1.sslip.io\"]", "ac": "AC-ase-14" },
+
+    { "do": "click", "target": "role=button[name=\"Remover o domínio qa5.127-0-0-1.sslip.io\"]" },
+    { "do": "expect", "contains": "Remover qa5.127-0-0-1.sslip.io?", "ac": "AC-ase-14", "note": "QA: modal do design system nomeia o objeto (status-change-confirmation), nao um confirm() nativo" },
+    { "do": "expect", "contains": "a origem sai do vínculo do app flow-deck no Auth", "ac": "AC-ase-14", "note": "QA: a consequencia esta escrita antes do clique destrutivo" },
+    { "do": "snapshot", "max_lines": 40 },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]", "note": "QA: caminho de cancelamento" },
+    { "do": "reload" },
+    { "do": "expect", "visible": "role=button[name=\"Remover o domínio qa5.127-0-0-1.sslip.io\"]", "ac": "AC-ase-14", "note": "QA: cancelar nao agiu — o dominio continua listado depois do reload, estado persistido e nao toast" },
+
+    { "do": "click", "target": "role=button[name=\"Remover o domínio qa5.127-0-0-1.sslip.io\"]" },
+    { "do": "click", "target": "role=button[name=\"Remover domínio\"]", "boundary": "POST /domains", "ac": "AC-ase-14", "note": "QA: fronteira real — server action unbindDomainAction: proxy.unbind no core e, na mesma operacao, PUT das origens no Auth" },
+    { "do": "expect", "hidden": "text=qa5.127-0-0-1.sslip.io", "timeout": 30000, "ac": "AC-ase-14" },
+    { "do": "reload" },
+    { "do": "expect", "hidden": "text=qa5.127-0-0-1.sslip.io", "ac": "AC-ase-14", "note": "QA: estado persistido — o dominio sumiu da lista depois do reload" },
+
+    { "do": "goto", "url": "/apps/flow-deck" },
+    { "do": "expect", "hidden": "text=qa5.127-0-0-1.sslip.io", "ac": "AC-ase-14", "note": "QA: o detalhe do app tambem deixou de listar o dominio removido" },
+    { "do": "expect", "text": "Ativo", "ac": ["AC-ase-10", "AC-ase-14"], "note": "QA: os dois dominios restantes mantem o vinculo ativo — a remocao nao derrubou o app" },
+    { "do": "screenshot", "name": "qa3-after-remove" }
+  ]
+}

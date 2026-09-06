@@ -1,0 +1,83 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:c02810bdea09ef68a18e49ebd4da49a5dcd04486ad6962c330cc747deb8f2086",
+  "feature_slug": "auth-servico-embarcado",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+    "sha256": "cbe0cc7ac76118f5d6169ea1f2fc1fdea3be6e875f81043bb526b038f4af58dc"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Briefing pós-refinamento (2 rounds, 14 findings aceitas pelo dono com as opções recomendadas). Pass 1: as duas contradições de sistema atual (modo service do SDK; origens do binding × ciclo de vida dos domínios) e as decisões do dono (nav Serviços, SMTP opcional com Mailtrap no Docker, núcleo do kit, sudoers restrito, portal fora, PRD único com delta, protótipo dispensado, renovação do gerenciador em feature própria) estão incorporadas no texto das seções e nas Open questions 4–18, todas classificadas. Pass 2: nenhum bloqueio restante; o verificador só reporta source_coverage_missing, que pertence ao PRD. Autoridade do review vinculante com applied_hash igual ao arquivo atual.",
+  "findings": [
+    {
+      "id": "REVIEW-RFN-101",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O relatório de refinamento nomeia apenas o arquivo do round 2 (F14). As decisões F1–F13 vivem em refinement-feedback.applied-round1.json e já estão incorporadas no texto canônico do briefing. O Product deve abrir os dois arquivos ao montar o Source Coverage por ID.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/refinement-report.md",
+          "detail": "Feedback: applied-round2; Approved Review Decisions lista F14"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/refinement-feedback.applied-round1.json",
+          "detail": "F1–F13 accepted com selected_option_ids e recomendações legadas"
+        }
+      ],
+      "impact": "Sem abrir o arquivo do round 1 o Product perderia o rastro por ID das 13 primeiras decisões, embora o texto já as carregue.",
+      "recommendation": "Product cita os dois arquivos no PRD; Sheldon verifica os hashes de ambos.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Nenhum além de leitura adicional."
+    },
+    {
+      "id": "REVIEW-RFN-102",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Protótipo dispensado pelo dono (F12) e registrado como prototype: not_applicable; o baseline visual é o painel v1 em produção. A forma da superfície (sexta entrada 'Serviços') vira contrato textual; o verificador de briefing não reporta mais o aviso de protótipo.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "frontmatter prototype: not_applicable; Open questions 15 e 5"
+        }
+      ],
+      "impact": "briefing:approve deixa de recusar por protótipo.",
+      "recommendation": "Product declara prototype_status: none no PRD e descreve a superfície Serviços a partir dos padrões existentes do painel.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "UX da superfície sem validação visual prévia; QA prova no painel real."
+    },
+    {
+      "id": "REVIEW-RFN-103",
+      "lens": "assumptions",
+      "status": "resolved",
+      "severity": "info",
+      "description": "As duas suposições contraditas pelo código no round 1 (SDK sem modo service; origens não sincronizadas com domínios) entraram como capacidades explícitas no Proposed solution e como perguntas testáveis 17 e 18.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "Proposed solution itens 2 e 4; Identified gaps 'Modo service do SDK' e 'Origens do binding × domínios'"
+        }
+      ],
+      "impact": "Nenhum; fecha as lacunas de enquadramento.",
+      "recommendation": "Product converte em CAP/AC com target_repo aioson-auth (SDK) e aioson-play-online (core).",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Nenhum."
+    }
+  ],
+  "completed_at": "2026-09-04T02:05:00.000Z"
+}

@@ -1,0 +1,20 @@
+{
+  "name": "qa3-origin-add-only",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/domains/connect", "note": "QA passagem 3, metade 1 do ciclo de AC-ase-14: publicar qa6.127-0-0-1.sslip.io e parar, para o estado do Auth ser lido no meio do ciclo (origem presente, /sso/authorize 302) antes da remocao." },
+    { "do": "fill", "target": "label=IP público do VPS", "value": "127.0.0.1" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "qa6.127-0-0-1.sslip.io" },
+    { "do": "select", "target": "label=App que responderá neste domínio", "value": "flow-deck" },
+    { "do": "click", "target": "role=button[name=\"Revalidar\"]" },
+    { "do": "expect", "enabled": "role=button[name=\"Conectar domínio\"]", "timeout": 25000 },
+    { "do": "click", "target": "role=button[name=\"Conectar domínio\"]", "boundary": "POST /domains/connect", "ac": "AC-ase-14" },
+    { "do": "expect", "contains": "Domínio conectado", "timeout": 30000, "ac": "AC-ase-14" },
+    { "do": "expect", "hidden": "text=origem não registrada no Auth", "ac": "AC-ase-14" },
+    { "do": "goto", "url": "/domains" },
+    { "do": "expect", "visible": "role=button[name=\"Remover o domínio qa6.127-0-0-1.sslip.io\"]", "ac": "AC-ase-14" }
+  ]
+}

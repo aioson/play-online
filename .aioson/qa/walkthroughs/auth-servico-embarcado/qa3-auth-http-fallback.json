@@ -1,0 +1,28 @@
+{
+  "name": "qa3-auth-http-fallback",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/services", "note": "QA passagem 3: AC-ase-30 / BR-ase-16. O estado foi encenado no gatilho real do monitor — o certificado do hostname do Auth (e o curinga que tambem o cobria) foram retirados do CADDY_STATE_DIR, que e a fonte que resolveHttps() le. O certificado em memoria do Caddy continua servindo TLS, o que deixa provar a outra metade do criterio: vinculo continua sendo criado." },
+    { "do": "expect", "contains": "está sem HTTPS", "ac": "AC-ase-30", "note": "QA: o sinal de atencao nomeia o hostname e a causa (certificado ainda nao emitido)" },
+    { "do": "expect", "visible": "role=button[name=\"Tentar agora\"]", "ac": "AC-ase-30", "note": "QA: 'tentar agora' aciona a nova tentativa de certificado ja existente" },
+    { "do": "expect", "disabled": "role=button[name=\"Abrir gerenciador\"]", "ac": ["AC-ase-30", "AC-ase-08"], "note": "QA: o handoff fica bloqueado sem HTTPS (RULE-ase-13)" },
+    { "do": "snapshot", "max_lines": 40 },
+
+    { "do": "goto", "url": "/domains/connect", "note": "QA: a criacao de vinculos precisa continuar funcionando sob fallback HTTP" },
+    { "do": "fill", "target": "label=IP público do VPS", "value": "127.0.0.1" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "qa8.127-0-0-1.sslip.io" },
+    { "do": "select", "target": "label=App que responderá neste domínio", "value": "flow-deck" },
+    { "do": "click", "target": "role=button[name=\"Revalidar\"]" },
+    { "do": "expect", "enabled": "role=button[name=\"Conectar domínio\"]", "timeout": 25000 },
+    { "do": "click", "target": "role=button[name=\"Conectar domínio\"]", "boundary": "POST /domains/connect", "ac": "AC-ase-30" },
+    { "do": "expect", "contains": "Domínio conectado", "timeout": 30000, "ac": "AC-ase-30" },
+    { "do": "expect", "hidden": "text=origem não registrada no Auth", "ac": "AC-ase-30", "note": "QA: o vinculo foi atualizado no Auth mesmo com o painel classificando o dominio do Auth como sem HTTPS" },
+
+    { "do": "goto", "url": "/services" },
+    { "do": "expect", "disabled": "role=button[name=\"Abrir gerenciador\"]", "ac": "AC-ase-30" },
+    { "do": "screenshot", "name": "qa3-auth-http-fallback" }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "name": "qa3-handoff-storage",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "https://auth.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-05T21:29:15.696Z",
+  "finished_at": "2026-09-05T21:29:16.142Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "QA passagem 3: AC-ase-09 medido pela forma do conteudo, nao pela ausencia de chaves. O que interessa e se alguma chave legivel carrega bearer/JWT; o valor em si nunca e impresso.",
+      "ok": true,
+      "ms": 44,
+      "detail": "navigated to https://auth.127-0-0-1.sslip.io/auth/apps",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-09"
+      ],
+      "note": "QA: nenhuma chave legivel no browser carrega JWT nem nome/valor de token depois do handoff",
+      "ok": true,
+      "ms": 9,
+      "detail": "eval → {\"keys\":[\"localStorage:theme(4)\",\"localStorage:sso:binding-a(25)\",\"localStorage:sso:binding-b(25)\",\"cookie:aioson_locale…",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "value": "{\"keys\":[\"localStorage:theme(4)\",\"localStorage:sso:binding-a(25)\",\"localStorage:sso:binding-b(25)\",\"cookie:aioson_locale(5)\"],\"carriers\":[]}"
+    },
+    {
+      "index": 2,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-09"
+      ],
+      "note": "QA: o cookie da sessao administrativa e HttpOnly — invisivel ao script da propria pagina",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → false",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "value": "false"
+    }
+  ],
+  "ids": {
+    "AC-ASE-09": {
+      "status": "pass",
+      "steps": [
+        1,
+        2
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://auth.127-0-0-1.sslip.io/auth/apps",
+    "trigger": "",
+    "boundary": "",
+    "state": "eval → {\"keys\":[\"localStorage:theme(4)\",\"localStorage:sso:binding-a(25)\",\"localStorage:sso:binding-b(25)\",\"cookie:aioson_locale…; eval → false",
+    "visible": ""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 4,
+    "failed": 0,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": null,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/qa3-handoff-storage.json",
+    "sha256": "e2e6f40f3ae6accf124074fb564bfb3d461378733fdb03c815d14b6a56fa9d79"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/qa3-handoff-storage.json --url=https://auth.127-0-0-1.sslip.io --slug=auth-servico-embarcado --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

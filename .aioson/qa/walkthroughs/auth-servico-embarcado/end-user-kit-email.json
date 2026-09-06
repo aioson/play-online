@@ -1,0 +1,533 @@
+{
+  "name": "end-user-kit-email",
+  "feature": "auth-servico-embarcado",
+  "url": "https://auth.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/dev-login",
+      "note": "PRÉ-CONDIÇÕES: as mesmas de end-user-kit.json, executado antes (o operador existe e entra). Este é o segundo roteiro do kit — verificação de e-mail, recuperação por link e pelo operador, caixa do mailpit (AC-ase-22, AC-ase-23) e a uniformidade das respostas (AC-ase-21). Foi separado porque o runner guarda até 200 requisições por execução e o roteiro inteiro passava desse teto antes do ramo de e-mail."
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "note": "o gerenciador do Auth só se abre pelo painel: a server action troca o Bearer do dono por um código de uso único (RULE-ase-02)"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "boundary": "POST /services"
+    },
+    {
+      "do": "wait",
+      "text": "Apps conectados",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Gerenciar\"]>>first"
+    },
+    {
+      "do": "wait",
+      "text": "Quem pode acessar",
+      "timeout": 20000
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=location.pathname.split('/').filter(Boolean).pop();localStorage.setItem('kit:binding',id);return id&&id.length>8?'binding=guardado':'binding=ausente';})()",
+      "equals": "binding=guardado",
+      "note": "o id do projeto sai da própria URL do gerenciador e fica guardado: as páginas hospedadas vivem em /auth/<binding>, e `goto` não monta URL em tempo de execução — por isso as idas e vindas deste roteiro navegam por `eval`"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/apps/'+id;},100);return 'voltando ao gerenciador';})()",
+      "equals": "voltando ao gerenciador",
+      "note": "bloco de e-mail: primeiro a confirmação exigida antes do primeiro acesso, depois o reset por link"
+    },
+    {
+      "do": "wait",
+      "text": "Entrada de pessoas",
+      "timeout": 30000
+    },
+    {
+      "do": "check",
+      "target": "label=Exigir confirmação de e-mail",
+      "boundary": {
+        "method": "PATCH",
+        "url": "/\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/",
+        "status": 200
+      },
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');sessionStorage.removeItem('aioson-auth:hosted:'+id);return 'sessao-local-apagada';})()",
+      "equals": "sessao-local-apagada",
+      "note": "encerra a sessão local antes de abrir a página do projeto: com sessão guardada ela leva direto para a conta, e o que interessa aqui é o próximo login"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/'+id;},100);return 'abrindo a página do projeto';})()",
+      "equals": "abrindo a página do projeto"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Entrar\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"][exact]"
+    },
+    {
+      "do": "expect",
+      "contains": "Confirme o seu e-mail antes do primeiro acesso",
+      "timeout": 20000,
+      "ac": "AC-ase-22",
+      "note": "com a confirmação exigida, a senha certa não abre a porta enquanto o endereço não for confirmado. Só é verdadeiro num ambiente onde esta pessoa ainda não confirmou (ver pré-condições)"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Reenviar confirmação\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/resend-verification/",
+        "status": 200
+      },
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "goto",
+      "url": "http://127.0.0.1:8025/",
+      "ac": "AC-ase-23",
+      "note": "a caixa de entrada do mailpit, o servidor SMTP de teste do compose"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const fim=Date.now()+30000;while(Date.now()<fim){const d=await (await fetch('/api/v1/messages?limit=20',{cache:'no-store'})).json();const m=(d.messages||[]).find((x)=>(x.To||[]).some((t)=>t.Address==='operador.simulacao@flow-deck.test'));if(m){const full=await (await fetch('/api/v1/message/'+m.ID)).json();const link=(full.Text||'').match(/https?:\\/\\/\\S*verify=\\S+/);if(link){setTimeout(()=>{location.href=link[0];},100);return 'remetente='+m.From.Address+' link=presente';}}await new Promise((r)=>setTimeout(r,1000));}return 'sem-mensagem';})()",
+      "equals": "remetente=nao-responda@simulacao.aioson.test link=presente",
+      "ac": [
+        "AC-ase-22",
+        "AC-ase-23"
+      ],
+      "note": "a mensagem chegou de verdade na caixa, e o remetente é o que o `vps-provision` gravou em SMTP_FROM_EMAIL — prova de que o transporte é o serviço `mailpit` do compose. O roteiro abre o link de confirmação daí mesmo"
+    },
+    {
+      "do": "expect",
+      "contains": "E-mail confirmado",
+      "timeout": 30000,
+      "ac": "AC-ase-22",
+      "note": "o link de confirmação vale uma vez e por 24h; consumido, a pessoa pode entrar"
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"][exact]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/login/",
+        "status": 200
+      },
+      "ac": "AC-ase-22",
+      "note": "confirmado o endereço, o primeiro acesso completo acontece"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Sessões ativas\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/apps/'+id;},100);return 'voltando ao gerenciador';})()",
+      "equals": "voltando ao gerenciador"
+    },
+    {
+      "do": "wait",
+      "text": "Entrada de pessoas",
+      "timeout": 30000
+    },
+    {
+      "do": "uncheck",
+      "target": "label=Exigir confirmação de e-mail",
+      "boundary": {
+        "method": "PATCH",
+        "url": "/\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/",
+        "status": 200
+      },
+      "note": "devolve a exigência ao padrão do vínculo"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/'+id+'/account';},100);return 'abrindo a conta';})()",
+      "equals": "abrindo a conta",
+      "note": "trocar a senha pela própria conta, que é o caminho de quem sabe a senha atual"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Senha\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha atual",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Senha nova\"]",
+      "value": "kit-simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Trocar senha\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/me\\/password/",
+        "status": 200
+      },
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "expect",
+      "contains": "Senha alterada",
+      "timeout": 20000,
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "goto",
+      "url": "http://127.0.0.1:8025/",
+      "note": "esvazia a caixa para que a próxima mensagem seja, sem dúvida, a do reset"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/v1/messages',{method:'DELETE'});return 'caixa='+(r.ok?'limpa':'falhou');})()",
+      "equals": "caixa=limpa"
+    },
+    {
+      "do": "goto",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "note": "volta à origem do Auth para reencontrar o `kit:binding` guardado nela; com dono criado, esta tela só informa que o setup fechou"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');sessionStorage.removeItem('aioson-auth:hosted:'+id);return 'sessao-local-apagada';})()",
+      "equals": "sessao-local-apagada",
+      "note": "de novo antes de navegar: quem tem sessão guardada cai direto na conta, e aqui o roteiro precisa do formulário de recuperação"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/'+id;},100);return 'abrindo a página do projeto';})()",
+      "equals": "abrindo a página do projeto"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Esqueci a senha\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=tab[name=\"Esqueci a senha\"]",
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "expect",
+      "visible": "role=button[name=\"Enviar link de redefinição\"]",
+      "ac": "AC-ase-22",
+      "note": "com SMTP configurado o formulário existe. Sem SMTP a mesma aba diz que a recuperação é feita pelo operador — esse ramo é coberto pelo `mailer.test.mjs` do Auth, que roda sem transporte"
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Enviar link de redefinição\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/forgot-password/",
+        "status": 200
+      },
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "expect",
+      "contains": "Ele vale uma vez, por 1 hora",
+      "timeout": 20000,
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "goto",
+      "url": "http://127.0.0.1:8025/",
+      "ac": "AC-ase-23"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 40,
+      "note": "a caixa de entrada visível, que é o que o critério pede que exista neste ambiente"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const fim=Date.now()+30000;while(Date.now()<fim){const d=await (await fetch('/api/v1/messages?limit=20',{cache:'no-store'})).json();const m=(d.messages||[]).find((x)=>(x.To||[]).some((t)=>t.Address==='operador.simulacao@flow-deck.test'));if(m){const full=await (await fetch('/api/v1/message/'+m.ID)).json();const link=(full.Text||'').match(/https?:\\/\\/\\S*reset=\\S+/);if(link){setTimeout(()=>{location.href=link[0];},100);return 'remetente='+m.From.Address+' link=presente';}}await new Promise((r)=>setTimeout(r,1000));}return 'sem-mensagem';})()",
+      "equals": "remetente=nao-responda@simulacao.aioson.test link=presente",
+      "ac": [
+        "AC-ase-22",
+        "AC-ase-23"
+      ],
+      "note": "o reset pedido na simulação aparece na caixa do mailpit, com o link de token de uso único. É o smoke que o critério nomeia"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Escolha uma senha nova\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Senha nova\"]",
+      "value": "kit-reset-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Redefinir senha\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/reset-password/",
+        "status": 200
+      },
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "expect",
+      "contains": "Senha redefinida",
+      "timeout": 20000,
+      "ac": "AC-ase-22",
+      "note": "redefinida a senha, a própria tela tira o token da URL e volta para as abas — o link não sobrevive nem no histórico do navegador (RULE-ase-02)"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Entrar\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "kit-reset-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"][exact]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/login/",
+        "status": 200
+      },
+      "ac": "AC-ase-22",
+      "note": "a senha escolhida pelo link que chegou por e-mail vale: o caminho inteiro fechou"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Sessões ativas\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "screenshot",
+      "name": "reset-por-email"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/apps/'+id;},100);return 'voltando ao gerenciador';})()",
+      "equals": "voltando ao gerenciador",
+      "note": "o outro caminho de recuperação: o operador gera o link e entrega por fora (RULE-ase-09) — é o que sobra quando o projeto não envia e-mail"
+    },
+    {
+      "do": "wait",
+      "text": "Quem pode acessar",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Gerar link de redefinição\"]>>first",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/recovery-link/",
+        "status": 201
+      },
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "wait",
+      "target": "role=dialog[name=\"Link de redefinição\"]",
+      "timeout": 20000,
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "expect",
+      "contains": "Vale uma única vez, por 1 hora",
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "screenshot",
+      "name": "link-do-operador"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const el=document.querySelector('.ao-modal__body textarea');const link=el?el.value:'';localStorage.setItem('kit:linkOperador',link);setTimeout(()=>{location.href=link;},150);return 'link='+(/reset=/.test(link)?'gerado':'ausente');})()",
+      "equals": "link=gerado",
+      "ac": "AC-ase-22",
+      "note": "o link aparece uma vez na tela do operador e não volta; guardado aqui para provar, logo abaixo, que ele também vale uma vez só"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Escolha uma senha nova\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Senha nova\"]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Redefinir senha\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/reset-password/",
+        "status": 200
+      },
+      "ac": "AC-ase-22",
+      "note": "o link do operador redefine de verdade — e devolve a senha com que o ambiente começou, para o roteiro sair daqui do jeito que entrou"
+    },
+    {
+      "do": "expect",
+      "contains": "Senha redefinida",
+      "timeout": 20000,
+      "ac": "AC-ase-22"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{setTimeout(()=>{location.href=localStorage.getItem('kit:linkOperador');},100);return 'reabrindo o mesmo link';})()",
+      "equals": "reabrindo o mesmo link"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Escolha uma senha nova\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Senha nova\"]",
+      "value": "kit-replay-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Redefinir senha\"]"
+    },
+    {
+      "do": "expect",
+      "contains": "Este link não vale mais",
+      "timeout": 20000,
+      "ac": "AC-ase-22",
+      "note": "uso único de verdade: o mesmo link, uma segunda vez, não redefine nada — a senha do passo anterior continua valendo"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const tenta=async(email)=>{const t0=performance.now();const r=await fetch('/api/auth/'+id+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:'senha-que-nao-e-a-senha'})});const corpo=await r.json().catch(()=>({}));if(corpo&&corpo.error&&typeof corpo.error==='object')delete corpo.error.requestId;return {chave:r.status+' '+JSON.stringify(corpo),ms:performance.now()-t0};};const a=await tenta('operador.simulacao@flow-deck.test');const b=await tenta('kit-inexistente@flow-deck.test');const menor=Math.min(a.ms,b.ms),maior=Math.max(a.ms,b.ms);return 'conteudo='+(a.chave===b.chave?'igual':'diferente')+' tempos='+Math.round(a.ms)+'/'+Math.round(b.ms)+'ms proporcao='+(menor/maior).toFixed(2);})()",
+      "contains": "conteudo=igual",
+      "ac": "AC-ase-21",
+      "note": "e-mail que existe com senha errada e e-mail que não existe recebem a mesma resposta. Os dois tempos ficam registrados no valor do passo — o Auth paga o mesmo custo de bcrypt nos dois casos —, e a asserção dura de tempo mora no teste de integração, onde não há rede no meio O requestId de correlação é único por pedido e fica fora da comparação: ele não diz nada sobre a conta."
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');let status=0,n=0;while(n<14&&status!==429){n++;const r=await fetch('/api/auth/'+id+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'kit-bloqueio@flow-deck.test',password:'tentativa-'+n})});status=r.status;}return 'bloqueado='+(status===429?'sim':'nao')+' tentativas='+n;})()",
+      "contains": "bloqueado=sim",
+      "ac": "AC-ase-21",
+      "note": "tentativas excedidas recebem bloqueio temporário (RULE-ase-08). Este passo queima o balde de propósito e por isso vem por último: o Auth limita 10 por minuto por operação, por IP e por identificador"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');sessionStorage.removeItem('aioson-auth:hosted:'+id);setTimeout(()=>{location.href='/auth/'+id;},100);return 'abrindo a página do projeto';})()",
+      "equals": "abrindo a página do projeto",
+      "note": "a sessão local aqui é resto do login anterior, e o reset do operador já a invalidou no servidor: apagá-la antes evita o desvio para a conta"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Entrar\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"][exact]"
+    },
+    {
+      "do": "expect",
+      "contains": "Muitas tentativas",
+      "timeout": 20000,
+      "ac": "AC-ase-21",
+      "note": "e a pessoa lê o bloqueio na tela, não só no código de status. Passado um minuto o balde reabre e a mesma senha entra"
+    },
+    {
+      "do": "screenshot",
+      "name": "bloqueio-temporario"
+    }
+  ]
+}

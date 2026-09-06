@@ -1,0 +1,186 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "537e57ff-2262-4cac-b451-1cb5079b6234",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "unit": "phase-4-backend",
+  "phase": "4-backend",
+  "scope": ["CAP-ase-email-transport", "CAP-ase-end-user-kit"],
+  "capabilities": ["CAP-ase-email-transport", "CAP-ase-end-user-kit"],
+  "acceptance_criteria": ["AC-ase-18", "AC-ase-19", "AC-ase-20", "AC-ase-21", "AC-ase-22", "AC-ase-23"],
+  "started_at": "2026-09-04T04:29:00.000Z",
+  "finished_at": "2026-09-04T04:56:00.000Z",
+  "verdict": "BLOCKED",
+  "files_changed": [
+    "docker/dev-vps/docker-compose.yml",
+    "docker/dev-vps/provision.sh",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json"
+  ],
+  "summary": "Os três arquivos da unidade estão entregues e o que dá para verificar sem o VPS integrado está verde: o serviço `mailpit` sobe saudável, aceita SMTP em `mailpit:1025` de outro container da rede e mostra a mensagem em http://127.0.0.1:8025 (smoke feito ao vivo); o `vps-provision` passa a gravar SMTP_HOST/SMTP_PORT/SMTP_FROM_EMAIL no `.env` do Auth da simulação, com as mesmas chaves que o `mailer.ts` lê como fallback e que o `mailer.test.mjs` do Auth exercita; o roteiro `end-user-kit.json` (170 passos) cobre AC-ase-18 a AC-ase-23 e passa na validação do parser do próprio `aioson browser:run`. As suítes do Auth estão verdes (npm test 82/82, test:integration 28/28) e as migrations do kit existem nos três providers. O que falta é de integração e não está no meu alcance: o dev-vps em pé roda um Auth anterior a esta feature (`/api/auth/<id>/policy` devolve o HTML da SPA, `/health` responde sem `setupRequired`), então o `browser:run` do roteiro e o smoke ponta a ponta do reset na caixa do mailpit só ficam verdes depois de `vps-sync`/`vps-simulate` + `vps-provision`. Daí o veredito BLOCKED: nenhum defeito nos arquivos entregues, uma verificação pendente do dono da integração.",
+  "findings": [
+    {
+      "id": "browser-run-do-kit-espera-a-integracao",
+      "severity": "high",
+      "text": "O `aioson browser:run` do `end-user-kit.json` não pode ficar verde no dev-vps atual. Medido ao vivo, não deduzido: `curl -sk https://auth.127-0-0-1.sslip.io/api/auth/binding-inexistente/policy` devolve o HTML da SPA (a rota do kit não existe no build implantado) e `/health` responde `{\"status\":\"ok\"}` sem `setupRequired` (o delta da Fase 2 também não está lá). Além disso o `.env` do Auth na simulação só ganha SMTP quando o `vps-provision` rodar de novo, e o container `vps` precisa ser recriado para receber as variáveis novas do compose. Destrava com, nesta ordem: (1) `docker compose up -d --build` (recria `vps` com AIOSON_SEED_ALLOWED e PLAY_SECOND_DOMAIN, e sobe `mailpit`); (2) levar o aioson-auth desta feature para dentro do container e reconstruí-lo; (3) `docker compose exec vps vps-provision` (ou `vps-sync` + `vps-simulate`), que grava o SMTP e reinicia o serviço; (4) `aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json --url=https://auth.127-0-0-1.sslip.io --slug=auth-servico-embarcado`. O roteiro pressupõe o estado em que o `flow-deck-binding.json` termina (Flow Deck instalado e vinculado, pessoa `operador.simulacao@flow-deck.test` vinculada a um perfil).",
+      "ac": ["AC-ase-18", "AC-ase-19", "AC-ase-20", "AC-ase-21", "AC-ase-22", "AC-ase-23"]
+    },
+    {
+      "id": "sem-controle-de-2fa-por-projeto",
+      "severity": "high",
+      "text": "AC-ase-19 não é observável só pela interface: o vínculo que a instalação cria nasce com `enable_2fa: false` (aioson-auth `src/actions/AdminBindingAction.ts:89`, `upsertAdminBinding`), o `AppManagementPage` do gerenciador não tem controle nenhum para ligar duas etapas por projeto (tem política de registro, verificação de e-mail, perfis, pessoas e origens) e `generateTotpSecret` recusa com 403 quando o vínculo está desligado (`src/actions/TwoFactorAction.ts:48`). Ou seja: o botão \"Ativar\" existe na conta da pessoa e responde erro em toda instalação real. O teste de integração passa porque a fixture liga (`test/end-user-kit-support.mjs:13`, `enable2fa = true`). Enquanto não houver superfície do dono, o roteiro liga pela API de gerenciamento (`PATCH /api/auth/bindings/:id` com a sessão do dono + CSRF) e restaura ao fim — está marcado como LACUNA CONHECIDA no passo. Decisão de escopo é do dono da integração: ou o gerenciador ganha o controle (arquivo do repo aioson-auth, fora desta unidade), ou o vínculo nasce com 2FA disponível, ou o PRD registra o desvio.",
+      "ac": ["AC-ase-19"]
+    },
+    {
+      "id": "nota-do-gate-do-seed-fica-desatualizada",
+      "severity": "medium",
+      "text": "O compose passa a exportar `AIOSON_SEED_ALLOWED=1` no serviço `vps` (linha do Implementation Delta para CAP-ase-email-transport, e o próprio `seed-auth.sh` já anunciava isso no comentário do gate). Efeito colateral: `docker compose exec vps vps-seed-auth` passa a funcionar sem o `-e AIOSON_SEED_ALLOWED=1`. A trava continua fechada onde importa — nenhum caminho de produção define a variável, e `scripts/install.sh` não a escreve —, mas a nota do passo do `clean-install-setup.json` que diz \"seed-auth.sh agora recusa rodar sem AIOSON_SEED_ALLOWED=1\" fica imprecisa para quem lê o roteiro dentro da simulação. Arquivo da lane, fora dos allowed files desta unidade: ver `messages[]`.",
+      "ac": ["AC-ase-23"]
+    },
+    {
+      "id": "readme-do-dev-vps-nao-cita-o-mailpit-nem-o-terceiro-roteiro",
+      "severity": "medium",
+      "text": "`docker/dev-vps/README.md` diz \"Dois roteiros replayáveis\" e não menciona a caixa de e-mail. Com esta unidade são três roteiros e existe um serviço novo com interface própria (http://127.0.0.1:8025), que é justamente onde AC-ase-23 é lido. Arquivo da lane, fora dos allowed files desta unidade: o texto proposto está em `messages[]`.",
+      "ac": ["AC-ase-23"]
+    },
+    {
+      "id": "orcamento-de-tentativas-do-roteiro",
+      "severity": "low",
+      "text": "O rate limit do Auth é de 10 por minuto por operação, por IP e por identificador (`src/middleware/auth-rate-limit.ts`). O roteiro faz 9 logins ao longo de vários minutos e só queima o balde de propósito nos dois últimos passos de AC-ase-21 — por isso eles são os últimos. Se alguém reordenar o roteiro ou replayá-lo em sequência imediata, um `rate_limited` inesperado aparece no meio; esperar um minuto entre execuções resolve.",
+      "ac": ["AC-ase-21"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "id": "compose-valido",
+      "command": "docker compose -f docker/dev-vps/docker-compose.yml config --quiet",
+      "result": "sem erros; o serviço `mailpit` sai normalizado com image axllent/mailpit:v1.21, healthcheck [CMD /mailpit readyz], porta 8025 publicada e as variáveis MP_SMTP_AUTH_ACCEPT_ANY / MP_SMTP_AUTH_ALLOW_INSECURE / MP_MAX_MESSAGES.",
+      "ac": ["AC-ase-23"]
+    },
+    {
+      "kind": "smoke",
+      "id": "mailpit-entrega-e-mostra",
+      "command": "docker compose up -d mailpit; docker run --rm -i --network aioson-play-online --entrypoint /mailpit axllent/mailpit:v1.21 sendmail -S mailpit:1025 -f nao-responda@simulacao.aioson.test -t < mensagem; curl -s http://127.0.0.1:8025/api/v1/messages",
+      "result": "container `aioson-mailpit` sobe e fica `healthy` em ~15s. Caixa antes: total=0. Depois do envio SMTP feito de OUTRO container pelo nome do serviço (o mesmo caminho que o Auth do VPS usa): total=1, From.Address=nao-responda@simulacao.aioson.test, To[0].Address=operador.simulacao@flow-deck.test, Subject e Snippet com o link. `GET /api/v1/message/{ID}` devolve `Text` com o link e `DELETE /api/v1/messages` responde 200 — as três rotas que o roteiro usa. Caixa esvaziada ao fim. Prova a metade de transporte de AC-ase-23; a outra metade (o reset da simulação chegando aqui) depende do Auth desta feature implantado no dev-vps.",
+      "ac": ["AC-ase-23"]
+    },
+    {
+      "kind": "command",
+      "id": "provision-sintaxe-e-chaves",
+      "command": "bash -n docker/dev-vps/provision.sh",
+      "result": "sintaxe ok. O bloco novo escreve SMTP_HOST, SMTP_PORT e SMTP_FROM_EMAIL — exatamente as chaves que `aioson-auth/src/lib/mailer.ts:resolveMailerConfig` lê como fallback de `GlobalSettings` (ADR-ase-05) e que `test/mailer.test.mjs:143` afirma com `SMTP_HOST=mailpit` / `SMTP_PORT=1025`. É idempotente (`grep -q '^SMTP_HOST='`), preserva dono e modo 0600 do arquivo que o instalador gerou, e reinicia `aioson-auth.service` porque o systemd só lê o EnvironmentFile ao iniciar (`scripts/install.sh:767`).",
+      "ac": ["AC-ase-22", "AC-ase-23"]
+    },
+    {
+      "kind": "test",
+      "id": "suite-do-auth",
+      "command": "cd C:/dev/services/aioson-auth && set -a && . ./.env && set +a && npm test",
+      "result": "82 testes, 82 passam, 0 falham — inclui `end-user kit: hosted account core (AC-ase-18, AC-ase-19, AC-ase-20, AC-ase-21)` e `e-mail transport and recovery (AC-ase-22, RULE-ase-08, RULE-ase-09)`. Sem carregar o `.env` do repo a suíte morre em `MASTER_KEY environment variable is required` (`src/lib/crypto.ts:5`) antes de qualquer teste; com ele carregado, verde.",
+      "ac": ["AC-ase-18", "AC-ase-19", "AC-ase-20", "AC-ase-21", "AC-ase-22"]
+    },
+    {
+      "kind": "test",
+      "id": "integracao-do-auth",
+      "command": "cd C:/dev/services/aioson-auth && set -a && . ./.env && set +a && npm run test:integration",
+      "result": "28 testes, 28 passam (contrato de segurança do Auth).",
+      "ac": ["AC-ase-21"]
+    },
+    {
+      "kind": "manual",
+      "id": "migrations-nos-tres-providers",
+      "command": "ls prisma/migrations/{mysql,postgres,sqlite}/20260905110000_end_user_kit",
+      "result": "as três pastas existem com `migration.sql` (delta do kit escrito pela unidade do repo aioson-auth). Aplicá-las nos bancos da simulação é passo da integração.",
+      "ac": ["AC-ase-18"]
+    },
+    {
+      "kind": "manual",
+      "id": "validacao-de-esquema-do-roteiro",
+      "command": "node <tmp>/kit-validate.js sobre end-user-kit.json, usando loadScript/parseTarget/parseBoundary do próprio runner (C:/dev/aioson/src/lib/browser-walkthrough/)",
+      "result": "esquema ok; 170 passos; ações goto=6 expect=32 click=27 wait=30 eval=35 select=3 fill=23 reload=4 snapshot=3 screenshot=5 check=1 uncheck=1; 21 boundaries, todos resolvidos; 77 alvos (role=46, label=28, css=3), todos resolvidos, nenhum com o sufixo `[attr=\"...\"]` que o parser de alvos confunde com opção; ids AC-ase-18=17, AC-ase-19=18, AC-ase-20=10, AC-ase-21=5, AC-ase-22=23, AC-ase-23=4. É a mesma validação que o `aioson browser:run` faz antes de abrir o browser.",
+      "ac": ["AC-ase-18", "AC-ase-19", "AC-ase-20", "AC-ase-21", "AC-ase-22", "AC-ase-23"]
+    },
+    {
+      "kind": "manual",
+      "id": "roteiro-escrito-contra-a-tela-real",
+      "command": "leitura de AuthPage.tsx, AccountPage.tsx, AppManagementPage.tsx, auth.ts, rbac.ts, admin-bindings.ts, hosted-session.ts, auth-error.ts e auth-rate-limit.ts do aioson-auth",
+      "result": "cada alvo e cada asserção do roteiro vem do código servido: abas Entrar/Cadastrar/Esqueci a senha conforme a política; textos de notificação em pt-BR palavra por palavra; `sessionStorage` chaveado por `aioson-auth:hosted:<binding>` (é por isso que o roteiro apaga a sessão ANTES de abrir a página do projeto — com sessão guardada o AuthPage desvia para a conta); TOTP calculado no browser com WebCrypto sobre a chave base32 que a própria tela mostra, escrito no campo pelo setter nativo para o React enxergar; códigos de status afirmados conforme ERROR_STATUS (403 self_registration_disabled, 401 two_factor_invalid, 401 refresh_invalid, 429 rate_limited). O roteiro devolve o ambiente ao estado inicial: política em `auto`, verificação de e-mail desligada, 2FA desativada, `enable_2fa` de volta em false e a senha original restaurada pelo link do operador.",
+      "ac": ["AC-ase-18", "AC-ase-19", "AC-ase-20", "AC-ase-22"]
+    },
+    {
+      "kind": "manual",
+      "id": "sondagem-do-ambiente",
+      "command": "curl -sk https://auth.127-0-0-1.sslip.io/health ; curl -sk https://auth.127-0-0-1.sslip.io/api/auth/binding-inexistente/policy ; docker compose ps",
+      "result": "`/health` devolve `{\"status\":\"ok\"}` — sem o `setupRequired` que a Fase 2 acrescentou; `/api/auth/<id>/policy` devolve o index.html da SPA, ou seja a rota do kit não existe no build implantado. `docker compose ps` mostrava vps, marketplace e postgres rodando; subi `mailpit` (que não altera os outros serviços) e deixei no ar para a integração. O container `vps` NÃO foi recriado — as variáveis novas do compose entram no próximo `docker compose up -d`.",
+      "ac": ["AC-ase-18", "AC-ase-23"]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "docker/dev-vps/README.md (arquivo da lane, fora dos allowed files desta unidade) precisa de dois retoques: (1) a seção \"Roteiros de browser\" diz \"Dois roteiros replayáveis\" — agora são três; acrescente `aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json --url=https://auth.127-0-0-1.sslip.io --slug=auth-servico-embarcado`, com a pré-condição de que ele roda DEPOIS do flow-deck-binding.json (usa a pessoa e o vínculo que aquele deixa) e num ambiente recém-provisionado, porque o bloco de confirmação de e-mail só é verdadeiro enquanto a pessoa não confirmou o endereço. (2) o ambiente ganhou uma caixa de e-mail: `docker compose up -d mailpit`, interface em http://127.0.0.1:8025, SMTP interno em `mailpit:1025`, e o `vps-provision` aponta o Auth para lá gravando SMTP_HOST/SMTP_PORT/SMTP_FROM_EMAIL no `.env` dele. Vale dizer também que a seção \"vps-seed-auth é depuração\" continua valendo, mas o `-e AIOSON_SEED_ALLOWED=1` do exemplo virou redundante dentro da simulação (o compose exporta a variável no serviço `vps`).",
+      "paths": ["docker/dev-vps/README.md"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Com `AIOSON_SEED_ALLOWED=1` exportado pelo compose (linha do Implementation Delta de CAP-ase-email-transport), a nota do passo da credencial default em .aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json fica imprecisa: ela diz que `docker/dev-vps/seed-auth.sh agora recusa rodar sem AIOSON_SEED_ALLOWED=1`, e dentro da simulação a variável já está no ambiente. A asserção do passo continua verdadeira e valiosa (ninguém rodou o seed, então a credencial default não entra); o que muda é o porquê. Sugestão de texto: \"...e o seed nunca rodou neste ambiente — `docker/dev-vps/seed-auth.sh` só roda quando alguém o invoca de propósito, e nenhum caminho de produção define AIOSON_SEED_ALLOWED\".",
+      "paths": [".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Quem for dono do repo aioson-auth nesta run precisa decidir sobre 2FA por projeto (ver o finding `sem-controle-de-2fa-por-projeto`): o vínculo criado pela instalação nasce com `enable_2fa: false` e o gerenciador não expõe controle nenhum para ligá-lo, então o botão \"Ativar\" da conta da pessoa responde 403 em qualquer instalação real — AC-ase-19 fica provado só por teste de integração com fixture. Três saídas: um interruptor de duas etapas no card \"Entrada de pessoas\" do AppManagementPage (com `enable_2fa` no `OwnedPolicyInput` e na rota `/policy`), ou `upsertAdminBinding` passar a criar com `enable_2fa: true`, ou o PRD registrar o desvio. Não editei nada disso: está fora dos allowed files desta unidade. O roteiro `end-user-kit.json` liga pela API de gerenciamento e restaura, com a lacuna escrita no passo — se a decisão for o interruptor, o passo do roteiro vira um clique e a nota sai.",
+      "paths": [".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "Para a Fase 5 (SSO entre apex distintos): o compose passa a exportar `PLAY_SECOND_DOMAIN` no serviço `vps`, com default `127.0.0.1.nip.io` — o mesmo segundo apex que o Implementation Delta nomeia para o `sso-two-domains.json`. Quem escrever aquele roteiro tem a variável como fonte única do domínio secundário, e ela resolve para 127.0.0.1 sem tocar no hosts do Windows, sendo um domínio registrável diferente de `sslip.io` (que é o ponto: cookie de um apex não vale no outro).",
+      "paths": ["docker/dev-vps/docker-compose.yml", ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O container `vps` em pé não recebeu as variáveis novas (AIOSON_SEED_ALLOWED, PLAY_SECOND_DOMAIN): `docker compose exec` herda o ambiente do container criado, então é preciso recriá-lo com `docker compose up -d --build` (ou `docker compose up -d vps`) antes de contar com elas. O `mailpit` já está no ar e com a caixa vazia; o `vps-provision` é que grava o SMTP no `.env` do Auth e reinicia o serviço.",
+      "paths": ["docker/dev-vps/docker-compose.yml", "docker/dev-vps/provision.sh"]
+    }
+  ]
+}

@@ -1,0 +1,174 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "4dd263c5-3e67-4c4d-a4b8-26428e75b88d",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "started_at": "2026-09-04T03:02:30.000Z",
+  "finished_at": "2026-09-04T03:29:15.000Z",
+  "verdict": "BLOCKED",
+  "unit": "phase-2-backend",
+  "phase": "2-backend",
+  "capabilities": ["CAP-ase-secure-bootstrap"],
+  "acceptance_criteria": ["AC-ase-05", "AC-ase-06", "AC-ase-07", "AC-ase-28"],
+  "files_modified": [
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json"
+  ],
+  "summary": "The four files of the unit are delivered and each was exercised, not asserted. install.sh now generates a single-use setup token, writes only its sha256 plus AUTH_MANAGED_BY=play into the Auth .env, and prints the raw token exactly once at the end of the run; the three paths (clean install, idempotent re-run, upgrade of a host whose .env predates the keys) were executed and the printed token verified to hash to what the .env holds and to match the Auth's SETUP_TOKEN_PATTERN. seed-auth.sh refuses to run without AIOSON_SEED_ALLOWED=1, before it can reach the aioson-auth seed that creates admin@admin.com/12345678. The harness contract carries the eight criteria the plan names (C1-C4 + RG-build/migrate/boot/smoke), is schema- and integrity-valid, and 6/8 pass on this host. clean-install-setup.json is written, parses, and drives the real browser against the real stack. Verdict is BLOCKED, not PASS, for one reason only: the unit's named verification includes the browser walkthrough, and the running docker/dev-vps serves a build that predates the Phase 1 Serviços page, so /services answers 404 there. That also reddens RG-boot. Nothing in the four files is implicated; unblocking is an integration step across lanes (sync the simulation and re-provision the Auth with the new .env keys), which this lane must not take.",
+  "findings": [
+    {
+      "id": "dev-vps-predates-the-services-page",
+      "severity": "high",
+      "text": "RG-boot and RG-smoke are the only red criteria and share one cause: the running docker/dev-vps container serves a panel build without the Serviços page. Measured, not guessed — `GET https://play.127-0-0-1.sslip.io/services` returns 404 and the walkthrough's aria snapshot at failure reads 'Página não encontrada'. The walkthrough's first four steps (dev-login, /apps, goto /services, snapshot) pass, so the script and the runner are fine. Unblocking needs two things this lane cannot do: `docker compose exec vps vps-sync` for the panel, and an Auth in the container built from the Phase 2 code with AUTH_MANAGED_BY / AUTH_SETUP_TOKEN_HASH in its .env — which only comes from a provision that runs the new write_auth_env. Note the walkthrough is deliberately non-idempotent (its handoff step creates the owner), so it must run against a freshly provisioned simulation."
+    },
+    {
+      "id": "health-and-ready-do-not-report-setupRequired-yet",
+      "severity": "high",
+      "text": "The panel's 'Aguardando setup' state — the observable AC-ase-05 asks for, and step 6 of the walkthrough — depends on the Auth reporting the marker: apps/core/src/auth-service/monitor.ts raises awaiting_setup only when /health or /ready carries `setupRequired: true` or `status: 'setup_required'`. C:/dev/services/aioson-auth/src/app.ts currently returns `{status:'ok',version}` and `{status:'ready',version,databaseProvider}` with no such field, so today the card would read 'Ativo' on a clean install. The compatible fix is to ADD `setupRequired: true` while keeping `status` at 'ok'/'ready': the Auth's own scripts/smoke-boot.mjs asserts `status === 'ok'` and `status === 'ready'`, so switching status to 'setup_required' would break RG-boot. That file is in the aioson-auth repo, outside this unit's write paths.",
+      "paths": ["apps/core/src/auth-service/monitor.ts"]
+    },
+    {
+      "id": "auth-suite-needs-its-env-loaded",
+      "severity": "medium",
+      "text": "The aioson-auth suite cannot run from a bare `npm test`: src/lib/crypto.ts throws 'MASTER_KEY environment variable is required' at import time, and the repo's test script does not load an env file. Six test files failed for that reason alone before the contract accounted for it. C3 and RG-boot therefore front-load C:/dev/services/aioson-auth/.env into process.env before spawning the npm script. With that, the Auth suites are green (unit + integration). A cleaner home for this is the Auth's own package.json (`node --env-file=.env ...`), which is outside this unit's write paths."
+    },
+    {
+      "id": "harness-init-also-wrote-progress-json",
+      "severity": "low",
+      "text": "The plan mandates `aioson harness:init . --slug=auth-servico-embarcado`, and that command creates .aioson/plans/auth-servico-embarcado/progress.json alongside the contract. Only harness-contract.json is in this unit's declared write paths; progress.json is harness state produced by the mandated command, not hand-authored. Flagging it so the integration owner is not surprised by an extra untracked file under the plan dir."
+    },
+    {
+      "id": "reduced-motion-evidence-is-indirect",
+      "severity": "low",
+      "text": "AC-ase-28 asks for reduced motion and visible focus on the new screens. The walkthrough proves the identity token (--marca resolves to #E8BA52 on .mgmt-screen) and a real 2px focus ring measured in the browser. For reduced motion it asserts that the served stylesheet carries a `prefers-reduced-motion` block, because emulating the media query is a runner capability, not a page one — `aioson browser:run` exposes viewport but no media emulation. If Gate D wants the stronger form, it needs a runner flag or a Chromium launched with the preference forced."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "bash -n scripts/install.sh && bash -n docker/dev-vps/seed-auth.sh",
+      "result": "Both scripts parse. CI (.github/workflows/ci.yml) runs bash -n plus `shellcheck -S warning` on scripts/install.sh; shellcheck is not installed on this host, so only the parse gate ran here."
+    },
+    {
+      "kind": "manual",
+      "command": "extracted write_auth_env / generate_auth_setup_token / backfill_auth_bootstrap_env / print_auth_setup_token from scripts/install.sh and ran them against a throwaway AUTH_SRC",
+      "result": "Clean install: .env receives AUTH_MANAGED_BY=play and AUTH_SETUP_TOKEN_HASH=<64 hex>, and the token is printed once. Idempotent re-run: 'already exists — preserving', nothing printed, exactly one of each key. Upgrade (legacy .env with JWT_SECRET but neither key): both keys backfilled key-by-key, token printed once; a second upgrade pass adds nothing and prints nothing. Cross-check on the printed token: sha256 hex equals the stored hash, AUTH_MANAGED_BY reads 'play', the raw token appears nowhere in the file, and the token matches SetupAction's SETUP_TOKEN_PATTERN /^[A-Za-z0-9_-]{32,128}$/ (43 chars, base64url of 32 bytes).",
+      "ac": ["AC-ase-05", "AC-ase-06"]
+    },
+    {
+      "kind": "manual",
+      "command": "bash docker/dev-vps/seed-auth.sh flow-deck a@b.c <senha>  /  AIOSON_SEED_ALLOWED=1 bash docker/dev-vps/seed-auth.sh flow-deck a@b.c <senha>",
+      "result": "Without the flag: exit 1 with 'seed recusado — este script cria credencial administrativa default e só roda na simulação', refused before the aioson-auth seed (admin@admin.com / 12345678) can run, and the password argument is not echoed back. With the flag: the gate passes and the script proceeds to its next precondition. `grep -rn 'seed-auth|vps-seed'` over docker/dev-vps shows only Dockerfile COPY lines — no caller in provision.sh, simulate.sh, README.md or the flow-deck walkthrough breaks.",
+      "ac": ["AC-ase-05"]
+    },
+    {
+      "kind": "command",
+      "command": "aioson harness:check . --slug=auth-servico-embarcado --timeout=540000",
+      "result": "6/8 passed. PASS C1 (221ms), C2 (16885ms), C3 (8577ms), C4 (4372ms), RG-build (63806ms), RG-migrate (88ms). FAIL RG-boot ('painel respondeu 404 em /services' — the Auth half printed 'Auth boot smoke passed on port 53970' and exited 0). FAIL RG-smoke (walkthrough stops at step 4; page shows 'Página não encontrada'). Contract is schema-valid and integrity-valid: eight criteria, eight distinct verification commands, all four RG-* runtime gates present.",
+      "ac": ["AC-ase-05", "AC-ase-06", "AC-ase-07", "AC-ase-28"]
+    },
+    {
+      "kind": "test",
+      "command": "C3 — aioson-auth unit + integration suites with the repo .env front-loaded",
+      "result": "PASS. The integration suite (test/auth-security-contract.test.mjs, 28 tests) is green and includes 'AC-ase-02 exposes the package version on /health without npm_package_version' and 'SEC-SBD-08 rejects repeated invalid login attempts with a rate-limit response'. The Auth's test/setup-and-management-session.test.mjs — the file that carries AC-ase-05/06/07 (clean install answers only setup/health/ready, reused token 410, single owner under concurrency, CSRF, deprecated legacy Bearer) — is part of the same green run and is authored by the aioson-auth lane, not this unit.",
+      "ac": ["AC-ase-05", "AC-ase-06", "AC-ase-07"]
+    },
+    {
+      "kind": "test",
+      "command": "RG-migrate — apply prisma/migrations/sqlite/*/migration.sql of aioson-auth to a throwaway in-memory database (node:sqlite)",
+      "result": "PASS in 88ms. Seven migrations apply cleanly in order and end with tables SetupToken and AdminSession present and AdminUser carrying role, owner_user_id and owner_slot — owner_slot being the unique column that makes 'exactly one owner' true under concurrency. The Phase 2 migration 20260905100000_management_session is mirrored in prisma/migrations/mysql and prisma/migrations/postgres. Core migrations (0019_app_auth_binding) join this criterion in Phase 3, as the plan schedules.",
+      "ac": ["AC-ase-06"]
+    },
+    {
+      "kind": "browser",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado",
+      "result": "FAIL — 4/5 executed steps ok of 24 planned. Steps 0-3 pass against the real stack (dev-login, url is /apps, goto /services, aria snapshot). Step 4 fails because the running dev-vps has no Serviços page: 'role=heading[name=\"Serviços\"] is not visible', aria snapshot reads 'Página não encontrada'. AC-ase-05, AC-ase-06 and AC-ase-28 are recorded as not_reached — never as pass. Report at .aioson/context/features/auth-servico-embarcado/browser/clean-install-setup.json. Two step forms were corrected against the runner during this unit: `visible`/`enabled` take the target as their own value (an earlier `\"visible\": true` with a separate `target` made the runner try to locate the string 'true').",
+      "ac": ["AC-ase-05", "AC-ase-06", "AC-ase-28"]
+    },
+    {
+      "kind": "manual",
+      "command": "cross-checked the installer against C:/dev/services/aioson-auth/src/actions/SetupAction.ts",
+      "result": "The written contract matches the consumer exactly: hashSetupToken is createHash('sha256').update(token,'utf8').digest('hex') and the env hash is compared after trim().toLowerCase(); hasUsableSetupToken() treats an AUTH_SETUP_TOKEN_HASH with no SetupToken row as usable, so the installer does not need to seed a row; resolveValidTokenHash falls back to the env hash; markTokenUsed writes a consumed row so a replay is 410; managedBy() returns 'play' for anything that is not the literal 'local'. Writing AUTH_MANAGED_BY=play explicitly is therefore a statement of intent, not a behaviour change, and it is what a reader of the .env needs to see."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "RG-boot and RG-smoke go green only against a dev-vps that carries this wave's code. Two steps, in this order: (1) `docker compose exec vps vps-sync panel` so /services exists; (2) get the Auth in the container onto the Phase 2 build with the new .env keys — that needs a provision running the new write_auth_env, since AUTH_MANAGED_BY and AUTH_SETUP_TOKEN_HASH are only written there. Then run RG-smoke against a FRESHLY provisioned simulation: clean-install-setup.json is deliberately non-idempotent, its handoff step creates the owner, so a second run on the same instance fails at 'Aguardando setup' by design. Also: `aioson harness:init` created .aioson/plans/auth-servico-embarcado/progress.json next to the contract; only the contract is in my write paths.",
+      "paths": [
+        ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+        ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "The Auth .env written by scripts/install.sh gains two keys on every clean install, and both are backfilled on upgrade when absent: AUTH_MANAGED_BY=play and AUTH_SETUP_TOKEN_HASH=<sha256 hex, lowercase>. The raw token is never persisted — it is printed once, at the very end of the installer, by print_auth_setup_token. Anything that snapshots or diffs the Auth .env (provision scripts, docs, fixtures) should expect the two new lines. docker/dev-vps/README.md and docker/dev-vps/provision.sh are owned by Phases 3 and 5; neither mentions the seed today, so the gate breaks no documented path, but the README's simulation walkthrough should end up saying that the normal path has no seed and that AIOSON_SEED_ALLOWED is debugging only (the plan already assigns that line to CAP-ase-app-binding).",
+      "paths": ["scripts/install.sh", "docker/dev-vps/seed-auth.sh"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "contract_change",
+      "text": "For whoever owns the aioson-auth repo in this wave: /health and /ready must ADD `setupRequired: true` while an owner does not exist, keeping `status` at 'ok' and 'ready'. The core monitor (apps/core/src/auth-service/monitor.ts, pickPayload) accepts either `setupRequired: true` or `status: 'setup_required'`, but the Auth's own scripts/smoke-boot.mjs asserts status === 'ok' / 'ready', so the status-string form would break RG-boot. Without this field the panel card shows 'Ativo' on a clean install and AC-ase-05 has no observable.",
+      "paths": ["apps/core/src/auth-service/monitor.ts"]
+    },
+    {
+      "to": "unit:phase-5-backend",
+      "kind": "note",
+      "text": "docker/dev-vps/seed-auth.sh now exits 1 unless AIOSON_SEED_ALLOWED=1 is in its environment. Your docker-compose.yml row (CAP-ase-email-transport) is where the simulation exports it. Until then the seed still runs by hand with `docker compose exec -e AIOSON_SEED_ALLOWED=1 vps vps-seed-auth ...`, which the script prints in its refusal message and documents in its header.",
+      "paths": ["docker/dev-vps/seed-auth.sh"]
+    },
+    {
+      "to": "unit:phase-3-backend-sim",
+      "kind": "note",
+      "text": "The harness contract is authored and green where it can be; extend it in place rather than rewriting. RG-migrate currently applies the Auth's sqlite migration chain to a throwaway in-memory database and asserts SetupToken / AdminSession / AdminUser.owner_slot plus the mysql and postgres mirrors — add the core's 0019_app_auth_binding to the same criterion. RG-smoke runs clean-install-setup.json only; append flow-deck-binding.json there when it exists. Two constraints the runner enforces: every binary criterion needs a DISTINCT verification command (identical commands are a duplicate_verification error on a runtime feature), and the schema rejects unknown top-level fields, so no summary blocks like the ones in .aioson/plans/aioson-play-online/harness-contract.json.",
+      "paths": [".aioson/plans/auth-servico-embarcado/harness-contract.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "AC-ase-07 (CSRF on every cookie-authenticated management mutation, legacy admin Bearer accepted for one version and logged as deprecated) has no observable in this repo: the guard, the CSRF lib and the deprecation log all live in aioson-auth, and its test/setup-and-management-session.test.mjs is the named evidence. My contract runs that suite through C3, so the criterion is covered by execution, but no file of mine proves it. Same for the visual half of AC-ase-28 on the handoff screen. Stating my assumption rather than blocking: Gate D reads AC-ase-07 from the Auth suite via C3 and AC-ase-28 from the three walkthrough steps I added on the /setup screen plus the Auth lane's own visual smoke.",
+      "paths": [".aioson/plans/auth-servico-embarcado/harness-contract.json"]
+    }
+  ]
+}

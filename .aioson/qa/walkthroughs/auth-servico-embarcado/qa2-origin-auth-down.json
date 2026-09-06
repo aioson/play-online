@@ -1,0 +1,21 @@
+{
+  "name": "qa2-origin-auth-down",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/domains/connect", "note": "QA passagem 2: AC-ase-15 com o Auth realmente fora. Precondicao montada fora do roteiro: systemctl stop aioson-auth.service, e o hostname qa3.127-0-0-1.sslip.io ainda nao vinculado." },
+    { "do": "fill", "target": "label=IP público do VPS", "value": "127.0.0.1" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "qa3.127-0-0-1.sslip.io" },
+    { "do": "select", "target": "label=App que responderá neste domínio", "value": "flow-deck" },
+    { "do": "click", "target": "role=button[name=\"Revalidar\"]" },
+    { "do": "expect", "enabled": "role=button[name=\"Conectar domínio\"]", "timeout": 25000 },
+    { "do": "click", "target": "role=button[name=\"Conectar domínio\"]", "boundary": "POST /domains/connect", "ac": "AC-ase-15", "note": "QA: fronteira real — proxy.bind conclui no Caddy; o PUT de origens nao alcanca o Auth parado" },
+    { "do": "expect", "contains": "Domínio conectado", "timeout": 30000, "ac": "AC-ase-15", "note": "QA: a operacao de dominio conclui no Caddy mesmo com o Auth fora" },
+    { "do": "expect", "contains": "a origem não foi registrada no Auth", "ac": "AC-ase-15", "note": "QA: o painel diz a verdade sobre a origem, sem desfazer o bind" },
+    { "do": "expect", "visible": "role=button[name=\"Registrar origem de novo\"]", "ac": "AC-ase-15", "note": "QA: o controle de nova tentativa que o criterio pede — o painel o rotula Registrar origem de novo" },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "screenshot", "name": "qa2-origin-auth-down" }
+  ]
+}

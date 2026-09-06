@@ -1,0 +1,568 @@
+{
+  "name": "end-user-kit",
+  "feature": "auth-servico-embarcado",
+  "url": "https://auth.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/dev-login",
+      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) Play Online e aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) `docker compose up -d mailpit` — o .env do Auth aponta para ele (SMTP_HOST=mailpit), gravado pelo `vps-provision`; (3) o Flow Deck instalado e vinculado, com a pessoa `operador.simulacao@flow-deck.test` / `simulacao-2026` vinculada a um perfil — é o estado em que `flow-deck-binding.json` termina; (4) ambiente recém-provisionado: o bloco de confirmação de e-mail só é verdadeiro enquanto essa pessoa ainda não confirmou o endereço, como os outros roteiros desta feature, que também pedem replay do zero. A sessão do painel sai de /dev-login (PANEL_DEV_LOGIN=1), sem credencial roteirizada. As senhas daqui nascem neste ambiente descartável, nunca lidas de arquivo, chat ou código, e o roteiro devolve a senha original no fim"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "note": "o gerenciador do Auth só se abre pelo painel: a server action troca o Bearer do dono por um código de uso único (RULE-ase-02)"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "boundary": "POST /services"
+    },
+    {
+      "do": "wait",
+      "text": "Apps conectados",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Gerenciar\"]>>first"
+    },
+    {
+      "do": "wait",
+      "text": "Quem pode acessar",
+      "timeout": 20000
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=location.pathname.split('/').filter(Boolean).pop();localStorage.setItem('kit:binding',id);return id&&id.length>8?'binding=guardado':'binding=ausente';})()",
+      "equals": "binding=guardado",
+      "note": "o id do projeto sai da própria URL do gerenciador e fica guardado: as páginas hospedadas vivem em /auth/<binding>, e `goto` não monta URL em tempo de execução — por isso as idas e vindas deste roteiro navegam por `eval`"
+    },
+    {
+      "do": "select",
+      "target": "label=Política de registro",
+      "value": "open",
+      "boundary": {
+        "method": "PATCH",
+        "url": "/\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/",
+        "status": 200
+      },
+      "ac": "AC-ase-18",
+      "note": "quem decide se o projeto aceita cadastro por conta própria é o operador, aqui. É a cláusula \"quando a política permite\" do critério"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const s=await (await fetch('/api/admin/session',{credentials:'include'})).json();const r=await fetch('/api/auth/admin/bindings/'+id+'/policy',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrf},body:JSON.stringify({enable_2fa:true})});const p=await (await fetch('/api/auth/'+id+'/policy')).json();return 'patch='+r.status+' two_factor_available='+p.two_factor_available;})()",
+      "equals": "patch=200 two_factor_available=true",
+      "ac": "AC-ase-19",
+      "note": "a verificação em duas etapas é oferecida por projeto: o vínculo nasce com ela ligada e o operador controla pelo gerenciador (PATCH /policy, o mesmo que a caixa \"Oferecer verificação em duas etapas\" chama); a página hospedada lê isso em /policy"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/'+id;},100);return 'abrindo a página do projeto';})()",
+      "equals": "abrindo a página do projeto",
+      "note": "daqui em diante é o que o usuário final abre: a URL própria do projeto, fora de qualquer tela de administração"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Entrar\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 50,
+      "note": "a página hospedada, em pt-BR, como o usuário final a lê"
+    },
+    {
+      "do": "expect",
+      "visible": "role=tab[name=\"Cadastrar\"]",
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "expect",
+      "visible": "role=tab[name=\"Esqueci a senha\"]",
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const post=(email)=>fetch('/api/auth/'+id+'/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:'kit-uniformidade-2026'})}).then(async(r)=>r.status+' '+(await r.text()));const conhecido=await post('operador.simulacao@flow-deck.test');const desconhecido=await post('kit-desconhecido-'+Date.now()+'@flow-deck.test');return conhecido===desconhecido?'iguais '+conhecido:'diferentes conhecido='+conhecido+' desconhecido='+desconhecido;})()",
+      "contains": "iguais 201",
+      "ac": "AC-ase-21",
+      "note": "e-mail que já tem conta e e-mail que não tem recebem a mesma resposta, byte a byte: o cadastro não conta quem existe (RULE-ase-08). O tempo uniforme vem do mesmo custo de bcrypt nos dois caminhos e é medido no teste de integração do Auth"
+    },
+    {
+      "do": "click",
+      "target": "role=tab[name=\"Cadastrar\"]",
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "kit-cadastro-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar conta\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/register/",
+        "status": 201
+      },
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "expect",
+      "contains": "Cadastro recebido",
+      "ac": "AC-ase-21",
+      "note": "o formulário devolve a mesma frase de sempre — este endereço já tinha conta, e a tela não conta isso a ninguém. Nenhuma conta nova nasce daqui, o que mantém o roteiro replayável"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/apps/'+id;},100);return 'voltando ao gerenciador';})()",
+      "equals": "voltando ao gerenciador",
+      "note": "o outro lado da política: fechar o cadastro e ver a página hospedada obedecer"
+    },
+    {
+      "do": "wait",
+      "text": "Quem pode acessar",
+      "timeout": 30000
+    },
+    {
+      "do": "select",
+      "target": "label=Política de registro",
+      "value": "closed",
+      "boundary": {
+        "method": "PATCH",
+        "url": "/\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/",
+        "status": 200
+      },
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/'+id;},100);return 'abrindo a página do projeto';})()",
+      "equals": "abrindo a página do projeto"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Entrar\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "target": "role=tab[name=\"Cadastrar\"]",
+      "count": 0,
+      "ac": "AC-ase-18",
+      "note": "com o cadastro fechado a aba some — e não é só a aba"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const r=await fetch('/api/auth/'+id+'/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'kit-fechado@flow-deck.test',password:'kit-fechado-2026'})});const b=await r.json().catch(()=>({}));return 'status='+r.status+' code='+(b&&b.error&&b.error.code);})()",
+      "equals": "status=403 code=self_registration_disabled",
+      "ac": "AC-ase-18",
+      "note": "a rota recusa direto, não só a interface"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/apps/'+id;},100);return 'voltando ao gerenciador';})()",
+      "equals": "voltando ao gerenciador"
+    },
+    {
+      "do": "wait",
+      "text": "Quem pode acessar",
+      "timeout": 30000
+    },
+    {
+      "do": "select",
+      "target": "label=Política de registro",
+      "value": "auto",
+      "boundary": {
+        "method": "PATCH",
+        "url": "/\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/",
+        "status": 200
+      },
+      "note": "devolve a política ao padrão com que o vínculo nasce"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('kit:binding');setTimeout(()=>{location.href='/auth/'+id;},100);return 'abrindo a página do projeto';})()",
+      "equals": "abrindo a página do projeto"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Entrar\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"][exact]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/login/",
+        "status": 200
+      },
+      "ac": "AC-ase-18",
+      "note": "entrar pela página hospedada do projeto — a mesma pessoa que o operador vinculou no gerenciador"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Perfil\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "expect",
+      "url": "/\\/account$/",
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Sessões ativas\"]",
+      "ac": "AC-ase-20"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 70,
+      "note": "a conta da pessoa: perfil, senha, duas etapas e sessões numa tela só"
+    },
+    {
+      "do": "fill",
+      "target": "label=Nome",
+      "value": "Conta de simulação do kit"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Salvar perfil\"]",
+      "boundary": {
+        "method": "PATCH",
+        "url": "/\\/api\\/auth\\/[^/]+\\/me\\/profile/",
+        "status": 200
+      },
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "expect",
+      "contains": "Perfil salvo",
+      "ac": "AC-ase-18"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Conta de simulação do kit\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-18",
+      "note": "recarregada, a tela ainda mostra o nome novo: gravou, não avisou"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Ativar\"][exact]",
+      "ac": "AC-ase-19"
+    },
+    {
+      "do": "wait",
+      "target": "role=button[name=\"Confirmar e ativar\"]",
+      "timeout": 20000
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const el=document.querySelector('form.mgmt-form code');if(!el)return 'sem-chave';localStorage.setItem('kit:totp',el.textContent.trim());return 'chave=guardada qr='+(document.querySelector('img.mgmt-qr')?'visivel':'ausente');})()",
+      "equals": "chave=guardada qr=visivel",
+      "ac": "AC-ase-19",
+      "note": "o QR e a chave saem do /2fa/setup; a chave fica guardada porque o roteiro precisa gerar códigos de verdade — não existe aplicativo autenticador dentro do runner"
+    },
+    {
+      "do": "fill",
+      "target": "label=Código do aplicativo",
+      "value": "000000"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Confirmar e ativar\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "role=alert",
+      "timeout": 20000,
+      "ac": "AC-ase-19",
+      "note": "código errado não liga nada: a segunda etapa exige um código válido ANTES de passar a valer"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const b32=(s)=>{const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';for(const c of s.replace(/=+$/,'').toUpperCase()){const i=A.indexOf(c);if(i<0)continue;bits+=i.toString(2).padStart(5,'0');}const out=new Uint8Array(bits.length>>3);for(let i=0;i<out.length;i++)out[i]=parseInt(bits.substr(i*8,8),2);return out;};const secret=localStorage.getItem('kit:totp');const msg=new Uint8Array(8);let c=Math.floor(Date.now()/30000);for(let i=7;i>=0;i--){msg[i]=c&255;c=Math.floor(c/256);}const key=await crypto.subtle.importKey('raw',b32(secret),{name:'HMAC',hash:'SHA-1'},false,['sign']);const sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,msg));const off=sig[19]&15;const bin=((sig[off]&127)<<24)|((sig[off+1]&255)<<16)|((sig[off+2]&255)<<8)|(sig[off+3]&255);const code=String(bin%1000000).padStart(6,'0');const input=document.querySelector('input[autocomplete=\"one-time-code\"]');const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(input,code);input.dispatchEvent(new Event('input',{bubbles:true}));return 'codigo='+(/^\\d{6}$/.test(code)?'gerado':'invalido');})()",
+      "equals": "codigo=gerado",
+      "ac": "AC-ase-19",
+      "note": "TOTP calculado no próprio navegador (HMAC-SHA1 sobre a chave base32, RFC 6238) e escrito no campo pelo setter nativo, que é o que faz o React enxergar o valor. É o mesmo código que um autenticador mostraria neste segundo"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Confirmar e ativar\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/2fa\\/verify/",
+        "status": 200
+      },
+      "ac": "AC-ase-19"
+    },
+    {
+      "do": "expect",
+      "contains": "Guarde os recovery codes",
+      "timeout": 20000,
+      "ac": "AC-ase-19"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const codes=[...document.querySelectorAll('.mgmt-codes code')].map((el)=>el.textContent.trim());localStorage.setItem('kit:recovery',codes[0]||'');return 'quantidade='+codes.length+' formato='+(codes.every((c)=>/^[a-z0-9]{5}-[a-z0-9]{5}$/.test(c))?'ok':'inesperado');})()",
+      "equals": "quantidade=8 formato=ok",
+      "ac": "AC-ase-19",
+      "note": "oito códigos, no formato que o Auth gera; o primeiro fica guardado para o login logo abaixo"
+    },
+    {
+      "do": "screenshot",
+      "name": "recovery-codes-uma-vez"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "target": ".mgmt-codes code",
+      "count": 0,
+      "timeout": 30000,
+      "ac": "AC-ase-19",
+      "note": "os recovery codes apareceram uma única vez: recarregada, a tela não os mostra de novo"
+    },
+    {
+      "do": "expect",
+      "contains": "8 recovery code(s) por usar",
+      "ac": "AC-ase-19"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Sair\"][exact]"
+    },
+    {
+      "do": "wait",
+      "target": "role=tab[name=\"Entrar\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"][exact]"
+    },
+    {
+      "do": "expect",
+      "contains": "Informe o código do seu aplicativo autenticador",
+      "timeout": 20000,
+      "ac": "AC-ase-19",
+      "note": "senha certa não basta mais: a segunda etapa está valendo"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const code=localStorage.getItem('kit:recovery');const input=document.querySelector('input[autocomplete=\"one-time-code\"]');const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(input,code);input.dispatchEvent(new Event('input',{bubbles:true}));return code?'recovery-code=preenchido':'recovery-code=ausente';})()",
+      "equals": "recovery-code=preenchido"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"][exact]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/login/",
+        "status": 200
+      },
+      "ac": "AC-ase-19",
+      "note": "o recovery code entra no lugar do código do aplicativo — é para isso que ele existe"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Sessões ativas\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-19"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const r=await fetch('/api/auth/'+id+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'operador.simulacao@flow-deck.test',password:'simulacao-2026',recoveryCode:localStorage.getItem('kit:recovery')})});const b=await r.json().catch(()=>({}));return 'status='+r.status+' code='+(b&&b.error&&b.error.code);})()",
+      "equals": "status=401 code=two_factor_invalid",
+      "ac": "AC-ase-19",
+      "note": "o mesmo recovery code, de novo: recusado. Vale uma vez e acabou"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "contains": "7 recovery code(s) por usar",
+      "timeout": 30000,
+      "ac": "AC-ase-19",
+      "note": "e a conta da pessoa mostra o consumo: eram oito, sobraram sete"
+    },
+    {
+      "do": "fill",
+      "target": "label=Código ou recovery code para desativar",
+      "value": "000000"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Desativar\"][exact]"
+    },
+    {
+      "do": "expect",
+      "visible": "role=alert",
+      "timeout": 20000,
+      "ac": "AC-ase-19",
+      "note": "desligar também exige o fator: um código qualquer não desativa"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const b32=(s)=>{const A='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';for(const c of s.replace(/=+$/,'').toUpperCase()){const i=A.indexOf(c);if(i<0)continue;bits+=i.toString(2).padStart(5,'0');}const out=new Uint8Array(bits.length>>3);for(let i=0;i<out.length;i++)out[i]=parseInt(bits.substr(i*8,8),2);return out;};const secret=localStorage.getItem('kit:totp');const msg=new Uint8Array(8);let c=Math.floor(Date.now()/30000);for(let i=7;i>=0;i--){msg[i]=c&255;c=Math.floor(c/256);}const key=await crypto.subtle.importKey('raw',b32(secret),{name:'HMAC',hash:'SHA-1'},false,['sign']);const sig=new Uint8Array(await crypto.subtle.sign('HMAC',key,msg));const off=sig[19]&15;const bin=((sig[off]&127)<<24)|((sig[off+1]&255)<<16)|((sig[off+2]&255)<<8)|(sig[off+3]&255);const code=String(bin%1000000).padStart(6,'0');const input=[...document.querySelectorAll('input[autocomplete=\"one-time-code\"]')].pop();const setter=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;setter.call(input,code);input.dispatchEvent(new Event('input',{bubbles:true}));return 'codigo=gerado';})()",
+      "equals": "codigo=gerado",
+      "note": "o último campo de código da tela é o de desativar; o de cima gera recovery codes novos"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Desativar\"][exact]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/2fa\\/disable/",
+        "status": 200
+      },
+      "ac": "AC-ase-19"
+    },
+    {
+      "do": "expect",
+      "contains": "duas etapas desativada",
+      "timeout": 20000,
+      "ac": "AC-ase-19"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const s=await (await fetch('/api/admin/session',{credentials:'include'})).json();const r=await fetch('/api/auth/admin/bindings/'+id+'/policy',{method:'PATCH',credentials:'include',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrf},body:JSON.stringify({enable_2fa:false})});return 'restaurado='+r.ok;})()",
+      "equals": "restaurado=true",
+      "note": "devolve o projeto ao estado anterior pelo mesmo controle do gerenciador (PATCH /policy)"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const r=await fetch('/api/auth/'+id+'/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'operador.simulacao@flow-deck.test',password:'simulacao-2026'})});const b=await r.json();localStorage.setItem('kit:sessaoB',b.refreshToken||'');return 'segunda-sessao='+(r.status===200?'aberta':'falhou');})()",
+      "equals": "segunda-sessao=aberta",
+      "ac": "AC-ase-20",
+      "note": "uma segunda sessão da mesma pessoa, como se ela tivesse entrado de outro lugar. O refresh dela fica guardado para provar a revogação depois"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "target": ".mgmt-list__item",
+      "count": 2,
+      "timeout": 30000,
+      "ac": "AC-ase-20",
+      "note": "a lista mostra as duas sessões ativas"
+    },
+    {
+      "do": "expect",
+      "contains": "esta sessão",
+      "ac": "AC-ase-20"
+    },
+    {
+      "do": "expect",
+      "contains": "Último uso:",
+      "ac": "AC-ase-20",
+      "note": "dispositivo e último uso, que é o que a pessoa precisa para reconhecer o que é dela"
+    },
+    {
+      "do": "screenshot",
+      "name": "sessoes-ativas"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Sair das outras\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/me\\/sessions\\/revoke-others/",
+        "status": 200
+      },
+      "ac": "AC-ase-20"
+    },
+    {
+      "do": "expect",
+      "contains": "As outras sessões foram encerradas. Esta continua.",
+      "timeout": 20000,
+      "ac": "AC-ase-20"
+    },
+    {
+      "do": "expect",
+      "target": ".mgmt-list__item",
+      "count": 1,
+      "timeout": 20000,
+      "ac": "AC-ase-20"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const r=await fetch('/api/auth/'+id+'/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({refreshToken:localStorage.getItem('kit:sessaoB')})});const b=await r.json().catch(()=>({}));return 'status='+r.status+' code='+(b&&b.error&&b.error.code);})()",
+      "equals": "status=401 code=refresh_invalid",
+      "ac": "AC-ase-20",
+      "note": "a sessão revogada falha no próximo pedido dela"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('kit:binding');const t=JSON.parse(sessionStorage.getItem('aioson-auth:hosted:'+id)||'{}');const r=await fetch('/api/auth/'+id+'/me/profile',{headers:{Authorization:'Bearer '+t.accessToken}});return 'sessao-atual='+(r.status===200?'viva':'cortada');})()",
+      "equals": "sessao-atual=viva",
+      "ac": "AC-ase-20",
+      "note": "e a sessão de quem clicou continua — \"sair das outras\", não \"sair de todas\""
+    },
+    {
+      "do": "screenshot",
+      "name": "kit-conta-concluido",
+      "note": "continua em end-user-kit-email.json (verificação de e-mail, recuperação e mailpit)"
+    }
+  ]
+}

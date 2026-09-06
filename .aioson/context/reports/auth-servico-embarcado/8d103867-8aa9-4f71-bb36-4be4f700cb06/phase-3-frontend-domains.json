@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "d0726c8a-12ef-401f-96d5-6cc1871ba769",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "unit": "phase-3-frontend-domains",
+  "phase": "3-frontend-domains",
+  "scope": ["CAP-ase-origin-sync"],
+  "acceptance_criteria": ["AC-ase-14", "AC-ase-15"],
+  "started_at": "2026-09-04T03:58:00Z",
+  "finished_at": "2026-09-04T04:07:12Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "summary": "CAP-ase-origin-sync implemented in the panel: after proxy.bind and proxy.unbind the app's public origins (`scheme://hostname` lowercased, filtered by isValidPublicOrigin — identical derivation to recreateAuthBinding per the phase-3-frontend-install note) are re-sent to the Auth via updateBindingOrigins (IF-ase-05). Auth failure never undoes the domain operation: the binding is persisted `origin_pending` with the typed reason and the state is returned (AC-ase-15). New exports: unbindDomainAction (proxy.unbind + origin sync, AC-ase-14), retryOriginSyncAction (\"tentar de novo\"), backfillAuthOrigins (\"Recuperar conexão\" backfill over all bound apps). DomainConnectFlow shows the \"origem não registrada no Auth\" warning with a retry button after a bind whose sync failed; domains/page.tsx shows a per-domain origin-pending badge driven by app.authBindingStatus.",
+  "findings": [
+    {
+      "severity": "high",
+      "title": "i18n keys pending (outside unit allowed files)",
+      "detail": "Three new UI strings reference i18n keys that do not exist yet in apps/panel/i18n/messages/{pt-BR,en}.json (files in the lane but not in this unit's allowed list): domains.table.originPending, domains.connect.originSync.notRegistered, domains.connect.originSync.retry. Until added, next-intl logs MISSING_MESSAGE and renders the raw key path. Exact values are in messages[] for integration to paste."
+    },
+    {
+      "severity": "high",
+      "title": "\"Recuperar conexão\" does not yet call backfillAuthOrigins",
+      "detail": "AC-ase-15 requires the Serviços \"Recuperar conexão\" action to redo the origin backfill. backfillAuthOrigins() is exported from apps/panel/lib/domain-actions.ts and fully tested, but wiring it into recoverAuthConnection (apps/panel/lib/auth-service-actions.ts, Phase 1 file) or AuthServiceCard was outside this unit's allowed files. One-line integration: after authService.recover succeeds, `await backfillAuthOrigins()`."
+    },
+    {
+      "severity": "medium",
+      "title": "No panel UI entry point invokes unbindDomainAction yet; CLI domain-rm bypasses origin sync",
+      "detail": "The Domains page is read-only for removal (bind/unbind historically via CLI). unbindDomainAction exists and syncs origins, but nothing in the panel renders a remove button, and the core CLI `domain-rm` cannot call the Auth (the owner Bearer only resolves in the panel), so a CLI unbind leaves a stale origin until \"tentar de novo\"/backfill runs. Integration/QA should decide where the remove affordance lives and note the CLI drift in the QA script."
+    },
+    {
+      "severity": "low",
+      "title": "Background cert issuance (scheme http→https) is not a sync trigger",
+      "detail": "CertJobScheduler flips a domain's scheme in the core without panel involvement, so an origin registered as http://host at bind time stays stale until any panel-triggered sync (retry, next bind/unbind, backfill) runs. Covering it would need a core-side hook or polling — out of this unit's scope; backfill via \"Recuperar conexão\" is the documented recovery."
+    },
+    {
+      "severity": "info",
+      "title": "Cross-repo and smoke verification left to the integration owner",
+      "detail": "Auth-repo `npm run test:integration` and the docker/dev-vps two-domain + Auth-stopped smoke from the phase verification were not run here (other repo / stage-owner activities). Panel-side evidence is the simulated IF-ase-05 suite."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test -- tests/lib/domain-actions.test.ts",
+      "result": "PASS — 20/20 tests. Origin-sync suite runs the real auth-service-client against a simulated IF-ase-05 (stubbed fetch): AC-ase-14 (bind sends full origin list with owner Bearer + X-Aioson-Play-Id; unbind sends the remaining list; last removal empties origins and persists origin_pending), AC-ase-15 (Auth down → bind still ok with originSync origin_pending/unavailable and reason persisted via apps.setAuthBinding; unreadable domain list sends nothing to the Auth; retryOriginSyncAction re-sends; backfillAuthOrigins syncs every bound app and reports pending ones), RULE-ase-06 (embedded apps never sync)."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 32 files, 423 tests, no regressions."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit clean; generated Prisma client already carries App.authBindingStatus used by domains/page.tsx."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Add these i18n keys (referenced by DomainConnectFlow.tsx and domains/page.tsx, files outside my unit). pt-BR.json under \"domains\": {\"table\":{\"originPending\":\"origem não registrada no Auth\"},\"connect\":{\"originSync\":{\"notRegistered\":\"O domínio está ativo no Caddy, mas a origem não foi registrada no Auth — o login por este domínio ainda não funciona.\",\"retry\":\"Tentar de novo\"}}}. en.json under \"domains\": {\"table\":{\"originPending\":\"origin not registered on Auth\"},\"connect\":{\"originSync\":{\"notRegistered\":\"The domain is live on Caddy, but its origin is not registered on Auth — signing in through this domain does not work yet.\",\"retry\":\"Try again\"}}}. Merge into the existing domains.table and domains.connect objects.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "backfillAuthOrigins() is exported from apps/panel/lib/domain-actions.ts (owner-gated server action; returns {ok, synced, pending:[{slug, reason?}]}). AC-ase-15 needs \"Recuperar conexão\" in Serviços to call it after authService.recover succeeds — recoverAuthConnection in apps/panel/lib/auth-service-actions.ts (Phase 1 file, outside my unit) is the natural place; its return type may want to surface the pending list.",
+      "paths": ["apps/panel/lib/domain-actions.ts", "apps/panel/lib/auth-service-actions.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "bindDomainAction's return (BindDomainState) now carries originSync?: {status: 'synced'|'origin_pending'|'skipped', reason?}. New exports from domain-actions.ts: unbindDomainAction(slug, hostname), retryOriginSyncAction(slug), backfillAuthOrigins(). Origin derivation is exactly the one phase-3-frontend-install announced for recreateAuthBinding (proxy.status → `${scheme}://${hostname}` lowercased → isValidPublicOrigin), so recreate and bind/unbind persist consistent active/origin_pending states.",
+      "paths": ["apps/panel/lib/domain-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Assumption recorded: when proxy.status itself fails during a sync, nothing is sent to the Auth (a PUT with a partial list would wipe live origins and break logins on healthy domains); the binding is marked origin_pending with reason 'domains_unreadable' instead. Also note the CLI gap: `play-online domain-rm` unbinds in the core without origin sync (the owner Bearer only exists panel-side) — origins drift until retry/backfill. Consider this for the two-domain dev-vps smoke and the QA walkthrough.",
+      "paths": ["apps/panel/lib/domain-actions.ts"]
+    }
+  ]
+}

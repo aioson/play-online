@@ -1,0 +1,156 @@
+{
+  "name": "sdk-service-mode",
+  "feature": "auth-servico-embarcado",
+  "url": "http://127.0.0.1:3400",
+  "timeout": 20000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/",
+      "note": "PRÉ-CONDIÇÕES: (1) o docker/dev-vps no ar com o aioson-auth desta feature e o flow-deck instalado com vínculo (`flow-deck-binding.json`), de onde saem o binding e a pessoa operador.simulacao@flow-deck.test; (2) no repo do Auth, `npm --prefix sdk run build` — o exemplo instala o SDK por `file:../../sdk`, então o pacote precisa estar construído; (3) em `examples/nextjs`: `cp .env.example .env.local` com AIOSON_AUTH_URL=https://auth.127-0-0-1.sslip.io, AIOSON_AUTH_BINDING_ID=<o bindingId que https://flow-deck.127-0-0-1.sslip.io/config.json mostra> e NODE_TLS_REJECT_UNAUTHORIZED=0 (o certificado da simulação é do CA interno), depois `npm install && npm run dev`. A origem http://127.0.0.1:3400 é aceita pelo serviço como origem local do Play (`sso-redirect.ts`), então o exemplo não precisa de registro extra. AC-ase-25 (middleware Express e 401 com o serviço fora) é coberto pelo teste do SDK, não por este roteiro — não há tela para ele."
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 30
+    },
+    {
+      "do": "eval",
+      "expression": "(document.querySelector('h1 code')||{}).textContent",
+      "equals": "service",
+      "ac": "AC-ase-24",
+      "note": "o modo sai do ambiente em tempo de execução (`resolveMode`): sem AIOSON_PLAY_HOST e com AIOSON_AUTH_URL, o SDK resolve `service`. Trocar de modo não exige rebuild — e é o próprio app que diz em qual está"
+    },
+    {
+      "do": "eval",
+      "expression": "(document.querySelector('[data-testid=\"session-state\"]')||{}).textContent",
+      "equals": "Sem sessão.",
+      "ac": "AC-ase-24",
+      "note": "a rota pública abre sem sessão nenhuma — o guarda é da rota protegida, não do app inteiro"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'ninguem@exemplo.test',password:'nao-importa'})});const b=await r.json().catch(()=>({}));return 'status='+r.status+' erro='+(b.error||'')+' destino='+(String(b.redirect||'').startsWith('https://auth.127-0-0-1.sslip.io')?'servico':'local');})()",
+      "equals": "status=409 erro=service_mode destino=servico",
+      "ac": "AC-ase-24",
+      "note": "não há motor de auth dentro do app: o login local responde 409 apontando para a página hospedada do projeto no serviço. É a evidência de navegador de que nada embedded foi montado; a ausência das tabelas `aioson_auth_*` (o exemplo não tem banco nenhum) é provada pelo teste do SDK no repo do Auth"
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Abrir a rota protegida\"]",
+      "ac": "AC-ase-24",
+      "note": "o caminho do usuário: um link da página pública para a rota protegida"
+    },
+    {
+      "do": "wait",
+      "target": "role=button[name=\"Entrar\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-24",
+      "note": "o middleware do SDK não deixa passar sem cookie e manda para a página hospedada de login do projeto, no serviço de auth do VPS"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const p=new URLSearchParams(location.search);const uri=p.get('redirect_uri')||'';return 'hospedeiro='+location.origin+' binding='+(p.get('binding_id')?'preenchido':'vazio')+' volta='+(uri.startsWith('http://127.0.0.1:3400/api/auth/callback')?'callback-do-app':uri);})()",
+      "equals": "hospedeiro=https://auth.127-0-0-1.sslip.io binding=preenchido volta=callback-do-app",
+      "ac": "AC-ase-24",
+      "note": "quem hospeda o login é o serviço, e a volta aponta para o route handler do próprio app — o SDK nunca pede senha na origem do app"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email[exact]",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha[exact]",
+      "value": "simulacao-2026",
+      "mask": true,
+      "note": "credencial criada pelo roteiro `flow-deck-binding.json` neste ambiente descartável — nunca lida de arquivo, chat ou código"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/sso\\/authenticate$/",
+        "status": 200
+      },
+      "ac": "AC-ase-24"
+    },
+    {
+      "do": "wait",
+      "url": "/127\\.0\\.0\\.1:3400\\/protected/",
+      "timeout": 30000,
+      "note": "a volta traz os tokens no fragmento; a página de callback os entrega por POST ao próprio app, que valida no serviço antes de gravar os cookies e devolve a pessoa ao destino"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-testid=\"protected-user\"]",
+      "contains": "operador.simulacao@flow-deck.test",
+      "timeout": 20000,
+      "ac": "AC-ase-24",
+      "note": "a rota protegida abriu, e quem a abriu é a pessoa do serviço — `requireAuth()` resolveu a sessão pelo serviço, não por um banco local"
+    },
+    {
+      "do": "expect",
+      "visible": "role=alert",
+      "ac": "AC-ase-24",
+      "note": "a permissão ausente é negada na cara do usuário, não só no log"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-testid=\"permission-state\"]",
+      "contains": "negada",
+      "ac": "AC-ase-24",
+      "note": "`example.admin` não está nas permissões desta sessão: entrar não é poder tudo"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/auth/me');const b=await r.json().catch(()=>({}));return 'me='+r.status+' vinculo='+(b.binding_id?'presente':'ausente')+' cookie_visivel_ao_script='+document.cookie.includes('aioson_access');})()",
+      "equals": "me=200 vinculo=presente cookie_visivel_ao_script=false",
+      "ac": "AC-ase-24",
+      "note": "a sessão mora em cookie HttpOnly no host exato do app e o serviço é a fonte de verdade: /me atravessa até o Auth e volta com o claim do vínculo. Nenhum token fica legível para o script"
+    },
+    {
+      "do": "screenshot",
+      "name": "rota-protegida-pelo-servico"
+    },
+    {
+      "do": "goto",
+      "url": "/"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-testid=\"session-state\"]",
+      "contains": "Sessão ativa",
+      "ac": "AC-ase-24",
+      "note": "estado persistido, não toast: outra rota do app, em outro carregamento, enxerga a mesma sessão"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Sair\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/logout$/",
+        "status": 200
+      },
+      "note": "o logout do app revoga a sessão no serviço e limpa os cookies do host; a resposta é JSON, então o browser fica nela até o próximo goto"
+    },
+    {
+      "do": "goto",
+      "url": "/protected"
+    },
+    {
+      "do": "wait",
+      "target": "role=button[name=\"Entrar\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-24",
+      "note": "sem os cookies do app, o guarda volta a mandar para a página hospedada — a sessão era mesmo dos cookies daquele host"
+    },
+    {
+      "do": "screenshot",
+      "name": "guarda-rearmado-apos-sair"
+    }
+  ]
+}

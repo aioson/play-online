@@ -1,0 +1,277 @@
+{
+  "schema_version": "review-report/v1",
+  "version": 1,
+  "packet_id": "sha256:6444b5e07bec56ef1fc983fab71013553f6c05c85dd394437fa75f784d98272f",
+  "feature_slug": "auth-servico-embarcado",
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "b730806d-b7fd-4562-8371-d071f61f9ee5",
+  "agent": "qa",
+  "lane": "frontend",
+  "host": "codex",
+  "model_requested": "gpt-5.6-terra",
+  "model_resolved": "gpt-5.6-terra",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "profile": "delivery-assurance",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/implementation-plan-auth-servico-embarcado.md",
+    "sha256": "0e0c3d3959a7a83d7c510e2256993ce0f2017c97f9f4172709b2e953d6d93b0b"
+  },
+  "passes_completed": 2,
+  "review_status": "actionable",
+  "started_at": "2026-09-04T03:49:00.000Z",
+  "finished_at": "2026-09-04T03:57:00.000Z",
+  "verdict": "FAIL",
+  "summary": "FAIL: the simulated panel suites pass, but the required Flow Deck production walkthrough is absent, the catalog persistence/reload paths cannot satisfy AC-ase-10, and the detail UI is not integrated.",
+  "findings": [
+    {
+      "id": "QA-ASE-301",
+      "lens": "runtime-truth",
+      "status": "open",
+      "severity": "critical",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-12",
+      "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+      "summary": "The required production walkthrough file is absent; `aioson browser:run` failed with ENOENT, so a clean Flow Deck install, non-empty /config.json values, operator login, and reboot persistence have no executable evidence.",
+      "description": "The normal-path acceptance check cannot run because its script is not present in the workspace.",
+      "evidence": [
+        {
+          "type": "command",
+          "detail": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado -> ENOENT"
+        }
+      ],
+      "impact": "A required CAP/AC is unverified on the production path.",
+      "recommendation": "The phase-3-backend-sim/integration owner must add the Flow Deck binding walkthrough and run it against the provisioned dev VPS without seed auth.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "integration",
+      "residual_risk": "The installed app may lack a usable service binding or lose it across restart without detection."
+    },
+    {
+      "id": "QA-ASE-302",
+      "lens": "specification-fidelity",
+      "status": "open",
+      "severity": "high",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-10",
+      "path": "apps/panel/lib/wizard-actions.ts",
+      "summary": "For a first Catálogo install, `advanceWizardAuthStep` creates a binding before an App row exists, ignores a failed `apps.setAuthBinding`, and the core install runner does not persist the binding ID/status when it later creates the row.",
+      "description": "The wizard creates the remote binding but the required persisted detail state is not delivered for a fresh catalog install.",
+      "evidence": [
+        {
+          "type": "code",
+          "detail": "wizard-actions.ts:260-267 calls apps.setAuthBinding before the install creates App and does not inspect the result; install-runner.ts:333-340 forwards env to lifecycle install without persisting auth binding fields."
+        }
+      ],
+      "impact": "The app detail cannot reliably show its required active binding after a new catalog install.",
+      "recommendation": "Persist VITE_AIOSON_AUTH_BINDING_ID and its status when the core install runner/lifecycle creates the App row; make the panel surface a failed persistence result.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "integration",
+      "residual_risk": "A successful remote binding can be orphaned from the Play app record."
+    },
+    {
+      "id": "QA-ASE-303",
+      "lens": "acceptance-coverage",
+      "status": "open",
+      "severity": "high",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-10",
+      "path": "apps/panel/lib/wizard-actions.ts",
+      "summary": "Reloading the wizard at the auth step passes env=null. The binding is then created but no VITE values are sent; core `extractUpdateFields` only replaces encrypted form data when a full env object is supplied, so the persisted form never receives the binding variables.",
+      "description": "The promised state does not survive the normal reload/retry path.",
+      "evidence": [
+        {
+          "type": "code",
+          "detail": "InstallWizardFlow.tsx:104-122 deliberately calls advanceWizardAuthStep(sessionId, null) after reload; wizard-actions.ts:269-276 only advances data when env is non-null; wizard-router.ts:228-234 replaces encrypted form data from data.env rather than merging it."
+        }
+      ],
+      "impact": "The app can install after a reload without VITE_AIOSON_AUTH_URL and VITE_AIOSON_AUTH_BINDING_ID.",
+      "recommendation": "Add a core-side encrypted-form merge for the auth binding variables, then add a reload-path integration test.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "integration",
+      "residual_risk": "A valid binding exists remotely while the installed app has no configuration for it."
+    },
+    {
+      "id": "QA-ASE-304",
+      "lens": "specification-fidelity",
+      "status": "open",
+      "severity": "high",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-10",
+      "path": "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+      "summary": "AuthBindingCard is created but no detail-page integration renders it, so the required visible \"vínculo com o Auth: ativo\" result is missing.",
+      "description": "The UI component exists outside the normal app-detail path.",
+      "evidence": [
+        {
+          "type": "code",
+          "detail": "No AuthBindingCard/authBinding reference is present in apps/panel/app/(panel)/apps/[slug]/page.tsx."
+        }
+      ],
+      "impact": "The installed-app detail omits the required binding state and recovery control.",
+      "recommendation": "Integration must read authBindingId/authBindingStatus from the app row and render AuthBindingCard on the detail page.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "integration",
+      "residual_risk": "Operators cannot inspect or recreate a binding through the promised UI."
+    },
+    {
+      "id": "QA-ASE-305",
+      "lens": "code-health",
+      "status": "open",
+      "severity": "medium",
+      "cap": "CAP-ase-app-binding",
+      "ac": "AC-ase-10, AC-ase-11",
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "summary": "Both locale bundles lack wizard.auth.bindingTitle/bindingBody/createBinding/retry/failure.* and apps.authBinding.*. The components resolve these paths directly, producing untranslated/raw-key UI once integrated.",
+      "description": "The new UI has unresolved localization dependencies.",
+      "evidence": [
+        {
+          "type": "code",
+          "detail": "JSON inspection returned false for both locale bundles at wizard.auth.bindingTitle and apps.authBinding."
+        }
+      ],
+      "impact": "The binding step and detail card do not meet the panel localization contract.",
+      "recommendation": "Integration must add the supplied pt-BR and en message keys, then exercise the rendered UI.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "integration",
+      "residual_risk": "Failure and recovery text is not reliable for operators."
+    }
+  ],
+  "assurance": {
+    "specification_fidelity": {
+      "status": "fail",
+      "evidence": [
+        {
+          "type": "code",
+          "detail": "AC-ase-10 detail rendering and catalog persistence are incomplete."
+        }
+      ],
+      "residual_risk": "Catalog installs and the app detail do not implement the full binding contract."
+    },
+    "acceptance_coverage": {
+      "status": "fail",
+      "evidence": [
+        {
+          "type": "command",
+          "detail": "AC-ase-12 walkthrough cannot run because the script is absent."
+        }
+      ],
+      "residual_risk": "Production acceptance evidence is absent."
+    },
+    "code_health": {
+      "status": "warning",
+      "evidence": [
+        {
+          "type": "command",
+          "detail": "aioson rules:check . --changed: source-code-language OK; advisory code-size findings in InstallWizardFlow."
+        }
+      ],
+      "residual_risk": "InstallWizardFlow has two functions over the 60-line advisory limit."
+    },
+    "runtime_truth": {
+      "status": "fail",
+      "evidence": [
+        {
+          "type": "command",
+          "detail": "core prisma:migrate:dev failed with P1012 because DATABASE_URL is unset; core tests and panel tests pass."
+        }
+      ],
+      "residual_risk": "The migration and normal browser path have not been proven."
+    },
+    "residual_risk": {
+      "status": "high",
+      "evidence": [
+        {
+          "type": "code",
+          "detail": "Remote binding, local app state, and installed env values can diverge after catalog install or reload."
+        }
+      ],
+      "residual_risk": "Required authentication configuration may be absent despite a nominally successful install."
+    }
+  },
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Persist authBindingId/authBindingStatus in the core catalog-install lifecycle from the VITE binding variables, and do not silently ignore a failed apps.setAuthBinding before the App row exists.",
+      "paths": ["apps/panel/lib/wizard-actions.ts", "apps/core/src/install-wizard/install-runner.ts", "apps/core/src/lifecycle/install.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Support a reload at the auth step by merging the VITE binding variables into encrypted wizard form data; do not replace user-provided env values.",
+      "paths": ["apps/panel/components/features/wizard/InstallWizardFlow.tsx", "apps/panel/lib/wizard-actions.ts", "apps/core/src/install-wizard/wizard-router.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Render AuthBindingCard from the app detail page using authBindingId and authBindingStatus, and add its message keys to both locale bundles.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/page.tsx", "apps/panel/components/features/AuthBindingCard.tsx", "apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "unit:phase-3-backend-sim",
+      "kind": "question",
+      "text": "The required flow-deck-binding.json walkthrough is missing from .aioson/qa/walkthroughs/auth-servico-embarcado; add it and provide executable dev-VPS evidence for AC-ase-12 without seed auth.",
+      "paths": [".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "command": "pnpm --filter @aioson-play-online/core prisma:migrate:dev",
+      "result": "FAIL: Prisma P1012, DATABASE_URL is not set."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS: 74 files passed, 587 tests passed; 4 files / 7 tests skipped."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 32 files, 415 tests passed, including auth-binding-actions (9) and wizard-form-parity (10)."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS: tsc --noEmit exited 0."
+    },
+    {
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado",
+      "result": "FAIL: ENOENT; the walkthrough file is absent."
+    },
+    {
+      "command": "aioson rules:check . --changed",
+      "result": "PASS with advisory findings: source-code-language rule OK; InstallWizardFlow has two code-size advisories."
+    }
+  ]
+}

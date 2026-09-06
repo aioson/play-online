@@ -1,0 +1,44 @@
+{
+  "name": "qa-service-down",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "ac": "AC-ase-02",
+      "note": "QA: Auth parado de verdade (systemctl stop) — a página tem de renderizar mesmo assim"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Serviços\"]",
+      "ac": "AC-ase-02"
+    },
+    {
+      "do": "expect",
+      "text": "Parado",
+      "ac": "AC-ase-02",
+      "note": "QA: com o serviço fora, mostra 'parado' e não quebra"
+    },
+    {
+      "do": "expect",
+      "text": "Sinais de atenção",
+      "ac": "AC-ase-03"
+    },
+    {
+      "do": "expect",
+      "contains": "O serviço Auth está fora do ar.",
+      "ac": "AC-ase-03",
+      "note": "QA: primeiro sinal de atenção presente com a causa certa"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 60
+    },
+    {
+      "do": "screenshot",
+      "name": "qa-service-down"
+    }
+  ]
+}

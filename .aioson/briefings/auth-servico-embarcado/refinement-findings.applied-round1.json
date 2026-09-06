@@ -1,0 +1,358 @@
+[
+  {
+    "id": "F1",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A Open Question 5 deixa aberta a forma da superfície Serviços. O painel hoje tem exatamente cinco rotas em apps/panel/lib/nav-items.ts (/apps, /install, /repository, /domains, /settings) e o comentário do arquivo registra que Projects/Environments/Services saiu do produto na refundação (F2). O plano-fonte (SRC-01 §11 Fase 6) previa um card Auth em Configurações; a sua mensagem de 04/set pede 'uma parte de serviços no painel'. Sem protótipo (decisão do dono em 04/set, ver F12), o Product precisa de uma forma escolhida para escrever a UX a partir do baseline do painel v1.",
+    "question": "Onde o Auth aparece no painel?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "nav-servicos",
+        "label": "Sexta entrada de navegação 'Serviços'",
+        "description": "Nova rota /services listando serviços de plataforma; o Auth é o primeiro item, com detalhe próprio (estado, versão, domínio, banco, saúde, ações).",
+        "impact": "Extensível a outros serviços embarcados no futuro; exige nova entrada em nav-items.ts, página nova e chaves i18n em dois locales.",
+        "recommended": true,
+        "evidence_refs": ["apps/panel/lib/nav-items.ts", "plans/auth-online-subdomain.md"]
+      },
+      {
+        "id": "card-configuracoes",
+        "label": "Card 'Auth' em Configurações",
+        "description": "Seção dentro de /settings como o plano §11 Fase 6 previa: saúde, versão, domínio, abrir gerenciador, recuperar conexão.",
+        "impact": "Menor superfície nova (sem rota nem nav), mas mistura serviço de plataforma com preferências do painel e não escala para outros serviços.",
+        "recommended": false,
+        "evidence_refs": ["plans/auth-online-subdomain.md", "apps/panel/app/(panel)/settings/page.tsx"]
+      },
+      {
+        "id": "servico-como-app",
+        "label": "Auth listado em /apps como app de sistema",
+        "description": "O Auth aparece na lista de apps com badge 'serviço', reaproveitando o detalhe de app existente.",
+        "impact": "Zero rota nova, mas o Auth não é um App (sem AppPort, sem manifest, sem PM2) e o detalhe de app expõe ações que não se aplicam (desinstalar, atualizar do catálogo).",
+        "recommended": false,
+        "evidence_refs": ["apps/core/prisma/schema.prisma", "apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["apps/panel/lib/nav-items.ts", "plans/auth-online-subdomain.md"]
+  },
+  {
+    "id": "F2",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A Open Question 4 (transporte de e-mail) decide o tamanho do Theme 4. No aioson-auth as configurações SMTP existem e são cifradas (src/actions/GlobalSettingsAction.ts), mas nenhum cliente de e-mail é chamado: a recuperação de senha gera o token e apenas registra um console.info. Verificação de e-mail não existe. A decisão pré-fechada 14 do Play Online (recovery sem SMTP, out-of-band) foi tomada para o modo embedded, não para o serviço.",
+    "question": "O v1 do serviço envia e-mail?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "smtp-opcional",
+        "label": "SMTP opcional; verificação só quando configurado",
+        "description": "O Auth ganha transporte SMTP real configurável (no gerenciador do Auth). Sem SMTP, recuperação é mediada pelo operador como na decisão 14; com SMTP, reset por link e verificação de e-mail por projeto ficam disponíveis.",
+        "impact": "Entrega a jornada completa para quem configura SMTP sem bloquear quem não configura; adiciona uma dependência (cliente SMTP) e uma tela de configuração no Auth.",
+        "recommended": true,
+        "evidence_refs": ["plans/auth-online-subdomain.md", "researchs/jetstream-auth-kit-2026/summary.md"]
+      },
+      {
+        "id": "sem-email-v1",
+        "label": "Sem e-mail no v1",
+        "description": "Recuperação sempre mediada pelo operador; verificação de e-mail desligada; SMTP fica para fatia posterior.",
+        "impact": "Menor escopo, mas self-registration aberto perde a verificação e a política 'open' do projeto fica sem proteção contra e-mails falsos.",
+        "recommended": false,
+        "evidence_refs": [".aioson/plans/aioson-play-online/manifest.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["plans/auth-online-subdomain.md", "researchs/jetstream-auth-kit-2026/summary.md"]
+  },
+  {
+    "id": "F3",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O compromisso 4 ('kit completo, medido pela lista Fortify/Jetstream de 2026') e a Open Question 8 deixam o recorte aberto. A tabela de paridade em SRC-02 lista capacidades que o plano-fonte não cobre. Sem marcar cada bloco como dentro ou fora do v1, o Product herda um escopo que não fecha.",
+    "question": "Quais blocos entram no v1 do kit de usuário final? (marque todos que entram)",
+    "selection_mode": "multiple",
+    "options": [
+      {
+        "id": "v1-core",
+        "label": "Núcleo: login, registro por política, recuperação, 2FA com recovery codes, perfil, troca de senha, sessões ativas",
+        "description": "O que o Fortify liga por padrão mais sessões ativas; o aioson-auth já tem login, registro, 2FA e revogação, faltam telas hospedadas, recovery codes e listagem de sessões.",
+        "impact": "Fecha a jornada básica; é o mínimo para 'completo' fazer sentido.",
+        "recommended": true,
+        "evidence_refs": ["researchs/jetstream-auth-kit-2026/summary.md", "plans/auth-online-subdomain.md"]
+      },
+      {
+        "id": "api-tokens",
+        "label": "API tokens pessoais",
+        "description": "Tokens de longa duração por usuário para integrações, com escopos e revogação (equivalente ao Sanctum).",
+        "impact": "Modelo novo no Auth e superfície de gestão; útil para apps com API pública, sem uso conhecido hoje.",
+        "recommended": false,
+        "evidence_refs": ["researchs/jetstream-auth-kit-2026/summary.md"]
+      },
+      {
+        "id": "exclusao-conta",
+        "label": "Exclusão de conta pelo próprio usuário",
+        "description": "Fluxo self-service com confirmação de senha e revogação total.",
+        "impact": "Pequeno, mas exige política por projeto (LGPD) e cascata sobre acessos e sessões.",
+        "recommended": false,
+        "evidence_refs": ["researchs/jetstream-auth-kit-2026/summary.md"]
+      },
+      {
+        "id": "teams-passkeys-social",
+        "label": "Teams, passkeys e login social",
+        "description": "Os itens que o Laravel moveu para a variante WorkOS ou para o Laravel 13.",
+        "impact": "Cada um é um subsistema próprio; o plano-fonte já os coloca fora do primeiro release (§3).",
+        "recommended": false,
+        "evidence_refs": ["plans/auth-online-subdomain.md", "researchs/jetstream-auth-kit-2026/summary.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["researchs/jetstream-auth-kit-2026/summary.md"]
+  },
+  {
+    "id": "F4",
+    "section_id": "proposed-solution",
+    "category": "gap",
+    "severity": "high",
+    "blocking": true,
+    "text": "O compromisso 4 promete o SDK @aioson/auth-sdk (core, react, express, next, embedded) como caminho para Node/Next contra auth.dominio.com. Suposição contradita pelo código: sdk/src/core/mode.ts resolve o modo só pela presença de AIOSON_PLAY_HOST (presente → client, delega ao serviço do Play desktop; ausente → standalone, usa o motor embedded como backend). Não existe modo 'serviço remoto' acionado por AIOSON_AUTH_URL. O adapter Next (sdk/src/next/factory.ts) usa essa resolução; sdk/src/next/route-handler.ts responde 500 'AIOSON_PLAY_HOST missing' em client mode sem host. Um app Next.js instalado no VPS, sem AIOSON_PLAY_HOST e com VITE_AIOSON_AUTH_URL apontando para auth.dominio.com, cairia em standalone e criaria tabelas embedded no próprio banco em vez de autenticar no serviço. O Flow Deck funcionou porque usa o entry react com VITE_AIOSON_AUTH_URL/BINDING_ID, não o adapter Next.",
+    "recommendation": "O PRD precisa de uma capacidade explícita: o SDK ganha um terceiro modo 'service' resolvido por AIOSON_AUTH_URL (e aliases VITE_) quando AIOSON_PLAY_HOST está ausente, com o adapter Next e o middleware Express usando introspecção remota (/me) contra esse URL; modo embedded só quando VITE_AIOSON_AUTH_EMBEDDED=true ou nenhum URL existe. Registrar como promessa derivada de PROM-08/PROM-09 e como AC testável: app Next de exemplo no VPS protege rota via auth.dominio.com sem criar tabelas locais.",
+    "evidence_refs": ["C:/dev/services/aioson-auth/sdk/src/core/mode.ts", "C:/dev/services/aioson-auth/sdk/src/next/factory.ts", "C:/dev/services/aioson-auth/sdk/src/next/route-handler.ts", ".aioson/plans/aioson-play-online/plan-sdk-embedded-auth.md"]
+  },
+  {
+    "id": "F5",
+    "section_id": "proposed-solution",
+    "category": "gap",
+    "severity": "high",
+    "blocking": true,
+    "text": "PROM-03 promete autenticar 'todos os domínios e subdomínios cadastrados'. O compromisso 2 cobre a origem pública só no momento da instalação. Observado: scripts/install.sh grava ALLOWED_ORIGINS com play.DOMINIO e o apex, comparados por igualdade exata (comentário na linha 642); a origem do app entra em allowed_origins_json do binding quando o vínculo é criado; e nenhum código em apps/core/src/api/routers/domains.ts ou apps/core/src/caddy/ toca o Auth quando um domínio é vinculado, trocado de esquema ou removido em /domains. Um app que ganha um segundo domínio depois da instalação falha no preflight CORS e na validação de redirect_uri do SSO (src/lib/sso-redirect.ts exige origem exata).",
+    "recommendation": "Tratar a sincronização de origens como parte do ciclo de vida do domínio: ao vincular, trocar esquema ou remover um AppDomain, o core atualiza allowed_origins_json do binding correspondente (e o redirect allowlist), com falha visível quando o Auth não responde. AC: vincular domínio novo a app com Auth e fazer login por ele sem edição manual; remover o domínio e confirmar que a origem deixa de ser aceita.",
+    "evidence_refs": ["scripts/install.sh", "apps/core/src/api/routers/domains.ts", "apps/core/src/caddy/proxy.ts", "docker/dev-vps/seed-auth.sh"]
+  },
+  {
+    "id": "F6",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": true,
+    "text": "Theme 1 e o compromisso 1 incluem 'reiniciar' e 'recuperar conexão' como ações do painel. Observado: o Auth roda como unit systemd aioson-auth.service com User=$USER_NAME (scripts/install.sh linhas 705–729), o mesmo usuário não-root do painel e do core. Reiniciar uma unit de sistema a partir do processo do core exige privilégio (sudoers ou polkit) que a instalação não concede hoje. Os apps são reiniciados via PM2 porque rodam sob o mesmo usuário.",
+    "question": "Como o painel reinicia o Auth?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "sudoers-restrito",
+        "label": "Manter systemd + regra sudoers restrita",
+        "description": "install.sh instala uma regra NOPASSWD apenas para 'systemctl restart|status aioson-auth'; o core a usa nas ações de reiniciar/recuperar.",
+        "impact": "Menor mudança (instalador e uma chamada no core); privilégio limitado a dois comandos; instalações existentes precisam re-rodar o instalador.",
+        "recommended": true,
+        "evidence_refs": ["scripts/install.sh"]
+      },
+      {
+        "id": "pm2-migracao",
+        "label": "Migrar o Auth para PM2 sob o usuário aioson",
+        "description": "O Auth passa a ser um processo PM2 como os apps (ecosystem próprio, porta reservada fora do range 3300–3499, sem AppPort).",
+        "impact": "O painel reinicia e lê logs como faz com apps, mas exige migrar instalações existentes (parar unit, subir PM2) sem derrubar sessões e decidir como o alocador trata a porta fixa.",
+        "recommended": false,
+        "evidence_refs": ["apps/core/src/pm2-wrapper/ecosystem-builder.ts", "apps/core/src/port-allocator/pools.ts"]
+      },
+      {
+        "id": "observar-apenas",
+        "label": "v1 só observa (sem reiniciar)",
+        "description": "A superfície mostra saúde, versão, domínio e banco e abre o gerenciador; reiniciar continua por SSH.",
+        "impact": "Zero privilégio novo, mas 'recuperar conexão' vira instrução textual e a promessa de gerir sem SSH fica parcial.",
+        "recommended": false,
+        "evidence_refs": ["plans/auth-online-subdomain.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["scripts/install.sh", "apps/core/src/pm2-wrapper/ecosystem-builder.ts"]
+  },
+  {
+    "id": "F7",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Theme 3 fala em 'handoff de curta duração' sem nomear o mecanismo. O plano-fonte cita um 'contexto administrativo de uso único' (admin-dashboard-context.ts) como existente, mas no repositório atual do aioson-auth o que existe é src/client/lib/dashboard-owner-context.ts, do lado do browser, lendo contexto de storage; nenhuma rota servidor de troca de handoff foi encontrada em src/routes. O Product precisa de um contrato nomeado para escrever a AC.",
+    "recommendation": "Registrar o contrato do handoff como capacidade: o painel, com sessão do dono ativa, emite um token assinado de uso único (TTL curto, por exemplo 60 s) e redireciona para uma rota do Auth que o troca por sessão administrativa HttpOnly; o Auth valida assinatura, TTL, uso único e vincula o principal 'aioson_owner' ao ManagementPrincipal. Marcar como 'create' no aioson-auth, não como reuso.",
+    "evidence_refs": ["plans/auth-online-subdomain.md", "C:/dev/services/aioson-auth/src/client/lib/dashboard-owner-context.ts", "apps/panel/lib/owner-bearer.ts"]
+  },
+  {
+    "id": "F8",
+    "section_id": "themes",
+    "category": "risk",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Theme 3 exige bootstrap sem credencial default, mas o caminho Play-managed precisa dizer quem completa o setup. Observado: scripts/install.sh não cria administrador; quem cria é docker/dev-vps/seed-auth.sh rodando prisma/seed.ts (admin + cinco roles) apenas no ambiente Docker. Em produção, entre instalar e o primeiro handoff, o Auth não tem owner e o plano §8.1 diz que só /setup, /health e /ready devem responder.",
+    "recommendation": "Fixar como regra de negócio: em modo play-managed o primeiro handoff válido do dono completa o setup (cria o owner sem senha local), o instalador nunca grava credencial default e o seed continua disponível apenas com DEV/TEST explícito. AC: instalação limpa → Auth responde 503/redirect para /setup em qualquer rota administrativa até o primeiro handoff.",
+    "evidence_refs": ["scripts/install.sh", "docker/dev-vps/seed-auth.sh", "plans/auth-online-subdomain.md"]
+  },
+  {
+    "id": "F9",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "low",
+    "blocking": false,
+    "text": "Open Question 12: apps/portal/lib/sso-session.ts lê o cookie aioson_sso_token e decodifica o JWT sem verificar assinatura, com default authenticated: false; não há referência ao Auth em apps/portal. Se o Auth vira o autenticador de todos os domínios, o portal é a exceção visível.",
+    "question": "O portal do cliente passa a autenticar pelo Auth?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "portal-fora-v1",
+        "label": "Fora do v1; decidir na fatia seguinte",
+        "description": "O portal continua como está; o briefing registra a dívida.",
+        "impact": "Mantém a fatia 1 enxuta; a sessão não verificada do portal permanece.",
+        "recommended": true,
+        "evidence_refs": ["apps/portal/lib/sso-session.ts"]
+      },
+      {
+        "id": "portal-fatia-2",
+        "label": "Entra na fatia 2 com o kit de usuário final",
+        "description": "O portal usa o SDK em modo serviço contra auth.dominio.com como qualquer app.",
+        "impact": "Depende do modo 'service' do SDK (F4) existir primeiro.",
+        "recommended": false,
+        "evidence_refs": ["apps/portal/lib/sso-session.ts"]
+      },
+      {
+        "id": "portal-v1",
+        "label": "Entra no v1",
+        "description": "O portal é o primeiro consumidor do handoff/SSO junto com o Flow Deck.",
+        "impact": "Amplia a fatia 1 com uma segunda superfície a provar.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["apps/portal/lib/sso-session.ts"]
+  },
+  {
+    "id": "F10",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Open Question 14: o serviço e o SDK vivem em C:/dev/services/aioson-auth; painel, core e instalador aqui; o desktop consome o mesmo contrato. O plano-fonte usa um documento com delta por repositório (§12); a Phase 6 sdk-embedded-auth já foi executada a partir deste repo com target_repo apontando para o aioson-auth.",
+    "question": "Como o PRD trata os três repositórios?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "prd-unico-delta",
+        "label": "Um PRD aqui, com delta por repositório e target_repo nos ACs",
+        "description": "Segue o precedente da Phase 6 e do plano §12: um único PRD e plano fasado, cada fase declara o repo alvo.",
+        "impact": "Uma cadeia Product → Sheldon → Planner → Dev → QA; o Dev alterna repos por fase; QA prova no VPS simulado.",
+        "recommended": true,
+        "evidence_refs": [".aioson/plans/aioson-play-online/plan-sdk-embedded-auth.md", "plans/auth-online-subdomain.md"]
+      },
+      {
+        "id": "prd-por-repo",
+        "label": "PRD separado no aioson-auth",
+        "description": "Este briefing vira fonte de um segundo briefing/PRD no repo do serviço.",
+        "impact": "Duas cadeias de gates a sincronizar; ACs de integração ficam sem dono claro.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/plans/aioson-play-online/plan-sdk-embedded-auth.md"]
+  },
+  {
+    "id": "F11",
+    "section_id": "context",
+    "category": "ambiguity",
+    "severity": "low",
+    "blocking": false,
+    "text": "Três vocabulários de sequenciamento convivem: 'fatia' (briefing), 'Fase 1–7' (SRC-01) e 'Opção A–C' (solution-options.md). 'Fatia 1' e 'Fase 1' apontam para coisas diferentes (Play-managed vs standalone bootstrap).",
+    "recommendation": "Fixar: 'fatia' é a unidade de entrega que o Product define no PRD; 'Fase N' refere-se apenas à numeração do plano-fonte SRC-01 e aparece sempre como 'plano §11 Fase N'; 'Opção' refere-se apenas a solution-options.md.",
+    "evidence_refs": ["plans/auth-online-subdomain.md"]
+  },
+  {
+    "id": "F12",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O frontmatter registra prototype: pending e a Open Question 5 remete a um protótipo do @refiner. Em 04/set/2026 o dono instruiu: 'Não precisa fazer o protótipo, siga direto para o product depois disso'. A superfície Serviços é visual, então a dispensa precisa ficar registrada como decisão explícita do dono, com o baseline visual passando a ser o painel v1 em produção (mesmo tratamento que play-online-refoundation recebeu).",
+    "question": "Confirma a dispensa do protótipo para esta feature?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "sem-prototipo",
+        "label": "Sem protótipo; baseline = painel v1 (decisão do dono, 04/set)",
+        "description": "O briefing passa a prototype: not_applicable; o Product escreve a UX da superfície Serviços a partir dos padrões existentes do painel e o QA prova no painel real.",
+        "impact": "Aprovação desbloqueada; a forma escolhida em F1 vira contrato textual, sem validação visual prévia.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+      },
+      {
+        "id": "prototipo-servicos",
+        "label": "Construir o protótipo da superfície Serviços",
+        "description": "O @refiner constrói prototype.html com os estados da Opção A antes da aprovação.",
+        "impact": "Mais um round antes do Product; contrato visual binding para o Dev.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F13",
+    "section_id": "identified-gaps",
+    "category": "scope-suggestion",
+    "severity": "low",
+    "blocking": false,
+    "text": "A regra management-home-widgets pede que uma superfície de gestão abra com indicadores que geram decisão, não com um menu. A lacuna 'Superfície no painel' lista estado, saúde, domínio, banco e ações, mas não diz qual sinal chama atenção primeiro.",
+    "recommendation": "Ao descrever a superfície, nomear os três sinais de atenção que a página do Auth abre mostrando: serviço fora ou banco indisponível, apps com binding falhado (contagem com link para o app) e certificado/domínio de auth.dominio.com sem HTTPS. Cada um leva ao registro correspondente.",
+    "evidence_refs": [".aioson/rules/management-home-widgets.md"]
+  },
+  {
+    "id": "F14",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta do dono em 04/set/2026: aproveitar esta feature para renovar o gerenciador do aioson-auth com a nova paleta (Design-DNA Tinta & Ouro, .aioson/context/identity.md) ou fazer isso em outra feature, dado que o código vive em C:/dev/services/aioson-auth e 'o layout, o visual e a experiência de uso dele é péssima'. Observado: o gerenciador é React + Vite + Tailwind (aioson-auth/tailwind.config.js, src/client/pages/AppsPage.tsx, PeoplePage.tsx, AppManagementPage.tsx, RbacRolesPage.tsx, RbacUsersPage.tsx, GlobalUsersPage.tsx, SettingsPage.tsx, AdvancedPage.tsx), com páginas legadas de RBAC ainda não unificadas à navegação (plano §11 Fase 3). O repo do Auth tem AIOSON próprio (AGENTS.md/CLAUDE.md) e a Phase 6 já foi entregue lá a partir deste repo com target_repo. Esta feature vai criar ou tocar Setup, cadastro de projeto, handoff e as páginas hospedadas do usuário final (Themes 3–5), então esses ecrãs já nascem no sistema visual novo; a questão é o restante do gerenciador.",
+    "question": "Como tratar a renovação visual e de UX do gerenciador do Auth?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "renovacao-feature-propria",
+        "label": "Feature própria no repo do Auth, com a identidade exportada daqui",
+        "description": "Esta feature aplica o sistema visual novo apenas aos ecrãs que cria ou toca (Setup, projeto, handoff, páginas hospedadas). A renovação do gerenciador (Apps, Pessoas, RBAC, Configurações, navegação) vira o briefing 'auth-gerenciador-renovado' rodado no AIOSON do aioson-auth, com identity.md copiado para lá como referência e protótipo próprio.",
+        "impact": "Mantém este PRD focado em serviço, vínculo e segurança; nenhum ecrã é tocado duas vezes; a renovação ganha o protótipo que esta feature dispensou. Custo: duas features sequenciais e a identidade mantida em dois repos.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/identity.md", ".aioson/plans/aioson-play-online/plan-sdk-embedded-auth.md", "plans/auth-online-subdomain.md"]
+      },
+      {
+        "id": "renovacao-nesta-feature",
+        "label": "Renovação completa dentro desta feature",
+        "description": "O PRD ganha uma fatia própria 'gerenciador renovado' executada no repo do Auth (target_repo), redesenhando todas as páginas com a nova paleta e unificando as legadas.",
+        "impact": "Uma única cadeia de gates, mas a feature passa a cobrir três repos, seis findings bloqueantes e um redesign completo sem protótipo (F12), contrariando 'small project, small solution'.",
+        "recommended": false,
+        "evidence_refs": ["plans/auth-online-subdomain.md"]
+      },
+      {
+        "id": "so-tokens-nesta-feature",
+        "label": "Só a paleta agora; UX depois",
+        "description": "Esta feature troca tokens e tipografia do gerenciador pela identidade nova sem reestruturar telas ou navegação; a renovação de UX fica para feature própria.",
+        "impact": "Ganho visual rápido e barato, mas re-skin sobre composição ruim não resolve a experiência (regra vq-017) e as telas serão retocadas de novo na renovação.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/identity.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/identity.md", "plans/auth-online-subdomain.md"]
+  }
+]

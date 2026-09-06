@@ -1,0 +1,395 @@
+{
+  "schema": 1,
+  "name": "restart-unavailable",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-05T05:29:50.874Z",
+  "finished_at": "2026-09-05T05:29:54.780Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 2,
+    "bytes": 61936
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "BR-ase-17: o caminho de privilégio do core sobre a unit do Auth não está disponível — host provisionado antes da unit de socket e não reprovisionado, ou `systemctl stop aioson-auth-restart.socket`. Pr…",
+      "ok": true,
+      "ms": 150,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/services",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 47,
+      "detail": "role=heading[name=\"Auth\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Auth\"]"
+    },
+    {
+      "index": 2,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "note": "o serviço está de pé antes do pedido",
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Ativo\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "page shows \"Ativo\""
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "target": "role=button[name=\"Reiniciar\"]",
+      "ok": true,
+      "ms": 47,
+      "detail": "click role=button[name=\"Reiniciar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Reiniciar o serviço Auth\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "page shows \"Reiniciar o serviço Auth\""
+    },
+    {
+      "index": 5,
+      "do": "click",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "target": "role=button[name=\"Reiniciar o serviço\"]",
+      "ok": true,
+      "ms": 149,
+      "detail": "click role=button[name=\"Reiniciar o serviço\"]",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /services",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/services → 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 6,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3001,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "note": "a página diz que o reinício está indisponível como causa (BR-ase-17)",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Reinício indisponível\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "page shows \"Reinício indisponível\""
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "note": "e pede a reexecução do instalador — o caminho de upgrade que instala a unit de socket",
+      "ok": true,
+      "ms": 2,
+      "detail": "\"reexecute o instalador\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "page shows \"reexecute o instalador\""
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "note": "sem acusar a unit: a causa é o caminho de privilégio, não o serviço",
+      "ok": true,
+      "ms": 3,
+      "detail": "text=A unit do Auth falhou ao reiniciar. is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "hidden: text=A unit do Auth falhou ao reiniciar."
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-04"
+      ],
+      "note": "o serviço segue no estado em que estava — nenhum reinício parcial",
+      "ok": true,
+      "ms": 1,
+      "detail": "\"Ativo\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "page shows \"Ativo\""
+    },
+    {
+      "index": 11,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 17,
+      "detail": "aria snapshot: 51 lines",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/restart-unavailable/restart-unavailable-step-11-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 51,
+        "preview": "- banner:\n  - text: AIOSON Play Online · localhost\n  - region \"Menu do usuário\":\n    - text: dev@localhost\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - heading \"Serviços\" [level=1]\n  - paragraph: Serviços de plataforma que o painel opera nesta VPS.\n  - heading \"Auth\" [level=3]\n  - text: Ativo\n  - paragraph: Serviço de identidade embarcado — contas, sessões e vínculos dos apps publicados.\n  - alert: Reinício indisponível — reexecute o instalador para restabelecer o caminho de reinício do Auth. O serviço segue como estava.\n  - term: Versão\n  - definition: 1.0.0\n  - term: Domínio\n  - definition: https://auth.127-0-0-1.sslip.io HTTPS\n  - term: Banco\n  - definition: mysql\n  - button \"Reiniciar\"\n  - button \"Recuperar conexão\"\n  - button \"Abrir gerenciador\"\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 12,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 66,
+      "detail": "screenshot restart-unavailable-step-12-restart-unavailable.png",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/restart-unavailable/restart-unavailable-step-12-restart-unavailable.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-ASE-04": {
+      "status": "pass",
+      "steps": [
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/services",
+    "trigger": "click role=button[name=\"Reiniciar\"]",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/services → 200",
+    "state": "",
+    "visible": "visible: role=heading[name=\"Auth\"]; page shows \"Ativo\"; page shows \"Reiniciar o serviço Auth\"; page shows \"Reinício indisponível\"; page shows \"reexecute o instalador\"; hidden: text=A unit do Auth falhou ao reiniciar.; page shows \"Ativo\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 24,
+    "failed": 5,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/services/page-1a997fd4b3e7f8fc.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-16d1d5226969d2ea.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-e33afa6c9ad3d2c8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/restart-unavailable.json",
+    "sha256": "d35950c7ae3438e5ae077d84068839a754931fe41635eec9c610bedb9853889a"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/restart-unavailable.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "a8a4f58b-d3a4-48f3-826e-dd395a3d3b58",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-5.6-terra",
+  "model_resolved": "gpt-5.6-terra",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-09-04T01:08:00-03:00",
+  "finished_at": "2026-09-04T01:11:50.3708861-03:00",
+  "verdict": "FAIL",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "high",
+      "cap": "CAP-ase-origin-sync",
+      "ac": "AC-ase-15",
+      "path": "apps/panel/lib/auth-service-actions.ts",
+      "summary": "A ação de Serviços recoverAuthConnection() apenas chama authService.recover e retorna; ela não importa nem chama backfillAuthOrigins(). Assim, após o Auth voltar, o CTA prometido \"Recuperar conexão\" não refaz as origens pendentes e deixa logins em domínios novos indisponíveis. O ajuste está fora dos quatro arquivos desta unidade."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-ase-origin-sync",
+      "ac": "AC-ase-14, AC-ase-15",
+      "path": "apps/panel/i18n/messages/pt-BR.json, apps/panel/i18n/messages/en.json",
+      "summary": "As chaves renderizadas pela unidade estão ausentes nos dois locales: domains.table.originPending, domains.connect.originSync.notRegistered e domains.connect.originSync.retry. next-intl não consegue apresentar o estado e a recuperação em linguagem do operador; o fluxo renderiza os identificadores das chaves. Esses arquivos não estão entre os quatro permitidos para correção desta unidade."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-ase-origin-sync",
+      "ac": "AC-ase-14, AC-ase-15",
+      "path": "docker/dev-vps",
+      "summary": "O smoke obrigatório não pôde verificar o segundo domínio: o dev-vps ativo respondeu 404 em https://play.127-0-0-1.sslip.io/services após o dev-login, embora o serviço do Auth esteja ativo. O ambiente está com um build anterior e não fornece a superfície necessária para exercitar recuperação/backfill e login pelo segundo hostname."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "code_review",
+      "result": "PASS parcial: domain-actions.ts executa syncBindingOrigins após proxy.bind e proxy.unbind, usa proxy.status com includeRemoved:false, deriva scheme://hostname em minúsculas filtrado por isValidPublicOrigin, persiste origin_pending em falhas e impede PUT parcial quando a lista de domínios não pode ser lida. DomainConnectFlow expõe tentar de novo; domains/page.tsx mostra o indicador por app authBindingStatus."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 32 arquivos, 423 testes; tests/lib/domain-actions.test.ts passou 20/20 e cita AC-ase-14, AC-ase-15 e IF-ase-05 simulado."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit."
+    },
+    {
+      "kind": "test",
+      "command": "MASTER_KEY=<chave efemera de teste> npm run test:integration",
+      "result": "PASS — aioson-auth 28/28; inclui AC-ase-14, aceita redirect SSO para origem registrada. A primeira execução sem MASTER_KEY falhou antes de carregar os testes; nenhuma configuração ou arquivo foi alterado."
+    },
+    {
+      "kind": "source_check",
+      "command": "ConvertFrom-Json nos dois catálogos i18n; inspeção de recoverAuthConnection",
+      "result": "FAIL — as seis consultas de chaves retornaram null e recoverAuthConnection não chama backfillAuthOrigins."
+    },
+    {
+      "kind": "smoke",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado --no-persist",
+      "result": "FAIL — passos 0–3 passaram, mas o passo 4 falhou pois /services apresentou \"Página não encontrada\". AC-ase-05, AC-ase-06 e AC-ase-28 ficaram not_reached; o smoke de dois domínios AC-ase-14/15 não pode prosseguir neste build."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Antes de reexecutar o smoke, sincronize/reprovisione docker/dev-vps com o build atual. Em seguida, faça recoverAuthConnection chamar backfillAuthOrigins depois de authService.recover bem-sucedido e adicione as três chaves domains.table.originPending e domains.connect.originSync.{notRegistered,retry} a pt-BR e en.",
+      "paths": [
+        "apps/panel/lib/auth-service-actions.ts",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "docker/dev-vps"
+      ]
+    }
+  ]
+}

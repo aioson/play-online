@@ -1,28 +1,26 @@
 ---
-last_updated: 2026-09-03
-active_feature: painel-peles
-active_phase: 4
-next_step: "@qa verifica as quatro fases no painel rodando em https://play.127-0-0-1.sslip.io"
+last_updated: 2026-09-05
+active_feature: auth-servico-embarcado
+active_phase: 6
+next_step: "@qa: verificar a correcao QA-ASE-403 no caminho real (remocao em Dominios retira a origem e /sso/authorize da removida devolve 403); harness 9/9 num dev-vps recem-provisionado; AC-ase-28 agora tem ambiente (clean-install-setup rodou fresco); ambos os repos seguem sem commit"
 status: in_progress
 ---
 
 # Dev State
 
-**Feature:** painel-peles
-**Phase:** 4
+**Feature:** auth-servico-embarcado
+**Phase:** 6
 **Status:** in_progress
-**Next step:** @qa verifica as quatro fases no painel rodando em https://play.127-0-0-1.sslip.io
+**Next step:** @qa: verificar a correcao QA-ASE-403 no caminho real (remocao em Dominios retira a origem e /sso/authorize da removida devolve 403); harness 9/9 num dev-vps recem-provisionado; AC-ase-28 agora tem ambiente (clean-install-setup rodou fresco); ambos os repos seguem sem commit
 
 ## Context package
 
 1. project.context.md
-2. prd-painel-peles.md
-3. implementation-plan-painel-peles.md
+2. prd-auth-servico-embarcado.md
+3. implementation-plan-auth-servico-embarcado.md
 
 ## History
 
-- 2026-09-03: phase 4 — Retorno ao @qa: QA-PDC-05 e QA-PDC-07 corrigidos e verificados em producao; QA-PDC-06 e falso positivo (alvo do walkthrough); QA-PDC-02 e QA-PDC-03 seguem decisao do dono
-- 2026-09-03: phase 1 — Fase 2: card Aparencia em Configuracoes + pele Legado
-- 2026-09-03: phase 2 — Fase 3: as seis peles restantes + testes de tokens e contraste
-- 2026-09-03: phase 3 — Fase 4: navegacao marcada + portal na pele Aioson + registros de contexto
-- 2026-09-03: phase 4 — @qa verifica as quatro fases no painel rodando em https://play.127-0-0-1.sslip.io
+- 2026-09-04: phase 6 — @qa: verdict on auth-servico-embarcado — six walkthroughs PASS in .aioson/context/features/auth-servico-embarcado/browser/, harness 9/9, ac:test-audit 30/30; resets and CDP browser per docker/dev-vps/README.md; both repos uncommitted (commit is the owner's gate)
+- 2026-09-05: phase 6 — @qa: replay qa-restart-defect, qa-origin-backfill and restart-unavailable on the dev-vps (CDP Chromium, fresh profile); harness 9/9 with RG-smoke = five walkthroughs; AC-ase-28 still needs the owner reset; both repos uncommitted (commit is the owner's gate)
+- 2026-09-05: phase 6 — @qa: verificar a correcao QA-ASE-403 no caminho real (remocao em Dominios retira a origem e /sso/authorize da removida devolve 403); harness 9/9 num dev-vps recem-provisionado; AC-ase-28 agora tem ambiente (clean-install-setup rodou fresco); ambos os repos seguem sem commit

@@ -1,0 +1,41 @@
+[
+  {
+    "id": "F14",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta do dono em 04/set/2026: aproveitar esta feature para renovar o gerenciador do aioson-auth com a nova paleta (Design-DNA Tinta & Ouro, .aioson/context/identity.md) ou fazer isso em outra feature, dado que o código vive em C:/dev/services/aioson-auth e 'o layout, o visual e a experiência de uso dele é péssima'. Observado: o gerenciador é React + Vite + Tailwind (aioson-auth/tailwind.config.js, src/client/pages/AppsPage.tsx, PeoplePage.tsx, AppManagementPage.tsx, RbacRolesPage.tsx, RbacUsersPage.tsx, GlobalUsersPage.tsx, SettingsPage.tsx, AdvancedPage.tsx), com páginas legadas de RBAC ainda não unificadas à navegação (plano §11 Fase 3). O repo do Auth tem AIOSON próprio (AGENTS.md/CLAUDE.md) e a Phase 6 já foi entregue lá a partir deste repo com target_repo. Esta feature vai criar ou tocar Setup, cadastro de projeto, handoff e as páginas hospedadas do usuário final (Themes 3–5), então esses ecrãs já nascem no sistema visual novo; a questão é o restante do gerenciador. O round 1 já registrou em texto a Open Question 16 e o parágrafo 'Renovação do gerenciador do Auth' com base no chat; este round torna a decisão autoridade arquivada.",
+    "question": "Como tratar a renovação visual e de UX do gerenciador do Auth?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "renovacao-feature-propria",
+        "label": "Feature própria no repo do Auth, com a identidade exportada daqui",
+        "description": "Esta feature aplica o sistema visual novo apenas aos ecrãs que cria ou toca (Setup, projeto, handoff, páginas hospedadas). A renovação do gerenciador (Apps, Pessoas, RBAC, Configurações, navegação) vira o briefing 'auth-gerenciador-renovado' rodado no AIOSON do aioson-auth, com identity.md copiado para lá como referência e protótipo próprio.",
+        "impact": "Mantém este PRD focado em serviço, vínculo e segurança; nenhum ecrã é tocado duas vezes; a renovação ganha o protótipo que esta feature dispensou. Custo: duas features sequenciais e a identidade mantida em dois repos.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/identity.md", ".aioson/plans/aioson-play-online/plan-sdk-embedded-auth.md", "plans/auth-online-subdomain.md"]
+      },
+      {
+        "id": "renovacao-nesta-feature",
+        "label": "Renovação completa dentro desta feature",
+        "description": "O PRD ganha uma fatia própria 'gerenciador renovado' executada no repo do Auth (target_repo), redesenhando todas as páginas com a nova paleta e unificando as legadas.",
+        "impact": "Uma única cadeia de gates, mas a feature passa a cobrir três repos, seis findings bloqueantes e um redesign completo sem protótipo (F12), contrariando 'small project, small solution'.",
+        "recommended": false,
+        "evidence_refs": ["plans/auth-online-subdomain.md"]
+      },
+      {
+        "id": "so-tokens-nesta-feature",
+        "label": "Só a paleta agora; UX depois",
+        "description": "Esta feature troca tokens e tipografia do gerenciador pela identidade nova sem reestruturar telas ou navegação; a renovação de UX fica para feature própria.",
+        "impact": "Ganho visual rápido e barato, mas re-skin sobre composição ruim não resolve a experiência (regra vq-017) e as telas serão retocadas de novo na renovação.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/identity.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/identity.md", "plans/auth-online-subdomain.md"]
+  }
+]

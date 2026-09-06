@@ -1,0 +1,2174 @@
+{
+  "schema": 1,
+  "name": "end-user-kit",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "https://auth.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/151.0.7922.34)",
+    "version": "Chrome/151.0.7922.34"
+  },
+  "started_at": "2026-09-04T06:14:20.893Z",
+  "finished_at": "2026-09-04T06:14:31.013Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 3,
+    "bytes": 22561
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) Play Online e aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) `docker compose up -d mailpit` — o .env do Auth aponta para el…",
+      "ok": true,
+      "ms": 163,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/dev-login",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/apps",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "expected": "url contains \"/apps\""
+    },
+    {
+      "index": 2,
+      "do": "goto",
+      "ids": [],
+      "note": "o gerenciador do Auth só se abre pelo painel: a server action troca o Bearer do dono por um código de uso único (RULE-ase-02)",
+      "ok": true,
+      "ms": 100,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/services",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "ok": true,
+      "ms": 199,
+      "detail": "click role=button[name=\"Abrir gerenciador\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /services",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/services → 303",
+        "status": 303
+      }
+    },
+    {
+      "index": 4,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 45,
+      "detail": "\"Apps conectados\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "click",
+      "ids": [],
+      "target": "role=link[name=\"Gerenciar\"]>>first",
+      "ok": true,
+      "ms": 59,
+      "detail": "click role=link[name=\"Gerenciar\"]>>first",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 30,
+      "detail": "\"Quem pode acessar\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "eval",
+      "ids": [],
+      "note": "o id do projeto sai da própria URL do gerenciador e fica guardado: as páginas hospedadas vivem em /auth/<binding>, e `goto` não monta URL em tempo de execução — por isso as idas e vindas deste roteiro…",
+      "ok": true,
+      "ms": 4,
+      "detail": "eval → binding=guardado",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "binding=guardado"
+    },
+    {
+      "index": 8,
+      "do": "select",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "note": "quem decide se o projeto aceita cadastro por conta própria é o operador, aqui. É a cláusula \"quando a política permite\" do critério",
+      "target": "label=Política de registro",
+      "ok": true,
+      "ms": 115,
+      "detail": "selected \"open\" in label=Política de registro",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "boundary": {
+        "expected": "PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200",
+        "hit": true,
+        "detail": "PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 9,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1502,
+      "detail": "waited 1500ms",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "a verificação em duas etapas é oferecida por projeto: o vínculo nasce com ela ligada e o operador controla pelo gerenciador (PATCH /policy, o mesmo que a caixa \"Oferecer verificação em duas etapas\" ch…",
+      "ok": true,
+      "ms": 39,
+      "detail": "eval → patch=200 two_factor_available=true",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "patch=200 two_factor_available=true"
+    },
+    {
+      "index": 11,
+      "do": "eval",
+      "ids": [],
+      "note": "daqui em diante é o que o usuário final abre: a URL própria do projeto, fora de qualquer tela de administração",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → abrindo a página do projeto",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "abrindo a página do projeto"
+    },
+    {
+      "index": 12,
+      "do": "wait",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "target": "role=tab[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 232,
+      "detail": "role=tab[name=\"Entrar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 13,
+      "do": "snapshot",
+      "ids": [],
+      "note": "a página hospedada, em pt-BR, como o usuário final a lê",
+      "ok": true,
+      "ms": 14,
+      "detail": "aria snapshot: 13 lines",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/end-user-kit/end-user-kit-step-13-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 13,
+        "preview": "- main:\n  - region \"Entrar\":\n    - paragraph: Flow Deck\n    - heading \"Entrar\" [level=1]\n    - tablist \"Acesso\":\n      - tab \"Entrar\" [selected]\n      - tab \"Cadastrar\"\n      - tab \"Esqueci a senha\"\n    - text: E-mail\n    - textbox \"E-mail\"\n    - text: Senha\n    - textbox \"Senha\"\n    - button \"Entrar\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 14,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "role=tab[name=\"Cadastrar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "expected": "visible: role=tab[name=\"Cadastrar\"]"
+    },
+    {
+      "index": 15,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "role=tab[name=\"Esqueci a senha\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "expected": "visible: role=tab[name=\"Esqueci a senha\"]"
+    },
+    {
+      "index": 16,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-21"
+      ],
+      "note": "e-mail que já tem conta e e-mail que não tem recebem a mesma resposta, byte a byte: o cadastro não conta quem existe (RULE-ase-08). O tempo uniforme vem do mesmo custo de bcrypt nos dois caminhos e é …",
+      "ok": true,
+      "ms": 378,
+      "detail": "eval → iguais 201 {\"ok\":true,\"verified\":false,\"verification_required\":false}",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "iguais 201 {\"ok\":true,\"verified\":false,\"verification_required\":false}"
+    },
+    {
+      "index": 17,
+      "do": "click",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "target": "role=tab[name=\"Cadastrar\"]",
+      "ok": true,
+      "ms": 31,
+      "detail": "click role=tab[name=\"Cadastrar\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 18,
+      "do": "fill",
+      "ids": [],
+      "target": "label=E-mail",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled label=E-mail with \"operador.simulacao@flow-deck.test\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 19,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Senha",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled label=Senha with (masked)",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 20,
+      "do": "click",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "target": "role=button[name=\"Criar conta\"]",
+      "ok": true,
+      "ms": 253,
+      "detail": "click role=button[name=\"Criar conta\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/[^/]+\\/register/ → 201",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/[^/]+\\/register/ → 201: answered 201",
+        "status": 201
+      }
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-21"
+      ],
+      "note": "o formulário devolve a mesma frase de sempre — este endereço já tinha conta, e a tela não conta isso a ninguém. Nenhuma conta nova nasce daqui, o que mantém o roteiro replayável",
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Cadastro recebido\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "expected": "page shows \"Cadastro recebido\""
+    },
+    {
+      "index": 22,
+      "do": "eval",
+      "ids": [],
+      "note": "o outro lado da política: fechar o cadastro e ver a página hospedada obedecer",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → voltando ao gerenciador",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "voltando ao gerenciador"
+    },
+    {
+      "index": 23,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 220,
+      "detail": "\"Quem pode acessar\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 24,
+      "do": "select",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "target": "label=Política de registro",
+      "ok": true,
+      "ms": 114,
+      "detail": "selected \"closed\" in label=Política de registro",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "boundary": {
+        "expected": "PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200",
+        "hit": true,
+        "detail": "PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 25,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1499,
+      "detail": "waited 1500ms",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 26,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → abrindo a página do projeto",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "abrindo a página do projeto"
+    },
+    {
+      "index": 27,
+      "do": "wait",
+      "ids": [],
+      "target": "role=tab[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 219,
+      "detail": "role=tab[name=\"Entrar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 28,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "note": "com o cadastro fechado a aba some — e não é só a aba",
+      "target": "role=tab[name=\"Cadastrar\"]",
+      "ok": true,
+      "ms": 2,
+      "detail": "role=tab[name=\"Cadastrar\"] count = 0",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "expected": "role=tab[name=\"Cadastrar\"] = 0"
+    },
+    {
+      "index": 29,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "note": "a rota recusa direto, não só a interface",
+      "ok": true,
+      "ms": 11,
+      "detail": "eval → status=403 code=self_registration_disabled",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "status=403 code=self_registration_disabled"
+    },
+    {
+      "index": 30,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → voltando ao gerenciador",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "voltando ao gerenciador"
+    },
+    {
+      "index": 31,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 222,
+      "detail": "\"Quem pode acessar\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 32,
+      "do": "select",
+      "ids": [],
+      "note": "devolve a política ao padrão com que o vínculo nasce",
+      "target": "label=Política de registro",
+      "ok": true,
+      "ms": 117,
+      "detail": "selected \"auto\" in label=Política de registro",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "boundary": {
+        "expected": "PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200",
+        "hit": true,
+        "detail": "PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 33,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1509,
+      "detail": "waited 1500ms",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 34,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → abrindo a página do projeto",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "abrindo a página do projeto"
+    },
+    {
+      "index": 35,
+      "do": "wait",
+      "ids": [],
+      "target": "role=tab[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 220,
+      "detail": "role=tab[name=\"Entrar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 36,
+      "do": "fill",
+      "ids": [],
+      "target": "label=E-mail",
+      "ok": true,
+      "ms": 6,
+      "detail": "filled label=E-mail with \"operador.simulacao@flow-deck.test\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 37,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Senha",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled label=Senha with (masked)",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 38,
+      "do": "click",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "note": "entrar pela página hospedada do projeto — a mesma pessoa que o operador vinculou no gerenciador",
+      "target": "role=button[name=\"Entrar\"][exact]",
+      "ok": true,
+      "ms": 150,
+      "detail": "click role=button[name=\"Entrar\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/[^/]+\\/login/ → 200",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/[^/]+\\/login/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 39,
+      "do": "wait",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "target": "role=heading[name=\"Perfil\"]",
+      "ok": true,
+      "ms": 4,
+      "detail": "role=heading[name=\"Perfil\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 40,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "url contains \"/\\/account$/\""
+    },
+    {
+      "index": 41,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "role=heading[name=\"Sessões ativas\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Sessões ativas\"]"
+    },
+    {
+      "index": 42,
+      "do": "snapshot",
+      "ids": [],
+      "note": "a conta da pessoa: perfil, senha, duas etapas e sessões numa tela só",
+      "ok": true,
+      "ms": 11,
+      "detail": "aria snapshot: 29 lines",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/end-user-kit/end-user-kit-step-42-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 29,
+        "preview": "- main:\n  - region \"Conta de simulação\":\n    - paragraph: Sua conta\n    - heading \"Conta de simulação\" [level=1]\n    - region \"Perfil\":\n      - heading \"Perfil\" [level=2]\n      - paragraph: operador.simulacao@flow-deck.test\n      - text: Nome\n      - textbox \"Nome\": Conta de simulação\n      - button \"Salvar perfil\"\n    - region \"Senha\":\n      - heading \"Senha\" [level=2]\n      - text: Senha atual\n      - textbox \"Senha atual\"\n      - text: Senha nova\n      - textbox \"Senha nova Trocar a senha encerra as outras sessões.\"\n      - text: Trocar a senha encerra as outras sessões.\n      - button \"Trocar senha\"\n    - region \"Verificação em duas etapas\":\n      - heading \"Verificação em duas etapas\" [level=2]\n      - button \"Ativar\"\n    - region \"Sessões ativas\":\n      - heading \"Sessões ativas\" [level=2]\n      - list:\n        - listitem:\n          - strong: Chrome · Windows · esta sessão\n          - text: \"Último uso: 04/09/2026, 03:14 · desde 04/09/2026, 03:14\"\n      - button \"Sair das outras\" [disabled]\n      - button \"Sair\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 43,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Nome",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled label=Nome with \"Conta de simulação do kit\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 44,
+      "do": "click",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "target": "role=button[name=\"Salvar perfil\"]",
+      "ok": true,
+      "ms": 144,
+      "detail": "click role=button[name=\"Salvar perfil\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "boundary": {
+        "expected": "PATCH /\\/api\\/auth\\/[^/]+\\/me\\/profile/ → 200",
+        "hit": true,
+        "detail": "PATCH /\\/api\\/auth\\/[^/]+\\/me\\/profile/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 45,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Perfil salvo\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"Perfil salvo\""
+    },
+    {
+      "index": 46,
+      "do": "reload",
+      "ids": [],
+      "ok": true,
+      "ms": 45,
+      "detail": "reloaded",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 47,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-18"
+      ],
+      "note": "recarregada, a tela ainda mostra o nome novo: gravou, não avisou",
+      "ok": true,
+      "ms": 26,
+      "detail": "role=heading[name=\"Conta de simulação do kit\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Conta de simulação do kit\"]"
+    },
+    {
+      "index": 48,
+      "do": "click",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "target": "role=button[name=\"Ativar\"][exact]",
+      "ok": true,
+      "ms": 44,
+      "detail": "click role=button[name=\"Ativar\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 49,
+      "do": "wait",
+      "ids": [],
+      "target": "role=button[name=\"Confirmar e ativar\"]",
+      "ok": true,
+      "ms": 91,
+      "detail": "role=button[name=\"Confirmar e ativar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 50,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "o QR e a chave saem do /2fa/setup; a chave fica guardada porque o roteiro precisa gerar códigos de verdade — não existe aplicativo autenticador dentro do runner",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → chave=guardada qr=visivel",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "chave=guardada qr=visivel"
+    },
+    {
+      "index": 51,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Código do aplicativo",
+      "ok": true,
+      "ms": 8,
+      "detail": "filled label=Código do aplicativo with \"000000\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 52,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Confirmar e ativar\"]",
+      "ok": true,
+      "ms": 47,
+      "detail": "click role=button[name=\"Confirmar e ativar\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 53,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "código errado não liga nada: a segunda etapa exige um código válido ANTES de passar a valer",
+      "ok": true,
+      "ms": 113,
+      "detail": "role=alert is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "visible: role=alert"
+    },
+    {
+      "index": 54,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "TOTP calculado no próprio navegador (HMAC-SHA1 sobre a chave base32, RFC 6238) e escrito no campo pelo setter nativo, que é o que faz o React enxergar o valor. É o mesmo código que um autenticador mos…",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → codigo=gerado",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "codigo=gerado"
+    },
+    {
+      "index": 55,
+      "do": "click",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "target": "role=button[name=\"Confirmar e ativar\"]",
+      "ok": true,
+      "ms": 134,
+      "detail": "click role=button[name=\"Confirmar e ativar\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/[^/]+\\/2fa\\/verify/ → 200",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/[^/]+\\/2fa\\/verify/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 56,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Guarde os recovery codes\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"Guarde os recovery codes\""
+    },
+    {
+      "index": 57,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "oito códigos, no formato que o Auth gera; o primeiro fica guardado para o login logo abaixo",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → quantidade=8 formato=ok",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "quantidade=8 formato=ok"
+    },
+    {
+      "index": 58,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 111,
+      "detail": "screenshot end-user-kit-step-58-recovery-codes-uma-vez.png",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/end-user-kit/end-user-kit-step-58-recovery-codes-uma-vez.png"
+      ]
+    },
+    {
+      "index": 59,
+      "do": "reload",
+      "ids": [],
+      "ok": true,
+      "ms": 40,
+      "detail": "reloaded",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 60,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "os recovery codes apareceram uma única vez: recarregada, a tela não os mostra de novo",
+      "target": ".mgmt-codes code",
+      "ok": true,
+      "ms": 26,
+      "detail": ".mgmt-codes code count = 0",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": ".mgmt-codes code = 0"
+    },
+    {
+      "index": 61,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"8 recovery code(s) por usar\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"8 recovery code(s) por usar\""
+    },
+    {
+      "index": 62,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Sair\"][exact]",
+      "ok": true,
+      "ms": 33,
+      "detail": "click role=button[name=\"Sair\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 63,
+      "do": "wait",
+      "ids": [],
+      "target": "role=tab[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 27,
+      "detail": "role=tab[name=\"Entrar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 64,
+      "do": "fill",
+      "ids": [],
+      "target": "label=E-mail",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled label=E-mail with \"operador.simulacao@flow-deck.test\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 65,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Senha",
+      "ok": true,
+      "ms": 10,
+      "detail": "filled label=Senha with (masked)",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 66,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"][exact]",
+      "ok": true,
+      "ms": 35,
+      "detail": "click role=button[name=\"Entrar\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": []
+    },
+    {
+      "index": 67,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "senha certa não basta mais: a segunda etapa está valendo",
+      "ok": true,
+      "ms": 110,
+      "detail": "\"Informe o código do seu aplicativo autenticador\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "expected": "page shows \"Informe o código do seu aplicativo autenticador\""
+    },
+    {
+      "index": 68,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 4,
+      "detail": "eval → recovery-code=preenchido",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+      "artifacts": [],
+      "value": "recovery-code=preenchido"
+    },
+    {
+      "index": 69,
+      "do": "click",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "o recovery code entra no lugar do código do aplicativo — é para isso que ele existe",
+      "target": "role=button[name=\"Entrar\"][exact]",
+      "ok": true,
+      "ms": 137,
+      "detail": "click role=button[name=\"Entrar\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/[^/]+\\/login/ → 200",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/[^/]+\\/login/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 70,
+      "do": "wait",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "target": "role=heading[name=\"Sessões ativas\"]",
+      "ok": true,
+      "ms": 4,
+      "detail": "role=heading[name=\"Sessões ativas\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 71,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "o mesmo recovery code, de novo: recusado. Vale uma vez e acabou",
+      "ok": true,
+      "ms": 19,
+      "detail": "eval → status=401 code=two_factor_invalid",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "status=401 code=two_factor_invalid"
+    },
+    {
+      "index": 72,
+      "do": "reload",
+      "ids": [],
+      "ok": true,
+      "ms": 46,
+      "detail": "reloaded",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 73,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "e a conta da pessoa mostra o consumo: eram oito, sobraram sete",
+      "ok": true,
+      "ms": 29,
+      "detail": "\"7 recovery code(s) por usar\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"7 recovery code(s) por usar\""
+    },
+    {
+      "index": 74,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Código ou recovery code para desativar",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled label=Código ou recovery code para desativar with \"000000\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 75,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Desativar\"][exact]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click role=button[name=\"Desativar\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 76,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "note": "desligar também exige o fator: um código qualquer não desativa",
+      "ok": true,
+      "ms": 117,
+      "detail": "role=alert is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "visible: role=alert"
+    },
+    {
+      "index": 77,
+      "do": "eval",
+      "ids": [],
+      "note": "o último campo de código da tela é o de desativar; o de cima gera recovery codes novos",
+      "ok": true,
+      "ms": 5,
+      "detail": "eval → codigo=gerado",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "codigo=gerado"
+    },
+    {
+      "index": 78,
+      "do": "click",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "target": "role=button[name=\"Desativar\"][exact]",
+      "ok": true,
+      "ms": 150,
+      "detail": "click role=button[name=\"Desativar\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/[^/]+\\/2fa\\/disable/ → 200",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/[^/]+\\/2fa\\/disable/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 79,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-19"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"duas etapas desativada\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"duas etapas desativada\""
+    },
+    {
+      "index": 80,
+      "do": "eval",
+      "ids": [],
+      "note": "devolve o projeto ao estado anterior pelo mesmo controle do gerenciador (PATCH /policy)",
+      "ok": true,
+      "ms": 26,
+      "detail": "eval → restaurado=true",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "restaurado=true"
+    },
+    {
+      "index": 81,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "note": "uma segunda sessão da mesma pessoa, como se ela tivesse entrado de outro lugar. O refresh dela fica guardado para provar a revogação depois",
+      "ok": true,
+      "ms": 24,
+      "detail": "eval → segunda-sessao=aberta",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "segunda-sessao=aberta"
+    },
+    {
+      "index": 82,
+      "do": "reload",
+      "ids": [],
+      "ok": true,
+      "ms": 45,
+      "detail": "reloaded",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": []
+    },
+    {
+      "index": 83,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "note": "a lista mostra as duas sessões ativas",
+      "target": ".mgmt-list__item",
+      "ok": true,
+      "ms": 26,
+      "detail": ".mgmt-list__item count = 2",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": ".mgmt-list__item = 2"
+    },
+    {
+      "index": 84,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"esta sessão\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"esta sessão\""
+    },
+    {
+      "index": 85,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "note": "dispositivo e último uso, que é o que a pessoa precisa para reconhecer o que é dela",
+      "ok": true,
+      "ms": 1,
+      "detail": "\"Último uso:\" found 2×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"Último uso:\""
+    },
+    {
+      "index": 86,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 95,
+      "detail": "screenshot end-user-kit-step-86-sessoes-ativas.png",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/end-user-kit/end-user-kit-step-86-sessoes-ativas.png"
+      ]
+    },
+    {
+      "index": 87,
+      "do": "click",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "target": "role=button[name=\"Sair das outras\"]",
+      "ok": true,
+      "ms": 147,
+      "detail": "click role=button[name=\"Sair das outras\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/[^/]+\\/me\\/sessions\\/revoke-others/ → 200",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/[^/]+\\/me\\/sessions\\/revoke-others/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 88,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"As outras sessões foram encerradas. Esta continua.\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": "page shows \"As outras sessões foram encerradas. Esta continua.\""
+    },
+    {
+      "index": 89,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "target": ".mgmt-list__item",
+      "ok": true,
+      "ms": 1,
+      "detail": ".mgmt-list__item count = 1",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "expected": ".mgmt-list__item = 1"
+    },
+    {
+      "index": 90,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "note": "a sessão revogada falha no próximo pedido dela",
+      "ok": true,
+      "ms": 11,
+      "detail": "eval → status=401 code=refresh_invalid",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "status=401 code=refresh_invalid"
+    },
+    {
+      "index": 91,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-20"
+      ],
+      "note": "e a sessão de quem clicou continua — \"sair das outras\", não \"sair de todas\"",
+      "ok": true,
+      "ms": 11,
+      "detail": "eval → sessao-atual=viva",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [],
+      "value": "sessao-atual=viva"
+    },
+    {
+      "index": 92,
+      "do": "screenshot",
+      "ids": [],
+      "note": "continua em end-user-kit-email.json (verificação de e-mail, recuperação e mailpit)",
+      "ok": true,
+      "ms": 91,
+      "detail": "screenshot end-user-kit-step-92-kit-conta-concluido.png",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/end-user-kit/end-user-kit-step-92-kit-conta-concluido.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-ASE-18": {
+      "status": "pass",
+      "steps": [
+        8,
+        12,
+        14,
+        15,
+        17,
+        20,
+        24,
+        28,
+        29,
+        38,
+        39,
+        40,
+        44,
+        45,
+        47
+      ],
+      "error": null
+    },
+    "AC-ASE-19": {
+      "status": "pass",
+      "steps": [
+        10,
+        48,
+        50,
+        53,
+        54,
+        55,
+        56,
+        57,
+        60,
+        61,
+        67,
+        69,
+        70,
+        71,
+        73,
+        76,
+        78,
+        79
+      ],
+      "error": null
+    },
+    "AC-ASE-21": {
+      "status": "pass",
+      "steps": [
+        16,
+        21
+      ],
+      "error": null
+    },
+    "AC-ASE-20": {
+      "status": "pass",
+      "steps": [
+        41,
+        81,
+        83,
+        84,
+        85,
+        87,
+        88,
+        89,
+        90,
+        91
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/apps",
+    "trigger": "click role=button[name=\"Abrir gerenciador\"]",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/services → 303; PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200: answered 200; POST /\\/api\\/auth\\/[^/]+\\/register/ → 201: answered 201; PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200: answered 200; PATCH /\\/api\\/auth\\/admin\\/bindings\\/[^/]+\\/policy/ → 200: answered 200; POST /\\/api\\/auth\\/[^/]+\\/login/ → 200: answered 200; PATCH /\\/api\\/auth\\/[^/]+\\/me\\/profile/ → 200: answered 200; POST /\\/api\\/auth\\/[^/]+\\/2fa\\/verify/ → 200: answered 200; POST /\\/api\\/auth\\/[^/]+\\/login/ → 200: answered 200; POST /\\/api\\/auth\\/[^/]+\\/2fa\\/disable/ → 200: answered 200; POST /\\/api\\/auth\\/[^/]+\\/me\\/sessions\\/revoke-others/ → 200: answered 200",
+    "state": "eval → binding=guardado; eval → patch=200 two_factor_available=true; eval → abrindo a página do projeto; eval → iguais 201 {\"ok\":true,\"verified\":false,\"verification_required\":false}; eval → voltando ao gerenciador; eval → abrindo a página do projeto; eval → status=403 code=self_registration_disabled; eval → voltando ao gerenciador; eval → abrindo a página do projeto; role=heading[name=\"Conta de simulação do kit\"] is visible; eval → chave=guardada qr=visivel; role=alert is visible; eval → codigo=gerado; \"Guarde os recovery codes\" found 1×; eval → quantidade=8 formato=ok; .mgmt-codes code count = 0; \"8 recovery code(s) por usar\" found 1×; \"Informe o código do seu aplicativo autenticador\" found 1×; eval → recovery-code=preenchido; eval → status=401 code=two_factor_invalid; \"7 recovery code(s) por usar\" found 1×; role=alert is visible; eval → codigo=gerado; \"duas etapas desativada\" found 1×; eval → restaurado=true; eval → segunda-sessao=aberta; .mgmt-list__item count = 2; \"esta sessão\" found 1×; \"Último uso:\" found 2×; \"As outras sessões foram encerradas. Esta continua.\" found 1×; .mgmt-list__item count = 1; eval → status=401 code=refresh_invalid; eval → sessao-atual=viva",
+    "visible": "url contains \"/apps\"; visible: role=tab[name=\"Cadastrar\"]; visible: role=tab[name=\"Esqueci a senha\"]; page shows \"Cadastro recebido\"; role=tab[name=\"Cadastrar\"] = 0; url contains \"/\\/account$/\"; visible: role=heading[name=\"Sessões ativas\"]; page shows \"Perfil salvo\"; visible: role=heading[name=\"Conta de simulação do kit\"]; visible: role=alert; page shows \"Guarde os recovery codes\"; .mgmt-codes code = 0; page shows \"8 recovery code(s) por usar\"; page shows \"Informe o código do seu aplicativo autenticador\"; page shows \"7 recovery code(s) por usar\"; visible: role=alert; page shows \"duas etapas desativada\"; .mgmt-list__item = 2; page shows \"esta sessão\"; page shows \"Último uso:\"; page shows \"As outras sessões foram encerradas. Esta continua.\"; .mgmt-list__item = 1"
+  },
+  "console": {
+    "errors": 5,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 403 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 ()"
+      }
+    ]
+  },
+  "network": {
+    "requests": 134,
+    "failed": 7,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/dev-login",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8a639e0c48c5f330.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-2e1e65f70c079849.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-0f6735a1a641a761.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/services/page-7060b7578e9ce858.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8a639e0c48c5f330.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-2e1e65f70c079849.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/handoff/158WAlKpcgdBcb0Fqi0z6UkHOXxvub0fGwvJ0uaIQm0/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/dashboard-context/consume",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/bindings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "PATCH",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "PATCH",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/register",
+        "status": 201,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/register",
+        "status": 201,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/register",
+        "status": 201,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "PATCH",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/register",
+        "status": 403,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtmju883000z5uemdv5mfyy2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "PATCH",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "PATCH",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/2fa/setup",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/2fa/verify",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/2fa/verify",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/logout",
+        "status": 204,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/login",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/login",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/2fa/disable",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/2fa/disable",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "PATCH",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtmju883000z5uemdv5mfyy2/policy",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/cmtmju883000z5uemdv5mfyy2/account",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 304,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions/revoke-others",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/sessions",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/refresh",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtmju883000z5uemdv5mfyy2/me/profile",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    "sha256": "b5fa98228a2a01e40470dc7f35727470fc869bc37d34313c5cc50f58f0a4700f"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json --url=https://auth.127-0-0-1.sslip.io --slug=auth-servico-embarcado --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

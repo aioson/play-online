@@ -1,0 +1,214 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:a8121562b9ec0722f409d9668697d7875434f57cf73adc5cc2c6200dc065121d",
+  "feature_slug": "auth-servico-embarcado",
+  "agent": "qa",
+  "profile": "delivery-assurance",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/qa-report-auth-servico-embarcado.md",
+    "sha256": "2a6072e821823493a80c42559f4d534f2d8776416bd9a77071c32a60001c95ed"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Delivery PASS. Pass 3 closed the last implementation defect (QA-ASE-403); pass 4 revalidated after @planner repaired the plan artifact (QA-ASE-404). Zero source files changed since the pass-3 verdict, so the delivery under review is byte-identical; the focused suites, rules check and the real-path smoke were re-run and are green with the same numbers. 30/30 ACs carry an exercised PASS row, feature:trace returns no gaps and gate:check --gate=D passes.",
+  "findings": [
+    {
+      "id": "QA-ASE-405",
+      "lens": "residual-risk",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Uninstalling an app unbinds its domains through the core's proxy.unbind but never touches the AppBinding in the Auth, so the binding and its origins outlive the app. The Auth database already holds an AppBinding for the slug 'loja', which is absent from the panel's apps table.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/uninstall.ts",
+          "detail": "line 132 undoes the domains via proxy.unbind; no call reaches the Auth binding"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-auth-servico-embarcado.md",
+          "detail": "Recorded as a specification gap, found by reading code; the path was deliberately not exercised so the other proofs' state survived"
+        }
+      ],
+      "impact": "Not a delivery failure: no AC, business rule or branch of this feature mentions uninstallation, and neither the PRD nor the plan covers it. It is an unowned lifecycle edge that leaves orphan bindings behind.",
+      "recommendation": "Route to @product as a specification gap if the owner wants it closed. QA must not widen scope by specifying it here.",
+      "alternatives": [
+        "Leave it open and accept orphan bindings until a later feature owns app lifecycle in the Auth.",
+        "Have @product add an uninstall criterion, then Sheldon reviews before Planner resumes."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Orphan AppBinding rows accumulate in the Auth as apps are uninstalled; their origins stay allow-listed for an app that no longer exists."
+    },
+    {
+      "id": "QA-ASE-406",
+      "lens": "residual-risk",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The compiled execution plan is stale: execution-plan-*.json dates from 2026-09-04 with twelve units and knows none of the wave-6 units that @dev executed directly, so workflow:next reports plan_digest_stale.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-auth-servico-embarcado.md",
+          "detail": "Execution Sequence carries 3-frontend-remove and 3-backend-cli-note in wave 6; the compiled plan predates them"
+        },
+        {
+          "type": "command",
+          "command": "aioson gate:check . --feature=auth-servico-embarcado --gate=D",
+          "detail": "PASS — the stale digest does not block the gate",
+          "status": "passed"
+        }
+      ],
+      "impact": "Advisory only, and pre-existing rather than a regression of this pass. Recompiling now would trade the warning for an inconsistent execution run over already-integrated files.",
+      "recommendation": "Leave as is unless the owner wants the compiled plan regenerated; it is an owner decision, not a planner repair.",
+      "alternatives": [
+        "Recompile the execution plan and accept a run whose units no longer match the delivered tree.",
+        "Leave the warning until the feature closes and the plan is archived."
+      ],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "workflow:next keeps reporting plan_digest_stale until the feature is closed."
+    },
+    {
+      "id": "QA-ASE-407",
+      "lens": "code-health",
+      "status": "deferred",
+      "severity": "info",
+      "description": "rules:check --changed reports eleven MED findings from docs: eight functions and one file over their logic-line limits, and two files over the internal-import limit.",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "aioson rules:check . --changed",
+          "detail": "RULES=OK — no rule broken; source-code-language-convention and status-change-confirmation both OK",
+          "status": "passed"
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/app/(panel)/domains/page.tsx",
+          "detail": "DomainsPage grew to 125 logic lines while mounting the per-row remove control"
+        }
+      ],
+      "impact": "Craft advice, not law: these come from docs and process skills, and every file named was already large before this feature. No project rule is violated.",
+      "recommendation": "Extract the narrated steps into named functions when these files are next touched for product reasons; do not open a refactor pass on the back of the delivery verdict.",
+      "alternatives": [
+        "Leave as is — the files are stable and covered by tests."
+      ],
+      "confidence": "high",
+      "owner": "dev",
+      "residual_risk": "Maintenance cost rises slowly in the panel's domains page and the core's install path."
+    }
+  ],
+  "completed_at": "2026-09-06T05:56:00.000Z",
+  "assurance": {
+    "specification_fidelity": {
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-auth-servico-embarcado.md",
+          "detail": "CAP-ase-origin-sync promises binding, scheme change and removal of an app domain in Dominios; the panel now carries a per-row 'Remover' control that reaches the Auth"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-auth-servico-embarcado.md",
+          "detail": "Capability Delivery Plan (line 192) and Implementation Delta (lines 101-109) list exactly the same ten paths — set difference empty in both directions, all ten present on disk"
+        },
+        {
+          "type": "command",
+          "command": "aioson prototype:check . --feature=auth-servico-embarcado --strict",
+          "detail": "not_applicable — prototype_status: none, so the comparison is against PRD, plan, repository and production behavior, and no historical reference was used as delivery authority",
+          "status": "passed"
+        }
+      ],
+      "residual_risk": "Uninstallation is outside every AC of this feature and stays unowned — tracked as QA-ASE-405."
+    },
+    "acceptance_coverage": {
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-auth-servico-embarcado.md",
+          "detail": "CAP/AC evidence table: 31 rows over 30 distinct ACs, every Result cell exactly PASS"
+        },
+        {
+          "type": "command",
+          "command": "aioson ac:test-audit . --feature=auth-servico-embarcado --strict",
+          "detail": "PASS — 30/30 covered, 0 weak",
+          "status": "passed"
+        },
+        {
+          "type": "command",
+          "command": "aioson feature:trace . --feature=auth-servico-embarcado --json",
+          "detail": "gaps: [] — the six implementation_delta_path_undelivered of QA-ASE-404 are gone; browser.measured: true with 29 green reports",
+          "status": "passed"
+        }
+      ],
+      "residual_risk": "Failure and boundary behaviour is covered by dedicated walkthroughs (auth down, HTTP fallback, restart unavailable, CSRF guard); no AC lacks an exercised row."
+    },
+    "code_health": {
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "aioson rules:check . --changed",
+          "detail": "RULES=OK over 48 changed files — no project rule broken; status-change-confirmation OK, confirming the design-system modal rather than a native browser dialog",
+          "status": "passed"
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/cli/auth-origin-note.ts",
+          "detail": "The CLI drift note is a small named unit with its own test; it warns on a live binding or origin_pending and stays silent for embedded, missing binding and unknown slug"
+        }
+      ],
+      "residual_risk": "Eleven MED size/coupling findings on files that were already large before this feature — tracked as QA-ASE-407, craft advice rather than a blocker."
+    },
+    "runtime_truth": {
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "pnpm --filter @aioson-play-online/panel test",
+          "detail": "433/433 across 33 files; core 607/607 with 12 skipped across 77 files — identical to pass 3",
+          "status": "passed"
+        },
+        {
+          "type": "command",
+          "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/qa3-domain-remove-real.json --cdp=http://127.0.0.1:9222",
+          "detail": "PASS 27/27 on the running panel over the operator's attached Chrome, including the cancel path that must not act; add-only 11/11 and remove-only 7/7 split the cycle in half",
+          "status": "passed"
+        },
+        {
+          "type": "command",
+          "command": "docker exec aioson-vps curl -i 'http://127.0.0.1:3001/sso/authorize?binding_id=cmtot35ko...&redirect_uri=https://qa6...'",
+          "detail": "403 before, 302 after publishing the domain, 403 after removing it — read out of the browser, with allowed_origins_json going 2 -> 3 -> 2 in step",
+          "status": "passed"
+        },
+        {
+          "type": "command",
+          "command": "SELECT id, app_slug, action, result, timestamp FROM install_audit_log ORDER BY id DESC",
+          "detail": "domain_unbind id 256 at 05:52:39.892 followed by the Auth binding update id 257 at 05:52:39.945 — 53 ms, same operation, same binding_id in the metadata",
+          "status": "passed"
+        }
+      ],
+      "residual_risk": "The proof ran on docker/dev-vps, which mirrors what scripts/install.sh builds on a real VPS; no production host was exercised."
+    },
+    "residual_risk": {
+      "status": "pass",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-auth-servico-embarcado.md",
+          "detail": "Two non-blocking findings carried forward: QA-ASE-405 (uninstall lifecycle, for @product) and the advisory plan_digest_stale"
+        },
+        {
+          "type": "command",
+          "command": "find apps packages scripts docker -newermt '2026-09-05 18:39'",
+          "detail": "0 files — the delivery is byte-identical to the one pass 3 verified, so the runtime evidence still binds",
+          "status": "passed"
+        }
+      ],
+      "residual_risk": "Both repositories (aioson-play-online and C:/dev/services/aioson-auth) remain uncommitted; the commit and feature:close are the owner's gate and QA does not run them."
+    }
+  }
+}

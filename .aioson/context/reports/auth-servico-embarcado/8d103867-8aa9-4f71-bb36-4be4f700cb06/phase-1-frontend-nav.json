@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "9d4036ce-0236-40de-aece-2292a2e5056d",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "started_at": "2026-09-04T02:33:00Z",
+  "finished_at": "2026-09-04T02:38:30Z",
+  "verdict": "PASS",
+  "files_modified": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "i18n-services-key-pending",
+      "severity": "medium",
+      "text": "AC-ase-01 also requires shell.nav.services in pt-BR.json and en.json; those files are outside this unit's allowed set, so until the unit owning the i18n bundles lands, the sidebar renders the raw key path 'shell.nav.services' as the Serviços label (next-intl fallback, no crash). The new locale key-parity test passes today (both bundles lack the key) and will enforce that the key lands in both locales at once."
+    },
+    {
+      "id": "services-route-assertion-deferred",
+      "severity": "low",
+      "text": "two-channel-curation.test.ts no longer forbids the 'services' route directory but does not yet assert its presence, because apps/panel/app/(panel)/services/page.tsx is created by a later unit. The route-level evidence for AC-ase-01 (page lists the Auth as platform service + session gate AC-ase-29 via the group layout) belongs to that unit's auth-service-actions tests and the smoke."
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 29 files, 355 tests. Includes tests/lib/two-channel-curation.test.ts (10 tests: 'AC-ase-01: exposes Serviços as its own curated entry, exactly once, among seven' proves NAV_ITEMS has 7 entries with /services once as {href:'/services', labelKey:'services', icon:'services'} and PUBLISH_CHANNELS untouched; 'AC-ase-01: keeps the shell.nav bundles in key parity across pt-BR and en' proves locale key parity) and tests/lib/nav-active-state.test.ts (8 tests: isCurrent('/services','/services') true and /services marks exactly one section).",
+      "ac": ["AC-ase-01"]
+    },
+    {
+      "type": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel exec tsc --noEmit",
+      "result": "PASS — no diagnostics; covers the NavIconName union extension and the Server icon mapping in Sidebar.tsx.",
+      "ac": ["AC-ase-01"]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "NAV_ITEMS now has seven entries: '/services' with labelKey 'services' and icon 'services' was inserted between '/domains' and '/settings'; NavIconName gained the 'services' literal and Sidebar maps it to lucide 'Server'. PUBLISH_CHANNELS is untouched.",
+      "paths": ["apps/panel/lib/nav-items.ts", "apps/panel/components/features/Sidebar.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The unit owning the i18n bundles must add shell.nav.services ('Serviços' / 'Services') to BOTH pt-BR.json and en.json in the same change: the new key-parity test in two-channel-curation.test.ts fails if only one locale gets it. Until it lands, the sidebar shows the raw key path for the Serviços label — sequence any smoke after that unit.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "two-channel-curation.test.ts was retargeted: the AC-refound-01 exclusions now cover only projects/environments (services is a curated platform surface per AC-ase-01), and the route-group assertion no longer forbids a 'services' directory. The unit creating apps/panel/app/(panel)/services/page.tsx can rely on that; a presence assertion for the route was deliberately not added in this wave.",
+      "paths": ["apps/panel/tests/lib/two-channel-curation.test.ts"]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "qa3-handoff-storage",
+  "feature": "auth-servico-embarcado",
+  "url": "https://auth.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    { "do": "goto", "url": "/auth/apps", "note": "QA passagem 3: AC-ase-09 medido pela forma do conteudo, nao pela ausencia de chaves. O que interessa e se alguma chave legivel carrega bearer/JWT; o valor em si nunca e impresso." },
+    { "do": "eval", "expression": "(() => { const jwt = /(^|[^A-Za-z0-9_-])ey[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\./; const bearerish = /bearer|access[_-]?token|refresh[_-]?token|authorization/i; const scan = (store, name) => Object.keys(store).map((k) => { const v = String(store.getItem ? store.getItem(k) : store[k] ?? ''); return { where: name, key: k, len: v.length, jwt: jwt.test(v), tokenish: bearerish.test(k) || bearerish.test(v) }; }); const rows = [...scan(localStorage, 'localStorage'), ...scan(sessionStorage, 'sessionStorage'), ...document.cookie.split(';').filter(Boolean).map((c) => { const i = c.indexOf('='); const k = c.slice(0, i).trim(); const v = c.slice(i + 1); return { where: 'cookie', key: k, len: v.length, jwt: jwt.test(v), tokenish: bearerish.test(k) || bearerish.test(v) }; })]; return JSON.stringify({ keys: rows.map((r) => r.where + ':' + r.key + '(' + r.len + ')'), carriers: rows.filter((r) => r.jwt || r.tokenish).map((r) => r.where + ':' + r.key) }); })()", "contains": "\"carriers\":[]", "ac": "AC-ase-09", "note": "QA: nenhuma chave legivel no browser carrega JWT nem nome/valor de token depois do handoff" },
+    { "do": "eval", "expression": "document.cookie.includes('aioson_mgmt') || document.cookie.includes('session')", "equals": "false", "ac": "AC-ase-09", "note": "QA: o cookie da sessao administrativa e HttpOnly — invisivel ao script da propria pagina" }
+  ]
+}

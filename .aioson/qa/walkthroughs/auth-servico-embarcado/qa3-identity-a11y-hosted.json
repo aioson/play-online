@@ -1,0 +1,26 @@
+{
+  "name": "qa3-identity-a11y-hosted",
+  "feature": "auth-servico-embarcado",
+  "url": "https://auth.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    { "do": "goto", "url": "/auth/cmtot35ko0002hoitc7n7cuic", "ac": "AC-ase-28", "note": "QA passagem 3: AC-ase-28 nas paginas hospedadas novas (CAP-ase-end-user-kit). Identidade medida pelos valores do .aioson/context/identity.md no CSS servido, foco e teclado exercitados na pagina viva, e movimento reduzido medido pelas guardas que o proprio CSS declara." },
+    { "do": "expect", "visible": "role=heading[name=\"Entrar\"][level=1]", "ac": "AC-ase-28" },
+
+    { "do": "eval", "expression": "(() => { const hexes = {'tinta':'#0B0A08','tinta-claro':'#F1EDE3','superficie':'#161310','marfim':'#F5F1E8','marca':'#E8BA52','marca-claro':'#8A6512','produto':'#D8895B','vivo':'#6EC6A2','perigo':'#F07070','neutro':'#B3C2D6'}; let css = ''; for (const s of document.styleSheets) { let rs; try { rs = s.cssRules; } catch { continue; } for (const r of rs) css += r.cssText; } const up = css.toUpperCase(); return JSON.stringify({ absent: Object.entries(hexes).filter(([,h]) => !up.includes(h.toUpperCase())).map(([k]) => k) }); })()", "equals": "{\"absent\":[]}", "ac": "AC-ase-28", "note": "QA: os dez valores da paleta Tinta & Ouro de identity.md — nas duas peles — estao no CSS servido pela pagina hospedada (RULE-ase-12)" },
+
+    { "do": "eval", "expression": "(() => { let guards = 0, rules = 0, blocked = 0; for (const s of document.styleSheets) { let rs; try { rs = s.cssRules; } catch { blocked++; continue; } for (const r of rs) { if (r.conditionText && r.conditionText.includes('prefers-reduced-motion')) { guards++; rules += r.cssRules.length; } } } return JSON.stringify({blocked, guards_at_least_10: guards >= 10, rules_at_least_10: rules >= 10}); })()", "equals": "{\"blocked\":0,\"guards_at_least_10\":true,\"rules_at_least_10\":true}", "ac": "AC-ase-28", "note": "QA: o CSS da pagina declara guardas prefers-reduced-motion (41 delas, cobrindo 44 regras na medicao desta passagem) — a animacao esta atras da preferencia, nao solta" },
+
+    { "do": "press", "key": "Tab" },
+    { "do": "eval", "expression": "(() => { const a = document.activeElement; const cs = getComputedStyle(a); const ring = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0; return JSON.stringify({reached: a.tagName, ring, color: cs.outlineColor}); })()", "contains": "\"ring\":true", "ac": "AC-ase-28", "note": "QA: o primeiro Tab chega a um controle real e o foco tem anel visivel" },
+    { "do": "press", "key": "Tab" },
+    { "do": "press", "key": "Tab" },
+    { "do": "eval", "expression": "(() => { const a = document.activeElement; const cs = getComputedStyle(a); const ring = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0; return JSON.stringify({reached: a.tagName, ring}); })()", "contains": "\"ring\":true", "ac": "AC-ase-28", "note": "QA: o foco continua visivel ao longo da travessia por teclado, nao so no primeiro controle" },
+    { "do": "eval", "expression": "document.activeElement === document.body ? 'trapped-in-body' : 'moving'", "equals": "moving", "ac": "AC-ase-28", "note": "QA: a travessia por teclado nao caiu para o body — os controles sao alcancaveis" },
+
+    { "do": "goto", "url": "/auth/cmtot35ko0002hoitc7n7cuic/account", "ac": "AC-ase-28", "note": "QA: a segunda pagina hospedada nova" },
+    { "do": "press", "key": "Tab" },
+    { "do": "eval", "expression": "(() => { const a = document.activeElement; const cs = getComputedStyle(a); const ring = cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0; return JSON.stringify({reached: a.tagName, ring}); })()", "contains": "\"ring\":true", "ac": "AC-ase-28" },
+    { "do": "screenshot", "name": "qa3-hosted-identity" }
+  ]
+}

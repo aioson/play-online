@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "name": "qa3-csrf-guard",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "https://auth.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-05T21:36:58.423Z",
+  "finished_at": "2026-09-05T21:36:59.028Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "QA passagem 3: AC-ase-07 medido de dentro da sessao administrativa viva aberta pelo handoff — o cookie vai na requisicao automaticamente, e a unica variavel e o cabecalho CSRF.",
+      "ok": true,
+      "ms": 41,
+      "detail": "navigated to https://auth.127-0-0-1.sslip.io/auth/apps",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [],
+      "note": "QA: a sessao administrativa esta de pe",
+      "ok": true,
+      "ms": 163,
+      "detail": "\"flow-deck\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "expected": "page shows \"flow-deck\""
+    },
+    {
+      "index": 2,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-07"
+      ],
+      "note": "QA: mutacao administrativa autenticada por cookie, sem token CSRF — recusada com 403, nao aplicada",
+      "ok": true,
+      "ms": 13,
+      "detail": "eval → no-csrf=403",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "value": "no-csrf=403"
+    },
+    {
+      "index": 3,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-07"
+      ],
+      "note": "QA: um token CSRF inventado tambem e recusado — a guarda compara, nao so verifica presenca",
+      "ok": true,
+      "ms": 8,
+      "detail": "eval → bad-csrf=403",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "value": "bad-csrf=403"
+    }
+  ],
+  "ids": {
+    "AC-ASE-07": {
+      "status": "pass",
+      "steps": [
+        2,
+        3
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://auth.127-0-0-1.sslip.io/auth/apps",
+    "trigger": "",
+    "boundary": "",
+    "state": "\"flow-deck\" found 1×; eval → no-csrf=403; eval → bad-csrf=403",
+    "visible": "page shows \"flow-deck\""
+  },
+  "console": {
+    "errors": 2,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 403 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 403 ()"
+      }
+    ]
+  },
+  "network": {
+    "requests": 7,
+    "failed": 0,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/bindings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "PUT",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/settings",
+        "status": 403,
+        "failed": false
+      },
+      {
+        "method": "PUT",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/settings",
+        "status": 403,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/qa3-csrf-guard.json",
+    "sha256": "238af2eebbde7ec314b158bc46a32cc0e031e60e15092509bf401267a8d297d7"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/qa3-csrf-guard.json --url=https://auth.127-0-0-1.sslip.io --slug=auth-servico-embarcado --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

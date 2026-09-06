@@ -1,0 +1,2445 @@
+{
+  "schema": 1,
+  "name": "flow-deck-binding",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-06T06:13:34.115Z",
+  "finished_at": "2026-09-06T06:14:48.962Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 9,
+    "bytes": 386435
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) o Play Online e o aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) o flow-deck NÃO pode estar instalado — o slug é único (com…",
+      "ok": true,
+      "ms": 186,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/dev-login",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [],
+      "note": "painel autenticado, não a parede de login",
+      "ok": true,
+      "ms": 1,
+      "detail": "url is https://play.127-0-0-1.sslip.io/apps",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "expected": "url contains \"/apps\""
+    },
+    {
+      "index": 2,
+      "do": "expect",
+      "ids": [],
+      "note": "pré-condição visível: nenhum flow-deck na lista de apps. O alvo é o link de administração do card (AppLauncherTile). Não use `text=flow-deck` (a lista mostra o nome, não o slug, e o passo passaria sem…",
+      "target": "xpath=//a[@href='/apps/flow-deck']",
+      "ok": true,
+      "ms": 37,
+      "detail": "xpath=//a[@href='/apps/flow-deck'] count = 0",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "expected": "xpath=//a[@href='/apps/flow-deck'] = 0"
+    },
+    {
+      "index": 3,
+      "do": "goto",
+      "ids": [],
+      "note": "canal Catálogo, sob a identidade do dono",
+      "ok": true,
+      "ms": 101,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 41,
+      "detail": "\"Flow Deck\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "page shows \"Flow Deck\""
+    },
+    {
+      "index": 5,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Instalar\"]>>first",
+      "ok": true,
+      "ms": 42,
+      "detail": "click role=button[name=\"Instalar\"]>>first",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3000,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "url is https://play.127-0-0-1.sslip.io/install/wizard",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "url contains \"/install/wizard\""
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Instalar flow-deck\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Instalar flow-deck\""
+    },
+    {
+      "index": 9,
+      "do": "fill",
+      "ids": [],
+      "target": "placeholder=app.seudominio.com",
+      "ok": true,
+      "ms": 10,
+      "detail": "filled placeholder=app.seudominio.com with \"flow-deck.127-0-0-1.sslip.io\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 38,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 11,
+      "do": "wait",
+      "ids": [],
+      "note": "prepare: baixa o tarball do marketplace simulado e confere o checksum",
+      "ok": true,
+      "ms": 12012,
+      "detail": "waited 12000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [],
+      "note": "campos vindos do .env.example de dentro do tarball",
+      "ok": true,
+      "ms": 5,
+      "detail": "\"FLOW_DECK_BOARD_TITLE\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"FLOW_DECK_BOARD_TITLE\""
+    },
+    {
+      "index": 13,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"FLOW_DECK_BOARD_TITLE\"]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled role=textbox[name=\"FLOW_DECK_BOARD_TITLE\"] with \"Quadro do time\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 14,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 52,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 15,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-10"
+      ],
+      "note": "o step de auth do wizard virou o vínculo com o Auth: o app não declara `requires_auth_embedded`, então passa por aqui (RULE-ase-06)",
+      "ok": true,
+      "ms": 110,
+      "detail": "css=[data-step=\"auth-binding\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "visible: css=[data-step=\"auth-binding\"]"
+    },
+    {
+      "index": 16,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 12,
+      "detail": "aria snapshot: 43 lines (preview 30)",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-16-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 43,
+        "preview": "- banner:\n  - text: AIOSON Play Online · localhost\n  - region \"Menu do usuário\":\n    - text: dev@localhost\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":",
+        "truncated": true
+      }
+    },
+    {
+      "index": 17,
+      "do": "click",
+      "ids": [
+        "AC-ASE-10"
+      ],
+      "note": "a server action resolve o Bearer do dono no servidor, cria o vínculo com a origem pública do hostname digitado e injeta VITE_AIOSON_AUTH_URL e VITE_AIOSON_AUTH_BINDING_ID nos envs antes do start_insta…",
+      "target": "role=button[name=\"Criar vínculo\"]",
+      "ok": true,
+      "ms": 143,
+      "detail": "click role=button[name=\"Criar vínculo\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /install/wizard",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/install/wizard → 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 18,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4006,
+      "detail": "waited 4000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 19,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-11"
+      ],
+      "note": "caminho feliz: nenhum erro de vínculo. As três causas de falha (sem sessão, Auth fora, Bearer recusado) têm teste focado; aqui o que se prova é que o avanço só acontece quando o vínculo existe",
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[data-binding-failure] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "hidden: css=[data-binding-failure]"
+    },
+    {
+      "index": 20,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Revisão\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Revisão\""
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"flow-deck.127-0-0-1.sslip.io\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"flow-deck.127-0-0-1.sslip.io\""
+    },
+    {
+      "index": 22,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Instalar agora\"]",
+      "ok": true,
+      "ms": 35,
+      "detail": "click role=button[name=\"Instalar agora\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 23,
+      "do": "wait",
+      "ids": [],
+      "note": "pipeline real: extract, npm ci, .env, PM2, rota no Caddy, healthcheck",
+      "ok": true,
+      "ms": 45010,
+      "detail": "waited 45000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 24,
+      "do": "snapshot",
+      "ids": [],
+      "note": "log SSE da instalação",
+      "ok": true,
+      "ms": 12,
+      "detail": "aria snapshot: 55 lines",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-24-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 55,
+        "preview": "- banner:\n  - text: AIOSON Play Online · localhost\n  - region \"Menu do usuário\":\n    - text: dev@localhost\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - heading \"Apps instalados\" [level=1]\n  - paragraph: 1 app\n  - link \"Instalar do Catálogo\":\n    - /url: /install\n  - link \"Conectar Repositório\":\n    - /url: /repository\n  - link \"F\":\n    - /url: https://flow-deck.127-0-0-1.sslip.io\n  - heading \"flow-deck\" [level=3]\n  - text: flow-deck.127-0-0-1.sslip.io v0.1.5-vps.1 Online\n  - link \"Abrir\":\n    - /url: https://flow-deck.127-0-0-1.sslip.io\n    - img\n    - text: Abrir\n  - link \"Administrar\":\n    - /url: /apps/flow-deck\n    - img\n  - link \"Instalar do Catálogo\":\n    - /url: /install\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 25,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 86,
+      "detail": "screenshot flow-deck-binding-step-25-instalacao.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-25-instalacao.png"
+      ]
+    },
+    {
+      "index": 26,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 115,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": []
+    },
+    {
+      "index": 27,
+      "do": "expect",
+      "ids": [],
+      "note": "o processo do app está no ar antes de qualquer afirmação sobre login (o detalhe mostra o status bruto: \"status running\")",
+      "ok": true,
+      "ms": 31,
+      "detail": "\"status running\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "page shows \"status running\""
+    },
+    {
+      "index": 28,
+      "do": "goto",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "daqui em diante é a origem do app — o que o usuário final abre",
+      "ok": true,
+      "ms": 287,
+      "detail": "navigated to https://flow-deck.127-0-0-1.sslip.io/",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 29,
+      "do": "wait",
+      "ids": [],
+      "target": "role=heading[name=\"Entrar no Flow Deck\"]",
+      "ok": true,
+      "ms": 58,
+      "detail": "role=heading[name=\"Entrar no Flow Deck\"] is visible",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 30,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o processo do app serve /config.json com o que a instalação gravou no .env. `bindingId !== 'flow-deck'` recusa o fallback do server.mjs (que devolve o slug quando a variável não veio) e `alcancavel` r…",
+      "ok": true,
+      "ms": 9,
+      "detail": "eval → authUrl=preenchido bindingId=preenchido alcancavel=true",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "value": "authUrl=preenchido bindingId=preenchido alcancavel=true"
+    },
+    {
+      "index": 31,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "e o dono lê isso na tela, não só no JSON: a própria tela de login do app mostra Binding e Auth URL",
+      "ok": true,
+      "ms": 2,
+      "detail": "\"https://auth.127-0-0-1.sslip.io\" found 1×",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "expected": "page shows \"https://auth.127-0-0-1.sslip.io\""
+    },
+    {
+      "index": 32,
+      "do": "fill",
+      "ids": [],
+      "note": "CONTROLE NEGATIVO — o operador default de `vps-seed-auth`. Sem o seed ele não existe, e é isso que sustenta o \"sem rodar vps-seed-auth\" do critério",
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 11,
+      "detail": "filled role=textbox[name=\"Email\"] with \"operador@aioson.test\"",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 33,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Senha\"]",
+      "ok": true,
+      "ms": 8,
+      "detail": "filled role=textbox[name=\"Senha\"] with (masked)",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 34,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 36,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 35,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "recusado. O erro também prova que o formulário fala com o Auth de verdade pela origem pública — a resposta atravessou o CORS do vínculo",
+      "ok": true,
+      "ms": 217,
+      "detail": "role=alert is visible",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "expected": "visible: role=alert"
+    },
+    {
+      "index": 36,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 126,
+      "detail": "screenshot flow-deck-binding-step-36-sem-seed-nao-entra.png",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-36-sem-seed-nao-entra.png"
+      ]
+    },
+    {
+      "index": 37,
+      "do": "goto",
+      "ids": [],
+      "note": "o operador do app nasce no gerenciador, e o caminho até ele começa no painel",
+      "ok": true,
+      "ms": 73,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/services",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 38,
+      "do": "expect",
+      "ids": [],
+      "note": "o dono já existe (handoff de clean-install-setup.json), então o card não está mais em \"Aguardando setup\"",
+      "target": "[data-service=\"auth\"]",
+      "ok": true,
+      "ms": 30,
+      "detail": "text of [data-service=\"auth\"] (2): \"AuthAtivoServiço de identidade embarcado — contas, sessões e vínculos dos apps publicados.Versão1.0.0Domíniohttps://auth…\"",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "[data-service=\"auth\"] contains \"Ativo\""
+    },
+    {
+      "index": 39,
+      "do": "click",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "handoff: a server action emite o código com o Bearer do dono no servidor e redireciona. Nenhuma senha é digitada para entrar no gerenciador",
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "ok": true,
+      "ms": 176,
+      "detail": "click role=button[name=\"Abrir gerenciador\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/handoff/stCwxR8IjVyiELKR3FoU7fqIKs0qheGs9MHIKccdQjI/apps",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /services",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/services → 303",
+        "status": 303
+      }
+    },
+    {
+      "index": 40,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 46,
+      "detail": "\"Apps conectados\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": []
+    },
+    {
+      "index": 41,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://auth.127-0-0-1.sslip.io/auth/apps",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "expected": "url contains \"/auth/apps\""
+    },
+    {
+      "index": 42,
+      "do": "click",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "target": "role=link[name=\"Pessoas\"]",
+      "ok": true,
+      "ms": 62,
+      "detail": "click role=link[name=\"Pessoas\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": []
+    },
+    {
+      "index": 43,
+      "do": "wait",
+      "ids": [],
+      "target": "role=button[name=\"Nova pessoa\"]",
+      "ok": true,
+      "ms": 10,
+      "detail": "role=button[name=\"Nova pessoa\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": []
+    },
+    {
+      "index": 44,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Nova pessoa\"]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click role=button[name=\"Nova pessoa\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": []
+    },
+    {
+      "index": 45,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Nome[exact]",
+      "ok": true,
+      "ms": 13,
+      "detail": "filled label=Nome[exact] with \"Conta de simulação\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": []
+    },
+    {
+      "index": 46,
+      "do": "fill",
+      "ids": [],
+      "target": "label=E-mail[exact]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled label=E-mail[exact] with \"operador.simulacao@flow-deck.test\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": []
+    },
+    {
+      "index": 47,
+      "do": "fill",
+      "ids": [],
+      "note": "credencial criada por este roteiro num ambiente descartável, nunca lida de arquivo, chat ou código — é ela que substitui o `vps-seed-auth`",
+      "target": "label=Senha",
+      "ok": true,
+      "ms": 10,
+      "detail": "filled label=Senha with (masked)",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": []
+    },
+    {
+      "index": 48,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Salvar\"]",
+      "ok": true,
+      "ms": 415,
+      "detail": "click role=button[name=\"Salvar\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": []
+    },
+    {
+      "index": 49,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "a pessoa existe no gerenciador, com credencial ativa — criada aqui, não semeada",
+      "ok": true,
+      "ms": 227,
+      "detail": "\"operador.simulacao@flow-deck.test\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/people",
+      "artifacts": [],
+      "expected": "page shows \"operador.simulacao@flow-deck.test\""
+    },
+    {
+      "index": 50,
+      "do": "click",
+      "ids": [],
+      "target": "role=link[name=\"Apps\"]",
+      "ok": true,
+      "ms": 46,
+      "detail": "click role=link[name=\"Apps\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": []
+    },
+    {
+      "index": 51,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 28,
+      "detail": "\"Apps conectados\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": []
+    },
+    {
+      "index": 52,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o vínculo criado na instalação aparece no gerenciador do Auth — os dois lados falam do mesmo app",
+      "ok": true,
+      "ms": 1,
+      "detail": "\"Flow Deck\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "artifacts": [],
+      "expected": "page shows \"Flow Deck\""
+    },
+    {
+      "index": 53,
+      "do": "click",
+      "ids": [],
+      "target": "role=link[name=\"Gerenciar\"]>>first",
+      "ok": true,
+      "ms": 45,
+      "detail": "click role=link[name=\"Gerenciar\"]>>first",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 54,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 25,
+      "detail": "\"Quem pode acessar\" appeared",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 55,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 16,
+      "detail": "aria snapshot: 43 lines",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-55-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 43,
+        "preview": "- banner:\n  - link \"AIOSON Auth\":\n    - /url: /auth/apps\n    - text: A AIOSON Auth\n  - navigation \"Navegação principal\":\n    - link \"Apps\":\n      - /url: /auth/apps\n    - link \"Pessoas\":\n      - /url: /auth/people\n    - link \"Avançado\":\n      - /url: /auth/advanced\n  - text: Work mode\n  - button \"Escuro\"\n- main:\n  - paragraph: Administração\n  - heading \"Flow Deck\" [level=1]\n  - paragraph: Acesso simples por app; perfis aparecem somente quando o app declara permissões.\n  - button \"Voltar\"\n  - heading \"Quem pode acessar\" [level=2]\n  - paragraph: 0 pessoa(s) vinculada(s).\n  - button \"Vincular pessoa\"\n  - heading \"Ninguém vinculado\" [level=2]\n  - paragraph: Vincule a primeira pessoa para permitir o login.\n  - heading \"Perfis\" [level=2]\n  - paragraph: Agrupe as permissões declaradas pelo app.\n  - button \"Novo perfil\"\n  - heading \"Permissões do app\" [level=3]\n  - paragraph: Este catálogo é somente leitura e vem do manifesto do app.\n  - heading \"Entrada de pessoas\" [level=2]\n  - paragraph: Quem pode criar conta nas páginas hospedadas e se o e-mail precisa ser confirmado antes do primeiro acesso.\n  - text: Política de registro\n  - combobox \"Política de registro\":\n    - option \"Automática (aberta sem perfis, fechada com perfis)\" [selected]\n    - 'option \"Aberta: qualquer pessoa cria conta\"'\n    - 'option \"Fechada: só quem o operador vincula\"'\n  - checkbox \"Exigir confirmação de e-mail antes do primeiro acesso (precisa de SMTP configurado)\"\n  - text: Exigir confirmação de e-mail antes do primeiro acesso (precisa de SMTP configurado)\n  - checkbox \"Oferecer verificação em duas etapas (TOTP com recovery codes) na página da conta\" [checked]\n  - text: Oferecer verificação em duas etapas (TOTP com recovery codes) na página da conta\n  - heading \"Domínios permitidos\" [level=2]\n  - paragraph: Um origin exato por linha. Domínios remotos precisam usar HTTPS.\n  - textbox \"https://app.suaempresa.com\": https://flow-deck.127-0-0-1.sslip.io\n  - button \"Salvar domínios\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 56,
+      "do": "click",
+      "ids": [],
+      "note": "o vínculo nasce com RBAC ligado e sem perfis, e vincular pessoa exige um perfil — então ele é criado aqui, no gerenciador",
+      "target": "role=button[name=\"Novo perfil\"]",
+      "ok": true,
+      "ms": 29,
+      "detail": "click role=button[name=\"Novo perfil\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 57,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Nome[exact]",
+      "ok": true,
+      "ms": 12,
+      "detail": "filled label=Nome[exact] with \"Operação\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 58,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Criar perfil\"]",
+      "ok": true,
+      "ms": 422,
+      "detail": "click role=button[name=\"Criar perfil\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 59,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 112,
+      "detail": "\"Operação\" found 1×",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": [],
+      "expected": "page shows \"Operação\""
+    },
+    {
+      "index": 60,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Vincular pessoa\"]",
+      "ok": true,
+      "ms": 22,
+      "detail": "click role=button[name=\"Vincular pessoa\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 61,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Nome[exact]",
+      "ok": true,
+      "ms": 6,
+      "detail": "filled label=Nome[exact] with \"Conta de simulação\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 62,
+      "do": "fill",
+      "ids": [],
+      "target": "label=E-mail[exact]",
+      "ok": true,
+      "ms": 8,
+      "detail": "filled label=E-mail[exact] with \"operador.simulacao@flow-deck.test\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 63,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Vincular\"][exact]",
+      "ok": true,
+      "ms": 385,
+      "detail": "click role=button[name=\"Vincular\"][exact]",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": []
+    },
+    {
+      "index": 64,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "a pessoa passa a ter acesso a este app. É esse vínculo que o login vai exigir",
+      "target": "role=table",
+      "ok": true,
+      "ms": 140,
+      "detail": "text of role=table (1): \"PessoaPerfilEstadoConta de simulaçãooperador.simulacao@flow-deck.testOperaçãoactiveGerar link de redefiniçãoDesvincular\"",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": [],
+      "expected": "role=table contains \"operador.simulacao@flow-deck.test\""
+    },
+    {
+      "index": 65,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 83,
+      "detail": "screenshot flow-deck-binding-step-65-operador-no-gerenciador.png",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps/cmtpf1sgd000311dtu465u7on",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-65-operador-no-gerenciador.png"
+      ]
+    },
+    {
+      "index": 66,
+      "do": "goto",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "ok": true,
+      "ms": 65,
+      "detail": "navigated to https://flow-deck.127-0-0-1.sslip.io/",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 67,
+      "do": "wait",
+      "ids": [],
+      "target": "role=heading[name=\"Entrar no Flow Deck\"]",
+      "ok": true,
+      "ms": 58,
+      "detail": "role=heading[name=\"Entrar no Flow Deck\"] is visible",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 68,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled role=textbox[name=\"Email\"] with \"operador.simulacao@flow-deck.test\"",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 69,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Senha\"]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled role=textbox[name=\"Senha\"] with (masked)",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 70,
+      "do": "click",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o app pede o token ao Auth pelo bindingId que veio do /config.json; 200 é o Auth aceitando a origem, o vínculo e a credencial",
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 362,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/[^/]+\\/login/ → 200",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/[^/]+\\/login/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 71,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "a parede de login saiu do caminho: o gate só monta a árvore protegida depois de /me confirmar a sessão",
+      "ok": true,
+      "ms": 3,
+      "detail": "role=heading[name=\"Entrar no Flow Deck\"] is not visible",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "expected": "hidden: role=heading[name=\"Entrar no Flow Deck\"]"
+    },
+    {
+      "index": 72,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o SDK guardou a sessão do app no storage local (prefixo flow-deck-auth)",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → sessao-guardada",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "value": "sessao-guardada"
+    },
+    {
+      "index": 73,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 159,
+      "detail": "screenshot flow-deck-binding-step-73-login-do-operador.png",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-73-login-do-operador.png"
+      ]
+    },
+    {
+      "index": 74,
+      "do": "goto",
+      "ids": [],
+      "note": "REINÍCIO. O runner só dirige o browser, então o reinício vem pelos controles do painel: o serviço Auth (systemd) e o processo do app (PM2) — os dois donos do estado que o login usa. O reinício do cont…",
+      "ok": true,
+      "ms": 137,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/services",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 75,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Reiniciar\"]",
+      "ok": true,
+      "ms": 144,
+      "detail": "click role=button[name=\"Reiniciar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": []
+    },
+    {
+      "index": 76,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Reiniciar o serviço Auth\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "page shows \"Reiniciar o serviço Auth\""
+    },
+    {
+      "index": 77,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Reiniciar o serviço\"]",
+      "ok": true,
+      "ms": 1255,
+      "detail": "click role=button[name=\"Reiniciar o serviço\"]",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /services",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/services → 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 78,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o Auth voltou sozinho — sem setup de novo, sem seed",
+      "target": "[data-service=\"auth\"]",
+      "ok": true,
+      "ms": 1897,
+      "detail": "text of [data-service=\"auth\"] (1): \"AuthAtivoServiço de identidade embarcado — contas, sessões e vínculos dos apps publicados.Versão1.0.0Domíniohttps://auth…\"",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "artifacts": [],
+      "expected": "[data-service=\"auth\"] contains \"Ativo\""
+    },
+    {
+      "index": 79,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 106,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": []
+    },
+    {
+      "index": 80,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Reiniciar\"]",
+      "ok": true,
+      "ms": 77,
+      "detail": "click role=button[name=\"Reiniciar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": []
+    },
+    {
+      "index": 81,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o processo do app está no ar antes de qualquer afirmação sobre login (o detalhe mostra o status bruto: \"status running\")",
+      "ok": true,
+      "ms": 6,
+      "detail": "\"status running\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "page shows \"status running\""
+    },
+    {
+      "index": 82,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 55,
+      "detail": "navigated to https://flow-deck.127-0-0-1.sslip.io/",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 83,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o vínculo sobreviveu ao reinício: mesmo id, vindo do .env que a instalação gravou. Nada foi resemeado (o processo acabou de reiniciar: o config é lido assim que o app volta a responder, até 30 s)",
+      "ok": true,
+      "ms": 1021,
+      "detail": "eval → mesmo-binding",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "value": "mesmo-binding"
+    },
+    {
+      "index": 84,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "repetir o login depois do reinício, pelo mesmo endpoint que o formulário do app usa (o SDK chama POST /api/auth/<binding>/login): a mesma pessoa, a mesma senha, o mesmo vínculo. O app guarda a própria…",
+      "ok": true,
+      "ms": 231,
+      "detail": "eval → login-ok",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "value": "login-ok"
+    },
+    {
+      "index": 85,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-12"
+      ],
+      "note": "o token recém-emitido autentica neste vínculo — o mesmo id que o .env do app carrega",
+      "ok": true,
+      "ms": 19,
+      "detail": "eval → me=200 binding=mesmo",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "value": "me=200 binding=mesmo"
+    },
+    {
+      "index": 86,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 114,
+      "detail": "screenshot flow-deck-binding-step-86-login-depois-do-reinicio.png",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-86-login-depois-do-reinicio.png"
+      ]
+    },
+    {
+      "index": 87,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 106,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": []
+    },
+    {
+      "index": 88,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-10"
+      ],
+      "note": "e o dono vê o mesmo no detalhe do app: vínculo com o Auth ativo. Depende do AuthBindingCard estar renderizado nesta página (integração)",
+      "target": "css=[data-card=\"auth-binding\"]",
+      "ok": true,
+      "ms": 31,
+      "detail": "text of css=[data-card=\"auth-binding\"] (1): \"Vínculo com o AuthAtivoQuem entra neste app autentica no serviço de auth do VPS. O vínculo registra o app e as origens e…\"",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "css=[data-card=\"auth-binding\"] contains \"Ativo\""
+    },
+    {
+      "index": 89,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-10"
+      ],
+      "ok": true,
+      "ms": 31,
+      "detail": "css=[data-binding-status=\"active\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "visible: css=[data-binding-status=\"active\"]"
+    },
+    {
+      "index": 90,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 103,
+      "detail": "screenshot flow-deck-binding-step-90-vinculo-no-detalhe.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/flow-deck-binding/flow-deck-binding-step-90-vinculo-no-detalhe.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-ASE-10": {
+      "status": "pass",
+      "steps": [
+        15,
+        17,
+        88,
+        89
+      ],
+      "error": null
+    },
+    "AC-ASE-11": {
+      "status": "pass",
+      "steps": [
+        19
+      ],
+      "error": null
+    },
+    "AC-ASE-12": {
+      "status": "pass",
+      "steps": [
+        28,
+        30,
+        31,
+        35,
+        39,
+        42,
+        49,
+        52,
+        64,
+        66,
+        70,
+        71,
+        72,
+        78,
+        81,
+        83,
+        84,
+        85
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/apps",
+    "trigger": "click role=button[name=\"Instalar\"]>>first",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/install/wizard → 200; POST https://play.127-0-0-1.sslip.io/services → 303; POST /\\/api\\/auth\\/[^/]+\\/login/ → 200: answered 200; POST https://play.127-0-0-1.sslip.io/services → 200",
+    "state": "\"status running\" found 1×; eval → authUrl=preenchido bindingId=preenchido alcancavel=true; \"https://auth.127-0-0-1.sslip.io\" found 1×; role=alert is visible; text of [data-service=\"auth\"] (2): \"AuthAtivoServiço de identidade embarcado — contas, sessões e vínculos dos apps publicados.Versão1.0.0Domíniohttps://auth…\"; url is https://auth.127-0-0-1.sslip.io/auth/apps; \"operador.simulacao@flow-deck.test\" found 1×; \"Flow Deck\" found 1×; \"Operação\" found 1×; text of role=table (1): \"PessoaPerfilEstadoConta de simulaçãooperador.simulacao@flow-deck.testOperaçãoactiveGerar link de redefiniçãoDesvincular\"; role=heading[name=\"Entrar no Flow Deck\"] is not visible; eval → sessao-guardada; \"Reiniciar o serviço Auth\" found 2×; text of [data-service=\"auth\"] (1): \"AuthAtivoServiço de identidade embarcado — contas, sessões e vínculos dos apps publicados.Versão1.0.0Domíniohttps://auth…\"; \"status running\" found 1×; eval → mesmo-binding; eval → login-ok; eval → me=200 binding=mesmo; text of css=[data-card=\"auth-binding\"] (1): \"Vínculo com o AuthAtivoQuem entra neste app autentica no serviço de auth do VPS. O vínculo registra o app e as origens e…\"; css=[data-binding-status=\"active\"] is visible",
+    "visible": "url contains \"/apps\"; xpath=//a[@href='/apps/flow-deck'] = 0; page shows \"Flow Deck\"; url contains \"/install/wizard\"; page shows \"Instalar flow-deck\"; page shows \"FLOW_DECK_BOARD_TITLE\"; visible: css=[data-step=\"auth-binding\"]; hidden: css=[data-binding-failure]; page shows \"Revisão\"; page shows \"flow-deck.127-0-0-1.sslip.io\"; page shows \"status running\"; page shows \"https://auth.127-0-0-1.sslip.io\"; visible: role=alert; [data-service=\"auth\"] contains \"Ativo\"; url contains \"/auth/apps\"; page shows \"operador.simulacao@flow-deck.test\"; page shows \"Flow Deck\"; page shows \"Operação\"; role=table contains \"operador.simulacao@flow-deck.test\"; hidden: role=heading[name=\"Entrar no Flow Deck\"]; page shows \"Reiniciar o serviço Auth\"; [data-service=\"auth\"] contains \"Ativo\"; page shows \"status running\"; css=[data-card=\"auth-binding\"] contains \"Ativo\"; visible: css=[data-binding-status=\"active\"]"
+  },
+  "console": {
+    "errors": 6,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 501 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 501 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 502 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 502 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 502 ()"
+      }
+    ]
+  },
+  "network": {
+    "requests": 200,
+    "failed": 55,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/dev-login",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-0f6735a1a641a761.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/page-a53103fdf8501615.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/wizard/page-cb91bb8a273ba807.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/stream/page-87a303ac49622342.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/api/install/stream",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-0f6735a1a641a761.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-297462009b5a44e8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/env",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/assets/index-DSmbm9Y1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/assets/index-fxsq5DlF.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/config.json",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/config.json",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtpf1sgd000311dtu465u7on/login",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/services/page-5c2cb66285c77c6e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/auth/handoff/stCwxR8IjVyiELKR3FoU7fqIKs0qheGs9MHIKccdQjI/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/dashboard-context/consume",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/bindings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/admin/session",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/people",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/people",
+        "status": 201,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/people",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/bindings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtpf1sgd000311dtu465u7on/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtpf1sgd000311dtu465u7on/profiles",
+        "status": 201,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtpf1sgd000311dtu465u7on/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtpf1sgd000311dtu465u7on/accesses",
+        "status": 201,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings/cmtpf1sgd000311dtu465u7on/management",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/assets/index-DSmbm9Y1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/assets/index-fxsq5DlF.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/config.json",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtpf1sgd000311dtu465u7on/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/api/auth/cmtpf1sgd000311dtu465u7on/me",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/api/operator/preferences",
+        "status": 501,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/api/workspaces",
+        "status": 501,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/services/page-5c2cb66285c77c6e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-8423bb89fa6fe7e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c808697fc07c02ab.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-3278aa8fd5a0b1a8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-297462009b5a44e8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/logs",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/env",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.127-0-0-1.sslip.io/",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "sha256": "5e0ad16c44e819401a99c12ac6948f0dd33b691e58a3abe5456c35ba2c21a908"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

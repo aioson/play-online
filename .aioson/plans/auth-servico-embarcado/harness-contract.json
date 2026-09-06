@@ -1,0 +1,78 @@
+{
+  "feature": "auth-servico-embarcado",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Todo arquivo que a Fase 2 do plano nomeia existe nos dois repositórios, e todo JSON da feature — contrato e roteiros de navegador — faz parse. É o critério que pega uma entrega que ficou só no repo do painel, ou só no do Auth.",
+      "assertion": "every planned Phase 2 file exists in both repositories and every feature JSON parses",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs'),path=require('node:path');const auth='C:/dev/services/aioson-auth';const play=['scripts/install.sh','docker/dev-vps/seed-auth.sh','.aioson/plans/auth-servico-embarcado/harness-contract.json','.aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json','apps/panel/lib/auth-service-client.ts','apps/panel/lib/auth-service-actions.ts','apps/panel/components/features/AuthServiceCard.tsx','apps/panel/tests/lib/auth-service-client.test.ts'];const authFiles=['prisma/schema.template.prisma','prisma/migrations/sqlite/20260905100000_management_session/migration.sql','prisma/migrations/mysql/20260905100000_management_session/migration.sql','prisma/migrations/postgres/20260905100000_management_session/migration.sql','src/app.ts','src/routes/setup.ts','src/routes/admin.ts','src/routes/admin-dashboard-context.ts','src/actions/SetupAction.ts','src/actions/ManagementSessionAction.ts','src/middleware/validate_management_principal.ts','src/lib/csrf.ts','src/client/App.tsx','src/client/index.css','src/client/pages/SetupPage.tsx','src/client/lib/management-fetch.ts','src/client/lib/dashboard-owner-context.ts','src/client/lib/owner-fetch.ts','test/setup-and-management-session.test.mjs'];const missing=[...play.filter((f)=>!fs.existsSync(f)),...authFiles.filter((f)=>!fs.existsSync(path.join(auth,f))).map((f)=>auth+'/'+f)];if(missing.length)throw new Error('missing: '+missing.join(', '));const dir='.aioson/qa/walkthroughs/auth-servico-embarcado';for(const f of fs.readdirSync(dir))JSON.parse(fs.readFileSync(dir+'/'+f,'utf8'));console.log('files ok:',play.length+authFiles.length)\""
+    },
+    {
+      "id": "C2",
+      "description": "Os tipos dos dois repositórios continuam válidos: o monorepo do painel e o servidor do Auth. Uma feature que atravessa dois repos quebra primeiro na fronteira que só um dos dois compila.",
+      "assertion": "typecheck exits 0 in the play-online monorepo and in the aioson-auth server",
+      "binary": true,
+      "verification": "pnpm typecheck && npm --prefix C:/dev/services/aioson-auth run typecheck"
+    },
+    {
+      "id": "C3",
+      "description": "Suíte do Auth verde, incluindo a de integração que prova o bootstrap: instalação limpa só responde setup/health/ready, token reusado é recusado, owner único sob concorrência e CSRF nas mutações por cookie (AC-ase-05, AC-ase-06, AC-ase-07). O `.env` do Auth entra antes porque `src/lib/crypto.ts` exige MASTER_KEY no import, e o `npm test` de lá não carrega arquivo de ambiente. A mesma suíte guarda a compatibilidade (AC-ase-26): o cliente legado do dono, o login de shell com AIOSON_PLAY_HOST e a forma dos JWTs seguem iguais.",
+      "assertion": "the aioson-auth unit and integration suites exit 0",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');const auth='C:/dev/services/aioson-auth';for(const line of fs.readFileSync(auth+'/.env','utf8').split(/\\r?\\n/)){const m=/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)$/.exec(line);if(m)process.env[m[1]]=m[2].trim().replace(/^[\\u0027\\u0022]|[\\u0027\\u0022]$/g,'')}for(const script of ['test','test:integration']){const r=cp.spawnSync('npm --prefix '+auth+' run '+script,{stdio:'inherit',shell:true});if(r.status!==0)process.exit(r.status??1)}\""
+    },
+    {
+      "id": "C4",
+      "description": "Suíte do painel verde — o cliente do Auth, a página Serviços e as actions que falam com o serviço.",
+      "assertion": "panel test suite exits 0",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/panel test"
+    },
+    {
+      "id": "C5",
+      "description": "Suíte do SDK verde, construída antes porque os testes correm sobre `dist/`: os modos `client`/`service`/`standalone` (AC-ase-26), o guard Express em modo `service` respondendo 401 com o serviço fora (AC-ase-25), o route handler Next de serviço sem tabela embedded (AC-ase-24) e a origem da volta que o middleware entrega ao serviço.",
+      "assertion": "the @aioson/auth-sdk build and test suites exit 0",
+      "binary": true,
+      "verification": "npm --prefix C:/dev/services/aioson-auth/sdk run build && npm --prefix C:/dev/services/aioson-auth/sdk test"
+    },
+    {
+      "id": "RG-build",
+      "description": "Build real dos dois lados. O card, o handoff e as telas novas do gerenciador só existem em produção se os dois construírem — o Auth serve o cliente Vite a partir do próprio dist.",
+      "assertion": "build exits 0 in both repositories",
+      "binary": true,
+      "verification": "pnpm build && npm --prefix C:/dev/services/aioson-auth run build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "A cadeia de migrations do Auth aplica limpa num banco descartável e termina com o que a Fase 2 acrescentou: SetupToken, AdminSession e AdminUser.owner_slot — a coluna única que faz \"exatamente um dono\" ser verdade sob concorrência. Também confere que a mesma migration existe nos três providers. As migrations do core entram aqui na Fase 3 (0019_app_auth_binding). A cadeia do core entra também: a migration 0019_app_auth_binding existe nas três pastas (mysql, postgresql e a default) e a sqlite do Auth continua aplicando limpa.",
+      "assertion": "the aioson-auth migration chain applies cleanly to a throwaway database and yields the Phase 2 objects in all three providers",
+      "binary": true,
+      "verification": "node --experimental-sqlite -e \"const fs=require('node:fs'),path=require('node:path');const {DatabaseSync}=require('node:sqlite');const auth='C:/dev/services/aioson-auth';const phase2='20260905100000_management_session';const dir=path.join(auth,'prisma/migrations/sqlite');const names=fs.readdirSync(dir).filter((n)=>fs.existsSync(path.join(dir,n,'migration.sql'))).sort();if(!names.includes(phase2))throw new Error('sqlite sem a migration da Fase 2');const db=new DatabaseSync(':memory:');for(const n of names){try{db.exec(fs.readFileSync(path.join(dir,n,'migration.sql'),'utf8'))}catch(e){throw new Error(n+': '+e.message)}}const tables=db.prepare('SELECT name FROM sqlite_master').all().map((r)=>r.name);for(const t of ['SetupToken','AdminSession'])if(!tables.includes(t))throw new Error('tabela ausente: '+t);const cols=db.prepare('PRAGMA table_info(AdminUser)').all().map((r)=>r.name);for(const c of ['role','owner_user_id','owner_slot'])if(!cols.includes(c))throw new Error('coluna ausente em AdminUser: '+c);for(const p of ['mysql','postgres'])if(!fs.existsSync(path.join(auth,'prisma/migrations',p,phase2,'migration.sql')))throw new Error('migration da Fase 2 ausente em '+p);console.log('migrations ok:',names.length,'sqlite + espelhos mysql/postgres');for(const d of ['apps/core/prisma/migrations','apps/core/prisma/migrations-mysql','apps/core/prisma/migrations-postgresql'])if(!fs.existsSync(path.join(d,'0019_app_auth_binding','migration.sql')))throw new Error('core 0019 ausente em '+d);console.log('core 0019 ok nas tres pastas')"
+    },
+    {
+      "id": "RG-boot",
+      "description": "Os dois processos sobem e respondem de verdade: o Auth pelo próprio dist (/health e /ready) e o painel pela porta de entrada da simulação, https://play.127-0-0-1.sslip.io. O `.env` do Auth entra antes, pelo mesmo motivo do C3. O certificado do painel é o do CA interno do Caddy do dev-vps, então a verificação de cadeia é dispensada só nesta sonda local. A sonda termina deixando o loop esvaziar (exitCode, não process.exit): no Windows, sair de dentro do fetch pendente derruba o Node numa asserção do libuv e o check falha com o trabalho feito.",
+      "assertion": "the aioson-auth server boots and answers /health and /ready, and the panel answers on the dev-vps entry point",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs'),cp=require('node:child_process');const auth='C:/dev/services/aioson-auth';for(const line of fs.readFileSync(auth+'/.env','utf8').split(/\\r?\\n/)){const m=/^\\s*([A-Za-z_][A-Za-z0-9_]*)\\s*=\\s*(.*)$/.exec(line);if(m)process.env[m[1]]=m[2].trim().replace(/^[\\u0027\\u0022]|[\\u0027\\u0022]$/g,'')}const r=cp.spawnSync('npm --prefix '+auth+' run smoke:boot',{stdio:'inherit',shell:true});if(r.status!==0)process.exit(r.status??1);process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';const t=setTimeout(()=>{console.error('painel nao respondeu em 15s');process.exit(1)},15000);fetch('https://play.127-0-0-1.sslip.io/services',{redirect:'manual'}).then((res)=>{clearTimeout(t);if(res.status>=400)throw new Error('painel respondeu '+res.status+' em /services');console.log('painel respondeu',res.status);process.exitCode=0}).catch((e)=>{clearTimeout(t);console.error(e.message);process.exitCode=1})\""
+    },
+    {
+      "id": "RG-smoke",
+      "description": "Caminho central no stack real, em ordem: instalação limpa (Fase 2), vínculo do Flow Deck instalado do zero (Fase 3), SSO entre dois apex (Fase 5) e, sobre esse estado, os dois replays do QA da correção pós-QA: qa-restart-defect (AC-ase-04 — o reinício pela página chega de fato à unit do Auth pela unit de socket, QA-ASE-401) e qa-origin-backfill (AC-ase-10, AC-ase-14, AC-ase-15 — \"Recuperar conexão\" refaz o backfill das origens com o contrato {origins} e o vínculo fica ativo, QA-ASE-402) e, por fim, domain-remove-origin (AC-ase-14 — o ciclo completo pelo painel: vincular um domínio, cancelar a remoção, remover, e a origem sair do vínculo no Auth, QA-ASE-403). Exige um dev-vps recém-provisionado — o primeiro roteiro cria o dono, então não é idempotente — e o CA do Caddy da simulação confiado pelo Chromium do runner (ou AIOSON_BROWSER_CDP apontando para um Chromium com --ignore-certificate-errors).",
+      "assertion": "the clean-install, flow-deck-binding, sso-two-domains, qa-restart-defect, qa-origin-backfill and domain-remove-origin walkthroughs pass against the running dev-vps",
+      "binary": true,
+      "verification": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado && aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado && aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado && aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/qa-restart-defect.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado && aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/qa-origin-backfill.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado && aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/domain-remove-origin.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "qa3-handoff-and-tidy",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/services", "ac": "AC-ase-01", "note": "QA passagem 3: superficie de Servicos e handoff reconferidos no host recem-provisionado, com o certificado do Auth restaurado depois da encenacao de AC-ase-30." },
+    { "do": "expect", "visible": "role=heading[name=\"Serviços\"][level=1]", "ac": "AC-ase-01" },
+    { "do": "expect", "visible": "role=heading[name=\"Auth\"]", "ac": "AC-ase-01" },
+    { "do": "expect", "text": "Ativo", "ac": "AC-ase-02", "note": "QA: servico de pe, com o certificado restaurado" },
+    { "do": "expect", "hidden": "text=Sinais de atenção", "ac": "AC-ase-03", "note": "QA: sem sinal de atencao com tudo no lugar" },
+    { "do": "expect", "contains": "1.0.0", "ac": "AC-ase-02" },
+    { "do": "expect", "contains": "mysql", "ac": "AC-ase-02" },
+    { "do": "expect", "hidden": "text=qa8.127-0-0-1.sslip.io", "ac": "AC-ase-14", "note": "QA: o dominio publicado durante a encenacao de AC-ase-30 ja foi retirado pelo controle de Dominios nesta mesma passagem" },
+    { "do": "click", "target": "role=button[name=\"Abrir gerenciador\"]", "boundary": "POST /services", "ac": ["AC-ase-08", "AC-ase-09"], "note": "QA: handoff — server action troca o Bearer do dono por uma sessao administrativa no Auth e redireciona" },
+    { "do": "wait", "url": "/auth/apps", "timeout": 25000 },
+    { "do": "expect", "url": "/^https:\\/\\/auth\\.127-0-0-1\\.sslip\\.io\\/auth\\/apps/", "ac": "AC-ase-08", "note": "QA: chegou ao gerenciador do Auth ja autenticado, sem tela de login" },
+    { "do": "expect", "contains": "flow-deck", "ac": "AC-ase-08", "note": "QA: a lista de Apps do gerenciador respondeu com dados reais" },
+    { "do": "eval", "expression": "document.cookie.includes('aioson_mgmt') || document.cookie.includes('session')", "equals": "false", "ac": "AC-ase-09", "note": "QA: o cookie da sessao administrativa e HttpOnly — invisivel ao script da propria pagina. A varredura por portadores de token esta em qa3-handoff-storage." },
+    { "do": "snapshot", "max_lines": 40 },
+    { "do": "screenshot", "name": "qa3-handoff" }
+  ]
+}

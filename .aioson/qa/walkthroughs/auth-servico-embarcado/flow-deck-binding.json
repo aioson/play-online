@@ -1,0 +1,485 @@
+{
+  "name": "flow-deck-binding",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login",
+      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) o Play Online e o aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) o flow-deck NÃO pode estar instalado — o slug é único (comando de desinstalação em docker/dev-vps/README.md, seção \"Roteiros de browser\"); (3) o dono já existe no Auth, criado pelo handoff de `clean-install-setup.json`; (4) `vps-seed-auth` NUNCA rodou neste ambiente — é isso que este roteiro prova. A sessão do painel sai de /dev-login (PANEL_DEV_LOGIN=1), sem credencial roteirizada."
+    },
+    {
+      "do": "expect",
+      "url": "/apps",
+      "note": "painel autenticado, não a parede de login"
+    },
+    {
+      "do": "expect",
+      "target": "xpath=//a[@href='/apps/flow-deck']",
+      "count": 0,
+      "note": "pré-condição visível: nenhum flow-deck na lista de apps. O alvo é o link de administração do card (AppLauncherTile). Não use `text=flow-deck` (a lista mostra o nome, não o slug, e o passo passaria sem provar nada) nem um CSS terminado em [attr=\"...\"]: o parser de alvos do runner trata esse sufixo como opção e o seletor vira só `a`. Se este passo falhar, desinstale antes de replayar: o roteiro instala do zero"
+    },
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "canal Catálogo, sob a identidade do dono"
+    },
+    {
+      "do": "expect",
+      "text": "Flow Deck"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Instalar\"]>>first"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "expect",
+      "url": "/install/wizard"
+    },
+    {
+      "do": "expect",
+      "contains": "Instalar flow-deck"
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "flow-deck.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 12000,
+      "note": "prepare: baixa o tarball do marketplace simulado e confere o checksum"
+    },
+    {
+      "do": "expect",
+      "contains": "FLOW_DECK_BOARD_TITLE",
+      "timeout": 60000,
+      "note": "campos vindos do .env.example de dentro do tarball"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"FLOW_DECK_BOARD_TITLE\"]",
+      "value": "Quadro do time"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"auth-binding\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-10",
+      "note": "o step de auth do wizard virou o vínculo com o Auth: o app não declara `requires_auth_embedded`, então passa por aqui (RULE-ase-06)"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 30
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar vínculo\"]",
+      "boundary": "POST /install/wizard",
+      "ac": "AC-ase-10",
+      "note": "a server action resolve o Bearer do dono no servidor, cria o vínculo com a origem pública do hostname digitado e injeta VITE_AIOSON_AUTH_URL e VITE_AIOSON_AUTH_BINDING_ID nos envs antes do start_install. O Bearer nunca chega ao browser (RULE-ase-02)"
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-binding-failure]",
+      "ac": "AC-ase-11",
+      "note": "caminho feliz: nenhum erro de vínculo. As três causas de falha (sem sessão, Auth fora, Bearer recusado) têm teste focado; aqui o que se prova é que o avanço só acontece quando o vínculo existe"
+    },
+    {
+      "do": "expect",
+      "contains": "Revisão",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "contains": "flow-deck.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Instalar agora\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 45000,
+      "note": "pipeline real: extract, npm ci, .env, PM2, rota no Caddy, healthcheck"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 80,
+      "note": "log SSE da instalação"
+    },
+    {
+      "do": "screenshot",
+      "name": "instalacao"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck"
+    },
+    {
+      "do": "expect",
+      "contains": "status running",
+      "timeout": 90000,
+      "note": "o processo do app está no ar antes de qualquer afirmação sobre login (o detalhe mostra o status bruto: \"status running\")"
+    },
+    {
+      "do": "goto",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "ac": "AC-ase-12",
+      "note": "daqui em diante é a origem do app — o que o usuário final abre"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Entrar no Flow Deck\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const c=await (await fetch('/config.json',{cache:'no-store'})).json();const url=String(c.authUrl||'');const id=String(c.bindingId||'');localStorage.setItem('walkthrough:bindingId',id);return 'authUrl='+(url?'preenchido':'vazio')+' bindingId='+(id&&id!=='flow-deck'?'preenchido':'vazio')+' alcancavel='+String(url.startsWith('https://auth.'));})()",
+      "equals": "authUrl=preenchido bindingId=preenchido alcancavel=true",
+      "ac": "AC-ase-12",
+      "note": "o processo do app serve /config.json com o que a instalação gravou no .env. `bindingId !== 'flow-deck'` recusa o fallback do server.mjs (que devolve o slug quando a variável não veio) e `alcancavel` recusa uma URL interna: o bundle roda no browser do usuário e precisa de origem pública. O id fica guardado para a comparação depois do reinício"
+    },
+    {
+      "do": "expect",
+      "contains": "https://auth.127-0-0-1.sslip.io",
+      "ac": "AC-ase-12",
+      "note": "e o dono lê isso na tela, não só no JSON: a própria tela de login do app mostra Binding e Auth URL"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "operador@aioson.test",
+      "note": "CONTROLE NEGATIVO — o operador default de `vps-seed-auth`. Sem o seed ele não existe, e é isso que sustenta o \"sem rodar vps-seed-auth\" do critério"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Senha\"]",
+      "value": "simulacao123",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "role=alert",
+      "timeout": 20000,
+      "ac": "AC-ase-12",
+      "note": "recusado. O erro também prova que o formulário fala com o Auth de verdade pela origem pública — a resposta atravessou o CORS do vínculo"
+    },
+    {
+      "do": "screenshot",
+      "name": "sem-seed-nao-entra"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "note": "o operador do app nasce no gerenciador, e o caminho até ele começa no painel"
+    },
+    {
+      "do": "expect",
+      "target": "[data-service=\"auth\"]",
+      "contains": "Ativo",
+      "timeout": 30000,
+      "note": "o dono já existe (handoff de clean-install-setup.json), então o card não está mais em \"Aguardando setup\""
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "boundary": "POST /services",
+      "ac": "AC-ase-12",
+      "note": "handoff: a server action emite o código com o Bearer do dono no servidor e redireciona. Nenhuma senha é digitada para entrar no gerenciador"
+    },
+    {
+      "do": "wait",
+      "text": "Apps conectados",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "url": "/auth/apps"
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Pessoas\"]",
+      "ac": "AC-ase-12"
+    },
+    {
+      "do": "wait",
+      "target": "role=button[name=\"Nova pessoa\"]",
+      "timeout": 20000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Nova pessoa\"]"
+    },
+    {
+      "do": "fill",
+      "target": "label=Nome[exact]",
+      "value": "Conta de simulação"
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail[exact]",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha",
+      "value": "simulacao-2026",
+      "mask": true,
+      "note": "credencial criada por este roteiro num ambiente descartável, nunca lida de arquivo, chat ou código — é ela que substitui o `vps-seed-auth`"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Salvar\"]"
+    },
+    {
+      "do": "expect",
+      "contains": "operador.simulacao@flow-deck.test",
+      "timeout": 20000,
+      "ac": "AC-ase-12",
+      "note": "a pessoa existe no gerenciador, com credencial ativa — criada aqui, não semeada"
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Apps\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Apps conectados",
+      "timeout": 20000
+    },
+    {
+      "do": "expect",
+      "contains": "Flow Deck",
+      "ac": "AC-ase-12",
+      "note": "o vínculo criado na instalação aparece no gerenciador do Auth — os dois lados falam do mesmo app"
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Gerenciar\"]>>first"
+    },
+    {
+      "do": "wait",
+      "text": "Quem pode acessar",
+      "timeout": 20000
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 60
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Novo perfil\"]",
+      "note": "o vínculo nasce com RBAC ligado e sem perfis, e vincular pessoa exige um perfil — então ele é criado aqui, no gerenciador"
+    },
+    {
+      "do": "fill",
+      "target": "label=Nome[exact]",
+      "value": "Operação"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar perfil\"]"
+    },
+    {
+      "do": "expect",
+      "contains": "Operação",
+      "timeout": 20000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Vincular pessoa\"]"
+    },
+    {
+      "do": "fill",
+      "target": "label=Nome[exact]",
+      "value": "Conta de simulação"
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail[exact]",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Vincular\"][exact]"
+    },
+    {
+      "do": "expect",
+      "target": "role=table",
+      "contains": "operador.simulacao@flow-deck.test",
+      "timeout": 20000,
+      "ac": "AC-ase-12",
+      "note": "a pessoa passa a ter acesso a este app. É esse vínculo que o login vai exigir"
+    },
+    {
+      "do": "screenshot",
+      "name": "operador-no-gerenciador"
+    },
+    {
+      "do": "goto",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "ac": "AC-ase-12"
+    },
+    {
+      "do": "wait",
+      "target": "role=heading[name=\"Entrar no Flow Deck\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Senha\"]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/api\\/auth\\/[^/]+\\/login/",
+        "status": 200
+      },
+      "ac": "AC-ase-12",
+      "note": "o app pede o token ao Auth pelo bindingId que veio do /config.json; 200 é o Auth aceitando a origem, o vínculo e a credencial"
+    },
+    {
+      "do": "expect",
+      "hidden": "role=heading[name=\"Entrar no Flow Deck\"]",
+      "timeout": 30000,
+      "ac": "AC-ase-12",
+      "note": "a parede de login saiu do caminho: o gate só monta a árvore protegida depois de /me confirmar a sessão"
+    },
+    {
+      "do": "eval",
+      "expression": "Object.keys(localStorage).some((k)=>k.startsWith('flow-deck-auth'))?'sessao-guardada':'sem-sessao'",
+      "equals": "sessao-guardada",
+      "ac": "AC-ase-12",
+      "note": "o SDK guardou a sessão do app no storage local (prefixo flow-deck-auth)"
+    },
+    {
+      "do": "screenshot",
+      "name": "login-do-operador"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "note": "REINÍCIO. O runner só dirige o browser, então o reinício vem pelos controles do painel: o serviço Auth (systemd) e o processo do app (PM2) — os dois donos do estado que o login usa. O reinício do container inteiro (`docker compose restart vps`) está no README e derruba exatamente estes dois"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Reiniciar\"]"
+    },
+    {
+      "do": "expect",
+      "contains": "Reiniciar o serviço Auth",
+      "timeout": 20000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Reiniciar o serviço\"]",
+      "boundary": "POST /services"
+    },
+    {
+      "do": "expect",
+      "target": "[data-service=\"auth\"]",
+      "contains": "Ativo",
+      "timeout": 120000,
+      "ac": "AC-ase-12",
+      "note": "o Auth voltou sozinho — sem setup de novo, sem seed"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Reiniciar\"]"
+    },
+    {
+      "do": "expect",
+      "contains": "status running",
+      "timeout": 90000,
+      "ac": "AC-ase-12",
+      "note": "o processo do app está no ar antes de qualquer afirmação sobre login (o detalhe mostra o status bruto: \"status running\")"
+    },
+    {
+      "do": "goto",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{let c=null;for(let i=0;i<30;i+=1){try{const r=await fetch('/config.json',{cache:'no-store'});if(r.ok){c=await r.json();break;}}catch(e){}await new Promise((f)=>setTimeout(f,1000));}if(!c)return 'config-indisponivel';return String(c.bindingId||'')===localStorage.getItem('walkthrough:bindingId')?'mesmo-binding':'binding-mudou';})()",
+      "equals": "mesmo-binding",
+      "ac": "AC-ase-12",
+      "note": "o vínculo sobreviveu ao reinício: mesmo id, vindo do .env que a instalação gravou. Nada foi resemeado (o processo acabou de reiniciar: o config é lido assim que o app volta a responder, até 30 s)"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const c=await (await fetch('/config.json',{cache:'no-store'})).json();const r=await fetch(String(c.authUrl).replace(/\\/+$/,'')+'/api/auth/'+encodeURIComponent(c.bindingId)+'/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'operador.simulacao@flow-deck.test',password:'simulacao-2026'})});const b=await r.json().catch(()=>({}));if(!r.ok)return 'login-falhou:'+r.status+':'+(b&&b.error&&b.error.code);sessionStorage.setItem('walkthrough:access',String(b.accessToken||''));return b.accessToken?'login-ok':'login-sem-token';})()",
+      "equals": "login-ok",
+      "ac": "AC-ase-12",
+      "note": "repetir o login depois do reinício, pelo mesmo endpoint que o formulário do app usa (o SDK chama POST /api/auth/<binding>/login): a mesma pessoa, a mesma senha, o mesmo vínculo. O app guarda a própria sessão no servidor dele, então o formulário não reaparece de forma confiável após o reinício — a prova causal é o login no serviço, não a tela"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const c=await (await fetch('/config.json',{cache:'no-store'})).json();const r=await fetch(String(c.authUrl).replace(/\\/+$/,'')+'/api/auth/'+encodeURIComponent(c.bindingId)+'/me',{headers:{authorization:'Bearer '+sessionStorage.getItem('walkthrough:access')}});const b=await r.json().catch(()=>({}));return 'me='+r.status+' binding='+(String(b.binding_id||'')===String(c.bindingId)?'mesmo':'outro');})()",
+      "equals": "me=200 binding=mesmo",
+      "ac": "AC-ase-12",
+      "note": "o token recém-emitido autentica neste vínculo — o mesmo id que o .env do app carrega"
+    },
+    {
+      "do": "screenshot",
+      "name": "login-depois-do-reinicio"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-card=\"auth-binding\"]",
+      "contains": "Ativo",
+      "timeout": 30000,
+      "ac": "AC-ase-10",
+      "note": "e o dono vê o mesmo no detalhe do app: vínculo com o Auth ativo. Depende do AuthBindingCard estar renderizado nesta página (integração)"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-binding-status=\"active\"]",
+      "ac": "AC-ase-10"
+    },
+    {
+      "do": "screenshot",
+      "name": "vinculo-no-detalhe"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:6bcafe729c405cc39b724886fbd46207240ae58ca98a4b8f3540edbbb8af8df5",
+  "feature_slug": "auth-servico-embarcado",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-auth-servico-embarcado.md",
+    "sha256": "151fa582936bb424368ef17707f645d5b9a52631948bc627456c1eee7d5179e8"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Pass 1 (significado executável): as 16 promessas do briefing têm uma decisão cada no Source Coverage; 11 CAPs required têm linha de fit com caminho verificado de forma independente nos dois repositórios; os dois arquivos de refinamento (round 1 F1–F13, round 2 F14) foram reabertos, hashes e cardinalidade conferem e o mapeamento do Product por ID está correto. Contradição encontrada e reparada: o SSO só validava redirect contra o ambiente, não contra o vínculo, então CAP-ase-sso-multidomain deixou de ser reuse. Pass 2 (consumo da especificação): dois forks estavam só em prosa e viraram regra, ramo e critério: app instalado antes do primeiro handoff (setup completa por Bearer do dono) e auth.dominio.com em fallback HTTP com cookies Secure (RULE-ase-13, BR-ase-16, AC-ase-30). Estado em curso da página, versão via /health, link de redefinição gerado pelo operador sem SMTP e idioma das páginas hospedadas entraram como texto observável. Nenhum bloqueio restante; classificação MEDIUM confirmada; verificador kind=prd limpo exceto o aviso esperado de caminhos do repositório externo.",
+  "findings": [
+    {
+      "id": "REVIEW-SHD-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "PROM-03 (todos os domínios) exigia que o redirect do SSO aceitasse as origens do vínculo; o código valida redirect_uri só contra ALLOWED_ORIGINS do ambiente, e o PRD marcava o SSO como reuse.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/context/prd-auth-servico-embarcado.md", "detail": "Current System Fit: CAP-ase-origin-sync e CAP-ase-sso-multidomain agora extend, com sso-redirect.ts citado" },
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/briefings.md", "detail": "PROM-03 e decisão F5" }
+      ],
+      "impact": "Sem o reparo, um segundo apex passaria no CORS e falharia no SSO.",
+      "recommendation": "Reparado em lugar; AC-ase-14 e AC-ase-17 cobrem.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHD-002",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Instalar um app antes do primeiro handoff colidia com a regra de que só setup, saúde e prontidão respondem sem owner: a criação do vínculo, autenticada pelo Bearer do dono, ficaria bloqueada.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/context/prd-auth-servico-embarcado.md", "detail": "RULE-ase-01 emendada, BR-ase-15, AC-ase-05 e AC-ase-06 reescritos" }
+      ],
+      "impact": "Fluxo 3 falharia numa instalação nova até o dono abrir o gerenciador uma vez.",
+      "recommendation": "A primeira requisição com Bearer válido do dono, handoff ou vínculo, completa o setup.",
+      "alternatives": ["Exigir o handoff antes de qualquer instalação: rejeitado por criar um passo manual que o cenário cliente-VPS não tolera."],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Concorrência entre handoff e vínculo coberta por AC-ase-06."
+    },
+    {
+      "id": "REVIEW-SHD-003",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A decisão pré-fechada 2 do Play permite fallback HTTP por até 24h; os cookies do Auth são Secure em produção. Sem regra, o handoff e as páginas hospedadas falhariam em silêncio durante o fallback.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/context/prd-auth-servico-embarcado.md", "detail": "RULE-ase-13, BR-ase-16, AC-ase-30" },
+        { "type": "artifact", "path": ".aioson/plans/aioson-play-online/manifest.md", "detail": "decisão pré-fechada 2: HTTPS fail = HTTP-only fallback com retry até 24h" }
+      ],
+      "impact": "Estado material da superfície Serviços e do gerenciador sem critério.",
+      "recommendation": "Bloquear handoff e sessões sem HTTPS, manter criação de vínculos, sinal com tentar agora.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHD-004",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Versão do serviço, estado em curso da página, link de redefinição sem SMTP e idioma das páginas hospedadas estavam em prosa ou ausentes.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/context/prd-auth-servico-embarcado.md", "detail": "AC-ase-02, AC-ase-18, AC-ase-22 e fit de CAP-ase-services-surface" }
+      ],
+      "impact": "QA não teria como provar sem adivinhar.",
+      "recommendation": "Convertidos em comportamento observável.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHD-005",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Autoridade do refinamento reaberta de forma independente: round 1 (source_hash 7a6799ad, 13 aceitas, 7 seleções estruturais de uma opção e 6 recomendações legadas) e round 2 (source_hash e applied_hash cbe0cc7a, F14 aceita). O relatório nomeia só o round 2; o PRD cita os dois arquivos por ID.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/refinement-report.md", "detail": "Status applied, authority binding, applied_hash igual ao briefings.md atual" },
+        { "type": "artifact", "path": ".aioson/briefings/auth-servico-embarcado/refinement-feedback.applied-round1.json", "detail": "13 findings accepted" }
+      ],
+      "impact": "Nenhum; mapeamento do Product confirmado.",
+      "recommendation": "Nenhuma ação.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHD-006",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O verificador reporta 18 caminhos não encontrados; todos pertencem ao repositório externo aioson-auth, inspecionado diretamente nesta revisão (mode.ts, factory.ts, route-handler.ts, admin-dashboard-context.ts, sso-redirect.ts, app-origin.ts, settings.ts, shell-login.ts). O PRD explica o aviso na abertura do Current System Fit.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/context/prd-auth-servico-embarcado.md", "detail": "nota antes da tabela de Current System Fit" }
+      ],
+      "impact": "Nenhum para o Planner, que declara target_repo por fase.",
+      "recommendation": "Manter a nota; o Planner usa os caminhos como estão.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "O verificador continuará avisando enquanto não conhecer repositórios externos."
+    }
+  ],
+  "completed_at": "2026-09-04T02:40:00.000Z"
+}

@@ -1,0 +1,21 @@
+{
+  "name": "qa-restart-defect",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "boundary_wait": 8000,
+  "continue": true,
+  "steps": [
+    { "do": "goto", "url": "/services", "note": "QA: reprodução mínima do defeito de AC-ase-04 (o reinício nunca chega à unit). Dev (correção QA-ASE-401): a evidência de que a unit reiniciou de verdade é `systemctl show aioson-auth.service -p MainPID -p ActiveEnterTimestamp` antes e depois deste roteiro — os dois mudam; o socket `aioson-auth-restart.socket` precisa estar ativo" },
+    { "do": "expect", "text": "Ativo" },
+    { "do": "click", "target": "role=button[name=\"Reiniciar\"]", "ac": "AC-ase-04" },
+    { "do": "expect", "text": "Reiniciar o serviço Auth", "ac": "AC-ase-04", "note": "QA: o modal do design system nomeia o serviço e a consequência — esta metade cumpre" },
+    { "do": "click", "target": "role=button[name=\"Reiniciar o serviço\"]", "boundary": "POST /services", "ac": "AC-ase-04" },
+    { "do": "expect", "text": "Reiniciando…", "ac": "AC-ase-04", "note": "QA: AC-ase-04 exige 'reiniciando' até /ready responder. Observado no FAIL: alerta 'A unit do Auth falhou ao reiniciar.' e a unit intacta (MainPID e ActiveEnterTimestamp inalterados). Dev: a checagem passou a ser feita em voo, logo depois da fronteira — o reinício real pela unit de socket leva cerca de dois segundos e o estado volta a 'Ativo' antes dos quatro segundos de espera que o roteiro original tinha" },
+    { "do": "expect", "hidden": "text=A unit do Auth falhou ao reiniciar.", "ac": "AC-ase-04", "note": "Dev: o alerta do defeito não aparece" },
+    { "do": "expect", "hidden": "text=Reinício indisponível", "ac": "AC-ase-04", "note": "Dev: nem a causa de BR-ase-17 — o caminho de privilégio existe neste host" },
+    { "do": "expect", "text": "Ativo", "ac": "AC-ase-04", "note": "Dev: /ready respondeu e a página saiu de 'reiniciando' para 'Ativo'" },
+    { "do": "snapshot", "max_lines": 60, "note": "QA: o que o operador vê depois de confirmar" },
+    { "do": "screenshot", "name": "qa-restart-observed" }
+  ]
+}

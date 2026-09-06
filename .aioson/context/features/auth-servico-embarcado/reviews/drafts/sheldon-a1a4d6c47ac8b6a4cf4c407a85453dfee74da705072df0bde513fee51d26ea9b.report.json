@@ -1,0 +1,147 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:a1a4d6c47ac8b6a4cf4c407a85453dfee74da705072df0bde513fee51d26ea9b",
+  "feature_slug": "auth-servico-embarcado",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-auth-servico-embarcado.md",
+    "sha256": "615160ccda19d9b84660f381e8ecb487878ed515237a37ff8e9796c47517f5d0"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Revisão bounded da emenda de 05/set/2026 (o dono superou F6: unit disparada por socket, endurecimento mantido), sobre o PRD já selado em 04/set. Autoridade reverificada de forma independente: refinement-report com Status applied e authority binding; Feedback aponta o arquivo round2, cujo briefing_slug, round e source_hash batem; applied_hash igual ao sha256 atual de briefings.md (cbe0cc7a…); arquivo round1 com slug e round corretos; F6 é structured, status accepted, selection_mode single, três opções válidas e uma selecionada (sudoers-restrito). A decisão do dono está registrada no dossiê, no adendo do relatório de QA e capturada por op:capture; ela supera a opção selecionada por uma opção fora do cartão, e o arquivo selado fica intocado. Pass 1 (significado executável): a emenda do Product manteve a cadeia F6 → CAP-ase-service-restart → fit → AC-ase-04 e o escopo do privilégio (RULE-ase-05, BR-ase-07) intactos; encontrei uma ambiguidade em RULE-ase-14 ('as demais restrições'), um ramo de falha sem nome (caminho de privilégio indisponível — o defeito que o QA reproduziu e o painel atribuiu à unit) e evidência de AC-ase-04 que antes era satisfeita com o defeito presente. Os três reparados em lugar: RULE-ase-14 reescrita para o que se mede, BR-ase-17 e a causa 'reinício indisponível' em AC-ase-04, evidência que exige o reinício real da unit (processo principal e instante de ativação mudam), NoNewPrivileges=true mantido e nenhuma regra sudoers antiga após o instalador. Evidência do fit conferida no repositório: scripts/systemd/aioson-play-online.service:33 e scripts/install.sh:771,938,965 carregam NoNewPrivileges=true. Pass 2 (consumo): Dev tem a restrição sem arquitetura imposta; QA replaya qa-restart-defect e mede a unit; operação de upgrade coberta por BR-ase-17 e pela cláusula de remoção da regra antiga; rollback do mecanismo cai no estado nomeado por BR-ase-17. Nenhuma outra seção muda; classify --apply mantém MEDIUM; verify:artifact kind=prd OK (o aviso dos 18 caminhos é do repositório externo do Auth, declarado no próprio PRD). Risco residual: as linhas do plano que nomeiam sudoers (ADR-ase-04, controle privilege scope, delta de install.sh) são do Planner e continuam pendentes de reescrita antes do Dev.",
+  "findings": [
+    {
+      "id": "REVIEW-SHD-101",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "RULE-ase-14, como emendada pelo Product, dizia que 'NoNewPrivileges e as demais restrições das units ficam como estão'. Dois implementadores competentes leriam 'as demais restrições' de forma incompatível: um trataria um ReadWritePaths para o caminho do socket como violação, outro não.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-auth-servico-embarcado.md",
+          "detail": "RULE-ase-14 reescrita: NoNewPrivileges=true em toda unit do Play Online; reinício sem sudo, sem binário setuid e sem capacidade extra no processo do core; nenhuma regra sudoers antiga sobrevive à reexecução do instalador"
+        },
+        {
+          "type": "artifact",
+          "path": "scripts/systemd/aioson-play-online.service",
+          "detail": "linha 33 NoNewPrivileges=true (core); scripts/install.sh linhas 771, 938 e 965 para Auth, portal e painel"
+        }
+      ],
+      "impact": "Sem o reparo, a invariante ou bloqueava uma implementação legítima ou não bloqueava nada.",
+      "recommendation": "Reparado em lugar; AC-ase-04 cita RULE-ase-14 e a evidência mede NoNewPrivileges=true na unit do core.",
+      "alternatives": [
+        "Deixar a invariante ampla e resolver no plano: rejeitado, porque a regra é o que impede o atalho de remover a flag."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHD-102",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "CAP-ase-service-restart implicava um ramo sem nome: o caminho de privilégio do core não está disponível (host provisionado antes desta feature e não reprovisionado, ou o caminho parou). Foi exatamente o estado que o QA reproduziu, e o painel acusou a unit ('A unit do Auth falhou ao reiniciar') por uma falha de privilégio.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-auth-servico-embarcado.md",
+          "detail": "BR-ase-17 nova e cláusula em AC-ase-04: a página diz que o reinício está indisponível e pede a reexecução do instalador, sem acusar a unit; o serviço segue no estado em que estava"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-auth-servico-embarcado.md",
+          "detail": "QA-ASE-401: POST /trpc/authService.restart 200 em 23,5 ms, unit intacta, alerta atribuindo a falha à unit"
+        }
+      ],
+      "impact": "Sem o ramo, um host antigo mostraria um diagnóstico errado e o operador procuraria o defeito no lugar errado.",
+      "recommendation": "Reparado em lugar; a evidência de AC-ase-04 inclui teste focado do estado 'reinício indisponível'.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "O texto exato da causa é do painel; o critério fixa o conteúdo (indisponível, reexecutar o instalador, não acusar a unit), não a frase."
+    },
+    {
+      "id": "REVIEW-SHD-103",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O rastro de F6 no Source Coverage nomeava a emenda mas não a opção selecionada que ela supera; a autoridade do refinamento exige rastro por ID e opção selecionada.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/refinement-feedback.applied-round1.json",
+          "detail": "F6 status accepted, selection_mode single, selected_option_ids [sudoers-restrito]; briefing_slug e round 1 corretos"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/refinement-report.md",
+          "detail": "Status applied, authority binding, Feedback round2, applied_hash igual ao sha256 atual de briefings.md (cbe0cc7a…)"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/features/auth-servico-embarcado/dossier.md",
+          "detail": "Decisão do dono de 05/set/2026 registrada por QA e Product; capturada por op:capture"
+        }
+      ],
+      "impact": "Sem o nome da opção, um leitor futuro não saberia qual decisão arquivada foi superada.",
+      "recommendation": "Reparado em lugar: 'opção selecionada sudoers-restrito, superada pelo dono em 05/set/2026 por uma opção fora do cartão'. O arquivo selado fica intocado.",
+      "alternatives": [
+        "Abrir um round 3 de refinamento para reescrever F6: desproporcional, o dono que decidiu F6 é quem a superou, com motivo registrado."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHD-104",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A evidência original de AC-ase-04 ('smoke verificando a regra sudoers instalada') era satisfeita com o defeito presente: a regra existia e o reinício nunca acontecia.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-auth-servico-embarcado.md",
+          "detail": "Evidência de AC-ase-04 passa a exigir que a unit do Auth reinicie de verdade (processo principal e instante de ativação mudam), NoNewPrivileges=true mantido e nenhuma regra do Auth em /etc/sudoers.d/ após o instalador"
+        }
+      ],
+      "impact": "Um critério cuja evidência não distingue sucesso de falha não protege a entrega.",
+      "recommendation": "Mantido como reescrito pelo Product e reforçado com a cláusula da regra antiga.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHD-105",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O plano ainda nomeia sudoers em ADR-ase-04 (que registra polkit e PM2 como rejeitados por F6), no controle privilege scope e no delta de install.sh; essas linhas são do Planner e não deste PRD.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-auth-servico-embarcado.md",
+          "detail": "linhas 44, 71 e 245"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-auth-servico-embarcado.md",
+          "detail": "Questão aberta ao @planner: forma da unit e do socket, o que o core aciona, e reaplicação em hosts que já receberam a regra sudoers; não bloqueante"
+        }
+      ],
+      "impact": "Se o Dev partisse do plano atual, implementaria contra a decisão do dono.",
+      "recommendation": "Rota: @planner reescreve ADR-ase-04 e as duas linhas antes do Dev corrigir QA-ASE-401 e QA-ASE-402.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Pendente no plano até o Planner agir; o PRD não depende disso para ser executável."
+    }
+  ],
+  "completed_at": "2026-09-05T04:47:30.000Z"
+}

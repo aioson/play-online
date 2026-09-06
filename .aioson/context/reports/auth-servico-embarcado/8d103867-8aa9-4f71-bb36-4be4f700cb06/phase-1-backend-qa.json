@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "741a54ad-6d18-4d42-8a9f-064bb6918d0f",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-5.6-terra",
+  "model_resolved": "gpt-5.6-terra",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-09-04T02:59:00.000Z",
+  "finished_at": "2026-09-04T03:03:01.5578768Z",
+  "verdict": "FAIL",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-01",
+      "path": "docker/dev-vps deployed panel",
+      "summary": "The required normal-entry smoke failed: https://play.127-0-0-1.sslip.io/services returned HTTP 404. Therefore an authenticated operator cannot reach the Services page or the real authService boundary in the deployed VPS. The page/deployment integration is outside this backend unit's correction boundary."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-02",
+      "path": "docker/dev-vps running aioson-auth service; C:/dev/services/aioson-auth/src/app.ts",
+      "summary": "The deployed Auth answers /health with {\"status\":\"ok\"}, omitting version, and /ready reports version \"unknown\". Although the external Auth working tree contains the intended resolveServiceVersion call, that code/version resolution is not present in the running VPS. The required version read from /health is therefore not delivered on the production path and cannot be corrected in this unit."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-02",
+      "path": "apps/core/src/api/services.ts:180",
+      "summary": "The changed buildServices function is 96 logic lines against the project advisory limit of 60 and the module imports 16 internal modules against the advisory limit of 15. No functional failure was observed, but the Auth composition increases an already oversized orchestration boundary."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Rebuild/re-provision the docker/dev-vps image from the integrated wave-1 checkout before repeating the normal-entry smoke. It must serve /services (not 404), and the deployed Auth build must expose a real version in /health before AC-ase-01/02 can pass.",
+      "paths": ["docker/dev-vps", "apps/panel/app/(panel)/services/page.tsx", "C:/dev/services/aioson-auth/src/app.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS: 74 files passed, 4 skipped; 587 tests passed, 7 skipped. Focused auth monitor (27) and router (7) tests passed.",
+      "ac": ["AC-ase-02", "AC-ase-03", "AC-ase-04", "AC-ase-29", "AC-ase-30"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 30 files and 382 tests passed, including auth-service-actions tests.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-04", "AC-ase-29", "AC-ase-30"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm typecheck",
+      "result": "PASS: packages/shared, apps/core, apps/panel, and apps/portal typechecks completed successfully.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-04"]
+    },
+    {
+      "kind": "syntax",
+      "command": "bash -n scripts/install.sh; aioson rules:check . --changed",
+      "result": "PASS syntax and enforced rules. The deterministic rules check reported the advisory services.ts size/coupling findings recorded above.",
+      "ac": ["AC-ase-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec aioson-vps systemctl is-active aioson-auth.service; sudo -l -U aioson; curl health/ready; curl https://play.127-0-0-1.sslip.io/services",
+      "result": "Auth was active and sudo grants only /usr/bin/systemctl restart/status aioson-auth.service. Auth health was {status:ok}; ready was {status:ready,version:unknown,databaseProvider:mysql}; the Services URL returned 404.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec -u aioson aioson-vps sudo -n systemctl restart aioson-auth.service; then systemctl is-active and curl /ready",
+      "result": "The privileged restart command succeeded. An immediate ready probe was refused during restart; a subsequent probe observed active and {status:ready,version:unknown,databaseProvider:mysql}.",
+      "ac": ["AC-ase-04"]
+    }
+  ]
+}

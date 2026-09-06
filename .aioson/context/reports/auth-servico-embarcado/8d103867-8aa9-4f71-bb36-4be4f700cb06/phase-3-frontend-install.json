@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "71746497-1141-41fb-ab3a-4c752f91ea39",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/lib/nav-items.ts","apps/panel/components/features/Sidebar.tsx","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/app/(panel)/services/page.tsx","apps/panel/components/features/AuthServiceCard.tsx","apps/panel/components/features/AuthServiceRestartDialog.tsx","apps/panel/lib/auth-service-actions.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/auth-service-actions.test.ts","apps/panel/lib/auth-service-client.ts","apps/panel/tests/lib/auth-service-client.test.ts","apps/panel/lib/install-actions.ts","apps/panel/lib/wizard-actions.ts","apps/panel/components/features/wizard/InstallWizardFlow.tsx","apps/panel/components/features/AuthBindingCard.tsx","apps/panel/tests/lib/auth-binding-actions.test.ts","apps/panel/tests/lib/wizard-form-parity.test.ts","apps/panel/lib/domain-actions.ts","apps/panel/components/features/DomainConnectFlow.tsx","apps/panel/app/(panel)/domains/page.tsx","apps/panel/tests/lib/domain-actions.test.ts"],
+  "unit": "phase-3-frontend-install",
+  "scope": "CAP-ase-app-binding",
+  "acceptance_criteria": ["AC-ase-10", "AC-ase-11", "AC-ase-13", "AC-ase-12"],
+  "started_at": "2026-09-04T03:30:00Z",
+  "finished_at": "2026-09-04T03:53:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts"
+  ],
+  "summary": "Repository install (install-actions) now creates the Auth binding via auth-service-client with the owner Bearer, fails the install visibly with the typed cause (never swallowed), skips the binding for requires_auth_embedded read from the cloned repo's manifest.json, writes non-empty VITE_AIOSON_AUTH_URL/VITE_AIOSON_AUTH_BINDING_ID to the app .env and persists id+status via apps.setAuthBinding; recreateAuthBinding powers the new AuthBindingCard (active/failed/origin_pending/embedded + recreate with current public origins from proxy.status). Wizard auth step (advanceWizardAuthStep) creates the binding with the hostname origin and injects the VITE envs before start_install; failure blocks the advance with the typed cause and a retry button; embedded apps now skip the auth step (routing flipped per RULE-ase-06).",
+  "findings": [
+    "i18n keys for the new UI are NOT added: apps/panel/i18n/messages/{pt-BR,en}.json are lane write paths but belong to no wave-3 unit (only phase-1-frontend-page touched them). Until integration adds the keys listed in messages[], the auth step and AuthBindingCard render raw key paths.",
+    "AuthBindingCard is created but not yet rendered: apps/panel/app/(panel)/apps/[slug]/page.tsx is outside this unit's allowed files. Integration must render <AuthBindingCard slug bindingId status /> fed from apps.get.",
+    "Catalog-channel persistence gap: at the wizard auth step the App row does not exist yet, so the panel's apps.setAuthBinding call there is best-effort (succeeds only on reinstall). For a fresh Catálogo install, App.authBindingId/authBindingStatus must be persisted core-side at record creation (e.g. install-runner/lifecycle reading VITE_AIOSON_AUTH_BINDING_ID from env) or AC-ase-10's detail-card criterion won't hold for that channel.",
+    "Reload edge in the wizard: core extractUpdateFields replaces the whole encrypted formData with data.env. After a page reload at the auth step the panel passes env=null and advances WITHOUT resending envs (protecting the stored form), so on that path the binding id does not reach the .env. Recommend core merge data.env into stored formData instead of replacing.",
+    "AC-ase-12 (dev-vps Flow Deck walkthrough) is not runnable from this unit: the walkthrough script and docker/dev-vps changes belong to phase-3-backend-sim/integration, and apps.setAuthBinding plus migration 0019 (phase-3-backend) are not merged yet. Panel-side evidence is the focused suites against simulated IF-ase-04/IF-ase-06."
+  ],
+  "evidence": [
+    "pnpm --filter @aioson-play-online/panel test -> 32 files / 415 tests passed (2026-09-04 00:52 local), including tests/lib/auth-binding-actions.test.ts (9 tests: AC-ase-10 header+non-empty envs+persistence+audit, AC-ase-10 idempotent reinstall, AC-ase-11 three failure causes with visible cause and no Bearer leak, AC-ase-13 embedded skip, recreate active/failed/session paths) and tests/lib/wizard-form-parity.test.ts (10 tests: 5 pre-existing AC-refound + AC-ase-10 VITE injection with hostname origin, AC-ase-11 three blocked-advance causes, AC-ase-13 embedded advance without binding).",
+    "pnpm --filter @aioson-play-online/panel typecheck -> tsc --noEmit clean.",
+    "AC-ase-10: auth-binding-actions.test.ts asserts authorization: Bearer <owner> and x-aioson-play-id on POST /api/auth/admin/bindings, .env containing VITE_AIOSON_AUTH_URL and VITE_AIOSON_AUTH_BINDING_ID non-empty, apps.setAuthBinding {slug, bindingId, status:'origin_pending'} and success audit metadata authBinding.",
+    "AC-ase-11: install returns {ok:false, step:'auth_binding'} with cause text and 'tente de novo' for no_session / unavailable / rejected; no app record, no .env, no persistence, partial audit with [auth_binding]; wizard equivalent returns typed reason and never calls installWizard.advance.",
+    "AC-ase-13: manifest.json with requires_auth_embedded:true -> zero calls to the Auth, no VITE_* in .env, apps.setAuthBinding {bindingId:null, status:'embedded'}; wizard embedded session advances with env untouched and zero fetches."
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-3-backend",
+      "kind": "contract_change",
+      "text": "Panel calls mutation apps.setAuthBinding with input { slug: string, bindingId?: string | null, status: 'active' | 'failed' | 'origin_pending' | 'embedded' }. Semantics the panel relies on: bindingId omitted = keep the stored id (used when a recreate fails: {slug, status:'failed'}); bindingId: null = no binding (embedded). Please audit the mutation and have apps.get return { authBindingId, authBindingStatus } so the detail page can feed AuthBindingCard.",
+      "paths": ["apps/core/src/api/routers/apps.ts", "apps/panel/lib/install-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Add the i18n keys (files owned by no wave-3 unit). pt-BR: wizard.auth.bindingTitle='Vínculo com o Auth'; wizard.auth.bindingBody='O app será vinculado ao serviço de autenticação desta instalação: o vínculo e a origem pública são criados com a credencial do dono.'; wizard.auth.createBinding='Criar vínculo'; wizard.auth.retry='Tentar de novo'; wizard.auth.failure.no_session='Sem sessão do dono. Entre de novo e tente de novo.'; wizard.auth.failure.expired='A sessão do dono expirou. Entre de novo e tente de novo.'; wizard.auth.failure.misconfigured='O serviço de Auth não está configurado nesta instalação.'; wizard.auth.failure.unavailable='O Auth não respondeu. Verifique o serviço em Serviços e tente de novo.'; wizard.auth.failure.rejected='O Auth recusou a credencial do dono ou a origem. Tente de novo.'; apps.authBinding.title='Vínculo com o Auth'; apps.authBinding.description='Autenticação do app pelo serviço embarcado desta instalação.'; apps.authBinding.embeddedDescription='Este app usa o modo embedded: schema e segredo próprios, sem vínculo com o serviço.'; apps.authBinding.status.active='ativo'; apps.authBinding.status.failed='falhou'; apps.authBinding.status.origin_pending='origem pendente'; apps.authBinding.status.embedded='embedded'; apps.authBinding.status.unknown='sem vínculo'; apps.authBinding.bindingIdLabel='ID do vínculo'; apps.authBinding.recreate='Recriar vínculo'; apps.authBinding.recreating='Recriando…'; apps.authBinding.failure.*= same five causes as wizard.auth.failure.*. en mirrors: 'Auth binding', 'The app is bound to this installation''s authentication service: the binding and its public origin are created with the owner credential.', 'Create binding', 'Try again', 'No owner session. Sign in again and retry.', 'The owner session expired. Sign in again and retry.', 'The Auth service is not configured on this installation.', 'Auth did not respond. Check the service under Services and retry.', 'Auth refused the owner credential or the origin. Try again.', card: 'Auth binding', 'App authentication through this installation''s bundled service.', 'This app uses embedded mode: its own schema and secret, no service binding.', 'active', 'failed', 'origin pending', 'embedded', 'no binding', 'Binding ID', 'Recreate binding', 'Recreating…'.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Render the new card on the app detail page (file outside this unit): <AuthBindingCard slug={app.slug} bindingId={app.authBindingId} status={app.authBindingStatus} /> from components/features/AuthBindingCard.js, fed by apps.get once phase-3-backend lands. The card hides recreate for status 'embedded' and exposes data-card=\"auth-binding\" / data-binding-status for the flow-deck-binding walkthrough (AC-ase-12).",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/page.tsx", "apps/panel/components/features/AuthBindingCard.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Catalog-channel binding persistence: the wizard creates the binding before the App row exists, so panel-side apps.setAuthBinding at the auth step only works on reinstall. Decide where a fresh Catálogo install persists authBindingId/authBindingStatus — recommended: core install-runner/lifecycle reads VITE_AIOSON_AUTH_BINDING_ID from the wizard env at record creation and stores status 'origin_pending'/'active'. Without it, AC-ase-10's 'detalhe mostra vínculo ativo' fails for wizard installs.",
+      "paths": ["apps/core/src/install-wizard/install-runner.ts", "apps/core/src/lifecycle/install.ts", "apps/panel/lib/wizard-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Assumption (RULE-ase-06 detection on the Repositório channel): installFromGitHub reads manifest.json at the cloned repo root — same MANIFEST_FILENAME the wizard tarball uses — and treats requires_auth_embedded:true as the embedded contract; a repo without manifest.json gets the service binding. Also: the wizard auth-step routing flipped in InstallWizardFlow — non-embedded apps now pass through the auth (binding) step and embedded apps skip_auth, the reverse of the previous UI routing; the core state machine already allows both transitions. Wizard reload edge: after a reload at the auth step the panel advances with env=null (does not resend envs) to avoid clobbering the stored encrypted form, at the cost of the binding id not reaching .env on that path — fixable core-side by merging data.env instead of replacing formData.",
+      "paths": ["apps/panel/lib/install-actions.ts", "apps/panel/components/features/wizard/InstallWizardFlow.tsx", "apps/core/src/install-wizard/wizard-router.ts"]
+    },
+    {
+      "to": "unit:phase-3-frontend-domains",
+      "kind": "note",
+      "text": "recreateAuthBinding (install-actions) derives origins from queryCall('proxy.status', {slug, includeRemoved:false}) as `${scheme}://${hostname}` lowercased and filtered by isValidPublicOrigin, then persists status 'active' (origins > 0) or 'origin_pending'. If your origin-sync path uses a different origin derivation for updateBindingOrigins, keep it consistent with this so recreate and bind/unbind don't fight.",
+      "paths": ["apps/panel/lib/install-actions.ts", "apps/panel/lib/domain-actions.ts"]
+    }
+  ]
+}

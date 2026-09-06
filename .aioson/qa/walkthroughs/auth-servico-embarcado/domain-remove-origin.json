@@ -1,0 +1,31 @@
+{
+  "name": "domain-remove-origin",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/domains/connect", "note": "AC-ase-14 ciclo completo pelo painel (correcao QA-ASE-403). Precondicao: qa4.127-0-0-1.sslip.io ainda nao vinculado. As origens do vinculo no Auth e o /sso/authorize sao conferidos fora do roteiro, antes e depois." },
+    { "do": "fill", "target": "label=IP público do VPS", "value": "127.0.0.1" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "qa4.127-0-0-1.sslip.io" },
+    { "do": "select", "target": "label=App que responderá neste domínio", "value": "flow-deck" },
+    { "do": "click", "target": "role=button[name=\"Revalidar\"]" },
+    { "do": "expect", "enabled": "role=button[name=\"Conectar domínio\"]", "timeout": 25000 },
+    { "do": "click", "target": "role=button[name=\"Conectar domínio\"]", "boundary": "POST /domains/connect", "ac": "AC-ase-14" },
+    { "do": "expect", "contains": "Domínio conectado", "timeout": 30000, "ac": "AC-ase-14", "note": "metade de adicao: a origem entra no vinculo na mesma operacao" },
+
+    { "do": "goto", "url": "/domains" },
+    { "do": "expect", "text": "qa4.127-0-0-1.sslip.io", "ac": "AC-ase-14" },
+    { "do": "click", "target": "role=button[name=\"Remover o domínio qa4.127-0-0-1.sslip.io\"]", "ac": "AC-ase-14", "note": "o controle de remocao que faltava — antes desta correcao a unica remocao era pela CLI, que nao sincroniza" },
+    { "do": "expect", "text": "Remover qa4.127-0-0-1.sslip.io?", "ac": "AC-ase-14", "note": "modal do design system nomeando o objeto" },
+    { "do": "expect", "contains": "passa a ser recusado", "ac": "AC-ase-14", "note": "a linha de consequencia nomeia o efeito no login" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]", "ac": "AC-ase-14", "note": "cancelar primeiro — nao age" },
+    { "do": "expect", "text": "qa4.127-0-0-1.sslip.io", "ac": "AC-ase-14", "note": "o dominio continua la depois de cancelar" },
+
+    { "do": "click", "target": "role=button[name=\"Remover o domínio qa4.127-0-0-1.sslip.io\"]", "ac": "AC-ase-14" },
+    { "do": "click", "target": "role=button[name=\"Remover domínio\"]", "boundary": "POST /domains", "ac": "AC-ase-14", "note": "fronteira real — proxy.unbind no Caddy e PUT /api/auth/admin/bindings/:id/origins no Auth, na mesma operacao" },
+    { "do": "expect", "hidden": "text=qa4.127-0-0-1.sslip.io", "timeout": 25000, "ac": "AC-ase-14", "note": "o dominio saiu da lista" },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "screenshot", "name": "domain-remove-origin" }
+  ]
+}

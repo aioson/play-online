@@ -1,0 +1,284 @@
+{
+  "name": "sso-two-domains",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login",
+      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) o Play Online e o aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) `flow-deck-binding.json` já rodou neste ambiente — de lá vêm o app instalado em flow-deck.127-0-0-1.sslip.io, o dono do Auth e a pessoa operador.simulacao@flow-deck.test; (3) para replayar, remova antes o domínio loja.127.0.0.1.nip.io em Domínios — o hostname é único. O segundo apex é `127.0.0.1.nip.io` (PLAY_SECOND_DOMAIN no docker-compose.yml): resolve para 127.0.0.1 como o sslip.io, mas é outro domínio registrável — que é exatamente o ponto, cookie de um apex não vale no outro. A sessão do painel sai de /dev-login (PANEL_DEV_LOGIN=1), sem credencial roteirizada."
+    },
+    {
+      "do": "expect",
+      "url": "/apps",
+      "note": "painel autenticado, não a parede de login"
+    },
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "BLOCO 1 — a sessão do dono no gerenciador do Auth, que é quem pode registrar o segundo app"
+    },
+    {
+      "do": "expect",
+      "target": "[data-service=\"auth\"]",
+      "contains": "Ativo",
+      "timeout": 30000,
+      "note": "o dono já existe (handoff de clean-install-setup.json); se aqui disser \"Aguardando setup\", rode aquele roteiro antes"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "boundary": "POST /services",
+      "note": "handoff: a server action emite o código com o Bearer do dono no servidor. O browser nunca vê o Bearer (RULE-ase-02)"
+    },
+    {
+      "do": "wait",
+      "text": "Apps conectados",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "url": "/auth/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const s=await (await fetch('/api/admin/session',{credentials:'include'})).json();const r=await fetch('/api/auth/admin/bindings',{method:'POST',credentials:'include',headers:{'content-type':'application/json','x-csrf-token':s.csrf},body:JSON.stringify({app_slug:'loja',app_name:'Loja',accepted_roles:['operator'],allowed_origins:['https://loja.127.0.0.1.nip.io']})});const b=await r.json();if(b.binding_id)localStorage.setItem('sso:binding-b',b.binding_id);const list=await (await fetch('/api/auth/bindings',{credentials:'include'})).json();const deck=(Array.isArray(list)?list:[]).find((row)=>row.app_slug==='flow-deck');if(deck)localStorage.setItem('sso:binding-a',deck.id);return 'status='+r.status+' segundo_app='+(b.binding_id?'registrado':'ausente')+' origem='+((b.allowed_origins||[]).includes('https://loja.127.0.0.1.nip.io'))+' primeiro_app='+(deck?'conhecido':'ausente');})()",
+      "contains": "segundo_app=registrado origem=true primeiro_app=conhecido",
+      "note": "BLOCO 2 — o segundo app passa a existir no Auth, com origem no outro apex. Na simulação o marketplace publica um app só, então o segundo projeto é registrado pelo mesmo endpoint que o passo de instalação do painel usa (POST /api/auth/admin/bindings, IF-ase-04), com a sessão do dono e o CSRF que /api/admin/session entrega — nenhum Bearer é lido de arquivo ou de chat. O upsert é por app_slug: replayar devolve 200 em vez de 201 e o roteiro segue"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const id=localStorage.getItem('sso:binding-b');setTimeout(()=>{location.href='/auth/apps/'+id},50);return 'abrindo='+(id?'segundo-app':'nada');})()",
+      "equals": "abrindo=segundo-app",
+      "note": "a página de gestão do segundo app, na mesma origem (o id ficou no storage do host do Auth)"
+    },
+    {
+      "do": "wait",
+      "text": "Quem pode acessar",
+      "timeout": 20000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Novo perfil\"]",
+      "note": "o vínculo nasce com RBAC ligado e sem perfis; vincular pessoa exige um perfil. RBAC é por app: ter acesso ao primeiro não dá acesso ao segundo"
+    },
+    {
+      "do": "fill",
+      "target": "label=Nome[exact]",
+      "value": "Operação"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar perfil\"]"
+    },
+    {
+      "do": "expect",
+      "contains": "Operação",
+      "timeout": 20000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Vincular pessoa\"]"
+    },
+    {
+      "do": "fill",
+      "target": "label=Nome[exact]",
+      "value": "Conta de simulação"
+    },
+    {
+      "do": "fill",
+      "target": "label=E-mail[exact]",
+      "value": "operador.simulacao@flow-deck.test"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Vincular\"][exact]"
+    },
+    {
+      "do": "expect",
+      "target": "role=table",
+      "contains": "operador.simulacao@flow-deck.test",
+      "timeout": 20000,
+      "note": "a mesma pessoa do primeiro app agora tem acesso ao segundo — é isso que o SSO vai dispensar de senha, não de permissão"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "note": "BLOCO 3 — o segundo app ganha host público no outro apex, pelo guia de Domínios (o mesmo caminho de AC-ase-14)"
+    },
+    {
+      "do": "fill",
+      "target": "label=IP público do VPS",
+      "value": "127.0.0.1"
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "loja.127.0.0.1.nip.io"
+    },
+    {
+      "do": "select",
+      "target": "label=App que responderá neste domínio",
+      "value": "flow-deck",
+      "note": "o marketplace da simulação publica um app só, então o processo atrás do segundo host é o do flow-deck. O que AC-ase-16 exige é uma segunda identidade de app (o vínculo do bloco 2) servida a partir de outro apex registrável — e é isso que este bind entrega"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Revalidar\"]"
+    },
+    {
+      "do": "expect",
+      "enabled": "role=button[name=\"Conectar domínio\"]",
+      "timeout": 20000,
+      "note": "o botão só abre com a resolução conferida: loja.127.0.0.1.nip.io resolve para 127.0.0.1, o IP digitado no passo 1"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Conectar domínio\"]",
+      "boundary": "POST /domains/connect"
+    },
+    {
+      "do": "expect",
+      "contains": "Domínio conectado",
+      "timeout": 30000,
+      "note": "rota no Caddy + certificado do CA interno da simulação; a partir daqui o segundo apex responde em HTTPS"
+    },
+    {
+      "do": "screenshot",
+      "name": "segundo-apex-conectado"
+    },
+    {
+      "do": "goto",
+      "url": "https://flow-deck.127-0-0-1.sslip.io/",
+      "note": "BLOCO 4 — o único login do roteiro, na página hospedada do Auth, pedido pelo primeiro app (subdomínio do apex do Play)"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const c=await (await fetch('/config.json',{cache:'no-store'})).json();const id=String(c.bindingId||'');localStorage.setItem('sso:binding-a',id);const redirect=encodeURIComponent('https://flow-deck.127-0-0-1.sslip.io/');setTimeout(()=>{location.href='https://auth.127-0-0-1.sslip.io/sso/authorize?binding_id='+encodeURIComponent(id)+'&redirect_uri='+redirect},50);return 'primeiro_app='+(id&&id!=='flow-deck'?'preenchido':'vazio');})()",
+      "equals": "primeiro_app=preenchido",
+      "ac": "AC-ase-16",
+      "note": "o vínculo do primeiro app vem do /config.json que o processo dele serve — ou seja, do .env que a instalação gravou. `!== 'flow-deck'` recusa o fallback do server.mjs, que devolve o slug quando a variável não veio"
+    },
+    {
+      "do": "wait",
+      "target": "role=button[name=\"Entrar\"]",
+      "timeout": 30000,
+      "note": "sem sessão no Auth, /sso/authorize manda para a página hospedada de login"
+    },
+    {
+      "do": "expect",
+      "url": "/\\/sso\\/login\\?binding_id=/",
+      "ac": "AC-ase-16"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email[exact]",
+      "value": "operador.simulacao@flow-deck.test",
+      "note": "a página hospedada de login do SSO tem rótulos associados aos campos (htmlFor), então os alvos são os rótulos"
+    },
+    {
+      "do": "fill",
+      "target": "label=Senha[exact]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "boundary": {
+        "method": "POST",
+        "url": "/\\/sso\\/authenticate$/",
+        "status": 200
+      },
+      "ac": "AC-ase-16",
+      "note": "a ÚNICA senha digitada no roteiro inteiro. O servidor grava o cookie de sessão do Auth e devolve a volta com os tokens no fragmento"
+    },
+    {
+      "do": "wait",
+      "url": "/flow-deck\\.127-0-0-1\\.sslip\\.io/",
+      "timeout": 30000
+    },
+    {
+      "do": "wait",
+      "ms": 2500,
+      "note": "o app processa o retorno do SSO (fragmento com os tokens) e recarrega; a leitura vem depois disso"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const p=new URLSearchParams(location.hash.replace(/^#/,''));let t=p.get('token')||'';if(!t){const k=Object.keys(localStorage).find((key)=>/:access$/.test(key));t=k?(localStorage.getItem(k)||''):'';}let claims={};try{claims=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(e){}localStorage.setItem('sso:claims-a',JSON.stringify(claims));return 'token='+(t?'sim':'nao')+' refresh='+(p.get('refresh')?'sim':'nao')+' vinculo='+(claims.binding_id===localStorage.getItem('sso:binding-a')?'primeiro-app':'outro');})()",
+      "equals": "token=sim refresh=sim vinculo=primeiro-app",
+      "ac": "AC-ase-16",
+      "note": "os tokens chegaram na origem do primeiro app pelo fragmento (nunca pela query string) e o claim binding_id é o do primeiro app (o app consome o fragmento e recarrega ao entrar; se o token já saiu da URL, ele é lido da sessão que o SDK guardou)"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const names=document.cookie.split(';').map((c)=>c.trim().split('=')[0]).filter(Boolean);const auth=names.filter((n)=>n==='aioson_sso_session'||n==='aioson_auth_admin');return 'cookie_do_auth='+(auth.length>0)+' cookies_do_app='+names.filter((n)=>n.startsWith('aioson_')).join(',');})()",
+      "ac": "AC-ase-17",
+      "note": "o cookie de sessão do Auth ficou no host auth.127-0-0-1.sslip.io: não é enviado nem visível na origem do app. O que atravessa é um redirect, não um cookie de domínio-pai Os cookies que o próprio app grava no seu host (aioson_access/aioson_refresh do SDK) são justamente o cookie por host exato que o critério pede; o que não pode aparecer aqui é o cookie de sessão do Auth.",
+      "contains": "cookie_do_auth=false"
+    },
+    {
+      "do": "goto",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "note": "BLOCO 5 — o segundo app, no outro apex, sem nova senha"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const b=localStorage.getItem('sso:binding-b');const a=localStorage.getItem('sso:binding-a');const redirect=encodeURIComponent('https://loja.127.0.0.1.nip.io/?primeiro_app='+encodeURIComponent(a||''));setTimeout(()=>{location.href='/sso/authorize?binding_id='+encodeURIComponent(b||'')+'&redirect_uri='+redirect},50);return 'segundo_app='+(b?'conhecido':'desconhecido');})()",
+      "equals": "segundo_app=conhecido",
+      "ac": "AC-ase-16",
+      "note": "o id do primeiro app viaja na query do redirect_uri para a comparação do outro lado — a allowlist compara a ORIGEM, então parâmetros não afetam a decisão (RULE-ase-03)"
+    },
+    {
+      "do": "wait",
+      "url": "/loja\\.127\\.0\\.0\\.1\\.nip\\.io/",
+      "timeout": 30000,
+      "ac": "AC-ase-16",
+      "note": "O PASSO QUE IMPORTA: entre este passo e o login do bloco 4 nenhuma senha foi digitada. Com a sessão válida no Auth, /sso/authorize devolveu tokens direto para o segundo app, num apex registrável diferente. Se aqui aparecer a página hospedada de login, o SSO entre apps não está de pé — ver o finding `sso-nao-atravessa-vinculos` do relatório desta fase"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const p=new URLSearchParams(location.hash.replace(/^#/,''));const t=p.get('token')||'';let claims={};try{claims=JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))}catch(e){}const primeiro=new URLSearchParams(location.search).get('primeiro_app')||'';return 'token='+(t?'sim':'nao')+' vinculo='+(claims.binding_id&&claims.binding_id!==primeiro?'segundo-app':'mesmo-ou-vazio')+' pessoa='+(claims.email==='operador.simulacao@flow-deck.test'?'a-mesma':'outra');})()",
+      "equals": "token=sim vinculo=segundo-app pessoa=a-mesma",
+      "ac": "AC-ase-16",
+      "note": "dois apps de verdade: o token deste apex traz outro binding_id, e a mesma pessoa — um login, duas identidades de app"
+    },
+    {
+      "do": "eval",
+      "expression": "'cookie_do_auth='+document.cookie.includes('aioson_sso_session')+' sessao_do_primeiro_app='+(localStorage.getItem('sso:claims-a')?'visivel':'ausente')",
+      "equals": "cookie_do_auth=false sessao_do_primeiro_app=ausente",
+      "ac": "AC-ase-17",
+      "note": "nada do host do Auth nem da origem do primeiro app é legível aqui: cada app guarda a sua sessão no host exato (decisão pré-fechada 13 do Play). O apex diferente é o teste que um cookie `Domain=.dominio` passaria por engano"
+    },
+    {
+      "do": "screenshot",
+      "name": "segundo-app-sem-nova-senha"
+    },
+    {
+      "do": "goto",
+      "url": "https://auth.127-0-0-1.sslip.io/auth/apps",
+      "note": "BLOCO 6 — allowlist por vínculo, igualdade exata (RULE-ase-03)"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const id=localStorage.getItem('sso:binding-b');const probe=async(uri)=>{const r=await fetch('/sso/authorize?binding_id='+encodeURIComponent(id||'')+'&redirect_uri='+encodeURIComponent(uri),{redirect:'manual',credentials:'include'});const b=await r.json().catch(()=>({}));return r.status+':'+((b.error&&b.error.code)||b.error||'');};return 'origem_do_outro_app='+(await probe('https://flow-deck.127-0-0-1.sslip.io/'))+' sufixo_parecido='+(await probe('https://loja.127.0.0.1.nip.io.evil.test/'));})()",
+      "equals": "origem_do_outro_app=403:redirect_uri_not_allowed sufixo_parecido=403:redirect_uri_not_allowed",
+      "ac": "AC-ase-17",
+      "note": "o vínculo do segundo app recusa até a origem do primeiro app do mesmo VPS, e recusa o host que só termina parecido. A checagem acontece antes de olhar o cookie, então estas sondas não gastam a sessão"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const st=await (await fetch('/sso/status',{credentials:'include'})).json();return 'sessao_no_auth='+st.authenticated+' visivel_ao_script='+document.cookie.includes('aioson_sso_session');})()",
+      "equals": "sessao_no_auth=true visivel_ao_script=false",
+      "ac": "AC-ase-17",
+      "note": "a sessão que serviu os dois apps continua de pé no host do Auth e é HttpOnly — o script não a lê. Este passo também trava a regressão de uso único: usar o SSO não pode invalidar a sessão (ver o finding `sessao-de-sso-vale-uma-vez`)"
+    },
+    {
+      "do": "screenshot",
+      "name": "sessao-unica-no-host-do-auth"
+    }
+  ]
+}

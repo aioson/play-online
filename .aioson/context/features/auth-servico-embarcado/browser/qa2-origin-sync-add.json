@@ -1,0 +1,581 @@
+{
+  "schema": 1,
+  "name": "qa2-origin-sync-add",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-05T18:30:12.016Z",
+  "finished_at": "2026-09-05T18:30:13.556Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "QA passagem 2: metade de adicao de AC-ase-14 depois da correcao QA-ASE-402. O hostname qa2.127-0-0-1.sslip.io nao existia antes deste roteiro; as origens do vinculo no Auth sao lidas no banco antes e …",
+      "ok": true,
+      "ms": 182,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/domains/connect",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "fill",
+      "ids": [],
+      "target": "label=IP público do VPS",
+      "ok": true,
+      "ms": 55,
+      "detail": "filled label=IP público do VPS with \"127.0.0.1\"",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "target": "placeholder=app.seudominio.com",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled placeholder=app.seudominio.com with \"qa2.127-0-0-1.sslip.io\"",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "select",
+      "ids": [],
+      "target": "label=App que responderá neste domínio",
+      "ok": true,
+      "ms": 15,
+      "detail": "selected \"flow-deck\" in label=App que responderá neste domínio",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Revalidar\"]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click role=button[name=\"Revalidar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "expect",
+      "ids": [],
+      "note": "QA: a resolucao confere",
+      "ok": true,
+      "ms": 326,
+      "detail": "role=button[name=\"Conectar domínio\"] is enabled",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": [],
+      "expected": "enabled: role=button[name=\"Conectar domínio\"]"
+    },
+    {
+      "index": 6,
+      "do": "click",
+      "ids": [
+        "AC-ASE-14"
+      ],
+      "note": "QA: fronteira real — proxy.bind no Caddy e, na mesma operacao, PUT /api/auth/admin/bindings/:id/origins no Auth",
+      "target": "role=button[name=\"Conectar domínio\"]",
+      "ok": true,
+      "ms": 262,
+      "detail": "click role=button[name=\"Conectar domínio\"]",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /domains/connect",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/domains/connect → 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-14"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Domínio conectado\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": [],
+      "expected": "page shows \"Domínio conectado\""
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-14"
+      ],
+      "note": "QA: a sincronizacao de origem nao caiu em origin_pending — era o 400 validation_failed da passagem 1",
+      "ok": true,
+      "ms": 2,
+      "detail": "text=origem não registrada no Auth is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+      "artifacts": [],
+      "expected": "hidden: text=origem não registrada no Auth"
+    },
+    {
+      "index": 9,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 99,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-10"
+      ],
+      "ok": true,
+      "ms": 34,
+      "detail": "role=heading[name=\"Vínculo com o Auth\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "visible: role=heading[name=\"Vínculo com o Auth\"]"
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-10",
+        "AC-ASE-14"
+      ],
+      "note": "QA: AC-ase-10 exige 'vinculo com o Auth: ativo' — era 'Origem pendente' na passagem 1",
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Ativo\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "page shows \"Ativo\""
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-14"
+      ],
+      "note": "QA: o terceiro dominio aparece na lista do app",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"qa2.127-0-0-1.sslip.io\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [],
+      "expected": "page shows \"qa2.127-0-0-1.sslip.io\""
+    },
+    {
+      "index": 13,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 21,
+      "detail": "aria snapshot: 81 lines (preview 60)",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/qa2-origin-sync-add/qa2-origin-sync-add-step-13-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 81,
+        "preview": "- banner:\n  - text: AIOSON Play Online · localhost\n  - region \"Menu do usuário\":\n    - text: dev@localhost\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - link \"Apps\":\n    - /url: /apps\n  - heading \"flow-deck\" [level=1]\n  - paragraph: v0.1.5-vps.1 · status running\n  - code: \"id #18\"\n  - heading \"Ações\" [level=3]\n  - button \"Iniciar\" [disabled]\n  - button \"Parar\"\n  - button \"Reiniciar\"\n  - link \"Logs\":\n    - /url: /apps/flow-deck/logs\n    - button \"Logs\"\n  - link \"Editar .env\":\n    - /url: /apps/flow-deck/env\n    - button \"Editar .env\"\n  - heading \"Atualizações do Catálogo\" [level=3]\n  - paragraph: Você está na versão publicada (v0.1.5-vps.1).\n  - button \"Reinstalar versão atual\"\n  - heading \"Runtime\" [level=3]\n  - text: Diretório de instalação /opt/aioson/play-online/apps/flow-deck Instalado em 2026-09-05 05:38:33 Iniciado em 2026-09-05 05:38:34 Processo PM2 flow-deck Estado de crash ok Restarts (últimos 60s) 0\n  - heading \"Banco gerenciado\" [level=3]\n  - paragraph: Um banco de dados dedicado a este app, acessível apenas de dentro do VPS. Sem porta pública.\n  - paragraph: Este app ainda não tem banco gerenciado.\n  - text: Motor\n  - combobox \"Motor\":",
+        "truncated": true
+      }
+    },
+    {
+      "index": 14,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 111,
+      "detail": "screenshot qa2-origin-sync-add-step-14-qa2-origin-sync-add.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/qa2-origin-sync-add/qa2-origin-sync-add-step-14-qa2-origin-sync-add.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-ASE-14": {
+      "status": "pass",
+      "steps": [
+        6,
+        7,
+        8,
+        11,
+        12
+      ],
+      "error": null
+    },
+    "AC-ASE-10": {
+      "status": "pass",
+      "steps": [
+        10,
+        11
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/domains/connect",
+    "trigger": "filled label=IP público do VPS with \"127.0.0.1\"",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/domains/connect → 200",
+    "state": "role=heading[name=\"Vínculo com o Auth\"] is visible; \"Ativo\" found 1×; \"qa2.127-0-0-1.sslip.io\" found 1×",
+    "visible": "enabled: role=button[name=\"Conectar domínio\"]; page shows \"Domínio conectado\"; hidden: text=origem não registrada no Auth; visible: role=heading[name=\"Vínculo com o Auth\"]; page shows \"Ativo\"; page shows \"qa2.127-0-0-1.sslip.io\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 51,
+    "failed": 11,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-16d1d5226969d2ea.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/domains/page-f51fbca315d993dd.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/domains/connect/page-b2f32f32ca05afa8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-e33afa6c9ad3d2c8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/domains/connect",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/f88fb7da3b641452.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-16d1d5226969d2ea.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-e33afa6c9ad3d2c8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-01513f0e069c2a94.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck/env",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/qa2-origin-sync-add.json",
+    "sha256": "7c1736210a3b57679f3a15a96df33a9a1e9d38d7ed56cd676d44f8f0b81773cc"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/qa2-origin-sync-add.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

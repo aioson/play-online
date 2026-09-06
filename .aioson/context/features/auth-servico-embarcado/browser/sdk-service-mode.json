@@ -1,0 +1,702 @@
+{
+  "schema": 1,
+  "name": "sdk-service-mode",
+  "feature": "auth-servico-embarcado",
+  "scope": "delivery",
+  "target": {
+    "url": "http://127.0.0.1:3400/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/151.0.7922.34)",
+    "version": "Chrome/151.0.7922.34"
+  },
+  "started_at": "2026-09-04T06:27:22.767Z",
+  "finished_at": "2026-09-04T06:27:28.875Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 3,
+    "bytes": 16294
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÕES: (1) o docker/dev-vps no ar com o aioson-auth desta feature e o flow-deck instalado com vínculo (`flow-deck-binding.json`), de onde saem o binding e a pessoa operador.simulacao@flow-deck…",
+      "ok": true,
+      "ms": 1750,
+      "detail": "navigated to http://127.0.0.1:3400/",
+      "url": "http://127.0.0.1:3400/",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 78,
+      "detail": "aria snapshot: 10 lines",
+      "url": "http://127.0.0.1:3400/",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/sdk-service-mode/sdk-service-mode-step-01-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 10,
+        "preview": "- main:\n  - heading \"Exemplo em modo service\" [level=1]:\n    - text: Exemplo em modo\n    - code: service\n  - paragraph: Esta página é pública. A rota protegida abaixo exige uma sessão no serviço de auth do VPS.\n  - paragraph: Sem sessão.\n  - paragraph:\n    - link \"Abrir a rota protegida\":\n      - /url: /protected\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 2,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "o modo sai do ambiente em tempo de execução (`resolveMode`): sem AIOSON_PLAY_HOST e com AIOSON_AUTH_URL, o SDK resolve `service`. Trocar de modo não exige rebuild — e é o próprio app que diz em qual e…",
+      "ok": true,
+      "ms": 9,
+      "detail": "eval → service",
+      "url": "http://127.0.0.1:3400/",
+      "artifacts": [],
+      "value": "service"
+    },
+    {
+      "index": 3,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "a rota pública abre sem sessão nenhuma — o guarda é da rota protegida, não do app inteiro",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → Sem sessão.",
+      "url": "http://127.0.0.1:3400/",
+      "artifacts": [],
+      "value": "Sem sessão."
+    },
+    {
+      "index": 4,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "não há motor de auth dentro do app: o login local responde 409 apontando para a página hospedada do projeto no serviço. É a evidência de navegador de que nada embedded foi montado; a ausência das tabe…",
+      "ok": true,
+      "ms": 1066,
+      "detail": "eval → status=409 erro=service_mode destino=servico",
+      "url": "http://127.0.0.1:3400/",
+      "artifacts": [],
+      "value": "status=409 erro=service_mode destino=servico"
+    },
+    {
+      "index": 5,
+      "do": "click",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "o caminho do usuário: um link da página pública para a rota protegida",
+      "target": "role=link[name=\"Abrir a rota protegida\"]",
+      "ok": true,
+      "ms": 367,
+      "detail": "click role=link[name=\"Abrir a rota protegida\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "wait",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "o middleware do SDK não deixa passar sem cookie e manda para a página hospedada de login do projeto, no serviço de auth do VPS",
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 36,
+      "detail": "role=button[name=\"Entrar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "quem hospeda o login é o serviço, e a volta aponta para o route handler do próprio app — o SDK nunca pede senha na origem do app",
+      "ok": true,
+      "ms": 4,
+      "detail": "eval → hospedeiro=https://auth.127-0-0-1.sslip.io binding=preenchido volta=callback-do-app",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": [],
+      "value": "hospedeiro=https://auth.127-0-0-1.sslip.io binding=preenchido volta=callback-do-app"
+    },
+    {
+      "index": 8,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Email[exact]",
+      "ok": true,
+      "ms": 21,
+      "detail": "filled label=Email[exact] with \"operador.simulacao@flow-deck.test\"",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": []
+    },
+    {
+      "index": 9,
+      "do": "fill",
+      "ids": [],
+      "note": "credencial criada pelo roteiro `flow-deck-binding.json` neste ambiente descartável — nunca lida de arquivo, chat ou código",
+      "target": "label=Senha[exact]",
+      "ok": true,
+      "ms": 16,
+      "detail": "filled label=Senha[exact] with (masked)",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "click",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 253,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/sso\\/authenticate$/ → 200",
+        "hit": true,
+        "detail": "POST /\\/sso\\/authenticate$/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 11,
+      "do": "wait",
+      "ids": [],
+      "note": "a volta traz os tokens no fragmento; a página de callback os entrega por POST ao próprio app, que valida no serviço antes de gravar os cookies e devolve a pessoa ao destino",
+      "ok": true,
+      "ms": 747,
+      "detail": "url is http://127.0.0.1:3400/protected",
+      "url": "http://127.0.0.1:3400/protected",
+      "artifacts": []
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "a rota protegida abriu, e quem a abriu é a pessoa do serviço — `requireAuth()` resolveu a sessão pelo serviço, não por um banco local",
+      "target": "css=[data-testid=\"protected-user\"]",
+      "ok": true,
+      "ms": 29,
+      "detail": "text of css=[data-testid=\"protected-user\"] (1): \"Você entrou como operador.simulacao@flow-deck.test.\"",
+      "url": "http://127.0.0.1:3400/protected",
+      "artifacts": [],
+      "expected": "css=[data-testid=\"protected-user\"] contains \"operador.simulacao@flow-deck.test\""
+    },
+    {
+      "index": 13,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "a permissão ausente é negada na cara do usuário, não só no log",
+      "ok": true,
+      "ms": 30,
+      "detail": "role=alert is visible",
+      "url": "http://127.0.0.1:3400/protected",
+      "artifacts": [],
+      "expected": "visible: role=alert"
+    },
+    {
+      "index": 14,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "`example.admin` não está nas permissões desta sessão: entrar não é poder tudo",
+      "target": "css=[data-testid=\"permission-state\"]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-testid=\"permission-state\"] (1): \"Permissão example.admin ausente: esta ação foi negada.\"",
+      "url": "http://127.0.0.1:3400/protected",
+      "artifacts": [],
+      "expected": "css=[data-testid=\"permission-state\"] contains \"negada\""
+    },
+    {
+      "index": 15,
+      "do": "eval",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "a sessão mora em cookie HttpOnly no host exato do app e o serviço é a fonte de verdade: /me atravessa até o Auth e volta com o claim do vínculo. Nenhum token fica legível para o script",
+      "ok": true,
+      "ms": 63,
+      "detail": "eval → me=200 vinculo=presente cookie_visivel_ao_script=false",
+      "url": "http://127.0.0.1:3400/protected",
+      "artifacts": [],
+      "value": "me=200 vinculo=presente cookie_visivel_ao_script=false"
+    },
+    {
+      "index": 16,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 236,
+      "detail": "screenshot sdk-service-mode-step-16-rota-protegida-pelo-servico.png",
+      "url": "http://127.0.0.1:3400/protected",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/sdk-service-mode/sdk-service-mode-step-16-rota-protegida-pelo-servico.png"
+      ]
+    },
+    {
+      "index": 17,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 497,
+      "detail": "navigated to http://127.0.0.1:3400/",
+      "url": "http://127.0.0.1:3400/",
+      "artifacts": []
+    },
+    {
+      "index": 18,
+      "do": "expect",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "estado persistido, não toast: outra rota do app, em outro carregamento, enxerga a mesma sessão",
+      "target": "css=[data-testid=\"session-state\"]",
+      "ok": true,
+      "ms": 46,
+      "detail": "text of css=[data-testid=\"session-state\"] (1): \"Sessão ativa: operador.simulacao@flow-deck.test\"",
+      "url": "http://127.0.0.1:3400/",
+      "artifacts": [],
+      "expected": "css=[data-testid=\"session-state\"] contains \"Sessão ativa\""
+    },
+    {
+      "index": 19,
+      "do": "click",
+      "ids": [],
+      "note": "o logout do app revoga a sessão no serviço e limpa os cookies do host; a resposta é JSON, então o browser fica nela até o próximo goto",
+      "target": "role=button[name=\"Sair\"]",
+      "ok": true,
+      "ms": 164,
+      "detail": "click role=button[name=\"Sair\"]",
+      "url": "http://127.0.0.1:3400/api/auth/logout",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /\\/api\\/auth\\/logout$/ → 200",
+        "hit": true,
+        "detail": "POST /\\/api\\/auth\\/logout$/ → 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 20,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 98,
+      "detail": "navigated to http://127.0.0.1:3400/protected",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": [],
+      "warning": "login_wall"
+    },
+    {
+      "index": 21,
+      "do": "wait",
+      "ids": [
+        "AC-ASE-24"
+      ],
+      "note": "sem os cookies do app, o guarda volta a mandar para a página hospedada — a sessão era mesmo dos cookies daquele host",
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 47,
+      "detail": "role=button[name=\"Entrar\"] is visible",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": []
+    },
+    {
+      "index": 22,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 100,
+      "detail": "screenshot sdk-service-mode-step-22-guarda-rearmado-apos-sair.png",
+      "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+      "artifacts": [
+        ".aioson/context/features/auth-servico-embarcado/browser/sdk-service-mode/sdk-service-mode-step-22-guarda-rearmado-apos-sair.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-ASE-24": {
+      "status": "pass",
+      "steps": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        10,
+        12,
+        13,
+        14,
+        15,
+        18,
+        21
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "http://127.0.0.1:3400/",
+    "trigger": "click role=link[name=\"Abrir a rota protegida\"]",
+    "boundary": "POST /\\/sso\\/authenticate$/ → 200: answered 200; POST /\\/api\\/auth\\/logout$/ → 200: answered 200",
+    "state": "eval → service; eval → Sem sessão.; eval → status=409 erro=service_mode destino=servico; eval → hospedeiro=https://auth.127-0-0-1.sslip.io binding=preenchido volta=callback-do-app; eval → me=200 vinculo=presente cookie_visivel_ao_script=false; text of css=[data-testid=\"session-state\"] (1): \"Sessão ativa: operador.simulacao@flow-deck.test\"",
+    "visible": "css=[data-testid=\"protected-user\"] contains \"operador.simulacao@flow-deck.test\"; visible: role=alert; css=[data-testid=\"permission-state\"] contains \"negada\"; css=[data-testid=\"session-state\"] contains \"Sessão ativa\""
+  },
+  "console": {
+    "errors": 1,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 409 (Conflict)"
+      }
+    ]
+  },
+  "network": {
+    "requests": 50,
+    "failed": 0,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/webpack.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/main-app.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/app-pages-internals.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/7D8B79A2-8974-4D7B-A76A-F4F29624C06BP7DU3Sq9gCe4UfrKzwgjLRkuH07yLxz0W8v5Et33WPd_GOwhOrPtRckZnENTAuvoDLaJlm-FnJ1ZPlL9oNZHFg/init",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/EC8D8D88-EE27-49E4-BBA5-A86364DF5C24/to/wsm.sessionActivated",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/_app-pages-browser_node_modules_next_dist_client_dev_noop-turbopack-hmr_js.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:3400/api/auth/login",
+        "status": 409,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/EC8D8D88-EE27-49E4-BBA5-A86364DF5C24/to/abn.statInfo",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/webpack/cef783cc809cec58.webpack.hot-update.json",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/webpack/webpack.cef783cc809cec58.hot-update.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/protected",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/sso/authorize",
+        "status": 302,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://auth.127-0-0-1.sslip.io/sso/authenticate",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/api/auth/callback",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/7D8B79A2-8974-4D7B-A76A-F4F29624C06B2Uk8qUX9bvBDr3O-6oe8cA5VG6neNW_drn2TyEFIjjpb0j_cBFcbMZBM-maWMF-CB-33Btih7a0V_OLJlWwD3w/init",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:3400/api/auth/callback",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/C09824E6-4AC1-4D43-B2BF-458E27C86193/to/wsm.sessionActivated",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/protected",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/C09824E6-4AC1-4D43-B2BF-458E27C86193/to/wsm.onHashChange",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/C09824E6-4AC1-4D43-B2BF-458E27C86193/to/abn.statInfo",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/webpack.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/main-app.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/app-pages-internals.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/7D8B79A2-8974-4D7B-A76A-F4F29624C06BqKKXeLbCdkSQD67NdPaDKT-MagfLqaYfbdy2HQEuQsXVAgs5uCl4gYhj4u3jL0diviYp4CUOYMIBRa7o4-Dk0Q/init",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/1F89574B-C313-40C9-A97B-91ED4C84412E/to/wsm.sessionActivated",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/api/auth/me",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/_app-pages-browser_node_modules_next_dist_client_dev_noop-turbopack-hmr_js.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/1F89574B-C313-40C9-A97B-91ED4C84412E/to/abn.statInfo",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/webpack.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/main-app.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/app-pages-internals.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/7D8B79A2-8974-4D7B-A76A-F4F29624C06Bgipjt9F8_wjIeuo6nyIv-42rH9mL6EzLUWmvvN93bkvaTXAX51eGRSNOkvWCaDLokByRSXx__StNNiXhTKOqOg/init",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/407AA0E9-13AF-4C7B-902B-0624145BF668/to/wsm.sessionActivated",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/_next/static/chunks/_app-pages-browser_node_modules_next_dist_client_dev_noop-turbopack-hmr_js.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:3400/api/auth/logout",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/188344EF-C362-4286-AB93-E1AF72EE141D/407AA0E9-13AF-4C7B-902B-0624145BF668/to/abn.statInfo",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:3400/protected",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/sso/authorize",
+        "status": 302,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/sso/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-DeALKQt9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://auth.127-0-0-1.sslip.io/assets/index-m__v7rnn.css",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [
+    "step 20: landed on a login wall (https://auth.127-0-0-1.sslip.io/sso/login); attach to the operator's signed-in browser with --cdp instead of scripting credentials"
+  ],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "sha256": "22c4164ec4c409038494a905a948f34f012b35f5d1102adfc7030fd73eb789b2"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json --url=http://127.0.0.1:3400 --slug=auth-servico-embarcado --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

@@ -1,0 +1,19 @@
+{
+  "name": "qa2-origin-recover",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/apps/flow-deck", "note": "QA passagem 2: metade de recuperacao de AC-ase-15. Precondicao deixada pelo roteiro qa2-origin-auth-down: o vinculo ficou origin_pending com o Auth fora; o Auth foi religado fora do roteiro." },
+    { "do": "expect", "text": "Origem pendente", "ac": "AC-ase-15", "note": "QA: o estado de falha aparece no detalhe do app antes da recuperacao" },
+    { "do": "goto", "url": "/services" },
+    { "do": "expect", "text": "Ativo", "note": "QA: o Auth voltou" },
+    { "do": "click", "target": "role=button[name=\"Recuperar conexão\"]", "boundary": "POST /services", "ac": "AC-ase-15", "note": "QA: fronteira real — backfillAuthOrigins refaz o PUT de origens de todo app com vinculo" },
+    { "do": "goto", "url": "/apps/flow-deck" },
+    { "do": "expect", "text": "Ativo", "ac": ["AC-ase-10", "AC-ase-15"], "note": "QA: o vinculo recuperou — era 'Origem pendente' e a passagem 1 nunca saia dele" },
+    { "do": "expect", "hidden": "text=Origem pendente", "ac": "AC-ase-15" },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "screenshot", "name": "qa2-origin-recover" }
+  ]
+}

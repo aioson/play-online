@@ -1,0 +1,18 @@
+{
+  "name": "qa3-remove-recovered",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/domains", "note": "QA passagem 3: terceira volta do ciclo de AC-ase-14, agora sobre a origem que veio pelo backfill de AC-ase-15 — o /sso/authorize de qa3 respondia 302 antes deste roteiro e e relido depois." },
+    { "do": "expect", "visible": "role=button[name=\"Remover o domínio qa3.127-0-0-1.sslip.io\"]", "ac": "AC-ase-14" },
+    { "do": "click", "target": "role=button[name=\"Remover o domínio qa3.127-0-0-1.sslip.io\"]" },
+    { "do": "expect", "contains": "Remover qa3.127-0-0-1.sslip.io?", "ac": "AC-ase-14" },
+    { "do": "click", "target": "role=button[name=\"Remover domínio\"]", "boundary": "POST /domains", "ac": "AC-ase-14" },
+    { "do": "reload" },
+    { "do": "expect", "hidden": "text=qa3.127-0-0-1.sslip.io", "ac": "AC-ase-14" },
+    { "do": "goto", "url": "/apps/flow-deck" },
+    { "do": "expect", "text": "Ativo", "ac": ["AC-ase-10", "AC-ase-14"], "note": "QA: os dois dominios restantes mantem o vinculo ativo" }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "5b9b1395-0815-4fc8-b1aa-899c22a15dc7",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-5.6-terra",
+  "model_resolved": "gpt-5.6-terra",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "started_at": "2026-09-04T03:14:00.000Z",
+  "finished_at": "2026-09-04T03:19:40.9455818Z",
+  "verdict": "FAIL",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "high",
+      "cap": "CAP-ase-owner-handoff",
+      "ac": "AC-ase-08, AC-ase-09, AC-ase-30",
+      "path": "apps/panel/app/(panel)/services/page.tsx",
+      "summary": "O smoke obrigatório não pôde provar o caminho de produção: o stack em execução responde HTTP 404 em https://play.127-0-0-1.sslip.io/services. Assim, não foi possível observar o clique em \"Abrir gerenciador\" alcançar IF-ase-03 nem confirmar no card real o botão desabilitado sob fallback HTTP. A implementação local está conectada (ServicesPage passa openAuthManager ao AuthServiceCard), mas isso não substitui a observação no stack atual."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "code_review",
+      "result": "PASS",
+      "paths": [
+        "apps/panel/lib/auth-service-client.ts",
+        "apps/panel/lib/auth-service-actions.ts",
+        "apps/panel/components/features/AuthServiceCard.tsx",
+        "apps/panel/app/(panel)/services/page.tsx"
+      ],
+      "summary": "openAuthManager revalida a sessão, recusa HTTPS ausente antes de emitir o código, emite via POST server-side com Authorization e X-Aioson-Play-Id, e redireciona somente para /auth/handoff/{code}/apps. AuthServiceCard recebe a action e mantém o botão desabilitado quando status.https não é true; falhas retornam apenas causas tipadas.",
+      "acceptance_criteria": ["AC-ase-08", "AC-ase-09", "AC-ase-30"]
+    },
+    {
+      "kind": "test_run",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 31 arquivos, 401 testes, 0 falhas.",
+      "acceptance_criteria": ["AC-ase-08", "AC-ase-09", "AC-ase-30"]
+    },
+    {
+      "kind": "test_run",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/auth-service-client.test.ts tests/lib/auth-service-actions.test.ts",
+      "result": "PASS — 2 arquivos, 46 testes, 0 falhas; inclui emissão, ausência de sessão, recusa HTTPS e ausência de Bearer nos retornos.",
+      "acceptance_criteria": ["AC-ase-08", "AC-ase-09", "AC-ase-30"]
+    },
+    {
+      "kind": "test_run",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit, saída 0."
+    },
+    {
+      "kind": "test_run",
+      "command": "npm test (C:\\dev\\services\\aioson-auth, MASTER_KEY carregada da configuração local sem expor o valor)",
+      "result": "PASS — 81 testes, 0 falhas; o conjunto owner handoff prova código de uso único, TTL <=120 s, ausência de Bearer, acesso a Apps sem novo login e recusa/cookie Secure sem HTTPS.",
+      "acceptance_criteria": ["AC-ase-08", "AC-ase-09", "AC-ase-30"]
+    },
+    {
+      "kind": "test_run",
+      "command": "node --import tsx --test test/dashboard-handoff.test.mjs (C:\\dev\\services\\aioson-auth, MASTER_KEY carregada da configuração local sem expor o valor)",
+      "result": "PASS — 3 testes, 0 falhas; cobre diretamente AC-ase-08, AC-ase-09 e AC-ase-30.",
+      "acceptance_criteria": ["AC-ase-08", "AC-ase-09", "AC-ase-30"]
+    },
+    {
+      "kind": "rules_check",
+      "command": "aioson rules:check . --changed",
+      "result": "PASS — nenhuma regra de prioridade alta violada; há apenas avisos MED preexistentes/de escopo mais amplo de tamanho de função."
+    },
+    {
+      "kind": "smoke",
+      "command": "curl.exe -k -sS -D - -o NUL https://play.127-0-0-1.sslip.io/services",
+      "result": "FAIL — HTTP/1.1 404 Not Found; não há evidência de interação na rota de produção."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Atualizar/iniciar o stack com a rota Serviços desta unidade e executar o smoke autenticado: abrir /services com sessão de dono, clicar Abrir gerenciador e confirmar /auth/handoff/{code}/apps sem novo login; repetir com o Auth em HTTP e confirmar o botão desabilitado. O endpoint atual https://play.127-0-0-1.sslip.io/services respondeu 404.",
+      "paths": [
+        "apps/panel/app/(panel)/services/page.tsx",
+        "apps/panel/lib/auth-service-actions.ts",
+        "apps/panel/components/features/AuthServiceCard.tsx"
+      ]
+    }
+  ]
+}

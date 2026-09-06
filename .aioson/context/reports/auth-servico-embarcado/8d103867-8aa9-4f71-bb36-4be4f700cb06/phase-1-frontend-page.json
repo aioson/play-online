@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "37155862-d16a-4bc8-b3ba-d55dc826c782",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "started_at": "2026-09-04T02:44:00Z",
+  "finished_at": "2026-09-04T02:57:00Z",
+  "verdict": "PASS",
+  "files_modified": [
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "smoke-belongs-to-integration",
+      "severity": "low",
+      "text": "This unit's done-when (panel tests green against simulated IF-ase-01/IF-ase-02, ACs cited) is met. The remaining verification lines — core tests, Auth /health version, docker/dev-vps smoke at https://play.127-0-0-1.sslip.io/services, sudo -l check — exercise the backend lane's half and the assembled system; they belong to the integration owner after both lanes land."
+    },
+    {
+      "id": "checking-state-evidence",
+      "severity": "low",
+      "text": "The 'em curso' state of AC-ase-02 is the Suspense fallback of services/page.tsx rendering AuthServiceCard with status=null (data-state=\"checking\"). The focused test proves the null-status render and the state key in both locales; the live in-flight rendering is only observable in the smoke."
+    },
+    {
+      "id": "manager-button-phase-2",
+      "severity": "low",
+      "text": "\"Abrir gerenciador\" renders disabled in Phase 1 even with HTTPS, because the handoff does not exist yet (plan: Phase 2). AuthServiceCard.canOpenManager requires https AND a wired onOpenManager prop; without HTTPS the button additionally carries aria-describedby pointing at the domain-insecure warning (AC-ase-30 partial, RULE-ase-13)."
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 30 files, 382 tests, including the new tests/lib/auth-service-actions.test.ts (27 tests). AC-ase-29: all four actions redirect to /login without an owner session and the route sits inside the (panel) group whose layout redirects. AC-ase-02: active/stopped/awaiting_setup mapped from simulated IF-ase-01 (version from /health, publicUrl, https, databaseProvider from /ready), unreachable internal API degrades to an error state, card renders checking/active/stopped without breaking. AC-ase-03: the three signals (service_down, binding_failed with count and links to /apps/{slug}, domain_insecure) compose and render; an absent/unknown/empty signal produces no markup. AC-ase-04: restartDialogActions proves cancel never acts and confirm acts exactly once with an in-flight restart blocking both; restart/recover hit the audited procedures with no body input; refusal reasons (sudo_denied, unit_failed, caddy_unavailable) surface. AC-ase-30: without HTTPS the manager button is disabled with the warning and 'tentar agora' wired to certs.refresh. RULE-ase-02: extra wire fields (Bearer, internal URLs) are stripped by explicit field mapping. RULE-ase-04: the modal is the design-system Dialog; no window.confirm/alert/prompt. AC-ase-01: shell.nav.services present in both locales and the services namespace in deep key parity.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-04", "AC-ase-29", "AC-ase-30"]
+    },
+    {
+      "type": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel exec tsc --noEmit",
+      "result": "PASS — no diagnostics across the new page, card, dialog, actions and test modules.",
+      "ac": ["AC-ase-02", "AC-ase-04"]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "The frontend consumes IF-ase-01/IF-ase-02 in the vocabulary the core monitor actually serves (read from apps/core/src/auth-service/monitor.ts mid-run): signals are {kind:'service_down',cause:'service_unreachable'|'database_unreachable'} | {kind:'binding_failed',count,apps[]} | {kind:'domain_insecure',cause?}; states include 'restarting'; action results are {ok,state,reason?,message?} with reasons sudo_denied|unit_failed|caddy_unavailable. The panel derives the HTTP-only hostname from publicUrl (deriveAuthHostname) since domain_insecure carries no hostname, drops unknown signal kinds and unmapped fields (routePublished, cause at top level, anything else) before anything reaches the browser, and maps 'tentar agora' to the existing certs.refresh mutation — distinct from authService.recover, which republishes the Caddy route.",
+      "paths": ["apps/panel/lib/auth-service-actions.ts", "apps/panel/components/features/AuthServiceCard.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "SF-04 honored: restartAuthService/recoverAuthConnection send no body — the actor travels on the x-internal-auth transport as x-actor-user (session:<id>) injected by internal-api.ts, matching requireActorUserId in the core router. Each action still gates on an active owner session and redirects to /login first (AC-ase-29).",
+      "paths": ["apps/panel/lib/auth-service-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "shell.nav.services ('Serviços'/'Services') landed in BOTH locale bundles in this unit, together with the new top-level services namespace in deep key parity — the nav unit's parity test now proves the real label, so the sidebar no longer renders the raw key path and the smoke can proceed.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "unit:phase-2-frontend",
+      "kind": "note",
+      "text": "AuthServiceCard exposes onOpenManager?: () => void; wire the owner handoff there. canOpenManager(status, wired) already gates it on HTTPS (RULE-ase-13) and the button carries aria-describedby to the domain-insecure warning when HTTPS is missing. The i18n home for handoff copy is services.auth (actions.openManager exists; add your keys under that namespace in BOTH locales — the parity test in auth-service-actions.test.ts compares the whole services tree). After a confirmed restart the card polls getAuthServiceStatus every 3s (up to 30 tries) until state is active/awaiting_setup.",
+      "paths": ["apps/panel/components/features/AuthServiceCard.tsx", "apps/panel/lib/auth-service-actions.ts"]
+    }
+  ]
+}

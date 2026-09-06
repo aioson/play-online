@@ -1,0 +1,210 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "d03d9002-f7a1-4b4c-8088-f08a08be6172",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "started_at": "2026-09-04T02:40:00Z",
+  "finished_at": "2026-09-04T03:00:00Z",
+  "verdict": "PASS",
+  "unit": "phase-1-backend",
+  "phase": "1-backend",
+  "capabilities": ["CAP-ase-services-surface", "CAP-ase-service-restart"],
+  "acceptance_criteria": [
+    "AC-ase-01",
+    "AC-ase-02",
+    "AC-ase-03",
+    "AC-ase-04",
+    "AC-ase-29",
+    "AC-ase-30"
+  ],
+  "files_modified": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "scripts/install.sh"
+  ],
+  "summary": "AuthServiceMonitor reads /health and /ready on the Auth loopback, asks Caddy for the auth route and the certificate of the auth hostname, restarts the unit through the two sudoers-granted systemctl verbs and republishes the Caddy route; the authService tRPC router serves IF-ase-01 and IF-ase-02 behind protectedProcedure with audited mutations; buildServices and the CLI factory wire it from AIOSON_AUTH_URL / AIOSON_AUTH_INTERNAL_URL; install.sh gained install_auth_sudoers (two commands on one unit, visudo-validated) and a per-key backfill that reaches hosts that already have AIOSON_AUTH_URL.",
+  "findings": [
+    {
+      "id": "audit-enum-lands-in-0019",
+      "severity": "medium",
+      "text": "The plan's observability row puts the dedicated audit actions (auth_service_restart, auth_service_recover) in migration 0019, which unit 3-backend owns. install_audit_log.action is a native MariaDB/Postgres ENUM, so emitting a value the enum does not declare makes the INSERT fail and AuditLogger.log swallow it — a trail that looks written and is not. Until 0019 lands, authService.restart audits as action 'restart' and authService.recover as 'status_change', both with appSlug 'aioson-auth', appId null and metadata.operation carrying the distinction. Phase 3 must extend BOTH schema.prisma (AuditAction) and the hand-maintained union in apps/core/src/audit/types.ts — the latter is outside every lane write path in this run."
+    },
+    {
+      "id": "auth-health-has-no-version-on-the-running-vps",
+      "severity": "medium",
+      "text": "The Auth running in docker/dev-vps answers /health with {\"status\":\"ok\"} — no version — and /ready with {\"status\":\"ready\",\"version\":\"unknown\",\"databaseProvider\":\"mysql\"}. The Phase 1 cross-repo change is present in the Auth working tree (C:/dev/services/aioson-auth/src/app.ts already calls resolveServiceVersion in both endpoints) but the VPS clone predates it, and resolveServiceVersion resolves to 'unknown' in that deployment (it walks up 5 levels looking for package.json from the dist layout). The monitor falls back to /ready's version so the card still renders, but AC-ase-02's version is only real once the Auth ships the change and resolveServiceVersion finds a real package.json. Cross-repo, outside this unit's write paths."
+    },
+    {
+      "id": "page-smoke-belongs-to-integration",
+      "severity": "low",
+      "text": "The CAP-level verification lines (smoke at https://play.127-0-0-1.sslip.io/services, restart from the page) need the panel page from unit 1-frontend-page plus a container rebuild: docker/dev-vps/provision.sh clones the COMMITTED HEAD from the read-only /mnt/repo mount, so uncommitted work is not exercised by a re-provision. The sudoers half of that smoke was verified directly against the running VPS — see evidence."
+    },
+    {
+      "id": "auth-urls-read-from-process-env",
+      "severity": "low",
+      "text": "cli/services-factory.ts reads AIOSON_AUTH_URL and AIOSON_AUTH_INTERNAL_URL from process.env, the same way apps/core/src/lifecycle/install.ts:268 already reads AIOSON_AUTH_URL. Under systemd this is the install .env (EnvironmentFile=$ROOT/.env), so production is correct; a CLI invocation with --env-file pointing at a different file would not see them, because loadCliConfig does not export file values into process.env. Promoting them to CliConfig means editing apps/core/src/cli/config.ts, outside this unit's files."
+    },
+    {
+      "id": "binding-failed-signal-is-wired-but-dormant",
+      "severity": "low",
+      "text": "The binding_failed signal is wired end to end (FailedBindingLookup port + Prisma-backed lookup in buildServices) and stays silent until migration 0019 adds App.authBindingStatus: Prisma rejects the unknown filter before touching the database and the monitor treats the rejection as 'nothing to report'. Both branches are covered by tests, and the signal lights up with no rewiring once the column exists."
+    },
+    {
+      "id": "dev-vps-state-touched-during-verification",
+      "severity": "low",
+      "text": "To verify the installer against a real host I ran install_auth_sudoers and backfill_auth_env — extracted from the working-tree /mnt/repo/scripts/install.sh — inside the already-running aioson-vps container. It now carries /etc/sudoers.d/aioson-auth-restart (0440 root:root) and AIOSON_AUTH_INTERNAL_URL=http://127.0.0.1:3001 in /opt/aioson/play-online/.env: exactly what the next provision writes. The Auth unit was restarted once through the new rule and is active. Nothing else in the container was changed."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "74 files passed, 4 skipped — 587 tests passed, 7 skipped (baseline before this unit: 553 passed). New: tests/auth-service/monitor.test.ts (27) and tests/api/auth-service-router.test.ts (7).",
+      "ac": ["AC-ase-02", "AC-ase-03", "AC-ase-04", "AC-ase-29", "AC-ase-30"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm typecheck",
+      "result": "packages/shared, apps/core, apps/panel, apps/portal — all clean with the new AppServices.authService field and the IF-ase-01 shape."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "30 files, 382 tests passed — the panel half of Phase 1 stays green against the wire vocabulary this unit serves."
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec aioson-vps bash -c '... eval install_auth_sudoers ...' ; cat /etc/sudoers.d/aioson-auth-restart",
+      "result": "visudo -c accepted the rule and it installed at /etc/sudoers.d/aioson-auth-restart, -r--r----- root:root, content: 'aioson ALL=(root) NOPASSWD: /usr/bin/systemctl restart aioson-auth.service, /usr/bin/systemctl status aioson-auth.service'. Running it twice left a single file (idempotent).",
+      "ac": ["AC-ase-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec aioson-vps sudo -l -U aioson",
+      "result": "'(root) NOPASSWD: /usr/bin/systemctl restart aioson-auth.service, /usr/bin/systemctl status aioson-auth.service' — exactly the two verbs on the one unit (RULE-ase-05), nothing else.",
+      "ac": ["AC-ase-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec -u aioson aioson-vps sudo -n systemctl restart aioson-auth.service ; systemctl is-active aioson-auth.service",
+      "result": "exit 0, service 'active' afterwards — the exact command AuthServiceMonitor.restart() issues, run as the user the core runs as.",
+      "ac": ["AC-ase-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec -u aioson aioson-vps sudo -n systemctl stop aioson-auth.service",
+      "result": "exit 1, 'sudo: a password is required' — a verb outside the grant is refused (RULE-ase-05), and that stderr is precisely the string the monitor maps to reason 'sudo_denied'.",
+      "ac": ["AC-ase-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec aioson-vps curl -fsS http://127.0.0.1:3001/health ; curl -fsS http://127.0.0.1:3001/ready",
+      "result": "{\"status\":\"ok\"} and {\"status\":\"ready\",\"version\":\"unknown\",\"databaseProvider\":\"mysql\"} — the real payloads the monitor parses; version currently only reaches the card through the /ready fallback (see finding auth-health-has-no-version-on-the-running-vps).",
+      "ac": ["AC-ase-02"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec aioson-vps curl -fsS http://127.0.0.1:2019/id/aioson-auth-route",
+      "result": "{\"@id\":\"aioson-auth-route\",\"handle\":[{\"handler\":\"reverse_proxy\",\"upstreams\":[{\"dial\":\"127.0.0.1:3001\"}]}],\"match\":[{\"host\":[\"auth.127-0-0-1.sslip.io\"]}]} — identical in shape to what buildAuthServiceRoute() republishes, so recover() restores the installer's own route.",
+      "ac": ["AC-ase-02"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec aioson-vps find /var/lib/caddy/.local/share/caddy/certificates -name '*.crt' ; curl -ksS -o /dev/null -w '%{http_code}' https://auth.127-0-0-1.sslip.io/health",
+      "result": "auth.127-0-0-1.sslip.io.crt present under CADDY_STATE_DIR (plus a wildcard_.127-0-0-1.sslip.io) and the public HTTPS surface answers 200 — the certificate path the HTTPS verdict reads is real on this host, so https:true and no domain_insecure signal.",
+      "ac": ["AC-ase-30"]
+    },
+    {
+      "kind": "smoke",
+      "command": "docker exec aioson-vps bash -c '... eval backfill_auth_env ...' (twice)",
+      "result": "First run added AIOSON_AUTH_INTERNAL_URL to a .env that already had AIOSON_AUTH_URL — the case the old block-level guard skipped; second run added nothing (1 occurrence, 3 auth keys total).",
+      "ac": ["AC-ase-02"]
+    },
+    {
+      "kind": "syntax",
+      "command": "bash -n scripts/install.sh",
+      "result": "clean."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-1-frontend-page",
+      "kind": "contract_change",
+      "text": "IF-ase-01 as served: {state, version: string|null, publicUrl: string|null, https: boolean, databaseProvider: string|null, routePublished: boolean|null, cause: string|null, signals[]}. Signals match your mapSignals exactly: {kind:'service_down', cause:'service_unreachable'|'database_unreachable'} | {kind:'binding_failed', count, apps[]} | {kind:'domain_insecure', cause:'no_domain'|'certificate_pending'}. publicUrl is null in exactly the 'no_domain' case (Auth reachable only on loopback) and a real URL otherwise, so deriveAuthHostname(publicUrl) never disagrees with the signal. https is true only when the URL is https AND Caddy holds a certificate covering the hostname (RULE-ase-13); with Caddy unwired the scheme is trusted. routePublished and cause are extra wire fields you already drop. IF-ase-02 returns {ok, state, reason?: 'sudo_denied'|'unit_failed'|'caddy_unavailable', message?}; on failure `state` is the freshly probed state, not 'error'. The backend never returns state 'restarting' — that transient stays the card's. Your {actorUserId} body is ignored (the procedures declare no input); identity comes from x-actor-user, which internal-api.ts already sends.",
+      "paths": [
+        "apps/core/src/auth-service/monitor.ts",
+        "apps/core/src/api/routers/auth-service.ts"
+      ]
+    },
+    {
+      "to": "unit:phase-3-backend",
+      "kind": "contract_change",
+      "text": "Two hooks are waiting for migration 0019. (1) AuditAction: add auth_service_restart and auth_service_recover to prisma/schema.prisma AND to the hand-maintained union in apps/core/src/audit/types.ts (that file is in no lane write path — flag it if you cannot touch it), then switch the two action values in logServiceAction of apps/core/src/api/routers/auth-service.ts, which currently emits 'restart' and 'status_change' with metadata.operation. (2) App.authBindingStatus: buildFailedBindingLookup in apps/core/src/api/services.ts already queries where {authBindingStatus:'failed'} select {slug} orderBy {slug:'asc'}; keep those exact names and the AC-ase-03 binding_failed signal starts answering with no further wiring.",
+      "paths": [
+        "apps/core/src/api/routers/auth-service.ts",
+        "apps/core/src/api/services.ts",
+        "apps/core/src/audit/types.ts"
+      ]
+    },
+    {
+      "to": "unit:phase-2-backend",
+      "kind": "note",
+      "text": "The HTTPS gate the owner handoff needs is already computed: status.https is true only when AIOSON_AUTH_URL is https and the cert lister (Caddy state dir, else the admin API) returns a certificate covering the auth hostname, wildcards included. AuthServiceMonitor also exports AUTH_SERVICE_ROUTE_ID ('aioson-auth-route'), AUTH_SERVICE_UNIT and AUTH_SERVICE_SLUG, and recover() republishes that route by delete-then-post because Caddy refuses a duplicate @id. The monitor reads an optional setupRequired/status:'setup_required' marker from /health and /ready and maps it to state 'awaiting_setup' — have the Auth's bootstrap raise one of those two and the page shows it with no core change.",
+      "paths": ["apps/core/src/auth-service/monitor.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "install.sh gained install_auth_sudoers (called right after install_auth_systemd) and backfill_auth_env now guards key by key instead of returning on the first hit, so an existing host gets AIOSON_AUTH_INTERNAL_URL on the next installer run — the old block guard would have skipped it exactly where the upgrade matters. Both were executed against the live docker/dev-vps container and are idempotent; that container now carries the sudoers rule and the new env key (see finding dev-vps-state-touched-during-verification). Re-provisioning after the commit will reapply the same two things.",
+      "paths": ["scripts/install.sh"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "The plan sequences the dedicated audit actions into Phase 3's migration 0019 while Phase 1 procedures must already audit, and apps/core/src/audit/types.ts (the union that has to match the enum) is in no lane write path. I assumed the safe reading — audit now with existing enum values plus metadata.operation, switch to the dedicated values when 0019 lands — because the alternative writes rows the database rejects. If you would rather ship the dedicated values in Phase 1, someone with both schema.prisma and audit/types.ts in scope has to add them before this router is merged.",
+      "paths": ["apps/core/src/api/routers/auth-service.ts"]
+    }
+  ]
+}

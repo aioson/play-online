@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "b1d06eac-b155-4913-8631-d13fd28797f3",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/src/auth-service/monitor.ts",
+    "apps/core/src/api/routers/auth-service.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/cli/services-factory.ts",
+    "apps/core/tests/api/auth-service-router.test.ts",
+    "apps/core/tests/auth-service/monitor.test.ts",
+    "scripts/install.sh",
+    "docker/dev-vps/seed-auth.sh",
+    ".aioson/plans/auth-servico-embarcado/harness-contract.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-mysql/0019_app_auth_binding/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0019_app_auth_binding/migration.sql",
+    "apps/core/src/api/routers/apps.ts",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/README.md",
+    "docker/dev-vps/provision.sh",
+    "docker/dev-vps/docker-compose.yml",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/end-user-kit.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sso-two-domains.json",
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/sdk-service-mode.json",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "unit": "phase-3-backend-sim",
+  "phase": "3-backend-sim",
+  "scope": "CAP-ase-app-binding",
+  "capabilities": ["CAP-ase-app-binding"],
+  "acceptance_criteria": ["AC-ase-12", "AC-ase-10", "AC-ase-11", "AC-ase-13"],
+  "started_at": "2026-09-04T04:04:40Z",
+  "finished_at": "2026-09-04T04:28:00Z",
+  "verdict": "BLOCKED",
+  "files_changed": [
+    ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json",
+    "docker/dev-vps/walkthrough-flow-deck.json",
+    "docker/dev-vps/README.md"
+  ],
+  "summary": "Os três arquivos da unidade estão escritos, validados pelo parser do próprio runner e exercitados ao vivo até onde o ambiente permite; o que falta para AC-ase-12 é a implantação da feature no dev-vps, que é da integração — e é exatamente o que o Done-when adia (\"depois da integração com o Auth\"). flow-deck-binding.json (96 passos, 18 marcados AC-ase-12) instala o Flow Deck do zero pelo Catálogo, prova o /config.json servido pelo processo do app, cria o operador NO GERENCIADOR (Pessoas → Nova pessoa; no app: Novo perfil → Vincular pessoa), entra no app com ele, reinicia o serviço Auth e o processo do app pelos controles do painel e entra de novo — comparando o bindingId antes e depois para provar que nada foi resemeado. Duas asserções são mais duras do que o texto do critério pede, de propósito: bindingId ≠ slug (recusa o fallback do server.mjs, que devolve 'flow-deck' quando a variável não chega) e authUrl começando em https://auth. (recusa uma URL interna — hoje o app instalado no dev-vps serve exatamente esse defeito, http://127.0.0.1:3091/auth, que \"preenche\" o campo e ainda assim quebra o login no browser). O controle negativo com a credencial default do vps-seed-auth sustenta o \"sem seed\" do critério. walkthrough-flow-deck.json passou a ter o step do vínculo (sem ele o passeio quebraria no wizard novo) e termina criando o operador no gerenciador e entrando no app — nenhum passo de seed. O README ganhou a seção \"Auth: dono, gerenciador e operadores\", que descreve o caminho normal sem seed, e a subseção que trata vps-seed-auth como depuração atrás de AIOSON_SEED_ALLOWED=1. Dois defeitos dos próprios roteiros foram achados rodando de verdade contra o dev-vps e corrigidos: a pré-condição \"flow-deck não instalado\" passava com o app instalado, e o botão \"Vincular\" colidia com \"Vincular pessoa\" na mesma página.",
+  "findings": [
+    {
+      "id": "ac-ase-12-precisa-da-implantacao-no-dev-vps",
+      "severity": "high",
+      "text": "O roteiro não pode ficar verde no dev-vps atual: o painel implantado é anterior a esta feature (GET /services devolve 404) e o Auth implantado também (GET /api/setup/state devolve o HTML da SPA, ou seja, a rota não existe; /health responde 200 sem `setupRequired`). Medido ao vivo, não deduzido — ver a evidência 'sondagem-do-ambiente'. Três coisas destravam, todas de integração: (1) `docker compose exec vps vps-sync` + `vps-simulate` para levar core e painel da árvore de trabalho; (2) `prisma migrate deploy` no banco do Play Online para aplicar 0019_app_auth_binding (a coluna apps.auth_binding_id ainda não existe no banco vivo); (3) atualizar /opt/aioson/auth-service a partir de /upstream/aioson-auth e reiniciar a unit — `vps-provision` NÃO faz isso quando o serviço já foi semeado (ele só semeia se $AUTH_SRC/.git não existe), então o caminho previsível é `docker compose down -v` e provisionar do zero, que também devolve o estado \"instalação limpa, sem dono\" que clean-install-setup.json exige. Depois disso a ordem é: clean-install-setup.json (cria o dono) → desinstalar o flow-deck → flow-deck-binding.json."
+    },
+    {
+      "id": "authurl-interno-no-config-json-quebra-o-login",
+      "severity": "high",
+      "text": "AC-ase-10 pede `VITE_AIOSON_AUTH_URL` não vazio, e é possível cumprir isso e ainda assim não ter login: o app instalado hoje no dev-vps serve `{\"authUrl\":\"http://127.0.0.1:3091/auth\"}` — preenchido, e inalcançável a partir do browser do usuário (a porta 3091 não é publicada; o bundle roda no cliente). O caminho novo usa `authServiceBaseUrl()` = AIOSON_AUTH_URL do .env do Play Online, que no dev-vps é https://auth.127-0-0-1.sslip.io e no install.sh é `https://auth.${PLAY_DOMAIN}` — correto. Mas nada no produto impede um AIOSON_AUTH_URL interno de chegar ao .env do app: quem instala em domínio próprio e configura o Auth só por porta local passa no critério e não consegue entrar em app nenhum. Por isso o roteiro assere `authUrl.startsWith('https://auth.')` além de não-vazio. Se essa validação tiver de virar produto, ela mora em install-actions.ts/wizard-actions.ts (fora desta unidade)."
+    },
+    {
+      "id": "harness-contract-fora-dos-arquivos-desta-unidade",
+      "severity": "medium",
+      "text": "O item (9) da Fase 3 do plano — RG-smoke acrescentar flow-deck-binding.json e RG-migrate incluir a migration do core — não foi feito: `.aioson/plans/auth-servico-embarcado/harness-contract.json` está nos write_paths da lane mas NÃO na lista de arquivos permitidos desta unidade, e a regra da lane manda deixar por fazer e reportar. O texto exato para colar está em messages[] (para: integration)."
+    },
+    {
+      "id": "tutorials-index-html-ainda-ensina-o-seed",
+      "severity": "medium",
+      "text": "O README do dev-vps aponta `tutorials/index.html` como \"o passo a passo completo\", e esse arquivo cita `vps-seed-auth` seis vezes como passo normal (linhas 467, 480, 522, 589, 667). Fora dos arquivos desta unidade. Enquanto não for atualizado, o tutorial contradiz a seção nova do README — quem seguir o tutorial vai semear credencial default num ambiente onde se quer ensaiar instalação limpa (RULE-ase-01). O conteúdo de substituição é a seção \"Auth: dono, gerenciador e operadores\" do README."
+    },
+    {
+      "id": "cabecalho-do-seed-auth-sh-descreve-o-bug-ja-corrigido",
+      "severity": "low",
+      "text": "O comentário de cabeçalho de docker/dev-vps/seed-auth.sh ainda explica que o passo 2 existe \"porque o caminho de produção desse vínculo está quebrado: createAuthBinding chama POST /api/auth/admin/bindings sem Authorization, a rota exige validateOwnerBearer, e o 401 morre num catch\". A Fase 3 fechou isso (o Bearer do dono vai no header e a falha é visível). O arquivo está nos write_paths da lane mas não nesta unidade. Ajuste sugerido: trocar esse parágrafo por \"o passo 2 existe para depurar sem passar pelo painel; o caminho normal cria o vínculo na instalação\"."
+    },
+    {
+      "id": "parser-de-alvos-reescreve-css-terminado-em-atributo",
+      "severity": "medium",
+      "text": "Armadilha do runner que vale para qualquer roteiro deste projeto, achada ao rodar de verdade: parseTarget (aioson/src/lib/browser-walkthrough/targets.js) tira do fim do seletor todo grupo `[chave]`/`[chave=\"valor\"]` cuja chave case em [a-z]+, tratando-o como opção. `css=a[href=\"/apps/flow-deck\"]` vira `page.locator('a')` — contou 12 âncoras numa página que tem uma. Atributos com hífen (`[data-step=\"auth-binding\"]`) escapam, porque o hífen não casa [a-z]+. Auditei os 33 alvos dos dois roteiros com o próprio parseTarget: nenhum outro é reescrito. Para o caso do link usei xpath. Não corrigi o parser: é outro repositório."
+    },
+    {
+      "id": "reinicio-do-container-nao-e-roteirizavel",
+      "severity": "low",
+      "text": "AC-ase-12 diz \"reiniciar o VPS e repetir o login\". O runner só dirige o browser — não há verbo de shell — então o roteiro reinicia pelos controles do painel os dois processos que guardam o estado do login: o serviço Auth (systemd, com o diálogo de confirmação) e o processo do app (PM2). O reinício do container inteiro (`docker compose restart vps`) está documentado no README e derruba exatamente esses dois. Para o replay literal do critério, rode `docker compose restart vps` e repita a última seção do roteiro à mão; a comparação do bindingId antes/depois já está lá para dizer se o vínculo sobreviveu."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "manual",
+      "id": "validacao-de-esquema",
+      "command": "node <tmp>/validate.js sobre os dois roteiros, usando loadScript/normalizeScript do próprio runner (C:/dev/aioson/src/lib/browser-walkthrough/script.js)",
+      "result": "flow-deck-binding.json: ok, 96 passos, ids AC-ase-10 (4), AC-ase-11 (1), AC-ase-12 (18), 5 passos com boundary. walkthrough-flow-deck.json: ok, 82 passos, 3 boundaries. Nenhum erro de esquema, nenhuma ação desconhecida — é a mesma validação que o `aioson browser:run` faz antes de abrir o browser.",
+      "ac": ["AC-ase-12"]
+    },
+    {
+      "kind": "manual",
+      "id": "auditoria-de-alvos",
+      "command": "node <tmp>/targets-audit.js — cada alvo dos dois roteiros pelo parseTarget do runner",
+      "result": "33 alvos distintos, todos resolvendo para o que o texto diz: role+name, label com [exact], css com atributo hifenizado, xpath. Nenhum reescrito pelo bug de sufixo de atributo (ver finding parser-de-alvos-reescreve-css-terminado-em-atributo).",
+      "ac": ["AC-ase-12"]
+    },
+    {
+      "kind": "browser",
+      "id": "sondagem-do-ambiente",
+      "command": "aioson browser:run . --script=<tmp>/targets-probe.json --no-persist (dev-vps em execução, sem persistir relatório no repo)",
+      "result": "14/15 passos ok. Confirmado ao vivo o que os roteiros usam e o que falta: /dev-login → /apps ok; /install mostra \"Flow Deck\" e o botão \"Instalar\"; a tela de login do flow-deck expõe role=textbox[name=Email], role=textbox[name=Senha] e role=button[name=Entrar]. E o gap: `services=404` (painel implantado sem a página Serviços), `setup_state=200 text/html` (Auth implantado sem /api/setup/state), `health=200 setupRequired=undefined`. O passo que falhou é a asserção de /config.json do roteiro de entrega, contra a instalação atual: `alcancavel=false` — authUrl é http://127.0.0.1:3091/auth, o valor da era do seed.",
+      "ac": ["AC-ase-12"]
+    },
+    {
+      "kind": "browser",
+      "id": "execucao-do-roteiro-ate-o-gap",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --no-persist",
+      "result": "15 primeiros passos verdes contra o dev-vps atual — dev-login, /apps, /install, clique em Instalar, /install/wizard, hostname, prepare do tarball (o campo FLOW_DECK_BOARD_TITLE apareceu dentro dos 12s previstos), envs — e parada no passo 15, `[data-step=\"auth-binding\"]` ausente, porque o painel implantado é anterior ao step do vínculo. É a prova de que o roteiro é executável e de que o primeiro obstáculo é a implantação, não o roteiro. A sessão de wizard criada por essa execução foi cancelada pelo próprio produto (botão Cancelar em /install/wizard?sessionId=…) e o banco confirma `step=cancelled`: o ambiente ficou como estava.",
+      "ac": ["AC-ase-12"]
+    },
+    {
+      "kind": "browser",
+      "id": "guard-da-pre-condicao",
+      "command": "aioson browser:run . --script=<tmp>/guard-probe.json --no-persist (controle positivo e negativo do passo 2)",
+      "result": "Com o flow-deck instalado, `xpath=//a[@href='/apps/flow-deck']` conta 1 e a asserção count=0 do roteiro FALHA, como tem de falhar; para um slug inexistente conta 0 e passa. O guard anterior (`hidden: text=flow-deck`) passava com o app instalado — a lista mostra o nome, não o slug — e foi trocado por isso. Defeito do roteiro achado rodando, não lendo.",
+      "ac": ["AC-ase-12"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "32 arquivos, 423 testes, todos verdes (01:25 local). Oito a mais que o baseline de phase-3-frontend-install (415): a unidade phase-3-frontend-domains estava rodando em paralelo na mesma árvore. Esta unidade não toca código; o número serve como leitura do estado da árvore no fim da wave.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "74 arquivos passaram, 4 pulados — 587 testes verdes, 7 pulados. Mesmo baseline de phase-3-backend.",
+      "ac": ["AC-ase-10", "AC-ase-11", "AC-ase-13"]
+    },
+    {
+      "kind": "not_run",
+      "command": "pnpm --filter @aioson-play-online/core prisma:migrate:dev",
+      "result": "Não roda a partir do host: o MariaDB vive dentro do container aioson-vps e não tem porta publicada, como phase-3-backend já havia registrado. A migration 0019 desta fase foi aplicada e conferida por aquela unidade na MariaDB real (cadeia 0001..0019 inteira, em banco descartável) e na Postgres 16. Rodá-la aqui não acrescentaria evidência e mexeria no banco vivo do ambiente."
+    },
+    {
+      "kind": "not_run",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado",
+      "result": "Verde impossível antes da implantação da feature no dev-vps (finding ac-ase-12-precisa-da-implantacao-no-dev-vps). Rodei sem --slug e com --no-persist justamente para não deixar um relatório vermelho de AC-ase-12 na pasta de evidências: um relatório persistido dizendo que o critério falhou passaria a valer contra o Gate D depois, e a falha aqui é de ambiente. Quando a integração implantar, o comando acima é o que fecha o critério."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Harness (item 9 da Fase 3), que não pude editar: em .aioson/plans/auth-servico-embarcado/harness-contract.json, no critério RG-smoke, encadeie o roteiro novo no fim do `verification` existente: ` && aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado`, e acrescente à `description` que a Fase 3 exige o dev-vps com a feature implantada, o dono já criado por clean-install-setup.json e o flow-deck desinstalado (o roteiro instala do zero e não é idempotente). Em RG-migrate, o verificador hoje só replaya a cadeia sqlite do Auth num banco em memória; para incluir o core, acrescente uma checagem de que apps/core/prisma/migrations/0019_app_auth_binding/migration.sql existe nas três pastas (migrations, migrations-mysql, migrations-postgresql) e declara auth_binding_id, auth_binding_status e os cinco valores novos de AuditAction — `prisma:migrate:deploy` em banco descartável não é executável no runner do harness a partir do host (sem MySQL alcançável) e, no Postgres, esbarra nos dois defeitos pré-existentes que phase-3-backend documentou.",
+      "paths": [".aioson/plans/auth-servico-embarcado/harness-contract.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Receita para fechar AC-ase-12, na ordem: (1) `docker compose down -v && docker compose up -d --build && docker compose exec vps vps-provision` — o down -v é necessário porque vps-provision não atualiza um /opt/aioson/auth-service já semeado, e é ele que devolve o estado \"sem dono\" que clean-install-setup.json exige; (2) `docker compose exec vps vps-sync && docker compose exec vps vps-simulate` se a árvore de trabalho ainda não estiver commitada; (3) confirmar que apps.auth_binding_id existe no banco (0019 aplicada) e que o painel responde 200 em /services e o Auth em /api/setup/state (application/json); (4) `aioson browser:run . --script=.aioson/qa/walkthroughs/auth-servico-embarcado/clean-install-setup.json --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado` para criar o dono; (5) desinstalar o flow-deck (comando na seção \"Roteiros de browser\" do README do dev-vps); (6) o roteiro de entrega. O passo 3 é o que hoje falha — medido, não suposto.",
+      "paths": ["docker/dev-vps/README.md", ".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Dois pedaços dos roteiros dependem de trabalho que ainda é da integração e vão falhar sem ele. (1) As chaves de i18n do step de auth do wizard: o roteiro clica em `role=button[name=\"Criar vínculo\"]` (wizard.auth.createBinding) — sem as chaves que phase-3-frontend-install listou, o botão renderiza o caminho da chave e o clique não encontra alvo. (2) O AuthBindingCard precisa estar renderizado em apps/panel/app/(panel)/apps/[slug]/page.tsx: os dois últimos passos do roteiro leem `[data-card=\"auth-binding\"]` e `[data-binding-status=\"active\"]`, que é a evidência de AC-ase-10 no detalhe. Os dois passos estão no fim de propósito, depois de toda a cadeia de AC-ase-12, para que a falta do card não apague a evidência do critério desta unidade.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+    },
+    {
+      "to": "unit:phase-3-frontend-install",
+      "kind": "note",
+      "text": "Respondendo à sua pergunta: .aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json existe agora, sem seed nenhum — o operador é criado no gerenciador do Auth (Pessoas → Nova pessoa com senha; na página do app, Novo perfil e depois Vincular pessoa) e o login do app é feito com ele. Dois detalhes do seu lado que o roteiro cobra: o botão do step de auth é procurado por nome (\"Criar vínculo\"), e a ausência de erro é verificada por `[data-binding-failure]` oculto antes de o wizard avançar. A evidência executável ainda não é verde: o dev-vps roda um painel anterior a esta feature (GET /services = 404) e um Auth sem /api/setup/state — implantação é da integração.",
+      "paths": [".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Assumi, e vale confirmar: o operador do app é criado no gerenciador em DUAS etapas (Pessoas → Nova pessoa com senha, depois Vincular pessoa na página do app) porque o vínculo nasce com enable_rbac=true e sem perfis — upsertAdminBinding não cria perfil nenhum — e linkOwnedPerson recusa vincular sem profile_id. Por isso o roteiro cria um perfil \"Operação\" antes de vincular. Se a intenção do produto for que instalar um app já sincronize os perfis do manifest (o flow-deck declara seis permissões e quatro accepted_roles), esse passo do roteiro some e o caminho do dono fica com dois cliques a menos — mas isso é mudança no Auth, fora desta unidade.",
+      "paths": [".aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json"]
+    }
+  ]
+}

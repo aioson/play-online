@@ -1,0 +1,70 @@
+{
+  "name": "qa-origin-backfill",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 10000,
+  "continue": true,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck",
+      "note": "QA: reprodução do defeito de sincronização de origens (AC-ase-10, AC-ase-14, AC-ase-15). Precondição: Flow Deck instalado com o segundo domínio loja.127.0.0.1.nip.io vinculado — o estado que sso-two-domains deixa"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Vínculo com o Auth\"]"
+    },
+    {
+      "do": "expect",
+      "contains": "Identificador do vínculo",
+      "note": "QA: o identificador do vínculo persistido aparece no detalhe. Dev: o valor é por instalação (o replay original fixava cmtmljxd50027hffezwgpu5cv); o rótulo prova a presença e o RG-smoke reinstala o Flow Deck antes deste roteiro"
+    },
+    {
+      "do": "expect",
+      "text": "loja.127.0.0.1.nip.io",
+      "note": "QA: o app tem um segundo domínio vinculado (apex distinto)"
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Recuperar conexão\"]",
+      "boundary": "POST /services",
+      "ac": [
+        "AC-ase-14",
+        "AC-ase-15"
+      ],
+      "note": "QA: 'Recuperar conexão' refaz o backfill das origens de todos os domínios vinculados"
+    },
+    {
+      "do": "wait",
+      "ms": 6000
+    },
+    {
+      "do": "screenshot",
+      "name": "qa-after-recover"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 60,
+      "note": "QA: estado do vínculo depois do backfill"
+    },
+    {
+      "do": "expect",
+      "text": "Ativo",
+      "ac": [
+        "AC-ase-10",
+        "AC-ase-14",
+        "AC-ase-15"
+      ],
+      "note": "QA: AC-ase-10 exige 'vínculo com o Auth: ativo'. Observado no FAIL: 'Origem pendente' — o Auth recusava o PUT de origens com 400 validation_failed (o painel enviava {allowed_origins}, a rota exige {origins} em schema .strict()). Dev (QA-ASE-402): o cliente envia {origins}; o vínculo fica ativo com as duas origens"
+    }
+  ]
+}

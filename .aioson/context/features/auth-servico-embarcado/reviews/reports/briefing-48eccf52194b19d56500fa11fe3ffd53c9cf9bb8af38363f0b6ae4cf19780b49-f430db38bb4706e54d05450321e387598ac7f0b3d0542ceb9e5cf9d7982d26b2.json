@@ -1,0 +1,178 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:48eccf52194b19d56500fa11fe3ffd53c9cf9bb8af38363f0b6ae4cf19780b49",
+  "feature_slug": "auth-servico-embarcado",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+    "sha256": "7a6799ad32a3c44c39ffc5f3c981ab71c5887db49cfde6917288eae4bae56455"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Pass 1: o problema está separado da solução (JTBD do dono e do cliente; seis falhas verificadas em código), o valor é observável (primeiro app com login instala e autentica sem seed), o escopo tem fatia mínima explícita (Serviços + binding com Bearer + bootstrap seguro) e as promessas do plano-fonte estão mapeadas com estado. Pass 2: ao imaginar o serviço em uso sobram decisões que só o dono ou o @product podem tomar (transporte de e-mail, forma da superfície Serviços, recorte do kit, portal do cliente, PRD único ou por repo) e uma dependência de protótipo. Nenhuma delas invalida o enquadramento; todas estão classificadas em Open questions.",
+  "findings": [
+    {
+      "id": "REVIEW-BRF-001",
+      "lens": "scope",
+      "status": "open",
+      "severity": "warning",
+      "description": "A forma da superfície Serviços (sexta entrada de navegação ou card em Configurações) está aberta e é uma superfície nova de verdade: o painel tem cinco rotas e dois primitivos de UI. Sem protótipo aprovado o @product não pode selar a UX.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "## Proposed solution item 1 e Open question 5; frontmatter prototype: pending"
+        },
+        {
+          "type": "artifact",
+          "path": "apps/panel/lib/nav-items.ts",
+          "detail": "NAV_ITEMS com cinco rotas; comentário F2 retirou Projects/Environments/Services da superfície"
+        }
+      ],
+      "impact": "Bloqueia briefing:approve até o @refiner produzir prototype.html; não bloqueia a leitura do briefing.",
+      "recommendation": "O @refiner constrói o protótipo da superfície Serviços com os estados da tabela da Opção A (não instalado, sem domínio, serviço fora, banco fora, binding falhou) e o dono escolhe a forma sobre ele.",
+      "alternatives": [
+        "Registrar prototype: not_applicable e deixar a forma para o PRD — rejeitado porque workflow-runtime exige protótipo para superfície visual nova."
+      ],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "A forma escolhida pode obrigar um primitivo de navegação novo no design system."
+    },
+    {
+      "id": "REVIEW-BRF-002",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Logo depois do primeiro login funcionar, o usuário final vai clicar em 'esqueci minha senha' e esperar um e-mail. Hoje a entrega SMTP no serviço é stub e a decisão pré-fechada 14 (recovery out-of-band) cobre só o modo embedded.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "Risk 4, Identified gaps 'Kit do usuário final' e Open question 4"
+        },
+        {
+          "type": "artifact",
+          "path": "researchs/jetstream-auth-kit-2026/summary.md",
+          "detail": "tabela de paridade: verificação de e-mail ausente, reset parcial sem entrega"
+        }
+      ],
+      "impact": "Define se verificação de e-mail e reset por link entram no v1 ou se o operador media a recuperação pelo gerenciador.",
+      "recommendation": "Default (b): SMTP opcional, verificação ligada só quando configurado; sem SMTP, recuperação mediada pelo operador como na decisão 14.",
+      "alternatives": [
+        "(a) v1 sem e-mail, verificação desligada, recuperação sempre mediada."
+      ],
+      "confidence": "medium",
+      "owner": "user",
+      "residual_risk": "Sem e-mail, self-registration aberto fica sem verificação e a política open perde valor."
+    },
+    {
+      "id": "REVIEW-BRF-003",
+      "lens": "scope",
+      "status": "open",
+      "severity": "warning",
+      "description": "'Completo como o Jetstream' não tem recorte. A lista de paridade (SRC-02) inclui itens que o plano não cobre (API tokens pessoais, exclusão de conta, teams, passkeys, social). Sem marcar cada item como v1, depois ou fora, o PRD herda escopo aberto.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "Risk 3, Identified gaps 'Kit do usuário final', Open question 8"
+        },
+        {
+          "type": "artifact",
+          "path": "researchs/jetstream-auth-kit-2026/summary.md",
+          "detail": "tabela de paridade com estado por capacidade"
+        }
+      ],
+      "impact": "Tamanho do Theme 4 e da fatia 2; risco de o v1 não fechar.",
+      "recommendation": "@product usa a tabela de SRC-02 como checklist e marca cada linha; sugestão de v1: login, registro por política, recuperação, 2FA com recovery codes, perfil e troca de senha, sessões ativas; depois: API tokens, exclusão de conta, verificação (condicionada a OQ4); fora: teams, passkeys, social.",
+      "alternatives": [
+        "Adotar a lista Fortify padrão (registration, resetPasswords, emailVerification, twoFactorAuthentication) como v1 exato."
+      ],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Itens marcados 'depois' podem ser cobrados como 'completo' pelo dono."
+    },
+    {
+      "id": "REVIEW-BRF-004",
+      "lens": "ownership",
+      "status": "open",
+      "severity": "info",
+      "description": "Três repositórios mudam (aioson-auth: serviço e SDK; aioson-play-online: painel, core e instalador; aioson-play: compatibilidade). O plano-fonte usa um documento com delta por repo; o workflow deste repo gera um PRD por slug.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "Risk 5 e Open question 14"
+        },
+        {
+          "type": "artifact",
+          "path": "plans/auth-online-subdomain.md",
+          "detail": "## 12. Delta por repositório"
+        }
+      ],
+      "impact": "Define onde vivem ACs do Auth e como o @planner sequencia o trabalho cross-repo.",
+      "recommendation": "Um PRD neste repo com seção de delta por repositório e ACs do Auth marcados com target_repo, como a Phase 6 sdk-embedded-auth já fez.",
+      "alternatives": [
+        "PRD separado no repo aioson-auth, com este briefing como fonte."
+      ],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Mudanças no Auth sem PRD local podem ficar sem QA no repo do serviço."
+    },
+    {
+      "id": "REVIEW-BRF-005",
+      "lens": "assumptions",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A afirmação de que o Jetstream está em modo manutenção vem de fontes secundárias; a página oficial consultada (starter-kits 12.x) apenas deixa de citá-lo. O briefing e a pesquisa rotulam isso como provável, não como fato.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "researchs/jetstream-auth-kit-2026/summary.md",
+          "detail": "seção 'Afirmações de fontes secundárias'"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "Risk 6"
+        }
+      ],
+      "impact": "Nenhum sobre escopo; a lista de paridade não depende do status do Jetstream.",
+      "recommendation": "Manter a rotulagem; não pesquisar mais.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "briefing",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-BRF-006",
+      "lens": "user-value",
+      "status": "decision_required",
+      "severity": "info",
+      "description": "O portal do cliente (apps/portal) lê um cookie SSO sem verificar assinatura e não usa o Auth. Se o Auth vira autenticador de 'todos os domínios', o portal é a exceção visível.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "Identified gaps 'Portal do cliente' e Open question 12"
+        },
+        {
+          "type": "artifact",
+          "path": "apps/portal/lib/sso-session.ts",
+          "detail": "decodifica JWT sem verificar; default authenticated: false"
+        }
+      ],
+      "impact": "Escopo da fatia 2 ou fora.",
+      "recommendation": "Fora da fatia 1; o dono decide se o portal entra na fatia 2.",
+      "alternatives": [
+        "Incluir o portal no walkthrough de SSO da Open question 11."
+      ],
+      "confidence": "medium",
+      "owner": "user",
+      "residual_risk": "Portal continua com sessão não verificada até a decisão."
+    }
+  ],
+  "completed_at": "2026-09-04T01:20:00.000Z"
+}

@@ -1,0 +1,37 @@
+{
+  "name": "qa-services-restart-handoff",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "boundary_wait": 8000,
+  "steps": [
+    { "do": "goto", "url": "/services", "ac": "AC-ase-01", "note": "QA: entrada normal do painel, rota do grupo autenticado" },
+    { "do": "expect", "visible": "role=heading[name=\"Serviços\"]", "ac": "AC-ase-01" },
+    { "do": "expect", "target": "role=navigation[name=\"Primary\"]", "contains": "Serviços", "ac": "AC-ase-01" },
+    { "do": "expect", "visible": "role=heading[name=\"Auth\"]", "ac": "AC-ase-01" },
+
+    { "do": "expect", "text": "Ativo", "ac": "AC-ase-02" },
+    { "do": "expect", "text": "1.0.0", "ac": "AC-ase-02" },
+    { "do": "expect", "text": "HTTPS", "ac": "AC-ase-02" },
+    { "do": "expect", "text": "mysql", "ac": "AC-ase-02" },
+    { "do": "expect", "text": "https://auth.127-0-0-1.sslip.io", "ac": "AC-ase-02" },
+
+    { "do": "expect", "hidden": "text=Sinais de atenção", "ac": "AC-ase-03", "note": "QA: serviço de pé, nenhum vínculo falhado, HTTPS real — nenhum sinal ocupa espaço" },
+
+    { "do": "click", "target": "role=button[name=\"Reiniciar\"]", "note": "QA: caminho de cancelar do modal. O veredito de AC-ase-04 vive em qa-restart-defect.json — o caminho de confirmar não reinicia a unit" },
+    { "do": "expect", "text": "Reiniciar o serviço Auth" },
+    { "do": "expect", "contains": "Logins e sessões dos apps publicados ficam indisponíveis" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]" },
+    { "do": "expect", "hidden": "text=Reiniciar o serviço Auth" },
+    { "do": "expect", "text": "Ativo", "note": "QA: cancelar não age" },
+
+    { "do": "click", "target": "role=button[name=\"Abrir gerenciador\"]", "boundary": "POST /services", "ac": "AC-ase-08", "note": "QA: handoff emitido no servidor com o Bearer do dono" },
+    { "do": "wait", "url": "auth.127-0-0-1.sslip.io", "timeout": 60000, "ac": "AC-ase-08" },
+    { "do": "snapshot", "max_lines": 45 },
+    { "do": "expect", "url": "auth.127-0-0-1.sslip.io/auth/apps", "ac": "AC-ase-08", "note": "QA: chegou na lista de Apps do gerenciador, sem novo login" },
+    { "do": "screenshot", "name": "qa-handoff-manager" },
+
+    { "do": "eval", "expression": "(() => { const dump = JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]); return /bearer|ey[jJ][a-zA-Z0-9_-]{6,}/.test(dump) ? 'SECRET_FOUND' : 'no-secret-in-storage'; })()", "equals": "no-secret-in-storage", "ac": "AC-ase-09", "note": "QA: nenhum Bearer/JWT do aioson.com em localStorage ou sessionStorage após o handoff" },
+    { "do": "eval", "expression": "(() => /ey[jJ][a-zA-Z0-9_-]{6,}/.test(document.cookie) ? 'READABLE_TOKEN' : 'no-readable-token')()", "equals": "no-readable-token", "ac": "AC-ase-09", "note": "QA: nenhum token legível por JS em document.cookie — a sessão administrativa é HttpOnly" }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "445d94d5-6350-402a-bc7c-2b6ea7d5db22",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-5.6-terra",
+  "model_resolved": "gpt-5.6-terra",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-09-03T23:53:00-03:00",
+  "finished_at": "2026-09-04T00:00:13.3237445-03:00",
+  "verdict": "FAIL",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-01",
+      "path": "docker/dev-vps",
+      "summary": "O caminho normal https://play.127-0-0-1.sslip.io/services responde HTTP 404 e o snapshot do Chromium mostra \"Página não encontrada\". Assim, o artefato atualmente implantado não contém a rota que o código local implementa; Serviços não é alcançável pela entrada de produção."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-02",
+      "path": "docker/dev-vps",
+      "summary": "Como /services responde 404 antes de executar a página, o operador não vê os estados, a consulta em curso, versão, domínio/protocolo ou provider de banco pela superfície real."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-02",
+      "path": "docker/dev-vps",
+      "summary": "O Auth ativo no docker/dev-vps responde GET /health com {\"status\":\"ok\"}, sem version, e GET /ready com version \"unknown\". Isso contradiz a leitura de versão de /health exigida pelo AC; o src/app.ts local já contém version, portanto o serviço implantado também está defasado."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-03",
+      "path": "docker/dev-vps",
+      "summary": "A rota 404 impede a renderização dos sinais de serviço/banco indisponível, vínculos falhados e domínio sem HTTPS, incluindo os links aos apps."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-service-restart",
+      "ac": "AC-ase-04",
+      "path": "docker/dev-vps",
+      "summary": "Embora sudo -l -U aioson confirme as duas permissões restritas de systemctl para aioson-auth.service, a página que deveria abrir o diálogo de reinício retorna 404. Não foi possível realizar, pelo fluxo do usuário, a ação → authService.restart → estado visível; a capacidade não está entregue no caminho de produção."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-29",
+      "path": "docker/dev-vps",
+      "summary": "Sem sessão, /services retorna 404 em vez de alcançar o layout autenticado e redirecionar para /login."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-30",
+      "path": "docker/dev-vps",
+      "summary": "A rota ausente não permite observar o aviso HTTP, tentar novamente o certificado ou o bloqueio acessível de Abrir gerenciador no fallback sem HTTPS."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Os sete arquivos da unidade estão presentes localmente e as suítes passam, mas o painel servido por docker/dev-vps usa um build sem /services; publique/reprovisione o artefato do painel antes da nova QA. O Auth em execução também é anterior ao src/app.ts atual: /health não inclui version.",
+      "paths": [
+        "apps/panel/app/(panel)/services/page.tsx",
+        "apps/panel/components/features/AuthServiceCard.tsx",
+        "apps/panel/lib/auth-service-actions.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 30 arquivos, 382 testes. auth-service-actions.test.ts aprovou 27 testes cobrindo AC-ase-01, AC-ase-02, AC-ase-03, AC-ase-04, AC-ase-29 e AC-ase-30 contra IF-ase-01/IF-ase-02 simulados.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-04", "AC-ase-29", "AC-ase-30"]
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS — 74 arquivos aprovados, 4 ignorados; 587 testes aprovados, 7 ignorados. Inclui auth-service/monitor.test.ts (27) e api/auth-service-router.test.ts (7).",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-04", "AC-ase-29"]
+    },
+    {
+      "type": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel exec tsc --noEmit",
+      "result": "PASS — sem diagnósticos.",
+      "ac": ["AC-ase-02", "AC-ase-04"]
+    },
+    {
+      "type": "inspection",
+      "command": "rg -n -C 4 \"(/health|version)\" C:\\dev\\services\\aioson-auth\\src\\app.ts",
+      "result": "PASS — o código-fonte local de /health responde status e resolveServiceVersion(); /ready também expõe version e databaseProvider.",
+      "ac": ["AC-ase-02"]
+    },
+    {
+      "type": "smoke",
+      "command": "curl.exe -k -sS -D - -o NUL --max-time 15 https://play.127-0-0-1.sslip.io/services; aioson browser:snapshot . --url=https://play.127-0-0-1.sslip.io/services",
+      "result": "FAIL — HTTP/1.1 404 Not Found. Chromium observou heading \"Página não encontrada\", texto de rota inexistente/movida e apenas o link \"Voltar para Apps\"; nenhum controle da superfície Serviços foi alcançado.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-04", "AC-ase-29", "AC-ase-30"]
+    },
+    {
+      "type": "smoke",
+      "command": "docker exec aioson-vps sh -lc 'sudo -l -U aioson; curl -fsS http://127.0.0.1:3001/health; curl -fsS http://127.0.0.1:3001/ready'",
+      "result": "PARTIAL — sudoers permite somente /usr/bin/systemctl restart aioson-auth.service e status aioson-auth.service; /health retornou {status:ok} sem version; /ready retornou version:unknown e databaseProvider:mysql. O reinício não foi acionado porque a página de produção está indisponível.",
+      "ac": ["AC-ase-02", "AC-ase-04"]
+    },
+    {
+      "type": "rules",
+      "command": "aioson rules:check . --changed",
+      "result": "PASS — RULES=OK; sem violação de regra. Há três avisos MED de documentação/skill, sem bloqueio: tamanho de AuthServiceCard e buildServices, e acoplamento de buildServices.",
+      "ac": ["AC-ase-01", "AC-ase-04"]
+    }
+  ]
+}

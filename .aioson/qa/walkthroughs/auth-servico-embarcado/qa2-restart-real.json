@@ -1,0 +1,24 @@
+{
+  "name": "qa2-restart-real",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 25000,
+  "boundary_wait": 10000,
+  "steps": [
+    { "do": "goto", "url": "/services", "note": "QA passagem 2: AC-ase-04 depois da correcao QA-ASE-401. O estado da unit (MainPID/ActiveEnterTimestamp) e conferido fora do roteiro, antes e depois." },
+    { "do": "expect", "visible": "role=heading[name=\"Auth\"]" },
+    { "do": "expect", "text": "Ativo", "note": "QA: o servico esta de pe antes do pedido" },
+    { "do": "click", "target": "role=button[name=\"Reiniciar\"]", "ac": "AC-ase-04", "note": "QA: o controle real do operador" },
+    { "do": "expect", "text": "Reiniciar o serviço Auth", "ac": "AC-ase-04", "note": "QA: modal do design system nomeando o servico (RULE-ase-04)" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]", "ac": "AC-ase-04", "note": "QA: cancelar primeiro — AC-ase-04 exige que cancelar nao aja" },
+    { "do": "expect", "hidden": "text=Reiniciar o serviço Auth", "ac": "AC-ase-04", "note": "QA: o modal fecha" },
+    { "do": "click", "target": "role=button[name=\"Reiniciar\"]", "ac": "AC-ase-04" },
+    { "do": "click", "target": "role=button[name=\"Reiniciar o serviço\"]", "boundary": "POST /services", "ac": "AC-ase-04", "note": "QA: fronteira real — server action -> tRPC authService.restart -> socket /run/aioson/auth-restart.sock" },
+    { "do": "expect", "text": "Reiniciando…", "ac": "AC-ase-04", "note": "QA: AC-ase-04 exige 'reiniciando' ate /ready responder" },
+    { "do": "expect", "hidden": "text=A unit do Auth falhou ao reiniciar.", "ac": "AC-ase-04", "note": "QA: o alerta do defeito da passagem 1 nao aparece" },
+    { "do": "expect", "hidden": "text=Reinício indisponível", "ac": "AC-ase-04", "note": "QA: o caminho de privilegio existe neste host" },
+    { "do": "expect", "text": "Ativo", "ac": "AC-ase-04", "note": "QA: /ready respondeu e a pagina voltou a Ativo" },
+    { "do": "snapshot", "max_lines": 50, "note": "QA: o que o operador ve depois de confirmar" },
+    { "do": "screenshot", "name": "qa2-restart-real" }
+  ]
+}

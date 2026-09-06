@@ -1,0 +1,16 @@
+{
+  "name": "qa3-origin-remove-only",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 12000,
+  "steps": [
+    { "do": "goto", "url": "/domains", "note": "QA passagem 3, metade 2 do ciclo de AC-ase-14: com qa6.127-0-0-1.sslip.io publicado, origem presente no Auth e /sso/authorize 302 (lidos fora do browser), remover pelo controle de Dominios e reler o mesmo par." },
+    { "do": "expect", "visible": "role=button[name=\"Remover o domínio qa6.127-0-0-1.sslip.io\"]", "ac": "AC-ase-14" },
+    { "do": "click", "target": "role=button[name=\"Remover o domínio qa6.127-0-0-1.sslip.io\"]" },
+    { "do": "expect", "contains": "Remover qa6.127-0-0-1.sslip.io?", "ac": "AC-ase-14" },
+    { "do": "click", "target": "role=button[name=\"Remover domínio\"]", "boundary": "POST /domains", "ac": "AC-ase-14", "note": "QA: fronteira real — unbindDomainAction: proxy.unbind no core seguido do PUT das origens no Auth" },
+    { "do": "reload" },
+    { "do": "expect", "hidden": "text=qa6.127-0-0-1.sslip.io", "ac": "AC-ase-14" }
+  ]
+}

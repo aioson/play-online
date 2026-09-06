@@ -1,0 +1,51 @@
+{
+  "name": "restart-unavailable",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "boundary_wait": 8000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "BR-ase-17: o caminho de privilégio do core sobre a unit do Auth não está disponível — host provisionado antes da unit de socket e não reprovisionado, ou `systemctl stop aioson-auth-restart.socket`. Precondição: `systemctl is-active aioson-auth-restart.socket` diferente de active, Auth ativo."
+    },
+    { "do": "expect", "visible": "role=heading[name=\"Auth\"]" },
+    { "do": "expect", "text": "Ativo", "ac": "AC-ase-04", "note": "o serviço está de pé antes do pedido" },
+    { "do": "click", "target": "role=button[name=\"Reiniciar\"]", "ac": "AC-ase-04" },
+    { "do": "expect", "text": "Reiniciar o serviço Auth", "ac": "AC-ase-04" },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Reiniciar o serviço\"]",
+      "boundary": "POST /services",
+      "ac": "AC-ase-04"
+    },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "contains": "Reinício indisponível",
+      "ac": "AC-ase-04",
+      "note": "a página diz que o reinício está indisponível como causa (BR-ase-17)"
+    },
+    {
+      "do": "expect",
+      "contains": "reexecute o instalador",
+      "ac": "AC-ase-04",
+      "note": "e pede a reexecução do instalador — o caminho de upgrade que instala a unit de socket"
+    },
+    {
+      "do": "expect",
+      "hidden": "text=A unit do Auth falhou ao reiniciar.",
+      "ac": "AC-ase-04",
+      "note": "sem acusar a unit: a causa é o caminho de privilégio, não o serviço"
+    },
+    {
+      "do": "expect",
+      "text": "Ativo",
+      "ac": "AC-ase-04",
+      "note": "o serviço segue no estado em que estava — nenhum reinício parcial"
+    },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "screenshot", "name": "restart-unavailable" }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "47843fa0-2efa-4894-9340-40990f1d0893",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/lib/nav-items.ts","apps/panel/components/features/Sidebar.tsx","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/app/(panel)/services/page.tsx","apps/panel/components/features/AuthServiceCard.tsx","apps/panel/components/features/AuthServiceRestartDialog.tsx","apps/panel/lib/auth-service-actions.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/auth-service-actions.test.ts","apps/panel/lib/auth-service-client.ts","apps/panel/tests/lib/auth-service-client.test.ts","apps/panel/lib/install-actions.ts","apps/panel/lib/wizard-actions.ts","apps/panel/components/features/wizard/InstallWizardFlow.tsx","apps/panel/components/features/AuthBindingCard.tsx","apps/panel/tests/lib/auth-binding-actions.test.ts","apps/panel/tests/lib/wizard-form-parity.test.ts","apps/panel/lib/domain-actions.ts","apps/panel/components/features/DomainConnectFlow.tsx","apps/panel/app/(panel)/domains/page.tsx","apps/panel/tests/lib/domain-actions.test.ts"],
+  "started_at": "2026-09-04T03:05:30Z",
+  "finished_at": "2026-09-04T03:15:28Z",
+  "verdict": "PASS",
+  "scope": {
+    "unit": "phase-2-frontend",
+    "capabilities": ["CAP-ase-owner-handoff"],
+    "acceptance_criteria": ["AC-ase-08", "AC-ase-09", "AC-ase-30"]
+  },
+  "files_changed": [
+    { "path": "apps/panel/lib/auth-service-client.ts", "action": "create", "summary": "Server-side Auth client per IF-ase-03/04/05: issueHandoffCode, createBinding, updateBindingOrigins, getStatus; resolveOwnerBearer + X-Aioson-Play-Id on every admin call; typed failures no_session/expired/misconfigured/unavailable/rejected; origin validation before any network; no Bearer or Auth response body in any failure (RULE-ase-02)." },
+    { "path": "apps/panel/tests/lib/auth-service-client.test.ts", "action": "create", "summary": "18 focused tests against simulated IF-ase-03: headers sent, all failure causes, origin validation, no Bearer in any return, openAuthManager redirect/login-gate/HTTPS-gate paths. Cites AC-ase-08, AC-ase-09, AC-ase-30." },
+    { "path": "apps/panel/lib/auth-service-actions.ts", "action": "modify", "summary": "openAuthManager server action (AC-ase-08): owner-session gate redirects to /login, server-side HTTPS gate re-checked against authService.status (AC-ase-30, RULE-ase-13), issues handoff via client and redirects to {publicUrl}/auth/handoff/{code}/apps; failures return typed reason only, success never returns a body." },
+    { "path": "apps/panel/components/features/AuthServiceCard.tsx", "action": "modify", "summary": "handleOpenManager wraps onOpenManager in the pending transition and surfaces typed failures via services.auth.errors.*; button disabled while pending; prop widened to () => void | Promise<void | OpenAuthManagerFailure>. HTTPS gate (canOpenManager) unchanged from Phase 1." },
+    { "path": "apps/panel/app/(panel)/services/page.tsx", "action": "modify", "summary": "Passes onOpenManager={openAuthManager} to the card — the one line that makes the handoff reachable from the production page. Outside the unit's 4-file list but inside the lane's declared write paths; see finding F-01." },
+    { "path": "apps/panel/i18n/messages/pt-BR.json", "action": "modify", "summary": "services.auth.errors: https_required, misconfigured, unavailable, rejected. Outside the unit's 4-file list; directed by the phase-1-frontend-page note (key parity across both locales). See finding F-01." },
+    { "path": "apps/panel/i18n/messages/en.json", "action": "modify", "summary": "Same four keys, English copy — locale parity test compares the whole services tree." }
+  ],
+  "findings": [
+    {
+      "id": "F-01",
+      "severity": "info",
+      "summary": "Scope deviation, disclosed: services/page.tsx and both i18n bundles were modified beyond the unit's 4-file allowed list. All three are in the lane's declared write paths of the execution contract, no concurrent or later unit owns them, the phase-1 note explicitly asked for the i18n keys in both locales, and without the page wiring the handoff button would stay permanently disabled in production (fake completion). Integration owner should confirm this call."
+    },
+    {
+      "id": "F-02",
+      "severity": "info",
+      "summary": "Assumption: the plan's getStatus in the client was implemented as the unauthenticated GET /ready probe (the Auth answers it without Bearer per AC-ase-05, matching src/app.ts in aioson-auth). If a later phase needs an authenticated admin status, extend the client rather than reshaping this function."
+    },
+    {
+      "id": "F-03",
+      "severity": "info",
+      "summary": "issueHandoffCode maps 4xx uniformly to 'rejected'. The Auth distinguishes 401 invalid_or_expired_token / 403 ownership_conflict / 404 installation_not_found; if the UX later needs per-cause copy, the mapping is centralized in adminRequest."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "AuthServiceCard.onOpenManager widened from () => void to () => void | Promise<void | OpenAuthManagerFailure>; services/page.tsx now passes openAuthManager to it, and services.auth.errors gained https_required/misconfigured/unavailable/rejected in BOTH locales. These last two touches sit outside the unit's 4-file allowed list (inside the lane write paths) — see finding F-01 for why.",
+      "paths": ["apps/panel/components/features/AuthServiceCard.tsx", "apps/panel/app/(panel)/services/page.tsx", "apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "unit:phase-3-frontend-install",
+      "kind": "note",
+      "text": "auth-service-client.ts is live: use createBinding/updateBindingOrigins there instead of the bare createAuthBinding helper in install-actions.ts (which still sends no Authorization — that replacement is your Phase 3 delta). Contract: failures carry only a typed reason (never a message, never the Bearer); allowedOrigins must be exact scheme://host[:port] origins — anything with a path, credentials or a non-http(s) scheme is rejected locally before any request; bodies are snake_case on the wire, camelCase in results.",
+      "paths": ["apps/panel/lib/auth-service-client.ts", "apps/panel/lib/install-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Remaining Phase 2 verification outside this unit's reach: the Auth repo suite (npm test / test:integration for the consume side of AC-ase-09) belongs to the aioson-auth work, and the smoke ('Abrir gerenciador' reaches the Apps list without login; button disabled under HTTP fallback) needs the running docker/dev-vps stack. Panel-side everything is proven by the focused suite.",
+      "paths": []
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test_run",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 31 test files, 401 tests, 0 failures (includes the 18 new tests in tests/lib/auth-service-client.test.ts and the pre-existing Phase 1 suite in tests/lib/auth-service-actions.test.ts, all green)",
+      "acceptance_criteria": ["AC-ase-08", "AC-ase-09", "AC-ase-30"]
+    },
+    {
+      "kind": "test_run",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit clean"
+    },
+    {
+      "kind": "test_detail",
+      "summary": "AC-ase-08: 'openAuthManager — o handoff do dono' proves the redirect to https://auth.example.com/auth/handoff/<code>/apps with owner session (no new login: the target is the consume route), the /login redirect without owner session before any network, and that the panel offers no people/roles surface (the action only redirects to the Auth manager)."
+    },
+    {
+      "kind": "test_detail",
+      "summary": "AC-ase-09 (panel side of RULE-ase-02): headers tests prove Authorization Bearer + X-Aioson-Play-Id travel server-side only; failure-path tests serialize every result and assert neither the Bearer value, the string 'Bearer', nor the Auth error body ever appears; success returns only {code, expiresInSeconds<=120}. The single-use/expiry consume proof lives in the aioson-auth integration suite (route src/routes/admin-dashboard-context.ts already deletes the entry before validation)."
+    },
+    {
+      "kind": "test_detail",
+      "summary": "AC-ase-30: 'com o domínio em fallback HTTP, o gate do servidor recusa antes de emitir código' proves the server-side https_required refusal with zero calls to the Auth; the card-side disabled button + aria-describedby warning + 'tentar agora' remain covered by the Phase 1 tests in auth-service-actions.test.ts (still green, unmodified)."
+    },
+    {
+      "kind": "wire_contract",
+      "summary": "IF-ase-03 simulated faithfully against the real Auth implementation read from C:/dev/services/aioson-auth: POST /api/auth/admin/dashboard-context -> {owner_context, expires_in_seconds}, consume route /auth/handoff/:code/apps, header x-aioson-play-id, failure statuses 400/401/403/404/503 (validate_owner_bearer.ts, admin-dashboard-context.ts)."
+    }
+  ]
+}

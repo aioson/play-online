@@ -1,0 +1,161 @@
+{
+  "name": "clean-install-setup",
+  "feature": "auth-servico-embarcado",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login",
+      "note": "sessão de operador do dev-vps (PANEL_DEV_LOGIN=1); nenhuma credencial é roteirizada. Este roteiro só é verdadeiro numa instalação limpa — o passo do handoff cria o dono, então uma reexecução precisa de um dev-vps recém-provisionado"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "a página Serviços, onde o estado do Auth aparece antes de existir dono"
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 60
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Serviços\"]"
+    },
+    {
+      "do": "expect",
+      "target": "[data-service=\"auth\"] [data-state=\"awaiting_setup\"]",
+      "min": 1,
+      "timeout": 20000,
+      "note": "o card abre em \"Verificando…\" (fallback do Suspense) e só troca de estado quando o status do core chega pelo stream; a asserção seguinte lê o estado resolvido, não o provisório"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-service=\"auth\"] [data-state]').getAttribute('data-state')",
+      "equals": "awaiting_setup",
+      "ac": "AC-ase-05",
+      "note": "instalação limpa: o card do Auth abre em \"aguardando setup\", que é o estado que o monitor deriva de setupRequired em /health ou /ready"
+    },
+    {
+      "do": "expect",
+      "target": "[data-service=\"auth\"]",
+      "contains": "Aguardando setup",
+      "ac": "AC-ase-05",
+      "note": "e o dono lê isso na tela, não só no atributo"
+    },
+    {
+      "do": "goto",
+      "url": "https://auth.127-0-0-1.sslip.io/setup",
+      "note": "a única tela administrativa que responde sem principal — é assim que o primeiro principal passa a existir"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/setup/state',{headers:{accept:'application/json'}});const s=await r.json();return 'status='+r.status+' has_owner='+s.has_owner+' managed_by='+s.managed_by;})()",
+      "equals": "status=200 has_owner=false managed_by=play",
+      "ac": "AC-ase-05",
+      "note": "o próprio Auth confirma o invariante: sem dono, e administrado pelo painel (AUTH_MANAGED_BY=play, gravado por scripts/install.sh)"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/auth/settings',{headers:{accept:'application/json'}});const b=await r.json().catch(()=>({}));return r.status+':'+(b&&b.error&&b.error.code);})()",
+      "equals": "401:setup_pending",
+      "ac": "AC-ase-05",
+      "note": "rota administrativa sem Bearer válido devolve \"aguardando setup\" — não um 500, não um vazamento, não acesso"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/admin/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@admin.com',password:'12345678'})});return 'ok='+r.ok+' status='+(r.status<500);})()",
+      "equals": "ok=false status=true",
+      "ac": "AC-ase-05",
+      "note": "a credencial default do seed do aioson-auth (admin@admin.com / 12345678) não entra: numa instalação limpa esse seed nunca rodou, e docker/dev-vps/seed-auth.sh agora recusa rodar sem AIOSON_SEED_ALLOWED=1"
+    },
+    {
+      "do": "eval",
+      "expression": "['adminToken','adminEmail','aiosonOwnerBearer','aiosonPlayId'].filter((k)=>localStorage.getItem(k)||sessionStorage.getItem(k)).join(',')||'nenhum'",
+      "equals": "nenhum",
+      "ac": "AC-ase-06",
+      "note": "nenhum Bearer administrativo mora no browser — nem antes do handoff"
+    },
+    {
+      "do": "eval",
+      "expression": "getComputedStyle(document.querySelector('.mgmt-screen')).getPropertyValue('--marca').trim().toUpperCase()",
+      "equals": "#E8BA52",
+      "ac": "AC-ase-28",
+      "note": "a tela de setup resolve o ouro da identidade do projeto como token no navegador, não como literal solto"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const el=document.querySelector('.mgmt-form .mgmt-input');el.focus();const cs=getComputedStyle(el);return 'foco='+(document.activeElement===el)+' contorno='+cs.outlineWidth+' '+cs.outlineStyle;})()",
+      "equals": "foco=true contorno=2px solid",
+      "ac": "AC-ase-28",
+      "note": "quem chega por teclado vê onde está: o campo focado ganha contorno de 2px, medido no navegador"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.styleSheets].some((sheet)=>{try{return [...sheet.cssRules].some((rule)=>rule.conditionText&&rule.conditionText.includes('prefers-reduced-motion'))}catch(e){return false}})",
+      "equals": true,
+      "ac": "AC-ase-28",
+      "note": "a folha servida carrega a regra de movimento reduzido (o giro do spinner e as transições param). É evidência do CSS entregue; emular a mídia exige o runner, não a página"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/services",
+      "note": "de volta ao painel para o primeiro handoff do dono"
+    },
+    {
+      "do": "expect",
+      "enabled": "role=button[name=\"Abrir gerenciador\"]",
+      "ac": "AC-ase-06",
+      "note": "com HTTPS emitido para auth.127-0-0-1.sslip.io o botão abre; sem certificado ele fica desabilitado (RULE-ase-13)"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Abrir gerenciador\"]",
+      "boundary": "POST /services",
+      "ac": "AC-ase-06",
+      "note": "a server action emite o código de handoff com o Bearer do dono no servidor e redireciona; o browser nunca vê o Bearer"
+    },
+    {
+      "do": "wait",
+      "text": "Apps conectados",
+      "timeout": 30000,
+      "ac": "AC-ase-06",
+      "note": "primeiro handoff abre a lista de Apps sem tela de login — o dono foi criado sem senha local"
+    },
+    {
+      "do": "expect",
+      "url": "/auth\\.127-0-0-1\\.sslip\\.io\\/auth\\/apps$/",
+      "ac": "AC-ase-06",
+      "note": "o código foi trocado por sessão e apagado da URL (RULE-ase-02); o que sobra é o caminho da lista, sem segredo nenhum nele"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/setup/state',{headers:{accept:'application/json'}});const s=await r.json();return 'has_owner='+s.has_owner+' setup_available='+s.setup_available;})()",
+      "equals": "has_owner=true setup_available=false",
+      "ac": "AC-ase-06",
+      "note": "o dono existe agora, e o setup fechou — a mesma requisição que abriu o gerenciador completou o bootstrap play-managed"
+    },
+    {
+      "do": "eval",
+      "expression": "'sessao_visivel=' + document.cookie.includes('aioson_auth_admin') + ' storage=' + ['adminToken','adminEmail','aiosonOwnerBearer','aiosonPlayId'].filter((k)=>localStorage.getItem(k)||sessionStorage.getItem(k)).length",
+      "equals": "sessao_visivel=false storage=0",
+      "ac": "AC-ase-06",
+      "note": "a sessão administrativa é HttpOnly: o cookie aioson_auth_admin não aparece para o script, e nenhum Bearer foi guardado no browser"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('/api/admin/session',{headers:{accept:'application/json'}});const b=await r.json().catch(()=>({}));return 'status='+r.status+' kind='+(b&&b.principal&&b.principal.kind)+' transport='+(b&&b.principal&&b.principal.transport);})()",
+      "equals": "status=200 kind=aioson_owner transport=session",
+      "ac": "AC-ase-06",
+      "note": "o cookie invisível ao script é o que autentica: o servidor reconhece o principal do dono pela sessão, não por um Bearer no browser"
+    },
+    {
+      "do": "screenshot",
+      "name": "handoff-abriu-o-gerenciador"
+    }
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "feature": "auth-servico-embarcado",
+  "run_id": "8d103867-8aa9-4f71-bb36-4be4f700cb06",
+  "attempt_id": "57bdd970-20ad-4240-bcb3-d0bb7d279fce",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-5.6-terra",
+  "model_resolved": "gpt-5.6-terra",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "5f07d3deb3122a215c5038a51cbc32ee8907dfa38d567dc7bb30f0ad0d9efb92",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/app/(panel)/services/page.tsx",
+    "apps/panel/components/features/AuthServiceCard.tsx",
+    "apps/panel/components/features/AuthServiceRestartDialog.tsx",
+    "apps/panel/lib/auth-service-actions.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/auth-service-actions.test.ts",
+    "apps/panel/lib/auth-service-client.ts",
+    "apps/panel/tests/lib/auth-service-client.test.ts",
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/lib/wizard-actions.ts",
+    "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+    "apps/panel/components/features/AuthBindingCard.tsx",
+    "apps/panel/tests/lib/auth-binding-actions.test.ts",
+    "apps/panel/tests/lib/wizard-form-parity.test.ts",
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/page.tsx",
+    "apps/panel/tests/lib/domain-actions.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-09-04T02:37:00.000Z",
+  "finished_at": "2026-09-04T02:41:21.1995960Z",
+  "verdict": "FAIL",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-01",
+      "path": "apps/panel/app/(panel)/services/page.tsx",
+      "summary": "A entrada local de navegação foi adicionada, mas sua rota de destino não existe. O smoke real em https://play.127-0-0-1.sslip.io/services devolveu 404 e a árvore local de app/(panel) não contém services; assim a página não lista o Auth como serviço de plataforma."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-01",
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "summary": "shell.nav.services está ausente tanto em pt-BR.json quanto em en.json. Sidebar chama t(item.labelKey), logo a entrada renderiza a chave bruta quando a superfície estiver acessível, não \"Serviços\" / \"Services\" como exigido. O teste novo só verifica paridade de chaves ausentes."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-02",
+      "path": "apps/panel/app/(panel)/services/page.tsx",
+      "summary": "Sem a página Serviços, não há estado do Auth, versão de /health, endpoint /ready, indicador de protocolo/domínio, estado em curso ou recuperação para serviço indisponível."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-03",
+      "path": "apps/panel/app/(panel)/services/page.tsx",
+      "summary": "Sem a página Serviços, os três sinais de atenção (serviço ou banco fora, vínculos falhados e auth sem HTTPS) não são apresentados nem conduzem ao app correspondente."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-29",
+      "path": "apps/panel/app/(panel)/services/page.tsx",
+      "summary": "A rota ausente responde 404 antes de alcançar o layout autenticado; o smoke sem sessão observou 404, não o redirecionamento para /login exigido."
+    },
+    {
+      "severity": "critical",
+      "cap": "CAP-ase-services-surface",
+      "ac": "AC-ase-30",
+      "path": "apps/panel/app/(panel)/services/page.tsx",
+      "summary": "A rota ausente não pode exibir o sinal de HTTP sem HTTPS, acionar nova tentativa de certificado, desabilitar Abrir gerenciador ou preservar a criação de vínculos nesse fallback."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "A navegação local já contém exatamente sete itens e /services uma vez, mas a integração não pode considerar CAP-ase-services-surface entregue enquanto apps/panel/app/(panel)/services/page.tsx não existir: o smoke atual retorna 404 antes do gate de sessão.",
+      "paths": [
+        "apps/panel/lib/nav-items.ts",
+        "apps/panel/app/(panel)/services/page.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "A unidade que altera os bundles precisa adicionar shell.nav.services nos dois locales no mesmo change (pt-BR: Serviços; en: Services). A verificação de paridade existente aceita incorretamente a ausência da chave nos dois arquivos.",
+      "paths": [
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/tests/lib/two-channel-curation.test.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 29 arquivos, 355 testes; inclui two-channel-curation.test.ts (10) e nav-active-state.test.ts (8), com NAV_ITEMS de sete entradas e /services marcado como atual.",
+      "ac": ["AC-ase-01"]
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS — 72 arquivos aprovados, 4 ignorados; 553 testes aprovados, 7 ignorados.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-29"]
+    },
+    {
+      "type": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel exec tsc --noEmit",
+      "result": "PASS — saída sem diagnósticos.",
+      "ac": ["AC-ase-01"]
+    },
+    {
+      "type": "inspection",
+      "command": "rg -n -C 5 \"/health|version\" C:\\dev\\services\\aioson-auth\\src\\app.ts",
+      "result": "PASS — o handler /health responde { status: 'ok', version: resolveServiceVersion() }; /ready também inclui version e databaseProvider.",
+      "ac": ["AC-ase-02"]
+    },
+    {
+      "type": "smoke",
+      "command": "curl.exe -k -sS --max-time 20 -D - -o NUL https://play.127-0-0-1.sslip.io/services; aioson browser:snapshot . --url=https://play.127-0-0-1.sslip.io/services",
+      "result": "FAIL — HTTP/1.1 404 Not Found; o snapshot do Chromium mostrou heading 'Página não encontrada', texto de página movida/inexistente e apenas o link 'Voltar para Apps'.",
+      "ac": ["AC-ase-01", "AC-ase-02", "AC-ase-03", "AC-ase-29", "AC-ase-30"]
+    },
+    {
+      "type": "rules",
+      "command": "aioson rules:check . --changed",
+      "result": "PASS — RULES=OK; 0 violações sobre os 4 arquivos alterados da unidade.",
+      "ac": ["AC-ase-01"]
+    }
+  ]
+}
