@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Globe, ExternalLink, Plus } from 'lucide-react';
+import { Globe, ExternalLink, Plus, ShieldAlert } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { prisma } from '../../../lib/db.js';
 import {
@@ -11,13 +11,19 @@ import {
 } from '../../../components/ui/card.js';
 import { EmptyState } from '../../../components/features/EmptyState.js';
 import { AppsAutoRefresh } from '../../../components/features/AppsAutoRefresh.js';
+import { DomainRemoveControl } from '../../../components/features/DomainRemoveControl.js';
 
 // Phase 3 (panel-ui-core, slice 35) — cross-app Domains overview.
-// Read-only v1: bind/unbind happen via CLI (`play-online domain-add` /
-// `domain-rm`) or the per-app detail page (Phase 2 wiring). This page
-// aggregates active app_domains across every app so the operator sees the
-// full TLS surface in one place — cert health, expiries, HTTP-only
-// fallbacks all visible at a glance.
+// Binding happens in `/domains/connect`; removal happens here, per row
+// (`DomainRemoveControl`). This page aggregates active app_domains across
+// every app so the operator sees the full TLS surface in one place — cert
+// health, expiries, HTTP-only fallbacks all visible at a glance.
+//
+// auth-servico-embarcado (CAP-ase-origin-sync, AC-ase-14): the removal control
+// lives here because the origin sync rides on the panel action — the owner
+// Bearer only exists in this server, resolved from the operator's session. The
+// CLI `domain-rm` stays as the ops escape hatch and says so when it leaves an
+// origin behind (QA-ASE-403).
 
 export const dynamic = 'force-dynamic';
 
@@ -48,7 +54,9 @@ export default async function DomainsPage() {
     prisma.appDomain.findMany({
       where: { removedAt: null },
       orderBy: { boundAt: 'desc' },
-      include: { app: { select: { slug: true, status: true } } },
+      // `authBindingStatus` alimenta o indicador por domínio de origem
+      // pendente no Auth (CAP-ase-origin-sync, AC-ase-15).
+      include: { app: { select: { slug: true, status: true, authBindingStatus: true } } },
     }),
     getTranslations('domains'),
   ]);
@@ -153,17 +161,31 @@ export default async function DomainsPage() {
                         {expires && <> · {t('table.expires', { date: expires })}</>}
                       </div>
                     </div>
-                    {tone && certLabel && (
-                      <span
-                        className={`inline-flex items-center gap-2 text-xs font-medium ${tone.label}`}
-                      >
+                    <div className="flex items-center gap-3">
+                      {d.app.authBindingStatus === 'origin_pending' && (
+                        // AC-ase-15: o domínio subiu no Caddy, mas a origem do
+                        // app não está registrada no Auth — login por ele
+                        // ainda não funciona.
+                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warning">
+                          <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
+                          {t('table.originPending')}
+                        </span>
+                      )}
+                      {tone && certLabel && (
                         <span
-                          className={`h-2 w-2 rounded-full ${tone.dot}`}
-                          aria-hidden="true"
-                        />
-                        {certLabel}
-                      </span>
-                    )}
+                          className={`inline-flex items-center gap-2 text-xs font-medium ${tone.label}`}
+                        >
+                          <span
+                            className={`h-2 w-2 rounded-full ${tone.dot}`}
+                            aria-hidden="true"
+                          />
+                          {certLabel}
+                        </span>
+                      )}
+                      {/* AC-ase-14: retirar o domínio aqui retira também a
+                          origem do vínculo no Auth, na mesma operação. */}
+                      <DomainRemoveControl slug={d.app.slug} hostname={d.hostname} />
+                    </div>
                   </li>
                 );
               })}

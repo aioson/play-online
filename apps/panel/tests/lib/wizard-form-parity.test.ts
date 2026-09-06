@@ -1,28 +1,62 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // AC-refound-07 (rule crud-surface-integrity) — paridade create-edit no par de
 // formulários do canal Catálogo: cada variável de ambiente aceita na criação
 // (wizard, step `envs`) continua editável depois (Editar .env), a edição atinge
 // o registro certo (o app pelo slug, não o vizinho) e nada é enviado sem sessão
 // de owner. O teste dirige as actions reais, não a página.
+//
+// auth-servico-embarcado Phase 3 (AC-ase-10, AC-ase-11, AC-ase-13) — o step
+// de auth do wizard contra IF-ase-04 simulado: o vínculo criado com a origem
+// do hostname injeta os VITE_* nos envs antes do start_install; a falha
+// tipada bloqueia o avanço; `requires_auth_embedded` avança sem vínculo.
+
+const { AUTH_URL, OWNER_BEARER, BINDING_ID } = vi.hoisted(() => ({
+  AUTH_URL: 'https://auth.play.example.com',
+  OWNER_BEARER: 'aioson-com-owner-bearer-s3cr3t0',
+  BINDING_ID: 'bind-0009',
+}));
 
 const mocks = vi.hoisted(() => {
   const state: {
     sessionId?: string;
     activeSession: null | { ownerUserId: string };
     mutationResult: { ok: true; data: unknown } | { ok: false; errorMessage: string };
+    /** Resultado por procedure — o fallback continua `mutationResult`. */
+    resultsByProcedure: Record<
+      string,
+      { ok: true; data: unknown } | { ok: false; errorMessage: string }
+    >;
     mutations: Array<{ procedure: string; input: unknown }>;
     savedSession: Record<string, unknown>;
+    bearer:
+      | { ok: true; bearer: string; ownerUserId: string }
+      | { ok: false; reason: 'no_session' | 'expired' | 'misconfigured' };
+    fetchQueue: Array<Response | Error>;
+    fetchCalls: Array<{ url: string; init?: RequestInit }>;
   } = {
     sessionId: 'sess-owner',
     activeSession: { ownerUserId: 'usr_owner' },
     mutationResult: { ok: true, data: {} },
+    resultsByProcedure: {},
     mutations: [],
     savedSession: {},
+    bearer: { ok: true, bearer: OWNER_BEARER, ownerUserId: 'usr_owner' },
+    fetchQueue: [],
+    fetchCalls: [],
   };
+
+  const fetchImpl = vi.fn(async (url: string | URL, init?: RequestInit) => {
+    state.fetchCalls.push({ url: String(url), init });
+    const next = state.fetchQueue.shift();
+    if (!next) throw new Error('no response queued');
+    if (next instanceof Error) throw next;
+    return next;
+  });
 
   return {
     state,
+    fetchImpl,
     redirect: vi.fn((path: string) => {
       const err = new Error('NEXT_REDIRECT');
       Object.assign(err, { path });
@@ -31,11 +65,11 @@ const mocks = vi.hoisted(() => {
     revalidatePath: vi.fn(),
     mutationCall: vi.fn(async (procedure: string, input: unknown) => {
       state.mutations.push({ procedure, input });
-      return state.mutationResult;
+      return state.resultsByProcedure[procedure] ?? state.mutationResult;
     }),
     queryCall: vi.fn(async (procedure: string, input: unknown) => {
       state.mutations.push({ procedure, input });
-      return state.mutationResult;
+      return state.resultsByProcedure[procedure] ?? state.mutationResult;
     }),
   };
 });
@@ -63,9 +97,23 @@ vi.mock('../../lib/session-store.js', () => ({
     }
   },
 }));
+vi.mock('../../lib/owner-bearer.js', () => ({
+  resolveOwnerBearer: vi.fn(async () => mocks.state.bearer),
+}));
+vi.mock('../../lib/installation-store.js', () => ({
+  PrismaInstallationStore: class {
+    async get() {
+      return { aiosonPlayId: 'inst-play-0001' };
+    }
+  },
+}));
 
 import { saveAppEnvAction } from '../../lib/env-actions.js';
-import { advanceWizardStep, prepareWizardSession } from '../../lib/wizard-actions.js';
+import {
+  advanceWizardAuthStep,
+  advanceWizardStep,
+  prepareWizardSession,
+} from '../../lib/wizard-actions.js';
 
 const CREATE_FIELDS = ['APP_KEY', 'SMTP_HOST', 'FEATURE_FLAG'] as const;
 
@@ -75,6 +123,7 @@ describe('catalog install: create-edit field parity', () => {
     mocks.state.sessionId = 'sess-owner';
     mocks.state.activeSession = { ownerUserId: 'usr_owner' };
     mocks.state.mutationResult = { ok: true, data: {} };
+    mocks.state.resultsByProcedure = {};
     mocks.state.mutations = [];
   });
 
@@ -201,5 +250,109 @@ describe('catalog install: create-edit field parity', () => {
       ok: false,
       errorMessage: 'marketplace download failed (checksum_mismatch)',
     });
+  });
+});
+
+describe('catalog install: wizard auth binding step (CAP-ase-app-binding)', () => {
+  const wizardSession = (overrides: Record<string, unknown> = {}) => ({
+    ok: true as const,
+    data: {
+      sessionId: 'sess-1',
+      appSlug: 'flow-deck',
+      manifestVersion: '1.0.0',
+      step: 'auth',
+      hostname: 'deck.example.com',
+      requiresAuthEmbedded: false,
+      errorMessage: null,
+      errorStep: null,
+      ...overrides,
+    },
+  });
+
+  const bindingResponse = () =>
+    new Response(JSON.stringify({ binding_id: BINDING_ID }), {
+      status: 201,
+      headers: { 'content-type': 'application/json' },
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal('fetch', mocks.fetchImpl);
+    process.env.AIOSON_AUTH_URL = AUTH_URL;
+
+    mocks.state.sessionId = 'sess-owner';
+    mocks.state.activeSession = { ownerUserId: 'usr_owner' };
+    mocks.state.bearer = { ok: true, bearer: OWNER_BEARER, ownerUserId: 'usr_owner' };
+    mocks.state.mutationResult = { ok: true, data: {} };
+    mocks.state.resultsByProcedure = {
+      'installWizard.get': wizardSession(),
+      'installWizard.advance': { ok: true, data: { sessionId: 'sess-1', step: 'review' } },
+    };
+    mocks.state.mutations = [];
+    mocks.state.fetchQueue = [];
+    mocks.state.fetchCalls = [];
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.AIOSON_AUTH_URL;
+  });
+
+  it('AC-ase-10: the auth step creates the binding with the hostname origin and injects non-empty VITE envs before start_install', async () => {
+    mocks.state.fetchQueue = [bindingResponse()];
+
+    const result = await advanceWizardAuthStep('sess-1', { APP_KEY: 'k-created' });
+
+    expect(result).toEqual({ ok: true, step: 'review' });
+
+    // IF-ase-04 com o Bearer do dono e a origem pública do hostname do app.
+    const [call] = mocks.state.fetchCalls;
+    expect(call!.url).toBe(`${AUTH_URL}/api/auth/admin/bindings`);
+    expect((call!.init?.headers as Record<string, string>)['authorization']).toBe(
+      `Bearer ${OWNER_BEARER}`,
+    );
+    const body = JSON.parse(String(call!.init?.body)) as Record<string, unknown>;
+    expect(body['app_slug']).toBe('flow-deck');
+    expect(body['allowed_origins']).toEqual(['https://deck.example.com']);
+
+    // O advance levou os envs coletados + os dois VITE_* não vazios.
+    const advance = mocks.state.mutations.find((m) => m.procedure === 'installWizard.advance')!;
+    const env = (advance.input as { data: { env: Record<string, string> } }).data.env;
+    expect(env['APP_KEY']).toBe('k-created');
+    expect(env['VITE_AIOSON_AUTH_URL']).toBe(AUTH_URL);
+    expect(env['VITE_AIOSON_AUTH_BINDING_ID']).toBe(BINDING_ID);
+    expect(env['VITE_AIOSON_AUTH_URL']).not.toBe('');
+    expect(env['VITE_AIOSON_AUTH_BINDING_ID']).not.toBe('');
+  });
+
+  it.each([
+    ['owner session missing', () => (mocks.state.bearer = { ok: false, reason: 'no_session' }), 'no_session'],
+    ['auth service down', () => mocks.state.fetchQueue.push(new Error('ECONNREFUSED')), 'unavailable'],
+    ['bearer rejected', () => mocks.state.fetchQueue.push(new Response('nope', { status: 401 })), 'rejected'],
+  ])('AC-ase-11: %s blocks the advance with the typed cause', async (_label, arrange, reason) => {
+    arrange();
+
+    const result = await advanceWizardAuthStep('sess-1', { APP_KEY: 'k' });
+
+    expect(result).toEqual({ ok: false, reason });
+    // O wizard não avançou: a falha nunca é engolida (AC-ase-11).
+    expect(
+      mocks.state.mutations.filter((m) => m.procedure === 'installWizard.advance'),
+    ).toHaveLength(0);
+  });
+
+  it('AC-ase-13: requires_auth_embedded advances without any binding and without VITE injection', async () => {
+    mocks.state.resultsByProcedure['installWizard.get'] = wizardSession({
+      requiresAuthEmbedded: true,
+    });
+
+    const result = await advanceWizardAuthStep('sess-1', { APP_KEY: 'k' });
+
+    expect(result).toEqual({ ok: true, step: 'review' });
+    expect(mocks.state.fetchCalls).toHaveLength(0);
+
+    const advance = mocks.state.mutations.find((m) => m.procedure === 'installWizard.advance')!;
+    const env = (advance.input as { data: { env: Record<string, string> } }).data.env;
+    expect(env).toEqual({ APP_KEY: 'k' });
   });
 });

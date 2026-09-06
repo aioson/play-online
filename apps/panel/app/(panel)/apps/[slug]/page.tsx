@@ -16,6 +16,8 @@ import { DeploySection } from '../../../../components/features/DeploySection.js'
 import { UpdateAppButton } from '../../../../components/features/UpdateAppButton.js';
 import { ManagedDatabaseCard } from '../../../../components/features/ManagedDatabaseCard.js';
 import { DeployChannelCard } from '../../../../components/features/DeployChannelCard.js';
+import { AuthBindingCard } from '../../../../components/features/AuthBindingCard.js';
+import type { AuthBindingStatus } from '../../../../lib/install-actions.js';
 // From `lib/`, never from the card: the card is a `'use client'` module, and
 // calling one of its exports during this server render throws at runtime
 // (`Attempted to call resolveAppChannelCards() from the server`).
@@ -239,6 +241,17 @@ export default async function AppDetailPage({
         />
 
         <ManagedDatabaseCard appSlug={app.slug} databases={managedDatabases} />
+
+        {/* auth-servico-embarcado (AC-ase-10, AC-ase-13): the binding state the
+            install persisted — active, failed with its cause, origin pending —
+            and "recriar vínculo". An embedded app shows the card in its
+            embedded state, without recreate: there is no binding to recreate
+            (RULE-ase-06). */}
+        <AuthBindingCard
+          slug={app.slug}
+          bindingId={app.authBindingId}
+          status={(app.authBindingStatus as AuthBindingStatus | null) ?? null}
+        />
 
         <PortsCard ports={app.ports.map((p) => ({ processName: p.processName, port: p.port, kind: p.kind }))} />
 

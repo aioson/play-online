@@ -10,12 +10,18 @@ import {
   bindDomainAction,
   probeHostnameAction,
   retryCertAction,
+  retryOriginSyncAction,
 } from '../../lib/domain-actions.js';
 
 // Refoundation Phase 2 (AC-refound-04, BR-refound-01, BR-refound-08) — guia de
 // três passos: mostrar o IP do VPS → validar a propagação → emitir HTTPS.
 // Nenhum registro é criado em provedor: o cliente cria o A/CNAME e o painel
 // confere. Quando o TLS falha, o vhost segue em HTTP-only com "tentar agora".
+//
+// auth-servico-embarcado Phase 3 (CAP-ase-origin-sync, AC-ase-15) — quando o
+// bind conclui no Caddy mas a origem não chega ao Auth, o guia mostra "origem
+// não registrada no Auth" com "tentar de novo"; o aviso some quando o reenvio
+// sincroniza.
 
 export interface DomainAppOption {
   slug: string;
@@ -42,6 +48,7 @@ function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
   });
   const [phase, setPhase] = useState<Phase>('dns');
   const [certStatus, setCertStatus] = useState<string | null>(null);
+  const [originPending, setOriginPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -92,6 +99,7 @@ function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
           return;
         }
         setCertStatus(result.certStatus ?? 'pending');
+        setOriginPending(result.originSync?.status === 'origin_pending');
         setPhase('bound');
       });
     },
@@ -100,6 +108,14 @@ function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
       startTransition(async () => {
         const result = await retryCertAction(slug);
         if (!result.ok) setError(result.errorMessage ?? t('errors.retryFailed'));
+      });
+    },
+    originPending,
+    runRetryOriginSync: () => {
+      setError(null);
+      startTransition(async () => {
+        const state = await retryOriginSyncAction(slug);
+        setOriginPending(state.status === 'origin_pending');
       });
     },
   };
@@ -145,6 +161,41 @@ export function DomainConnectFlow({ apps, detectedIp, detectionFailed }: DomainC
         isPending={flow.isPending}
         onRetry={flow.runRetryCert}
       />
+
+      {flow.phase === 'bound' && flow.originPending && (
+        <OriginSyncNotice isPending={flow.isPending} onRetry={flow.runRetryOriginSync} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * AC-ase-15 — o bind concluiu no Caddy, mas a origem não foi registrada no
+ * Auth: o login por este domínio ainda não funciona. "Tentar de novo" reenvia
+ * as origens (IF-ase-05) sem refazer o bind.
+ */
+function OriginSyncNotice({
+  isPending,
+  onRetry,
+}: {
+  isPending: boolean;
+  onRetry: () => void;
+}) {
+  const t = useTranslations('domains.connect');
+
+  return (
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-warning/30 bg-warning/5 p-3 text-sm"
+      role="alert"
+    >
+      <span className="flex items-start gap-2">
+        <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+        <span>{t('originSync.notRegistered')}</span>
+      </span>
+      <Button size="sm" variant="outline" onClick={onRetry} disabled={isPending}>
+        <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />
+        {t('originSync.retry')}
+      </Button>
     </div>
   );
 }

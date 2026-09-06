@@ -8,9 +8,11 @@ import { AlertTriangle, Eye, EyeOff } from 'lucide-react';
 import { Button } from '../../ui/button.js';
 import { WizardStepper, type WizardStepId } from './WizardStepper.js';
 import {
+  advanceWizardAuthStep,
   advanceWizardStep,
   cancelWizardSession,
   prepareWizardSession,
+  type WizardAuthBindingFailure,
   type WizardPrepareResult,
 } from '../../../lib/wizard-actions.js';
 
@@ -20,6 +22,12 @@ import {
 // O hostname é opcional aqui: a validação de propagação DNS pertence ao guia
 // de domínio (Fase 2). Os envs coletados são cifrados core-side antes de
 // tocarem o banco.
+//
+// auth-servico-embarcado Phase 3 (AC-ase-10, AC-ase-11, AC-ase-13) — o step
+// de auth virou o "vínculo com o Auth": app sem `requires_auth_embedded`
+// passa por ele (cria o vínculo e injeta os VITE_* nos envs); app embedded
+// pula o step e mantém o contrato da Phase 6 (RULE-ase-06). A falha do
+// vínculo aparece com a causa e um "Tentar de novo" que refaz só o vínculo.
 
 type PreparedBuild = NonNullable<WizardPrepareResult['data']>;
 type EnvField = PreparedBuild['envFields'][number];
@@ -47,6 +55,7 @@ function useWizardSession(sessionId: string, initialStep: WizardStepId, initialH
   const [prepared, setPrepared] = useState<PreparedBuild | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bindingFailure, setBindingFailure] = useState<WizardAuthBindingFailure | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const prepare = useCallback(async () => {
@@ -92,6 +101,27 @@ function useWizardSession(sessionId: string, initialStep: WizardStepId, initialH
     });
   };
 
+  // AC-ase-10/AC-ase-11: o avanço do step de auth cria o vínculo server-side.
+  // `values` só é autoritativo quando o prepare rodou neste mount — depois de
+  // um reload os envs coletados vivem cifrados core-side e não são reenviados.
+  const advanceAuth = () => {
+    setError(null);
+    setBindingFailure(null);
+    startTransition(async () => {
+      const result = await advanceWizardAuthStep(sessionId, prepared ? values : null);
+      if (!result.ok) {
+        if (result.reason) setBindingFailure(result.reason);
+        else setError(result.errorMessage ?? t('advanceFailed'));
+        return;
+      }
+      if (result.step === 'installing') {
+        router.push(`/install/stream?sessionId=${sessionId}`);
+        return;
+      }
+      if (result.step) setStep(result.step as WizardStepId);
+    });
+  };
+
   const cancel = () => {
     startTransition(async () => {
       await cancelWizardSession(sessionId);
@@ -108,7 +138,9 @@ function useWizardSession(sessionId: string, initialStep: WizardStepId, initialH
     prepared,
     preparing,
     error,
+    bindingFailure,
     advance,
+    advanceAuth,
     nav: { isPending, onCancel: cancel },
   };
 }
@@ -130,7 +162,9 @@ export function InstallWizardFlow({
     prepared,
     preparing,
     error,
+    bindingFailure,
     advance,
+    advanceAuth,
     nav,
   } = useWizardSession(sessionId, initialStep, initialHostname);
 
@@ -142,7 +176,7 @@ export function InstallWizardFlow({
         appSlug={appSlug}
         version={version}
         step={step}
-        skipAuth={!requiresAuthEmbedded}
+        skipAuth={requiresAuthEmbedded}
       />
 
       <StepError message={error} />
@@ -164,11 +198,18 @@ export function InstallWizardFlow({
           fields={prepared?.envFields ?? []}
           values={values}
           onValueChange={setValue}
-          onNext={() => advance(requiresAuthEmbedded ? 'advance' : 'skip_auth', { env: values })}
+          onNext={() => advance(requiresAuthEmbedded ? 'skip_auth' : 'advance', { env: values })}
         />
       )}
 
-      {step === 'auth' && <AuthStep {...nav} onNext={() => advance('advance')} />}
+      {step === 'auth' && (
+        <AuthStep
+          {...nav}
+          requiresAuthEmbedded={requiresAuthEmbedded}
+          bindingFailure={bindingFailure}
+          onNext={requiresAuthEmbedded ? () => advance('advance') : advanceAuth}
+        />
+      )}
 
       {step === 'review' && (
         <ReviewStep
@@ -395,12 +436,46 @@ function EnvFieldInput({
   );
 }
 
-function AuthStep({ onNext, ...nav }: StepNavProps & { onNext: () => void }) {
+function AuthStep({
+  requiresAuthEmbedded,
+  bindingFailure,
+  onNext,
+  ...nav
+}: StepNavProps & {
+  requiresAuthEmbedded: boolean;
+  bindingFailure: WizardAuthBindingFailure | null;
+  onNext: () => void;
+}) {
   const t = useTranslations('wizard');
+
+  // Contrato embedded (Phase 6): step informativo, nenhum vínculo. Na rota
+  // nova esse ramo só aparece se uma sessão antiga parou aqui (AC-ase-13).
+  if (requiresAuthEmbedded) {
+    return (
+      <section className="space-y-4 rounded-md border border-border bg-card p-5">
+        <StepSection title={t('auth.title')} body={t('auth.body')} />
+        <StepFooter {...nav} onNext={onNext} nextLabel={t('next')} />
+      </section>
+    );
+  }
+
   return (
-    <section className="space-y-4 rounded-md border border-border bg-card p-5">
-      <StepSection title={t('auth.title')} body={t('auth.body')} />
-      <StepFooter {...nav} onNext={onNext} nextLabel={t('next')} />
+    <section className="space-y-4 rounded-md border border-border bg-card p-5" data-step="auth-binding">
+      <StepSection title={t('auth.bindingTitle')} body={t('auth.bindingBody')} />
+      {bindingFailure && (
+        <p
+          role="alert"
+          data-binding-failure={bindingFailure}
+          className="rounded-sm border border-danger/30 bg-danger/5 p-3 text-sm text-danger"
+        >
+          {t(`auth.failure.${bindingFailure}`)}
+        </p>
+      )}
+      <StepFooter
+        {...nav}
+        onNext={onNext}
+        nextLabel={bindingFailure ? t('auth.retry') : t('auth.createBinding')}
+      />
     </section>
   );
 }

@@ -3,7 +3,14 @@
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 
+import {
+  authServicePublicUrl,
+  createBinding,
+  isValidPublicOrigin,
+} from './auth-service-client.js';
 import { prisma } from './db.js';
+import { fetchMarketplaceCatalog } from './aioson-com-client.js';
+import { aiosonComBaseUrl, resolveOwnerBearer } from './owner-bearer.js';
 import { mutationCall, queryCall } from './internal-api.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
@@ -186,6 +193,114 @@ export async function getWizardSession(sessionId: string) {
     errorMessage: string | null;
     errorStep: string | null;
   }>('installWizard.get', { sessionId });
+}
+
+/** As cinco causas tipadas do cliente do Auth — o step traduz cada uma. */
+export type WizardAuthBindingFailure =
+  | 'no_session'
+  | 'expired'
+  | 'misconfigured'
+  | 'unavailable'
+  | 'rejected';
+
+export interface WizardAuthStepResult {
+  ok: boolean;
+  step?: string;
+  /** Causa tipada da falha do vínculo — bloqueia o avanço (AC-ase-11). */
+  reason?: WizardAuthBindingFailure;
+  errorMessage?: string;
+}
+
+/**
+ * auth-servico-embarcado Phase 3 (CAP-ase-app-binding, AC-ase-10, AC-ase-11,
+ * AC-ase-13) — o step de auth do wizard do Catálogo. Com o hostname já
+ * conhecido, cria o vínculo no Auth (IF-ase-04, idempotente por slug) com a
+ * origem pública do app e injeta `VITE_AIOSON_AUTH_URL` e
+ * `VITE_AIOSON_AUTH_BINDING_ID` nos envs antes do `start_install`. A falha
+ * volta como causa tipada e o wizard NÃO avança — o operador vê a causa e
+ * "tentar de novo". App com `requires_auth_embedded` avança sem vínculo
+ * (RULE-ase-06).
+ *
+ * `env` é o formulário que o cliente segura; `null` sinaliza que a página foi
+ * recarregada no step de auth e os envs autoritativos já estão cifrados
+ * core-side — nesse caso o avanço não reenvia envs (reenviar só os VITE
+ * substituiria o formulário armazenado).
+ */
+export async function advanceWizardAuthStep(
+  sessionId: string,
+  env: Record<string, string> | null,
+): Promise<WizardAuthStepResult> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const session = await queryCall<{
+    appSlug: string;
+    hostname: string | null;
+    requiresAuthEmbedded: boolean;
+  }>('installWizard.get', { sessionId });
+  if (!session.ok) {
+    return { ok: false, errorMessage: session.errorMessage };
+  }
+
+  // RULE-ase-06 / AC-ase-13: embedded mantém o contrato — nenhum vínculo.
+  if (session.data.requiresAuthEmbedded) {
+    return advanceWizardStep(sessionId, 'advance', env ? { env } : undefined);
+  }
+
+  const hostname = session.data.hostname?.trim().toLowerCase() ?? '';
+  const origin = hostname ? `https://${hostname}` : null;
+  const binding = await createBinding({
+    appSlug: session.data.appSlug,
+    appName: await resolveCatalogAppName(session.data.appSlug),
+    acceptedRoles: ['admin', 'operator'],
+    allowedOrigins: origin && isValidPublicOrigin(origin) ? [origin] : [],
+  });
+  if (!binding.ok) {
+    return { ok: false, reason: binding.reason };
+  }
+
+  // Best-effort: o registro do app só nasce durante o install; numa
+  // reinstalação ele já existe e o status persiste agora. O caminho normal é
+  // persistido pelo integrador do install (ver relatório da unit).
+  await mutationCall('apps.setAuthBinding', {
+    slug: session.data.appSlug,
+    bindingId: binding.bindingId,
+    status: origin ? 'active' : 'origin_pending',
+  });
+
+  const authUrl = authServicePublicUrl();
+  const bindingEnv: Record<string, string> = {
+    ...(authUrl ? { VITE_AIOSON_AUTH_URL: authUrl } : {}),
+    VITE_AIOSON_AUTH_BINDING_ID: binding.bindingId,
+  };
+
+  // Com o formulário em mãos, os envs vão inteiros. Sem ele (página
+  // recarregada neste step), só o vínculo entra, como patch sobre o que o
+  // core já guarda cifrado — reenviar um objeto parcial substituiria tudo.
+  return advanceWizardStep(
+    sessionId,
+    'advance',
+    env ? { env: { ...env, ...bindingEnv } } : { envPatch: bindingEnv },
+  );
+}
+
+/**
+ * The name the manager shows for the binding. The wizard session only holds
+ * the slug; the Catalog entry, read under the owner's identity as the detail
+ * page does, has the display name. The Catalog being out never blocks the
+ * install: the slug is the fallback.
+ */
+async function resolveCatalogAppName(slug: string): Promise<string> {
+  try {
+    const owner = await resolveOwnerBearer();
+    if (!owner.ok) return slug;
+    const catalog = await fetchMarketplaceCatalog(owner.bearer, aiosonComBaseUrl());
+    if (catalog.ok !== true) return slug;
+    const entry = catalog.apps.find((app) => app.slug === slug) as { name?: unknown } | undefined;
+    return typeof entry?.name === 'string' && entry.name.trim() ? entry.name.trim() : slug;
+  } catch {
+    return slug;
+  }
 }
 
 export async function getWizardLogs(sessionId: string, afterSeq: number = 0) {

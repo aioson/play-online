@@ -1,12 +1,20 @@
 'use server';
 
 import { exec, execFile, spawn } from 'node:child_process';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
+import {
+  authServicePublicUrl,
+  createBinding,
+  isValidPublicOrigin,
+  type AuthServiceClientFailure,
+} from './auth-service-client.js';
 import { prisma } from './db.js';
 import { getGitHubAccessToken } from './github-client.js';
+import { mutationCall, queryCall } from './internal-api.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
 
@@ -80,21 +88,44 @@ export async function installFromGitHub(data: {
     steps.push('create_database');
     const appDbUrl = await createAppDatabase(safeSlug);
 
-    // Step 4 — create auth binding
+    // Step 4 — create auth binding (AC-ase-10, AC-ase-11, AC-ase-13).
+    // RULE-ase-06: todo app instalado recebe vínculo, exceto quando o
+    // manifest do repositório clonado declara `requires_auth_embedded` — esse
+    // mantém o contrato embedded da Phase 6. A falha do vínculo nunca é
+    // engolida: o install termina aqui com a causa tipada e "tente de novo".
     steps.push('auth_binding');
-    const authUrl = process.env.AIOSON_AUTH_URL;
+    const manifestFacts = await readManifestAuthFacts(installDir);
+    const requiresAuthEmbedded = manifestFacts.requiresAuthEmbedded;
+    const authUrl = authServicePublicUrl();
     let bindingId: string | null = null;
-    if (authUrl) {
-      try { bindingId = await createAuthBinding(authUrl, safeSlug); } catch { /* continue */ }
+    let bindingStatus: AuthBindingStatus = 'embedded';
+    if (!requiresAuthEmbedded) {
+      // Instalação pelo Repositório ainda não tem domínio público: o vínculo
+      // nasce sem origem e fica `origin_pending` até o bind de domínio
+      // (CAP-ase-origin-sync) registrar a origem no Auth.
+      const binding = await createBinding({
+        appSlug: safeSlug,
+        appName: manifestFacts.name ?? safeSlug,
+        acceptedRoles: ['admin', 'operator'],
+        allowedOrigins: [],
+      });
+      if (!binding.ok) {
+        throw new Error(
+          `vínculo com o Auth falhou (${binding.reason}): ${AUTH_BINDING_FAILURE_HINTS[binding.reason]}`,
+        );
+      }
+      bindingId = binding.bindingId;
+      bindingStatus = 'origin_pending';
     }
 
     // Step 5 — write .env BEFORE npm install (some packages read env at install)
     steps.push('write_env');
     const envVars: Record<string, string> = { PORT: String(port) };
     if (appDbUrl) envVars['DATABASE_URL'] = appDbUrl;
-    if (authUrl) {
+    if (bindingId && authUrl) {
+      // AC-ase-10: os dois valores chegam não vazios ao .env do app.
       envVars['VITE_AIOSON_AUTH_URL'] = authUrl;
-      if (bindingId) envVars['VITE_AIOSON_AUTH_BINDING_ID'] = bindingId;
+      envVars['VITE_AIOSON_AUTH_BINDING_ID'] = bindingId;
     }
     await mkdir(installDir, { recursive: true });
     const envContent = Object.entries(envVars).map(([k, v]) => `${k}=${v}`).join('\n') + '\n';
@@ -146,6 +177,19 @@ export async function installFromGitHub(data: {
       data: { appId: app.id, crashState: 'ok', restartCount60s: 0 },
     });
 
+    // Persistência do vínculo no registro do app, via core (que audita): é
+    // daqui que o card do detalhe lê "ativo / origem pendente / embedded"
+    // (AC-ase-10, AC-ase-13). Falha de persistência também não é engolida.
+    steps.push('persist_auth_binding');
+    const persisted = await mutationCall('apps.setAuthBinding', {
+      slug: safeSlug,
+      bindingId,
+      status: bindingStatus,
+    });
+    if (!persisted.ok) {
+      throw new Error(`persistência do vínculo com o Auth falhou: ${persisted.errorMessage}`);
+    }
+
     // Step 10 — start the app process
     steps.push('start_app');
     const startScript = (await hasScript(installDir, 'start')) ? 'npm start' : 'npm run dev';
@@ -181,6 +225,7 @@ export async function installFromGitHub(data: {
         branch: data.branch,
         commit: commitHash,
         healthy,
+        authBinding: bindingStatus,
       },
     });
 
@@ -334,14 +379,117 @@ async function allocatePort(): Promise<number> {
   throw new Error('No ports available in range 3300-3499');
 }
 
-async function createAuthBinding(authUrl: string, appSlug: string): Promise<string> {
-  const res = await fetch(`${authUrl}/api/auth/admin/bindings`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ app_slug: appSlug, app_name: appSlug, accepted_roles: ['admin', 'user'] }),
+// ─── auth binding (CAP-ase-app-binding) ───────────────────────────────────────
+
+export type AuthBindingStatus = 'active' | 'failed' | 'origin_pending' | 'embedded';
+
+/**
+ * AC-ase-11 — a causa tipada do cliente vira texto com "tente de novo".
+ * Nenhum ramo carrega o Bearer nem detalhe interno do Auth (RULE-ase-02).
+ */
+const AUTH_BINDING_FAILURE_HINTS: Record<AuthServiceClientFailure, string> = {
+  no_session: 'sem sessão do dono nesta instalação — entre de novo e tente de novo.',
+  expired: 'a sessão do dono expirou — entre de novo e tente de novo.',
+  misconfigured: 'o serviço de Auth não está configurado nesta instalação — verifique em Serviços.',
+  unavailable: 'o Auth não respondeu — verifique o serviço em Serviços e tente de novo.',
+  rejected: 'o Auth recusou a credencial do dono ou a origem — tente de novo.',
+};
+
+/**
+ * RULE-ase-06 — o `manifest.json` do repositório clonado decide o contrato:
+ * `requires_auth_embedded` mantém o modo embedded e não recebe vínculo
+ * (AC-ase-13). Sem manifest (repo livre), o app entra no contrato do serviço.
+ */
+interface ManifestAuthFacts {
+  requiresAuthEmbedded: boolean;
+  /** The display name the manager shows for the binding; absent when the manifest has none. */
+  name: string | null;
+}
+
+async function readManifestAuthFacts(installDir: string): Promise<ManifestAuthFacts> {
+  try {
+    const raw = await readFile(join(installDir, 'manifest.json'), 'utf8');
+    const manifest = JSON.parse(raw) as Record<string, unknown>;
+    const name = typeof manifest['name'] === 'string' && manifest['name'].trim() ? manifest['name'].trim() : null;
+    return { requiresAuthEmbedded: manifest['requires_auth_embedded'] === true, name };
+  } catch {
+    return { requiresAuthEmbedded: false, name: null };
+  }
+}
+
+export interface RecreateAuthBindingResult {
+  ok: boolean;
+  status?: AuthBindingStatus;
+  reason?: AuthServiceClientFailure;
+  errorMessage?: string;
+}
+
+/**
+ * "Recriar vínculo" do card do detalhe (AC-ase-10, AC-ase-11). IF-ase-04 é
+ * idempotente por slug: reencontra o vínculo no Auth com as origens públicas
+ * atuais do app e persiste id + status via `apps.setAuthBinding`. A falha
+ * volta como causa tipada; vira `failed` no registro quando a causa é do Auth
+ * — não quando é a sessão do operador, que se resolve reautenticando.
+ */
+export async function recreateAuthBinding(slug: string): Promise<RecreateAuthBindingResult> {
+  const actorUserId = await getOwnerUserId();
+  if (!actorUserId) redirect('/login');
+
+  let safeSlug: string;
+  try {
+    safeSlug = normalizeSlug(slug);
+  } catch (err) {
+    return { ok: false, errorMessage: err instanceof Error ? err.message : String(err) };
+  }
+
+  const domains = await queryCall<Array<{ hostname: string; scheme: string }>>(
+    'proxy.status',
+    { slug: safeSlug, includeRemoved: false },
+  );
+  const origins = domains.ok
+    ? domains.data
+        .map((d) => `${d.scheme}://${d.hostname}`.toLowerCase())
+        .filter(isValidPublicOrigin)
+    : [];
+
+  // The display name: the snapshot the install kept, or the manifest on disk.
+  const installed = await prisma.app.findUnique({
+    where: { slug: safeSlug },
+    select: { installDir: true, manifestSnapshot: true },
   });
-  if (!res.ok) throw new Error(`auth binding failed: ${res.status}`);
-  return ((await res.json()) as { binding_id: string }).binding_id;
+  const snapshotName = (installed?.manifestSnapshot as { name?: unknown } | null)?.name;
+  const appName = typeof snapshotName === 'string' && snapshotName.trim()
+    ? snapshotName.trim()
+    : installed?.installDir
+      ? (await readManifestAuthFacts(installed.installDir)).name ?? safeSlug
+      : safeSlug;
+
+  const binding = await createBinding({
+    appSlug: safeSlug,
+    appName,
+    acceptedRoles: ['admin', 'operator'],
+    allowedOrigins: origins,
+  });
+
+  if (!binding.ok) {
+    if (binding.reason !== 'no_session' && binding.reason !== 'expired') {
+      await mutationCall('apps.setAuthBinding', { slug: safeSlug, status: 'failed' });
+    }
+    return { ok: false, reason: binding.reason };
+  }
+
+  const status: AuthBindingStatus = origins.length > 0 ? 'active' : 'origin_pending';
+  const persisted = await mutationCall('apps.setAuthBinding', {
+    slug: safeSlug,
+    bindingId: binding.bindingId,
+    status,
+  });
+  if (!persisted.ok) {
+    return { ok: false, errorMessage: persisted.errorMessage };
+  }
+
+  revalidatePath(`/apps/${safeSlug}`);
+  return { ok: true, status };
 }
 
 function injectToken(repoUrl: string, token: string): string {
