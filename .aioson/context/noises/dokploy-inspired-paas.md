@@ -1,7 +1,7 @@
 ---
 schema: neural-chain-impact-queue/v2
 slug: dokploy-inspired-paas
-generated_at: 2026-09-06T06:17:51.556Z
+generated_at: 2026-09-07T04:32:26.217Z
 autonomy_mode: guarded
 source_files: ["apps/panel/app/(panel","apps/panel/lib/paas-actions.ts","apps/panel/lib/paas-data.ts"]
 total_items: 6

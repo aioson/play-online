@@ -1983,7 +1983,7 @@
       "suggested_fix": "Excluir a rota do build de producao (guarda em tempo de compilacao / variavel de build que remove o modulo), em vez de depender de um env var em runtime. Alternativa que tambem elimina a necessidade da rota: tornar a base do cliente aioson.com configuravel (AIOSON_COM_URL) para o login REAL funcionar contra o mock do dev-vps — o mock ja expoe /api/app-auth/token —, aposentando o /dev-login. A escolha do modelo de login (conta aioson.com vs senha local de instalacao) e decisao de @product/@architect.",
       "recommended_owner": "dev",
       "recommended_gate_status": "note",
-      "status": "open",
+      "status": "fixed",
       "safe_to_reproduce": true,
       "owasp_top_10_ids": [
         "A02:2025"
@@ -1996,8 +1996,19 @@
         "CWE-1188"
       ],
       "remediation": {
-        "status": "deferred",
-        "summary": "Bloqueio: a rota e uma conveniencia de teste que o dono usa hoje; remove-la do build ou reapontar o login real e mudanca de fluxo de dev + possivel decisao de modelo de auth. Proxima acao: @dev exclui a rota do bundle de producao; @product/@architect decidem se o login local (mock aioson.com via AIOSON_COM_URL, ou senha de instalacao) substitui o /dev-login para os testes."
+        "status": "fixed",
+        "verified_by": "qa",
+        "verified_at": "2026-09-07T04:25:00Z",
+        "feature": "panel-login-config",
+        "summary": "A defesa deixou de ser o env var: a rota nao existe mais. apps/panel/app/dev-login/route.ts foi removido e o login real passou a resolver a base por AIOSON_COM_URL (CAP-plc-configurable-base), o que tirou a razao de existir do atalho.",
+        "reproduction_rerun": [
+          "Passo 1 da reproducao (isDevLoginEnabled em app/dev-login/route.ts): o arquivo nao existe mais no repositorio.",
+          "Passo 2 (com a flag, GET /dev-login -> 307 + Set-Cookie de dono): nao reproduz. No build de producao servido no dev-vps, GET /dev-login -> 404 com a pagina 'Pagina nao encontrada' do painel, sem redirect; em seguida GET /apps devolve ao /login, provando que nenhuma sessao foi emitida (walkthrough qa-porta-de-entrada, AC-PLC-03, steps 0-3).",
+          "Passo 3 (confirmar que a rota e compilada sempre): o bundle de producao servido nao tem a rota. grep 'dev-login' em .next/server e .next/static: zero; routes-manifest.json e app-path-routes-manifest.json: 0 ocorrencias."
+        ],
+        "precondition_now_unsatisfiable": "A precondicao 'PANEL_DEV_LOGIN=1 no ambiente' ficou inerte por construcao: nao existe leitor da variavel. grep 'PANEL_DEV_LOGIN' no bundle de producao servido retorna zero arquivos, e apps/panel/tests/lib/dev-login-absent.test.ts reprova qualquer arquivo de app/, lib/ ou components/ que volte a mencionar a chave, alem de reprovar a reintroducao do segmento de rota.",
+        "regression_lock": "apps/panel/tests/lib/dev-login-absent.test.ts (2 testes, verdes)",
+        "residual_risk": "Nenhum no caminho de producao. docker/dev-vps/simulate.sh passou a remover PANEL_DEV_LOGIN de um .env herdado, entao um ambiente antigo tambem nao carrega a chave."
       }
     }
   ],

@@ -1,0 +1,26 @@
+{
+  "name": "firstrun-do-zero",
+  "feature": "panel-login-config",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login", "ac": "AC-plc-03", "note": "PRÉ-CONDIÇÃO: painel sem claim — num VPS recém-provisionado isso já vale; num ambiente reivindicado, limpe o claim com o comando da seção \"Como entrar no painel\" do docker/dev-vps/README.md. O atalho não existe mais no build: a rota saiu, não é um 404 gateado por variável de ambiente (SF-aioson-play-online-16)" },
+    { "do": "expect", "url": "/dev-login", "ac": "AC-plc-03", "note": "sem redirect e sem Set-Cookie: a rota não emite mais sessão de dono" },
+    { "do": "expect", "contains": "Página não encontrada", "ac": "AC-plc-03", "note": "o 404 do painel, não a rota respondendo" },
+
+    { "do": "goto", "url": "/", "ac": "AC-plc-04", "note": "a porta que sobrou para o ambiente de simulação: a raiz do painel decide o caminho" },
+    { "do": "expect", "url": "/firstrun", "ac": "AC-plc-04", "note": "sem dono, a raiz leva ao FirstRun — a instalação ainda não foi reivindicada" },
+    { "do": "expect", "contains": "Cadastre seu Play Online" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "ac": "AC-plc-02", "note": "a credencial é trocada com AIOSON_COM_URL (o marketplace simulado) pelo cliente do login — antes desta feature ele batia em https://aioson.com fixo, inalcançável daqui, e nenhuma senha funcionava" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/firstrun/workspace", "ac": "AC-plc-02", "note": "o painel só chega aqui depois de o Bearer voltar, a instalação ser reivindicada e a sessão de dono existir" },
+    { "do": "screenshot", "name": "firstrun-claim" },
+
+    { "do": "goto", "url": "/apps", "ac": "AC-plc-02" },
+    { "do": "expect", "url": "/apps", "ac": "AC-plc-02", "note": "sessão de dono viva, criada por credencial — sem atalho nenhum" },
+    { "do": "snapshot", "max_lines": 30 }
+  ]
+}

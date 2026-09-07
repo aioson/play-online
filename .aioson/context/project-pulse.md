@@ -1,11 +1,11 @@
 ---
-last_updated: 2026-09-06
+last_updated: 2026-09-07
 last_agent: qa
 last_gate: DEV
-active_feature: auth-servico-embarcado
-active_work: "auth-servico-embarcado → @qa → in_progress"
+active_feature: panel-login-config
+active_work: "panel-login-config → @qa → in_progress"
 blockers: none
-next_recommendation: "dono: commit dos dois repos e feature:close; workflow:next --complete=qa segue aberto e exige os resets do dev-vps antes"
+next_recommendation: "aprovacao humana de close/publish; SF-aioson-play-online-16 adjudicado fixed"
 ---
 
 # Project Pulse
@@ -13,12 +13,12 @@ next_recommendation: "dono: commit dos dois repos e feature:close; workflow:next
 ## Status
 
 - **Last agent:** @qa
-- **Active feature:** auth-servico-embarcado
-- **Active work:** auth-servico-embarcado → @qa → in_progress
-- **Next:** dono: commit dos dois repos e feature:close; workflow:next --complete=qa segue aberto e exige os resets do dev-vps antes
+- **Active feature:** panel-login-config
+- **Active work:** panel-login-config → @qa → in_progress
+- **Next:** aprovacao humana de close/publish; SF-aioson-play-online-16 adjudicado fixed
 
 ## Recent Activity
 
-- 2026-09-05 @qa → auth-servico-embarcado: QA passagem 3: PASS de entrega — QA-ASE-403 provado corrigido no caminho real, AC-ase-28 e AC-ase-30 fechados, cobertura executada 30/30
-- 2026-09-05 @planner → auth-servico-embarcado: Linha de entrega de CAP-ase-origin-sync reparada (QA-ASE-404)
-- 2026-09-06 @qa → auth-servico-embarcado: QA passagem 4: PASS de entrega e Gate D aprovado; evidencia do harness destruida pelo gate e reparada no mesmo dia (9/9, audit 30/30)
+- 2026-09-07 @planner → panel-login-config: Plano vertical de 2 fases aprovado (Gate C); execução single DEV
+- 2026-09-07 @dev → panel-login-config: Fases 1 e 2 entregues pelo caminho de producao: login real configuravel e /dev-login fora do build
+- 2026-09-07 @qa → panel-login-config: QA verdict PASS from production-path evidence: login real contra AIOSON_COM_URL e /dev-login fora do build (4/4 ACs, Gate D aprovado)

@@ -1,0 +1,88 @@
+{
+  "name": "qa-porta-de-entrada",
+  "feature": "panel-login-config",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "boundary_wait": 5000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/dev-login",
+      "boundary": "GET /dev-login -> 404",
+      "ac": "AC-plc-03",
+      "note": "O atalho que emitia sessao de dono sem credencial (SF-aioson-play-online-16). Nao existe mais no bundle: a defesa deixou de ser PANEL_DEV_LOGIN em runtime."
+    },
+    {
+      "do": "expect",
+      "text": "Página não encontrada",
+      "ac": "AC-plc-03"
+    },
+    {
+      "do": "goto",
+      "url": "/apps",
+      "ac": "AC-plc-03",
+      "note": "A rota antiga redirecionava para /apps ja autenticado. Se nao emitiu sessao, /apps tem de devolver o visitante ao login."
+    },
+    {
+      "do": "expect",
+      "url": "/\/login$/",
+      "ac": "AC-plc-03"
+    },
+    {
+      "do": "goto",
+      "url": "/",
+      "ac": "AC-plc-04",
+      "note": "A porta de entrada documentada do ambiente de simulacao passa a ser a raiz, que decide entre /firstrun e /login."
+    },
+    {
+      "do": "expect",
+      "url": "/\/login$/",
+      "ac": "AC-plc-04"
+    },
+    {
+      "do": "expect",
+      "visible": "role=button[name=\"Entrar\"]",
+      "ac": "AC-plc-04"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email",
+      "value": "dono@simulacao.test",
+      "ac": "AC-plc-02",
+      "note": "Credencial de simulacao publicada em docker/dev-vps/README.md; o marketplace simulado deriva o dono do e-mail."
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true,
+      "ac": "AC-plc-02"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "boundary": "POST /login",
+      "ac": "AC-plc-02",
+      "note": "Server Action loginAction -> aiosonClient().exchangeCredentials contra AIOSON_COM_URL (o mock). Sem a mudanca a base seria https://aioson.com, inalcancavel daqui."
+    },
+    {
+      "do": "expect",
+      "url": "/\/apps$/",
+      "ac": "AC-plc-02"
+    },
+    {
+      "do": "reload",
+      "ac": "AC-plc-02"
+    },
+    {
+      "do": "expect",
+      "url": "/\/apps$/",
+      "ac": "AC-plc-02",
+      "note": "Estado persistido: a sessao sobrevive ao reload, entao foi emitida de verdade e nao e um toast."
+    },
+    {
+      "do": "snapshot",
+      "max_lines": 30
+    }
+  ]
+}

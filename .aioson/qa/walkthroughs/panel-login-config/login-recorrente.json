@@ -1,0 +1,24 @@
+{
+  "name": "login-recorrente",
+  "feature": "panel-login-config",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "steps": [
+    { "do": "goto", "url": "/dev-login", "ac": "AC-plc-03", "note": "PRÉ-CONDIÇÃO: painel já reivindicado por dono@simulacao.test — é o estado em que `firstrun-do-zero.json` termina" },
+    { "do": "expect", "contains": "Página não encontrada", "ac": "AC-plc-03", "note": "o atalho continua fora do build depois do claim" },
+
+    { "do": "goto", "url": "/", "ac": "AC-plc-04" },
+    { "do": "expect", "url": "/login", "ac": "AC-plc-04", "note": "com dono e sem sessão, a raiz leva ao login de verdade" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "ac": "AC-plc-02", "note": "caminho de produção completo: rate-limit por e-mail+IP, troca de credencial no aioson.com configurado, checagem de dono e 2FA quando enrolado" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "ac": "AC-plc-02", "note": "passou do /login e chegou em /apps" },
+    { "do": "screenshot", "name": "login-real" },
+
+    { "do": "goto", "url": "/install", "note": "regressão: o Bearer da sessão real serve o Catálogo, como o do atalho servia" },
+    { "do": "expect", "contains": "Flow Deck" },
+    { "do": "snapshot", "max_lines": 30 }
+  ]
+}
