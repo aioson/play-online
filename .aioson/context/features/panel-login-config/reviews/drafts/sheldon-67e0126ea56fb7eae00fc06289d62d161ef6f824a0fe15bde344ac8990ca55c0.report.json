@@ -1,0 +1,68 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:67e0126ea56fb7eae00fc06289d62d161ef6f824a0fe15bde344ac8990ca55c0",
+  "feature_slug": "panel-login-config",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-panel-login-config.md",
+    "sha256": "7e8bbf4c8ba91f4ce5a7d7eed26a4dbaef187aab0fc8791ed95466d227856199"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "PRD verificado em duas passagens contra o repositório. A alegação central — o cliente do login e o único call-site VIVO que ignora AIOSON_COM_URL — foi confirmada por inspeção independente. Sem briefing (feature de decisão do dono, sem source pack): cobertura de PROM vacuamente satisfeita. Dois CAPs, cada um com fit ancorado em evidência, ACs observáveis, regras e ramos. Enriquecido em lugar: sequenciamento (retirar o /dev-login depende do login configurável), precisão do mecanismo (construtor aceita opts.baseURL), e correção da métrica (defaults de parâmetro em 298/317/457 são sobrescritos pelos callers, não são holdouts vivos). Nenhuma questão bloqueante. Aprovado para o Planner.",
+  "findings": [
+    {
+      "id": "REVIEW-plc-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Verificacao independente da alegacao de fit de CAP-plc-configurable-base: `new HttpAiosonComClient()` em auth-actions.ts:57 e o unico call-site VIVO que ignora AIOSON_COM_URL. Os defaults de parametro em aioson-com-client.ts:298/317/457 sao fixos mas sobrescritos por todos os callers reais (registerPlayInstallation<-auth-actions.ts:193; fetchWorkspaces<-api/workspaces/route.ts:36).",
+      "evidence": [
+        { "type": "code", "path": "apps/panel/lib/auth-actions.ts", "detail": "linha 57: new HttpAiosonComClient() sem base; linha 193: registerPlayInstallation recebe process.env.AIOSON_COM_URL" },
+        { "type": "code", "path": "apps/panel/lib/aioson-com-client.ts", "detail": "linha 68: construtor aceita opts.baseURL; linha 51: DEFAULT_BASE_URL" }
+      ],
+      "impact": "Confirma que o delta e minimo e o default de producao fica intacto.",
+      "recommendation": "Nenhuma acao: fit confirmado e refletido no PRD.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-plc-002",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Passagem de estado futuro: remover o /dev-login antes de o login real funcionar no sim deixaria o ambiente de desenvolvimento sem porta de entrada. Capturado como sequenciamento explicito.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/context/prd-panel-login-config.md", "detail": "RULE-plc-03 + ordenacao no MVP scope: CAP-plc-retire-dev-login depende de CAP-plc-configurable-base" }
+      ],
+      "impact": "Sem a ordem, o Planner poderia sequenciar a remocao antes da base configuravel.",
+      "recommendation": "Planner respeita a dependencia RULE-plc-03.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Baixo: a dependencia esta escrita como regra e como ordem de MVP."
+    },
+    {
+      "id": "REVIEW-plc-003",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "AC-plc-02/03/04 exigem prova de runtime (smoke no dev-vps pelo login real, ausencia da rota no bundle de producao, README + walkthrough). Todas sao executaveis pelo QA e amarram no achado de seguranca SF-16.",
+      "evidence": [
+        { "type": "artifact", "path": ".aioson/context/prd-panel-login-config.md", "detail": "Acceptance Criteria: cada AC nomeia o mecanismo (teste, smoke, inspecao de bundle, walkthrough)" },
+        { "type": "artifact", "path": ".aioson/context/security-findings-aioson-play-online.json", "detail": "SF-aioson-play-online-16 fecha por AC-plc-03" }
+      ],
+      "impact": "QA e pentester tem criterios observaveis para aceitar.",
+      "recommendation": "DEV aplica secure-tdd (toca auth); pentester re-sonda SF-16 apos a remocao.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "qa",
+      "residual_risk": "Baixo."
+    }
+  ],
+  "completed_at": "2026-09-07T03:26:00.000Z"
+}

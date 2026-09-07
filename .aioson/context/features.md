@@ -9,6 +9,7 @@
 | project-deploy-channel | qa_failed | 2026-09-02 | 2026-09-03 |
 | painel-peles | in_progress | 2026-09-03 | — |
 | auth-servico-embarcado | in_progress | 2026-09-04 | — |
+| panel-login-config | in_progress | 2026-09-07 | — |
 
 > Esta feature é o **projeto inteiro** (umbrella). Phases são sub-features dentro:
 > Phase 1 `runtime-core`, Phase 2 `caddy-proxy`, ..., Phase 7 `hostinger-homologation`.
