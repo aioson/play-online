@@ -5,6 +5,10 @@ const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
 
 const config: NextConfig = {
   reactStrictMode: true,
+  // SF-aioson-play-online-10: o Next anuncia a stack em X-Powered-By por
+  // padrão. Nada depende do cabeçalho e ele só adianta trabalho de
+  // reconhecimento — desligado aqui, na origem.
+  poweredByHeader: false,
   output: 'standalone',
   webpack: (config) => {
     config.resolve.extensionAlias = {
