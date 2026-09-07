@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
   type Exchange =
@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => {
     recoveryConsumeCount: number;
     /** Só os testes de FirstRun ligam isto; loginAction nunca deve chamar firstRun. */
     firstRunResult: null | { ok: true; installation: { aiosonPlayId: string } };
+    /** Opções com que o factory do login construiu o cliente do aioson.com. */
+    loginClientOptions: Array<{ baseURL?: string } | undefined>;
   } = {
     installation: null,
     exchange: {
@@ -59,6 +61,7 @@ const mocks = vi.hoisted(() => {
     recoveryCodeHashes: [],
     recoveryConsumeCount: 1,
     firstRunResult: null,
+    loginClientOptions: [],
   };
 
   return {
@@ -133,6 +136,10 @@ vi.mock('../../lib/rate-limit.js', async (importOriginal) => {
 
 vi.mock('../../lib/aioson-com-client.js', () => ({
   HttpAiosonComClient: class {
+    constructor(opts?: { baseURL?: string }) {
+      mocks.state.loginClientOptions.push(opts);
+    }
+
     exchangeCredentials = mocks.exchangeCredentials;
   },
   registerPlayInstallation: vi.fn(),
@@ -599,3 +606,103 @@ function enrollTotp(): string {
   };
   return secret;
 }
+// AC-plc-01 / RULE-plc-01 / BR-plc-01 / BR-plc-02 (panel-login-config) — o
+// cliente que troca a credencial do login era o último caminho de rede VIVO do
+// painel que fixava `https://aioson.com`, e por isso o login de verdade não
+// funcionava onde o aioson.com é inalcançável. O que se afirma aqui não é o
+// argumento do construtor: a opção capturada do factory vai para o cliente DE
+// VERDADE, e a asserção é sobre a URL que `exchangeCredentials` bate.
+describe('AC-plc-01: base do aioson.com no cliente do login', () => {
+  const globalForAioson = globalThis as unknown as { aiosonClient?: unknown };
+
+  /** JWT de mentira no formato que `parseBearerPayload` aceita. */
+  function fakeBearer(): string {
+    const encode = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    return [
+      encode({ alg: 'none', typ: 'JWT' }),
+      encode({ exp: 1_800_000_000, user_id: 'usr_owner', email: 'owner@example.com' }),
+      'signature',
+    ].join('.');
+  }
+
+  /**
+   * Dirige o login de verdade, colhe as opções com que o factory construiu o
+   * cliente e devolve a URL que o cliente real bate com elas.
+   */
+  async function urlReachedByLogin(): Promise<string> {
+    // O singleton é process-wide; sem o reset a base seria a do primeiro ramo.
+    delete globalForAioson.aiosonClient;
+    mocks.state.loginClientOptions = [];
+
+    await expect(loginAction(null, credentialsForm())).rejects.toMatchObject({
+      path: '/apps',
+    });
+    expect(mocks.state.loginClientOptions).toHaveLength(1);
+
+    const { HttpAiosonComClient } = await vi.importActual<
+      typeof import('../../lib/aioson-com-client.js')
+    >('../../lib/aioson-com-client.js');
+
+    const reached: string[] = [];
+    const client = new HttpAiosonComClient({
+      ...mocks.state.loginClientOptions[0],
+      fetch: async (input) => {
+        reached.push(String(input));
+        return new Response(JSON.stringify({ bearer: fakeBearer() }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+    });
+    const exchange = await client.exchangeCredentials(
+      'owner@example.com',
+      'correct horse battery staple',
+    );
+
+    expect(exchange.ok).toBe(true);
+    expect(reached).toHaveLength(1);
+    return reached[0]!;
+  }
+
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+    vi.stubEnv('INTERNAL_API_SECRET', STRONG_SECRET);
+    vi.stubGlobal('fetch', mocks.fetch);
+    mocks.state.installation = {
+      aiosonPlayId: 'play_1',
+      ownerUserId: 'usr_owner',
+      ownerEmail: 'owner@example.com',
+    };
+    mocks.state.exchange = {
+      ok: true,
+      bearer: 'jwt-owner',
+      payload: { exp: 1_800_000_000, user_id: 'usr_owner', email: 'owner@example.com' },
+    };
+    mocks.state.session = { save: vi.fn(async () => undefined), destroy: vi.fn() };
+    mocks.state.createdSessions = [];
+    mocks.state.auditEvents = [];
+    mocks.state.failures = { byIdentifier: 0, byIp: 0 };
+    mocks.state.recordedAttempts = [];
+    mocks.state.clearedIdentifiers = [];
+    mocks.state.firstRunResult = null;
+  });
+
+  afterEach(() => {
+    // Nada de cliente meio-construído vazando para o resto da suíte.
+    delete globalForAioson.aiosonClient;
+  });
+
+  it('BR-plc-01: com AIOSON_COM_URL a troca de credencial vai para essa base', async () => {
+    vi.stubEnv('AIOSON_COM_URL', 'http://marketplace:8080');
+
+    expect(await urlReachedByLogin()).toBe('http://marketplace:8080/api/app-auth/token');
+  });
+
+  it('BR-plc-02: sem a variável o destino de produção continua o aioson.com', async () => {
+    vi.stubEnv('AIOSON_COM_URL', undefined);
+
+    expect(await urlReachedByLogin()).toBe('https://aioson.com/api/app-auth/token');
+  });
+});

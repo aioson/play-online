@@ -51,10 +51,20 @@ async function clientIp(): Promise<string | null> {
 // Singleton aioson client kept process-wide so the circuit breaker state
 // survives across requests. The dev server hot-reload guard mirrors the
 // PrismaClient pattern in lib/db.ts.
+//
+// AC-plc-01 / RULE-plc-01 (panel-login-config) — a base sai de
+// `AIOSON_COM_URL`, como em todo o resto do painel
+// (`registerClaimedInstallation` logo abaixo, `owner-bearer.ts`,
+// `app/api/workspaces/route.ts`). Este era o último caminho de rede VIVO que
+// fixava `https://aioson.com`, e por isso o login de verdade não funcionava
+// num ambiente onde o aioson.com é inalcançável. Sem a variável o construtor
+// cai em `DEFAULT_BASE_URL` — o destino de produção não muda.
 const globalForAioson = globalThis as unknown as { aiosonClient?: AiosonComClient };
 function aiosonClient(): AiosonComClient {
   if (!globalForAioson.aiosonClient) {
-    globalForAioson.aiosonClient = new HttpAiosonComClient();
+    globalForAioson.aiosonClient = new HttpAiosonComClient({
+      baseURL: process.env.AIOSON_COM_URL,
+    });
   }
   return globalForAioson.aiosonClient;
 }
