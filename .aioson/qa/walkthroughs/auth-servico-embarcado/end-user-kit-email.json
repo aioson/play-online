@@ -8,8 +8,33 @@
   "steps": [
     {
       "do": "goto",
-      "url": "https://play.127-0-0-1.sslip.io/dev-login",
-      "note": "PRÉ-CONDIÇÕES: as mesmas de end-user-kit.json, executado antes (o operador existe e entra). Este é o segundo roteiro do kit — verificação de e-mail, recuperação por link e pelo operador, caixa do mailpit (AC-ase-22, AC-ase-23) e a uniformidade das respostas (AC-ase-21). Foi separado porque o runner guarda até 200 requisições por execução e o roteiro inteiro passava desse teto antes do ramo de e-mail."
+      "url": "https://play.127-0-0-1.sslip.io/",
+      "note": "PRÉ-CONDIÇÕES: as mesmas de end-user-kit.json, executado antes (o operador existe e entra). Este é o segundo roteiro do kit — verificação de e-mail, recuperação por link e pelo operador, caixa do mailpit (AC-ase-22, AC-ase-23) e a uniformidade das respostas (AC-ase-21). Foi separado porque o runner guarda até 200 requisições por execução e o roteiro inteiro passava desse teto antes do ramo de e-mail. A entrada é o login de verdade do painel: a raiz manda ao /firstrun num VPS recém-provisionado e ao /login num já reivindicado, e o formulário é o mesmo nos dois. O marketplace simulado aceita qualquer credencial; o que importa é repetir sempre o mesmo e-mail, porque é dele que o dono é derivado."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "note": "a credencial é trocada com AIOSON_COM_URL (o marketplace simulado), pelo caminho de produção — rate-limit e checagem de dono reais"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "note": "vale para as duas portas: o FirstRun termina em /firstrun/workspace e o login em /apps"
     },
     {
       "do": "expect",

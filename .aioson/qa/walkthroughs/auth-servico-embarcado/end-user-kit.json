@@ -8,8 +8,33 @@
   "steps": [
     {
       "do": "goto",
-      "url": "https://play.127-0-0-1.sslip.io/dev-login",
-      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) Play Online e aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) `docker compose up -d mailpit` — o .env do Auth aponta para ele (SMTP_HOST=mailpit), gravado pelo `vps-provision`; (3) o Flow Deck instalado e vinculado, com a pessoa `operador.simulacao@flow-deck.test` / `simulacao-2026` vinculada a um perfil — é o estado em que `flow-deck-binding.json` termina; (4) ambiente recém-provisionado: o bloco de confirmação de e-mail só é verdadeiro enquanto essa pessoa ainda não confirmou o endereço, como os outros roteiros desta feature, que também pedem replay do zero. A sessão do painel sai de /dev-login (PANEL_DEV_LOGIN=1), sem credencial roteirizada. As senhas daqui nascem neste ambiente descartável, nunca lidas de arquivo, chat ou código, e o roteiro devolve a senha original no fim"
+      "url": "https://play.127-0-0-1.sslip.io/",
+      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) Play Online e aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) `docker compose up -d mailpit` — o .env do Auth aponta para ele (SMTP_HOST=mailpit), gravado pelo `vps-provision`; (3) o Flow Deck instalado e vinculado, com a pessoa `operador.simulacao@flow-deck.test` / `simulacao-2026` vinculada a um perfil — é o estado em que `flow-deck-binding.json` termina; (4) ambiente recém-provisionado: o bloco de confirmação de e-mail só é verdadeiro enquanto essa pessoa ainda não confirmou o endereço, como os outros roteiros desta feature, que também pedem replay do zero. As senhas daqui nascem neste ambiente descartável, nunca lidas de arquivo, chat ou código, e o roteiro devolve a senha original no fim A entrada é o login de verdade do painel: a raiz manda ao /firstrun num VPS recém-provisionado e ao /login num já reivindicado, e o formulário é o mesmo nos dois. O marketplace simulado aceita qualquer credencial; o que importa é repetir sempre o mesmo e-mail, porque é dele que o dono é derivado."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "note": "a credencial é trocada com AIOSON_COM_URL (o marketplace simulado), pelo caminho de produção — rate-limit e checagem de dono reais"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "note": "vale para as duas portas: o FirstRun termina em /firstrun/workspace e o login em /apps"
     },
     {
       "do": "expect",

@@ -15,7 +15,8 @@ cd "$REPO_ROOT" || exit 1
 # shellcheck disable=SC1091
 set -a; source "$REPO_ROOT/.env"; set +a
 
-export PANEL_DEV_LOGIN=1
+# A entrada do painel e o login de verdade contra o stub abaixo (AIOSON_COM_URL);
+# o antigo atalho /dev-login saiu do build (SF-aioson-play-online-16).
 CORE_PORT="${INTERNAL_API_PORT:-5181}"
 PANEL_PORT="${PANEL_PORT:-3003}"
 STUB_PORT="${STUB_PORT:-5399}"

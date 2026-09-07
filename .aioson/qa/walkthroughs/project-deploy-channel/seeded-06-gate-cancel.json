@@ -5,7 +5,12 @@
   "timeout": 20000,
   "continue": true,
   "steps": [
-    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/", "note": "entrada pelo login de verdade do painel: a raiz manda ao /firstrun num VPS recém-provisionado e ao /login num já reivindicado, e o formulário é o mesmo nos dois. O marketplace simulado aceita qualquer credencial; o que importa é repetir sempre o mesmo e-mail, porque é dele que o dono é derivado." },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "note": "a credencial é trocada com AIOSON_COM_URL (o marketplace simulado), pelo caminho de produção — rate-limit e checagem de dono reais" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/apps", "note": "vale para as duas portas: o FirstRun termina em /firstrun/workspace e o login em /apps" },
     { "do": "goto", "url": "/apps/flow-deck" },
     { "do": "click", "target": "role=button[name=\"Publicar em produção\"]" },
     { "do": "wait", "ms": 800 },

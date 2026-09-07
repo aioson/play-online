@@ -5,8 +5,12 @@
   "boundary_wait": 15000,
   "snapshot_lines": 60,
   "steps": [
-    { "do": "goto", "url": "/dev-login", "note": "PRÉ-CONDIÇÃO: o flow-deck não pode estar instalado (o slug é único). Desinstale antes — o comando está na seção \"Roteiros de browser\" do README ao lado deste arquivo. Aqui a sessão de dono do ambiente simulado é emitida (PANEL_DEV_LOGIN=1). Nada aqui precisa de `vps-seed-auth`: o operador do app é criado no gerenciador, no fim deste roteiro" },
-    { "do": "expect", "url": "/apps", "note": "o redirect da rota é relativo: cai em /apps na mesma origem, não num host fixo" },
+    { "do": "goto", "url": "/", "note": "PRÉ-CONDIÇÃO: o flow-deck não pode estar instalado (o slug é único). Desinstale antes — o comando está na seção \"Roteiros de browser\" do README ao lado deste arquivo. A raiz do painel decide a porta: /firstrun num VPS recém-provisionado, /login num já reivindicado. O formulário é o mesmo nas duas, e o marketplace simulado aceita qualquer credencial — o que importa é repetir sempre o mesmo e-mail. Nada aqui precisa de `vps-seed-auth`: o operador do app é criado no gerenciador, no fim deste roteiro" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "note": "login de verdade: a credencial é trocada com AIOSON_COM_URL (o marketplace simulado), com rate-limit e checagem de dono reais" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/apps", "note": "vale para as duas portas: o FirstRun termina em /firstrun/workspace e o login em /apps, e daqui em diante o roteiro é o mesmo" },
     { "do": "expect", "url": "/apps", "note": "precondição: painel autenticado, não a parede de login" },
 
     { "do": "goto", "url": "/install", "note": "canal Catálogo, sob a identidade do dono" },

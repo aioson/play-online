@@ -5,7 +5,12 @@
   "viewport": { "width": 360, "height": 800 },
   "timeout": 25000,
   "steps": [
-    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/", "note": "entrada pelo login de verdade do painel: a raiz manda ao /firstrun num VPS recém-provisionado e ao /login num já reivindicado, e o formulário é o mesmo nos dois. O marketplace simulado aceita qualquer credencial; o que importa é repetir sempre o mesmo e-mail, porque é dele que o dono é derivado." },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "note": "a credencial é trocada com AIOSON_COM_URL (o marketplace simulado), pelo caminho de produção — rate-limit e checagem de dono reais" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/apps", "note": "vale para as duas portas: o FirstRun termina em /firstrun/workspace e o login em /apps" },
     { "do": "goto", "url": "/settings" },
     { "do": "eval", "expression": "(()=>{const vw=document.documentElement.clientWidth;const out=[];for(const el of document.querySelectorAll('body *')){const r=el.getBoundingClientRect();if(r.right>vw+1||r.width>vw+1){out.push(Math.round(r.right)+' w='+Math.round(r.width)+' '+el.tagName+' | '+((el.className&&el.className.toString().slice(0,40))||'')+' | '+(el.textContent||'').trim().slice(0,40))}}return out.slice(0,12).join(' ;; ')})()", "note": "every element wider than the 360px viewport" }
   ]

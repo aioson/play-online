@@ -5,7 +5,12 @@
   "viewport": { "width": 360, "height": 800 },
   "timeout": 25000,
   "steps": [
-    { "do": "goto", "url": "/dev-login" },
+    { "do": "goto", "url": "/", "note": "entrada pelo login de verdade do painel: a raiz manda ao /firstrun num VPS recém-provisionado e ao /login num já reivindicado, e o formulário é o mesmo nos dois. O marketplace simulado aceita qualquer credencial; o que importa é repetir sempre o mesmo e-mail, porque é dele que o dono é derivado." },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "note": "a credencial é trocada com AIOSON_COM_URL (o marketplace simulado), pelo caminho de produção — rate-limit e checagem de dono reais" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/apps", "note": "vale para as duas portas: o FirstRun termina em /firstrun/workspace e o login em /apps" },
     { "do": "goto", "url": "/settings" },
     { "do": "eval", "expression": "(()=>{const rgs=[...document.querySelectorAll('[role=radiogroup]')].map(g=>({label:g.getAttribute('aria-label'),radios:g.querySelectorAll('[role=radio]').length}));return JSON.stringify({radiogroups:rgs})})()", "note": "how many radiogroups the settings page has and which is first" },
     { "do": "eval", "expression": "(()=>{const rg=document.querySelector('[role=radiogroup]');let card=rg;while(card&&!(card.querySelector('[role=radiogroup]')&&[...card.querySelectorAll('button')].some(b=>/Restaurar|Restore/.test(b.textContent))))card=card.parentElement;const chain=[];let e=card;while(e&&e!==document.documentElement){const r=e.getBoundingClientRect();chain.push({tag:e.tagName,cls:String(e.className).slice(0,60),left:Math.round(r.left),w:Math.round(r.width),scrollW:e.scrollWidth});e=e.parentElement;}return JSON.stringify(chain)})()", "note": "the card and every ancestor up to html, with left offset and width" },

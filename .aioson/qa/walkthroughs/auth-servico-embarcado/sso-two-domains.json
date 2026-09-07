@@ -8,8 +8,33 @@
   "steps": [
     {
       "do": "goto",
-      "url": "/dev-login",
-      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) o Play Online e o aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) `flow-deck-binding.json` já rodou neste ambiente — de lá vêm o app instalado em flow-deck.127-0-0-1.sslip.io, o dono do Auth e a pessoa operador.simulacao@flow-deck.test; (3) para replayar, remova antes o domínio loja.127.0.0.1.nip.io em Domínios — o hostname é único. O segundo apex é `127.0.0.1.nip.io` (PLAY_SECOND_DOMAIN no docker-compose.yml): resolve para 127.0.0.1 como o sslip.io, mas é outro domínio registrável — que é exatamente o ponto, cookie de um apex não vale no outro. A sessão do painel sai de /dev-login (PANEL_DEV_LOGIN=1), sem credencial roteirizada."
+      "url": "/",
+      "note": "PRÉ-CONDIÇÕES do docker/dev-vps: (1) o Play Online e o aioson-auth desta feature no ar (`vps-provision`, ou `vps-sync` + `vps-simulate`); (2) `flow-deck-binding.json` já rodou neste ambiente — de lá vêm o app instalado em flow-deck.127-0-0-1.sslip.io, o dono do Auth e a pessoa operador.simulacao@flow-deck.test; (3) para replayar, remova antes o domínio loja.127.0.0.1.nip.io em Domínios — o hostname é único. O segundo apex é `127.0.0.1.nip.io` (PLAY_SECOND_DOMAIN no docker-compose.yml): resolve para 127.0.0.1 como o sslip.io, mas é outro domínio registrável — que é exatamente o ponto, cookie de um apex não vale no outro. A entrada é o login de verdade do painel: a raiz manda ao /firstrun num VPS recém-provisionado e ao /login num já reivindicado, e o formulário é o mesmo nos dois. O marketplace simulado aceita qualquer credencial; o que importa é repetir sempre o mesmo e-mail, porque é dele que o dono é derivado."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "note": "a credencial é trocada com AIOSON_COM_URL (o marketplace simulado), pelo caminho de produção — rate-limit e checagem de dono reais"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/apps",
+      "note": "vale para as duas portas: o FirstRun termina em /firstrun/workspace e o login em /apps"
     },
     {
       "do": "expect",
