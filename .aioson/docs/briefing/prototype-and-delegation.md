@@ -54,10 +54,10 @@ aioson verify:artifact . --kind=identity --file=.aioson/briefings/{slug}/identit
 
 If the user named another model for reference research or critique, finish explicit delegation first. Otherwise do not delegate merely because it might help.
 
-## Build
+## Build initial prototype
 
 1. Load `.aioson/skills/process/prototype-forge/SKILL.md`, and — for every surface where the aesthetic argues — `.aioson/docs/design/visual-effects.md` (the effect vocabulary with its CSS recipes and cost contracts) plus the engine's `references/aesthetic-registers.md`: the register's premium bar names the moves, the vocabulary tells how each one is built and what it costs.
-2. Follow its complete build contract, non-regression order, completeness-first gate, and bounded premium quality pass. The bar is measured twice: statically as `craft weight N/100` (each lever graded 0–2 — a delivered face at 96px+ with tracked caps or italic contrast, atmosphere on more than one layer, a hover system that moves plus an ambient or scroll-driven signature, image-led media, composition that overlaps the grid) and, with `--runtime`, as fold density (the share of the first fold that is type, media or painted surface rather than bare page ground). A lever that is merely present is thin; a first fold that is mostly page color is empty however rich the stylesheet.
+2. Follow its build contract and non-regression order for the requested Core screens, navigation, mock behavior and chosen visual direction. For this canonical Refiner route, pause before Prototype Forge's `After the functional build` polish/check/evidence steps. Its full Gate applies to approval-ready handoff, not initial draft delivery; the continuation choice below controls when to run it. Keep the design engine active from the first build.
 3. Write:
 
 ```text
@@ -66,7 +66,23 @@ If the user named another model for reference research or critique, finish expli
 ```
 
 The manifest declares `feature: {slug}`, `status: draft`, and the `identity:` record the build consumed (or `none`) during refinement. That identity line is what carries the extracted visual system past briefing approval into the PRD and implementation; omitting it silently strands the record here. Never reuse another briefing's manifest/prototype. The user-controlled `aioson briefing:approve` command changes it to `status: approved`; only then may Product and downstream agents treat it as binding.
-4. Verify owner/path directly because no PRD exists. Product later runs `aioson prototype:check . --feature={slug} --strict`. Measure the built prototype here — the earliest point where craft is provable, before any PRD binds it:
+## Prototype continuation choice
+
+After creating the initial files, check owner/path and do one opening/primary-action smoke when browser tools are available. Fix an obvious launch blocker once, or disclose it. Deliver the exact prototype path and any known limitations before further visual work.
+
+Ask once in the interaction language: "The initial prototype has been created. Would you like to finish with this version, or let me run a refinement round to improve it?" Offer **Finish with the current prototype** and **Continue refining (more time and tokens)**. This is a terminal choice: stop and wait for the answer before polishing, capturing a route matrix, opening more screenshots, running the full walkthrough, or starting another review pass. No answer authorizes no additional work.
+
+- **Finish:** deliver the files as `status: draft`, name validation still pending, record the choice and end the activation. Do not propose `briefing:approve` or Product as ready. The normal `agent:done` static check may report findings; it does not restart work.
+- **Refine:** run one bounded cycle: inspect → repair → final verification, using the existing premium pass and validation below. New warnings, routes, or re-preparing a report do not reset that budget. Return the improved prototype and residual findings; another cycle needs another explicit request.
+- **Already authorized:** a prior explicit request to refine automatically for this prototype counts; do not ask again. Honor a smaller named scope or budget. "Create a premium prototype", `recommend_prototype: true`, Autopilot, or a generic "continue" does not itself authorize the refinement loop; a direct answer to this choice does. A request only to change one detail authorizes that change and its focused check.
+
+Record the choice, the user's authorizing words, and the cycle's remaining/consumed budget under `## Refinement budget` in the existing manifest. On resume, read it before work: pending/finish is a stop, and a consumed cycle never restarts itself. Update the record before final measurement so it cannot invalidate its own evidence. A later explicit request to prepare for approval authorizes the outstanding validation; if findings need another repair cycle, report them and obtain that choice. Stopping never waives an approval gate or implies `--accept-craft`/a runtime waiver.
+
+## Authorized refinement and approval validation
+
+Run only after the continuation choice authorizes refinement, or the user explicitly requests approval preparation. Apply Prototype Forge's bounded premium quality pass only when refinement was authorized. Preserve its non-regression and completeness gates. Measure `craft weight N/100` on brand surfaces, `precision N/100` on operate/read surfaces, and runtime fold density where applicable. Presence alone does not prove quality.
+
+Verify owner/path directly because no PRD exists. Product later runs `aioson prototype:check . --feature={slug} --strict`. Measure the built prototype before any PRD binds it:
 
 ```bash
 aioson verify:artifact . --kind=visual --slug={slug} --advisory --runtime --screenshots 2>/dev/null || true
@@ -78,7 +94,7 @@ Repair the blocking findings (decorative blob, animation with no `prefers-reduce
 
 `--runtime` is always attempted, never assumed: with Playwright present it measures overflow, clipping, off-screen elements, tap targets, computed contrast, exact loaded font faces, broken media, computed material/motion, visible state markers, the primary-feature fold, and the declared route matrix. A run that requested runtime but could not complete it is reported as `UNVERIFIED`, never `ok: true`. When Playwright is absent, surface the enable decision to the user once per feature — "runtime telemetry is off; enable with `npm i -D playwright && npx playwright install chromium`?" — and record the answer. If the owner explicitly waives runtime, rerun without `--runtime` and record the waiver plus reason; that new report is an explicit static-only decision, not a silently degraded runtime run. The manifest's Quality evidence is a machine-bound projection of the persisted report (`verdict`, exact `evidence` path, `craft N/N`, `runtime`, `routes N`), not free-form claims. Briefing approval cross-checks it and refuses missing, stale, failed, or unverified evidence; lifecycle fields and the evidence projection itself do not invalidate the content hash, but changes to the prototype, briefing, identity, manifest decisions, or local visual assets do.
 Interactions are proven the way craft is measured, not asserted from the HTML you wrote: author a prototype walkthrough (grammar in `.aioson/docs/qa/browser-walkthrough.md`) whose steps carry the `PROM-*` ids they demonstrate — the first-open tour, each promised state switch, every confirm/cancel path, drag-and-drop persistence within the session — and run `aioson browser:run . --script=<file> --file=.aioson/briefings/{slug}/prototype.html --slug={slug} --prototype 2>/dev/null || true`. Read the page first with `aioson browser:snapshot . --file=.aioson/briefings/{slug}/prototype.html`. The report lands in `.aioson/briefings/{slug}/browser/` beside the manifest; a promise whose step fails is a prototype defect to repair before approval, and `not_reached` is not demonstrated. Prototype walkthroughs never count as delivery AC evidence — QA writes its own against the real application.
-5. Give the exact paths and state that the prototype models the final visual/interaction contract but does not prove backend integration: mock-only behavior is design evidence, never implementation proof, and refresh may reset mock state. Status remains draft until the user approves the briefing, then Product must preserve or explicitly document deviations from the approved binding.
+Give the exact paths and state that the prototype models the final visual/interaction contract but does not prove backend integration: mock-only behavior is design evidence, never implementation proof, and refresh may reset mock state. Status remains draft until the user approves the briefing, then Product must preserve or explicitly document deviations from the approved binding. If the authorized cycle ends with unresolved findings, report them without claiming approval readiness; do not restart it to make a gate green.
 
 ## Rejection closes the loop
 
