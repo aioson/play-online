@@ -14,6 +14,7 @@ está tocando.
 - [`briefing:apply-feedback` apaga tag HTML](gotchas/briefing-apply-feedback-remove-tags-html.md) — sinal de maior e menor some da prosa do briefing na ida e na volta do review, mesmo entre crases; sobra a crase vazia. Escreva "o elemento `html`" em vez de `` `<html>` ``, porque depois de aplicado o conserto custa a autoridade vinculante da rodada.
 - [Server Component chamando export de `'use client'`](gotchas/server-component-chamando-export-de-use-client.md) — uma função pura exportada do módulo com diretiva vira referência de cliente e derruba a rota inteira em runtime; `tsc`, `next build` e 787 testes passam sem ver.
 - [`role=dialog >> role=button` resolve o diálogo](gotchas/walkthrough-role-dialog-resolve-o-dialog.md) — num `<dialog>` nativo o encadeamento devolve o container: o `expect enabled` passa, o clique cai no `<pre>` e o passo reporta `ok`. Virou um Critical que não existia.
+- [CA do Caddy rotaciona e o HSTS tranca o navegador](gotchas/caddy-ca-interno-rotaciona-e-hsts-tranca.md) — `down -v` gera um CA raiz novo; como só o Auth manda HSTS, o painel ainda deixa prosseguir e o gerenciador não, e parece defeito do handoff. Reimportar o CA resolve; limpar o HSTS não.
 - [Dependência opcional só instanciada em teste](gotchas/dependencia-opcional-so-instanciada-em-teste.md) — `ArtifactFetcher` existia, era testado e nunca foi montado na composição; como o campo é opcional nada quebrou no build e a capacidade inteira ficou morta em produção.
 
 ## Recipes

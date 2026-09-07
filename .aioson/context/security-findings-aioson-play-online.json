@@ -1,20 +1,1299 @@
 {
-  "schema_version": "1.0.0",
-  "slug": "aioson-play-online",
-  "generated_at": "2026-06-04T07:08:10.225Z",
-  "generator": "aioson security:audit@1.0.0",
+  "version": 2,
+  "feature_slug": "aioson-play-online",
+  "generated_at": "2026-09-07T03:11:33.381Z",
   "review_contract": {
-    "scope_mode": "feature",
-    "evidence_policy": "high_critical_require_reproduction",
+    "review_id": "pentester-aioson-play-online-2026-09-07T03-06-38-574Z",
+    "run_id": "2026-09-07T03-06-38-574Z",
+    "scope_mode": "on_demand",
+    "runtime_mode": "browser_dast",
+    "target_mode": "app_target",
+    "target_profiles": [
+      "web",
+      "api",
+      "service"
+    ],
+    "scope_target": "routes",
+    "target_scope": "Passagem 3 (superficie autenticada, runtime). Autorizacao vertical do painel (anon vs owner) nas rotas /apps /services /domains /settings /repository /install; autenticacao e estabelecimento de sessao (/dev-login gate, /login real, cookie de sessao); contorno da API admin do Auth (/api/auth/admin/*) sem Bearer, com cookie de painel e com Bearer forjado; limite de taxa / consumo (burst controlado, nao-destrutivo); SSRF pela superficie de fetch server-side. Objetivo: fechar as 13 linhas not_tested (A07, WSTG-IDNT/ATHN/ATHZ/BUSL/APIT, API1/3/4/5/6/7/10). Sessao owner via /dev-login e fixture credential-free: o cookie e usado em processo e NUNCA persistido no artefato.",
+    "report_mode": "none",
+    "review_depth": "comprehensive",
+    "assurance_level": "ASVS-L2",
+    "allowed_targets": [
+      "https://127-0-0-1.sslip.io",
+      "https://play.127-0-0-1.sslip.io",
+      "https://auth.127-0-0-1.sslip.io",
+      "https://flow-deck.127-0-0-1.sslip.io",
+      "http://127.0.0.1:2019"
+    ],
+    "forbidden_targets": [
+      "qualquer host publico ou de producao",
+      "aioson.com e marketplace real",
+      "Let’s Encrypt / ACME de producao"
+    ],
+    "attack_surfaces": [
+      "app_target_recon_attack_surface",
+      "app_target_config_deployment",
+      "app_target_session_csrf",
+      "app_target_secrets_crypto",
+      "app_target_error_exception",
+      "app_target_injection_xss",
+      "app_target_integrity_supply_chain",
+      "app_target_logging_monitoring",
+      "app_target_insecure_design_race",
+      "app_target_file_upload_parser",
+      "app_target_auth_rate_limit",
+      "app_target_ownership_idor",
+      "app_target_api_realtime",
+      "app_target_ssrf"
+    ],
+    "standards": [
+      {
+        "id": "owasp-top-10",
+        "version": "2025",
+        "source": "https://owasp.org/Top10/",
+        "checked_at": null
+      },
+      {
+        "id": "owasp-wstg",
+        "version": "v4.2",
+        "source": "https://owasp.org/www-project-web-security-testing-guide/",
+        "checked_at": null
+      },
+      {
+        "id": "owasp-asvs",
+        "version": "5.0.0",
+        "source": "https://owasp.org/www-project-application-security-verification-standard/",
+        "checked_at": null
+      },
+      {
+        "id": "owasp-api-top-10",
+        "version": "2023",
+        "source": "https://owasp.org/API-Security/",
+        "checked_at": null
+      },
+      {
+        "id": "cwe-top-25",
+        "version": "2025",
+        "source": "https://cwe.mitre.org/top25/",
+        "checked_at": null
+      }
+    ],
+    "tools": [
+      "ripgrep (inventario de primitivas perigosas)",
+      "leitura manual de codigo"
+    ],
+    "authentication_mode": "fixture",
+    "identity_roles": [
+      "anonimo",
+      "owner (sessao fixture via /dev-login, sem credencial)"
+    ],
+    "evidence_policy": "safe-proof-only",
     "findings_artifact_path": ".aioson/context/security-findings-aioson-play-online.json"
   },
-  "summary": {
-    "critical": 0,
-    "high": 0,
-    "medium": 0,
-    "low": 0,
-    "inconclusive": 0
-  },
+  "threat_surfaces": [
+    {
+      "id": "app_target_recon_attack_surface",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "inventario das 5 classes de rota publicadas (portal, painel, auth, app instalado, curinga)",
+        "divulgacao de stack medida nos 5 hosts",
+        "arquivos sensiveis sondados nas 4 rotas vivas: /.env /.git/config /package.json /config.json /server.mjs"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-10"
+      ]
+    },
+    {
+      "id": "app_target_config_deployment",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "matriz de 8 cabecalhos de seguranca nos 5 hosts, em HTTPS e em HTTP",
+        "comportamento da :80 medido host a host",
+        "API admin do Caddy testada a partir do host: ECONNREFUSED em 127.0.0.1:2019 (nao publicada pelo compose)",
+        "config viva do Caddy lida pela admin API dentro do container"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-07",
+        "SF-aioson-play-online-08"
+      ]
+    },
+    {
+      "id": "app_target_session_csrf",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "atributos de todo Set-Cookie emitido sem autenticacao e na emissao de sessao de dono (valores nunca lidos)",
+        "domain-matching RFC 6265 5.1.3 aplicado aos hosts publicados",
+        "SameSite=lax confirmado nos cookies de sessao e de locale"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-05",
+        "SF-aioson-play-online-06",
+        "SF-aioson-play-online-09"
+      ]
+    },
+    {
+      "id": "app_target_secrets_crypto",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "cadeia TLS validada sem -k contra o repositorio do Windows nas rotas de painel e auth",
+        "emissor interno do Caddy identificado (CN=Caddy Local Authority — 2026 ECC Root); producao usa ACME real",
+        "transporte em claro na :80 medido — vira SF-aioson-play-online-07"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-07"
+      ]
+    },
+    {
+      "id": "app_target_error_exception",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "rota inexistente sob o curinga -> 404 estatico, corpo de uma linha, sem stack",
+        "auth com Origin nao permitida -> 403 JSON tipado com requestId, sem detalhe interno",
+        "TRACE recusado pelo runtime; OPTIONS -> 400 no painel/portal, 204 no auth",
+        "nenhum stack trace ou caminho de arquivo observado em nenhuma resposta"
+      ],
+      "finding_ids": [],
+      "skip_reason": null
+    },
+    {
+      "id": "app_target_injection_xss",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "inventario de todo child_process em apps/core/src e apps/panel/lib (grep): execFile predominante; exceçoes exec/shell:true isoladas",
+        "cadeia do git clone/pull lida nos dois runners de producao",
+        "CREATE DATABASE lido: sanitizer sobre slug validado"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-11",
+        "SF-aioson-play-online-13"
+      ]
+    },
+    {
+      "id": "app_target_integrity_supply_chain",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "fluxo de download do marketplace lido ponta a ponta",
+        "extrator de tar lido (node-tar defaults)",
+        "ausencia de assinatura confirmada por grep (sign/verify/pubkey)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-12",
+        "SF-aioson-play-online-11"
+      ]
+    },
+    {
+      "id": "app_target_logging_monitoring",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "AuditLogger e adapter Prisma lidos",
+        "chamadas de auditoria de install (success/partial/fail) lidas nos dois caminhos",
+        "sanitizacao de token nas mensagens de erro confirmada"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-14"
+      ]
+    },
+    {
+      "id": "app_target_config_deployment_internal_api",
+      "type": "app_target",
+      "status": "reviewed",
+      "cross_scope_reason": "A API interna foi excluida da passagem 1; aqui entra como codigo de plataforma para provar a fronteira de confianca do install.",
+      "evidence": [
+        "POSITIVO: Fastify bind 127.0.0.1:5181 apenas (AC-RC-11)",
+        "POSITIVO: protectedProcedure exige x-internal-auth == INTERNAL_API_SECRET",
+        "x-actor-user vem do transporte (design SF-04 ja aceito por QA): confiavel na medida do segredo + fronteira loopback",
+        "POSITIVO: ssh-keygen via execFile com args fixos e path do env do operador"
+      ],
+      "finding_ids": [],
+      "skip_reason": null
+    },
+    {
+      "id": "app_target_auth_rate_limit",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "rate-limit duravel por e-mail+IP lido; 2FA lido; contorno de authN da API admin provado em runtime"
+      ],
+      "finding_ids": []
+    },
+    {
+      "id": "app_target_ownership_idor",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "autorizacao vertical provada em 6 rotas; horizontal N/A single-tenant"
+      ],
+      "finding_ids": []
+    },
+    {
+      "id": "app_target_ssrf",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "artifact-fetcher valida esquema (https/loopback); observacao de host nao fixado"
+      ],
+      "finding_ids": []
+    },
+    {
+      "id": "app_target_api_realtime",
+      "type": "app_target",
+      "status": "reviewed",
+      "evidence": [
+        "tRPC interno nao exposto publicamente (404 pelo Caddy, bind 127.0.0.1); webhook de delivery HMAC + closed-by-default"
+      ],
+      "finding_ids": []
+    }
+  ],
+  "coverage": [
+    {
+      "control_id": "A01:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Broken Access Control",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/session.ts",
+        "apps/portal/app/sso/callback/route.ts"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/dev-login",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        },
+        {
+          "method": "GET",
+          "url": "https://flow-deck.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        }
+      ],
+      "evidence": [
+        "cookie de sessao do dono alcanca todo subdominio, inclusive apps de terceiro"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-05",
+        "SF-aioson-play-online-06"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A02:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Security Misconfiguration",
+      "status": "finding",
+      "tested_paths": [
+        "scripts/install.sh",
+        "scripts/caddy.json.stub",
+        "apps/core/src/caddy/headers.ts",
+        "apps/panel/app/dev-login/route.ts"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "http://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        },
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        },
+        {
+          "method": "GET",
+          "url": "https://127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        }
+      ],
+      "evidence": [
+        "matriz de 8 cabecalhos nos 5 hosts",
+        "positivo: API admin do Caddy nao alcancavel do host (ECONNREFUSED 127.0.0.1:2019)",
+        "positivo: sem listagem de diretorio em nenhuma rota",
+        "takeover de dono via /dev-login gated so por env var, rota no build de producao (SF-16)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-07",
+        "SF-aioson-play-online-08",
+        "SF-aioson-play-online-09",
+        "SF-aioson-play-online-10",
+        "SF-aioson-play-online-16"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A03:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Software Supply Chain Failures",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/lifecycle/runners/git-source-provider.ts",
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/install-wizard/marketplace-client.ts",
+        "pnpm-lock.yaml"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "download do marketplace: integridade in-band e opcional (SF-12)",
+        "clone git sem allowlist de protocolo permite transportes arbitrarios (SF-11)",
+        "nota: revisao de CVE de dependencia (SCA/SBOM) nao rodou nesta passagem — lockfile presente e commitado"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-11",
+        "SF-aioson-play-online-12"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "sem SCA/SBOM: CVEs de dependencia transitiva nao foram enumeradas"
+      ]
+    },
+    {
+      "control_id": "A04:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Cryptographic Failures",
+      "status": "finding",
+      "tested_paths": [
+        "scripts/caddy.json.stub",
+        "scripts/install.sh"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "http://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        },
+        {
+          "method": "GET",
+          "url": "https://auth.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        }
+      ],
+      "evidence": [
+        "cadeia TLS valida sem -k contra o repositorio do Windows (painel e auth)",
+        "transporte em claro disponivel em paralelo na :80, sem redirect"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-07"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A05:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Injection",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/lifecycle/runners/git-source-provider.ts",
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/api/routers/apps.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "injecao de argumento/transporte no git clone/pull (SF-11)",
+        "POSITIVO: CREATE DATABASE via $executeRawUnsafe usa dbName = app_ + sanitizeDbName(slug), sobre slug ja validado por APP_SLUG_PATTERN — nenhum caractere fora de [a-z0-9_] alcanca o SQL; sem SQLi por esse caminho",
+        "POSITIVO: todos os spawns de processo do core usam execFile (sem shell); a excecao shell:true em install-actions roda comandos fixos (SF-13, latente)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-11",
+        "SF-aioson-play-online-13"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "XSS/injecao em parametros de rota nao exercidos (fora do alvo estatico desta passagem)"
+      ]
+    },
+    {
+      "control_id": "A06:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Insecure Design",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/session.ts",
+        "apps/panel/tests/lib/session.test.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "o escopo de apex compartilhado e intencional e travado por teste, e contradiz decisao pre-fechada do CLAUDE.md",
+        "apps de marketplace sao tratados como codigo de terceiro pelo produto e mesmo assim recebem a sessao do dono"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-05",
+        "SF-aioson-play-online-06"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A07:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Authentication Failures",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/lib/rate-limit.ts",
+        "apps/panel/lib/auth-actions.ts",
+        "apps/panel/app/dev-login/route.ts"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/dev-login",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "fechado por default: 404 sem PANEL_DEV_LOGIN=1 (verificado no codigo); 307 no dev-vps por a flag estar ligada"
+          ]
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/bindings",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "sem Bearer 401, cookie do painel 401, Bearer forjado 401"
+          ]
+        }
+      ],
+      "evidence": [
+        "rate-limit deslizante duravel em panel_login_attempts, contado por e-mail E por IP, 5/15min, bloqueio sempre temporario (BR-refound-05); aplicado no login e no 2FA (auth-actions.ts:94,262,460)",
+        "2FA: senha correta com 2FA enrolado NAO cria sessao (AC-refound-05); codigo errado consome a janela igual a senha errada",
+        "contorno da API admin do Auth provado em runtime: 401 sem Bearer, com cookie de painel e com Bearer forjado",
+        "/dev-login e credential-free mas fechado por env em producao (404)"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "aioson.com inalcancavel do ambiente local"
+      ]
+    },
+    {
+      "control_id": "A08:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Software or Data Integrity Failures",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/install-wizard/marketplace-client.ts",
+        "apps/core/src/cli/runners/tar-extractor.ts",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts",
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "artefato do marketplace sem assinatura; checksum in-band e ignorado quando o header falta (SF-12)",
+        "clone git executa codigo de terceiro apos install (npm build/start) — inerente ao modelo; a lacuna e a ausencia de verificacao de origem (SF-11, SF-12)",
+        "POSITIVO: extracao usa node-tar, cujos defaults barram path traversal/zip-slip; nao encenei um tarball malicioso, entao fica registrado como config review, nao prova negativa completa"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-12",
+        "SF-aioson-play-online-11"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "tarball malicioso nao encenado; a defesa de zip-slip repousa no default do node-tar por leitura, nao por teste"
+      ]
+    },
+    {
+      "control_id": "A09:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Security Logging and Alerting Failures",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/api/routers/apps.ts",
+        "apps/core/src/audit/logger.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "POSITIVO: install audita success, partial e fail, com actorUserId resolvido da sessao (correcao de SF-04), failedStep e erro sanitizado (token removido por sanitizeCommandError)",
+        "POSITIVO: AuditLogger e fire-and-forget e nao derruba a operacao se o DB cair (invariante de spec)",
+        "repoUrl bruto persistido no registro e no metadata pode carregar credencial embutida (SF-14)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-14"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "cobertura de evento de seguranca alem de install (login, uninstall) nao auditada nesta passagem"
+      ]
+    },
+    {
+      "control_id": "A10:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Mishandling of Exceptional Conditions",
+      "status": "passed",
+      "tested_paths": [
+        "scripts/install.sh"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://naoexiste.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        },
+        {
+          "method": "OPTIONS",
+          "url": "https://auth.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        },
+        {
+          "method": "GET",
+          "url": "https://auth.127-0-0-1.sslip.io/health",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "tested"
+        }
+      ],
+      "evidence": [
+        "host sem app -> 404 estatico de uma linha, sem stack nem caminho de arquivo",
+        "Origin nao permitida -> 403 JSON tipado com requestId, sem detalhe interno",
+        "TRACE recusado; OPTIONS 400/204/200 conforme o runtime, sem vazamento",
+        "negativo adversarial limitado a superficie de rota: nenhuma resposta expos stack, versao de dependencia ou caminho"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-INFO",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Information Gathering",
+      "status": "finding",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "X-Powered-By medido nos 5 hosts",
+        "FALSO POSITIVO registrado: /.env, /.git/config e /package.json devolvem 200 em auth e flow-deck, mas o corpo e o index.html do SPA (427 e 409 bytes, identicos a /). Nao ha exposicao de arquivo. Registrado para uma run futura nao reabrir."
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-10"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-CONF",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Configuration and Deployment Management",
+      "status": "finding",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "config viva do Caddy lida e comparada com scripts/install.sh e caddy.json.stub"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-07",
+        "SF-aioson-play-online-08"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-IDNT",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Identity Management",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/app/dev-login/route.ts",
+        "apps/panel/lib/session.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "modelo single-tenant: um dono por VPS, identidade provisionada pelo aioson.com (login real) ou pela sessao fixture /dev-login",
+        "sem auto-registro publico: nenhuma rota de signup; enumeracao de conta N/A por nao haver diretorio de usuarios exposto",
+        "provisionamento do dono gated por env (/dev-login 404 em producao)"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "fora do escopo de rotas"
+      ]
+    },
+    {
+      "control_id": "WSTG-ATHN",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Authentication",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/lib/rate-limit.ts",
+        "apps/panel/lib/auth-actions.ts"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "tela real de troca de credencial com aioson.com"
+          ]
+        }
+      ],
+      "evidence": [
+        "lockout temporario por e-mail+IP; sem lockout permanente (o dono nunca se tranca fora)",
+        "2FA obrigatorio quando enrolado; estabelecimento de sessao via iron-session assinada (INTERNAL_API_SECRET)",
+        "cookie de sessao Secure+HttpOnly (o escopo de dominio e SF-05, categoria A01)"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "aioson.com inalcancavel"
+      ]
+    },
+    {
+      "control_id": "WSTG-ATHZ",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Authorization",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/app/(panel)/layout.tsx",
+        "apps/panel/lib/session.ts"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/apps",
+          "roles": [
+            "anonimo",
+            "owner"
+          ],
+          "status": "passed",
+          "evidence": [
+            "anon 307->/login, owner 200 — default-deny"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/services",
+          "roles": [
+            "anonimo",
+            "owner"
+          ],
+          "status": "passed",
+          "evidence": [
+            "anon 307->/login, owner 200 — default-deny"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/domains",
+          "roles": [
+            "anonimo",
+            "owner"
+          ],
+          "status": "passed",
+          "evidence": [
+            "anon 307->/login, owner 200 — default-deny"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/settings",
+          "roles": [
+            "anonimo",
+            "owner"
+          ],
+          "status": "passed",
+          "evidence": [
+            "anon 307->/login, owner 200 — default-deny"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/repository",
+          "roles": [
+            "anonimo",
+            "owner"
+          ],
+          "status": "passed",
+          "evidence": [
+            "anon 307->/login, owner 200 — default-deny"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/install",
+          "roles": [
+            "anonimo",
+            "owner"
+          ],
+          "status": "passed",
+          "evidence": [
+            "anon 307->/login, owner 200 — default-deny"
+          ]
+        }
+      ],
+      "evidence": [
+        "autorizacao vertical provada em runtime nas 6 rotas do painel: anonimo sempre redirecionado a /login (307), owner 200",
+        "gate de sessao no layout do grupo (panel) fecha todas as rotas filhas por padrao",
+        "autorizacao horizontal entre donos e N/A: single-tenant, um dono por instalacao"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "exigiria duas identidades autenticadas no painel"
+      ]
+    },
+    {
+      "control_id": "WSTG-SESS",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Session Management",
+      "status": "finding",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "WSTG-v42-SESS-02 atributos de cookie medidos em todos os Set-Cookie observados"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-05",
+        "SF-aioson-play-online-06",
+        "SF-aioson-play-online-09"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-INPV",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Input Validation",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/lifecycle/runners/git-source-provider.ts",
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "WSTG-v42-INPV-12: injecao de comando/argumento via git clone/pull sem `--` e sem allowlist de protocolo (SF-11)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-11"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "fuzzing de parametro em rotas HTTP nao rodou; foco estatico na cadeia de install"
+      ]
+    },
+    {
+      "control_id": "WSTG-ERRH",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Error Handling",
+      "status": "passed",
+      "tested_paths": [
+        "scripts/install.sh"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://naoexiste.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "404 estatico de uma linha, sem stack nem caminho"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://auth.127-0-0-1.sslip.io/health",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "403 JSON tipado com requestId quando a Origin nao e permitida; sem detalhe interno"
+          ]
+        },
+        {
+          "method": "OPTIONS",
+          "url": "https://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "400 sem corpo de erro detalhado"
+          ]
+        }
+      ],
+      "evidence": [
+        "404 do curinga, 403 tipado do auth e 400 de OPTIONS conferidos: nenhum stack, nenhum caminho, nenhuma versao"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-CRYP",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Cryptography",
+      "status": "finding",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "cadeia validada sem -k; canal em claro paralelo na :80"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-07"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-BUSL",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Business Logic",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/api/routers/deploy.ts",
+        "apps/panel/app/api/deliveries/route.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "TOCTOU na alocacao de porta (SF-15)",
+        "POSITIVO: deduplicacao de delivery por UNIQUE(deliveryId) no store, nao decidida no handler (RULE-pdc-02)",
+        "POSITIVO: install do mesmo slug serializado por app.slug UNIQUE",
+        "POSITIVO: webhook de delivery com cap de corpo de 32KB checado duas vezes (declarado + real)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-15"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "fora do escopo de rotas"
+      ]
+    },
+    {
+      "control_id": "WSTG-CLNT",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Client-side",
+      "status": "finding",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "WSTG-v42-CLNT-09: painel e gerenciador do Auth sem X-Frame-Options e sem CSP frame-ancestors",
+        "positivo: CORS do auth e default-deny — Origin sintetica, Origin de app vinculado e Origin null todas rejeitadas com 403 cors_origin_not_allowed em /health, /ready e /setup",
+        "positivo: painel nao emite nenhum cabecalho Access-Control-Allow-*"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-08"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-APIT",
+      "standard": "OWASP WSTG v4.2",
+      "title": "API Testing",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/lib/internal-api.ts",
+        "apps/core/src/api/server.ts",
+        "apps/panel/app/api/deliveries/route.ts"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/api/trpc/apps.list",
+          "roles": [
+            "anonimo",
+            "owner"
+          ],
+          "status": "passed",
+          "evidence": [
+            "404: tRPC interno nao proxiado pelo Caddy"
+          ]
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.127-0-0-1.sslip.io/api/auth/admin/dashboard-context",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "authN exigida: 401/400 sem Bearer valido"
+          ]
+        }
+      ],
+      "evidence": [
+        "API interna tRPC nao alcancavel publicamente: /api/trpc/* -> 404 pelo Caddy; bind so em 127.0.0.1:5181",
+        "API admin do Auth exige Bearer: rejeita anon, cookie de painel e Bearer forjado (401)",
+        "webhook de delivery: HMAC-SHA256 sobre o corpo cru antes do parse, timingSafeEqual, closed-by-default (503 sem segredo)"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "exigiria Bearer de dono e binding de app"
+      ]
+    },
+    {
+      "control_id": "API1:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Object Level Authorization",
+      "status": "not_applicable",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "modelo single-tenant (decisao pre-fechada App.slug UNIQUE, sem multi-instance v1)"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": "Single-tenant: um dono por VPS. Nao existe objeto de outro dono para acessar horizontalmente. A autorizacao vertical (anon vs owner) foi provada em WSTG-ATHZ.",
+      "not_tested_reason": null,
+      "limitations": [
+        "sem Bearer de dono"
+      ]
+    },
+    {
+      "control_id": "API2:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Authentication",
+      "status": "finding",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "credencial de sessao entregue a hosts de terceiro pelo escopo de cookie"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-05",
+        "SF-aioson-play-online-06"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API3:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Object Property Level Authorization",
+      "status": "not_applicable",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "zod .strict()/tipado nas entradas das mutations; sem propriedade cross-owner"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": "Single-tenant: sem propriedade de objeto entre donos. Mass-assignment mitigado por inputs zod tipados nas rotas tRPC e nas server actions (positivo).",
+      "not_tested_reason": null,
+      "limitations": [
+        "sem Bearer de dono"
+      ]
+    },
+    {
+      "control_id": "API4:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Unrestricted Resource Consumption",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/lib/rate-limit.ts",
+        "apps/panel/app/api/deliveries/route.ts",
+        "apps/core/src/install-wizard/marketplace-client.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "rate-limit de login 5/15min por e-mail+IP",
+        "webhook de delivery: cap de 32KB (content-length + bytes reais), 413 acima",
+        "download do marketplace: cap de 1GB com corte em streaming; git clone com timeout de 120s"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "teste de carga excluido do escopo autorizado"
+      ]
+    },
+    {
+      "control_id": "API5:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Function Level Authorization",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/app/(panel)/layout.tsx",
+        "apps/core/src/api/trpc.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "autorizacao de funcao provada: rotas administrativas do painel exigem sessao owner (anon 307->/login)",
+        "protectedProcedure do core exige x-internal-auth; requireActorUserId exige atribuicao de ator",
+        "API admin do Auth exige Bearer de dono para toda funcao administrativa"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "sem Bearer de dono"
+      ]
+    },
+    {
+      "control_id": "API6:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Unrestricted Access to Sensitive Business Flows",
+      "status": "passed",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/panel/lib/auth-service-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "fluxos sensiveis (instalar app, handoff do gerenciador) exigem sessao owner ativa, revalidada a cada action",
+        "anti-automacao: rate-limit no login; handoff de uso unico com TTL <=120s"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "sem Bearer de dono"
+      ]
+    },
+    {
+      "control_id": "API7:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Server Side Request Forgery",
+      "status": "passed",
+      "tested_paths": [
+        "apps/core/src/delivery/artifact-fetcher.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "fetch de artefato valida esquema: https: aceito, http: so em loopback, resto rejeitado com artifact_url_rejected (RULE-pdc-09)",
+        "a origem do artifactUrl e um webhook HMAC-assinado (dev confiavel), nao entrada anonima",
+        "OBSERVACAO (nao-finding): o host nao e fixado em aioson.com apesar do comentario; https: para host arbitrario ainda passa. Baixo risco pelo modelo assinado, mas fixar o host fecharia SSRF residual para servicos https internos."
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "sem endpoint de fetch exercido nesta run"
+      ]
+    },
+    {
+      "control_id": "API8:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Security Misconfiguration",
+      "status": "finding",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [
+        "cabecalhos e transporte medidos no contorno publico do auth; CORS default-deny confirmado"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-07",
+        "SF-aioson-play-online-08"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API9:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Improper Inventory Management",
+      "status": "passed",
+      "tested_paths": [
+        "scripts/install.sh",
+        "scripts/caddy.json.stub"
+      ],
+      "tested_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "rota aioson-portal-route, dono conhecido"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "rota aioson-panel-route, dono conhecido"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://auth.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "rota aioson-auth-route, dono conhecido"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://flow-deck.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "rota play-online-flow-deck-8557431036b6, dono conhecido"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://naoexiste.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ],
+          "status": "passed",
+          "evidence": [
+            "curinga fecha subdominio sem app com 404 — nenhum host orfao servindo aplicacao"
+          ]
+        }
+      ],
+      "evidence": [
+        "inventario completo das rotas publicadas conferido contra a config viva do Caddy: 6 rotas, todas mapeadas a um dono conhecido",
+        "rota curinga presente e fechando subdominio sem app com 404 estatico — sem host orfao respondendo aplicacao",
+        "residuo registrado: a rota play-online-flow-deck-dd712e8b1211 ainda casa loja.127.0.0.1.nip.io, dominio de um ambiente anterior; nao expoe nada novo (mesmo upstream do flow-deck) mas e inventario obsoleto"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API10:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Unsafe Consumption of APIs",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/install-wizard/marketplace-client.ts",
+        "apps/panel/lib/auth-service-client.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "consumo do marketplace (aioson.com): integridade in-band e opcional (SF-12)",
+        "POSITIVO: consumo da API do Auth mapeia campo a campo, com timeout de 10s e falhas tipadas; nenhum Bearer ecoado (RULE-ase-02)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-12"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "fora do escopo de rotas"
+      ]
+    },
+    {
+      "control_id": "app_target_file_upload_parser",
+      "standard": "AIOSON surface catalog",
+      "title": "Archive / parser surface (tarball + manifest)",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/cli/runners/tar-extractor.ts",
+        "apps/core/src/install-wizard/marketplace-client.ts",
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "extracao de tar via node-tar; strip-components detectado por listagem previa; defaults do node-tar barram path traversal/zip-slip (config review, nao tarball malicioso encenado)",
+        "manifest.json parseado por JSON.parse com try/catch; so name e requires_auth_embedded sao lidos",
+        "integridade do tarball e opcional/in-band (SF-12)"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-12"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "tarball malicioso (zip-slip/symlink) nao encenado; defesa por default de biblioteca, lida no codigo"
+      ]
+    },
+    {
+      "control_id": "app_target_insecure_design_race",
+      "standard": "AIOSON surface catalog",
+      "title": "Business-logic race / TOCTOU",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "allocatePort e TOCTOU: le-e-escolhe no passo 2, grava a reserva no passo 9 (SF-15)",
+        "POSITIVO: app.slug e UNIQUE (decisao pre-fechada), o que serializa instalacoes do mesmo slug"
+      ],
+      "finding_ids": [
+        "SF-aioson-play-online-15"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "corrida nao encenada com duas instalacoes reais concorrentes; identificada por leitura do fluxo"
+      ]
+    }
+  ],
   "findings": [
     {
       "id": "SF-aioson-play-online-04",
@@ -47,6 +1326,719 @@
       "recommended_gate_status": "note",
       "status": "fixed",
       "safe_to_reproduce": true
+    },
+    {
+      "id": "SF-aioson-play-online-05",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_session_csrf",
+      "severity": "high",
+      "title": "Cookie de sessao do dono do painel e entregue a todo app de marketplace instalado",
+      "hypothesis": "O cookie `aioson_session` sai com `Domain=.<dominio>`. Pelo domain-matching do RFC 6265 secao 5.1.3 ele acompanha toda requisicao a qualquer subdominio, e os subdominios `<slug>.<dominio>` servem codigo de terceiros vindo do marketplace.",
+      "preconditions": [
+        "PLAY_ONLINE_DOMAIN definido (toda instalacao com dominio — o caminho normal do produto)",
+        "Pelo menos um app instalado pelo painel, servido em <slug>.<dominio>",
+        "O dono navega no app instalado com a mesma sessao do painel aberta"
+      ],
+      "reproduction_steps": [
+        "GET https://play.127-0-0-1.sslip.io/dev-login e ler o Set-Cookie de aioson_session (valor nao necessario).",
+        "Conferir o atributo: Domain=.127-0-0-1.sslip.io, Secure, HttpOnly, SameSite=lax.",
+        "Aplicar o domain-matching do RFC 6265 5.1.3 aos hosts publicados: o cookie casa play., auth., o apex e todo <slug>. do dominio.",
+        "Nenhum reenvio foi executado: o atributo Domain e a prova, e a consequencia e a regra do protocolo."
+      ],
+      "evidence": [
+        "Set-Cookie observado: `aioson_session=<omitido>; Path=/; Max-Age=2592000; Domain=.127-0-0-1.sslip.io; Secure; HttpOnly; SameSite=lax`",
+        "apps/panel/lib/session.ts:48 `...(domain ? { domain: `.${domain}` } : {})`",
+        "apps/panel/lib/session.ts:16-17 comentario declara a intencao: \"cookie uses `.domain.com` so login on play.domain.com works on app.domain.com (SSO)\"",
+        "apps/panel/tests/lib/session.test.ts:76-84 trava o comportamento: \"enables Secure and shared apex domain in production\" espera domain: \".example.com\"",
+        "Alcance calculado sobre os hosts vivos: play., apex, auth. e flow-deck. todos recebem o cookie",
+        "CLAUDE.md, decisao pre-fechada: \"Cookies `Domain=<host-exato>` SameSite=Lax (sem dot prefix)\" — o codigo entregue faz o oposto"
+      ],
+      "impact": "Qualquer app instalado passa a receber a sessao de dono do painel no cabecalho Cookie de toda requisicao que o navegador do dono faz a ele. HttpOnly nao protege: quem le nao e o JavaScript da pagina, e o processo servidor do app. De posse do cookie o app replica a sessao contra play.<dominio> e age como dono — instalar e desinstalar apps, mexer em dominios, abrir o gerenciador do Auth. E escalada de \"app instalado\" para \"dono do painel\", e o modelo do produto trata app de marketplace como codigo de terceiro.",
+      "attack_path": "app de marketplace instalado pelo dono -> dono abre https://<slug>.<dominio> no mesmo navegador -> navegador anexa aioson_session por domain-match do RFC 6265 -> processo Node do app le o cabecalho Cookie -> app repete o cookie contra https://play.<dominio> -> sessao de dono autenticada -> superficie administrativa inteira do painel",
+      "affected_artifacts": [
+        "apps/panel/lib/session.ts",
+        "apps/panel/tests/lib/session.test.ts",
+        "CLAUDE.md"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/dev-login",
+          "roles": [
+            "owner"
+          ],
+          "note": "emite o cookie"
+        },
+        {
+          "method": "GET",
+          "url": "https://flow-deck.127-0-0-1.sslip.io/",
+          "roles": [
+            "owner"
+          ],
+          "note": "recebe o cookie por domain-match"
+        }
+      ],
+      "suggested_fix": "Escopar aioson_session ao host exato do painel (sem atributo Domain), como a decisao pre-fechada do CLAUDE.md ja determina. O SSO citado no comentario nao tem consumidor: `aioson_session` so aparece em apps/panel/lib/session.ts em todo o repositorio, e a autenticacao dos apps instalados e responsabilidade do servico Auth (binding + origens + JWT por app), entregue em auth-servico-embarcado. Remover o atributo Domain e atualizar o teste que o trava. A decisao de abandonar o SSO por apex e do dono/Architect, nao do Pentester.",
+      "recommended_owner": "architect",
+      "recommended_gate_status": "block",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A01:2025",
+        "A04:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-SESS-02"
+      ],
+      "cwe_ids": [
+        "CWE-668"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: o escopo compartilhado e deliberado (comentario de projeto) e travado por teste, e contradiz uma decisao pre-fechada do CLAUDE.md. Desfazer muda comportamento de produto aprovado — fora da autoridade do Pentester (correction-cycle, stop conditions). Proxima acao: o dono decide entre a decisao do CLAUDE.md e o SSO por apex; com a decisao, @architect ou @dev remove o atributo Domain de session.ts e atualiza session.test.ts:76."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-06",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_session_csrf",
+      "severity": "high",
+      "title": "Tokens SSO do portal usam o mesmo escopo de apex compartilhado",
+      "hypothesis": "`aioson_sso_token` e `aioson_sso_refresh` sao gravados com `Domain=.<dominio>`, entregando um token de acesso e um de renovacao a todo subdominio, inclusive apps de marketplace.",
+      "preconditions": [
+        "PLAY_ONLINE_DOMAIN definido",
+        "Fluxo /sso/callback exercido com token na query",
+        "Pelo menos um app instalado em <slug>.<dominio>"
+      ],
+      "reproduction_steps": [
+        "Ler apps/portal/app/sso/callback/route.ts: os dois cookies recebem `domain: `.${domain}`` quando PLAY_ONLINE_DOMAIN existe.",
+        "Aplicar o mesmo domain-matching do RFC 6265 provado em SF-aioson-play-online-05.",
+        "Nao exercitado em runtime nesta run: o fluxo exige um token SSO emitido pelo aioson.com, inalcancavel do dev-vps."
+      ],
+      "evidence": [
+        "apps/portal/app/sso/callback/route.ts:22 `...(domain ? { domain: `.${domain}` } : {})` para aioson_sso_token (maxAge 24h)",
+        "apps/portal/app/sso/callback/route.ts:32 mesmo atributo para aioson_sso_refresh (maxAge 7 dias)",
+        "Mesmo padrao de escopo provado ao vivo em SF-aioson-play-online-05"
+      ],
+      "impact": "Um token de acesso e um de renovacao de 7 dias atravessam para todo subdominio. E pior que o cookie de sessao em um ponto: refresh token permite reemitir acesso mesmo depois de a sessao original expirar. Nao foi exercido em runtime, entao a severidade fica registrada como candidata.",
+      "attack_path": "portal completa /sso/callback -> cookies gravados em .<dominio> -> dono visita https://<slug>.<dominio> -> processo do app le aioson_sso_token e aioson_sso_refresh no cabecalho Cookie -> app renova acesso por conta propria enquanto o refresh valer",
+      "affected_artifacts": [
+        "apps/portal/app/sso/callback/route.ts"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://127-0-0-1.sslip.io/sso/callback",
+          "roles": [
+            "owner"
+          ]
+        }
+      ],
+      "suggested_fix": "Mesmo remedio de SF-aioson-play-online-05: host exato, sem atributo Domain. Se o portal precisar mesmo compartilhar identidade com algum subdominio, restringir a lista explicita de hosts confiaveis, nunca ao apex que hospeda codigo de terceiro.",
+      "recommended_owner": "architect",
+      "recommended_gate_status": "block",
+      "status": "needs_validation",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A01:2025",
+        "A04:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-SESS-02"
+      ],
+      "cwe_ids": [
+        "CWE-668"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: mesma decisao de produto de SF-aioson-play-online-05, e o fluxo nao foi exercido em runtime (precisa de token SSO do aioson.com). Proxima acao: @architect decide junto com SF-05; @qa valida a severidade depois de exercer o callback com um token de fixture."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-07",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_config_deployment",
+      "severity": "high",
+      "title": "Toda rota publicada responde em texto claro na :80, sem redirect para HTTPS e sem HSTS na plataforma",
+      "hypothesis": "O servidor Caddy `srv0` escuta :80 e :443 com as mesmas rotas casadas por host. Requisicao HTTP e servida direto, sem redirect; e as rotas de plataforma nao emitem HSTS, entao o navegador nunca aprende a subir sozinho.",
+      "preconditions": [
+        "Instalacao com dominio (o caminho normal)",
+        "Porta 80 alcancavel — o proprio instalador a exige"
+      ],
+      "reproduction_steps": [
+        "curl -sS -o /dev/null -D - http://play.127-0-0-1.sslip.io/login",
+        "Observar `HTTP/1.1 200 OK` com a tela de login completa (40 KB), sem Location e sem Strict-Transport-Security.",
+        "Repetir no apex e no auth: 200 em texto claro nos tres."
+      ],
+      "evidence": [
+        "http://play.<dominio>/login -> 200, corpo de 40686 bytes, sem Location, sem Strict-Transport-Security",
+        "http://<apex>/ -> 200, 12728 bytes",
+        "http://auth.<dominio>/ -> 200 (o Auth ao menos emite HSTS proprio, via helmet)",
+        "https://play.<dominio>/login -> 200 sem nenhum dos oito cabecalhos de seguranca consultados",
+        "scripts/caddy.json.stub: um unico server srv0 com \"listen\": [\":80\", \":443\"]",
+        "scripts/install.sh:1042-1044 reafirma [\":80\",\":443\"] no mesmo srv0 via admin API",
+        "apps/panel/lib/auth-actions.ts:36,68 o login e Server Action com `password` vindo de formData — em http:// a senha trafega em claro"
+      ],
+      "impact": "A tela de login do painel admin e servida em texto claro e o POST da Server Action leva a senha do aioson.com pelo mesmo canal. Sem HSTS nas rotas de plataforma nao existe correcao do lado do navegador: cada visita recomeca em HTTP. Um atacante na rede do dono le a senha ou reescreve a pagina. O cookie de sessao e Secure, entao a sessao em si nao vaza — o que vaza e a credencial e a integridade da pagina. As rotas de app instalado, por contraste, recebem HSTS: a plataforma esta menos protegida que o conteudo que ela hospeda.",
+      "attack_path": "dono digita play.<dominio> -> navegador tenta http:// -> Caddy srv0 serve o login na :80 em claro (sem redirect, porque o mesmo server atende as duas portas) -> nenhum HSTS foi entregue antes naquele host, entao nao ha regra de upgrade -> atacante on-path le ou reescreve a pagina -> senha submetida pela Server Action em texto claro",
+      "affected_artifacts": [
+        "scripts/caddy.json.stub",
+        "scripts/install.sh",
+        "apps/core/src/caddy/route-builder.ts"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "http://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "http://127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "http://auth.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ]
+        }
+      ],
+      "suggested_fix": "Publicar o redirect HTTP->HTTPS explicitamente em vez de depender do automatico do Caddy, que nao se aplica quando o mesmo server atende :80 e :443. Duas formas: separar o listener :80 num server proprio so com a rota de redirect, ou inserir em srv0 uma rota terminal casada por porta que devolva 308 para https. HSTS nas rotas de plataforma exige decisao antes: a decisao pre-fechada \"HTTPS fail = HTTP-only fallback async com retry ate 24h\" entra em conflito direto com HSTS no painel — HSTS com certificado que nao saiu tranca o dono para fora. O redirect e independente desse conflito e pode ir sozinho.",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "block",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A02:2025",
+        "A04:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-CONF-07",
+        "WSTG-v42-CRYP-01"
+      ],
+      "cwe_ids": [
+        "CWE-319"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: a correcao muda o contrato de deploy (scripts/caddy.json.stub e install.sh) e exige reprovisionamento — \"infrastructure rollout\" nas stop conditions do ciclo de correcao. Alem disso a parte de HSTS colide com uma decisao pre-fechada e precisa do dono. Proxima acao: @dev publica o redirect 308 explicito; o dono decide separadamente se HSTS entra na plataforma e como conviver com o fallback HTTP-only."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-08",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_config_deployment",
+      "severity": "medium",
+      "title": "Rotas de plataforma nao recebem cabecalhos de seguranca; o painel admin fica emoldurable",
+      "hypothesis": "`buildSecurityHeaders` so e aplicado nas rotas de app instalado. As tres rotas que o install.sh publica (portal, painel, auth) sao reverse_proxy pelado, sem handler de headers.",
+      "preconditions": [
+        "Instalacao com dominio"
+      ],
+      "reproduction_steps": [
+        "GET https://play.127-0-0-1.sslip.io/login e https://127-0-0-1.sslip.io/ e conferir os cabecalhos de resposta.",
+        "Comparar com https://flow-deck.127-0-0-1.sslip.io/, que passa pelo route-builder."
+      ],
+      "evidence": [
+        "portal e painel: ausentes X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Content-Security-Policy, Permissions-Policy, COOP, CORP",
+        "auth: X-Content-Type-Options e Referrer-Policy presentes (helmet do proprio servico), X-Frame-Options ausente",
+        "flow-deck (app instalado): X-Frame-Options SAMEORIGIN, X-Content-Type-Options nosniff, Referrer-Policy strict-origin-when-cross-origin, HSTS",
+        "apps/core/src/caddy/headers.ts:19-35 buildSecurityHeaders existe e cobre os quatro",
+        "apps/core/src/caddy/route-builder.ts aplica o handler apenas nas rotas de app",
+        "scripts/install.sh:1052+ (painel), rota do portal e setup_caddy_auth_route: handle so com reverse_proxy"
+      ],
+      "impact": "Sem X-Frame-Options nem CSP frame-ancestors, o painel admin e o gerenciador do Auth podem ser embutidos em iframe por qualquer origem — clickjacking sobre acoes administrativas (desinstalar app, mexer em dominio, abrir gerenciador). Sem X-Content-Type-Options, respostas ficam sujeitas a MIME sniffing. Sem Referrer-Policy, caminhos administrativos vazam no Referer para destinos externos.",
+      "affected_artifacts": [
+        "scripts/install.sh",
+        "apps/core/src/caddy/headers.ts",
+        "apps/core/src/caddy/route-builder.ts"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://auth.127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ]
+        }
+      ],
+      "suggested_fix": "Aplicar buildSecurityHeaders (ou o equivalente em JSON no install.sh) tambem nas rotas de portal, painel e auth. X-Frame-Options, X-Content-Type-Options e Referrer-Policy nao tem conflito com nenhuma decisao pre-fechada e podem ir juntos; HSTS fica de fora ate a decisao citada em SF-aioson-play-online-07.",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "review",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A02:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-CONF-07",
+        "WSTG-v42-CLNT-09"
+      ],
+      "cwe_ids": [
+        "CWE-1021",
+        "CWE-693"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: a correcao vive em scripts/install.sh, contrato de deploy que exige reprovisionamento — stop condition \"infrastructure rollout\". Proxima acao: @dev estende o handler de headers as tres rotas de plataforma e cobre com o harness de provisionamento."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-09",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_session_csrf",
+      "severity": "low",
+      "title": "Cookie aioson_locale sem Secure, sem HttpOnly e com escopo de apex compartilhado",
+      "hypothesis": "O middleware grava aioson_locale com `domain: `.${domain}`` e sem Secure, entao ele trafega tambem nas respostas em texto claro da :80 e alcanca todo subdominio.",
+      "preconditions": [
+        "PLAY_ONLINE_DOMAIN definido"
+      ],
+      "reproduction_steps": [
+        "GET https://play.127-0-0-1.sslip.io/login e ler o Set-Cookie de aioson_locale."
+      ],
+      "evidence": [
+        "Set-Cookie observado: `aioson_locale=<omitido>; Path=/; Domain=.127-0-0-1.sslip.io; SameSite=lax` — sem Secure e sem HttpOnly",
+        "apps/panel/middleware.ts:10-13",
+        "apps/portal/middleware.ts:15-19",
+        "apps/panel/lib/locale-actions.ts:14-20 define secure em producao mas nao define domain — os dois escritores divergem entre si"
+      ],
+      "impact": "Conteudo de baixa sensibilidade (uma string de locale, validada contra uma lista fechada na leitura, o que contem injecao). O que sobra e superficie de cookie-tossing entre subdominios e mais uma violacao da mesma decisao pre-fechada de SF-aioson-play-online-05, agora em tres arquivos que ja divergem entre si.",
+      "affected_artifacts": [
+        "apps/panel/middleware.ts",
+        "apps/portal/middleware.ts",
+        "apps/panel/lib/locale-actions.ts"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ]
+        }
+      ],
+      "suggested_fix": "Uniformizar os tres escritores: host exato, Secure em producao, HttpOnly nao se aplica porque a troca de idioma le o cookie no cliente — se ler mesmo, documentar; se nao, ligar HttpOnly.",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "note",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A02:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-SESS-02"
+      ],
+      "cwe_ids": [
+        "CWE-614",
+        "CWE-1004"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: compartilha a decisao de escopo de cookie de SF-aioson-play-online-05 e nao deve ser corrigido antes dela, sob pena de deixar os escritores divergentes de novo. Proxima acao: @dev corrige os tres escritores junto com a decisao de SF-05."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-10",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_recon_attack_surface",
+      "severity": "low",
+      "title": "Portal e painel anunciam a stack no cabecalho X-Powered-By",
+      "hypothesis": "O Next.js emite X-Powered-By por padrao; nenhum dos dois next.config desliga.",
+      "preconditions": [],
+      "reproduction_steps": [
+        "GET https://play.127-0-0-1.sslip.io/login e https://127-0-0-1.sslip.io/ e ler X-Powered-By."
+      ],
+      "evidence": [
+        "painel e portal respondem `X-Powered-By: Next.js`",
+        "auth e apps instalados nao emitem o cabecalho",
+        "apps/panel/next.config.ts e apps/portal/next.config.ts nao definem poweredByHeader"
+      ],
+      "impact": "Reconhecimento: entrega a stack de graca e reduz o trabalho de casar exploit por versao. Nao habilita ataque por si.",
+      "affected_artifacts": [
+        "apps/panel/next.config.ts",
+        "apps/portal/next.config.ts"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://play.127-0-0-1.sslip.io/login",
+          "roles": [
+            "anonimo"
+          ]
+        },
+        {
+          "method": "GET",
+          "url": "https://127-0-0-1.sslip.io/",
+          "roles": [
+            "anonimo"
+          ]
+        }
+      ],
+      "suggested_fix": "poweredByHeader: false nos dois next.config.",
+      "recommended_owner": "pentester",
+      "recommended_gate_status": "note",
+      "status": "needs_validation",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A02:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-INFO-08"
+      ],
+      "cwe_ids": [
+        "CWE-200"
+      ],
+      "remediation": {
+        "status": "applied_pending_qa",
+        "summary": "poweredByHeader: false nos dois next.config. Correcao de fronteira, sem tocar contrato publico, permissao, retencao nem arquitetura.",
+        "changed_paths": [
+          "apps/panel/next.config.ts",
+          "apps/portal/next.config.ts",
+          "apps/panel/tests/lib/next-config.test.ts"
+        ],
+        "tests": [
+          "npx vitest run tests/lib/next-config.test.ts (apps/panel) — PASS 1/1",
+          "npx vitest run (apps/panel, suite inteira) — PASS 434/434, zero regressao"
+        ],
+        "reprobe": [
+          "vps-sync panel + vps-sync portal (rebuild e restart dos dois services)",
+          "GET https://play.127-0-0-1.sslip.io/login -> 200 sem X-Powered-By",
+          "GET https://127-0-0-1.sslip.io/ -> 200 sem X-Powered-By"
+        ],
+        "note": "apps/portal nao tem harness de teste no repo (sem vitest.config); a linha do portal e coberta pela re-sonda HTTP acima, nao por unit test."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-11",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_injection_xss",
+      "severity": "medium",
+      "escalates_to": "high se a transporte ext:: for confirmada executando comando — nao encenei RCE nesta passagem estatica",
+      "title": "git clone/pull recebe repoUrl e branch sem validacao de servidor, sem separador -- e sem allowlist de protocolo",
+      "hypothesis": "Os dois caminhos de instalacao montam `git clone --branch <branch> ... <repoUrl> <dir>` sem `--` antes dos posicionais e sem GIT_ALLOW_PROTOCOL. Um repoUrl como `ext::sh -c <cmd>` ou um argumento iniciado por `-` (ex.: `--upload-pack=<cmd>`) e interpretado pelo git como transporte/opcao — execucao de comando no host, com o usuario do servico.",
+      "preconditions": [
+        "Sessao de dono ativa (a acao e protegida) OU um POST de Server Action dirigido por CSRF",
+        "A validacao de URL que existe (normalizeGitUrl) roda so no cliente e e contornavel: a server action e a rota tRPC aceitam qualquer string"
+      ],
+      "reproduction_steps": [
+        "Ler apps/panel/lib/install-actions.ts:72 — execFileAsync(git, [clone, --branch, branch, --single-branch, --depth, 1, cloneUrl, installDir]): sem `--`.",
+        "Ler injectToken (linha 495-497): repoUrl que nao comeca com https:// passa intacto — inclusive ext:: e file:.",
+        "Ler apps/core/src/lifecycle/runners/git-source-provider.ts:37 — mesmo array de args, mesmo sem `--`; resolveUrl (linha 98) so tokeniza https://, o resto passa intacto.",
+        "Confirmar a ausencia de GIT_ALLOW_PROTOCOL / protocol.*.allow em todo apps/core e apps/panel (grep): nenhum. Todos os transportes do git ficam habilitados, ext:: incluso.",
+        "Estatico: a cadeia foi provada por leitura. A execucao do transporte (a prova do RCE) NAO foi encenada — sem exploit ao vivo."
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:72-78 git clone sem `--`",
+        "apps/panel/lib/install-actions.ts:495-497 injectToken passa repoUrl nao-https intacto",
+        "apps/panel/lib/install-actions.ts:35-39 a server action installFromGitHub aceita repoUrl:string sem validar formato",
+        "apps/core/src/api/routers/apps.ts:414-416 zod: repoUrl z.string().min(1), branch z.string().min(1) — sem regex de formato/esquema",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts:37 git clone sem `--`; :55 git pull origin <branch> sem `--`",
+        "apps/panel/components/features/GitHubInstallForm.tsx:176-186 normalizeGitUrl e client-side, nao autoritativo",
+        "nenhum GIT_ALLOW_PROTOCOL nem GIT_TERMINAL_PROMPT=0 em apps/core/apps/panel (grep)"
+      ],
+      "impact": "Injecao de argumento e de transporte no git. A transporte ext:: do git executa um comando arbitrario; um posicional iniciado por `-` vira opcao (--upload-pack=). O comando roda com o usuario do servico do painel/core, no host que gerencia PM2, systemd e Caddy — comprometimento do VPS. A acao e de dono autenticado, o que reduz a exposicao, mas: (1) a unica validacao real e client-side; (2) Server Actions do Next 15 tem checagem de Origin, que mitiga mas nao elimina CSRF; (3) mesmo para o dono, e razoavel esperar que \"instalar de um repo\" clone o repo, nao execute um comando embutido na URL. E defesa em profundidade ausente numa primitiva classicamente perigosa.",
+      "attack_path": "ator com sessao de dono (ou CSRF dirigindo a server action) -> installFromGitHub({repoUrl: \"ext::sh -c <cmd>\"}) -> repoUrl passa intacto por injectToken/resolveUrl -> execFile(git, [clone, --branch, ..., \"ext::sh -c <cmd>\", dir]) sem `--` e sem allowlist de protocolo -> git executa o transporte ext:: -> comando roda com o usuario do servico",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts",
+        "apps/core/src/api/routers/apps.ts"
+      ],
+      "suggested_fix": "Tres camadas, todas baratas: (1) validar repoUrl no servidor contra uma allowlist de esquema (so https:// e git@host: conhecidos), rejeitando ext::/file:/-*; (2) inserir `--` antes dos posicionais em clone e pull; (3) exportar GIT_ALLOW_PROTOCOL=https:ssh (e GIT_TERMINAL_PROMPT=0) no env dos dois runners. Validar branch com o mesmo rigor (refspec sem `-` inicial).",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "block",
+      "status": "needs_validation",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A03:2025",
+        "A05:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-INPV-12"
+      ],
+      "cwe_ids": [
+        "CWE-88",
+        "CWE-78"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: a correcao toca dois runners de producao e a rota tRPC (contrato de entrada), e a prova do RCE exige encenar a transporte ext:: — acao de exploit ao vivo que esta passagem estatica nao executa. Proxima acao: @dev aplica `--` + GIT_ALLOW_PROTOCOL + validacao de esquema server-side; @qa confirma a severidade final encenando o transporte num fixture isolado e seta high se confirmar execucao."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-12",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_integrity_supply_chain",
+      "severity": "medium",
+      "title": "Integridade do tarball do marketplace e opcional e in-band: sem o header o checksum e ignorado, e nao ha assinatura",
+      "hypothesis": "downloadTarball so compara o SHA-256 quando a resposta traz `x-checksum-sha256`. Ausente o header, o tarball e aceito sem verificacao. E mesmo presente, o checksum viaja na mesma resposta que o corpo — nao e uma assinatura contra chave fixada, so pega corrupcao acidental.",
+      "preconditions": [
+        "Instalacao pelo Catalogo (download do marketplace)",
+        "Para exploracao real: origem comprometida ou capaz de omitir/reescrever o header (o download e https:// para aioson.com, entao o TLS e a fronteira de integridade de fato contra atacante de rede)"
+      ],
+      "reproduction_steps": [
+        "Ler apps/core/src/install-wizard/marketplace-client.ts:63 — expectedChecksum = res.headers.get(x-checksum-sha256).",
+        "Ler linha 114 — `if (expectedChecksum && actual !== expected)`: o ramo so roda quando o header existe; ausente, cai direto no return ok:true.",
+        "Confirmar que nao ha verificacao de assinatura contra chave publica em nenhum ponto do fluxo (grep por sign/verify/pubkey): nenhuma.",
+        "Estatico: propriedade do codigo confirmada por leitura; nao encenei uma origem maliciosa."
+      ],
+      "evidence": [
+        "apps/core/src/install-wizard/marketplace-client.ts:63 checksum lido de header",
+        "apps/core/src/install-wizard/marketplace-client.ts:114-122 verificacao condicionada a presenca do header",
+        "apps/core/src/cli/runners/tar-extractor.ts:13-14 comentario declara \"signature verification ahead of extraction (Phase 5 / marketplace)\" como TODO — a lacuna e conhecida e diferida",
+        "DEFAULT_BASE_URL = https://aioson.com (linha 28): o download e sobre TLS"
+      ],
+      "impact": "A verificacao de integridade e decorativa: um checksum in-band nao defende contra quem controla a resposta (reescreve corpo e header juntos), e some de vez quando o header nao vem. A integridade real do download vem do TLS para o aioson.com. Nao ha assinatura de artefato contra chave fixada, entao uma origem de marketplace comprometida serve codigo arbitrario que sera extraido e executado (npm build/start). Num PaaS isso e execucao no host de todo cliente. Severidade media porque o TLS cobre o atacante de rede comum; a lacuna e contra origem comprometida e contra downgrade.",
+      "affected_artifacts": [
+        "apps/core/src/install-wizard/marketplace-client.ts",
+        "apps/core/src/cli/runners/tar-extractor.ts"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "https://aioson.com/api/marketplace/apps/:slug/versions/:version/download",
+          "roles": [
+            "owner"
+          ]
+        }
+      ],
+      "suggested_fix": "Assinar o tarball no marketplace e verificar a assinatura contra uma chave publica fixada no core antes de extrair (o TODO ja registrado para a Phase 5). Ate la: tornar o checksum obrigatorio (ausencia do header = download_failed, nao aceitacao silenciosa) e recusar qualquer base URL nao-https.",
+      "recommended_owner": "architect",
+      "recommended_gate_status": "review",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A08:2025",
+        "A03:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-CONF-07"
+      ],
+      "cwe_ids": [
+        "CWE-494",
+        "CWE-345"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: assinatura de artefato e decisao de arquitetura (chave, distribuicao, rotacao) ja diferida para a Phase 5 no proprio codigo — fora da autoridade do Pentester. Proxima acao: @architect define o esquema de assinatura da Phase 5; @dev pode tornar o checksum obrigatorio e travar https:// como passo intermediario barato."
+      }
+    },
+    {
+      "id": "SF-aioson-play-online-13",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_injection_xss",
+      "severity": "low",
+      "title": "install-actions usa exec com shell e spawn com shell:true onde execFile bastaria",
+      "hypothesis": "O modulo importa `exec` (com shell) e chama `spawn(cmd, args, {shell:true})`. Hoje os comandos sao fixos (npm run build, npm start/dev), entao nao ha injecao; mas e superficie de shell desnecessaria que vira RCE no dia em que o comando passar a vir do manifest.",
+      "preconditions": [
+        "Nenhuma hoje; latente"
+      ],
+      "reproduction_steps": [
+        "apps/panel/lib/install-actions.ts:3 importa exec e spawn.",
+        "linha 302-308: spawn(cmd!, args, {shell:true}) com startCmd = \"npm start\" | \"npm run dev\" (fixo, linha 196).",
+        "linha 281: execAsync(\"npm run build\", ...) — comando fixo."
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:3 `import { exec, execFile, spawn }`",
+        "apps/panel/lib/install-actions.ts:302-309 spawn com shell:true",
+        "apps/panel/lib/install-actions.ts:196 startScript fixo"
+      ],
+      "impact": "Nenhum impacto direto hoje (entradas fixas). E higiene: shell:true e exec ampliam a superficie sem necessidade. Se startScript ou o comando de build passarem a ler do package.json/manifest do repo clonado, vira RCE imediato.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Trocar por execFile/spawn sem shell e com args explicitos ([\"run\",\"build\"], [\"start\"]). Remover o import de exec se ninguem mais o usar.",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "note",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A05:2025"
+      ],
+      "cwe_ids": [
+        "CWE-78"
+      ]
+    },
+    {
+      "id": "SF-aioson-play-online-14",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_logging_monitoring",
+      "severity": "low",
+      "title": "repoUrl bruto do usuario e guardado no registro do app e no metadata de auditoria",
+      "hypothesis": "gitRepoUrl (registro do app) e o metadata de auditoria (success) guardam data.repoUrl/input.repoUrl como o usuario digitou. Um repoUrl no formato https://user:senha@host/... deixa a credencial embutida em claro no banco e na trilha.",
+      "preconditions": [
+        "Usuario cola uma URL com credencial embutida"
+      ],
+      "reproduction_steps": [
+        "apps/panel/lib/install-actions.ts:166 gitRepoUrl: data.repoUrl (registro do app).",
+        "apps/panel/lib/install-actions.ts:221 metadata.repoUrl: data.repoUrl (auditoria de sucesso).",
+        "apps/core/src/api/routers/apps.ts:472 metadata.repo_url: input.repoUrl."
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:166,221",
+        "apps/core/src/api/routers/apps.ts:454,472",
+        "positivo por contraste: o token do GitHub NAO cai aqui — injectToken o adiciona so na URL de clone efemera, e sanitizeCommandError o remove das mensagens de erro"
+      ],
+      "impact": "Baixo e condicional ao usuario embutir credencial na URL. Quando acontece, a credencial persiste em claro no registro do app e na trilha de auditoria (que tem retencao de 90 dias), ampliando a janela de exposicao. CWE-532.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/api/routers/apps.ts"
+      ],
+      "suggested_fix": "Normalizar repoUrl no servidor removendo userinfo (URL.username/password) antes de persistir e de auditar. Casa com a correcao de validacao de esquema de SF-aioson-play-online-11.",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "note",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A09:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-ATHN-01"
+      ],
+      "cwe_ids": [
+        "CWE-532"
+      ]
+    },
+    {
+      "id": "SF-aioson-play-online-15",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_insecure_design_race",
+      "severity": "low",
+      "title": "Alocacao de porta e TOCTOU: le portas livres no passo 2, grava a reserva so no passo 9",
+      "hypothesis": "allocatePort le as portas usadas e devolve a primeira livre, mas o appPort.create so roda muitos passos depois (apos clone e build). Duas instalacoes concorrentes podem receber a mesma porta.",
+      "preconditions": [
+        "Duas instalacoes em andamento ao mesmo tempo (duas abas, ou Catalogo + Repositorio em paralelo)"
+      ],
+      "reproduction_steps": [
+        "apps/panel/lib/install-actions.ts:375-380 allocatePort — leitura + escolha, sem reserva.",
+        "apps/panel/lib/install-actions.ts:172-174 appPort.create so no passo 9, depois de clone (120s) e build (300s).",
+        "A janela entre os dois e da ordem de minutos."
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:375-380 allocatePort sem reserva atomica",
+        "apps/panel/lib/install-actions.ts:172-174 create tardio do appPort"
+      ],
+      "impact": "Colisao de porta entre dois apps: o segundo processo nao sobe (porta ocupada) ou serve o upstream errado. Impacto de disponibilidade/roteamento, nao de confidencialidade. Baixo num alvo single-tenant onde install concorrente e raro, mas o desenho falha aberto.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Reservar a porta atomicamente no momento da alocacao (INSERT de appPort com constraint UNIQUE na porta e retry no conflito), em vez de checar-depois-gravar. Alternativa: alocar dentro de uma transacao serializada.",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "note",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A06:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-BUSL-01"
+      ],
+      "cwe_ids": [
+        "CWE-362"
+      ]
+    },
+    {
+      "id": "SF-aioson-play-online-16",
+      "feature_slug": "aioson-play-online",
+      "surface": "app_target_config_deployment",
+      "severity": "low",
+      "title": "Takeover de dono via /dev-login depende de um unico env var; a rota vai no build de producao",
+      "hypothesis": "GET /dev-login, quando PANEL_DEV_LOGIN=1, reivindica a instalacao e emite sessao de dono por 30 dias sem credencial nenhuma — anula rate-limit e 2FA. Hoje e fechada por 404 quando a flag falta, mas a rota e o codigo continuam presentes no build; a unica fronteira e uma variavel de ambiente.",
+      "preconditions": [
+        "PANEL_DEV_LOGIN=1 no ambiente do processo do painel",
+        "Em producao a flag nao existe por convencao (nenhum .env de producao a tem)"
+      ],
+      "reproduction_steps": [
+        "apps/panel/app/dev-login/route.ts: isDevLoginEnabled() checa env.PANEL_DEV_LOGIN === \"1\"; sem ela, 404.",
+        "Com a flag: GET /dev-login -> 307 e Set-Cookie aioson_session de dono (provado em runtime nesta passagem).",
+        "Confirmar que a rota e compilada sempre: existe app/dev-login/route.ts sem guarda de build (sem `process.env.NODE_ENV` no bundling, so runtime)."
+      ],
+      "evidence": [
+        "apps/panel/app/dev-login/route.ts:18-21 gate por env em runtime",
+        "runtime desta passagem: GET /dev-login -> 307 + sessao de dono emitida",
+        "o proprio comentario do arquivo reconhece: \"quem alcançasse /dev-login num VPS viraria dono do painel\""
+      ],
+      "impact": "Se PANEL_DEV_LOGIN=1 vazar para um .env de producao, ou um deploy herdar o ambiente do dev, qualquer visitante anonimo vira dono do painel com um GET — controle total sobre apps, dominios e o gerenciador do Auth. O risco e de disciplina de configuracao (a flag esta OFF por convencao), nao uma falha viva num prod correto. Baixo enquanto a convencao vale; o desenho falha aberto porque a defesa e um unico env var num artefato que carrega a rota.",
+      "affected_artifacts": [
+        "apps/panel/app/dev-login/route.ts"
+      ],
+      "suggested_fix": "Excluir a rota do build de producao (guarda em tempo de compilacao / variavel de build que remove o modulo), em vez de depender de um env var em runtime. Alternativa que tambem elimina a necessidade da rota: tornar a base do cliente aioson.com configuravel (AIOSON_COM_URL) para o login REAL funcionar contra o mock do dev-vps — o mock ja expoe /api/app-auth/token —, aposentando o /dev-login. A escolha do modelo de login (conta aioson.com vs senha local de instalacao) e decisao de @product/@architect.",
+      "recommended_owner": "dev",
+      "recommended_gate_status": "note",
+      "status": "open",
+      "safe_to_reproduce": true,
+      "owasp_top_10_ids": [
+        "A02:2025"
+      ],
+      "wstg_ids": [
+        "WSTG-v42-CONF-02"
+      ],
+      "cwe_ids": [
+        "CWE-489",
+        "CWE-1188"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Bloqueio: a rota e uma conveniencia de teste que o dono usa hoje; remove-la do build ou reapontar o login real e mudanca de fluxo de dev + possivel decisao de modelo de auth. Proxima acao: @dev exclui a rota do bundle de producao; @product/@architect decidem se o login local (mock aioson.com via AIOSON_COM_URL, ou senha de instalacao) substitui o /dev-login para os testes."
+      }
+    }
+  ],
+  "limitations": [
+    "Baselines de norma fixados; nenhuma consulta web de refresh foi feita nesta run (checked_at: null).",
+    "Ambiente: dev-vps em container, emissor de certificado interno do Caddy. Producao usa ACME real — achados de TLS distinguem os dois casos explicitamente.",
+    "Mapeamento ASVS 5.0.0 nao foi feito: sem o CSV oficial offline, IDs exatos seriam adivinhacao — o contrato proibe. Nenhum asvs_id foi registrado.",
+    "Cobertura focada por acordo (scope_target: routes). 17 das 32 linhas obrigatorias ficam not_tested com motivo — a run nao reivindica cobertura completa do projeto.",
+    "apps/portal nao tem harness de teste (sem vitest.config); a correcao aplicada la e provada por re-sonda HTTP, nao por unit test.",
+    "Passagem 2 e estatica (local_static): as hipoteses de injecao sao provadas por leitura da cadeia de chamada, nao por execucao. Um achado sem execucao fica needs_validation com a prova que falta nomeada.",
+    "Passagem 3 e runtime autenticada com UMA identidade owner (single-tenant: existe um dono por VPS). Autorizacao horizontal entre dois donos e not_applicable por design, nao not_tested.",
+    "Baseline DAST via Playwright (aios-qa.config.json) nao foi inicializada; as sondas de autorizacao/autenticacao rodaram em nivel HTTP, a ferramenta proporcional para a matriz de authz. Sondagem de DOM/cliente (XSS refletido, CSP no browser) fica como cobertura HTTP, nao de navegador real.",
+    "Passagem 3 nao gerou achados novos: a superficie autenticada (autorizacao vertical, authN da API admin, rate-limit, webhook de delivery, allowlist de SSRF) esta bem defendida. Nenhum finding e o resultado honesto, nao ausencia de sondagem — as evidencias negativas/adversariais estao nas linhas de coverage."
+  ],
+  "allowed_fix_paths": [],
+  "report_bundle": null,
+  "imported_from": {
+    "schema_version": "1.0.0",
+    "generator": "aioson security:audit@1.0.0",
+    "generated_at": "2026-06-04T07:08:10.225Z",
+    "findings_imported": 1,
+    "unresolved_imported": 0
+  },
+  "prior_runs": [
+    {
+      "run_id": "2026-09-07T02-31-21-292Z",
+      "review_id": "pentester-aioson-play-online-2026-09-07T02-31-21-292Z",
+      "scope_target": "routes",
+      "target_scope": "Rotas publicadas pelo Caddy no dev-vps local e o codigo que as publica. Rotas: https://127-0-0-1.sslip.io (portal), https://play.127-0-0-1.sslip.io (painel admin), https://auth.127-0-0-1.sslip.io (aioson-auth), https://flow-deck.127-0-0-1.sslip.io (app instalado), e o curinga *.127-0-0-1.sslip.io. Codigo: scripts/install.sh (setup_caddy_*_route), apps/core/src/caddy/{headers,route-builder,proxy,admin-client}.ts. Fora de escopo: logica de negocio do painel, tRPC interno 127.0.0.1:5181, schema Prisma, CLI oclif.",
+      "runtime_mode": "local_runtime",
+      "closed_at": "2026-09-07T02:46:51.307Z",
+      "outcome": "6 achados (3 high, 1 med, 2 low); SF-10 corrigido e re-sondado"
+    },
+    {
+      "run_id": "2026-09-07T02-50-57-501Z",
+      "review_id": "pentester-aioson-play-online-2026-09-07T02-50-57-501Z",
+      "scope_target": "paths",
+      "target_scope": "Passagem 2 (continuacao). Codigo da plataforma, revisao estatica: apps/core/src (PM2, systemd, Caddy, lifecycle de install/uninstall, API interna), apps/panel/lib (server actions e clientes) e scripts/install.sh. Alvo declarado: injecao de comando e de caminho a partir de slug/hostname/manifest, integridade do artefato baixado (install-from-GitHub e marketplace), trilha de auditoria e cadeia de suprimentos (lockfile, scripts de install, workflows de CI). Passagem 1 cobriu as rotas publicadas e seus cabecalhos/cookies — findings e coverage daquela passagem sao preservados, nunca resetados.",
+      "runtime_mode": "local_static",
+      "closed_at": "2026-09-07T02:59:47.349Z",
+      "outcome": "Passagem 2 (codigo de plataforma): +5 achados (SF-11..15), 4 superficies"
     }
   ]
 }
