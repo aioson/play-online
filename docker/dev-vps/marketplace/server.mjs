@@ -213,9 +213,11 @@ const server = createServer((req, res) => {
     return res.end(indexPage());
   }
 
-  // Troca de credencial. O login real do painel ainda aponta para
-  // https://aioson.com fixo (`auth-actions.ts:57`), então esta rota existe para
-  // quem chamar o stub direto — a simulação entra por /dev-login.
+  // Troca de credencial. É por aqui que a simulação entra: o login real do
+  // painel resolve a base por `AIOSON_COM_URL`, então a mesma tela de produção
+  // troca a credencial aqui. Aceita qualquer e-mail e qualquer senha, e deriva
+  // o identificador do dono do e-mail — por isso repetir o mesmo e-mail
+  // importa, e a senha não.
   if (path === '/api/app-auth/token' && req.method === 'POST') {
     let body = '';
     req.on('data', (chunk) => (body += chunk));

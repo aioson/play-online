@@ -27,7 +27,7 @@ cd ~/dev/aioson-play-online/docker/dev-vps
 
 docker compose up -d --build          # sobe o VPS (primeira vez demora)
 docker compose exec vps vps-provision # roda o install.sh dentro dele
-docker compose exec vps vps-simulate  # liga o marketplace + sessão de dono
+docker compose exec vps vps-simulate  # liga o marketplace + o CA interno
 ```
 
 Ao final:
@@ -35,15 +35,49 @@ Ao final:
 | Superfície | Endereço |
 |---|---|
 | Portal (site principal) | https://127-0-0-1.sslip.io |
-| Painel admin — **entre por aqui** | https://play.127-0-0-1.sslip.io/dev-login |
+| Painel admin — **entre por aqui** | https://play.127-0-0-1.sslip.io |
 | AIOSON Auth | https://auth.127-0-0-1.sslip.io |
 | App instalado | https://&lt;slug&gt;.127-0-0-1.sslip.io |
 | Marketplace simulado | http://localhost:15080 |
 
-A tela `/login` do painel é o login de verdade, que troca credenciais com o
-aioson.com — inalcançável daqui, então nenhuma senha funciona nela. Quem emite
-a sessão neste ambiente é `/dev-login`, sem credencial, e ela só responde com
-`PANEL_DEV_LOGIN=1` no ambiente.
+### Como entrar no painel
+
+Pelo login de verdade — a mesma tela de produção. O `vps-simulate` aponta
+`AIOSON_COM_URL` para o marketplace simulado, e é ele que troca a credencial e
+emite o Bearer. Não existe mais atalho: o `/dev-login`, que criava sessão de
+dono sem credencial nenhuma, saiu do build (SF-aioson-play-online-16).
+
+O marketplace simulado **aceita qualquer e-mail e qualquer senha** e deriva o
+identificador do dono do e-mail. Duas consequências práticas:
+
+- escolha uma credencial e **repita sempre a mesma** — entrar com outro e-mail
+  depois do primeiro claim cai em `/login/ownership-rejection`, porque o dono
+  da instalação é outro;
+- a senha não é conferida por ninguém; ela existe só para o formulário.
+
+Abra `https://play.127-0-0-1.sslip.io` e a raiz do painel decide o caminho:
+
+| Estado da instalação | Onde a raiz leva | O que acontece |
+|---|---|---|
+| VPS recém-provisionado, sem dono | `/firstrun` | o formulário reivindica a instalação, cria a sessão e segue para `/firstrun/workspace` |
+| já reivindicado, sem sessão | `/login` | login recorrente, com rate-limit e 2FA reais; termina em `/apps` |
+| sessão viva | `/apps` | — |
+
+O rate-limit, o 2FA e a checagem de dono são os de produção: este ambiente
+exercita o caminho inteiro, não um desvio.
+
+> **Ambiente provisionado antes desta mudança.** Se a instalação foi
+> reivindicada pelo antigo `/dev-login`, o dono gravado é `dev-user-local` — um
+> identificador que nenhuma credencial produz, então nenhum login entra. Limpe
+> o claim uma vez e volte pelo `/firstrun`:
+>
+> ```bash
+> docker compose exec vps bash -lc 'set -a; . /opt/aioson/play-online/.env; set +a;
+>   PW=$(echo "$DATABASE_URL" | sed -E "s|mysql://[^:]+:([^@]+)@.*|\1|");
+>   mysql -u aioson -p"$PW" aioson_play_online -e "
+>     DELETE FROM owner_sessions; DELETE FROM panel_recovery_codes;
+>     DELETE FROM installations;"'
+> ```
 
 **Use HTTPS.** O cookie de sessão do painel é `Secure`: sobre HTTP o navegador
 não o guarda e o dono não passa da tela de login. O `vps-simulate` liga o CA
@@ -118,7 +152,23 @@ aioson browser:run . --script=docker/dev-vps/walkthrough-flow-deck.json
 aioson browser:run . \
   --script=.aioson/qa/walkthroughs/auth-servico-embarcado/flow-deck-binding.json \
   --url=https://play.127-0-0-1.sslip.io --slug=auth-servico-embarcado
+
+# a porta de entrada do ambiente (AC-plc-02/03/04): /dev-login em 404, FirstRun
+# num VPS sem dono e login recorrente num já reivindicado
+aioson browser:run . \
+  --script=.aioson/qa/walkthroughs/panel-login-config/firstrun-do-zero.json \
+  --url=https://play.127-0-0-1.sslip.io --slug=panel-login-config
+aioson browser:run . \
+  --script=.aioson/qa/walkthroughs/panel-login-config/login-recorrente.json \
+  --url=https://play.127-0-0-1.sslip.io --slug=panel-login-config
 ```
+
+Todos entram pelo login de verdade (ver [Como entrar no painel](#como-entrar-no-painel)),
+com `dono@simulacao.test` / `simulacao-2026`. O primeiro roteiro que rodar num
+VPS recém-provisionado passa pelo `/firstrun` e reivindica a instalação com esse
+e-mail; os seguintes entram pelo `/login`. Num ambiente já reivindicado por
+**outro** e-mail o passo de login cai em `/login/ownership-rejection` — limpe o
+claim com o comando da seção acima e replaye.
 
 Os dois instalam o Flow Deck do zero, então **desinstale antes de replayar** —
 o slug é único:
@@ -294,8 +344,10 @@ peculiaridade do ambiente. A cópia dos assets continua acontecendo porque o
 `vps-sync` rebuilda sem passar pelo instalador.
 
 O que continua sendo só do ambiente: `AIOSON_COM_URL` apontando para o
-marketplace simulado, `PANEL_DEV_LOGIN`, e o emissor interno de certificado —
-ACME não valida um domínio que só resolve para 127.0.0.1.
+marketplace simulado e o emissor interno de certificado — ACME não valida um
+domínio que só resolve para 127.0.0.1. O `PANEL_DEV_LOGIN` saiu: a rota que ele
+destrancava não existe mais, e o `vps-simulate` remove a chave de um `.env`
+antigo.
 
 ## Limitações
 

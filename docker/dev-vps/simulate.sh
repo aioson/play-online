@@ -19,15 +19,17 @@
 # As chaves entram no .env do runtime — o mesmo arquivo que os units systemd
 # carregam por EnvironmentFile:
 #
-#   AIOSON_COM_URL   onde o painel busca o Catálogo e o core baixa o build.
-#                    Em produção é https://aioson.com; aqui é o container
-#                    `marketplace`, porque aquelas rotas ainda não existem lá
+#   AIOSON_COM_URL   onde o painel busca o Catálogo, o core baixa o build e o
+#                    login troca a credencial. Em produção é
+#                    https://aioson.com; aqui é o container `marketplace`,
+#                    porque aquelas rotas ainda não existem lá
 #                    (QA-FINDING-04 / OQ-5).
-#   PANEL_DEV_LOGIN  destranca /dev-login, que emite sessão de dono sem
-#                    credencial. A rota é 404 sem esta chave, e é assim que
-#                    ela fica em produção. O login real ainda aponta para
-#                    https://aioson.com fixo, então é este o caminho da
-#                    simulação.
+#
+# A entrada do painel é o login de verdade — a mesma tela de produção, contra o
+# marketplace simulado. O atalho `/dev-login`, que emitia sessão de dono sem
+# credencial nenhuma, deixou de existir (SF-aioson-play-online-16): a defesa
+# não é mais uma variável de ambiente, e sim a ausência da rota. O `.env` que
+# ainda carregar `PANEL_DEV_LOGIN` de uma execução antiga é limpo aqui.
 #
 # Idempotente: rodar de novo só reescreve os valores e reinicia os serviços.
 
@@ -166,8 +168,16 @@ set_env_key() {
   fi
 }
 
-set_env_key AIOSON_COM_URL  "$MARKETPLACE_URL"
-set_env_key PANEL_DEV_LOGIN 1
+unset_env_key() {
+  local key="$1"
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    sed -i "/^${key}=/d" "$ENV_FILE"
+    log "$key removido (a rota que ele destrancava não existe mais)"
+  fi
+}
+
+set_env_key   AIOSON_COM_URL "$MARKETPLACE_URL"
+unset_env_key PANEL_DEV_LOGIN
 chown "$USER_NAME:$USER_NAME" "$ENV_FILE"
 chmod 0600 "$ENV_FILE"
 
@@ -191,8 +201,13 @@ cat <<EOF
   O certificado vem do CA interno do Caddy: o navegador avisa uma vez por
   host, e aceitar é o caminho esperado aqui.
 
-    1. sessão de dono   https://play.${DOMAIN}/dev-login
-                        (cai direto em /apps, já autenticado)
+    1. entre no painel  https://play.${DOMAIN}/
+                        A tela é o login de verdade, contra o marketplace
+                        simulado — ele aceita qualquer credencial e emite o
+                        Bearer. Num VPS recém-provisionado a raiz leva ao
+                        /firstrun, que reivindica a instalação; depois disso a
+                        porta é o /login. Use sempre o MESMO e-mail: o dono é
+                        o identificador que o marketplace deriva dele.
     2. catálogo         https://play.${DOMAIN}/install
     3. instale o Flow Deck com o domínio
                         flow-deck.${DOMAIN}

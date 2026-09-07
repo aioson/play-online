@@ -52,7 +52,7 @@ export async function POST(request: NextRequest) {
   const secret = process.env.DELIVERY_WEBHOOK_SECRET ?? '';
   if (!secret) {
     // Without a secret nothing can be verified, and an unverified push must not
-    // reach the store. Closed by default, like `/dev-login`.
+    // reach the store. Fechada por padrão.
     return NextResponse.json(
       { ok: false, error: 'delivery_channel_not_configured' },
       { status: 503 },
