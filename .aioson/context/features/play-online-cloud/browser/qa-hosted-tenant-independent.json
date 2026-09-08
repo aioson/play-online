@@ -1,0 +1,1291 @@
+{
+  "schema": 1,
+  "name": "qa-hosted-tenant-independent",
+  "feature": "play-online-cloud",
+  "scope": "delivery",
+  "target": {
+    "url": "https://cliente.127-0-0-1.sslip.io:8443/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-08T05:35:05.837Z",
+  "finished_at": "2026-09-08T05:35:32.939Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "note": "PRÉ-CONDIÇÕES: stack `docker/hosting` no ar em simulação com o tenant `cliente` provisionado pela CLI do operador, e a bancada `docker/dev-vps` servindo o marketplace simulado. O endereço é o que o cl…",
+      "ok": true,
+      "ms": 195,
+      "detail": "navigated to https://cliente.127-0-0-1.sslip.io:8443/login",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/login",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "note": "não existe tela de boas-vindas exclusiva de tenant: é o login do painel v1",
+      "ok": true,
+      "ms": 40,
+      "detail": "\"Login\" found 1×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/login",
+      "artifacts": [],
+      "expected": "page shows \"Login\""
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "note": "o mesmo login aioson.com do VPS próprio",
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 19,
+      "detail": "filled role=textbox[name=\"Email\"] with \"cliente@simulacao.test\"",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/login",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Password\"]",
+      "ok": true,
+      "ms": 11,
+      "detail": "filled role=textbox[name=\"Password\"] with (masked)",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/login",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "click",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 51,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/login",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8009,
+      "detail": "waited 8000ms",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "note": "a server action atravessou a borda com o Host que o cliente digitou — prova de que a rota por host chega íntegra à instância certa",
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "url contains \"/apps\""
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "note": "painel v1, o mesmo do VPS",
+      "ok": true,
+      "ms": 8,
+      "detail": "role=link[name=\"Apps\"][exact] is visible",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "visible: role=link[name=\"Apps\"][exact]"
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "role=link[name=\"Catálogo\"][exact] is visible",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "visible: role=link[name=\"Catálogo\"][exact]"
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "role=link[name=\"Domínios\"][exact] is visible",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "visible: role=link[name=\"Domínios\"][exact]"
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "role=link[name=\"Configurações\"][exact] is visible",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "visible: role=link[name=\"Configurações\"][exact]"
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-06"
+      ],
+      "note": "a instância nasceu com PLAY_CHANNELS=catalog: a navegação mostra só os canais ativos",
+      "target": "role=link[name=\"Repositório\"][exact]",
+      "ok": true,
+      "ms": 3,
+      "detail": "role=link[name=\"Repositório\"][exact] count = 0",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "role=link[name=\"Repositório\"][exact] = 0"
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-06"
+      ],
+      "note": "o estado da página de apps oferece só o canal ligado",
+      "ok": true,
+      "ms": 5,
+      "detail": "\"Instalar do Catálogo\" found 2×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "page shows \"Instalar do Catálogo\""
+    },
+    {
+      "index": 13,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 62,
+      "detail": "screenshot qa-hosted-tenant-independent-step-13-painel-do-tenant.png",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/qa-hosted-tenant-independent/qa-hosted-tenant-independent-step-13-painel-do-tenant.png"
+      ]
+    },
+    {
+      "index": 14,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-06"
+      ],
+      "ok": true,
+      "ms": 100,
+      "detail": "navigated to https://cliente.127-0-0-1.sslip.io:8443/repository",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/repository",
+      "artifacts": [],
+      "boundary": {
+        "expected": "GET /repository -> 200",
+        "hit": true,
+        "detail": "GET /repository -> 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 15,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3010,
+      "detail": "waited 3000ms",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/repository",
+      "artifacts": []
+    },
+    {
+      "index": 16,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-06"
+      ],
+      "note": "a rota do canal desligado responde com estado próprio, não com 404 genérico",
+      "ok": true,
+      "ms": 32,
+      "detail": "\"Canal indisponível nesta instalação\" found 1×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/repository",
+      "artifacts": [],
+      "expected": "page shows \"Canal indisponível nesta instalação\""
+    },
+    {
+      "index": 17,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-06"
+      ],
+      "note": "RULE-cloud-04: nenhuma ação do painel religa o canal — o tenant não alcança a configuração",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Religar o canal é uma operação de quem administra o VPS, fora do painel\" found 1×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/repository",
+      "artifacts": [],
+      "expected": "page shows \"Religar o canal é uma operação de quem administra o VPS, fora do painel\""
+    },
+    {
+      "index": 18,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 88,
+      "detail": "screenshot qa-hosted-tenant-independent-step-18-canal-desligado.png",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/repository",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/qa-hosted-tenant-independent/qa-hosted-tenant-independent-step-18-canal-desligado.png"
+      ]
+    },
+    {
+      "index": 19,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "ok": true,
+      "ms": 104,
+      "detail": "navigated to https://cliente.127-0-0-1.sslip.io:8443/install",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+      "artifacts": []
+    },
+    {
+      "index": 20,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4002,
+      "detail": "waited 4000ms",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+      "artifacts": []
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "a quota que o operador configurou (HOSTING_FREE_APP_QUOTA) chegou na instância como PLAY_FREE_APP_QUOTA e é visível antes de qualquer download",
+      "ok": true,
+      "ms": 32,
+      "detail": "\"apps gratuitos da sua conta em uso\" found 1×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+      "artifacts": [],
+      "expected": "page shows \"apps gratuitos da sua conta em uso\""
+    },
+    {
+      "index": 22,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 119,
+      "detail": "screenshot qa-hosted-tenant-independent-step-22-quota-de-apps-free.png",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/qa-hosted-tenant-independent/qa-hosted-tenant-independent-step-22-quota-de-apps-free.png"
+      ]
+    },
+    {
+      "index": 23,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-07"
+      ],
+      "ok": true,
+      "ms": 119,
+      "detail": "navigated to https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+      "artifacts": []
+    },
+    {
+      "index": 24,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4008,
+      "detail": "waited 4000ms",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+      "artifacts": []
+    },
+    {
+      "index": 25,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-07"
+      ],
+      "note": "com destino de borda configurado o guia troca o IP público pelo CNAME (BR-cloud-10)",
+      "ok": true,
+      "ms": 33,
+      "detail": "\"Esta instalação responde atrás de uma borda gerenciada\" found 1×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+      "artifacts": [],
+      "expected": "page shows \"Esta instalação responde atrás de uma borda gerenciada\""
+    },
+    {
+      "index": 26,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-07"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"CNAME\" found 4×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+      "artifacts": [],
+      "expected": "page shows \"CNAME\""
+    },
+    {
+      "index": 27,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-07"
+      ],
+      "note": "o destino é o do operador (HOSTING_EDGE_TARGET), não o IP da máquina",
+      "ok": true,
+      "ms": 4,
+      "detail": "\"edge.127-0-0-1.sslip.io\" found 2×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+      "artifacts": [],
+      "expected": "page shows \"edge.127-0-0-1.sslip.io\""
+    },
+    {
+      "index": 28,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 107,
+      "detail": "screenshot qa-hosted-tenant-independent-step-28-guia-de-dominio-com-borda.png",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/qa-hosted-tenant-independent/qa-hosted-tenant-independent-step-28-guia-de-dominio-com-borda.png"
+      ]
+    },
+    {
+      "index": 29,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "ok": true,
+      "ms": 110,
+      "detail": "navigated to https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": []
+    },
+    {
+      "index": 30,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3010,
+      "detail": "waited 3000ms",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": []
+    },
+    {
+      "index": 31,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "note": "o app FREE instalado do mesmo build publicado mora em `*.<slug>.<base>`",
+      "ok": true,
+      "ms": 27,
+      "detail": "\"flow-deck.cliente.127-0-0-1.sslip.io\" found 1×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "page shows \"flow-deck.cliente.127-0-0-1.sslip.io\""
+    },
+    {
+      "index": 32,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-10"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Online\" found 2×",
+      "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+      "artifacts": [],
+      "expected": "page shows \"Online\""
+    },
+    {
+      "index": 33,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-10",
+        "AC-CLOUD-11"
+      ],
+      "ok": true,
+      "ms": 191,
+      "detail": "navigated to https://flow-deck.cliente.127-0-0-1.sslip.io:8443/",
+      "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/",
+      "artifacts": [],
+      "boundary": {
+        "expected": "GET / -> 200",
+        "hit": true,
+        "detail": "GET / -> 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 34,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3012,
+      "detail": "waited 3000ms",
+      "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/",
+      "artifacts": []
+    },
+    {
+      "index": 35,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 120,
+      "detail": "screenshot qa-hosted-tenant-independent-step-35-app-do-tenant-servindo.png",
+      "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/qa-hosted-tenant-independent/qa-hosted-tenant-independent-step-35-app-do-tenant-servindo.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-CLOUD-10": {
+      "status": "pass",
+      "steps": [
+        0,
+        1,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        29,
+        31,
+        32,
+        33
+      ],
+      "error": null
+    },
+    "AC-CLOUD-06": {
+      "status": "pass",
+      "steps": [
+        11,
+        12,
+        14,
+        16,
+        17
+      ],
+      "error": null
+    },
+    "AC-CLOUD-13": {
+      "status": "pass",
+      "steps": [
+        19,
+        21
+      ],
+      "error": null
+    },
+    "AC-CLOUD-07": {
+      "status": "pass",
+      "steps": [
+        23,
+        25,
+        26,
+        27
+      ],
+      "error": null
+    },
+    "AC-CLOUD-11": {
+      "status": "pass",
+      "steps": [
+        33
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://cliente.127-0-0-1.sslip.io:8443/login",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"cliente@simulacao.test\"",
+    "boundary": "GET /repository -> 200: answered 200; GET / -> 200: answered 200",
+    "state": "\"Canal indisponível nesta instalação\" found 1×; \"Religar o canal é uma operação de quem administra o VPS, fora do painel\" found 1×; \"apps gratuitos da sua conta em uso\" found 1×; \"Esta instalação responde atrás de uma borda gerenciada\" found 1×; \"CNAME\" found 4×; \"edge.127-0-0-1.sslip.io\" found 2×; \"flow-deck.cliente.127-0-0-1.sslip.io\" found 1×; \"Online\" found 2×",
+    "visible": "page shows \"Login\"; url contains \"/apps\"; visible: role=link[name=\"Apps\"][exact]; visible: role=link[name=\"Catálogo\"][exact]; visible: role=link[name=\"Domínios\"][exact]; visible: role=link[name=\"Configurações\"][exact]; role=link[name=\"Repositório\"][exact] = 0; page shows \"Instalar do Catálogo\"; page shows \"Canal indisponível nesta instalação\"; page shows \"Religar o canal é uma operação de quem administra o VPS, fora do painel\"; page shows \"apps gratuitos da sua conta em uso\"; page shows \"Esta instalação responde atrás de uma borda gerenciada\"; page shows \"CNAME\"; page shows \"edge.127-0-0-1.sslip.io\"; page shows \"flow-deck.cliente.127-0-0-1.sslip.io\"; page shows \"Online\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 119,
+    "failed": 24,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/layout-21b64073f41f370d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/layout-e703f7d20b48b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/login/page-72c48c323f3e941e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/login",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/layout-21b64073f41f370d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/layout-e703f7d20b48b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/layout-21b64073f41f370d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/layout-e703f7d20b48b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/install/page-5bacb60b97fa3ea7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/domains/connect",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/layout-21b64073f41f370d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/domains/page-ca25eab30b5dc9e2.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/domains/connect/page-80c821118457dd75.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/layout-e703f7d20b48b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/layout-21b64073f41f370d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/layout-e703f7d20b48b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://cliente.127-0-0-1.sslip.io:8443/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/assets/index-DSmbm9Y1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/assets/index-fxsq5DlF.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/config.json",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/play-online-cloud/qa-hosted-tenant-independent.json",
+    "sha256": "605c32531b9e996b013eb19e64cea2a77986ebc30cc10f2b0775820268a91d93"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/play-online-cloud/qa-hosted-tenant-independent.json --slug=play-online-cloud --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

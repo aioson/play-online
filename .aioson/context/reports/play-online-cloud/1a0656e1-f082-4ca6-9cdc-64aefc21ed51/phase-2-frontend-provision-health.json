@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "82e8a6dc-9511-4ef5-8ccc-51f58647f0fb",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-2-frontend-provision-health",
+  "started_at": "2026-09-07T08:18:00.000Z",
+  "finished_at": "2026-09-07T08:26:30.000Z",
+  "verdict": "PASS",
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "The dev-vps headless smoke (vps-provision with PLAY_PROVISION_TOKEN through /login into /apps) and prisma:migrate:dev are phase-level verifications owned by the integration owner; this unit delivered the panel slice and its focused tests only. The route-level tests exercise the REAL claim flow (real provisioning.ts + real exchange client) with only prisma and fetch as seams, so the smoke should be a formality."
+    },
+    {
+      "severity": "info",
+      "summary": "The plan cites migration 0021_provisioning_audit, but 0021 was already taken by portal_config; the backend lane landed the enum values as 0023_provisioning_audit. Panel code comments reference 0023."
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 37 files, 502 tests. New: tests/lib/provisioning.test.ts (26 tests citing AC-cloud-05: claim flow valid/with-workspace/reused/expired/invalid/already-claimed/race/unavailable with an audit assertion on every branch; exchange wire mapping against the simulated IF-cloud-06 contract incl. 410 token_consumed/token_expired, 404 uniform, token redaction; POST /api/provision with x-internal-auth timingSafeEqual, 503 without secret, 409 without burning the token, no set-cookie on any branch) and tests/lib/health-route.test.ts (6 tests citing AC-cloud-14: authenticated probe returns version+components via installations.health, 401 without token/wrong token/wrong scheme/missing env, 503 when core unreachable)."
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit clean, including the three new AuditAction values against the regenerated Prisma client (migration 0023)."
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS — 79 files, 657 tests (includes the backend lane's installation-health tests this route consumes; loopback /health liveness stays covered there)."
+    },
+    {
+      "type": "files",
+      "detail": "Created: apps/panel/lib/provisioning.ts (claimWithProvisioningToken + prismaClaimDeps + releaseVersion), apps/panel/app/api/provision/route.ts, apps/panel/app/api/health/route.ts, apps/panel/tests/lib/provisioning.test.ts, apps/panel/tests/lib/health-route.test.ts. Modified: apps/panel/lib/aioson-com-client.ts (exchangeProvisioningToken, IF-cloud-06), apps/panel/lib/audit-emit.ts (+panel_provisioned, panel_provision_rejected, install_denied_quota), apps/panel/lib/auth-actions.ts (installation version from PLAY_RELEASE_VERSION via releaseVersion(), fallback 0.0.0-dev)."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "POST /api/provision contract for install.sh --provision-token (scripts lane): header x-internal-auth must equal INTERNAL_API_SECRET (timing-safe compare), JSON body {\"token\": \"<t>\"}. Responses: 201 {ok,aioson_play_id,owner_email,project_id} on success; 409 already_claimed (refused BEFORE the exchange — the single-use token is NOT consumed); 410 token_reused/token_expired; 404 token_invalid; 502 aioson_com_unavailable (retryable with the SAME token, nothing consumed); 503 provisioning_not_configured (no INTERNAL_API_SECRET). No branch creates a session or sets a cookie; the customer logs in later via /login and lands on /apps as owner.",
+      "paths": ["apps/panel/app/api/provision/route.ts", "apps/panel/lib/provisioning.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "GET /api/health requires Authorization: Bearer <PLAY_PROBE_TOKEN> (timing-safe). Without the env var the probe answers 401 (closed by default, not 503 — a missing probe config must not become a config oracle). It passes through installations.health on the core internal API (queryCall with input null) and returns the aggregator payload verbatim; core unreachable answers 503 core_unreachable. install.sh --probe-token must write PLAY_PROBE_TOKEN to the panel .env.",
+      "paths": ["apps/panel/app/api/health/route.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "auth-actions.ts no longer hardcodes version 0.1.0: the installation row version now comes from releaseVersion() (PLAY_RELEASE_VERSION, fallback 0.0.0-dev), exported from apps/panel/lib/provisioning.ts. install.sh must write PLAY_RELEASE_VERSION=$RELEASE for the health probe to report a real version once the row is the only source.",
+      "paths": ["apps/panel/lib/auth-actions.ts", "apps/panel/lib/provisioning.ts"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "Assumption honored from your marketplace sim: exchange consumes the token and registers the installation server-side, so the panel sends aioson_play_id in the exchange body and afterwards overwrites the firstRun-generated local aiosonPlayId with that same id (single UPDATE), keeping the local row and the aioson.com registration in agreement. Workspace linking reuses the ws:<projectId> shortcut in vpsHostname exactly like linkWorkspaceAction — when a real project_id column lands, both call sites migrate together.",
+      "paths": ["apps/panel/lib/provisioning.ts"]
+    }
+  ]
+}

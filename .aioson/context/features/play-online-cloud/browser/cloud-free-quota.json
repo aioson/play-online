@@ -1,0 +1,596 @@
+{
+  "schema": 1,
+  "name": "cloud-free-quota",
+  "feature": "play-online-cloud",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "bundled",
+    "label": "Playwright Chromium (bundled)",
+    "version": "151.0.7922.34"
+  },
+  "started_at": "2026-09-07T09:15:32.114Z",
+  "finished_at": "2026-09-07T09:15:47.245Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÃO: PLAY_FREE_APP_QUOTA=1 no .env; flow-deck (FREE) e paid-deck (PAID, catalog_pricing paid) já instalados; free-deck (FREE) publicado no marketplace simulado",
+      "ok": true,
+      "ms": 3011,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": [],
+      "warning": "login_wall"
+    },
+    {
+      "index": 1,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 33,
+      "detail": "filled role=textbox[name=\"Email\"] with \"cliente@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 6,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 39,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8000,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "ok": true,
+      "ms": 187,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "indicador da quota: o PAID instalado não conta",
+      "ok": true,
+      "ms": 31,
+      "detail": "\"1 de 1 app gratuito da sua conta em uso\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "page shows \"1 de 1 app gratuito da sua conta em uso\""
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Free Deck\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "page shows \"Free Deck\""
+    },
+    {
+      "index": 8,
+      "do": "click",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "segundo app FREE além do limite",
+      "target": "role=button[name=\"Instalar\"]>>first",
+      "ok": true,
+      "ms": 64,
+      "detail": "click role=button[name=\"Instalar\"]>>first",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 9,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3004,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "nenhum wizard aberto: negado antes de qualquer sessão ou download (RULE-cloud-10)",
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "url contains \"/install\""
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Limite de apps gratuitos atingido\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "page shows \"Limite de apps gratuitos atingido\""
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"nada foi baixado\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "page shows \"nada foi baixado\""
+    },
+    {
+      "index": 13,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "saída 1: remover um FREE",
+      "ok": true,
+      "ms": 8,
+      "detail": "role=link[name=\"Remover um app gratuito\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "visible: role=link[name=\"Remover um app gratuito\"]"
+    },
+    {
+      "index": 14,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "saída 2: assinar um PAID",
+      "ok": true,
+      "ms": 4,
+      "detail": "role=link[name=\"Ver apps pagos no aioson.com\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "visible: role=link[name=\"Ver apps pagos no aioson.com\"]"
+    },
+    {
+      "index": 15,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 92,
+      "detail": "screenshot cloud-free-quota-step-15-quota-excedida.png",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/cloud-free-quota/cloud-free-quota-step-15-quota-excedida.png"
+      ]
+    },
+    {
+      "index": 16,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 25,
+      "detail": "aria snapshot: 70 lines",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/cloud-free-quota/cloud-free-quota-step-16-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 70,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: cliente@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - heading \"Catálogo\" [level=1]\n  - paragraph: Apps oficiais e de terceiros publicados no aioson.com com suporte a VPS. O build é baixado e verificado por checksum antes de instalar.\n  - paragraph: 1 de 1 app gratuito da sua conta em uso\n  - list:\n    - listitem:\n      - article:\n        - heading \"Flow Deck\" [level=2]\n        - paragraph: flow-deck · v0.1.5-vps.1\n        - text: Grátis VPS parcial\n        - paragraph: Kanban para equipes com workspaces, boards e memória em Markdown.\n        - paragraph: \"Build de simulação: serve a interface e conversa com o AIOSON Auth deste VPS, mas sem o backend Express + Prisma. Workspaces, boards e cartões não persistem nesta instalação.\"\n        - alert:\n          - paragraph: Limite de apps gratuitos atingido\n          - paragraph: Sua conta já usa 1 de 1 app gratuito e nada foi baixado. Para continuar, remova um app gratuito ou assine um app pago — apps pagos com assinatura não contam no limite.\n          - link \"Remover um app gratuito\":\n            - /url: /apps\n          - link \"Ver apps pagos no aioson.com\":\n            - /url: https://aioson.com/apps\n        - button \"Instalar\"\n    - listitem:\n      - article:\n        - heading \"Free Deck\" [level=2]\n        - paragraph: free-deck · v0.1.0-vps.1\n        - text: Grátis VPS parcial\n        - paragraph: \"Segundo app FREE de simulação (play-online-cloud): existe para provar a quota de apps gratuitos.\"\n        - paragraph: \"Build de simulação: serve só a interface de aviso, sem backend.\"\n        - button \"Instalar\"\n    - listitem:\n      - article:\n        - heading \"Paid Deck\" [level=2]\n        - paragraph: paid-deck · v0.1.0-vps.1\n        - text: Pago VPS parcial\n        - paragraph: \"App PAID de simulação (play-online-cloud): só instala com assinatura ativa na conta.\"\n        - paragraph: \"Build de simulação: serve só a interface de aviso, sem backend.\"\n        - paragraph: Requer assinatura deste app\n        - link \"Assine para instalar\":\n          - /url: http://marketplace:8080/apps/paid-deck/subscribe\n- alert",
+        "truncated": false
+      }
+    }
+  ],
+  "ids": {
+    "AC-CLOUD-13": {
+      "status": "pass",
+      "steps": [
+        5,
+        6,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/login",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"cliente@simulacao.test\"",
+    "boundary": "",
+    "state": "\"1 de 1 app gratuito da sua conta em uso\" found 1×; \"Free Deck\" found 1×; url is https://play.127-0-0-1.sslip.io/install; \"Limite de apps gratuitos atingido\" found 1×; \"nada foi baixado\" found 1×; role=link[name=\"Remover um app gratuito\"] is visible; role=link[name=\"Ver apps pagos no aioson.com\"] is visible",
+    "visible": "page shows \"1 de 1 app gratuito da sua conta em uso\"; page shows \"Free Deck\"; url contains \"/install\"; page shows \"Limite de apps gratuitos atingido\"; page shows \"nada foi baixado\"; visible: role=link[name=\"Remover um app gratuito\"]; visible: role=link[name=\"Ver apps pagos no aioson.com\"]"
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 51,
+    "failed": 11,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-6eebf7f3ec8bcfa5.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-31110846947511a7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-72c48c323f3e941e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-6eebf7f3ec8bcfa5.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-31110846947511a7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/page-5bacb60b97fa3ea7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [
+    "step 0: landed on a login wall (https://play.127-0-0-1.sslip.io/login); attach to the operator's signed-in browser with --cdp instead of scripting credentials"
+  ],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": "../../Users/jaime/AppData/Local/Temp/claude/C--dev-aioson-play-online/82f58502-754c-4e28-8180-10a24a7c5164/scratchpad/wt-quota.json",
+    "sha256": "a759b5c2cf12c53baf1c5872e184550078e8a55583a0ac56e2c40fc596066a06"
+  },
+  "replay": "aioson browser:run . --script=../../Users/jaime/AppData/Local/Temp/claude/C--dev-aioson-play-online/82f58502-754c-4e28-8180-10a24a7c5164/scratchpad/wt-quota.json --slug=play-online-cloud",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

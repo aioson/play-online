@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "057cbc63-61c7-4e2c-9558-211f2b980522",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-2-frontend-domains",
+  "phase": "2-frontend-domains",
+  "started_at": "2026-09-07T08:52:00.000Z",
+  "finished_at": "2026-09-07T09:01:00.000Z",
+  "verdict": "PASS",
+  "corrections": [
+    {
+      "path": "apps/panel/tests/lib/domain-actions.test.ts",
+      "summary": "Acrescentei o teste do GUIA em si, que faltava. A unidade entregou os dois modos do AC-cloud-07 cobertos apenas no nível das actions (`domains.target`/`domains.probe` com IF-cloud-04 simulado) — nada exercitava o `DomainConnectFlow.tsx`, que é onde o AC promete o que o cliente lê: 'o guia mostra o CNAME para a borda'. Sem isso, trocar `PointCnameStep` por `PointDomainStep` (ou reintroduzir o campo de IP no modo borda) passaria pela suíte inteira em silêncio. Cinco casos novos renderizando o componente de produção pelo `renderToStaticMarkup` (mesmo padrão do `deploy-gate-dialog.test.ts`, com `next-intl` devolvendo o caminho da chave para que a asserção caia em QUAL chave cada modo pede): modo borda pede CNAME + destino read-only e NÃO tem campo de IP; passo 3 do modo borda usa `edge.step3.body` (a borda emite) e não o `step3.body` local; modo IP segue com `step1.ipLabel`, o IP detectado e `<dd>A</dd>` sem nenhuma cópia `edge.*` vazando (AC-refound-04); `detectedIp: null` continua abrindo a entrada manual (BR-refound-08); e as chaves `domains.connect.edge.*` + `targetFailed` existem com placeholders corretos nos dois bundles. Nenhum arquivo de produção foi tocado."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-channel-config",
+      "ac": "AC-cloud-06",
+      "path": "apps/panel/app/(panel)/settings/page.tsx",
+      "line": 56,
+      "summary": "A linha nova 'Versão da release' lê `process.env.PLAY_RELEASE_VERSION` direto, com fallback próprio 'desconhecida', em vez do `releaseVersion()` de `lib/provisioning.ts:47` — que é o leitor declarado dessa variável no painel e cujo default é `0.0.0-dev`, exatamente o que o IF-cloud-07 declara como comportamento na ausência da flag. O resultado é que o MESMO cartão de Configurações passa a responder duas coisas diferentes para a mesma pergunta.",
+      "failure_scenario": "Instalação sem `PLAY_RELEASE_VERSION` (dev, imagem montada à mão, `.env` editado). O cartão Instalação mostra 'Versão: 0.0.0-dev' (linha pré-existente, vinda de `Installation.version`, gravada no first-run por `releaseVersion()` em auth-actions.ts:166) e, três linhas abaixo, 'Versão da release: desconhecida'. `/api/health` responde `0.0.0-dev` para o mesmo estado. O operador que abre Configurações para conferir o que está rodando lê duas respostas incompatíveis na mesma tela e não tem como saber qual das duas a sonda usa. Numa release de verdade a flag está sempre estampada e as duas linhas coincidem — por isso `low`, não maior."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-managed-hint",
+      "ac": "AC-cloud-07",
+      "path": "apps/panel/lib/domain-actions.ts",
+      "line": 46,
+      "summary": "CORREÇÃO DE FATO na mensagem que o implementador mandou à integração: `getPublicIpAction` NÃO tem 'Settings/pre-edge callers'. Depois desta unidade, `domains/connect/page.tsx` — seu único consumidor — passou a chamar `getDomainTargetAction`, e um grep em toda a árvore do painel (fora de tests/) não encontra nenhuma outra chamada; a página de Configurações nunca a chamou. A action segue exportada de um módulo 'use server', ou seja, continua sendo um endpoint vivo (atrás do gate de sessão de owner) sem nenhuma superfície por trás.",
+      "failure_scenario": "Não há falha de runtime: o gate de owner continua de pé e `domains.publicIp` no core segue correto. O custo é de manutenção e de confiança na mensagem: quem ler a nota da unidade vai supor que remover ou alterar `getPublicIpAction` quebra Configurações, e vai preservar código morto por medo — ou, ao contrário, vai contar com um leitor que não existe. Decisão (manter como API do core + wrapper, ou remover o wrapper do painel) é do dono da integração; esta unidade só precisa não afirmar que há chamadores."
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test  (árvore como entregue, antes da minha correção)",
+      "result": "PASS — 38 arquivos, 523 testes, exit 0. `tests/lib/domain-actions.test.ts` com 26 testes e `tests/lib/two-channel-curation.test.ts` com 17. Reproduz o done-when 'suíte do painel verde contra IF-cloud-04 simulado nos dois modos'.",
+      "ac": ["AC-cloud-07", "AC-cloud-06"]
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test  (depois da correção)",
+      "result": "PASS — 38 arquivos, 529 testes, exit 0. `domain-actions.test.ts` foi de 26 para 32 (os 6 casos novos: 5 de renderização do guia + 1 `it.each` de bundle nos dois locales). Nenhum outro arquivo regrediu com o `vi.mock('next-intl')` novo, que é de escopo de arquivo.",
+      "ac": ["AC-cloud-07", "AC-cloud-06", "AC-refound-04"]
+    },
+    {
+      "type": "check",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck (tsc --noEmit)",
+      "result": "Limpo, exit 0, antes e depois da correção. Importa porque a mudança de assinatura desta unidade (`probeHostnameAction(hostname, expected)`, props `target` no lugar de `detectedIp`/`detectionFailed`) é justamente o tipo de quebra que só o tsc pega: às 05:48 a árvore compartilhada esteve vermelha exatamente aí (registrado pelo QA da unidade 2-frontend-channels) e agora não está mais."
+    },
+    {
+      "type": "test",
+      "command": "npx vitest run tests/install-wizard/dns-probe.test.ts tests/api/domains-onboarding.test.ts  (em apps/core)",
+      "result": "PASS — 2 arquivos, 30 testes. O lado servidor do IF-cloud-04 que este painel consome está de pé: `probeCname` e a query `domains.target` nos dois modos. Rodado porque a verificação do CAP-cloud-managed-hint atravessa as duas lanes; os arquivos são da unidade 2-backend-domains-health e não foram tocados.",
+      "ac": ["AC-cloud-07"]
+    },
+    {
+      "type": "code",
+      "detail": "AC-cloud-07 conferido lendo o código contra o contrato do core, não o relatório. O `DomainTarget` do painel (`domain-actions.ts:66`) é campo a campo o `DomainTarget` de `apps/core/src/api/routers/domains.ts:32`, e o `expected: { kind, value }` que `probeHostnameAction` envia é exatamente o `z.discriminatedUnion('kind', …)` que `domains.probe` aceita — o despacho `probeDns`/`probeCname` fica no core, como o IF-cloud-04 manda, e o painel não decide nada. `DnsProbeStatus` ganhou `wrong_target`, que é o status que o `probeCname` do core devolve. O modo borda recusa alto: `resolveDomainTarget` lança PRECONDITION_FAILED com `PLAY_EDGE_TARGET` malformado e `connect/page.tsx:41` renderiza `targetFailed` em vez de cair para o guia de IP — atrás de uma borda, o guia de IP é instrução errada, e há teste para isso ('a refused edge target surfaces as an error, never as a silent IP fallback')."
+    },
+    {
+      "type": "code",
+      "detail": "AC-refound-04 conferido como não-regressão, que é a metade mais fácil de quebrar. `{kind:'ip', ip:null}` (NAT/IPv6-only, BR-refound-08) continua chegando ao guia como `detectedIp: null` → `detectionFailed` → entrada manual do IP, e não é confundido com a falha da query: a única diferença de comportamento contra hoje é quando o CORE está fora, onde o guia agora mostra um erro nomeado em vez de um formulário de IP vazio cujo 'revalidar' também falharia. Julgo a troca correta e não a reporto como regressão. `PointDomainStep`, `HttpsStep` e o `DnsStatusBadge` do wizard estão intactos; o modo borda ganhou componentes próprios (`PointCnameStep`, `EdgeHttpsStep`, `CnameStatusBadge`) em vez de sobrecarregar os existentes — o `CnameStatusBadge` existir separado é o que evita o badge dizer 'DNS aponta para {ip}' sobre um CNAME."
+    },
+    {
+      "type": "code",
+      "detail": "AC-cloud-06, cláusula do callback, conferida no arquivo: `route.ts:13` é `if (!resolveChannelConfig(process.env).repositoryEnabled) return new NextResponse(null, { status: 404 })` na PRIMEIRA linha do corpo do GET — antes de `searchParams.get('code')`, antes do POST em github.com/login/oauth/access_token e antes de qualquer escrita em `GitHubConnection` (BR-cloud-09). A config é resolvida por requisição, não em escopo de módulo, então uma reinstalação que muda `PLAY_CHANNELS` muda a rota sem mais nenhuma peça móvel. `export const dynamic = 'force-dynamic'` em settings/page.tsx e em connect/page.tsx garante o mesmo para as leituras de env dessas páginas — sem isso o Next assaria o valor de build na HTML estática, que é o modo silencioso de essa família de flags falhar."
+    },
+    {
+      "type": "code",
+      "detail": "RULE-cloud-04 ('nenhuma ação do painel religa o canal') varrida na árvore: grep por `PLAY_CHANNELS` em apps/panel/lib e apps/panel/app devolve APENAS `lib/channel-config.ts` (leitura) — nenhuma escrita de `.env` em lugar nenhum do painel. E `/api/github/callback` é o único route handler de GitHub que existe (`find apps/panel/app/api -type d`); a URL de `login/oauth/authorize` é montada só em `(panel)/repository/page.tsx`, que já está atrás do portão de canal da unidade 2-frontend-channels. Com o canal desligado não sobra nem porta da frente nem porta dos fundos."
+    },
+    {
+      "type": "code",
+      "detail": "Configurações conferida contra o 'done when' ('mostra canais, borda e versão'): as três linhas estão em settings/page.tsx:107-117, FORA do `installation ? … : …`, então aparecem também numa instalação ainda não reivindicada — que é justamente quando o operador quer saber o que a imagem expõe. `channelLabels` mapeia `resolveChannelConfig(process.env).channels` por `channelCatalog`/`channelRepository` (nada de string solta), 'Destino da borda' cai em 'Direto no IP do VPS' sem `PLAY_EDGE_TARGET`, e as seis chaves existem nos dois locales (conferido nos bundles). O `mono` condicional é coerente: valor real em monoespaçada, texto de ausência em prosa. Ressalva registrada como finding: a linha de versão não usa `releaseVersion()`."
+    },
+    {
+      "type": "code",
+      "detail": "As asserções negativas que acrescentei têm dentes, e verifiquei em vez de supor: as strings que o teste do modo borda exige AUSENTES (`domains.connect.step1.ipLabel`, `step1.ipPlaceholder`, `step1.detectionFailed`) são as mesmas que os testes do modo IP exigem PRESENTES no mesmo componente e no mesmo renderer — ou seja, são produzíveis por aquele caminho de código, e só não aparecem porque o modo borda escolhe outro ramo. O mesmo vale ao contrário para `domains.connect.edge.` no modo IP. O `<dd>CNAME</dd>` / `<dd>A</dd>` casa com a marcação literal do `DnsRecordPreview`, sem marcadores de comentário do React no meio."
+    },
+    {
+      "type": "files",
+      "detail": "1 de no máximo 3 arquivos corrigidos, dentro da unidade: apps/panel/tests/lib/domain-actions.test.ts. Nenhum arquivo de produção e nenhum arquivo fora da unidade foi tocado (`git status --porcelain apps/panel` conferido: as demais modificações da árvore são das outras unidades da feature, todas anteriores a esta revisão)."
+    },
+    {
+      "type": "gap",
+      "detail": "NÃO verificado, e não verificável nesta lane: os dois smokes manuais que a verificação da fase pede. (1) domínio real com e sem `PLAY_EDGE_TARGET` — exige VPS, domínio e borda de verdade; (2) painel real com `PLAY_CHANNELS=catalog` (nav e estado vazio só com Catálogo, /repository indisponível, callback 404). Confirmo a ressalva do implementador em vez de repeti-la como achado: a evidência de unidade cobre os dois modos contra IF-cloud-04 simulado e a rota do callback nos dois valores de IF-cloud-07, e o passo 3 do modo borda DEPOIS do bind (o estado em que 'não existe tentar agora local' fica observável) só é alcançável dirigindo o componente com interação — fora do que o renderer estático desta suíte faz. Fica com o dono da integração."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Os dois smokes manuais do done-when continuam devidos e são o que fecha AC-cloud-07 e AC-cloud-06 nesta unidade: (1) domínio real com `PLAY_EDGE_TARGET` definido (o guia mostra o CNAME, 'revalidar' fica verde quando propaga, o certificado vem da borda) e sem ele (registro A com o IP, como hoje); (2) painel real com `PLAY_CHANNELS=catalog` — nav e estado vazio só com Catálogo, /repository indisponível, e `GET /api/github/callback?code=…` respondendo 404. No smoke (1), o item que a suíte não alcança é o passo 3 DEPOIS do bind: confirme que no modo borda ele diz que a borda emite o certificado e NÃO oferece 'tentar agora' local, e que no modo IP o 'tentar agora' do HTTP-only fallback continua lá (BR-refound-01).",
+      "paths": ["apps/panel/components/features/DomainConnectFlow.tsx", "apps/panel/app/api/github/callback/route.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Confirmo a mudança de contrato anunciada pelo implementador, com uma correção de fato. Confere: `probeHostnameAction(hostname, expected: {kind:'ip'|'cname', value})` devolvendo `{status, resolvedValues, expected}` com `wrong_target` novo, casando campo a campo com `domains.probe` do core; e `DomainConnectFlowProps` trocou `{detectedIp, detectionFailed}` por `{target}`, com o único consumidor (domains/connect/page.tsx) atualizado na mesma unidade e o tsc limpo. NÃO confere: `getPublicIpAction` não tem 'Settings/pre-edge callers' — depois desta unidade ela não tem chamador nenhum no painel (Configurações nunca a chamou), e segue exportada de um módulo 'use server', ou seja, um endpoint vivo sem superfície. `domains.publicIp` no core continua justificado por si; quem decide se o wrapper do painel some é você.",
+      "paths": ["apps/panel/lib/domain-actions.ts", "apps/panel/components/features/DomainConnectFlow.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Configurações passou a ter duas respostas para 'que versão é esta': a linha pré-existente 'Versão' (de `Installation.version`, gravada no first-run por `releaseVersion()`, default `0.0.0-dev`) e a linha nova 'Versão da release' (lendo `PLAY_RELEASE_VERSION` cru, default 'desconhecida'). Numa release estampada as duas coincidem; sem a flag, o mesmo cartão mostra `0.0.0-dev` e 'desconhecida' lado a lado, e `/api/health` responde `0.0.0-dev`. O implementador escolheu isso de propósito e avisou a lane; deixei como está por ser decisão de desenho, não defeito local. Se preferir uma resposta só, a mudança é de uma linha: `releaseVersion()` de `lib/provisioning.ts` em settings/page.tsx:56.",
+      "paths": ["apps/panel/app/(panel)/settings/page.tsx", "apps/panel/lib/provisioning.ts"]
+    },
+    {
+      "to": "unit:phase-2-frontend-channels",
+      "kind": "note",
+      "text": "O `low` que você deixou sobre o callback OAuth está fechado: `apps/panel/app/api/github/callback/route.ts:13` agora responde 404 com `repositoryEnabled === false` antes de ler o `code` e antes de qualquer troca de token, com dois testes em `tests/lib/domain-actions.test.ts` (canal desligado → 404 mesmo com `?code=`; config default → redirect `/install?error=no_code` intacto). Sua correção de posse estava certa e foi seguida. O seu finding `medium` sobre `install.unauthenticated.body`/`install.unavailable.body` prometerem o canal Repositório numa instalação catálogo-só continua aberto — `(panel)/install/page.tsx` não está no write set desta unidade tampouco.",
+      "paths": ["apps/panel/app/api/github/callback/route.ts", "apps/panel/tests/lib/domain-actions.test.ts"]
+    }
+  ]
+}

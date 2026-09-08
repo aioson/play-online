@@ -1,0 +1,115 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:fff188b06ae8d057fe447ea289ecc98417cd54b6e576f78acbacef353841fcd1",
+  "feature_slug": "play-online-cloud",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/play-online-cloud/briefings.md",
+    "sha256": "30eb737748a104ed47b9378b81dff6feaadd86e1c6888c987803690158c16ab1"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Post-apply independent review of round 1 (applied hash 30eb7377…). Pass 1 checked that every accepted decision (F1–F9) is reflected consistently across Context, Problem, Proposed solution, Themes, Risks, Identified gaps, Sources and Open questions, that PROM-04/PROM-11 were downgraded with the owner's explicit rationale and replaced by PROM-14, and that no HTML-like token was stripped by apply-feedback. Pass 2 walked the finished public hosting mode as consumer, third-party operator, AIOSON operator and maintainer; no new material gap changes value, scope, feasibility or safety. Remaining open questions are research or later-slice decisions with named owners and do not block Product. The briefing is ready for the owner's approval.",
+  "findings": [
+    {
+      "id": "REFINER-R1-001",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Consistency of the applied round: the private-repo premise no longer appears as current in any section; Theme 1, Theme 7, Risk 5, Risk 6 and Option A of solution-options.md were rewritten for the public hosting mode; Open questions 1, 2, 7, 11, 15 and 16 are marked resolved with the accepted option; 17 and 18 were added for the download endpoint and the runtime revalidation contract.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-cloud/refinement-report.md",
+          "detail": "Status: applied; Approved review authority: binding; nine decisions F1–F9 with selected options."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-cloud/solution-options.md",
+          "detail": "Option A retitled 'aberto, neste repositório — revisado no round 1'; Options B and C marked as history."
+        },
+        {
+          "type": "command",
+          "path": ".aioson/briefings/play-online-cloud/briefings.md",
+          "command": "aioson verify:artifact . --kind=sources --slug=play-online-cloud --advisory --json",
+          "status": "passed",
+          "detail": "1/1 source present, 15 promises, 12 required, 0 research-unpinned; --kind=briefing reports only the PRD-stage advisory source_coverage_missing."
+        }
+      ],
+      "impact": "Product receives a single coherent framing instead of two contradictory premises.",
+      "recommendation": "None; verified.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REFINER-R1-002",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "The load-bearing assumption of the public model — that aioson.com can gate paid build downloads and that official apps can revalidate at runtime — is now explicit (Risk 11, Risk 12, Open questions 17 and 18) but still unverified in the aioson-com repository.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/install-wizard/marketplace-client.ts",
+          "detail": "Download without Authorization header; only x-checksum-sha256 verified."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-cloud/briefings.md",
+          "detail": "Risk 11 names the anonymous download as the gap the first slice must close; Open question 17 routes the evidence pass to @analyst."
+        }
+      ],
+      "impact": "If the aioson-com download endpoint cannot be gated, the first slice must add that route before any public hosting mode ships.",
+      "recommendation": "Product keeps the download gate inside the smallest coherent slice and Analyst runs the aioson-com evidence pass right after approval.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "analyst",
+      "residual_risk": "Medium until the aioson-com evidence pass lands; does not block the PRD."
+    },
+    {
+      "id": "REFINER-R1-003",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Owner decisions that remain open are later-slice or naming choices: public name and base domain (6), dunning policy (13), agencies publishing into hosted Plays (9), trademark policy for third-party operators (4). None changes the first PRD's capabilities.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-cloud/briefings.md",
+          "detail": "Open questions 4, 6, 9 and 13 carry owner 'dono' and classification decision-required or research-able."
+        }
+      ],
+      "impact": "Product can write the PRD with these as explicit decision branches.",
+      "recommendation": "Product lists them under Decision Branches; the owner answers them during Sheldon review or before the affected slice.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "REFINER-R1-004",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Pass 2 as a tenant of the official edition: the tenant must not be able to re-enable the Repository channel that the operator disabled. The applied briefing states it in Risk 3 and in the 'Canais habilitáveis por configuração' gap.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-cloud/briefings.md",
+          "detail": "Risk 3: 'A capacidade (f) precisa impedir que um tenant religue o canal por conta própria'; Identified gaps: 'sem que o tenant possa religá-lo'."
+        }
+      ],
+      "impact": "Prevents the hosted v1 safety decision from being undone from inside the panel.",
+      "recommendation": "Architect places the channel configuration outside the tenant's reach (installer or operator-level config).",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Low."
+    }
+  ],
+  "completed_at": "2026-09-07T06:05:00.000Z"
+}

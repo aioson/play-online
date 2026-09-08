@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "400ae2a8-03ae-4a63-8074-e3f2851bc11a",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "phase": "4-frontend-quota",
+  "unit": "phase-4-frontend-quota",
+  "scope": ["CAP-cloud-free-quota"],
+  "started_at": "2026-09-07T09:05:41Z",
+  "finished_at": "2026-09-07T09:13:20Z",
+  "verdict": "PASS",
+  "corrections": [
+    {
+      "path": "apps/panel/tests/lib/free-app-quota.test.ts",
+      "summary": "O 'done when' pede que a suite prove a negacao ANTES de `installWizard.create` e a auditoria `install_denied_quota`, mas o arquivo so exercitava a funcao pura `resolveFreeAppQuota` — a fiacao da action de producao nao tinha nenhum teste. Adicionadas 7 casos: cinco dirigem o `startCatalogInstall` real com `next/navigation`, `next/cache`, `lib/db.js`, `lib/internal-api.js`, `lib/session.js` e `lib/session-store.js` stubados no mesmo padrao de `catalog-states.test.ts` (o emissor de auditoria real roda contra o prisma stubado, nao e mockado), provando: (a) tenant hospedado com PLAY_FREE_APP_QUOTA=1 e 1 FREE instalado — retorno `{ok:false, quota:{limit:1,used:1}}`, ZERO chamadas a `mutationCall` (nenhuma sessao de wizard, nenhum download), nenhum redirect, e a contagem filtrada por `catalogPricing:'free'`; (b) a linha `install_denied_quota` com actor, result `fail`, appSlug e metadata `{limit,used}`; (c) app PAID no tenant ja no limite instala e nem sequer conta os FREE (AC-cloud-13); (d) FREE abaixo do limite cria a sessao; (e) VPS auto-hospedado sem a variavel instala com 42 FREE ja instalados. Mais dois casos de copy garantindo que as cinco chaves `catalog.quota.*` existem e nao sao vazias nos dois dicionarios (pt-BR e en) — o card que cai na chave crua nao explicaria limite nenhum. Suite: 537 -> 544 testes, arquivo 8 -> 15."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-free-quota",
+      "ac": "AC-cloud-13",
+      "path": "apps/panel/lib/free-app-quota.ts",
+      "summary": "A coluna de falha de IF-cloud-07 diz que um valor invalido e 'rejeitado pelo parser Zod na leitura com a variavel nomeada'; `resolveFreeAppQuota` resolve fail-closed em `limit: 0` sem nenhum sinal de que o valor era invalido. O efeito visivel num tenant com `PLAY_FREE_APP_QUOTA=1O` (typo) e a pagina do Catalogo dizendo '0 de 0 apps gratuitos em uso' e o card dizendo 'sua conta ja usa 3 de 0 apps gratuitos' — texto que descreve um plano so-pago, nao uma configuracao quebrada, e nada nomeia a variavel para quem opera. A direcao e a segura e existe precedente aceito no mesmo painel (`resolveChannelConfig` tambem cai fail-closed em silencio, phase-2-frontend-channels), entao isto nao bloqueia a unit; a decisao de alinhar as duas com a coluna de falha de IF-cloud-07 (nem que seja um `console.warn` nomeando a variavel na leitura, sem mudar comportamento nem copy) e do integrador, porque a consistencia entre os dois parsers atravessa unidades."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-free-quota",
+      "ac": "AC-cloud-13",
+      "path": "apps/panel/lib/wizard-actions.ts",
+      "summary": "O pre-passo de quota vive em `startCatalogInstall`, mas `createWizardSession` continua exportada do mesmo modulo `'use server'` e sem pre-passo nenhum — e desde esta unit ela nao tem mais nenhum chamador no painel fora do proprio `startCatalogInstall` (grep em apps/panel: so a definicao, a chamada interna e os testes). Toda exportacao de um modulo `'use server'` vira endpoint de Server Action, entao a superficie de invocacao inclui um caminho que cria a sessao do wizard — e portanto o download — sem consultar a quota. Explorar exige o action id do bundle, e a quota e um limite comercial contra o proprio dono do tenant, que e exatamente quem tem motivo para contorna-la. O plano manda enforcar no painel (Implementation Delta), entao a unit esta conforme o contrato e isto nao e defeito dela; o que fica para o integrador e escolher entre despublicar `createWizardSession` (torna-la interna, ja que ninguem mais a chama) ou levar a quota para tras da fronteira do core em `installWizard.create`, onde o tenant nao alcanca."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-free-quota",
+      "ac": "AC-cloud-13",
+      "path": "apps/panel/components/features/CatalogAppCard.tsx",
+      "summary": "O estado `quota_exceeded` do card (titulo, explicacao com limite/uso e as duas saidas — remover um FREE, assinar um PAID) nao tem teste: ele so aparece depois do clique em 'Instalar', e o unico renderizador de card na suite e `renderToStaticMarkup` (catalog-states.test.ts), que ve so o estado inicial. Confirmei por leitura que a fiacao esta certa — `result.quota` presente vira `setQuotaDenied` e nunca cai no ramo de erro generico — e cobri as chaves de copy nos dois dicionarios na correcao acima, entao o risco residual e uma regressao futura no ramo do clique passar despercebida. Fechar isso pede um runner com interacao de cliente (testing-library) que o painel ainda nao usa: decisao do integrador, nao mudanca local."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS apos a correcao — 39 arquivos, 544 testes, todos verdes (antes da correcao: 537, tambem verdes, reproduzindo o numero do implementador). `tests/lib/free-app-quota.test.ts` foi de 8 para 15 testes citando AC-cloud-13/RULE-cloud-10. Os cinco casos novos da action de producao passam, o que observa: com PLAY_FREE_APP_QUOTA=1 e um FREE instalado, `startCatalogInstall(...,'free')` devolve `{ok:false,quota:{limit:1,used:1}}` com `mocks.state.mutations` VAZIO — `installWizard.create` nunca foi chamada, logo nenhuma sessao e nenhum download (RULE-cloud-10) — e a linha `install_denied_quota` com `metadata:{limit,used}` chega ao `installAuditLog.create`; o mesmo tenant no limite instala um PAID normalmente e nem executa a contagem de FREE."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — `tsc --noEmit` limpo com os testes novos, cobrindo o `CatalogInstallResult` alargado e o tipo do prop `installAction` do card."
+    },
+    {
+      "kind": "code-review",
+      "command": "leitura de apps/panel/lib/free-app-quota.ts, lib/wizard-actions.ts, components/features/CatalogAppCard.tsx, app/(panel)/install/page.tsx",
+      "result": "Caminho causal confere com o Implementation Delta: card 'Instalar' -> `startCatalogInstall` -> so quando `pricing==='free'` conta `App.catalogPricing='free'` -> `resolveFreeAppQuota(process.env, count)` (IF-cloud-07) -> negado: auditoria + retorno tipado ANTES de `createWizardSession`; permitido/PAID/sem quota: `createWizardSession` + redirect intactos. O card separa a negacao de quota (`result.quota`) do erro generico e oferece as duas saidas de AC-cloud-13 (`/apps` para remover um FREE, aioson.com para assinar um PAID); a pagina mostra 'N de M' so quando ha quota. `catalogPricing` e usada aqui apenas como contagem de instalados, nunca como direito — respeitando a nota de phase-1-backend-pricing (RULE-cloud-01/BR-cloud-05)."
+    },
+    {
+      "kind": "code-review",
+      "command": "verificacao da trilha de auditoria ponta a ponta",
+      "result": "`install_denied_quota` existe nas tres cadeias de migracao 0023 (mysql, postgresql, base), no enum `AuditAction` dos dois schemas Prisma, em apps/core/src/audit/types.ts e no `PanelAuditAction` do painel — a escrita nao vai estourar contra o enum do banco. O emissor e o `PrismaPanelAuditEmitter` real (fire-and-forget: uma falha de auditoria nao derruba a negacao, que e a postura correta aqui, ja que a negacao em si e o controle)."
+    },
+    {
+      "kind": "code-review",
+      "command": "verificacao das mensagens do implementador",
+      "result": "As duas conferem. (1) O alargamento de `startCatalogInstall` para `CatalogInstallResult` e aditivo: o unico chamador e `install/page.tsx` passando a action como prop, e `catalog-states.test.ts` (32 testes) segue verde sem tocar. (2) O precedente de fail-closed citado e real — `resolveChannelConfig` tambem devolve o valor seguro em silencio num valor invalido — entao a nota ao lane backend sobre o parser (`/^\\d+$/`, whitespace tolerado, ausente/vazio = sem limite, '0' = plano so-pago) descreve corretamente o que o painel aceita. Registro como finding low, nao como reply, a divergencia dessa postura com a coluna de falha de IF-cloud-07."
+    },
+    {
+      "kind": "note",
+      "command": "smoke em tenant hospedado com PLAY_FREE_APP_QUOTA=1",
+      "result": "NAO EXECUTADO — concordo com o implementador: o smoke depende da stack de hospedagem da Phase 4 (provisionador injetando a env, docker/hosting, borda) que o lane backend constroi nesta mesma wave, e nao existe nada nesta unit isolada que possa levanta-la. Nenhuma variavel PLAY_FREE_APP_QUOTA e escrita por `scripts/install.sh` hoje (a propria phase-2-backend-audit-sim registrou essa lacuna adiante). Os cinco casos novos cobrem exatamente o roteiro do smoke em nivel de action (segundo FREE negado antes do download, PAID instalando, nenhuma sessao de wizard criada); o smoke real fica com o integration owner."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Unit aprovada; verificacao verde (544 testes) apos eu fechar a lacuna de teste do 'done when' — a suite so provava a funcao pura, agora prova a action de producao (negacao antes de `installWizard.create`, ausencia de sessao de wizard, linha `install_denied_quota`, PAID passando no limite). Tres itens low ficam com voce, nenhum bloqueante: (a) valor invalido de PLAY_FREE_APP_QUOTA vira 'limite 0' visivel ao cliente sem nada nomear a variavel, divergindo da coluna de falha de IF-cloud-07 — decidir junto com `resolveChannelConfig`, que tem a mesma postura; (b) `createWizardSession` continua exportada de um modulo 'use server' sem pre-passo de quota e sem chamador no painel — despublicar ou levar a quota para o core; (c) o estado de quota do card so aparece pos-clique e a suite nao tem runner de interacao. O smoke em tenant hospedado com PLAY_FREE_APP_QUOTA=1 continua pendente da stack de hospedagem desta wave.",
+      "paths": [
+        "apps/panel/lib/free-app-quota.ts",
+        "apps/panel/lib/wizard-actions.ts",
+        "apps/panel/tests/lib/free-app-quota.test.ts"
+      ]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "Confirmado por leitura o que o implementador avisou: o painel aceita em PLAY_FREE_APP_QUOTA apenas inteiro decimal nao-negativo (`/^\\d+$/`, espaco em volta tolerado); ausente ou vazio = sem quota (VPS auto-hospedado), '0' = plano so-pago, e qualquer outra coisa vira limite 0 — ou seja, um typo na injecao do provisionador nao abre a quota, ele fecha todos os installs FREE do tenant com a mensagem de 'limite atingido'. Se o provisionador validar o valor antes de injetar, valide com essa mesma forma, e prefira nao injetar a variavel a injetar algo duvidoso.",
+      "paths": ["apps/panel/lib/free-app-quota.ts"]
+    }
+  ]
+}

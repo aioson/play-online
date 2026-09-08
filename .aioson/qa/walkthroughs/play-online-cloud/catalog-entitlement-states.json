@@ -1,0 +1,231 @@
+{
+  "name": "catalog-entitlement-states",
+  "feature": "play-online-cloud",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "note": "PRÉ-CONDIÇÕES: `docker/dev-vps` de pé com `vps-provision` + `vps-simulate`; instalação reivindicada por cliente@simulacao.test; nenhum app instalado (o roteiro desinstala o que instala, então ele termina onde começa). O CA interno do Caddy é regerado a cada `docker compose down -v`: se o raiz atual não estiver no armazém de confiança da máquina, rode com `--cdp` apontando para um Chrome aberto com `--ignore-certificate-errors` e um `--user-data-dir` dedicado."
+    },
+
+    { "do": "goto", "url": "/login", "note": "login de verdade — o mesmo de produção. `/login` renderiza o formulário mesmo com sessão viva, então o roteiro parte do mesmo lugar em navegador limpo ou já autenticado." },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente@simulacao.test", "note": "o marketplace simulado aceita qualquer credencial e deriva o dono do e-mail; tem de ser o mesmo que reivindicou a instalação, senão a checagem de dono recusa" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps" },
+
+    { "do": "goto", "url": "/install", "ac": "AC-cloud-04", "note": "Catálogo com conta gratuita: FREE e PAID chegam na mesma listagem, e o direito é por linha (RULE-cloud-01)" },
+    { "do": "expect", "target": "role=article", "min": 3, "ac": "AC-cloud-04" },
+    { "do": "expect", "contains": "Flow Deck", "ac": "AC-cloud-04" },
+    { "do": "expect", "visible": "role=button[name=\"Instalar\"]>>first", "ac": "AC-cloud-04", "note": "app FREE: a conta gratuita instala sem assinar nada" },
+    { "do": "expect", "contains": "Requer assinatura deste app", "ac": "AC-cloud-04", "note": "app PAID sem assinatura: o card diz o direito" },
+    { "do": "expect", "visible": "role=link[name=\"Assine para instalar\"]", "ac": "AC-cloud-04", "note": "e a saída é assinar no aioson.com, não instalar" },
+    { "do": "screenshot", "name": "catalogo-conta-gratuita" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/paid_missing');return (await r.json()).mode})()",
+      "equals": "paid_missing",
+      "note": "ESTADO 1/4 na instalação — o aioson.com passa a recusar o download por falta de assinatura (BR-cloud-02). O modo mexe no direito, não no preço: o card do Flow Deck segue oferecendo Instalar, e é isso que leva o wizard até o download."
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>first" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install/wizard" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "flow-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "ac": "AC-cloud-01", "note": "o prepare pede o build ao aioson.com com o Bearer do dono no header; quem decide entregar é o provedor, nunca o painel" },
+    { "do": "expect", "contains": "Este app precisa de assinatura", "timeout": 60000, "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"no_subscription\"]", "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "role=link[name=\"Assinar no aioson.com\"]", "ac": "AC-cloud-02", "note": "saída do estado: assinar" },
+    { "do": "expect", "contains": "Nada foi baixado", "ac": "AC-cloud-01" },
+    { "do": "screenshot", "name": "instalacao-sem-assinatura" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]" },
+    { "do": "wait", "ms": 3000 },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/paid_expired');return (await r.json()).mode})()",
+      "equals": "paid_expired",
+      "note": "ESTADO 2/4 — assinatura vencida (BR-cloud-05): não é o mesmo que nunca ter assinado, e o texto é outro"
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>first" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install/wizard" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "flow-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "ac": "AC-cloud-01" },
+    { "do": "expect", "contains": "Sua assinatura deste app venceu", "timeout": 60000, "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"subscription_expired\"]", "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "role=link[name=\"Renovar no aioson.com\"]", "ac": "AC-cloud-02" },
+    { "do": "expect", "contains": "Nada foi baixado", "ac": "AC-cloud-01" },
+    { "do": "screenshot", "name": "instalacao-assinatura-vencida" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]" },
+    { "do": "wait", "ms": 3000 },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "note": "ESTADO 3/4 — identidade não aceita. O modo derruba também a listagem (401), então o wizard é aberto com o provedor normal e a identidade passa a ser recusada só antes do download."
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>first" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install/wizard" },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/identity_rejected');return (await r.json()).mode})()",
+      "equals": "identity_rejected"
+    },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "flow-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "ac": "AC-cloud-01" },
+    { "do": "expect", "contains": "Sua identidade não foi aceita ao baixar o build", "timeout": 60000, "ac": "AC-cloud-02", "note": "BR-cloud-03: 401 do provedor, e não uma falha genérica" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"identity_rejected\"]", "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "role=link[name=\"Entrar novamente\"]", "ac": "AC-cloud-02", "note": "saída do estado: reautenticar" },
+    { "do": "expect", "contains": "Nada foi baixado", "ac": "AC-cloud-01" },
+    { "do": "screenshot", "name": "instalacao-identidade-recusada" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]" },
+    { "do": "wait", "ms": 3000 },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "note": "ESTADO 4/4 — aioson.com indisponível (BR-cloud-04); mesmo motivo do anterior para abrir o wizard antes de derrubar o provedor"
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>first" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install/wizard" },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/dead');return (await r.json()).mode})()",
+      "equals": "dead"
+    },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "flow-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "ac": "AC-cloud-01" },
+    { "do": "expect", "contains": "O aioson.com está indisponível", "timeout": 60000, "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"aioson_unavailable\"]", "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "role=button[name=\"Tentar de novo\"]", "ac": "AC-cloud-02", "note": "saída do estado: tentar de novo — a única das quatro que refaz o pedido de dentro da tela" },
+    { "do": "expect", "contains": "Nada foi baixado", "ac": "AC-cloud-01" },
+    { "do": "screenshot", "name": "instalacao-aioson-indisponivel" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]" },
+    { "do": "wait", "ms": 3000 },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{await new Promise((f)=>setTimeout(f,1500));const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "timeout": 30000,
+      "note": "provedor de volta ao normal"
+    },
+    { "do": "goto", "url": "/apps" },
+    { "do": "expect", "target": "xpath=//a[@href='/apps/flow-deck']", "count": 0, "ac": "AC-cloud-01", "note": "RULE-cloud-01: nenhum dos quatro estados deixou instalação parcial — sem direito, nada foi baixado nem instalado" },
+
+    { "do": "goto", "url": "/install", "note": "AC-cloud-04: com o provedor normal e a conta gratuita, o app FREE instala pelo caminho de produção inteiro. O app instalado é o que dá a outra metade de AC-cloud-02: os quatro estados na ATUALIZAÇÃO." },
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>nth=1", "note": "Free Deck, o segundo card FREE" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install/wizard" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "free-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "ac": "AC-cloud-01", "note": "com direito, o mesmo pedido volta com o build e o checksum" },
+    { "do": "expect", "contains": "FLOW_DECK_BOARD_TITLE", "timeout": 90000, "ac": "AC-cloud-01", "note": "o build chegou: os campos vêm do .env.example de dentro do tarball verificado" },
+    { "do": "fill", "target": "role=textbox[name=\"FLOW_DECK_BOARD_TITLE\"]", "value": "Quadro do time" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo\"]" },
+    { "do": "wait", "ms": 6000 },
+    { "do": "expect", "contains": "Revisão" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]", "ac": "AC-cloud-04" },
+    { "do": "wait", "ms": 60000, "note": "pipeline de instalação real: unpack, .env, PM2, rota no Caddy" },
+    { "do": "goto", "url": "/apps/free-deck" },
+    { "do": "expect", "contains": "status running", "timeout": 60000, "ac": "AC-cloud-04" },
+    { "do": "expect", "visible": "role=button[name=\"Reinstalar versão atual\"]", "note": "instalado na versão publicada: o card oferece reinstalar, que baixa o mesmo build e é por onde os estados de direito da atualização aparecem" },
+    { "do": "screenshot", "name": "app-free-instalado" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/paid_missing');return (await r.json()).mode})()",
+      "equals": "paid_missing",
+      "note": "ESTADO 1/4 na atualização — a página já está renderizada com o direito em dia; o provedor recusa no clique"
+    },
+    { "do": "click", "target": "role=button[name=\"Reinstalar versão atual\"]" },
+    { "do": "click", "target": "role=button[name=\"Atualizar agora\"]" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"no_subscription\"]", "timeout": 60000, "ac": "AC-cloud-02" },
+    { "do": "expect", "contains": "Este app precisa de assinatura", "ac": "AC-cloud-02" },
+    { "do": "expect", "target": "role=button[name=\"Atualizar agora\"]", "count": 0, "ac": "AC-cloud-02", "note": "a confirmação fecha: nada de \"Atualizar agora\" ao lado do aviso de assinatura" },
+    { "do": "screenshot", "name": "atualizacao-sem-assinatura" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list"
+    },
+    { "do": "goto", "url": "/apps/free-deck" },
+    { "do": "expect", "visible": "role=button[name=\"Reinstalar versão atual\"]", "timeout": 30000 },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/identity_rejected');return (await r.json()).mode})()",
+      "equals": "identity_rejected",
+      "note": "ESTADO 2/4 na atualização — identidade recusada no clique"
+    },
+    { "do": "click", "target": "role=button[name=\"Reinstalar versão atual\"]" },
+    { "do": "click", "target": "role=button[name=\"Atualizar agora\"]" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"identity_rejected\"]", "timeout": 60000, "ac": "AC-cloud-02" },
+    { "do": "expect", "contains": "Sua identidade não foi aceita ao baixar o build", "ac": "AC-cloud-02" },
+    { "do": "screenshot", "name": "atualizacao-identidade-recusada" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list"
+    },
+    { "do": "goto", "url": "/apps/free-deck" },
+    { "do": "expect", "visible": "role=button[name=\"Reinstalar versão atual\"]", "timeout": 30000 },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/dead');return (await r.json()).mode})()",
+      "equals": "dead",
+      "note": "ESTADO 3/4 na atualização — provedor fora do ar no clique"
+    },
+    { "do": "click", "target": "role=button[name=\"Reinstalar versão atual\"]" },
+    { "do": "click", "target": "role=button[name=\"Atualizar agora\"]" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"aioson_unavailable\"]", "timeout": 60000, "ac": "AC-cloud-02" },
+    { "do": "expect", "contains": "O aioson.com está indisponível", "ac": "AC-cloud-02" },
+    { "do": "expect", "visible": "role=button[name=\"Atualizar agora\"]", "ac": "AC-cloud-02", "note": "o único estado que mantém a confirmação aberta: aqui a saída É tentar de novo" },
+    { "do": "screenshot", "name": "atualizacao-aioson-indisponivel" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/paid_expired');return (await r.json()).mode})()",
+      "equals": "paid_expired",
+      "note": "ESTADO 4/4 na atualização — com o direito vencido já na consulta do Catálogo, o card nem oferece: sem \"Atualizar\" e sem \"Reinstalar\""
+    },
+    { "do": "goto", "url": "/apps/free-deck" },
+    { "do": "expect", "visible": "css=[data-entitlement=\"subscription_expired\"]", "timeout": 30000, "ac": "AC-cloud-02" },
+    { "do": "expect", "contains": "Assinatura deste app vencida", "ac": "AC-cloud-02" },
+    { "do": "expect", "target": "role=button[name=\"Reinstalar versão atual\"]", "count": 0, "ac": "AC-cloud-02" },
+    { "do": "expect", "target": "role=button[name=\"Atualizar\"]", "count": 0, "ac": "AC-cloud-02" },
+    { "do": "expect", "contains": "O app segue rodando normalmente", "ac": "AC-cloud-02", "note": "vencer a assinatura tira a atualização, não o app do ar" },
+    { "do": "screenshot", "name": "atualizacao-assinatura-vencida" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "note": "LIMPEZA — o roteiro devolve a bancada ao estado em que a encontrou: provedor normal e nenhum app instalado, para poder rodar de novo"
+    },
+    { "do": "goto", "url": "/apps/free-deck" },
+    { "do": "click", "target": "role=button[name=\"Desinstalar\"]" },
+    { "do": "fill", "target": "role=textbox[name=\"Digite free-deck para confirmar a desinstalação\"]", "value": "free-deck" },
+    { "do": "click", "target": "role=button[name=\"Desinstalar permanentemente\"]" },
+    { "do": "wait", "ms": 25000, "note": "pipeline de desinstalação real (PM2, Caddy, arquivos, linhas)" },
+    { "do": "goto", "url": "/apps" },
+    { "do": "expect", "target": "xpath=//a[@href='/apps/free-deck']", "count": 0 }
+  ]
+}

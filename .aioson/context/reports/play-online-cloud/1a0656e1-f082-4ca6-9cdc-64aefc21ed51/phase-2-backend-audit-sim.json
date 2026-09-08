@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "d9323114-f8c7-4676-8b79-b0353fbfdfbf",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T07:55:30Z",
+  "finished_at": "2026-09-07T08:26:00Z",
+  "verdict": "PASS",
+  "unit": "phase-2-backend-audit-sim",
+  "phase": "2-backend-audit-sim",
+  "capabilities": [
+    "CAP-cloud-headless-first-run",
+    "CAP-cloud-channel-config",
+    "CAP-cloud-managed-hint",
+    "CAP-cloud-health-version"
+  ],
+  "acceptance_criteria": ["AC-cloud-05", "AC-cloud-06", "AC-cloud-07", "AC-cloud-14"],
+  "files_modified": [
+    "apps/core/src/audit/types.ts",
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0023_provisioning_audit/migration.sql",
+    "apps/core/prisma/migrations-mysql/0023_provisioning_audit/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0023_provisioning_audit/migration.sql",
+    "docker/dev-vps/marketplace/server.mjs",
+    "docker/dev-vps/provision.sh",
+    "scripts/install.sh"
+  ],
+  "summary": "Esta unidade entrega a metade de infraestrutura das quatro capacidades da Phase 2: o vocabulário de auditoria da instalação headless, o instalador que aceita a configuração de nuvem, e o aioson.com simulado que emite e troca tokens de provisionamento. O painel — `provisioning.ts`, `POST /api/provision`, `channel-config.ts`, `DomainConnectFlow`, `GET /api/health` — é das unidades de frontend da mesma onda; o agregador de saúde e o `probeCname` são de `2-backend-domains-health`.\n\nAuditoria (migration `0023`, renumerada do `0021` do plano porque as lanes da Phase 1 já tomaram `0021` e `0022`): três valores aditivos no enum `AuditAction` — `panel_provisioned`, `panel_provision_rejected`, `install_denied_quota` — nos dois provedores e no union de `apps/core/src/audit/types.ts`. Os três existem porque a instalação headless acontece sem ninguém na frente da tela: a trilha é a única testemunha, e emprestar `panel_first_run` para uma reivindicação por token registraria um primeiro acesso que não houve, assim como `wizard_cancelled` descreveria um wizard que a recusa por quota justamente impediu de começar.\n\nInstalador: `--provision-token`, `--channels`, `--edge-target` e `--probe-token`, validados na entrada — uma lista de canais sem `catalog` é recusada (RULE-cloud-04), o token da sonda exige 32 caracteres, o destino de borda tem de ser um hostname e o token de provisionamento tem de caber no alfabeto que o aioson.com emite. `write_cloud_env` grava `PLAY_RELEASE_VERSION` sempre e as outras três só quando a flag veio, por `upsert_env_var`: substitui a linha quando existe, anexa quando não. O append que os backfills vizinhos usam bastaria para uma chave imutável, mas re-rodar o instalador é o caminho de upgrade documentado e a versão precisa acompanhar — senão a sonda de saúde passa a mentir sobre o que está no ar. As três configurações opcionais nunca são escritas vazias num re-run, para não apagar a configuração de quem instalou com um canal só. O token de provisionamento não entra no `.env` em momento nenhum, é lido também de `PLAY_PROVISION_TOKEN` para não aparecer em `ps`, e viaja para o painel num arquivo temporário 0600 em vez da linha de comando.\n\n`claim_provisioning_token` roda por último, só quando o token veio, e fala IF-cloud-08: espera o painel responder, faz `POST /api/provision` com `x-internal-auth`, e separa os desfechos — 201 registra o id e diz onde o cliente entra; 403/401/000 abortam com a razão, porque o operador pediu uma entrega headless e ela não aconteceu; 409 avisa e segue, porque a instalação já tem dono, o token não foi gasto e derrubar o instalador devolveria erro para uma máquina inteiramente correta.\n\nMarketplace simulado: `POST /api/aioson-play/provisioning-tokens` (Bearer do operador, `customer_email`/`project_id`/`ttl_minutes`) e `/exchange` (sem sessão, uso único). O token consumido continua no mapa de propósito — `token_consumed`, `token_expired` e \"não existe\" são três desfechos com texto próprio no painel, e apagar na troca colapsaria os três num 404. A troca registra a instalação do lado servidor, que é o que faz \"nasce registrada em nome do cliente\" ser observável sem navegador: `GET /health` traz `provisioning.installations`. `accountIdFor` virou função única compartilhada com `issueBearer` e normaliza o e-mail — sem isso uma maiúscula de diferença entre o e-mail que o operador digita na emissão e o que o cliente digita no login punha o cliente numa conta que não é dona da própria instalação, que é exatamente a falha que AC-cloud-05 descreve.",
+  "findings": [
+    {
+      "id": "migration-renumbered-0021-to-0023",
+      "severity": "medium",
+      "text": "A migration foi criada como `0023_provisioning_audit`, não `0021_provisioning_audit` como o contrato da unidade e o Implementation Delta pedem. `0021_portal_config` e `0022_install_session_catalog_pricing` já existiam no disco quando esta unidade começou — as lanes da Phase 1 as criaram — nos três conjuntos. Um segundo diretório `0021_*` faria a ordem de aplicação depender do resto do nome (`portal_config` antes de `provisioning_audit` por ordem alfabética, e `0022` depois dos dois), quebrando a única garantia que a numeração existe para dar. O conteúdo é exatamente o que o plano especifica; só o prefixo mudou, e o cabeçalho de cada um dos três arquivos registra o motivo. Se o integrador preferir manter o número do plano, é um `git mv` dos três diretórios — mas as duas migrations da Phase 1 teriam de ser renumeradas junto.",
+      "paths": [
+        "apps/core/prisma/migrations/0023_provisioning_audit/migration.sql",
+        "apps/core/prisma/migrations-mysql/0023_provisioning_audit/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0023_provisioning_audit/migration.sql"
+      ]
+    },
+    {
+      "id": "install-409-warns-instead-of-aborting",
+      "severity": "low",
+      "text": "O Implementation Delta diz que a falha do `POST /api/provision` \"aborta com a razão\". `claim_provisioning_token` aborta em 401, 403 e falha de rede, mas trata 409 `already_claimed` como aviso e segue com saída 0. O 409 não é falha do token: significa que a instalação já tem dono, o token não foi consumido, e o estado que o operador pediu já é verdade. Abortar ali devolveria saída 1 para uma máquina inteiramente instalada e quebraria a idempotência que o cabeçalho do `install.sh` promete — re-rodar o instalador é o caminho de upgrade documentado, e um operador que repita a linha de comando com o mesmo token receberia erro numa VPS correta. O aviso vai para stderr com texto explícito. Se o integrador quiser fail-closed também no 409, é trocar o `warn` por `fail` num único ramo do `case`.",
+      "paths": ["scripts/install.sh"]
+    },
+    {
+      "id": "audit-types-drifted-from-schema-before-this-unit",
+      "severity": "low",
+      "text": "`apps/core/src/audit/types.ts` já estava atrás de `schema.prisma` antes desta unidade: o enum do banco tem `panel_2fa_enrolled`, `panel_2fa_disabled` e `panel_login_throttled` (migration `0015_panel_security`) e o union em TypeScript não. O arquivo se anuncia como \"aligned with prisma/schema.prisma\", então a divergência é silenciosa — o `tsc` não a vê porque o cliente Prisma gerado é mais largo que o union, não mais estreito. Não foi corrigido aqui por ser fora do escopo dos CAPs desta unidade; a correção é acrescentar as três linhas ao mesmo arquivo que esta unidade já toca.",
+      "paths": ["apps/core/src/audit/types.ts", "apps/core/prisma/schema.prisma"]
+    },
+    {
+      "id": "postgres-migration-set-missing-github-oauth",
+      "severity": "medium",
+      "text": "Encontrado ao verificar o `0023` contra um Postgres 16 de verdade, não introduzido por esta unidade: `prisma/migrations-postgresql/` não tem `0006_github_oauth` nem `0007_github_multi_account`, que existem nos dois conjuntos MySQL. Um banco Postgres construído pelo histórico committado sai sem a tabela `github_connections` e sem o índice único de `github_login`; o `migrate diff` contra o datamodel acusa `[+] Added tables - github_connections`. É a mesma classe da deriva que a Phase 1 achou com `portal_config` (`0021`), e vale para o canal Repositório inteiro numa instalação `--db postgres`. Fora do escopo desta unidade; a correção é criar os dois gêmeos Postgres.",
+      "paths": ["apps/core/prisma/migrations-postgresql"]
+    },
+    {
+      "id": "free-app-quota-has-no-installer-flag",
+      "severity": "low",
+      "text": "IF-cloud-07 lista seis variáveis; esta unidade grava quatro (`PLAY_CHANNELS`, `PLAY_EDGE_TARGET`, `PLAY_PROBE_TOKEN`, `PLAY_RELEASE_VERSION`), nunca grava `PLAY_PROVISION_TOKEN` por contrato, e não tem flag para `PLAY_FREE_APP_QUOTA` porque o Implementation Delta da Phase 2 não pede uma. `CAP-cloud-free-quota` (Phase 4, wave 6) lê essa variável do `.env` da instalação: alguém precisa gravá-la. O ponto de extensão está pronto — uma flag `--free-app-quota` e uma linha `upsert_env_var` em `write_cloud_env` bastam.",
+      "paths": ["scripts/install.sh"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "migration",
+      "command": "docker run mariadb:10.11 && DATABASE_URL=mysql://play:playpw@127.0.0.1:13306/play_online npx prisma migrate deploy --schema prisma/schema.prisma",
+      "result": "MariaDB 10.11 de verdade, banco vazio, conjunto `prisma/migrations` inteiro aplicado do `0001` ao `0023_provisioning_audit`: \"All migrations have been successfully applied.\" `prisma migrate diff --from-url <db> --to-schema-datamodel prisma/schema.prisma` em seguida não acusa nenhuma diferença em `install_audit_log` — só a deriva pré-existente de `updated_at` em `environments`, `projects`, `runtime_states` e `services`, idêntica antes e depois desta unidade. `information_schema.COLUMNS` confirma os três valores novos no fim do `ENUM` da coluna `action`: `'panel_provisioned','panel_provision_rejected','install_denied_quota'`. O conjunto `prisma/migrations-mysql` foi aplicado separadamente num segundo banco do mesmo servidor, também verde até o `0023`. Container descartável removido no fim."
+    },
+    {
+      "kind": "migration",
+      "command": "DATABASE_URL=postgresql://play:playpw@127.0.0.1:15432/migrate_check_0023 node scripts/migrate-deploy-postgres.mjs",
+      "result": "Postgres 16 de verdade (o serviço `postgres` do `docker/dev-vps`), banco novo, conjunto `migrations-postgresql` inteiro aplicado até `0023_provisioning_audit`: \"All migrations have been successfully applied.\" Os três `ALTER TYPE \"AuditAction\" ADD VALUE IF NOT EXISTS` em statements próprios, no formato que `0015` e `0019` já usam. `migrate diff` contra o datamodel não acusa diferença de enum; acusa a deriva pré-existente do canal Repositório registrada nos findings. Banco de teste derrubado no fim."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "79 arquivos, 657 testes verdes, 12 skipped, 0 falhas — antes e depois de regenerar o cliente Prisma. Nenhum teste do core precisou mudar: os três valores são aditivos e nenhum caminho do core os emite (quem emite é o painel)."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/core typecheck",
+      "result": "Falhou primeiro, e a falha é a prova de que a mudança de enum é real: `src/audit/prisma-adapter.ts(14,9) TS2322 — Type '\"panel_provisioned\"' is not assignable to type 'AuditAction'`, porque o cliente Prisma gerado ainda era o antigo. Depois de `npx prisma generate --schema prisma/schema.prisma`, `tsc --noEmit` sai limpo. O `install.sh` já roda `prisma:generate` antes do `pnpm build` (`build_source`), então produção está coberta; máquinas de desenvolvimento precisam do generate ao dar pull."
+    },
+    {
+      "kind": "smoke",
+      "command": "docker compose restart marketplace && curl contra http://127.0.0.1:15080 (nove casos de IF-cloud-06)",
+      "result": "O marketplace simulado do `docker/dev-vps`, com o catálogo real carregado (`flow-deck`, `paid-deck`), servindo IF-cloud-06 inteiro: emissão sem Bearer 401; com Bearer 201 `{token, expires_at}`; troca válida 200 `{owner_user_id, owner_email, project_id}`; a mesma troca de novo 410 `token_consumed`; token desconhecido 404 `token_invalid` (resposta uniforme); `ttl_minutes: 0` seguido de troca 410 `token_expired`; sem `customer_email` 404 `customer_not_found`; `__mode/provision_rate_limited` devolve 429 nas duas rotas e deixa o Catálogo intacto (401 sem Bearer, 200 com). `GET /health` mostra `provisioning: {tokens_issued: 2, tokens_consumed: 1, installations: [\"play-abc123\"]}` — a instalação registrada do lado servidor, sem navegador nenhum. Com `MARKETPLACE_KNOWN_CUSTOMERS=conhecido@exemplo.com`, o e-mail da lista emite 201 e qualquer outro recebe 404 `customer_not_found`. Paridade de conta conferida ponta a ponta: a troca com `Cliente@Exemplo.com` devolve `owner_user_id: local-ad2df71d4194` e o login por `POST /api/app-auth/token` com a mesma grafia devolve um Bearer com o mesmo `user_id` — a divergência de maiúsculas foi encontrada nesta verificação e corrigida em `accountIdFor`. Estado em memória zerado com um restart no fim, para não deixar resíduo para as lanes vizinhas."
+    },
+    {
+      "kind": "test",
+      "command": "harness sobre write_cloud_env/upsert_env_var do scripts/install.sh real, num ROOT descartável",
+      "result": "As definições do `install.sh` são carregadas por `source` (tudo até a seção `run`, nada executa) e as funções chamadas contra um `.env` de teste. Sem flag nenhuma escreve só `PLAY_RELEASE_VERSION=v1.0.0` — nenhuma das outras três aparece, que é IF-cloud-07 \"ausência = comportamento de hoje\". Com as três flags, as quatro linhas ficam no arquivo. Re-run com `--release v2.0.0` e sem as outras flags: a versão troca no lugar e `PLAY_CHANNELS`/`PLAY_EDGE_TARGET`/`PLAY_PROBE_TOKEN` sobrevivem intactas. `PLAY_RELEASE_VERSION` aparece exatamente uma vez depois de quatro execuções. Nenhuma ocorrência de `PROVISION` no `.env`. Um ref com barra (`--release feature/edge-target`) atravessa o `sed` sem se quebrar."
+    },
+    {
+      "kind": "test",
+      "command": "harness sobre claim_provisioning_token do scripts/install.sh real, contra um painel que fala IF-cloud-08",
+      "result": "Seis ramos, todos no comportamento esperado: sem token é no-op com saída 0 e nenhuma chamada; 201 loga `aioson_play_id` e a URL de login e sai 0; 409 avisa \"this install already has an owner\" e sai 0; 403 `token_consumed` e 403 `token_expired` abortam com a razão no texto e saída 1; segredo `x-internal-auth` errado dá 401 e aborta; painel fora do ar aborta com \"panel never answered\" e saída 1, sem pendurar. O log do painel falso confirma que o token chega íntegro no corpo (`token recebido: \"VALID-token_123\"`) e que o segredo é comparado. Este harness encontrou um defeito real na primeira versão: `curl -w '%{http_code}'` imprime `000` quando a conexão falha **e** sai diferente de zero, então o `|| echo 000` concatenava e o `000000` resultante passava pelo teste de prontidão como se o painel tivesse respondido — a espera não esperava e o claim falharia em toda instalação onde o painel demora a subir. O fallback foi movido para a atribuição (`|| code=\"000\"`) nos dois `curl` e o ramo passou a abortar corretamente."
+    },
+    {
+      "kind": "test",
+      "command": "harness sobre o bloco INSTALL_FLAGS do docker/dev-vps/provision.sh, com o install.sh trocado por um eco de argv",
+      "result": "Sem variável nenhuma no ambiente, o argv é idêntico ao de hoje — nenhuma flag nova, nenhuma mudança de comportamento no smoke atual. Só com `PLAY_CHANNELS`, entra `--channels catalog` e mais nada. Com as quatro, entram `--channels`, `--edge-target` e `--probe-token`; `PLAY_PROVISION_TOKEN` deliberadamente **não** vira flag — é exportado para o ambiente do filho, porque o `install.sh` o lê de lá e assim o segredo de uso único não aparece na linha de comando de ninguém."
+    },
+    {
+      "kind": "lint",
+      "command": "bash -n scripts/install.sh docker/dev-vps/provision.sh && docker run koalaman/shellcheck:stable scripts/install.sh docker/dev-vps/provision.sh",
+      "result": "`bash -n` verde nos dois. Shellcheck: `provision.sh` totalmente limpo; `install.sh` com exatamente os dois achados que já existiam antes desta unidade — SC2129 (style) na linha dos `printf` do OAuth do GitHub e SC2034 (`i` não usado) no laço do `smoke_portal`. Confirmado rodando o mesmo shellcheck contra `git show HEAD:scripts/install.sh`: os mesmos dois, nas linhas equivalentes. Nenhum achado novo veio deste diff. `node --check docker/dev-vps/marketplace/server.mjs` também verde."
+    }
+  ],
+  "not_verified": [
+    "O smoke headless de ponta a ponta no `docker/dev-vps` — `vps-provision` com `PLAY_PROVISION_TOKEN` criando a instalação sem navegador e o cliente entrando pelo `/login` direto em `/apps` — não pôde rodar nesta unidade: o meio do caminho é `apps/panel/lib/provisioning.ts` e `apps/panel/app/api/provision/route.ts`, da unidade `2-frontend-provision-health` (mesma onda), e nenhum dos dois existe no disco ainda. As duas pontas que esta unidade escreve foram verificadas cada uma contra um duplo conforme do outro lado: o `install.sh` contra um painel que fala IF-cloud-08, e o marketplace contra os nove casos de IF-cloud-06. O encontro das duas é do integrador. Re-provisionar o container compartilhado agora também rebuildaria o working tree com o código em voo das outras lanes, o que é risco para elas sem ganho de evidência.",
+      "As verificações de `pnpm --filter @aioson-play-online/panel test` (provisioning, channel-config, two-channel-curation, domain-actions, health-route) listadas no contrato desta unidade são de arquivos `apps/panel/**`, que não estão nos arquivos permitidos aqui — são das unidades `2-frontend-provision-health`, `2-frontend-channels` e `2-frontend-domains`.",
+    "O smoke visual do painel com `PLAY_CHANNELS=catalog` (AC-cloud-06) e o smoke manual do guia de domínio com domínio real nos dois modos (AC-cloud-07) dependem do painel real com os arquivos das lanes de frontend. Esta unidade entrega só o lado do instalador: que `--channels` e `--edge-target` chegam validados ao `.env` que o painel lê, o que está provado no harness de `write_cloud_env`.",
+    "`curl -H 'Authorization: Bearer <token>' https://play.<domínio>/api/health` (AC-cloud-14) depende de `apps/panel/app/api/health/route.ts` e do agregador `installation-health.ts`. Esta unidade entrega `PLAY_PROBE_TOKEN` no `.env`, validado em ≥ 32 caracteres, e `PLAY_RELEASE_VERSION` atualizado a cada execução do instalador."
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-2-frontend-provision-health",
+      "kind": "contract_change",
+      "text": "Três coisas do meu lado que a sua rota precisa casar. (1) `scripts/install.sh` chama `POST http://127.0.0.1:$PANEL_PORT/api/provision` com `content-type: application/json`, header `x-internal-auth: <INTERNAL_API_SECRET lido do .env>` e corpo exatamente `{\"token\":\"<t>\"}`. Ele lê `aioson_play_id` do 201 e `reason` de qualquer corpo de erro, os dois em snake_case, e trata 201 como sucesso, 409 como aviso não-fatal e todo o resto como abort com saída 1 — então o 403 precisa mesmo trazer `reason` para o operador ver por que a entrega headless falhou. (2) O marketplace simulado agora serve IF-cloud-06 em `POST /api/aioson-play/provisioning-tokens/exchange`: corpo `{token, aioson_play_id, machine_label, platform, app_version}`, resposta 200 `{owner_user_id, owner_email, project_id}` com `project_id` podendo ser `null`, 404 `{error: 'token_invalid'}`, 410 `{code: 'token_consumed'|'token_expired', error: <o mesmo>}` e 429 `{error:'rate_limited'}` no modo `provision_rate_limited`. O 410 traz `code` **e** `error` com o mesmo valor, para você poder ler qualquer um dos dois. (3) O `owner_user_id` que a troca devolve é derivado do e-mail normalizado (trim + lowercase), o mesmo que o login simulado usa — se o painel guardar o dono a partir desse valor, o cliente que loga depois cai na conta certa. Para emitir um token no smoke: `curl -X POST -H 'Authorization: Bearer qualquer-coisa' -H 'content-type: application/json' -d '{\"customer_email\":\"cliente@exemplo.com\"}' http://localhost:15080/api/aioson-play/provisioning-tokens`; `ttl_minutes: 0` nasce vencido, que é como se prova o ramo `token_expired` sem esperar o relógio.",
+      "paths": [
+        "scripts/install.sh",
+        "docker/dev-vps/marketplace/server.mjs",
+        "apps/panel/app/api/provision/route.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "A migration saiu como `0023_provisioning_audit` e não `0021_provisioning_audit`: `0021` e `0022` já estavam ocupadas pelas lanes da Phase 1 quando esta unidade começou, e dois diretórios com o mesmo prefixo fariam a ordem de aplicação depender do resto do nome. Conteúdo idêntico ao do plano. Além disso: quem der pull nesta mudança precisa rodar `pnpm --filter @aioson-play-online/core prisma:generate` antes do `typecheck`, senão `src/audit/prisma-adapter.ts` acusa TS2322 nos três valores novos — o cliente gerado fica atrás do schema. Em produção isso já está coberto: `build_source` no `install.sh` roda `prisma:generate` antes do `pnpm build`.",
+      "paths": [
+        "apps/core/prisma/migrations/0023_provisioning_audit/migration.sql",
+        "apps/core/prisma/schema.prisma",
+        "apps/core/src/audit/types.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Duas coisas que o smoke headless vai precisar e que estão em arquivos de outras unidades. (1) O serviço `vps` do `docker/dev-vps/docker-compose.yml` tem `environment:` explícito, então `PLAY_PROVISION_TOKEN`, `PLAY_CHANNELS`, `PLAY_EDGE_TARGET` e `PLAY_PROBE_TOKEN` não descem do shell do host. O caminho que funciona hoje, sem tocar no compose, é `docker compose exec -e PLAY_PROVISION_TOKEN=<t> -e PLAY_CHANNELS=catalog vps vps-provision` — está documentado no cabeçalho do `provision.sh`. Se a unidade `3-backend-image`, que é dona do compose, quiser um passthrough (`PLAY_PROVISION_TOKEN: ${PLAY_PROVISION_TOKEN:-}` e as três irmãs), fica mais confortável. (2) `docker/dev-vps/README.md` é dessa mesma unidade e ainda não menciona as quatro variáveis nem as duas rotas de token do marketplace; o `indexPage()` do simulado documenta as rotas e um exemplo de ponta a ponta enquanto isso, visível em http://localhost:15080/.",
+      "paths": [
+        "docker/dev-vps/provision.sh",
+        "docker/dev-vps/docker-compose.yml",
+        "docker/dev-vps/README.md"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "O `install.sh` valida `--channels` na entrada e só aceita `catalog` ou `catalog,repository` — qualquer outra coisa (inclusive `repository` sozinho ou a lista em ordem invertida) sai com código 2 antes de instalar nada. Ou seja, o `PLAY_CHANNELS` que o `resolveChannelConfig` vai encontrar num `.env` escrito pelo instalador já é um dos dois valores válidos; o parser Zod continua sendo necessário para o `.env` editado à mão e para a imagem de release, mas o instalador não é uma fonte de valor inválido. `PLAY_EDGE_TARGET` também é validado como hostname e `PLAY_PROBE_TOKEN` como ≥ 32 caracteres. Nenhuma das três é escrita vazia num re-run: a ausência da flag preserva o valor que já estava no `.env` em vez de apagá-lo.",
+      "paths": ["scripts/install.sh", "apps/panel/lib/channel-config.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Achado enquanto verificava o `0023` num Postgres 16 de verdade, e não é desta feature: `prisma/migrations-postgresql/` não tem `0006_github_oauth` nem `0007_github_multi_account`. Uma instalação `--db postgres` construída pelo histórico committado sai sem a tabela `github_connections`, e o canal Repositório inteiro fica sem o lastro no banco. Mesma classe do `portal_config` que a Phase 1 achou e consertou no `0021`. Está registrado nos findings; deixei sem tocar porque conserto de deriva de outro canal não cabe no escopo desta unidade.",
+      "paths": ["apps/core/prisma/migrations-postgresql"]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "phase": 1,
+  "validation_at": "2026-09-07T19:10:35.000Z",
+  "results": [
+    {
+      "id": "C1",
+      "passed": true,
+      "reason": null
+    },
+    {
+      "id": "RG-build",
+      "passed": true,
+      "reason": null
+    },
+    {
+      "id": "RG-test",
+      "passed": true,
+      "reason": null
+    },
+    {
+      "id": "RG-migrate",
+      "passed": true,
+      "reason": "Deterministic pass (harness:check exit 0; re-run by the validator: 3 files, 21/21). Contract defect (owner @sheldon/@dev): the verification command only proves 0020-0023 through the generic directory-scan guard in tests/migrations/delivery-channel-migrations-contract.test.ts (presence in migrations/, migrations-mysql/, migrations-postgresql/); the additive-only, MySQL-twin-identical and per-dialect assertions are enumerated for 0014-0018 only and never execute for 0020-0023. Verified manually instead: all four MySQL twins byte-identical to the default set (cmp); 0020/0022 ADD COLUMN nullable, 0021 CREATE TABLE, 0023 MySQL ENUM rewrite is a strict superset (43 -> 46 values, none dropped) and Postgres uses ALTER TYPE ... ADD VALUE IF NOT EXISTS; the Postgres set carries no backtick quoting in statements; apps/hosting/prisma/migrations/0001_tenant_directory creates tenants/tenant_hosts with the unique indexes on account_id, slug and hostname. The live apply on a clean database (Postgres 0001->0023, MySQL 0001->0023, hosting 0001) is by-hand evidence quoted in the criterion text and was NOT re-run in this validation (no DATABASE_URL on the machine)."
+    },
+    {
+      "id": "RG-smoke",
+      "passed": true,
+      "reason": "Deterministic pass (harness:check exit 0; re-run by the validator: core 5 files 52/52, panel 4 files 62/62, hosting 5 files 163/163). Evidence basis, judged as such: the command runs API-boundary integration suites over production code (tRPC appRouter.createCaller with a real tarball + SHA-256 checksum, the real Next POST /api/provision and GET /api/health handlers, Fastify buildHostingApi, TenantProvisioner/EdgeRouter/TenantReconciler) with Prisma, fetch, Docker, Caddy, PM2 and LifecycleInstall/Update faked; no process boots and no browser flow runs, so a boot or UI-wiring regression would not fail this command. The end-to-end halves (Catalogo install/update entitlement states, hosted tenant routing/suspend/remove, release image boot) exist only as recorded walkthroughs: catalog-entitlement-states 136/136 PASS, hosted-play-first-app 60/60 PASS, release-image-boot 7/7 PASS (2026-09-07 15:28-15:56, docker/dev-vps + docker/hosting over CDP). The scripts on disk hash-match the reports (sha256 e5bb9d956045..., 7c54841c03c9..., 11858dd05d03...) but were NOT re-run in this validation (they require both docker stacks and an operator Chrome). Contract note: tests/docker/runtime-checks.test.ts covers DockerRuntimeChecker (AC-dip-002), not a play-online-cloud flow."
+    }
+  ],
+  "overall_score": 1,
+  "ready_for_done_gate": true
+}

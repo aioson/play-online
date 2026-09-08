@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "d3b631e7-b0f8-4b3e-bc2f-9d23b3ba5c97",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "unit": "phase-1-backend-download",
+  "phase": "1-backend-download",
+  "started_at": "2026-09-07T07:24:10Z",
+  "finished_at": "2026-09-07T07:35:40Z",
+  "verdict": "PASS",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-02",
+      "path": "apps/panel/lib/app-actions.ts",
+      "summary": "O consumidor de `apps.updateFromMarketplace` ainda nao manda `ownerBearer`, e quando mandar vai ler a recusa tipada como sucesso. `updateAppAction` (app-actions.ts:70-73) chama a procedure com `{ slug, version, actorUserId }` apenas; o input agora exige `ownerBearer: z.string().min(1)`, entao hoje o botao Atualizar do painel real morre num BAD_REQUEST de Zod antes de tocar o aioson.com. Verificado por leitura do arquivo mais o input em apps/core/src/api/routers/apps.ts:528. Alem disso ha uma armadilha para quem for corrigir: `mutationCall` devolve um envelope de transporte (`InternalApiResult`, apps/panel/lib/internal-api.ts:49-54), entao o novo `{ ok:false, reason, message }` do core chega DENTRO de `data` com o `result.ok` do transporte em `true` — o `if (!result.ok)` da linha 75 nao dispara e a acao devolveria `{ ok: true }` para uma recusa de assinatura, dizendo ao dono que o app atualizou. O arquivo pertence a unidade `phase-1-frontend-entitlement` (onda 2, ainda nao executada), que ja recebeu o contract_change; nao e defeito dos arquivos desta unidade, que fez o que IF-cloud-01 pede. Fica registrado para o integrador nao fechar a fase sem isso."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-02",
+      "path": "apps/core/src/api/routers/apps.ts",
+      "summary": "Assimetria nao declarada em IF-cloud-01: `checksum_mismatch` e `too_large` voltam como `{ ok:false, reason }` em `installWizard.prepare` (wizard-router.ts:206-220) e viram `TRPCError` em `apps.updateFromMarketplace` (apps.ts:546-561). A linha IF-cloud-01 do plano descreve uma unica forma de falha para as DUAS procedures, listando `checksum_mismatch` e `too_large` entre os `reason` do resultado. Quem escrever no painel um handler unico a partir do contrato — o caminho natural, ja que instalar e atualizar mostram os mesmos estados — trata `reason: 'checksum_mismatch'` na instalacao e leva uma excecao nao prevista na atualizacao. A escolha esta justificada em comentario (build corrompido nao e estado do dono) e o teste a fixa (`rejects.toMatchObject({ code: 'BAD_REQUEST' })`), mas e um desvio do contrato de interface sem desvio aprovado registrado: ou IF-cloud-01 ganha a distincao explicita entre as duas procedures, ou a atualizacao passa a devolver as duas razoes como resultado. Fora do orcamento de correcao: nao e defeito local, e uma decisao de contrato entre lanes."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-app-subscription",
+      "ac": "AC-cloud-03",
+      "path": "docker/dev-vps/marketplace/server.mjs",
+      "summary": "IF-cloud-06 nao esta servido pelo simulado, ao contrario do que o 'done when' desta unidade afirma. Verificado: `grep provisioning-tokens docker/dev-vps/marketplace/server.mjs` nao retorna nada. Os outros dois artefatos do plano dizem o oposto do 'done when': a linha de Implementation Delta que cria `POST /api/aioson-play/provisioning-tokens` e `/exchange` esta sob CAP-cloud-headless-first-run (implementation-plan:113) e a Execution Sequence da o mesmo `server.mjs` a unidade `2-backend-audit-sim`, onda 3 (implementation-plan:328). CAP-cloud-headless-first-run nao esta no escopo desta unidade. A leitura do implementador esta correta e o 'done when' e que e o outlier — o integrador nao deve tratar essa metade da linha como pendencia desta unidade, e a onda 3 nao deve encontrar as rotas ja escritas."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-04",
+      "path": "docker/dev-vps/marketplace/server.mjs",
+      "summary": "Os modos `paid_missing` e `paid_expired` do simulado tambem recusam apps FREE, e a listagem fica internamente contraditoria enquanto estao ligados. `entitlementFor` so devolve `not_required` para `pricing === 'free'` quando nenhum dos dois modos esta ativo, entao sob eles uma linha responde `pricing: 'free'` junto de `entitlement: 'missing'`. E deliberado e comentado (os modos mexem no direito, nao no preco, para o card continuar oferecendo Instalar e o wizard chegar ate a recusa), e foi exatamente o que tornou os quatro estados observaveis no smoke — mas quem escrever o walkthrough replayavel da Fase 5 precisa saber, sob pena de registrar como comportamento de produto um app gratuito pedindo assinatura. Na mesma linha: a rota de download honra `identity_rejected` mas ignora `unauthenticated` e `forbidden`, que so valem para a listagem, entao a lista de modos nao e simetrica entre as duas rotas."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-1-frontend-entitlement",
+      "kind": "contract_change",
+      "text": "Duas coisas concretas antes de mexer em `updateAppAction`. (1) `apps.updateFromMarketplace` agora exige `ownerBearer: z.string().min(1)` no input — hoje o painel manda so `{ slug, version, actorUserId }` e o botao Atualizar morre num BAD_REQUEST de Zod. (2) A armadilha: `mutationCall` devolve o envelope de transporte `InternalApiResult`, entao a recusa tipada do core (`{ ok:false, reason, code?, message }`) chega dentro de `data` com o `result.ok` do TRANSPORTE em `true`. O `if (!result.ok)` de app-actions.ts:75 nao vai disparar e a acao devolveria `{ ok: true }` para uma assinatura vencida — o dono leria 'atualizado' numa recusa. Verifique `data.ok === false` antes de revalidar o path, e note que o campo e `message`, nao `errorMessage` (o `result.errorMessage.includes('versao anterior restaurada')` da linha 79 estoura em `undefined` nesse ramo). Terceira: `checksum_mismatch` e `too_large` NAO chegam por ai — na atualizacao eles ainda sao TRPCError (ao contrario do `prepare`), veja o finding de assimetria de IF-cloud-01.",
+      "paths": [
+        "apps/panel/lib/app-actions.ts",
+        "apps/panel/lib/internal-api.ts",
+        "apps/core/src/api/routers/apps.ts"
+      ]
+    },
+    {
+      "to": "unit:2-backend-audit-sim",
+      "kind": "note",
+      "text": "Confirmado por grep: `docker/dev-vps/marketplace/server.mjs` nao tem nenhuma rota `provisioning-tokens` — IF-cloud-06 continua inteiro com voce, como a Execution Sequence (implementation-plan:328) e a linha de delta da Fase 2 (implementation-plan:113) mandam. O arquivo mudou bastante nesta onda: `PAID_SLUGS`/`subscriptions` como estado em memoria, `pricingOf`/`accountOf`/`entitlementFor`, `catalogRow(entry, { account, baseUrl })` com dois argumentos, a rota de download movida para depois da extracao do Bearer e renomeada para `/api/aioson-play/...`, as rotas `POST|DELETE /api/apps/{slug}/subscription`, a pagina `/apps/{slug}/subscribe` e tres modos novos. Reaproveite `accountOf(bearer)` para amarrar o token de provisionamento a uma conta.",
+      "paths": ["docker/dev-vps/marketplace/server.mjs"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O finding aberto do implementador (`install-sessions-has-no-catalog-pricing-column`) foi RESOLVIDO durante esta revisao e verificado por mim no estado final: `InstallSession.catalogPricing` existe nos dois schemas, a migration `0022_install_session_catalog_pricing` existe nas tres pastas (`migrations/`, `migrations-mysql/`, `migrations-postgresql/`), e `CreateSessionInput`, `InstallSessionRow` e o `data:` de `PrismaWizardSessionStore.create` (session-store.ts:12, :27, :87) carregam o campo. Com isso o round-trip de IF-cloud-02 fecha em producao: `installWizard.create` aceita `pricing`, a coluna guarda, `get` devolve, o runner le via `sessionCatalogPricing` e `install()` grava `apps.catalog_pricing` — que a Fase 4 (`CAP-cloud-free-quota`) precisa ler. `typecheck` e a suite completa do core seguem verdes DEPOIS dessa mudanca (re-rodei os dois). O outro finding do implementador, o `docker/dev-vps/README.md` desatualizado, tambem ja foi corrigido: o README documenta a rota `/api/aioson-play/.../download` e lista `paid_missing`, `paid_expired` e `identity_rejected`. Nenhum dos dois precisa de acao. O que sobra para a integracao e o consumidor do `updateFromMarketplace` no painel (finding medium) — a fase nao pode fechar antes da unidade `phase-1-frontend-entitlement`.",
+      "paths": [
+        "apps/core/src/install-wizard/session-store.ts",
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/schema.postgresql.prisma",
+        "docker/dev-vps/README.md"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "EXIT=0. 78 arquivos passaram, 4 pulados; 629 testes passaram, 12 pulados, 0 falharam. Rodado DUAS vezes: antes e depois de `install_sessions.catalog_pricing` aterrissar em session-store.ts/schemas/migrations durante a revisao. Verde nas duas, com os mesmos numeros — a coluna nova nao quebrou o FakeSessionStore dos testes desta unidade nem nenhuma suite pre-existente (lifecycle, CLI, caddy, pm2, port-allocator, API).",
+      "ac": ["AC-cloud-01", "AC-cloud-02", "AC-cloud-04"]
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/core typecheck",
+      "result": "EXIT=0, sem saida. Tambem rodado duas vezes (antes/depois da mudanca em session-store.ts). Confirma que `bearer` obrigatorio em `MarketplaceClientOptions` nao deixou chamador para tras: os dois de producao (install-runner.ts:257 e apps.ts:542) passam a credencial, e nao existe terceiro (grep por `downloadTarball` em apps/core/src e apps/panel).",
+      "ac": ["AC-cloud-01"]
+    },
+    {
+      "kind": "review",
+      "command": "leitura de marketplace-client.ts, install-runner.ts, wizard-router.ts, apps.ts e dos tres arquivos de teste",
+      "result": "RULE-cloud-01 sustentada nos tres caminhos: `downloadTarball` sempre manda `authorization: Bearer` e nao tem default nem fallback anonimo; `withoutBearer` redige a credencial de qualquer mensagem antes de ela virar resultado; o `prepare` recebe o Bearer, passa adiante e so grava `tarballPath`/`tarballChecksum` na sessao. A recusa e tipada nas tres fronteiras (401 -> unauthenticated, 403 -> entitlement_required + code, resto/rede/404 -> unavailable), o que serve AC-cloud-02 sem falha generica (RULE-cloud-09). Mudanca de comportamento confirmada e correta: `runWizardInstall` passa `ownerBearer = null` a `ensureTarball` e por isso nunca baixa — ele confere o build que o `prepare` ja verificou, e sem ele completa a sessao como `error`; baixar ali seria baixar sem identidade. Os testes cobrem o caminho (fetch nunca chamado, sessao em `error`, mensagem com `unauthenticated`).",
+      "ac": ["AC-cloud-01", "AC-cloud-02"]
+    },
+    {
+      "kind": "review",
+      "command": "leitura do round-trip IF-cloud-02 (wizard-router.ts:51,75,90-112 -> session-store.ts:12,27,87 -> install-runner.ts:394-403 -> lifecycle/install.ts:93,167-182)",
+      "result": "Fechado ponta a ponta no estado final do repo. `create` valida `pricing` por `z.enum(['free','paid']).optional()` (contrato recebido de `1-backend-pricing`, unica fronteira contra a truncagem silenciosa do MySQL nao-estrito num VARCHAR(8) sem CHECK), monta `catalogPricing` no input do store, o store persiste, `get` devolve via `sessionCatalogPricing`, o runner le defensivamente (valor fora do par vira ausencia, nunca `free`) e `install()` grava `apps.catalog_pricing`. Migrations 0020 (apps) e 0022 (install_sessions) presentes nas tres pastas de provider.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "node docker/dev-vps/marketplace/server.mjs (MARKETPLACE_PORT=15098, MARKETPLACE_PAID_SLUGS=flow-deck) + curl",
+      "result": "AC-cloud-03 observado ponta a ponta contra o simulado, com um app PAID de smoke. Listagem sob Bearer: `\"pricing\":\"paid\",\"entitlement\":\"missing\",\"subscribe_url\":\"http://localhost:15098/apps/flow-deck/subscribe\"` — lista completa, gate por linha (RULE-cloud-02). Download sem Bearer -> HTTP 401. Download com Bearer e sem assinatura -> HTTP 403 `{\"ok\":false,\"error\":\"app_subscription_required\",\"code\":\"app_subscription_required\"}`. `POST /api/apps/flow-deck/subscription` -> `{\"ok\":true,\"entitlement\":\"active\"}` e a consulta SEGUINTE do catalogo ja responde `\"entitlement\":\"active\"`. Download entao -> HTTP 200, `content-length: 806`, `x-checksum-sha256: edbd4da199ee1e0aefc5a65c622a911ecd91faa12db78dc0be2519ac6b2e45bd`, `cache-control: no-store`. `DELETE` -> `{\"ok\":true,\"entitlement\":\"expired\"}` e o download seguinte -> HTTP 403 com `code: app_subscription_expired`. Assinar e cancelar mudam o direito por conta e por app na hora.",
+      "ac": ["AC-cloud-03", "AC-cloud-04"]
+    },
+    {
+      "kind": "smoke",
+      "command": "curl /__mode/{paid_missing,paid_expired,identity_rejected,dead} + download em cada um",
+      "result": "Os quatro modos que o smoke do dev-vps exige, cada um com desfecho proprio e NENHUM byte entregue: `paid_missing` -> HTTP 403 `app_subscription_required`; `paid_expired` -> HTTP 403 `app_subscription_expired`; `identity_rejected` -> HTTP 401 `authentication_required` (e a listagem tambem responde 401); `dead` -> conexao derrubada, curl exit 52, HTTP 000 — que o core le como `unavailable`. Sao exatamente as quatro entradas que os testes do core cobrem do outro lado.",
+      "ac": ["AC-cloud-01", "AC-cloud-02"]
+    },
+    {
+      "kind": "smoke",
+      "command": "node docker/dev-vps/marketplace/server.mjs (MARKETPLACE_PORT=15097, sem MARKETPLACE_PAID_SLUGS) + curl",
+      "result": "O lado FREE de AC-cloud-04, com um Bearer que nunca assinou nada: a linha responde `\"pricing\":\"free\",\"entitlement\":\"not_required\"` e o download entrega HTTP 200 com checksum. Um app FREE nao exige assinatura em ponto nenhum do caminho.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "review",
+      "command": "grep AC-cloud-01/AC-cloud-03 nos artefatos da unidade",
+      "result": "As citacoes que o 'done when' exige estao no lugar: AC-cloud-01 aparece 10 vezes em apps/core/tests (marketplace-client.test.ts, install-runner.test.ts, apps-update-entitlement.test.ts, com nomes de teste que citam o AC), e AC-cloud-03 aparece 4 vezes em docker/dev-vps/marketplace/server.mjs — os testes de AC-cloud-03 propriamente ditos vivem no repo `aioson-com` (`target_repo`), fora deste checkout.",
+      "ac": ["AC-cloud-01", "AC-cloud-03"]
+    },
+    {
+      "kind": "review",
+      "command": "git clean -fdq .qa-smoke; git status --short",
+      "result": "Os dois servidores de smoke foram encerrados e o diretorio temporario `.qa-smoke/` removido. `git status` nao mostra residuo desta revisao — nenhum arquivo foi modificado por mim (corrections vazio)."
+    }
+  ]
+}

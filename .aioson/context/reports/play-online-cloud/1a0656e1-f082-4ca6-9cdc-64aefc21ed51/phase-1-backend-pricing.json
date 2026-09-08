@@ -1,0 +1,150 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "55d17c06-69e7-47e7-8d88-6e41e8d88d6d",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T06:47:00Z",
+  "finished_at": "2026-09-07T07:05:00Z",
+  "verdict": "PASS",
+  "unit": "phase-1-backend-pricing",
+  "phase": "1-backend-pricing",
+  "capabilities": ["CAP-cloud-catalog-free-account"],
+  "acceptance_criteria": ["AC-cloud-04"],
+  "files_modified": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0020_app_catalog_pricing/migration.sql",
+    "apps/core/prisma/migrations-mysql/0020_app_catalog_pricing/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0020_app_catalog_pricing/migration.sql",
+    "apps/core/src/lifecycle/install.ts",
+    "apps/core/tests/lifecycle/install.test.ts"
+  ],
+  "summary": "Migration 0020 gives App the one column the catalog needs to leave a record of itself: catalog_pricing VARCHAR(8) NULL, additive in all three migration sets, no destructive statement. It is deliberately a VARCHAR and not an enum — the free/paid vocabulary belongs to the aioson.com listing, so a value the listing adds later lands here as data instead of as a migration in two providers. Nullable and without default, so every app installed before this slice keeps NULL, which reads as 'this install had no catalog listing behind it' and never as 'free'. InstallInput gains catalogPricing?: 'free' | 'paid' and the 13-step pipeline does exactly one thing with it: spreads it into the step-2 app.create when it is present, following the same conditional-spread shape 0019's authBinding already uses, so absent stays absent instead of being written as an explicit null. No step branches on the value — that is the point. The right to a PAID app is the aioson.com's answer, asked for at download time (RULE-cloud-01, AC-cloud-01), and a column any local code could read as permission is exactly the local decision RULE-cloud-01 forbids; the comments in the schema, the migration and InstallInput all say so in those words, because the next reader's temptation is to gate on it. Three focused tests on the real orchestrator cite AC-cloud-04: 'free' is written and the install still reaches running with no entitlement input anywhere (the FREE half of AC-cloud-04), 'paid' travels the identical path, and an install with no marking writes no catalogPricing key at all while still reaching running with .env written and pm2 started. Verified against real databases on throwaway containers: the whole MySQL history 0001..0020 applies clean and information_schema confirms varchar(8) NULL; prisma migrate diff proves 0020 and schema.prisma agree in both directions (the column is absent from the drift, and appears as DROP COLUMN when diffed against HEAD's schema); on Postgres, HEAD's datamodel plus 0020 leaves a database that diffs empty against the new schema.postgresql.prisma.",
+  "findings": [
+    {
+      "id": "migrate-dev-cannot-run-clean-portal-config-has-no-migration",
+      "severity": "high",
+      "text": "The unit's named gate `prisma:migrate:dev` cannot complete in this repo, and the cause is drift that predates this feature. `prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma` reports, on HEAD's schema with my change reverted: a whole missing CREATE TABLE portal_config, plus app_domains.hostname_active and four `updated_at DROP DEFAULT` items. Only the first is real — hostname_active is the MySQL STORED generated column from 0002 that Prisma cannot represent, and the updated_at entries are @updatedAt versus a SQL default; both are permanent benign noise. portal_config is the same failure 0014_app_display_columns was written to repair: the model exists in schema.prisma and in no migration, so any database built from the committed migrations has no such table. apps/panel/lib/portal-actions.ts:10 calls prisma.portalConfig.upsert with no catch, so saving the portal settings raises P2021 on a freshly migrated VPS; apps/panel/app/(panel)/settings/page.tsx:40 hides the read behind .catch(() => null), which is why nobody has seen it. Because of this drift `migrate dev` stops to ask for a name for the migration it wants to create and hangs on a non-TTY (I killed it after 5min at an idle DB connection). Consequence for this unit: I could not use `migrate dev` as the gate and used `migrate deploy` of the full history plus `migrate diff` in both directions instead, which proves the same property (0020 reproduces exactly the schema change and nothing else). Integration owner: a 0021_portal_config migration in the three sets both fixes a production bug and unblocks `migrate dev` for every later unit. Outside this unit's allowed files."
+    },
+    {
+      "id": "postgres-deploy-script-still-points-at-the-mysql-migration-set",
+      "severity": "high",
+      "text": "Pre-existing and already reported by phase-3-backend of auth-servico-embarcado; re-confirmed here because it decides whether migrations-postgresql/0020 is ever executed. `prisma:migrate:deploy:postgres` runs `prisma migrate deploy --schema prisma/schema.postgresql.prisma`, and Prisma resolves the migrations directory as the folder next to the schema — prisma/migrations, the MySQL set. Ran it against a throwaway Postgres 16: `Error: P3019 — the datasource provider postgresql specified in your schema does not match the one specified in the migration_lock.toml, mysql`, after reporting '20 migrations found in prisma/migrations'. So the CI job 'Migrations — Postgres 15' cannot be passing, and prisma/migrations-postgresql/ is a set nobody applies — 0020's copy included. I verified my Postgres SQL by another route (see evidence postgres-0020-isolated). Fix is a --migrations-dir style indirection or a copy step in the script; apps/core/package.json is outside this unit's allowed files."
+    },
+    {
+      "id": "postgres-migration-0008-still-fails-to-apply",
+      "severity": "high",
+      "text": "Pre-existing, independent of 0020, and also already on record from auth-servico-embarcado. Replaying prisma/migrations-postgresql from empty dies at 0008_dokploy_paas_foundation with `ERROR: column \"status\" is of type \"ServiceStatus\" but expression is of type text` — the backfill INSERT ... SELECT feeds string literals into enum columns with no cast. This is why 0020's Postgres twin could not be validated by replaying the folder: a clean Postgres install cannot reach 0019, let alone 0020, until 0008 gets explicit ::\"ServiceStatus\" / ::\"ServiceType\" / ::\"ServiceRuntime\" casts. Outside this unit's allowed files."
+    },
+    {
+      "id": "catalog-pricing-is-a-record-not-an-entitlement",
+      "severity": "medium",
+      "text": "Design note that decides how the next reader may use this column, aimed at QA and at whoever wires the app detail or the update flow. catalog_pricing says how the catalog priced the app at install time; it does not say the owner may run it. RULE-cloud-01 puts that answer in the aioson.com, asked for on every download (AC-cloud-01), so any code that reads this column to allow or deny something re-introduces exactly the local decision the rule forbids — and would do it with a value frozen at install time, which cancellation and expiry (BR-cloud-05) make stale. Three properties in the code defend that reading: the value is never re-checked by any of the 13 steps, absent is written as absent rather than as an explicit null, and NULL is documented in all three artifacts as 'no catalog listing behind this install' (repository channel, local tarball, CLI) instead of 'free'. It exists so an installed app can be labelled and audited, not gated."
+    },
+    {
+      "id": "apps-list-select-does-not-carry-the-new-column",
+      "severity": "low",
+      "text": "apps.list in apps/core/src/api/routers/apps.ts uses an explicit select (id, slug, version, status, installedAt, lastStartedAt, updatedAt), so catalogPricing does not travel with the list rows; apps.bySlug uses include, so it does travel there. Nothing in AC-cloud-04 needs the read-back — the AC is about the Catálogo listing and the install — so I did not widen it, and the file is outside this unit's allowed set anyway. Only relevant if a later slice wants a FREE/PAID badge on the installed-apps list."
+    },
+    {
+      "id": "no-runtime-validation-of-the-pricing-string",
+      "severity": "low",
+      "text": "InstallInput types catalogPricing as 'free' | 'paid', which binds every TypeScript caller, but the pipeline does not re-validate at runtime and the column is VARCHAR(8) with no CHECK. Deliberate: the value arrives over tRPC, where the wizard-router input schema is the validation boundary, and a second guard here would be a local decision about a vocabulary the aioson.com owns. The unit that adds `pricing` to the wizard-router create input should keep it a Zod enum so a longer value can never reach the column (MySQL in non-strict mode would truncate at 8 chars rather than reject). Sent as a contract_change message to that unit."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "migration",
+      "command": "DATABASE_URL=mysql://root:***@127.0.0.1:13306/play_online_migrate_check npx prisma migrate deploy (throwaway mysql:8 container)",
+      "result": "'20 migrations found', '0020_app_catalog_pricing/migration.sql' listed, 'All migrations have been successfully applied.' SHOW COLUMNS FROM apps LIKE 'catalog_pricing' then returns: catalog_pricing | varchar(8) | Null=YES | Default=NULL. The whole history 0001..0020 applies clean from empty. Container removed after the run; docker ps confirms only the four pre-existing dev-vps containers remain.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "migration",
+      "command": "npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --shadow-database-url <throwaway mysql> --script",
+      "result": "Zero occurrences of catalog_pricing in the drift output — the hand-written 0020 reproduces exactly what schema.prisma declares. The residual drift is the pre-existing set (portal_config, hostname_active + its unique index, four updated_at DROP DEFAULT) documented in finding migrate-dev-cannot-run-clean-portal-config-has-no-migration. The inverse run against `git show HEAD:apps/core/prisma/schema.prisma` emits `ALTER TABLE apps DROP COLUMN catalog_pricing` alongside that same residual set, which proves both that 0020 is the only thing this unit adds to the migration history and that the residual drift is not mine.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "migration",
+      "id": "postgres-0020-isolated",
+      "command": "prisma migrate diff --from-empty --to-schema-datamodel <HEAD schema.postgresql.prisma> | psql pg_0020_check; psql -f prisma/migrations-postgresql/0020_app_catalog_pricing/migration.sql; prisma migrate diff --from-url <pg_0020_check> --to-schema-datamodel prisma/schema.postgresql.prisma",
+      "result": "On a throwaway postgres:16-alpine: the pre-0020 datamodel applies (963 lines of DDL, ON_ERROR_STOP=1, exit 0), 0020 applies ('ALTER TABLE'), information_schema reports catalog_pricing | character varying | length 8 | is_nullable YES, and the final diff against the new schema prints 'This is an empty migration.' — the Postgres twin takes HEAD's schema to the new schema exactly, with nothing left over. This route was used because replaying prisma/migrations-postgresql from empty dies at 0008 (see findings). Container removed after the run.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "77 files passed, 4 skipped — 610 tests passed, 12 skipped (baseline for this lane was 607/11 files-wise: tests/lifecycle/install.test.ts goes from 11 to 14). The three new cases run the real LifecycleInstall with the external ports mocked: 'AC-cloud-04 grava free na linha do app e a instalação chega a running sem nenhuma assinatura' asserts app.create received catalogPricing 'free' AND that the row ends at status running with no entitlement input anywhere in the pipeline; the 'paid' twin asserts the identical path; 'sem a marcação a instalação é a de hoje' asserts the create data has no catalogPricing property at all while .env is still written and pm2 still started. The negative case is guarded by the two positive ones, which fail if the create stops carrying the value.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core prisma:generate && pnpm --filter @aioson-play-online/core typecheck",
+      "result": "Clean (tsc --noEmit, no output). The Prisma client was regenerated from the edited schema, so App.catalogPricing is a real field on the client and the step-2 create is type-checked against it rather than passing through an assertion.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "manual",
+      "command": "pnpm --filter @aioson-play-online/core prisma:gen-postgres && git diff --stat apps/core/prisma/ && diff migrations/0020/migration.sql migrations-mysql/0020/migration.sql",
+      "result": "schema.postgresql.prisma is the generated artifact, regenerated by its own script rather than hand-edited: the diff is the same 10 added lines as schema.prisma, in the same place. The two MySQL migration sets are byte-identical, which is the convention 0019 follows and what tests/migrations/delivery-channel-migrations-contract.test.ts sweeps for.",
+      "ac": ["AC-cloud-04"]
+    }
+  ],
+  "not_verified": [
+    {
+      "item": "pnpm --filter @aioson-play-online/panel test (catalog-states citing AC-cloud-04), the FREE/PAID badge, the 'Assine para instalar' state and the smoke on the real panel with a free account",
+      "reason": "Every panel file the verification names is outside this unit's allowed set and is being changed concurrently by the frontend unit (git status shows apps/panel/lib/aioson-com-client.ts, CatalogAppCard.tsx, install/page.tsx, wizard-actions.ts and the i18n files modified by that lane). The half of AC-cloud-04 this unit owns — a FREE app installs to running with no subscription, and the marking is recorded per app — is covered by the focused tests above. The end-to-end smoke belongs to the integration owner once the wizard-router and install-runner units land the pass-through."
+    },
+    {
+      "item": "prisma:migrate:dev as literally named in the unit's Done-when",
+      "reason": "Blocked by pre-existing drift, not by this change — see finding migrate-dev-cannot-run-clean-portal-config-has-no-migration. Substituted by `migrate deploy` of the full history on a real MySQL plus `migrate diff` in both directions, which proves the same property the gate was asking for."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "InstallInput (apps/core/src/lifecycle/install.ts) gains `catalogPricing?: 'free' | 'paid'`. Optional and additive: every existing caller (api/routers/apps.ts:205, cli/commands/install.ts:47, install-wizard/install-runner.ts:333) compiles untouched. When present it is spread into the step-2 app.create; when absent no key is written, so the row keeps NULL. The unit that edits install-runner.ts only has to add `...(session.catalogPricing ? { catalogPricing: session.catalogPricing } : {})` to the existing install() call — the pipeline needs nothing else.",
+      "paths": ["apps/core/src/lifecycle/install.ts", "apps/core/src/install-wizard/install-runner.ts"]
+    },
+    {
+      "to": "unit:phase-1-backend-download",
+      "kind": "contract_change",
+      "text": "For the wizard-router `create` input: keep `pricing` a Zod enum of exactly 'free' | 'paid' (optional), not z.string(). The column is VARCHAR(8) with no CHECK and MySQL in non-strict mode truncates rather than rejects, and InstallInput types the field as that union — a z.string() would be the only place a longer value could get in. Prisma client is already regenerated with App.catalogPricing, so nothing else is needed on your side to make the session field travel.",
+      "paths": ["apps/core/src/install-wizard/wizard-router.ts", "apps/core/src/install-wizard/install-runner.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "catalog_pricing is a record of how the catalog priced the app at install time, never an entitlement — do not read it back to decide whether an installed app may run or update. Cancellation and expiry (BR-cloud-05) make an install-time value stale, and RULE-cloud-01 puts the answer in the aioson.com. Also note NULL is not 'free': it means the install had no catalog listing behind it (repository channel, local tarball, CLI). If a badge on the installed-apps list is ever wanted, apps.list in apps/core/src/api/routers/apps.ts uses an explicit select that does not include the column yet (apps.bySlug uses include, so it is already there).",
+      "paths": ["apps/core/src/api/routers/apps.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "portal_config exists in schema.prisma and in no migration, so prisma.portalConfig.upsert in apps/panel/lib/portal-actions.ts raises P2021 on any database built from the committed migrations, and the drift is what makes `prisma migrate dev` hang for every unit in this run. Fixing it needs a 0021_portal_config in the three sets, which is outside my allowed files. Assumption I proceeded under: it is a pre-existing bug for the integration owner, not part of CAP-cloud-catalog-free-account, so I left it alone and verified 0020 by migrate deploy + migrate diff instead.",
+      "paths": ["apps/core/prisma/schema.prisma", "apps/panel/lib/portal-actions.ts"]
+    }
+  ]
+}

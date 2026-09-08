@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "6e2faf55-6983-482e-b0be-c67b2eae03a6",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-1-frontend-entitlement",
+  "started_at": "2026-09-07T07:39:00Z",
+  "finished_at": "2026-09-07T07:47:41Z",
+  "verdict": "PASS",
+  "summary": "CAP-cloud-entitlement-download frontend slice delivered. updateAppAction resolves the owner Bearer, sends it to apps.updateFromMarketplace and maps the typed denial (arriving inside the transport envelope with transport ok=true, exactly as the backend QA message warned) to the four AC-cloud-02 states, redacting the Bearer from every message. resolveUpdateAvailability gained the entitlement input and the subscription_expired outcome for expired/missing on a PAID row; UpdateAppButton renders it as named copy with no Atualizar and no Reinstalar, and renders click-time typed denials with the wizard.entitlement copy instead of a generic failure. InstallWizardFlow replaces the step with a per-state notice (subscribe link, /login reauth link, retry button, renew link) and no longer auto-retries a failed prepare. The app detail page passes the catalog row's entitlement to the card. i18n keys for all four states already existed in both locales (delivered by phase-1-frontend-catalog); parity is now asserted by test.",
+  "findings": [
+    {
+      "severity": "info",
+      "title": "Latent infinite auto-retry in InstallWizardFlow prepare effect",
+      "detail": "Before this unit, a failed prepareWizardSession left prepared=null and preparing=false, so the envs-step effect immediately re-ran prepare in an endless loop, hammering the download endpoint. The effect now also guards on error/entitlementDenied; retry is only explicit (the 'tentar de novo' exit of aioson_unavailable). This is a behavior change on the generic-failure path too, not only for the new states."
+    },
+    {
+      "severity": "info",
+      "title": "mapMarketplaceDenial duplicated between wizard-actions.ts and app-actions.ts",
+      "detail": "A 'use server' module can only export async functions, so the synchronous denial mapper cannot be shared from wizard-actions.ts. The ~15-line mapper and the MarketplaceDenial interface are duplicated in app-actions.ts with a comment stating the constraint. If a shared non-action lib module ever hosts it, both copies should collapse there."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 35 files, 470 tests. Includes new tests/lib/entitlement-states.test.ts (15 tests: four AC-cloud-02 states in prepareWizardSession AND updateAppAction, Bearer sent in both, Bearer never echoed, identity_rejected without touching the core, subscription_expired/missing/active/not_required/lookup_failed in resolveUpdateAvailability, real UpdateAppButton render with 'Assinatura deste app vencida' and no Atualizar/Reinstalar, pt-BR/en key parity for wizard.entitlement and apps.update) and extended tests/lib/app-actions.test.ts (16 tests, AC-cloud-01/AC-cloud-02 cases citing the ACs)."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test -- tests/install-wizard/marketplace-client.test.ts tests/install-wizard/install-runner.test.ts tests/api/apps-update-entitlement.test.ts",
+      "result": "PASS — 34 tests (AC-cloud-01 backend contract this unit consumes; run read-only for cross-lane confirmation)."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit clean."
+    },
+    {
+      "kind": "files",
+      "detail": "Modified: apps/panel/lib/app-actions.ts, apps/panel/lib/update-availability.ts, apps/panel/components/features/UpdateAppButton.tsx, apps/panel/components/features/wizard/InstallWizardFlow.tsx, apps/panel/tests/lib/app-actions.test.ts, apps/panel/app/(panel)/apps/[slug]/page.tsx. Created: apps/panel/tests/lib/entitlement-states.test.ts. Unchanged (already complete from phase-1-frontend-catalog): apps/panel/i18n/messages/pt-BR.json, apps/panel/i18n/messages/en.json — all wizard.entitlement.* and apps.update.subscriptionExpired keys pre-existed in both locales; parity now proven by test instead of edits."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "I modified apps/panel/app/(panel)/apps/[slug]/page.tsx although it is not in the unit's allowed-files list: the plan's Implementation Delta row for UpdateAppButton.tsx explicitly assigns 'a página do detalhe passa o entitlement da linha do catálogo ao botão' to this unit and states the bracketed path could not be its own line because the plan validator drops it. The change is 8 lines inside the existing showUpdate block (extract catalogEntry, pass entry.entitlement as the third argument to resolveUpdateAvailability) and stays inside the lane write path apps/panel/**. No other unit lists this file for phase 1.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "resolveUpdateAvailability(installedVersion, lookup, entitlement?) gained an optional third parameter (CatalogEntitlement) and the UpdateAvailability union gained { state: 'subscription_expired' }. Existing two-argument callers keep their exact previous behavior. UpdateAppState from app-actions.ts gained optional entitlement?: EntitlementDeniedState, and updateAppAction now requires a resolvable owner Bearer — when resolveOwnerBearer fails it returns { ok:false, entitlement:'identity_rejected' } without calling the core.",
+      "paths": ["apps/panel/lib/update-availability.ts", "apps/panel/lib/app-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The wizard denial screen's subscribe/renew CTAs link to https://aioson.com hardcoded: InstallWizardFlow is a client component with no access to AIOSON_COM_URL, the wizard session does not carry the row's subscribe_url, and the wizard page that mounts the flow is outside this unit's files. If the per-row subscribe_url must reach the denial screen (as it does on CatalogAppCard), the wizard session or the wizard page props need to carry it — flagging rather than editing another unit's files. Each denial state carries a data-entitlement attribute (also on UpdateAppButton) for the phase-5 walkthrough selectors.",
+      "paths": ["apps/panel/components/features/wizard/InstallWizardFlow.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The docker/dev-vps smoke across paid_missing, identity_rejected, dead and paid_expired was NOT run by this unit — it needs the simulated marketplace modes from docker/dev-vps/marketplace/server.mjs (another unit's file) and the full stack up; it remains for the integration owner's production-path pass. Focused verification (panel suite + core marketplace/install-runner/apps-update-entitlement + panel typecheck) is green."
+    }
+  ]
+}

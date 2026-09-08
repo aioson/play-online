@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "64153454-65b4-41f6-856b-a1b6a0602c35",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-2-frontend-channels",
+  "capabilities": ["CAP-cloud-channel-config"],
+  "acceptance_criteria": ["AC-cloud-06", "AC-refound-01"],
+  "started_at": "2026-09-07T08:34:00Z",
+  "finished_at": "2026-09-07T08:44:00Z",
+  "verdict": "PASS",
+  "summary": "PLAY_CHANNELS-driven channel config implemented across the panel: resolveChannelConfig (Zod, default catalog,repository; catalog turns Repository off; invalid values fail closed to catalog-only), navItemsFor filters /repository from the nav, the layout resolves the config and hands the items to the Sidebar via a NavItemsProvider client context, apps/page.tsx hides the Repository CTA in header and empty state when the channel is off, and /repository renders the 'canal indisponível nesta instalação' state before any wizard/OAuth work. i18n keys added in pt-BR and en (repository.unavailable.* plus settings.installation.* for the settings-page unit). Panel suite green under default, PLAY_CHANNELS=catalog and PLAY_CHANNELS=catalog,repository; typecheck and next build clean.",
+  "findings": [
+    {
+      "severity": "high",
+      "title": "GitHub OAuth callback route has no channel gate",
+      "detail": "apps/panel/app/api/github/callback/route.ts is listed in the CAP-cloud-channel-config delta (404 before any token exchange when the Repository channel is off) but is NOT in this unit's allowed files, so it was left untouched. If no other unit owns it, AC-cloud-06's 'callback 404' clause is unmet: with PLAY_CHANNELS=catalog the callback would still exchange codes and upsert GitHubConnection rows. The gate is two lines with the new lib: resolveChannelConfig(process.env).repositoryEnabled === false -> new NextResponse(null, { status: 404 }) at the top of GET.",
+      "paths": ["apps/panel/app/api/github/callback/route.ts", "apps/panel/lib/channel-config.ts"]
+    },
+    {
+      "severity": "medium",
+      "title": "Settings page rows not implemented by this unit",
+      "detail": "apps/panel/app/(panel)/settings/page.tsx (rows 'Canais ativos', 'Destino da borda', release version) is in the CAP delta but not in this unit's allowed files. The i18n keys are already shipped in both locales under settings.installation.* by this unit, since the message files are exclusively in this unit's write set for the wave.",
+      "paths": ["apps/panel/app/(panel)/settings/page.tsx", "apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "severity": "low",
+      "title": "Visual smoke on the real panel deferred to integration",
+      "detail": "The unit verification lists a visual smoke with PLAY_CHANNELS=catalog on the real panel. The docker/dev-vps harness is shared global state across concurrently running lanes and the full AC-cloud-06 smoke also needs deliverables owned by other units (install.sh --channels, callback 404, settings rows), so this unit verified with the panel test suite under both PLAY_CHANNELS values, tsc --noEmit, and a full next build (which validates the server-layout -> client NavItemsProvider boundary and compiles every gated page). Integration should include nav, empty state, /repository unavailable state and callback in the phase dev-vps smoke.",
+      "paths": ["docker/dev-vps/provision.sh"]
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "38 files / 515 tests passed (includes new tests/lib/channel-config.test.ts and the 'per-installation channel configuration (AC-cloud-06)' block in tests/lib/two-channel-curation.test.ts; all pre-existing AC-refound-01 and AC-ase-01 curation tests untouched and green)",
+      "ac": ["AC-cloud-06", "AC-refound-01"]
+    },
+    {
+      "type": "test",
+      "command": "PLAY_CHANNELS=catalog pnpm --filter @aioson-play-online/panel test",
+      "result": "515 tests passed — suite green with the Repository channel off (IF-cloud-07); resolveChannelConfig takes env as a parameter so unit tests cover both values deterministically regardless of ambient env",
+      "ac": ["AC-cloud-06"]
+    },
+    {
+      "type": "test",
+      "command": "PLAY_CHANNELS=catalog,repository pnpm --filter @aioson-play-online/panel test",
+      "result": "515 tests passed — suite green with the explicit default value; AC-refound-01 curation intact",
+      "ac": ["AC-refound-01"]
+    },
+    {
+      "type": "check",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "tsc --noEmit clean"
+    },
+    {
+      "type": "build",
+      "command": "pnpm --filter @aioson-play-online/panel build",
+      "result": "next build succeeded; all routes compile including /repository and the (panel) layout wrapping ShellLayout in NavItemsProvider (server->client boundary valid)"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "AC-cloud-06 gap outside my write set: apps/panel/app/api/github/callback/route.ts still has no channel gate — with PLAY_CHANNELS=catalog it must 404 before any token exchange. If no other Phase 2 unit owns that file, add the gate at integration: resolveChannelConfig(process.env).repositoryEnabled === false -> 404 at the top of GET.",
+      "paths": ["apps/panel/app/api/github/callback/route.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "The plan said 'Sidebar recebe items do layout' as a prop, but ShellLayout.tsx (which renders <Sidebar />) was not in my write set. Same data flow, different mechanism: Sidebar.tsx now exports NavItemsProvider (client context, default NAV_ITEMS) and (panel)/layout.tsx wraps ShellLayout in <NavItemsProvider items={navItemsFor(resolveChannelConfig(process.env))}>. ShellLayout is untouched. If you prefer the prop, thread items through ShellLayoutProps at integration and drop the context.",
+      "paths": ["apps/panel/components/features/Sidebar.tsx", "apps/panel/app/(panel)/layout.tsx", "apps/panel/components/features/ShellLayout.tsx"]
+    },
+    {
+      "to": "unit:phase-2-frontend-settings",
+      "kind": "note",
+      "text": "The i18n message files were in my write set this wave, so the Settings rows' keys are already shipped in pt-BR and en under settings.installation: channelsLabel ('Canais ativos'), channelCatalog, channelRepository, edgeTargetLabel ('Destino da borda'), edgeTargetDirect, releaseVersionLabel, releaseVersionUnknown. Use these or route a rename through integration. For the channel values, render resolveChannelConfig(process.env).channels mapped through channelCatalog/channelRepository.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json", "apps/panel/lib/channel-config.ts"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "resolveChannelConfig semantics, confirming your installer note: absent/blank PLAY_CHANNELS -> default catalog,repository; 'catalog' -> repository off; any invalid value (unknown token or a list without catalog, e.g. 'repository' alone) fails CLOSED to catalog-only, never back to the default — a hand-edited typo must not switch the Git-deploy channel on (RULE-cloud-04). 'repository,catalog' (inverted order, which install.sh rejects at entry) is accepted by the parser per the plan's rule ('invalid = does not include catalog') and normalized to canonical order.",
+      "paths": ["apps/panel/lib/channel-config.ts", "scripts/install.sh"]
+    }
+  ]
+}

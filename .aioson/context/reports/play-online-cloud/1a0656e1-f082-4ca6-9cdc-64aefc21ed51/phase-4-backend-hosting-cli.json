@@ -1,0 +1,201 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "4858cf3a-85ec-4480-a33d-bca23238c19e",
+  "unit": "phase-4-backend-hosting-cli",
+  "phase": "4-backend-hosting-cli",
+  "agent": "dev",
+  "lane": "backend",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T17:30:00Z",
+  "finished_at": "2026-09-07T17:55:00Z",
+  "verdict": "PASS",
+  "scope": {
+    "capabilities": ["CAP-cloud-hosting-provision"],
+    "acceptance_criteria": ["AC-cloud-09", "AC-cloud-10", "AC-cloud-11", "AC-cloud-15"],
+    "files_allowed": [
+      "apps/hosting/src/cli/index.ts",
+      "apps/hosting/src/cli/base.ts",
+      "apps/hosting/src/cli/commands/tenant-create.ts",
+      "apps/hosting/src/cli/commands/tenant-suspend.ts",
+      "apps/hosting/src/cli/commands/tenant-resume.ts",
+      "apps/hosting/src/cli/commands/tenant-remove.ts",
+      "apps/hosting/src/cli/commands/tenant-list.ts",
+      "apps/hosting/src/cli/commands/reconcile.ts"
+    ],
+    "files_touched": [
+      "apps/hosting/src/cli/index.ts",
+      "apps/hosting/src/cli/base.ts",
+      "apps/hosting/src/cli/commands/tenant-create.ts",
+      "apps/hosting/src/cli/commands/tenant-suspend.ts",
+      "apps/hosting/src/cli/commands/tenant-resume.ts",
+      "apps/hosting/src/cli/commands/tenant-remove.ts",
+      "apps/hosting/src/cli/commands/tenant-list.ts",
+      "apps/hosting/src/cli/commands/reconcile.ts"
+    ],
+    "files_outside_unit_touched": []
+  },
+  "summary": "`play-hosting`: the operator's six commands over the services `phase-4-backend-hosting-provisioner` built. The CLI is a second composition root over the same provisioner, directory, edge router, Docker client and reconciler that `api/server-boot.ts` wires — deliberately not an HTTP client of `hosting-api`, because RULE-cloud-07 puts the hosting mode outside everybody's serving path and an operator has to be able to suspend, resume, remove and reconcile with the API down. Every command is a formatter around a provisioner call: no lifecycle decision is re-made here, and no command re-implements the rollback, the busy gate or the per-account idempotency. Two properties are the CLI's own. (1) `tenant-remove` without `--confirm=<slug>` returns before `getServices` — no `.env` read, no database connection, no Docker socket — so \"nothing happened\" is decided by two strings this process already holds and is observable with no stack running at all; the provisioner checks the same equality again against the record it read, so the API and the CLI share one invariant. (2) Everything is lazy and every failure has an exit code an operator can script: 2 for a refusal or a bad configuration (the same variable-by-name list `api/server-boot.ts` prints, AC-cloud-12), 1 for an operation that was attempted and failed. `tenant-list` reads every row rather than `listActive()`, because a suspended Play and a `failed` one with its `lastError` are what AC-cloud-15 is read off, and it computes `<slug>.<base>` instead of trusting row order — the reconciler files `app.<slug>.<base>` as `subdomain` too, so the address the customer was given had to be computed, not picked.",
+  "verification": {
+    "unit_done_when": "PASS — `pnpm --filter @aioson-play-online/hosting build` is green and `play-hosting --help` lists the six commands (reconcile, tenant-create, tenant-list, tenant-remove, tenant-resume, tenant-suspend); `tenant-remove` without `--confirm` prints what would be discarded, exits 2 and reads no configuration at all.",
+    "commands": [
+      "pnpm --filter @aioson-play-online/hosting typecheck -> Done, no errors",
+      "pnpm --filter @aioson-play-online/hosting build -> Done; dist/cli/index.js, dist/cli/base.js and the six dist/cli/commands/*.js emitted",
+      "pnpm --filter @aioson-play-online/hosting test -> 5 files, 163 tests, all passed (provisioner 46, api-server 54, config 28, edge-routes 21, reconciler 14)",
+      "pnpm typecheck (root, 5 workspaces: shared, core, panel, portal, hosting) -> all Done",
+      "pnpm --filter @aioson-play-online/core test -- tests/lifecycle/install-caddy.test.ts tests/lifecycle/install.test.ts -> 2 files, 21 tests passed (the existing lifecycle PM2/Caddy suite named in this unit's verification for AC-cloud-10)"
+    ],
+    "not_run_here": "The docker/hosting simulation smoke (`tenant-create` -> panel at `https://<slug>.<base>` -> FREE app over HTTPS -> unknown host -> `docker stop hosting-api` -> suspend/resume/remove) needs the release image, the edge, the tenant containers and the `docker/dev-vps` marketplace standing at once. It is a phase-level activity owned by the integration owner, not runnable from a CLI unit. What this unit could prove without that stack is proved below, including the composition root reaching a real database driver."
+  },
+  "evidence": [
+    {
+      "ac": "AC-cloud-09",
+      "what": "The six commands exist under one binary and the operator can drive provisioning from a terminal",
+      "where": "apps/hosting/src/cli/index.ts (oclif `execute({ dir })`, commands discovered through package.json `oclif.commands`). Run: `node apps/hosting/dist/cli/index.js --help` -> COMMANDS lists reconcile, tenant-create, tenant-list, tenant-remove, tenant-resume, tenant-suspend."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "`tenant-create` is a front for the idempotent-per-account pipeline, and a second run for the same account is reported as the existing Play rather than as a failure (RULE-cloud-12, BR-cloud-16)",
+      "where": "apps/hosting/src/cli/commands/tenant-create.ts:63-118 — the `created: false` branch prints `• this account already has a Play: <slug>` with its address and status and exits 0; the `ok: false` branch prints the provisioner's own reason and message plus the status the directory kept, and exits 1. The idempotency itself is `TenantProvisioner.create` (covered by apps/hosting/tests/provisioner.test.ts), never re-decided here."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "The CLI's composition root is real: it loads one operator's configuration, resolves the workspace-local generated Prisma client, and builds the directory, DockerClient, HttpCaddyAdminClient/EdgeRouter, provisioner and reconciler exactly as `api/server-boot.ts` does",
+      "where": "apps/hosting/src/cli/base.ts:120-160. Run with a complete `HOSTING_*` environment and `DATABASE_URL=mysql://…@127.0.0.1:13306/…` (nothing listening): `tenant-list` failed with `PrismaClientInitializationError: Can't reach database server at 127.0.0.1:13306` — i.e. every service constructed and the query reached the driver; the only thing missing was the database. CI already generates that client (.github/workflows/ci.yml:58-64) and so does docker/release/Dockerfile:71-73."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "`reconcile` runs one pass on demand, which is the operator's half of RULE-cloud-07: with the hosting mode stopped the instances keep serving, and the directory is caught up when it comes back",
+      "where": "apps/hosting/src/cli/commands/reconcile.ts — delegates to `TenantReconciler.reconcileOnce()` (the same pass `server-boot.ts` runs at boot and every 60 s), prints checked/missing/stopped/hostsUpdated/routesPublished/unreachable/orphans and every per-tenant error, and exits 1 when the pass reported any error so a script can tell a clean pass from a partial one. Orphan containers are printed as 'logged, not touched'."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "The address the CLI hands the operator is the one the customer signs into with the same aioson.com login, and it is the panel address — never an app hostname",
+      "where": "apps/hosting/src/cli/commands/tenant-create.ts:100-106 prints `EdgeRouter.tenantUrl(slug)` (= `https://<slug>.<base>`) and the line 'the customer signs in there with the same aioson.com login'; apps/hosting/src/cli/base.ts:181-198 (`tenantHostnames`) computes `tenantSubdomainHost(slug, baseDomain)` and puts it first instead of trusting the `TenantHost` row order — the reconciler files every host inside the tenant's own space as `subdomain` (apps/hosting/src/reconciler.ts:347), so after one app install the row order would otherwise decide which hostname an operator reads as 'the address'. Existing lifecycle PM2/Caddy suite green: 21 tests in apps/core/tests/lifecycle/install-caddy.test.ts + install.test.ts."
+    },
+    {
+      "ac": "AC-cloud-11",
+      "what": "The CLI republishes the host-based edge routes without ever inventing a hostname of its own",
+      "where": "apps/hosting/src/cli/commands/reconcile.ts (routesPublished) and tenant-resume.ts — both go through `EdgeRouter`, so the matcher set, the on-demand-TLS `ask` answer and the terminal fallback stay defined in apps/hosting/src/edge/routes.ts alone. No command builds a Caddy route, and no command writes a `TenantHost`: a hostname only enters the directory through the instance's own probe."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "Suspend, resume and remove are driveable by the operator, and suspend waits for an install in flight rather than interrupting it (BR-cloud-17)",
+      "where": "apps/hosting/src/cli/commands/tenant-suspend.ts (`--reason` is required because `edge/pages.ts` renders that exact string to the customer; `--force` is documented as the escape hatch for an instance whose probe stopped answering; a `busy` failure prints 'nothing changed: the Play is still serving and its routes are back in place' and exits 1) and tenant-resume.ts (prints the address it is reachable at again). The waiting itself is `TenantProvisioner.suspend`, covered by apps/hosting/tests/provisioner.test.ts."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "Data is discarded only after an explicit confirmation, and without it the command does nothing at all",
+      "where": "apps/hosting/src/cli/commands/tenant-remove.ts:45-63 returns before `getServices`. Runs, in a shell with no `HOSTING_*` variables set — the absence of any configuration error is the proof that nothing was read: `tenant-remove cliente` -> '✖ nothing was removed: cliente needs an explicit confirmation' + what removal discards + the exact line to type + the `tenant-suspend` alternative, exit 2; `tenant-remove cliente --confirm=outro` -> '✖ nothing was removed: --confirm=outro does not match cliente', exit 2; `tenant-remove cliente --json` -> `{\"ok\": false, \"reason\": \"confirm_required\", \"slug\": \"cliente\", \"status\": null}`, exit 2. For contrast, `tenant-list` in the same shell exits 2 with the HostingConfigError list ('HOSTING_OPERATOR_BEARER: is required but missing', …), which is what a command that does reach for configuration looks like."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "A suspended or failed Play is visible to the operator with the reason the customer is being shown",
+      "where": "apps/hosting/src/cli/commands/tenant-list.ts — reads every row (via `BaseCommand.listTenants`, not `listActive()`), renders SLUG/ACCOUNT/STATUS/HOSTS/VERSION with widths measured from the content, and prints `<slug>: <lastError>` under the table for every row that has one. This is what docker/hosting/README.md:228 promises ('`play-hosting tenant-list` mostra o motivo (`lastError`)')."
+    },
+    {
+      "ac": "AC-cloud-12",
+      "what": "A bad operator configuration dies in the CLI the same way it dies at API boot: by variable name, exit 2",
+      "where": "apps/hosting/src/cli/base.ts:104-118 catches `HostingConfigError` and re-raises it through `this.error(message, { exit: 2 })`. Run: `tenant-list` with no `HOSTING_*` set -> the eight missing variables listed by name, exit 2 (measured separately from the pipe)."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "The command surface matches, name for name and flag for flag, what the phase's own operator documentation promises",
+      "where": "docker/hosting/README.md:96-119 (written by the concurrent docker unit, not by this one) documents `alias play-hosting='docker compose exec hosting-api node apps/hosting/dist/cli/index.js'` and then `tenant-create --account-email=…`, `tenant-list`, `tenant-suspend cliente --reason=\"…\"`, `tenant-resume cliente`, `tenant-remove cliente --confirm=cliente`, `reconcile` — every one of them parses and behaves as documented, including 'Sem ele nada acontece: nem rota, nem container, nem linha'."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "kind": "scope_boundary",
+      "title": "The docker/hosting simulation smoke could not be run from this unit",
+      "detail": "The unit's Verification line ends in a smoke that needs the release image, the edge, `hosting-api`, a tenant container and the `docker/dev-vps` marketplace standing together, plus the base domain `*.127-0-0-1.sslip.io`. None of that is inside a CLI unit's reach, and faking it would have been the kind of parallel demo the execution invariants forbid. Everything the CLI can be held to without the stack was measured instead, including a run that reached a real Prisma driver, so what remains for the integration owner is the CLI's behaviour against live containers rather than its wiring."
+    },
+    {
+      "severity": "info",
+      "kind": "contract_decision",
+      "title": "`tenant-create --account-id` defaults to the customer's e-mail",
+      "detail": "`TenantProvisioner.create` needs an `accountId` — the key `tenants.account_id` is UNIQUE on and the whole reason 'Criar meu Play' is idempotent (RULE-cloud-12) — but the Implementation Delta gives this command only `--account-email` and `--project-id`. The aioson.com dashboard posts the real `account_id` on `POST /tenants`; an operator typing in a terminal has the e-mail. So `--account-id` exists and is optional, defaulting to the normalized e-mail, and the command rejects one longer than the 64 characters the column holds by naming the flag rather than letting the driver truncate it. Consequence, stated rather than hidden: if the same customer is created once through the dashboard and once through the CLI default, the second call does not find the first by account and fails visibly on the UNIQUE slug (`slug_unavailable`) — a refusal, never a second Play for one account."
+    },
+    {
+      "severity": "info",
+      "kind": "duplication",
+      "title": "The CLI repeats `api/server-boot.ts`'s wiring instead of sharing a factory",
+      "detail": "`cli/base.ts::getServices` builds the same seven objects `api/server-boot.ts::main` builds, with the same `EDGE_SERVER_NAME`, the same `HOSTING_DOCKER_BIN` fallback and the same relative import of the generated Prisma client. The natural shape is one `createHostingServices(config)` both call, but `api/server-boot.ts` is outside this unit's allowed files and editing it would have collided with the unit that owns it. Left as a two-line-per-object duplication that typechecks against the same types; a later slice can extract it in one move."
+    },
+    {
+      "severity": "info",
+      "kind": "api_gap",
+      "title": "`TenantDirectoryLike` has no all-status read, so `tenant-list`'s query lives in `cli/base.ts`",
+      "detail": "The directory interface exposes `listActive()` (the reconciler's read) and the by-key finders, none of which can answer 'every Play, including the suspended and the failed ones' — which is exactly what `tenant-list` is opened for. `BaseCommand.listTenants` therefore runs one `prisma.tenant.findMany({ include: { hosts: true }, orderBy: { slug: 'asc' } })` and maps it to `TenantRecord`. It sits in `base.ts` rather than in the command so the command stays a formatter, matching `apps/core/src/cli/commands/list.ts`'s precedent of a CLI reading the directory it manages. If `TenantDirectoryLike` ever grows a `list()`, this is its first caller and the mapping should move behind it."
+    },
+    {
+      "severity": "info",
+      "kind": "ux_decision",
+      "title": "Exit codes: 2 means nothing happened, 1 means it was tried and failed",
+      "detail": "A refusal (`tenant-remove` with no or a wrong `--confirm`, a malformed `--account-email`, an over-long `--account-id`) and a bad operator configuration exit 2 — the same code `api/server-boot.ts` uses for `HostingConfigError`. An operation that reached the provisioner and came back `ok: false` exits 1. A `reconcile` pass that reported per-tenant errors also exits 1. This is not stated in the plan; it is the contract an operator's script will end up depending on, so it is recorded here."
+    },
+    {
+      "severity": "info",
+      "kind": "ux_decision",
+      "title": "`tenant-list` probes each live instance for its release, and `--no-versions` turns that off",
+      "detail": "The VERSION column is read off the instance through the existing `createTenantVersionLookup` (a `docker inspect` for the probe token, then the instance's own `GET /api/health`), because the directory does not store the release and must not — a column here would be a copy that goes stale the moment one instance is updated (RULE-cloud-08). That is one Docker call and one HTTP round trip per tenant, in parallel, each already falling back to `-` when it cannot be answered. `--no-versions` skips them for a directory large enough that the wait is noticeable."
+    },
+    {
+      "severity": "info",
+      "kind": "language_convention",
+      "title": "Operator-facing CLI text is English; the customer-facing pages stay pt-BR",
+      "detail": "The project's interaction language is pt-BR and `edge/pages.ts` is pt-BR (`<html lang=\"pt-BR\">`) because a customer reads it. The CLI's audience is the operator, and the repository's existing CLI (`apps/core/src/cli/commands/*`) is entirely English — as are the `message` and `lastError` strings this CLI prints verbatim from the provisioner. Wrapping English provisioner sentences in pt-BR framing would have been worse than either, so the CLI follows `apps/core`. The one string that crosses the boundary is `tenant-suspend --reason`, which the operator types in the customer's language and the block page renders."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "`play-hosting` as delivered — six commands, all of them thin over the provisioner: `tenant-create --account-email=<e-mail> [--account-id=<id>] [--project-id=<id>]`; `tenant-list [--no-versions]`; `tenant-suspend <slug> --reason=<text> [--force]`; `tenant-resume <slug>`; `tenant-remove <slug> --confirm=<slug>`; `reconcile`. Every command also takes `--env-file` (also read from `HOSTING_ENV_FILE`, same variable `server-boot.ts` reads) and `--json`. Exit codes are load-bearing: 2 = refused/misconfigured, nothing happened; 1 = attempted and failed; 0 = done. `--json` puts one parsable document on stdout and every progress line on stderr. This matches docker/hosting/README.md:96-119 verbatim, which was written concurrently and needs no change.",
+      "paths": ["apps/hosting/src/cli/base.ts", "apps/hosting/src/cli/commands"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "For the smoke: `--env-file docker/hosting/.env` alone is NOT enough to run the CLI from the host. `.env.example` deliberately leaves `DATABASE_URL`, `HOSTING_EDGE_ADMIN_URL` and `HOSTING_DOCKER_BIN` to the compose file ('Não é preciso mexer'), and `http://edge:2019` only resolves inside the operator's Docker network anyway. The path that works is the one the README already documents — `docker compose exec hosting-api node apps/hosting/dist/cli/index.js …` — where compose has already put every variable in the container's environment and no flag is needed. Worth knowing before the smoke: pnpm does not link a workspace's own `bin`, so there is no `play-hosting` on PATH inside the image; the README's alias is the invocation.",
+      "paths": ["docker/hosting/README.md", "docker/hosting/.env.example"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "`tenant-create --account-id` defaults to the customer's e-mail (see the finding). If the aioson.com dashboard's `account_id` is a stable public id that an operator could reasonably be expected to paste, the README's `tenant-create` example could pass it explicitly and the default becomes a convenience for the simulation only. If it is internal, the default is the right primary path and the dashboard remains the only caller that passes a real one. Either way nothing is silently duplicated: a mismatch between the two callers surfaces as `slug_unavailable`, because `tenants.slug` is UNIQUE and is derived from the same e-mail. I assumed the second reading and finished the unit on it.",
+      "paths": ["apps/hosting/src/cli/commands/tenant-create.ts"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "`cli/base.ts` re-does `api/server-boot.ts`'s composition object for object (config -> PrismaClient by relative path -> PrismaTenantDirectory -> DockerClient(HOSTING_DOCKER_BIN) -> HttpTenantProbe -> EdgeRouter over HttpCaddyAdminClient on server 'srv0' -> TenantProvisioner -> TenantReconciler). If anyone touches that wiring — a new dependency on the provisioner, a different edge server name, a change to how the generated client is imported — it has to change in both files or the CLI and the API will disagree about the same stack. The clean fix is one exported `createHostingServices(config, logger)`, which I could not write because `api/server-boot.ts` is outside this unit's allowed files.",
+      "paths": ["apps/hosting/src/cli/base.ts", "apps/hosting/src/api/server-boot.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "This unit added no test file: the allowed-file list for phase-4-backend-hosting-cli is the eight `src/cli/**` files and nothing under `tests/`, so a `tests/cli-*.test.ts` would have been a write outside the unit. The six commands are consequently covered only by the build, the `--help` surface, the four `tenant-remove` refusal runs and the composition-root run described in the evidence — the provisioner logic behind them is covered by the existing 163 hosting tests. If the phase wants committed regression coverage of the CLI itself, the cheapest honest target is `tenant-remove`'s pre-service refusal (pure string comparison, no stack needed) and `tenantHostnames`' ordering; both are exported or reachable without Docker.",
+      "paths": ["apps/hosting/src/cli/commands/tenant-remove.ts", "apps/hosting/src/cli/base.ts"]
+    }
+  ]
+}

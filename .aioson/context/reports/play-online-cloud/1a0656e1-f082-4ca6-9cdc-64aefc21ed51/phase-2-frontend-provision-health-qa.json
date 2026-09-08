@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "c8167913-30fd-4331-b995-6441d9389bb7",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-2-frontend-provision-health",
+  "phase": "2-frontend-provision-health",
+  "started_at": "2026-09-07T08:25:40.000Z",
+  "finished_at": "2026-09-07T08:34:10.000Z",
+  "verdict": "PASS",
+  "corrections": [
+    {
+      "path": "apps/panel/app/api/provision/route.ts",
+      "summary": "As recusas da própria rota (503 provisioning_not_configured, 401 unauthorized, 400 invalid_payload) saíam com o campo `error`, enquanto as recusas delegadas saíam com `reason`. O `install.sh` extrai APENAS `reason` de um corpo de erro (`sed -n 's/.*\"reason\"...'`, scripts/install.sh:1281) e o imprime no `fail` da linha 1305 — nessas três, o operador de uma entrega headless via só `provisioning failed (HTTP 401)`, sem razão nenhuma. Renomeado para `reason`, uniformizando com o contract_change que a lane de scripts enviou a esta unidade."
+    },
+    {
+      "path": "apps/panel/tests/lib/provisioning.test.ts",
+      "summary": "Ajustada a asserção do 503 para `reason` e acrescentadas asserções de corpo nos casos 401 e 400, que antes só conferiam o status — o campo que o instalador lê ficava sem cobertura."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-headless-first-run",
+      "ac": "AC-cloud-05",
+      "path": "apps/panel/lib/provisioning.ts",
+      "summary": "A reivindicação headless grava a instalação em DUAS escritas (firstRun cria a linha com um uuid próprio; finalizeInstallation depois a sobrescreve com o id que foi registrado no aioson.com). Se a segunda escrita falhar, a instalação fica reivindicada localmente com um `aiosonPlayId` que o aioson.com nunca ouviu falar, sem o vínculo `ws:<projectId>` e sem NENHUMA linha de auditoria — a exceção sobe antes do `audit.emit('panel_provisioned')`. A correção certa é passar o id para `firstRun` e gravar tudo numa escrita só, o que exige `apps/panel/lib/installation-store.ts`, fora dos arquivos desta unidade.",
+      "failure_scenario": "Provado com o próprio harness da rota, fazendo `prisma.installation.update` lançar 'P1017 server has closed the connection' (queda momentânea do Postgres entre o INSERT e o UPDATE): POST /api/provision com token válido e project_id 'proj_42' → o fetch da troca sai e o aioson.com CONSOME o token e registra a instalação sob o id enviado; a linha local é criada com `ownerUserId: usr_c` mas mantém o uuid gerado pelo store (`aiosonPlayId !== o id enviado`), `vpsHostname` continua o hostname (sem `ws:proj_42`), `auditRows` fica vazio, e a rota devolve 500 sem `reason`. O `install.sh` aborta com saída 1 ('the customer has no access to this install'), mas a instalação ESTÁ reivindicada: o retry devolve 409 e o token já foi queimado. Consequência duradoura: `checkWorkspaceMembership` (auth-actions.ts:445) consulta `/installations/by-id/<id>/members` com o id local divergente e recebe 404, então nenhum membro OWNER/ADMIN do workspace consegue entrar — só o dono, por coincidência de `ownerUserId`. E a trilha, única testemunha de uma VPS sem ninguém olhando (BR-cloud-07), não registra a reivindicação que de fato aconteceu."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-headless-first-run",
+      "ac": "AC-cloud-05",
+      "path": "apps/panel/lib/provisioning.ts",
+      "summary": "Os dois ramos `already_claimed` — o de antes da troca (token intacto) e o da corrida perdida depois da troca (token consumido) — devolvem a MESMA `reason`, e é só isso que o `install.sh` lê. A distinção existe apenas no `errorMessage`, que o instalador descarta.",
+      "failure_scenario": "Dois `install.sh --provision-token` correndo na mesma VPS: o segundo passa pelo pre-check, gasta o token na troca do aioson.com e só então perde a corrida no `firstRun`. A rota responde 409 `already_claimed`, e o `install.sh` (scripts/install.sh:1299) imprime 'this install already has an owner — the provisioning token was not used' como AVISO NÃO-FATAL. O operador conclui que o token do cliente continua válido, tenta de novo e recebe 410 token_reused — e o cliente ficou sem instalação e sem token. O `errorMessage` desta unidade diz 'token was consumed' com todas as letras, mas o campo não atravessa a fronteira."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-headless-first-run",
+      "ac": "AC-cloud-05",
+      "path": "apps/panel/app/api/provision/route.ts",
+      "summary": "As recusas de autorização da própria rota (segredo ausente, `x-internal-auth` errado, corpo inválido) não emitem auditoria nenhuma, enquanto todo ramo de recusa de token emite `panel_provision_rejected`. O 'auditoria em cada ramo' do done-when fica valendo só abaixo do portão.",
+      "failure_scenario": "A rota está atrás do Caddy em play.<domínio> (o matcher do middleware.ts exclui `/api`, e não há gate de sessão em route handlers). Alguém de fora bate em POST /api/provision com um `x-internal-auth` qualquer: a resposta é 401 e nada — nem uma linha — fica registrado. Numa VPS entregue sem ninguém olhando uma tela, o dono não tem como distinguir depois 'ninguém tentou' de 'tentaram e erraram o segredo'. Nota deliberada de contrapeso: auditar requisição não autenticada abre vetor de inundação da trilha, então o desenho aqui é uma escolha, não um esquecimento óbvio — mas é uma escolha que o plano não registrou."
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 37 arquivos, 502 testes, depois das correções. `tests/lib/provisioning.test.ts` (26 testes citando AC-cloud-05) e `tests/lib/health-route.test.ts` (6 testes citando AC-cloud-14) verdes. Rodada duas vezes: antes das correções (502 passando) e depois (502 passando)."
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit limpo, incluindo os três novos valores de AuditAction contra o client Prisma regenerado."
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS — 79 arquivos, 657 testes (12 skipped). Inclui `installations.health` / `buildInstallationHealth`, que é o que a rota /api/health consome, e o `/health` de loopback do core (api/server.ts:46 `fastify.get('/health', ...)` intocado, AC-cloud-14)."
+    },
+    {
+      "type": "test",
+      "command": "MARKETPLACE_PORT=15099 node docker/dev-vps/marketplace/server.mjs  +  vitest ad-hoc contra 127.0.0.1:15099 (arquivo de rascunho removido depois)",
+      "result": "PASS — 4 asserções de IF-cloud-06 contra o provedor SIMULADO DE VERDADE em execução, não contra Responses escritas à mão: (1) token válido com project_id troca uma vez devolvendo ownerEmail normalizado e projectId 'proj_42', e o segundo uso do mesmo token cai em `token_reused`; (2) `ttl_minutes: 0` produz `token_expired`; (3) token inexistente produz `token_invalid`; (4) o `ownerUserId` que a troca devolve é IDÊNTICO ao `payload.user_id` que o `HttpAiosonComClient.exchangeCredentials` real obtém para o mesmo e-mail. A (4) é a que fecha o AC-cloud-05: é exatamente o par que `requirePanelAccess` compara (auth-actions.ts), então o cliente provisionado sem navegador é reconhecido como dono no `/login`."
+    },
+    {
+      "type": "test",
+      "command": "vitest ad-hoc com `prisma.installation.update` lançando (arquivo de rascunho removido depois)",
+      "result": "CONFIRMA o finding medium: linha criada com dono, `aiosonPlayId` divergente do id enviado ao aioson.com, sem `ws:proj_42`, `auditRows` vazio, rota lançando 500."
+    },
+    {
+      "type": "code",
+      "detail": "Caminho AC-cloud-05 lido de ponta a ponta na árvore, não assumido: middleware.ts tem matcher `/((?!api|_next|_vercel|.*\\..*).*)` — não intercepta /api/provision nem emite cookie ali (o teste de 'nenhum set-cookie' é real, não vacuidade). `app/(panel)/layout.tsx` exige apenas sessão válida + linha de instalação, sem passo de workspace, então `loginAction` → `requirePanelAccess` (ownerUserId bate) → redirect('/apps') funciona para a instalação nascida headless. `firstRunAction` continua fechado depois da reivindicação (`existing` → /login?claimed=1), então a porta do primeiro acesso manual não fica aberta para um estranho."
+    },
+    {
+      "type": "code",
+      "detail": "AC-cloud-14 conferido do outro lado da costura: `apps/core/src/api/routers/installations.ts` expõe `health` como `protectedProcedure.query` delegando a `buildInstallationHealth`, e o shape de `InstallationHealth` (version, aiosonPlayId, busy, components, hostnames) casa com o `InstallationHealthPayload` que a rota do painel declara e repassa verbatim. `queryCall('installations.health', null)` é GET com `x-internal-auth`, coerente com o procedure."
+    },
+    {
+      "type": "code",
+      "detail": "As duas variáveis de ambiente novas chegam de fato ao processo do painel: `scripts/install.sh:581` e `:592` fazem `upsert_env_var PLAY_RELEASE_VERSION` / `PLAY_PROBE_TOKEN`, `write_cloud_env` roda na linha 1345 (antes dos serviços e do `claim_provisioning_token` da 1374) e a unit do painel usa `EnvironmentFile=$ROOT/.env` (:1084). Ou seja, a nota do implementador sobre `releaseVersion()` depender do instalador está honrada no `install.sh` que já existe — não é dívida pendente."
+    },
+    {
+      "type": "code",
+      "detail": "Contrato do simulado conferido contra o cliente linha a linha (docker/dev-vps/marketplace/server.mjs:463-508): 200 {owner_user_id, owner_email, project_id|null}, 410 com `code` E `error`, 404 {error:'token_invalid'}, 429 no modo provision_rate_limited. O 429 cai no ramo `!res.ok` do cliente e vira `aioson_com_unavailable` — retentável com o MESMO token, que é o desfecho correto porque o simulado recusa antes de consumir."
+    },
+    {
+      "type": "files",
+      "detail": "Corrigidos 2 de no máximo 3 arquivos permitidos, ambos da unidade: apps/panel/app/api/provision/route.ts e apps/panel/tests/lib/provisioning.test.ts. Nenhum arquivo fora da unidade foi tocado; os dois arquivos de rascunho criados para produzir evidência foram removidos (git status limpo em apps/panel/tests)."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "O corpo de erro de POST /api/provision agora usa `reason` em TODAS as recusas, inclusive as três da própria rota, que antes saíam com `error`: 503 `reason:'provisioning_not_configured'`, 401 `reason:'unauthorized'`, 400 `reason:'invalid_payload'`. Os ramos delegados (409 already_claimed, 410 token_reused/token_expired, 404 token_invalid, 502 aioson_com_unavailable) já usavam `reason` e não mudaram. O `install.sh` não precisa de ajuste — ele já lê só `reason` — mas passa a imprimir a razão nessas três, que era o pedido do contract_change da lane de scripts.",
+      "paths": ["apps/panel/app/api/provision/route.ts", "scripts/install.sh"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O smoke headless no docker/dev-vps continua sendo do dono da integração, mas o que ele ainda pode reprovar ficou menor: rodei o marketplace simulado DE VERDADE (node docker/dev-vps/marketplace/server.mjs) e exercitei IF-cloud-06 contra ele com o cliente real do painel — válido+workspace, reutilizado, vencido, inexistente — e confirmei que o `owner_user_id` da troca é bit a bit o mesmo `payload.user_id` que o `exchangeCredentials` real devolve para aquele e-mail, que é o par exato comparado por `requirePanelAccess`. O que o smoke ainda prova e eu não pude provar aqui: o Next em standalone servindo /api/provision e /api/health atrás do Caddy, o `EnvironmentFile` do systemd entregando PLAY_PROBE_TOKEN/PLAY_RELEASE_VERSION ao processo, e a migration 0023 aplicada num banco real (os três valores novos de AuditAction). Lembrando o ponto do backend: o serviço `vps` do compose tem `environment:` explícito, então é `docker compose exec -e PLAY_PROVISION_TOKEN=<t> vps vps-provision`.",
+      "paths": ["docker/dev-vps/docker-compose.yml", "apps/panel/app/api/provision/route.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O finding medium (divergência de aiosonPlayId quando a segunda escrita falha) tem correção óbvia e barata, mas ela mora fora dos arquivos desta unidade: fazer `PrismaInstallationStore.firstRun` aceitar o `aiosonPlayId` (e opcionalmente o `vpsHostname`) em vez de gerar um uuid próprio, em apps/panel/lib/installation-store.ts. Aí a reivindicação headless vira UMA escrita e não existe janela em que a linha local e o registro no aioson.com discordem — e o `panel_provisioned` passa a ser a última coisa que pode falhar, em vez da primeira coisa a ser pulada. O caminho interativo (`firstRunAction`) não muda: ele passaria `uuidv7()` explicitamente.",
+      "paths": ["apps/panel/lib/installation-store.ts", "apps/panel/lib/provisioning.ts"]
+    }
+  ]
+}

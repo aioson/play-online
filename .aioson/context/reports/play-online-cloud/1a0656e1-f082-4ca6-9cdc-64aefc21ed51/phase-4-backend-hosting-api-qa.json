@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "61b5f176-51e6-48a2-8096-3349cf1b93b6",
+  "unit": "phase-4-backend-hosting-api",
+  "phase": "4-backend-hosting-api",
+  "wave": 8,
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-09-07T17:48:30Z",
+  "finished_at": "2026-09-07T18:01:55Z",
+  "verdict": "FAIL",
+  "capabilities": ["CAP-cloud-hosting-provision"],
+  "acceptance_criteria": ["AC-cloud-09", "AC-cloud-10", "AC-cloud-11", "AC-cloud-15"],
+  "findings": [
+    {
+      "severity": "high",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-11",
+      "path": "docker/hosting/edge.json",
+      "summary": "A admin API do Caddy da borda sobe em 0.0.0.0:2019 sem autenticacao, e o provisionador anexa o container da borda a rede de CADA tenant — entao qualquer processo dentro de uma instancia de cliente le e reescreve a configuracao da borda inteira. Provado ao vivo com a edge.json real (caddy:2.7.6): de um container que so estava na rede do 'tenant', um GET em /config/apps/http/servers/srv0/routes devolveu a tabela de rotas (em producao, o hostname e o upstream de todo tenant — o oposto de BR-cloud-12 'sem revelar outros tenants'), e um PUT em /config/.../routes/0 inseriu uma rota que sequestrou um host de outro tenant: o GET seguinte por aquele host respondeu 'owned-by-another-tenant' em vez do painel da vitima. O proprio Caddy avisa no boot: 'admin endpoint on open interface; host checking disabled' e 'enforce_origin: false' — a lista `origins` do edge.json nao e barreira nenhuma (e ainda por cima ja inclui `hosting-edge:2019`). O comentario de apps/hosting/src/provisioner.ts:88-94 afirma que essa exposicao esta fechada ('o instance nunca entra na rede do operador: e la que a admin API da borda escuta sem autenticacao') — a intencao esta certa, mas a borda escuta em TODAS as interfaces, inclusive na da rede do tenant onde ela mesma foi anexada. Fora do alcance de correcao desta unidade: o conserto e trocar o transporte da admin (socket unix compartilhado por volume, ou `admin.identity` + mTLS), o que exige suporte no HttpCaddyAdminClient de apps/core (packages/core, fora dos arquivos desta unidade). Mitigacao parcial imediata, dentro do plano: canal so-catalogo ja limita quem roda codigo na instancia (PLAY_CHANNELS='catalog'), mas um app do catalogo comprometido basta.",
+      "evidence": "docker run caddy:2.7.6 com docker/hosting/edge.json; log de boot: {\"logger\":\"admin\",\"msg\":\"admin endpoint started\",\"address\":\"0.0.0.0:2019\",\"enforce_origin\":false} + {\"msg\":\"admin endpoint on open interface; host checking disabled\"}; docker network connect <rede-do-tenant> <edge> (o que o provisionador faz em provisioner.ts:745); de dentro do container do tenant: wget http://<edge>:2019/config/apps/http/servers/srv0/routes -> 200 com a tabela completa; curl -X PUT .../routes/0 -> HTTP 200; wget --header 'Host: victim.example.test' http://<edge>:80/ -> 'owned-by-another-tenant'."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-12",
+      "path": "docker/hosting/.env.example",
+      "summary": "HOSTING_DOCKER_NETWORK e lido, validado e exposto como config.dockerNetwork (apps/hosting/src/config.ts:188,258) e nunca usado por codigo nenhum: nem o provisionador nem o reconciliador o consultam (grep so acha a definicao). O que ele realmente configura hoje e o nome da rede externa do compose — util, mas nao o que o nome sugere ao operador, que pode achar que ela decide onde os tenants nascem. Ou o provisionador passa a usa-lo (por exemplo como rede extra padrao) ou o campo sai de HostingConfig; os dois lados ficam em apps/hosting/src/config.ts e provisioner.ts, fora dos arquivos desta unidade.",
+      "evidence": "grep -rn 'dockerNetwork' apps/hosting/src -> apenas config.ts:44, config.ts:258 (definicao/atribuicao); nenhum consumidor."
+    }
+  ],
+  "corrections": [
+    {
+      "path": "docker/hosting/docker-compose.yml",
+      "summary": "CRITICO corrigido: o compose nao definia HOSTING_API_CONTAINER, que e opcional no schema (config.ts:204) e por isso ficava null — e com ela null o provisionador anexa a rede do tenant apenas a borda (tenantNetworkMembers(), provisioner.ts:953). A sonda de saude, porem, roda DENTRO do container hosting-api e disca http://aioson-tenant-<slug>:3003/api/health (HttpTenantProbe, provisioner.ts:165-180). Como o tenant nasce numa rede so dele e o hosting-api fica so na aioson-play-online, o nome nao resolve; waitForHealth estoura o prazo e lanca health_timeout, e TODO tenant-create/POST /tenants termina em rollback com status 'failed' — AC-cloud-09 inalcancavel na stack publicada. Verificado com Docker real: 'docker run --network aioson-play-online caddy nslookup <container-so-na-rede-do-tenant>' -> \"Can't find ...: No answer\". Adicionadas HOSTING_EDGE_CONTAINER e HOSTING_API_CONTAINER (default hosting-edge/hosting-api, iguais aos container_name), mais o repasse de HOSTING_TENANT_NETWORKS, HOSTING_TENANT_AUTH_URL e HOSTING_TENANT_AUTH_INTERNAL_URL, que so tinham como chegar a API editando o compose. Tambem corrigido o comentario do bloco networks:, que afirmava que TODA instancia de cliente vive na rede do operador — o oposto do isolamento que o provisionador implementa e documenta (RULE-cloud-05)."
+    },
+    {
+      "path": "docker/hosting/.env.example",
+      "summary": "Mesmo comentario errado sobre a rede ('onde borda, API e toda instancia se encontram') reescrito para o que o codigo faz: uma rede por tenant, com borda e API anexadas a ela. Documentadas HOSTING_TENANT_NETWORKS (vazia em producao) e HOSTING_TENANT_AUTH_URL/HOSTING_TENANT_AUTH_INTERNAL_URL — sem as duas ultimas o assistente do Catalogo nao vincula o app ao Auth e o cliente hospedado nao conclui a instalacao FREE que AC-cloud-10 pede (decisao do dono registrada na onda 5). Acrescentadas HOSTING_EDGE_CONTAINER/HOSTING_API_CONTAINER na secao 'nao e preciso mexer', com o aviso de que renomear os containers sem renomear aqui derruba todo tenant-create."
+    },
+    {
+      "path": "docker/hosting/README.md",
+      "summary": "Passo 3 ('A rede compartilhada, onde borda, API e instancias se encontram') reescrito: nenhuma instancia entra na rede da stack; cada tenant nasce em aioson-tenant-<slug>-net e o provisionador anexa a ela a borda e a API, com os nomes vindos de HOSTING_EDGE_CONTAINER/HOSTING_API_CONTAINER. Secao 'Simulacao local' corrigida em dois pontos que impediam o smoke documentado de completar: (a) o .env de bancada nao setava HOSTING_TENANT_NETWORKS, entao a instancia — sozinha na propria rede — nao alcancava http://marketplace:8080, e sem registro no aioson.com simulado waitForHealth nunca recebe aiosonPlayId (verificado: 'marketplace' so resolve dentro de aioson-play-online, docker inspect aioson-marketplace); (b) faltavam HOSTING_TENANT_AUTH_URL/HOSTING_TENANT_AUTH_INTERNAL_URL apontando para o Auth de bancada, e o passo 1 subia so o servico 'marketplace' do dev-vps, sem o 'vps' que hospeda esse Auth em aioson-vps:3001 (par identico ao ja usado em docker/dev-vps/README.md:413-414)."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "docker/hosting/docker-compose.yml agora define HOSTING_EDGE_CONTAINER e HOSTING_API_CONTAINER. A segunda nao era opcional na pratica: sem ela o hosting-api nunca entra na rede do tenant e a sonda de saude do provisionamento nao alcanca a instancia, entao todo POST /tenants respondia 200 com status 'failed' e lastError 'the instance never answered its health probe' depois do rollback. Quem for rodar o smoke da fase precisa de um .env que carregue essas duas (o .env.example ja documenta) e de uma imagem de release RECONSTRUIDA: a play-online:v0.1.0-rc.1 que esta na maquina e da onda 5 e nao contem apps/hosting (verificado: /opt/aioson/play-online-src/apps tem so core, panel, portal). O Dockerfile atual ja cobre — copia apps inteiro, roda hosting prisma:generate e pnpm -r build; conferido que 'pnpm --filter hosting build' produz exatamente apps/hosting/dist/api/server-boot.js e apps/hosting/dist/cli/index.js, os dois caminhos que o compose e o README usam.",
+      "paths": ["docker/hosting/docker-compose.yml", "docker/hosting/.env.example", "docker/release/Dockerfile"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O smoke da simulacao (borda + marketplace do dev-vps em *.127-0-0-1.sslip.io) NAO foi executado por esta unidade: exige a imagem reconstruida, o bearer de operador e a stack docker/hosting de pe, o que e trabalho do dono da integracao da fase. O 'done when' da unidade — suite do hosting verde servindo IF-cloud-09 e 'docker compose config' valido — foi cumprido e reexecutado depois das correcoes. O que deu para provar contra Docker real, e que o smoke deve reconfirmar: a borda com a edge.json real sobe, a TLS sob demanda esta viva e pergunta exatamente GET http://hosting-api:5191/edge/ask?domain=<host> (AC-cloud-11), e o sidecar docker-cli entrega um binario que roda dentro da imagem de release (Docker version 27.5.1).",
+      "paths": ["docker/hosting/README.md", "docker/hosting/edge.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "A admin API da borda sem autenticacao, alcancavel de dentro da rede de cada tenant (finding alto, com sequestro de host provado ao vivo), precisa de decisao antes do primeiro cliente real. O conserto natural — admin em socket unix compartilhado por volume, ou admin.identity + mTLS — cai em apps/core (HttpCaddyAdminClient so fala HTTP hoje) e em docker/hosting/edge.json + o compose, ou seja, atravessa esta unidade e a do provisionador. O dossie ja registrou na onda 7 que o tema 'vale um passe do Pentester antes do primeiro cliente real'; o que mudou e que agora ha exploracao demonstrada, nao suspeita, e que a mitigacao que o codigo acredita ter (tenant fora da rede do operador) nao fecha o buraco.",
+      "paths": ["docker/hosting/edge.json", "apps/hosting/src/provisioner.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "ac": "AC-cloud-09",
+      "what": "Suite do hosting verde servindo IF-cloud-09, antes e depois das correcoes",
+      "where": "pnpm --filter @aioson-play-online/hosting test -> 5 arquivos, 163/163 (config 28, edge-routes 21, reconciler 14, provisioner 46, api-server 54); reexecutada apos as tres correcoes com o mesmo resultado. pnpm typecheck limpo nos 5 workspaces."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "POST /tenants delegando ao provisionador, com a idempotencia por conta e a falha como motivo",
+      "where": "Lido apps/hosting/src/api/server.ts:205-239: 201 quando result.created, 200 quando o Play ja existia (RULE-cloud-12), e uma falha pos-rollback vira 200 com status 'failed' + lastError + reason em vez de 5xx. Coberto por tests/api-server.test.ts (201, 200 existente, 200 failed com row, 200 failed sem row, 400 para corpo que nao e conta com provisioner.calls vazio). Nenhuma decisao de ciclo de vida foi reimplementada no handler."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "DEFEITO CRITICO encontrado e corrigido: a stack publicada nao conseguia provisionar nenhum tenant",
+      "where": "docker-compose.yml nao passava HOSTING_API_CONTAINER (opcional em config.ts:204), entao tenantNetworkMembers() (provisioner.ts:953) anexava so a borda a rede do tenant, enquanto waitForHealth (provisioner.ts:818) disca a instancia de dentro do hosting-api. Provado com Docker real: container so na rede propria + 'docker run --network aioson-play-online caddy nslookup <ele>' -> \"Can't find: No answer\". Corrigido no compose; veja corrections[]."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "Modo hospedagem parado nao tira Play do ar, e ao voltar reconcilia",
+      "where": "Lido server-boot.ts:119-135: uma passada de reconciliacao antes do intervalo, dentro de try/catch que so loga (RULE-cloud-07), e /health deliberadamente independente do diretorio (server.ts:363), para o healthcheck do container nao reiniciar a API porque o MariaDB esta lento. A topologia sustenta a promessa: no compose a borda e a API sao servicos separados e cada tenant e container irmao com --restart unless-stopped, entao 'docker stop hosting-api' nao toca em borda nem em instancia."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "A borda real sobe com a edge.json da unidade e serve os dois esquemas",
+      "where": "docker run caddy:2.7.6 com docker/hosting/edge.json montada: 'server running name=srv0 protocols=[h1 h2 h3]', HTTP/3 em :443, 'automatic HTTP->HTTPS redirects are disabled' e 'skipping automated certificate management' — exatamente o desenho pedido (rotas publicadas em runtime pela admin API, sem gestao proativa de certificado, e :80 servindo em claro para o fallback HTTP-only de AC-cloud-11). O host <slug>.<base> chega ao painel pela reescrita de Host em buildTenantRoutes, que e da unidade do provisionador e ja tem cobertura em tests/edge-routes.test.ts."
+    },
+    {
+      "ac": "AC-cloud-11",
+      "what": "Certificado segue registro, nunca requisicao — fio conferido ponta a ponta contra o Caddy real",
+      "where": "Handshake TLS com SNI desconhecido contra a borda real produziu no log: ask_endpoint 'http://hosting-api:5191/edge/ask', domain 'loja.exemplo.test' — a URL exata que server.ts:308-326 responde e que tests/api-server.test.ts assere contra HOSTING_API_HOST/HOSTING_API_PORT. Do lado do servidor: 200 para host registrado, 200 dentro de *.<slug>.<base>, 200 para CNAME do cliente, 404 vazio para desconhecido, 404 sem domain, e 404 (nunca aberto) enquanto o diretorio lanca."
+    },
+    {
+      "ac": "AC-cloud-11",
+      "what": "Host desconhecido devolve 'Play nao encontrado' sem citar vizinho, e a config estatica nao pode divergir da pagina",
+      "where": "server.ts:344-355 + tests: 404 text/html com o texto e sem nenhum slug; o teste de drift compara routes de docker/hosting/edge.json com buildNotFoundRoute() por igualdade. Confirmado lendo edge/routes.ts:220-243 que a rota terminal e a unica estatica e que EdgeRouter insere sempre em routes/0, entao rota de tenant nunca fica atras do fallback. RESSALVA: a promessa de nao revelar outros tenants vale para a porta 80/443; pela admin API da borda a tabela inteira e legivel de dentro da rede de qualquer tenant (finding alto)."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "Suspender espera o pipeline; suspenso mostra o motivo do operador nos dois temas; remover exige o slug digitado",
+      "where": "server.ts:238-278 delega a TenantProvisioner.suspend/resume/remove sem reimplementar gate nenhum, com LIFECYCLE_STATUS mapeando busy->423, invalid_state/confirm_mismatch->409, not_found->404, docker/edge->502. /blocked/:slug (server.ts:333-352) so mostra lastError quando status==='suspended', escapa o texto e cai na pagina de suspensao ate quando o diretorio esta ilegivel. Testes cobrem 423 com a mensagem, --force repassado, 404, 409, 502, reason escapada, falha de provisionamento nao exibida ao cliente de um Play vivo, slug desconhecido caindo em 'Play nao encontrado' sem nomear vizinho, e DELETE sem corpo tratado como nao confirmado."
+    },
+    {
+      "ac": "AC-cloud-12",
+      "what": "'docker compose config' valido em docker/hosting, com as variaveis novas resolvendo",
+      "where": "docker compose config --quiet -> exit 0, sem warning, antes e depois das correcoes. Render conferido: HOSTING_API_CONTAINER=hosting-api, HOSTING_EDGE_CONTAINER=hosting-edge (iguais aos container_name), HOSTING_TENANT_* vazias — e vazio e tratado como ausente por loadHostingConfig (withoutBlanks), coberto por config.test.ts 28/28, entao a stack de producao nao muda de comportamento."
+    },
+    {
+      "ac": "AC-cloud-12",
+      "what": "O sidecar docker-cli entrega um cliente que roda de fato na imagem de release",
+      "where": "Reproduzido o passo do compose: docker:27-cli copiando /usr/local/bin/docker para um volume, volume montado :ro em /opt/docker-cli na play-online:v0.1.0-rc.1 e executado -> 'Docker version 27.5.1, build 9f9e405'. HOSTING_DOCKER_BIN aponta para esse caminho e e lido tanto por server-boot.ts:57-60 quanto pelo base.ts da CLI."
+    }
+  ],
+  "verification": {
+    "commands": [
+      {
+        "command": "pnpm --filter @aioson-play-online/hosting test",
+        "result": "PASS",
+        "detail": "163/163 em 5 arquivos; reexecutado apos as correcoes"
+      },
+      {
+        "command": "pnpm typecheck",
+        "result": "PASS",
+        "detail": "packages/shared, apps/core, apps/panel, apps/portal, apps/hosting — todos limpos"
+      },
+      {
+        "command": "docker compose config (docker/hosting)",
+        "result": "PASS",
+        "detail": "exit 0 sem warning, antes e depois das correcoes"
+      },
+      {
+        "command": "pnpm --filter @aioson-play-online/hosting build",
+        "result": "PASS",
+        "detail": "produz dist/api/server-boot.js e dist/cli/index.js, os caminhos que o compose e o README invocam"
+      },
+      {
+        "command": "smoke da simulacao (docker/hosting + marketplace do dev-vps)",
+        "result": "NOT_RUN",
+        "detail": "Fora do 'done when' da unidade e dependente da imagem de release reconstruida, do bearer de operador e da stack de pe — e do dono da integracao da fase. Partes verificaveis isoladamente foram exercitadas contra Docker real e estao em evidence[]."
+      }
+    ]
+  }
+}

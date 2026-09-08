@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "de2d8b93-7a82-4499-b4a8-36a1ddf6a278",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-2-frontend-domains",
+  "started_at": "2026-09-07T08:38:00Z",
+  "finished_at": "2026-09-07T08:53:00Z",
+  "verdict": "PASS",
+  "capabilities": ["CAP-cloud-managed-hint", "CAP-cloud-channel-config"],
+  "acceptance_criteria": ["AC-cloud-07", "AC-cloud-06"],
+  "files_changed": [
+    "apps/panel/lib/domain-actions.ts",
+    "apps/panel/tests/lib/domain-actions.test.ts",
+    "apps/panel/components/features/DomainConnectFlow.tsx",
+    "apps/panel/app/(panel)/domains/connect/page.tsx",
+    "apps/panel/app/(panel)/settings/page.tsx",
+    "apps/panel/app/api/github/callback/route.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json"
+  ],
+  "summary": "AC-cloud-07: domain-actions gained getDomainTargetAction() (queryCall domains.target, IF-cloud-04) and probeHostnameAction(hostname, expected:{kind:'ip'|'cname', value}) matching the new core probe contract (resolvedValues/expected). DomainConnectFlow now has two modes decided by the target: edge mode shows a read-only CNAME record to PLAY_EDGE_TARGET (no manual IP field), validates CNAME propagation with its own wrong_target/unresolved voices, and step 3 says HTTPS is issued by the edge after propagation with no local 'retry now'; IP mode is byte-for-byte the flow of today (AC-refound-04 preserved). A refused edge target (core PRECONDITION_FAILED) renders an error card instead of silently falling back to IP mode. AC-cloud-06: the GitHub OAuth callback answers 404 before any token exchange when resolveChannelConfig says the Repository channel is off (RULE-cloud-04, BR-cloud-09); Settings' Installation card gained read-only rows Canais ativos, Destino da borda and Versão da release from PLAY_CHANNELS/PLAY_EDGE_TARGET/PLAY_RELEASE_VERSION (i18n keys for these rows pre-existed in both locales; the edge/cname guide keys were added to both locales).",
+  "verification": [
+    {
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "38 files, 523 tests green — includes domain-actions.test.ts (26 tests) with AC-cloud-07 cases (target in both modes, refused edge target surfaces as error, CNAME probe wrong_target/resolved with typed expected forwarded intact) and the AC-cloud-06 callback cases (404 with PLAY_CHANNELS=catalog even with a code present; 307 redirect behaviour intact under default config), plus the untouched channel-config and two-channel-curation suites citing AC-cloud-06."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "79 files, 657 tests green (dns-probe and domains-onboarding suites of the dependency unit still pass against the contract this unit consumes)."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/panel run typecheck",
+      "result": "PASS",
+      "detail": "tsc --noEmit clean."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "text": "The manual smoke with a real domain (PLAY_EDGE_TARGET set → guide shows and validates the CNAME; unset → IP as today) and the visual smoke with PLAY_CHANNELS=catalog on the real panel could not be run in this lane environment (no real VPS/domain/edge). Unit-level evidence covers both modes against IF-cloud-04 simulated; the smoke remains for the integration owner per the phase verification."
+    },
+    {
+      "severity": "info",
+      "text": "The AC-cloud-06 callback-404 test lives in apps/panel/tests/lib/domain-actions.test.ts (clearly-labelled describe) because that is the only test file in this unit's contract while the unit also owns the callback route. Relocate to a dedicated route test file if the integration owner prefers."
+    }
+  ],
+  "evidence": [
+    "apps/panel/tests/lib/domain-actions.test.ts — 'AC-cloud-07: the guide target is the edge CNAME when the core says so', 'AC-cloud-07: probing in edge mode sends the CNAME expectation and maps every state', 'AC-cloud-07: a refused edge target surfaces as an error, never as a silent IP fallback'",
+    "apps/panel/tests/lib/domain-actions.test.ts — 'GET /api/github/callback under channel configuration (AC-cloud-06)': 404 with channel off before any exchange; redirect intact under default config",
+    "apps/panel/components/features/DomainConnectFlow.tsx — PointCnameStep (CNAME record, no IP field), EdgeHttpsStep (edge issues HTTPS, no local retry), CnameStatusBadge (wrong_target voices); IP-mode components unchanged",
+    "apps/panel/app/(panel)/settings/page.tsx — Canais ativos / Destino da borda / Versão da release rows in the Installation card, read-only from env"
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "probeHostnameAction changed signature: (hostname, expected: {kind:'ip'|'cname', value}) and now returns {status, resolvedValues, expected} — matching the new core domains.probe contract; status gained 'wrong_target'. getPublicIpAction and the core domains.publicIp stay untouched (Settings/pre-edge callers). DomainConnectFlow props changed from {detectedIp, detectionFailed} to {target: {kind:'ip', detectedIp}|{kind:'cname', target}}; the only consumer (domains/connect/page.tsx) was updated in this unit.",
+      "paths": [
+        "apps/panel/lib/domain-actions.ts",
+        "apps/panel/components/features/DomainConnectFlow.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Manual/visual smokes pending on a real installation: (1) domain guide with a real domain, with and without PLAY_EDGE_TARGET; (2) panel with PLAY_CHANNELS=catalog — nav/empty state catalog-only, /repository unavailable, GitHub callback 404. Unit tests cover all of these against simulated boundaries.",
+      "paths": []
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Settings shows the release version straight from PLAY_RELEASE_VERSION with the i18n 'releaseVersionUnknown' fallback instead of provisioning.releaseVersion()'s '0.0.0-dev' marker: on an operator-facing read-only row, 'desconhecida' is honest while '0.0.0-dev' would look like a real version. The probe (/api/health) keeps using releaseVersion().",
+      "paths": ["apps/panel/app/(panel)/settings/page.tsx"]
+    }
+  ]
+}

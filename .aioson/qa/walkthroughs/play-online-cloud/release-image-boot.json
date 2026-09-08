@@ -1,0 +1,17 @@
+{
+  "name": "release-image-boot",
+  "feature": "play-online-cloud",
+  "url": "http://localhost:13103",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    { "do": "goto", "url": "/", "ac": "AC-cloud-08", "note": "PRÉ-CONDIÇÃO (AC-cloud-08, RULE-cloud-03): a imagem da release no ar sozinha pelo perfil `image` do docker/dev-vps — `PLAY_IMAGE=play-online:<tag> docker compose --profile image up -d` com o `mariadb:11` ao lado, PLAY_PROBE_TOKEN=simulacao-probe-token-0123456789abcdef e PLAY_RELEASE_VERSION igual à tag; painel publicado em 13103, Caddy da imagem em 18080. Um app FREE (flow-deck) já instalado pelo Fluxo 1 nessa instância (README do dev-vps § Subir a imagem de release)." },
+    { "do": "expect", "url": "/login", "ac": "AC-cloud-08", "note": "a imagem subiu, migrou o banco e o painel responde já reivindicado (token de provisionamento consumido no boot)" },
+    { "do": "eval", "expression": "(async()=>{const r=await fetch('/api/health',{headers:{authorization:'Bearer simulacao-probe-token-0123456789abcdef'}});const j=await r.json();return 'version='+j.version+' components='+Object.values(j.components||{}).filter((v)=>v!=='ok'&&v!=='degraded').length+'-down claimed='+(j.aiosonPlayId?'yes':'no')})()", "contains": "version=v0.1.0-rc", "ac": "AC-cloud-08", "note": "a sonda autenticada devolve a versão gravada na imagem (a tag do build) e o id registrado no boot" },
+    { "do": "eval", "expression": "(async()=>{const r=await fetch('/api/health');return 'anon='+r.status})()", "equals": "anon=401", "ac": "AC-cloud-14", "note": "sem o token a sonda não diz nada" },
+    { "do": "goto", "url": "http://flow-deck.127-0-0-1.sslip.io:18080/", "ac": "AC-cloud-08", "note": "o app FREE instalado na imagem responde pelo Caddy da própria imagem, em HTTP puro (a borda termina TLS no modo hospedagem)" },
+    { "do": "wait", "target": "role=heading[name=\"Entrar no Flow Deck\"]", "timeout": 30000, "ac": "AC-cloud-08" },
+    { "do": "screenshot", "name": "release-image-app" }
+  ]
+}

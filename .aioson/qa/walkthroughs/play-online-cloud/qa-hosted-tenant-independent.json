@@ -1,0 +1,58 @@
+{
+  "name": "qa-hosted-tenant-independent",
+  "feature": "play-online-cloud",
+  "url": "https://cliente.127-0-0-1.sslip.io:8443",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 140,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "ac": "AC-cloud-10",
+      "note": "PRÉ-CONDIÇÕES: stack `docker/hosting` no ar em simulação com o tenant `cliente` provisionado pela CLI do operador, e a bancada `docker/dev-vps` servindo o marketplace simulado. O endereço é o que o cliente recebeu — `<slug>.<base>` — e ele chega à instância pela borda comum, com TLS sob demanda. Rode com `--cdp` (Chrome com `--ignore-certificate-errors`): o emissor da borda é o interno do Caddy."
+    },
+    { "do": "expect", "contains": "Login", "ac": "AC-cloud-10", "note": "não existe tela de boas-vindas exclusiva de tenant: é o login do painel v1" },
+
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente@simulacao.test", "note": "o mesmo login aioson.com do VPS próprio" },
+    { "do": "fill", "target": "role=textbox[name=\"Password\"]", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "ac": "AC-cloud-10" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "ac": "AC-cloud-10", "note": "a server action atravessou a borda com o Host que o cliente digitou — prova de que a rota por host chega íntegra à instância certa" },
+
+    { "do": "expect", "visible": "role=link[name=\"Apps\"][exact]", "ac": "AC-cloud-10", "note": "painel v1, o mesmo do VPS" },
+    { "do": "expect", "visible": "role=link[name=\"Catálogo\"][exact]", "ac": "AC-cloud-10" },
+    { "do": "expect", "visible": "role=link[name=\"Domínios\"][exact]", "ac": "AC-cloud-10" },
+    { "do": "expect", "visible": "role=link[name=\"Configurações\"][exact]", "ac": "AC-cloud-10" },
+    { "do": "expect", "target": "role=link[name=\"Repositório\"][exact]", "count": 0, "ac": "AC-cloud-06", "note": "a instância nasceu com PLAY_CHANNELS=catalog: a navegação mostra só os canais ativos" },
+    { "do": "expect", "contains": "Instalar do Catálogo", "ac": "AC-cloud-06", "note": "o estado da página de apps oferece só o canal ligado" },
+    { "do": "screenshot", "name": "painel-do-tenant" },
+
+    { "do": "goto", "url": "/repository", "ac": "AC-cloud-06", "boundary": "GET /repository -> 200" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Canal indisponível nesta instalação", "ac": "AC-cloud-06", "note": "a rota do canal desligado responde com estado próprio, não com 404 genérico" },
+    { "do": "expect", "contains": "Religar o canal é uma operação de quem administra o VPS, fora do painel", "ac": "AC-cloud-06", "note": "RULE-cloud-04: nenhuma ação do painel religa o canal — o tenant não alcança a configuração" },
+    { "do": "screenshot", "name": "canal-desligado" },
+
+    { "do": "goto", "url": "/install", "ac": "AC-cloud-13" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "apps gratuitos da sua conta em uso", "ac": "AC-cloud-13", "note": "a quota que o operador configurou (HOSTING_FREE_APP_QUOTA) chegou na instância como PLAY_FREE_APP_QUOTA e é visível antes de qualquer download" },
+    { "do": "screenshot", "name": "quota-de-apps-free" },
+
+    { "do": "goto", "url": "/domains/connect", "ac": "AC-cloud-07" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "Esta instalação responde atrás de uma borda gerenciada", "ac": "AC-cloud-07", "note": "com destino de borda configurado o guia troca o IP público pelo CNAME (BR-cloud-10)" },
+    { "do": "expect", "contains": "CNAME", "ac": "AC-cloud-07" },
+    { "do": "expect", "contains": "edge.127-0-0-1.sslip.io", "ac": "AC-cloud-07", "note": "o destino é o do operador (HOSTING_EDGE_TARGET), não o IP da máquina" },
+    { "do": "screenshot", "name": "guia-de-dominio-com-borda" },
+
+    { "do": "goto", "url": "/apps", "ac": "AC-cloud-10" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "flow-deck.cliente.127-0-0-1.sslip.io", "ac": "AC-cloud-10", "note": "o app FREE instalado do mesmo build publicado mora em `*.<slug>.<base>`" },
+    { "do": "expect", "contains": "Online", "ac": "AC-cloud-10" },
+
+    { "do": "goto", "url": "https://flow-deck.cliente.127-0-0-1.sslip.io:8443/", "ac": ["AC-cloud-10", "AC-cloud-11"], "boundary": "GET / -> 200" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "screenshot", "name": "app-do-tenant-servindo" }
+  ]
+}

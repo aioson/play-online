@@ -1,0 +1,249 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "59dd7c2b-73c2-4d10-ba2f-5b0ad26dfb37",
+  "unit": "phase-4-backend-hosting-provisioner",
+  "phase": "4-backend-hosting-provisioner",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T16:55:00Z",
+  "finished_at": "2026-09-07T17:22:00Z",
+  "verdict": "PASS",
+  "capabilities": ["CAP-cloud-hosting-provision"],
+  "acceptance_criteria": ["AC-cloud-09", "AC-cloud-11", "AC-cloud-15", "AC-cloud-10"],
+  "interfaces_served": [],
+  "interfaces_consumed": ["IF-cloud-05", "IF-cloud-06", "IF-cloud-07", "IF-cloud-08"],
+  "files_changed": [
+    {
+      "path": "apps/hosting/src/edge/routes.ts",
+      "action": "create",
+      "summary": "What the edge knows about a tenant, as Caddy JSON. tenantContainerName(slug) lives here because it IS the provisioner/edge contract; everything else in Docker is suffixed from it. Two routes per tenant instead of the delta's one (finding #3): `hosting-tenant-<slug>-panel` matches `<slug>.<base>` and rewrites the upstream Host to `play.<slug>.<base>` so the address the customer was given opens the panel (AC-cloud-10) with the release image untouched; `hosting-tenant-<slug>` matches `*.<slug>.<base>` plus the customer's CNAME'd domains with the Host preserved, because that is exactly what the instance's Caddy matches its app routes on. Both are built on the core's buildDockerReverseProxyRoute so the handler chain (security headers, reverse_proxy, terminal) has one definition in the repository; only the @id and the host matcher are widened, and the Host override is applied to the handler found by name, never by index. buildBlockedRoute rewrites to /blocked/<slug> at hosting-api:5191; buildNotFoundRoute is the unmatched terminal fallback for docker/hosting/edge.json and is deliberately never posted (postRoute inserts at index 0 and it would answer for the whole platform) — it also drops HSTS, the only route that does, because it answers for hostnames the operator does not own. isHostAllowed is the whole answer of the on-demand TLS `ask`: yes for a registered hostname, yes inside a tenant's own `*.<slug>.<base>` namespace (so a just-installed app is not certificate-less until the next reconciliation pass), no for everything else including the operator's own base domain. EdgeRouter publishes/blocks/unblocks/removes in the order that never shows a customer the wrong page: the block route goes up before the live routes come down."
+    },
+    {
+      "path": "apps/hosting/src/provisioner.ts",
+      "action": "create",
+      "summary": "TenantProvisioner.create/suspend/resume/remove, plus HttpTenantProbe (IF-cloud-05 via IF-cloud-08) and the Docker naming derived from tenantContainerName. create is idempotent per account (returns the existing Play for every status except `failed`, which is retried after its leftovers are cleared — see finding #11) and runs seven steps, each pushing its undo onto the core's RollbackStack before the next: aioson.com token first (a customer who does not exist costs zero containers), then the shared network and a per-tenant network, the database volume and its mariadb:11 container, the runtime and Caddy volumes, the release image with the IF-cloud-07 environment, the join to the operator's shared network, the wait for `GET /api/health` to answer *and* to carry an aiosonPlayId, and the edge routes. Failure anywhere unwinds everything and parks the row `failed` with the daemon's own stderr as lastError (BR-cloud-11). suspend takes the routes down first so no new install can start, then waits up to 10 min for `busy: false` before stopping (BR-cloud-17), restoring the routes on timeout; `--force` is the escape hatch for an instance whose probe is dead. remove refuses anything but the typed slug and touches nothing at all until it matches. The probe token is generated here, injected into the container and stored only as SHA-256, so a live tenant's token is read back from `docker inspect` and checked against that hash. Slug allocation refuses a reserved label and the operator's own edge-target label (finding #5)."
+    },
+    {
+      "path": "apps/hosting/src/reconciler.ts",
+      "action": "create",
+      "summary": "TenantReconciler.reconcileOnce() plus a self-non-overlapping 60s timer. Per pass: `docker ps -a --filter label=aioson.tenant` (with `-a`, because a suspended tenant is a stopped container and leaving it out would mark a healthy row failed) against the directory. An active row with no container becomes `failed` with the reason; a container that exists but is down is reported, not condemned; a labelled container with no row is logged and left running, never removed. Every live tenant's routes are republished by @id unconditionally and *before* the probe, because after an edge restart that republish is the only thing putting the tenant back on the internet and it must not depend on the probe answering. The probe's reported hostnames become TenantHost rows — which is how a domain a customer connected inside their own panel becomes routed and certificated — with any hostname inside another tenant's address space dropped rather than accepted into a globally-unique column. replaceHosts runs on every pass so last_reconciled_at distinguishes a tenant being checked from one that silently stopped being checked. A Docker daemon that does not answer aborts the pass and marks nobody failed."
+    },
+    {
+      "path": "apps/hosting/src/aioson-com-client.ts",
+      "action": "modify",
+      "summary": "Carried over from this unit's earlier attempt (IF-cloud-06: POST /api/aioson-play/provisioning-tokens, every failure a typed reason rather than a throw, so BR-cloud-11 can tell 'this customer has no aioson.com account' from 'aioson.com is down'). One fix this attempt, found by the test written against the file's own stated invariant: the two messages built from what the other side sent back (a non-2xx body echo and a network error) could carry the operator bearer verbatim into tenants.last_error, the logs and an operator's screen. `redact()` now removes it — see finding #1."
+    },
+    {
+      "path": "apps/hosting/src/edge/pages.ts",
+      "action": "modify",
+      "summary": "Carried over from this unit's earlier attempt, unchanged this attempt and now covered by committed tests: 'Play não encontrado' names nobody and carries no count or suggestion (BR-cloud-12); the suspension page renders the operator's typed reason, HTML-escaped including quotes, and renders a complete page when there is no reason. Both pages ship both themes of the panel through prefers-color-scheme with no slot living in only one, and neither references a script, stylesheet or image — they are what a customer gets when the hosting API is the only thing still standing."
+    },
+    {
+      "path": "apps/hosting/tests/edge-routes.test.ts",
+      "action": "create",
+      "summary": "21 checks. Route shapes (apex Host rewrite, wildcard + normalized/de-duplicated custom hosts, security headers, base-domain normalization), the block and fallback routes, EdgeRouter's publish/block/unblock/remove orderings asserted as exact call sequences, and the `ask` written the way an attacker would try it: a look-alike label (`evilcliente.<base>`), the base domain as a prefix of somebody else's domain, a wildcard, a port, the operator's own base domain. Pages: no leak in not-found, escaping of the reason, both palettes and prefers-color-scheme in both pages, no subresource references."
+    },
+    {
+      "path": "apps/hosting/tests/provisioner.test.ts",
+      "action": "create",
+      "summary": "42 checks driving the real PrismaTenantDirectory against an in-memory client that enforces the schema's UNIQUE constraints — so BR-cloud-16 is measured where it lives and src/tenant-directory.ts gains the committed coverage the core unit's QA asked for (their finding #1). Twelve rollback cases, one per pipeline step including 'the edge accepted the first route and refused the second', each asserting zero containers, zero volumes, zero tenant networks, zero routes and a `failed` row whose lastError is the daemon's own message. Plus: the injected IF-cloud-07 environment, the per-tenant database network, secrets absent from the directory, idempotency (active and mid-provisioning), slug allocation and reserved labels, the suspend busy gate in all four of its outcomes, resume, remove with and without the typed confirmation, retry after failure, and HttpAiosonComClient / HttpTenantProbe against an injected fetch."
+    },
+    {
+      "path": "apps/hosting/tests/reconciler.test.ts",
+      "action": "create",
+      "summary": "14 checks. The republish-into-an-empty-edge path (AC-cloud-09's 'ao voltar o diretório é reconciliado'), the block route restored for a suspended tenant, pipeline-owned rows left alone, the three drift cases (container gone → failed with the reason, container stopped → reported only, orphan → logged and never removed), a Docker daemon that does not answer condemning nobody, the probed hostnames becoming TenantHost rows and reaching the edge matcher, a neighbour's hostname refused, the last_reconciled_at stamp on an unchanged pass, a probe token that does not match the recorded hash, and one tenant's failure not stopping the pass."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/hosting test",
+      "result": "PASS",
+      "detail": "vitest 2.1.9 — 4 files, 104 tests passed (27 config from the previous unit + 21 edge-routes + 42 provisioner + 14 reconciler). AC-cloud-09 is cited in 15 test titles, AC-cloud-11 in 5, AC-cloud-15 in 7, AC-cloud-10 in 1, plus BR-cloud-11/12/15/16/17 and RULE-cloud-13 in titles. Every item of the unit's done-when has a named test: rollback per step (12 parameterized cases), idempotency per account (3), suspend awaiting busy (4), `ask` only for registered hosts (5), both pages in both themes (1 covering both pages)."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm typecheck",
+      "result": "PASS",
+      "detail": "pnpm -r typecheck: packages/shared, apps/core, apps/panel, apps/portal, apps/hosting all Done. apps/hosting still typechecks without `prisma generate` having been run for it — the structural client typing the previous unit shipped is intact, and nothing this unit added imports the generated client."
+    },
+    {
+      "kind": "build",
+      "command": "pnpm --filter @aioson-play-online/hosting build",
+      "result": "PASS",
+      "detail": "tsc clean; dist now carries aioson-com-client, config, provisioner, reconciler, tenant-directory and edge/{pages,routes} with declarations and maps. The API boot unit can import all of it from dist."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/lifecycle tests/caddy",
+      "result": "PASS",
+      "detail": "23 files, 174 passed, 3 skipped (the admin-client contract suite, which needs a live Caddy). Confirms the PM2/Caddy lifecycle suite AC-cloud-10 names as its evidence is green and unaffected — but it does NOT yet cite AC-cloud-10; see finding #2."
+    },
+    {
+      "kind": "defect_found_and_fixed",
+      "command": "vitest — 'never puts the operator credential in a message an operator will read'",
+      "result": "PASS",
+      "detail": "The test was written against the invariant aioson-com-client.ts states in its own header and failed on first run: when aioson.com answers a non-2xx whose body echoes the request (a proxy error page, a WAF quoting the headers it refused, a debug handler), the bearer reached `errorMessage` verbatim — and that string is written to tenants.last_error, logged, and shown to the operator. It is the one credential that buys a provisioning token for any customer of the operator. Fixed with `redact()` on the two messages built from remote input; the test now passes and guards it."
+    },
+    {
+      "kind": "defect_found_and_fixed",
+      "command": "vitest — 'keeps the row when a removal fails halfway, so it can be run again'",
+      "result": "PASS",
+      "detail": "Second test-driven fix. `removeContainer`/`removeVolume`/`removeNetwork` were best-effort in both directions, so a `docker rm` that genuinely failed was swallowed and `remove()` reported success — dropping the directory row while the customer's container and volumes stayed on the host with nothing pointing at them. They now swallow only Docker's 'No such …' (a rollback and a removal both have to be safe to run twice) and raise everything else; `isAbsent` was narrowed to 'no such' alone so 'manifest … not found' can never read as a successful removal."
+    },
+    {
+      "kind": "defect_found_and_fixed",
+      "command": "vitest — 'rolls back completely when the edge accepts the first route and refuses the second'",
+      "result": "PASS",
+      "detail": "Third fix, found while reviewing the pipeline rather than from a failing assertion: the edge undo was pushed onto the RollbackStack *after* publishTenant, and a tenant is two routes. An edge that accepted the panel route and refused the app route would have left half an address published on a rolled-back tenant. The undo is now registered before the publish (removeTenant is idempotent) and the new twelfth rollback case measures it."
+    },
+    {
+      "kind": "design_check",
+      "command": "read docker/release/ecosystem.config.cjs and docker/release/entrypoint.sh",
+      "result": "PASS",
+      "detail": "Two facts the design depends on, verified against the image rather than assumed. (1) The panel binds 0.0.0.0:3003 (NEXT_BIND_ADDRESS is fixed at 0.0.0.0 on purpose), so `http://aioson-tenant-<slug>:3003/api/health` is reachable from hosting-api on the shared network — the probe does not depend on the tenant's Caddy having published its routes yet, which matters because the provisioner probes while the instance is still booting. (2) The entrypoint publishes the panel at `play.${PLAY_DOMAIN}`, the portal at the apex and a catch-all at `*.${PLAY_DOMAIN}`, and claims PLAY_PROVISION_TOKEN in the background after the panel answers, leaving aiosonPlayId null when the claim fails — which is exactly what waitForHealth waits for and what makes 'the instance came up but never registered at aioson.com' a distinguishable failure instead of a silent half-provisioned Play."
+    },
+    {
+      "kind": "diff_review",
+      "command": "git status --porcelain apps/hosting && git ls-files --others --exclude-standard apps/hosting",
+      "result": "PASS",
+      "detail": "apps/hosting holds the previous unit's 9 files plus this unit's 8, and nothing else. No file outside apps/hosting was touched by this unit — the modifications visible elsewhere in `git status` (apps/core/**, .github/workflows/ci.yml, docker/**, scripts/**) all predate it and belong to other units of this run. dist/ is gitignored."
+    },
+    {
+      "kind": "not_run",
+      "command": "smoke na simulação (docker/hosting + docker/dev-vps marketplace, *.127-0-0-1.sslip.io)",
+      "result": "BLOCKED",
+      "detail": "docker/hosting does not exist: docker-compose.yml, edge.json, .env.example and README.md belong to unit 4-backend-hosting-api (wave 8), as does src/api/server.ts, which is what answers /edge/ask, /blocked/:slug and /not-found. Nothing in this unit's file list can bring the simulation up, so no part of the smoke — tenant-create through to a FREE app over HTTPS, the unknown host, `docker stop hosting-api` with the tenant still serving, suspend/resume/remove — was observed. See finding #6."
+    }
+  ],
+  "findings": [
+    {
+      "kind": "defect",
+      "severity": "high",
+      "summary": "Fixed: HttpAiosonComClient could put the operator bearer into tenants.last_error and the logs.",
+      "detail": "The two `unavailable` messages built from remote input — the non-2xx body echo and the network-error description — were interpolated raw. An upstream that reflects the request (proxy error page, WAF, debug handler) would have written the operator credential into a string that is stored on the failed tenant row, logged, and pasted around by whoever debugs the failure; that credential issues a provisioning token in the name of any customer of the operator. Fixed in apps/hosting/src/aioson-com-client.ts with `redact(text, operatorBearer)`, guarded by a test that tries all three failure shapes. Reported rather than fixed silently because the file's header already claimed this invariant, which means anyone reading it would have trusted it."
+    },
+    {
+      "kind": "gap",
+      "severity": "high",
+      "summary": "AC-cloud-10's own evidence line — the existing PM2/Caddy lifecycle suite citing this AC — cannot be satisfied from this unit's file list.",
+      "detail": "AC-cloud-10 lists two pieces of evidence: 'smoke no painel real via borda' and 'suíte lifecycle PM2/Caddy existente citando este AC'. The second means a citation inside apps/core/tests/lifecycle/*.test.ts (and/or tests/caddy/*), which is in the backend lane's write paths but not in this unit's allowed files. I ran that suite (23 files, 174 passed, 3 skipped) and grepped it: AC-cloud-10 appears nowhere in apps/core/tests or apps/panel/tests. The integration owner needs to add the citation to whichever lifecycle test proves 'an app installed from the same published build answers on its own hostname with the app contract unchanged' — most likely tests/lifecycle/install.test.ts and the Caddy route assertions beside it. This unit cites AC-cloud-10 in one edge-routes test, which covers the routing half only."
+    },
+    {
+      "kind": "deviation",
+      "severity": "medium",
+      "summary": "Two edge routes per tenant instead of the delta's one, so `https://<slug>.<base>` opens the panel; the tenant's portal is not reachable from outside as a result.",
+      "detail": "The Implementation Delta describes one route (`@id hosting-tenant-<slug>`) matching `<slug>.<base>`, `*.<slug>.<base>` and the custom hosts, all proxied to `aioson-tenant-<slug>:80`. Taken literally that cannot satisfy AC-cloud-10 or this unit's own verification line ('`https://<slug>.<base>` abre o painel v1'): the release image publishes the panel at `play.${PLAY_DOMAIN}` and the *portal* at the apex, and PLAY_DOMAIN has to be `<slug>.<base>` for apps to land on `<app>.<slug>.<base>`. Rather than change the image (which would break RULE-cloud-03/RULE-cloud-11 — a hosted instance must be the same artifact as a self-hosted one), the edge sends that one host upstream with `Host: play.<slug>.<base>`. Verified safe against the panel: the session cookie is pinned to `.${PLAY_ONLINE_DOMAIN}` = `.<slug>.<base>`, which covers both hosts, every panel redirect is relative (the only absolute ones are in app/api/github/callback, and the Repository channel is off on hosted tenants), and Caddy still forwards the customer's original host in X-Forwarded-Host. The cost, stated plainly: the tenant's portal, which the image serves at the apex, has no external address any more. If the product wants it back, the cheapest option is a redirect instead of a rewrite (address bar changes to `play.<slug>.<base>`), and the cleanest is a knob in docker/release/entrypoint.sh to publish the panel at the apex — both outside this unit's files."
+    },
+    {
+      "kind": "risk",
+      "severity": "medium",
+      "summary": "Every tenant instance shares one Docker network, so tenant A's container can reach tenant B's panel over HTTP.",
+      "detail": "The delta puts the edge and every tenant on the operator's `aioson-play-online` network, and a Docker bridge network is all-to-all. I closed the worst half of this inside my own file: each tenant gets its own `aioson-tenant-<slug>-net`, the mariadb container joins only that one, and the instance joins both — so no tenant can resolve or dial another tenant's database, which is what 'instância isolada' has to mean at minimum (RULE-cloud-05). What remains is instance-to-instance reachability on the shared network: a hosted app running arbitrary customer code can reach `aioson-tenant-<other>:3003`. That is not an authentication bypass (the panel's sessions are cookie- and domain-scoped and /api/health needs the probe token), but it is a lateral surface a hosting product should not have. The fix is one field and two lines and belongs with whoever owns config.ts and docker/hosting: add `HOSTING_EDGE_CONTAINER`, drop the shared-network join, and `docker network connect <tenant-net> <edge>` instead. Worth a Pentester pass before the first real customer."
+    },
+    {
+      "kind": "note",
+      "severity": "medium",
+      "summary": "Slug allocation refuses reserved labels, including the operator's own edge-target label — a customer with e-mail `edge@…` would otherwise have been handed the CNAME target the panel gives every other customer.",
+      "detail": "Slugs are derived from the local part of an account e-mail, which nobody at the operator chose. With the documented AIOSON edition (HOSTING_BASE_DOMAIN=play.aioson.com, HOSTING_EDGE_TARGET=edge.play.aioson.com), `edge@exemplo.com` produced the slug `edge` and therefore the hostname `edge.play.aioson.com` — the exact host the panel's domain flow tells customers to point their CNAME at, now routed to one customer's instance. The provisioner now skips a fixed short list (admin, api, edge, hosting, mail, ns1, ns2, play, status, www) plus the edge target's own label when it sits under the base domain, falling through to `<slug>-2`. Covered by a test. Flagging it because the list is a judgement call: an operator with other names under their base domain should extend it, and doing so from configuration rather than a constant would be a reasonable Phase 5 refinement."
+    },
+    {
+      "kind": "gap",
+      "severity": "medium",
+      "summary": "The phase smoke in this unit's verification line could not run: docker/hosting and the hosting API belong to wave 8.",
+      "detail": "The unit's Verification field carries the phase-level smoke (tenant-create → panel at https://<slug>.<base> → FREE app over HTTPS → unknown host → `docker stop hosting-api` with the tenant still serving → suspend/resume/remove). All of it needs docker/hosting/{docker-compose.yml,edge.json,.env.example} and apps/hosting/src/api/server.ts, none of which are in this unit's allowed files and none of which exist yet. The unit's Done when — the hosting suite green with the five named properties and AC-cloud-09/11/15 cited — is fully met and is what this PASS attests. Nothing here has been observed against a real Docker daemon or a real Caddy, and the PASS must not be read as covering that."
+    },
+    {
+      "kind": "gap",
+      "severity": "medium",
+      "summary": "docker/hosting/edge.json has three requirements this unit can state but not write.",
+      "detail": "For the routing above to work: (1) `apps.tls.automation.on_demand.ask` must point at `http://hosting-api:5191/edge/ask`, with the TLS policy carrying `on_demand: true` — that endpoint's whole answer is `isHostAllowed`, exported from src/edge/routes.ts. (2) `buildNotFoundRoute()` must be embedded as the LAST entry of `apps.http.servers.srv0.routes` and must never be published through EdgeRouter: CaddyAdminClient.postRoute does `PUT .../routes/0`, and this route is unmatched and terminal, so publishing it would make it answer 'Play não encontrado' for every tenant on the platform. Import the builder into whatever generates edge.json, or copy its output and keep them in step. (3) `automatic_https` should not build HTTP→HTTPS redirects for tenant hosts, so that BR-cloud-13's visible HTTP-only fallback is reachable when on-demand issuance fails; with on-demand TLS and no static host list Caddy already behaves this way, but it is worth asserting in the file rather than inheriting it."
+    },
+    {
+      "kind": "gap",
+      "severity": "medium",
+      "summary": "Hosted instances are not given AIOSON_AUTH_URL, and the Catalog install wizard binds an app to the Auth service before installing.",
+      "detail": "The injected environment is exactly the IF-cloud-07 contract the delta lists (DATABASE_URL, PLAY_DOMAIN, PLAY_CHANNELS, PLAY_EDGE_TARGET, PLAY_FREE_APP_QUOTA, PLAY_PROVISION_TOKEN, PLAY_PROBE_TOKEN, INTERNAL_API_SECRET, AIOSON_COM_URL). The release image does not embed aioson-auth (it lives in a separate repository the CI build cannot reach — docker/dev-vps points its image profile at the VPS service's Auth for exactly this reason), and docker/release/entrypoint.sh reads AIOSON_AUTH_URL / AIOSON_AUTH_INTERNAL_URL when they are set. Without them a hosted tenant's Catalog wizard will stop at the auth-binding step, which is squarely inside AC-cloud-10's 'instala um app FREE'. HostingConfig has no field for it, and config.ts is outside this unit's files: adding HOSTING_TENANT_AUTH_URL (+ internal) to config.ts and one line to instanceEnvArgs is the fix. Raising it now because it will only be visible during the phase smoke, at which point it will look like an app-install bug."
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "A `failed` tenant row is retried by the next create instead of blocking the account forever.",
+      "detail": "IF-cloud-09 says a provisioning failure answers 200 with `status: 'failed'` and lastError, and RULE-cloud-12 says one Play per account. Read together and applied literally, one transient aioson.com outage would cost that account its Play permanently: every later 'Criar meu Play' would find the failed row and return it. create() therefore treats `failed` as 'not a Play' — it clears the leftovers (edge routes, containers, volumes, the tenant network), drops the row and runs the pipeline from the top; every other status is returned untouched. If the cleanup itself fails the call returns a failure and the row stays, so nothing is lost. Covered by a test. Flagged in case the product wants a failed Play to require an explicit `play-hosting tenant-remove` first."
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "suspend gained a `force` flag that is not in the delta.",
+      "detail": "BR-cloud-17 is 'wait for the pipeline', and the honest reading of an instance whose probe does not answer is 'I cannot rule out an install in flight', so the default refuses to stop it. Without an escape hatch an instance whose panel died could never be suspended — which is precisely the instance an operator most wants to stop. `force: true` skips the gate entirely (the probe is not called at all) and is meant to surface as `play-hosting tenant-suspend --force` with the risk spelled out. The default path is unchanged and is what the CLI should use unless the operator asks."
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "A suspended tenant's block route is restored from Docker, not from the directory, because TenantDirectoryLike has no listByStatus.",
+      "detail": "listActive() returns only `active` rows, so after an edge restart there is no directory query that finds suspended tenants to republish their block page. The reconciler recovers them from `docker ps -a --filter label=aioson.tenant` instead, which works and needed no change to the directory. The residual gap: a tenant that is suspended *and* whose container was also removed from the host is invisible to both queries, so its hosts would fall to the terminal fallback ('Play não encontrado') instead of the block page after an edge restart. A `listByStatus(status)` on TenantDirectoryLike would close it in three lines; src/tenant-directory.ts is outside this unit's files."
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "A tenant has three volumes but the schema has two columns; the third is named deterministically.",
+      "detail": "The release image keeps installation state in /opt/aioson/play-online and Caddy's certificates and route autosave in /var/lib/caddy — both have to be volumes for a `docker restart` to give the instance back (RULE-cloud-08), and the database has a third. `tenants` has data_volume and db_volume only. Rather than overload a column, the Caddy volume is `aioson-tenant-<slug>-caddy`, derived from the slug like every other name in the file, and removal deletes all three by name whether or not a column records them. This is consistent with the directory holding references: the slug is the reference."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:4-backend-hosting-api",
+      "kind": "contract_change",
+      "text": "The surface you build on, and three things edge.json must get right. PROVISIONER: `new TenantProvisioner({config, directory, docker, edge, aiosonCom, probe, logger?})`. `create({accountId, accountEmail, projectId?})` -> `{ok:true, created:boolean, tenant, url}` — map created=true to 201 and created=false to 200, both with `{slug, status, url}` — or `{ok:false, reason, message, tenant, url:null}` where `reason` is slug_unavailable|aioson_com|docker|health_timeout|edge; per IF-cloud-09 a provisioning failure is a 200 carrying `status:'failed'` and `lastError`, and `tenant` in that result is the parked row, already rolled back. `suspend({slug, reason, force?})`, `resume(slug)`, `remove({slug, confirm})` all return `{ok:true, tenant}` or `{ok:false, reason, message, tenant}` with reason in not_found|invalid_state|busy|confirm_mismatch|docker|edge — map not_found->404, confirm_mismatch->409, busy->423, invalid_state->409. `create` and `suspend` can block for up to 10 minutes by design (the health wait and the BR-cloud-17 busy gate), so run them off the request or give the route a matching timeout; do not shorten the waits. EDGE.JSON: (1) `apps.tls.automation.on_demand.ask = http://hosting-api:5191/edge/ask` and the policy needs `on_demand: true` — your handler is `isHostAllowed(directory, req.query.domain, config.baseDomain)` from src/edge/routes.ts, 200 empty for true and 404 empty for false, with no key. (2) embed `buildNotFoundRoute({apiHost, apiPort})` as the LAST route of srv0 and never hand it to postRoute: it is unmatched and terminal, and postRoute does PUT .../routes/0, so publishing it would answer 'Play não encontrado' for the whole platform. (3) `/blocked/:slug` renders `renderSuspendedPage({reason: tenant.lastError})` and `/not-found` renders `renderNotFoundPage()`, both with `EDGE_PAGE_CONTENT_TYPE`; a `/blocked/:slug` for a slug that is not suspended should render the not-found page rather than leak the state. For server-boot.ts: build one `EdgeRouter({admin: new HttpCaddyAdminClient({baseURL: config.edgeAdminUrl}), baseDomain: config.baseDomain})` and share it between the provisioner and `new TenantReconciler({...}).start()`, and call `reconcileOnce()` once before listening — that boot pass is what republishes every tenant's routes into an edge that came up empty.",
+      "paths": [
+        "apps/hosting/src/provisioner.ts",
+        "apps/hosting/src/edge/routes.ts",
+        "apps/hosting/src/edge/pages.ts",
+        "apps/hosting/src/reconciler.ts"
+      ]
+    },
+    {
+      "to": "unit:4-backend-hosting-cli",
+      "kind": "note",
+      "text": "What the commands map onto. `tenant-create --account-email` -> `create({accountId, accountEmail, projectId?})`; print `result.url` and `result.tenant.status`, and when `created` is false say so explicitly — that is BR-cloud-16 being observable, not a no-op. `tenant-suspend --reason` -> `suspend({slug, reason})`: it can sit for up to 10 minutes waiting for the instance to report `busy:false`, so print a line before it starts or the operator will think it hung; `reason: 'busy'` means the suspension was NOT applied and the Play is still serving — say that, and mention `--force`, which skips the gate entirely for an instance whose probe is dead (BR-cloud-17 is a promise about installs, so --force must read as dangerous). `tenant-remove` -> `remove({slug, confirm})` with `--confirm=<slug>` typed by the operator; `confirm_mismatch` is refusal, not error, and the message already explains that the data is discarded. `tenant-list` has no directory method of its own — `listActive()` returns only active rows; for the full table combine it with `listTenantContainers(docker)` from src/reconciler.ts (exported, keyed by slug, includes stopped containers) and `findBySlug`, which is exactly what the reconciler does. `reconcile` -> `new TenantReconciler({...}).reconcileOnce()`, whose ReconcileReport is already shaped for a summary: checked/missing/stopped/orphans/hostsUpdated/routesPublished/unreachable/errors.",
+      "paths": ["apps/hosting/src/provisioner.ts", "apps/hosting/src/reconciler.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Four decisions and one gap that belong to you, all detailed in findings. (1) AC-cloud-10's second evidence line — 'suíte lifecycle PM2/Caddy existente citando este AC' — needs a citation in apps/core/tests/lifecycle (finding #2); I ran that suite green (174 passed) but cannot edit it, and AC-cloud-10 currently appears in no test in apps/core or apps/panel. (2) `https://<slug>.<base>` opens the *portal* if the edge proxies it untouched, because the release image publishes the panel at `play.${PLAY_DOMAIN}`; I made the edge rewrite the Host for that one address so AC-cloud-10 holds without touching the image, and the price is that the tenant's portal has no external address (finding #3). Say if you would rather have a redirect, or a knob in the entrypoint. (3) Tenants share one Docker network; I isolated the databases per tenant but instance-to-instance HTTP remains, and closing it needs a `HOSTING_EDGE_CONTAINER` in config.ts (finding #4). (4) Hosted instances get no AIOSON_AUTH_URL and the Catalog wizard binds an app to Auth before installing — this will surface during the phase smoke as an app-install failure (finding #8). Finally, the phase smoke itself is unrun: docker/hosting does not exist yet, so nothing in this unit has met a real Docker daemon or a real Caddy (finding #6).",
+      "paths": [
+        "apps/core/tests/lifecycle/install.test.ts",
+        "apps/hosting/src/config.ts",
+        "docker/release/entrypoint.sh",
+        "docker/hosting/edge.json"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Closing the quota thread from your side and the previous unit's. A hosted tenant is always born with `PLAY_FREE_APP_QUOTA` set — the provisioner injects `String(config.freeAppQuota)` unconditionally, and that number has already been validated against /^\\d+$/ when the operator's environment loaded, so a hosted Play can never fall into your 'unlimited' branch and can never be handed a value your parser reads as 0. Unlimited stays exactly what you documented: the self-hosted VPS with no such variable. Two more things a hosted tenant always has, in case they matter to a display decision: `PLAY_CHANNELS=catalog` (so the Repository channel is off and your fail-closed parser is never exercised there) and `PLAY_EDGE_TARGET` set to the operator's edge hostname, which is the CNAME target your domain-connect flow shows — note that the value is per operator, never a constant, so it must keep coming from the environment rather than from anything hard-coded.",
+      "paths": ["apps/hosting/src/provisioner.ts"]
+    }
+  ]
+}

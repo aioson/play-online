@@ -1,0 +1,275 @@
+[
+  {
+    "id": "F1",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Na ativação do Refiner (07/set/2026) o dono reconsiderou a exclusividade: \"o cliente pode fazer a mesma coisa, quem instalar o VPS no painel poderia lançar esse serviço; acho que não é realmente o problema, pode tudo ficar aqui mesmo e continuar free o painel, pois o valor vai estar nos apps\". A evidência sustenta a leitura: LICENSE é AGPL-3.0-only e a cláusula 13 só obriga quem modificar o painel a publicar as modificações, não impede ninguém de operá-lo como serviço; README.md declara \"o painel é livre e self-hosted\". A exclusividade por segredo de código (PROM-04) e o repositório privado (PROM-11, decisão 3 de 07/set) protegem apenas a operação, não o valor. Aceitar uma localização pública rebaixa PROM-04 e PROM-11 para not_applicable com a justificativa do dono, o que o contrato de completude exige que seja aprovado explicitamente.",
+    "question": "Onde vive o modo hospedagem (plano de controle) e ele continua exclusivo da AIOSON?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "public-fleet-in-repo",
+        "label": "Público, neste repositório; painel segue free",
+        "description": "O modo hospedagem entra como componente do monorepo, ao lado de core, panel e portal, sob AGPL. A edição oficial da AIOSON é esse mesmo componente operado pela AIOSON com a conta e o billing dela no aioson.com. Nada de código fica privado.",
+        "impact": "PROM-04 e PROM-11 viram not_applicable. Qualquer operador (agência, empresa de hospedagem) pode oferecer Play-como-serviço e vira canal de distribuição dos apps. O valor passa a depender do gate no aioson.com (F2). O repositório cresce em escopo e o Theme 1 muda de \"público × privado\" para \"painel single-tenant × modo hospedagem\", com fronteira interna definida pelo @architect.",
+        "recommended": true,
+        "evidence_refs": ["LICENSE", "README.md", ".aioson/briefings/play-online-cloud/briefings.md"]
+      },
+      {
+        "id": "public-separate-repo",
+        "label": "Público, em repositório próprio",
+        "description": "Mesmo conteúdo aberto, mas num repositório separado que consome a release do painel, como o plano de controle privado faria.",
+        "impact": "Mantém este repositório pequeno (regra de ouro) e a fronteira por contrato de release. Custa dois repositórios abertos e obriga a release como artefato desde a primeira fatia.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/play-online-cloud/solution-options.md"]
+      },
+      {
+        "id": "private-control-plane",
+        "label": "Privado, como na decisão 3 de 07/set",
+        "description": "Mantém o plano de controle em repositório privado consumindo a release do painel público.",
+        "impact": "A exclusividade é só de operação, porque a AGPL já permite que terceiros hospedem o painel. Mantém os riscos 5 e 6 do briefing e a disciplina de fronteira. Nenhuma mudança no briefing.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["LICENSE", "README.md", ".aioson/briefings/play-online-cloud/briefings.md"]
+  },
+  {
+    "id": "F2",
+    "section_id": "risks",
+    "category": "risk",
+    "severity": "high",
+    "blocking": true,
+    "text": "\"O valor vai estar nos apps\" só se sustenta se o direito por app for imposto fora do painel. Hoje não é: apps/core/src/install-wizard/marketplace-client.ts baixa o build em /api/marketplace/apps/{slug}/versions/{version}/download sem cabeçalho Authorization (linha 41); a única verificação é o checksum x-checksum-sha256 (linha 62). O aioson.com entrega qualquer build publicado a quem pedir. No desktop, o gate de app PAID mora no host Play (src-tauri/src/licensing/, platform-architecture.md §4), não no app. Com painel e modo hospedagem públicos, um fork remove qualquer verificação do lado do host. O briefing hoje descreve o direito por app como consulta do painel ao aioson.com, o que é o elo mais fraco.",
+    "question": "Onde o direito por app é imposto para que o valor fique de fato nos apps? (escolhas compatíveis)",
+    "selection_mode": "multiple",
+    "options": [
+      {
+        "id": "download-gate-aioson-com",
+        "label": "Gate no download: aioson.com exige assinatura do app para entregar o build PAID",
+        "description": "O download e as atualizações de build PAID passam a exigir o Bearer do dono e assinatura ativa do app; o painel só reflete o estado. Apps FREE podem seguir anônimos ou autenticados, por decisão.",
+        "impact": "Fecha o buraco do download anônimo de hoje. Muda marketplace-client.ts (enviar Bearer, tratar 401/403 como estados) e o aioson-com. Não impede que um build já baixado continue rodando após o cancelamento.",
+        "recommended": true,
+        "evidence_refs": ["apps/core/src/install-wizard/marketplace-client.ts", ".aioson/docs/integrations/play-online-vps-catalog.md"]
+      },
+      {
+        "id": "app-runtime-revalidation",
+        "label": "Revalidação em execução pelo próprio app",
+        "description": "O build oficial do app valida a assinatura em execução contra o aioson.com com token assinado e janela offline, como as 72 horas do desktop, e para de servir quando a assinatura vence.",
+        "impact": "Torna a assinatura recorrente exigível mesmo em painel modificado. Exige suporte no contrato do app (SDK ou envs canônicas) e só vale para builds publicados com essa verificação; apps antigos ficam cobertos apenas pelo gate de download.",
+        "recommended": true,
+        "evidence_refs": [".aioson/docs/integrations/platform-architecture.md", ".aioson/docs/integrations/aioson-endpoint-protocol.md"]
+      },
+      {
+        "id": "panel-state-only",
+        "label": "Só o painel consulta e mostra estado (como o briefing descreve hoje)",
+        "description": "O painel pergunta ao aioson.com antes de instalar ou iniciar e nega com estado visível; nenhuma verificação no aioson.com nem no app.",
+        "impact": "Mais simples e sem mudança no aioson-com, mas contornável por qualquer fork do painel. Só coerente se o valor estiver na distribuição controlada e não no runtime.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["apps/core/src/install-wizard/marketplace-client.ts", ".aioson/docs/integrations/platform-architecture.md"]
+  },
+  {
+    "id": "F3",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O canal Repositório executa build e runtime de código do cliente. Na edição hospedada oficial isso é execução de código arbitrário dentro da infraestrutura da AIOSON (Risk 3). O briefing recomenda v1 oficial só com o canal Catálogo e a capacidade (f) \"canais habilitáveis por configuração\" permite desligar o Git por instalação. A decisão ainda é do dono (Open question 1).",
+    "question": "A edição hospedada oficial v1 oferece o canal Repositório?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "catalog-only-official-v1",
+        "label": "Só Catálogo na v1 oficial; Git desligado por configuração",
+        "description": "A operação da AIOSON provisiona instâncias com o canal Repositório desligado. Operadores terceiros do modo hospedagem decidem por conta própria.",
+        "impact": "Reduz a superfície de segurança da primeira fatia e não bloqueia a pesquisa de isolamento (Open question 3). Clientes que precisam de Git seguem no VPS próprio.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md"]
+      },
+      {
+        "id": "git-enabled-official-v1",
+        "label": "Git ligado na v1 oficial, com isolamento forte por tenant",
+        "description": "A edição oficial já nasce com os dois canais, o que obriga a unidade de isolamento a suportar código arbitrário (microVM ou VPS por tenant).",
+        "impact": "Mais valor para o dono do negócio e agências desde o início; custo por tenant e tempo de provisionamento maiores; a pesquisa de isolamento vira pré-requisito da primeira fatia.",
+        "recommended": false,
+        "evidence_refs": ["researchs/agency-client-deploy-2026/summary.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md"]
+  },
+  {
+    "id": "F4",
+    "section_id": "risks",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Com painel gratuito e apps FREE, uma instância hospedada consome CPU, memória e disco da AIOSON sem receita (Risk 1). O briefing não fixa política e a viabilidade da edição oficial depende dela (Open question 2). Se o modo hospedagem for público (F1), a política é da operação da AIOSON e não do código.",
+    "question": "Como a edição oficial trata apps FREE hospedados?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "quota-idle-policy",
+        "label": "Grátis com quota e adormecimento por ociosidade",
+        "description": "Cada conta tem um número limitado de apps FREE hospedados, com limites de recursos e instância adormecida após inatividade.",
+        "impact": "Mantém a promessa \"painel free, paga só o app\" e limita o custo; exige quota e adormecimento no plano de controle e estados visíveis no painel.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-cloud/solution-options.md"]
+      },
+      {
+        "id": "paid-only-hosted",
+        "label": "Edição oficial só para contas com ao menos um app PAID ativo",
+        "description": "O Play hospedado é criado apenas quando existe uma assinatura de app; apps FREE podem ser instalados nele, mas não sustentam a instância sozinhos.",
+        "impact": "Custo coberto por receita desde o primeiro tenant; enfraquece a porta de entrada gratuita e a promessa literal do dono.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "infra-fee",
+        "label": "Taxa mínima de infraestrutura por Play hospedado",
+        "description": "Uma mensalidade pequena cobre a instância; apps FREE continuam sem custo próprio.",
+        "impact": "Simples de operar e cobrar, mas contradiz \"o Play Online hospedado é gratuito\" e aproxima o produto de um VPS gerido comum.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md"]
+  },
+  {
+    "id": "F5",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A decisão 4 de 07/set (cobrança por app sem exigir plano do Play) contradiz a regra vigente de 02/set/2026: o catálogo VPS é filtrado pelo plano do dono e uma conta sem direito recebe 403 (play-online-vps-catalog.md §5; RULE-refound-07 e BR-refound-10 no PRD da refundação). Duas regras não podem coexistir sem dizer qual vale para quem (Open question 11, Risk 9).",
+    "question": "O gate por app substitui o gate por plano do catálogo VPS?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "replace-plan-gate-both-editions",
+        "label": "Substitui, nas duas edições: conta gratuita vê o catálogo; app PAID exige assinatura do app",
+        "description": "RULE-refound-07 é superada por regra nova no PRD; o estado (d) \"assinatura sem direito\" do painel passa a significar \"sem assinatura deste app\".",
+        "impact": "Uma regra só, coerente com \"quem consome não assina o Play\". Exige delta no aioson-com e comunicação a quem já usa o catálogo por plano.",
+        "recommended": true,
+        "evidence_refs": [".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/context/prd-play-online-refoundation.md"]
+      },
+      {
+        "id": "keep-plan-gate-self-hosted",
+        "label": "Mantém o gate por plano no VPS próprio; gate por app só na edição hospedada",
+        "description": "Quem hospeda sozinho continua precisando de plano para ver o catálogo; o tenant hospedado usa o gate por app.",
+        "impact": "Duas regras e dois comportamentos do mesmo painel; contradiz a decisão 4 de que o mesmo gate vale para a edição livre.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/prd-play-online-refoundation.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/docs/integrations/play-online-vps-catalog.md"]
+  },
+  {
+    "id": "F6",
+    "section_id": "problem",
+    "category": "scope-suggestion",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Se o modo hospedagem for público (F1), surge um público que o briefing não nomeia: o operador terceiro, agência ou empresa de hospedagem, que roda o modo hospedagem para os próprios clientes. É a continuação natural do fluxo agência→cliente da refundação (CAP-refound-agency-publish, deferido) e da distribuição via Hostinger (Phase 7 nunca executada). O JTBD do cliente consumidor e o do dono do produto ficam como estão.",
+    "question": "O briefing nomeia o operador terceiro como persona da edição hospedada?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "add-operator-persona",
+        "label": "Sim, como terceira persona com JTBD próprio",
+        "description": "Adiciona ao Problem o JTBD do operador terceiro e ao Theme 9 o recorte de que a operação da AIOSON e a de terceiros usam o mesmo componente.",
+        "impact": "O modo hospedagem passa a ser desenhado como produto para operadores, não só para a AIOSON; os requisitos de configuração por operador (conta aioson.com, borda, quotas) entram no PRD.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+      },
+      {
+        "id": "consumer-only-now",
+        "label": "Não agora; só o consumidor e a operação da AIOSON",
+        "description": "Mantém as duas personas atuais e registra o operador terceiro como evolução.",
+        "impact": "Primeira fatia menor; risco de decisões de configuração presas à operação da AIOSON e retrabalho quando um operador terceiro aparecer.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+  },
+  {
+    "id": "F7",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Logo depois do caminho feliz, um cliente hospedado espera poder sair para um VPS próprio, e um cliente de VPS pode querer migrar para a edição hospedada. É o mesmo painel e o mesmo banco, então a portabilidade é viável; o briefing a registra como Open question 16 sem compromisso.",
+    "question": "A portabilidade hospedado ↔ VPS próprio vira compromisso de produto?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "commit-later-slice",
+        "label": "Sim, como compromisso entregue em fatia posterior",
+        "description": "O PRD registra a promessa de exportar e importar uma instância, sem colocá-la na primeira fatia.",
+        "impact": "Coerente com o painel livre e sem aprisionamento; obriga o modelo de dados e os caminhos de arquivo a permanecerem exportáveis desde já.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md"]
+      },
+      {
+        "id": "commit-first-slice",
+        "label": "Sim, já na primeira fatia (ao menos exportar)",
+        "description": "Exportar a instância hospedada para um VPS próprio entra no recorte mínimo.",
+        "impact": "Promessa forte de saída desde o lançamento; aumenta a primeira fatia com backup, empacotamento e instalação a partir de export.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "no-commitment",
+        "label": "Sem compromisso por ora",
+        "description": "Fica como pergunta aberta para depois do lançamento.",
+        "impact": "Menor escopo; enfraquece a narrativa de painel livre e pode gerar decisões de dados que dificultem a saída depois.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md"]
+  },
+  {
+    "id": "F8",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Se F1 escolher uma localização pública, quatro trechos do briefing ficam desatualizados: Theme 1 (a fronteira deixa de ser público × privado e passa a ser painel single-tenant × modo hospedagem, com unidade de deploy própria no monorepo), Theme 7 e Risk 6 (a AGPL e o acordo de cessão deixam de ser condição da edição paga; resta apenas a política de marca \"AIOSON Play\" para operadores terceiros), Risk 5 (a divergência lenta vira crescimento de escopo do repositório público) e a Opção A de solution-options.md (o plano de controle passa a ser aberto). Open question 4 encolhe para marca.",
+    "recommendation": "Ao aplicar o round, reescrever Theme 1, Theme 7, Risk 5 e Risk 6 conforme a opção escolhida em F1, registrar a Opção A como \"plano de controle aberto\" em solution-options.md e reduzir a Open question 4 à política de marca; o @architect define a fronteira interna (onde o modo hospedagem vive no monorepo e como é implantado).",
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md", ".aioson/briefings/play-online-cloud/solution-options.md", "LICENSE"]
+  },
+  {
+    "id": "F9",
+    "section_id": "proposed-solution",
+    "category": "scope-suggestion",
+    "severity": "low",
+    "blocking": false,
+    "text": "Open question 15 pede que o Refiner confirme prototype: not_applicable. Auditoria das superfícies deste repositório: estado novo do catálogo (app visível sem direito, com saída para assinar), destino da borda no guia de domínio e desligamento de canal em configurações são mudanças de estado em telas existentes do painel v1; \"Criar meu Play\" e a assinatura de app vivem no aioson.com, fora deste repositório. Não há tela nova cuja composição precise de protótipo antes do PRD.",
+    "recommendation": "Manter prototype: not_applicable e marcar a Open question 15 como resolvida; cada PRD de camada faz seu passe visual sobre o painel v1 em produção, como o briefing já declara.",
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-online-cloud/briefings.md", ".aioson/context/prd-play-online-refoundation.md"]
+  }
+]

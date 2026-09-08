@@ -1,0 +1,330 @@
+{
+  "schema": 1,
+  "name": "release-image-boot",
+  "feature": "play-online-cloud",
+  "scope": "delivery",
+  "target": {
+    "url": "http://localhost:13103/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "bundled",
+    "label": "Playwright Chromium (bundled)",
+    "version": "151.0.7922.34"
+  },
+  "started_at": "2026-09-07T18:56:48.177Z",
+  "finished_at": "2026-09-07T18:56:52.385Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-08"
+      ],
+      "note": "PRÉ-CONDIÇÃO (AC-cloud-08, RULE-cloud-03): a imagem da release no ar sozinha pelo perfil `image` do docker/dev-vps — `PLAY_IMAGE=play-online:<tag> docker compose --profile image up -d` com o `mariadb:…",
+      "ok": true,
+      "ms": 363,
+      "detail": "navigated to http://localhost:13103/",
+      "url": "http://localhost:13103/login",
+      "artifacts": [],
+      "warning": "login_wall"
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-08"
+      ],
+      "note": "a imagem subiu, migrou o banco e o painel responde já reivindicado (token de provisionamento consumido no boot)",
+      "ok": true,
+      "ms": 1,
+      "detail": "url is http://localhost:13103/login",
+      "url": "http://localhost:13103/login",
+      "artifacts": [],
+      "expected": "url contains \"/login\""
+    },
+    {
+      "index": 2,
+      "do": "eval",
+      "ids": [
+        "AC-CLOUD-08"
+      ],
+      "note": "a sonda autenticada devolve a versão gravada na imagem (a tag do build) e o id registrado no boot",
+      "ok": true,
+      "ms": 191,
+      "detail": "eval → version=v0.1.0-rc.1 components=0-down claimed=yes",
+      "url": "http://localhost:13103/login",
+      "artifacts": [],
+      "value": "version=v0.1.0-rc.1 components=0-down claimed=yes"
+    },
+    {
+      "index": 3,
+      "do": "eval",
+      "ids": [
+        "AC-CLOUD-14"
+      ],
+      "note": "sem o token a sonda não diz nada",
+      "ok": true,
+      "ms": 17,
+      "detail": "eval → anon=401",
+      "url": "http://localhost:13103/login",
+      "artifacts": [],
+      "value": "anon=401"
+    },
+    {
+      "index": 4,
+      "do": "goto",
+      "ids": [
+        "AC-CLOUD-08"
+      ],
+      "note": "o app FREE instalado na imagem responde pelo Caddy da própria imagem, em HTTP puro (a borda termina TLS no modo hospedagem)",
+      "ok": true,
+      "ms": 2923,
+      "detail": "navigated to http://flow-deck.127-0-0-1.sslip.io:18080/",
+      "url": "http://flow-deck.127-0-0-1.sslip.io:18080/",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "wait",
+      "ids": [
+        "AC-CLOUD-08"
+      ],
+      "target": "role=heading[name=\"Entrar no Flow Deck\"]",
+      "ok": true,
+      "ms": 118,
+      "detail": "role=heading[name=\"Entrar no Flow Deck\"] is visible",
+      "url": "http://flow-deck.127-0-0-1.sslip.io:18080/",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 87,
+      "detail": "screenshot release-image-boot-step-06-release-image-app.png",
+      "url": "http://flow-deck.127-0-0-1.sslip.io:18080/",
+      "artifacts": [
+        ".aioson/context/features/play-online-cloud/browser/release-image-boot/release-image-boot-step-06-release-image-app.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-CLOUD-08": {
+      "status": "pass",
+      "steps": [
+        0,
+        1,
+        2,
+        4,
+        5
+      ],
+      "error": null
+    },
+    "AC-CLOUD-14": {
+      "status": "pass",
+      "steps": [
+        3
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "http://localhost:13103/login",
+    "trigger": "",
+    "boundary": "",
+    "state": "url is http://localhost:13103/login; eval → version=v0.1.0-rc.1 components=0-down claimed=yes; eval → anon=401",
+    "visible": "url contains \"/login\""
+  },
+  "console": {
+    "errors": 1,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      }
+    ]
+  },
+  "network": {
+    "requests": 25,
+    "failed": 0,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/css/6b44a1c05f1e2bf1.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/app/layout-1142aa548c941b78.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/app/(panel)/layout-9026d81def60376d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/_next/static/chunks/app/login/page-72c48c323f3e941e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/api/health",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:13103/api/health",
+        "status": 401,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://flow-deck.127-0-0-1.sslip.io:18080/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://flow-deck.127-0-0-1.sslip.io:18080/assets/index-DSmbm9Y1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://flow-deck.127-0-0-1.sslip.io:18080/assets/index-fxsq5DlF.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://flow-deck.127-0-0-1.sslip.io:18080/config.json",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [
+    "step 0: landed on a login wall (http://localhost:13103/login); attach to the operator's signed-in browser with --cdp instead of scripting credentials"
+  ],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/play-online-cloud/release-image-boot.json",
+    "sha256": "11858dd05d0341c2f967bb5757bf18b044b1376a2d1918dd463dd8385494d368"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/play-online-cloud/release-image-boot.json --slug=play-online-cloud",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

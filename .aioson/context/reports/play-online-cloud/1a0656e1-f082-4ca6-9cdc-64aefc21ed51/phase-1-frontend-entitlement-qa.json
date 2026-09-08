@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "fd49b87f-ef81-4af5-b1e2-817b0b00cb2f",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-1-frontend-entitlement",
+  "phase": "1-frontend-entitlement",
+  "capabilities": ["CAP-cloud-entitlement-download"],
+  "acceptance_criteria": ["AC-cloud-01", "AC-cloud-02"],
+  "started_at": "2026-09-07T04:47:10Z",
+  "finished_at": "2026-09-07T04:56:40Z",
+  "verdict": "PASS",
+  "corrections": [
+    {
+      "path": "apps/panel/components/features/UpdateAppButton.tsx",
+      "summary": "A recusa de direito que chega no clique deixava o modal de confirmacao aberto: o aviso 'Sua assinatura deste app venceu' aparecia ao lado do CTA 'Atualizar agora' ainda clicavel — o oposto do 'sem Atualizar' de AC-cloud-02, e um novo POST que o aioson.com recusaria de novo. handleConfirm agora fecha a confirmacao quando a recusa e no_subscription / subscription_expired / identity_rejected, e a mantem aberta so em aioson_unavailable, onde 'tentar de novo' E a saida do estado. Suite do painel e typecheck reexecutados verdes depois da correcao."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-02",
+      "path": "apps/panel/components/features/UpdateAppButton.tsx",
+      "line": 129,
+      "summary": "Na atualizacao os quatro estados aparecem textualmente distintos (title + body de wizard.entitlement), mas sem as saidas acionaveis que AC-cloud-02 nomeia: nao ha link 'Assinar/Renovar no aioson.com' para no_subscription/subscription_expired, nem link de reautenticacao para identity_rejected, nem botao 'Tentar de novo' para aioson_unavailable. Na instalacao (EntitlementDeniedNotice) as tres saidas existem como CTA real; no card de update a recuperacao so existe como prosa dentro do body ('Assine no aioson.com e volte para instalar', 'Entre de novo para continuar'). Nao corrigido: a saida de assinatura depende do subscribe_url da linha do Catalogo, que hoje nao chega ao botao (a pagina do detalhe passa so o entitlement), e o layout do card e decisao de design, nao defeito local. O Implementation Delta do plano (linha 76) escopou explicitamente so subscription_expired para este arquivo — o gap e entre o plano e o AC, nao entre o plano e o codigo."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-02",
+      "path": "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+      "line": 320,
+      "summary": "Os CTAs 'Assinar no aioson.com' e 'Renovar no aioson.com' da tela de recusa apontam para 'https://aioson.com' fixo, ignorando tanto o subscribe_url da linha do Catalogo (que o CatalogAppCard ja usa) quanto o AIOSON_COM_URL da instalacao. No smoke do docker/dev-vps, onde o aioson.com e o marketplace simulado local, a saida de assinatura leva o dono para fora do ambiente. Confirmo a nota do implementador: InstallWizardFlow e client component, a sessao do wizard nao carrega subscribe_url e a pagina que monta o fluxo esta fora dos arquivos desta unidade, entao a correcao exige plumbing de outra unidade."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-02",
+      "path": "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+      "line": 91,
+      "summary": "A guarda nova do efeito de prepare ('!error && !entitlementDenied') corrige um auto-retry infinito real, mas tambem retira o unico caminho de nova tentativa das falhas genericas: com checksum_mismatch, too_large ou falha de transporte o step 'envs' fica com a mensagem de erro e nenhuma acao de 'tentar de novo' (so cancelar/voltar do StepNav). O estado tipado aioson_unavailable ganhou botao proprio; o generico nao. Uma falha transitoria de rede no prepare hoje obriga o dono a recomecar a sessao."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-02",
+      "path": "apps/panel/tests/lib/entitlement-states.test.ts",
+      "line": 248,
+      "summary": "A renderizacao dos quatro estados no momento do clique do UpdateAppButton (o ramo result.entitlement, e a correcao de fechamento do modal aplicada nesta revisao) nao tem teste: o vitest do painel roda environment 'node' sem jsdom nem @testing-library/react, entao so a renderizacao estatica por availability (subscription_expired via renderToStaticMarkup) e coberta. Fechar esse gap exige adicionar jsdom ao vitest.config.ts do painel, arquivo fora desta unidade."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O smoke do docker/dev-vps nos modos paid_missing, identity_rejected, dead e paid_expired NAO foi executado nesta revisao de lane: depende do marketplace simulado (docker/dev-vps/marketplace/server.mjs, arquivo da lane backend) e da stack completa de pe, fora da fronteira desta unidade. Verifiquei que o smoke e viavel: server.mjs ja declara os modos paid_missing, paid_expired, identity_rejected e dead, com 401/403 e code no download sob /api/aioson-play/... Fica com o dono da integracao a passagem pelo caminho de producao.",
+      "paths": ["docker/dev-vps/marketplace/server.mjs"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Confirmo a nota do implementador sobre apps/panel/app/(panel)/apps/[slug]/page.tsx: a edicao esta fora da lista de arquivos da unidade mas dentro dos write paths da lane (apps/panel/**), e o Implementation Delta do plano (linha 76, linha do UpdateAppButton.tsx) atribui explicitamente 'a pagina do detalhe passa o entitlement da linha do catalogo ao botao' a esta unidade, com a justificativa de que o validador do plano nao aceita caminho com colchetes como linha propria. Li a mudanca: 8 linhas dentro do bloco showUpdate existente, extraindo catalogEntry e passando catalogEntry?.entitlement como terceiro argumento de resolveUpdateAvailability. Nao e drift de escopo.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Confirmo o contract_change: resolveUpdateAvailability(installedVersion, lookup, entitlement?) e UpdateAvailability += { state: 'subscription_expired' }; UpdateAppState += entitlement?: EntitlementDeniedState; updateAppAction passou a exigir um Bearer do dono resolvivel e devolve { ok:false, entitlement:'identity_rejected' } sem tocar o core quando resolveOwnerBearer falha. Verifiquei a ordem dos ramos em resolveUpdateAvailability: lookup nao consultado continua vencendo (target_unknown/lookup_failed), entao 'assinatura vencida' so aparece com uma linha real do Catalogo. Chamadores de dois argumentos preservam o comportamento anterior (entitlement undefined nao entra no ramo novo).",
+      "paths": ["apps/panel/lib/update-availability.ts", "apps/panel/lib/app-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Ponto de acoplamento a vigiar: a duplicacao de mapMarketplaceDenial entre wizard-actions.ts e app-actions.ts esta correta hoje (as duas copias mapeiam as mesmas cinco razoes e o mesmo par de codes), mas sao duas copias de uma decisao unica de IF-cloud-01. Se o core ganhar uma razao ou um code novo, as duas precisam mudar juntas e nenhum teste falha se so uma mudar. Nao unifiquei porque um modulo 'use server' so pode exportar funcoes async, entao a unificacao exige um modulo lib novo, fora dos arquivos desta unidade.",
+      "paths": ["apps/panel/lib/app-actions.ts", "apps/panel/lib/wizard-actions.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS (executado por mim, depois da correcao) — 35 arquivos, 470 testes. tests/lib/entitlement-states.test.ts com 15 testes verdes; tests/lib/app-actions.test.ts com 16."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test -- tests/install-wizard/marketplace-client.test.ts tests/install-wizard/install-runner.test.ts tests/api/apps-update-entitlement.test.ts",
+      "result": "PASS (executado por mim, read-only, confirmacao cross-lane do contrato AC-cloud-01 que esta unidade consome) — 3 arquivos, 34 testes."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS (executado por mim, depois da correcao) — tsc --noEmit limpo."
+    },
+    {
+      "kind": "review",
+      "detail": "Li o codigo escrito, nao o relato. Confirmado no contrato do core (apps/core/src/api/routers/apps.ts:548-561): a recusa por direito volta como resultado ({ ok:false, reason, code?, message }) e nao como TRPCError, entao o ramo outcome.ok === false do painel e o consumo correto do envelope de transporte — a armadilha apontada pela QA da lane backend foi tratada nas duas actions. checksum_mismatch continua BAD_REQUEST e cai no caminho generico, coerente com mapMarketplaceDenial devolvendo null."
+    },
+    {
+      "kind": "review",
+      "detail": "AC-cloud-02 na instalacao: EntitlementDeniedNotice substitui o step inteiro (nada foi baixado, entao nao ha formulario a mostrar), com data-entitlement por estado, role=alert e CTA propria por estado — retry para aioson_unavailable, /login para identity_rejected, aioson.com para no_subscription/subscription_expired. O early return fica depois de todos os hooks (useWizardSession), sem violacao de ordem de hooks; o typecheck confirma o spread de StepNavProps."
+    },
+    {
+      "kind": "review",
+      "detail": "Paridade de chaves verificada por leitura direta dos dicionarios, alem do teste: wizard.entitlement declara noSubscription/identityRejected/unavailable/expired com title+body+cta em pt-BR e en, com os quatro titulos textualmente distintos, e apps.update.subscriptionExpired existe nos dois locales. Confirmo o relato do implementador de que os dois JSON nao precisaram de edicao nesta unidade (as chaves vieram completas de phase-1-frontend-catalog) e que a paridade passou a ser provada por teste."
+    },
+    {
+      "kind": "review",
+      "detail": "RULE-cloud-01 / vazamento de segredo: redactBearer (aioson-com-client.ts:265) faz split/join do Bearer literal e e aplicado nos tres retornos de mensagem de updateAppAction e prepareWizardSession. O Bearer nunca cruza a fronteira client: o InstallWizardFlow chama prepareWizardSession(sessionId) e a action resolve a identidade no servidor. O teste 'never echoes the Bearer' cobre os quatro estados nas duas actions."
+    },
+    {
+      "kind": "review",
+      "detail": "Confirmo a mensagem da lane backend sobre catalog_pricing: o entitlement usado pelo card vem de catalogEntry?.entitlement da consulta corrente ao Catalogo (page.tsx:99-108), nunca da coluna gravada no install. Nenhum arquivo desta unidade le catalog_pricing."
+    },
+    {
+      "kind": "files",
+      "detail": "Arquivos da unidade revisados: apps/panel/lib/app-actions.ts, apps/panel/lib/update-availability.ts, apps/panel/components/features/UpdateAppButton.tsx (corrigido), apps/panel/components/features/wizard/InstallWizardFlow.tsx, apps/panel/tests/lib/app-actions.test.ts, apps/panel/tests/lib/entitlement-states.test.ts, apps/panel/i18n/messages/pt-BR.json, apps/panel/i18n/messages/en.json. Fora da lista, revisado por ser atribuido a esta unidade pelo plano: apps/panel/app/(panel)/apps/[slug]/page.tsx. Nenhum arquivo fora da lane foi tocado."
+    }
+  ]
+}

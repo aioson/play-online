@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "22f64189-86ed-4ea2-8346-4b678713224d",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-2-frontend-channels",
+  "phase": "2-frontend-channels",
+  "started_at": "2026-09-07T08:43:30.000Z",
+  "finished_at": "2026-09-07T08:50:05.000Z",
+  "verdict": "PASS",
+  "corrections": [
+    {
+      "path": "apps/panel/i18n/messages/en.json",
+      "summary": "As sete linhas novas de Configurações foram acrescentadas num bloco `\"installation\"` NOVO dentro de `settings` (linha 697), mas `settings` já tinha um bloco `\"installation\"` (linha 779, as linhas do FirstRun). Chave duplicada é JSON válido: o `JSON.parse` fica com a última e o bloco novo sumia inteiro, sem erro em lugar nenhum — `settings.installation.channelsLabel` resolvia para undefined, e a unidade 2-frontend-domains, que recebeu por mensagem a instrução de consumir exatamente esse namespace, encontraria MISSING_MESSAGE em cada linha. Mesclei as sete chaves no bloco existente e removi o duplicado; o namespace `settings.installation.*` prometido na mensagem fica intacto."
+    },
+    {
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "summary": "Idem en.json: o bloco `settings.installation` duplicado (linha 697) era sombreado pelo da linha 779 e as sete chaves em pt-BR (`Canais ativos`, `Destino da borda`, `Versão da release`…) não existiam em runtime. Mescladas no bloco existente, na mesma ordem do en."
+    },
+    {
+      "path": "apps/panel/tests/lib/two-channel-curation.test.ts",
+      "summary": "Dois testes novos no bloco AC-cloud-06, porque a falha acima passou por uma suíte de 515 testes, dois valores de PLAY_CHANNELS, tsc --noEmit e um next build completo sem uma única reclamação — nada no projeto olha para chave duplicada. (1) varredura de chave duplicada nos dois bundles (por indentação; os arquivos são impressos com 2 espaços e uma chave por linha); (2) asserção de que `settings.installation.channelsLabel/channelCatalog/channelRepository` existem nos dois locales E que as linhas pré-existentes do bloco continuam de pé. O detector foi verificado a valer: com um `\"installedAt\"` duplicado semeado à mão no en.json ele falha apontando `settings.installation.installedAt`; o duplicado foi removido em seguida."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-channel-config",
+      "ac": "AC-cloud-06",
+      "path": "apps/panel/app/(panel)/install/page.tsx",
+      "summary": "Com o canal Repositório desligado, os dois estados de falha do Catálogo continuam afirmando ao usuário que \"o canal Repositório continua funcionando\" — uma frase falsa nessa instalação, que aponta para um canal que ela não expõe. O texto vem de `install.unauthenticated.body` e `install.unavailable.body` (as duas chaves, nos dois locales) e é renderizado incondicionalmente em install/page.tsx:70 e :86. A cópia mora nos arquivos desta unidade, mas condicioná-la exige `resolveChannelConfig` na página do Catálogo, que não está no write set desta unidade.",
+      "failure_scenario": "VPS entregue com `PLAY_CHANNELS=catalog`. O aioson.com fica fora do ar (ou o bearer do owner expira) e a pessoa abre /install: o painel mostra \"Catálogo indisponível — não foi possível ler os apps publicados no aioson.com. O canal Repositório continua funcionando.\" Ela vai procurar o canal Repositório: não está na barra (a nav foi filtrada corretamente), não está no estado vazio do dashboard, e digitar /repository na barra de endereço responde \"canal indisponível nesta instalação\". O painel disse que havia uma saída e todas as portas para ela estão fechadas — no exato momento em que o único canal da instalação está caído e a pessoa mais precisa de uma instrução verdadeira."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-channel-config",
+      "ac": "AC-cloud-06",
+      "path": "apps/panel/app/api/github/callback/route.ts",
+      "summary": "A cláusula \"as rotas do canal respondem com canal indisponível\" do AC-cloud-06 ainda não está fechada na árvore: o callback OAuth não tem portão de canal e, com `PLAY_CHANNELS=catalog`, ainda trocaria o code e gravaria GitHubConnection. CORREÇÃO DE ROTA em relação ao finding `high` do implementador: o arquivo não está órfão — a tabela de unidades do plano (implementation-plan:332) o atribui explicitamente à unidade 2-frontend-domains da onda 4, junto de settings/page.tsx, com CAP-cloud-channel-config entre as capacidades e \"callback 404 com canal desligado\" no próprio done-when. Não é um buraco de integração a ser tapado à mão; é trabalho agendado. Fica em `low` como item a conferir no smoke da fase, não como dívida desta unidade.",
+      "failure_scenario": "Enquanto a onda 4 não roda: numa instalação com `PLAY_CHANNELS=catalog` e `GITHUB_CLIENT_ID` preenchido, um GET em /api/github/callback?code=… (URL montada à mão, já que a página não a oferece mais) troca o code por token e faz upsert da conexão. Não religa o canal — /repository segue respondendo indisponível e a nav segue sem a entrada — mas grava credencial de um canal que a instalação não expõe. Se a onda 4 entregar settings/page.tsx e o callback como planejado, o cenário deixa de existir."
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test  (antes das correções)",
+      "result": "PASS — 38 arquivos, 515 testes. Reproduz o número do implementador. Repetido com `PLAY_CHANNELS=catalog` (515) e `PLAY_CHANNELS=catalog,repository` (515): verde nos dois valores de IF-cloud-07, como o done-when exige.",
+      "ac": ["AC-cloud-06", "AC-refound-01"]
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test -- channel-config two-channel-curation nav-active-state client-boundary  (depois das correções, nos dois valores)",
+      "result": "PASS nos dois — 4 arquivos, 35 testes com o default e 35 com `PLAY_CHANNELS=catalog`. `two-channel-curation` passou de 15 para 17 testes (os dois que acrescentei). Os oito casos de `channel-config` (default, vazio/branco, default explícito, `catalog`, espaços, duplicata/ordem invertida, lista sem catalog, tokens desconhecidos) exercitam a função de verdade, com o env passado por parâmetro — não dependem do ambiente ambiente da máquina.",
+      "ac": ["AC-cloud-06", "AC-refound-01"]
+    },
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test  (suíte inteira, depois das correções)",
+      "result": "PARCIAL, por causa de árvore concorrente: 517 testes, 516 passando, 1 falhando em `tests/lib/domain-actions.test.ts` (`AC-refound-04`). A falha NÃO é desta unidade e não existia às 05:47: `apps/panel/lib/domain-actions.ts` foi reescrito às 05:48:26 pela unidade 2-frontend-domains, que está rodando agora, enquanto o teste dela (mtime 02:19) ainda é o antigo — `ProbeExpectation` mudou de forma. Antes daquela escrita a suíte inteira estava em 517/517 verde com as minhas correções aplicadas. Nenhum arquivo desta unidade participa da falha."
+    },
+    {
+      "type": "check",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "Limpo antes da escrita concorrente. Depois dela, um único erro, em arquivo de outra unidade: `tests/lib/domain-actions.test.ts(242,57): TS2345 Argument of type 'string' is not assignable to parameter of type 'ProbeExpectation'`. Nada em channel-config.ts, nav-items.ts, Sidebar.tsx, layout.tsx, apps/page.tsx ou repository/page.tsx."
+    },
+    {
+      "type": "build",
+      "command": "PLAY_CHANNELS=catalog pnpm --filter @aioson-play-online/panel build",
+      "result": "`✓ Compiled successfully in 4.3s` — TODOS os módulos compilam com o canal desligado, incluindo a fronteira server→client do layout (RSC resolvendo `resolveChannelConfig(process.env)` e passando `items` serializáveis ao `NavItemsProvider`, que é 'use client'). O build só quebra depois, no passo de tipos, em `app/(panel)/domains/connect/page.tsx:56` (prop `detectedIp` que o `DomainConnectFlow.tsx` recém-editado pela unidade 2-frontend-domains não declara mais). Mesma origem concorrente do item acima."
+    },
+    {
+      "type": "code",
+      "detail": "Contrato do AC-cloud-06 conferido cláusula a cláusula lendo o código, não o relatório. (a) NAVEGAÇÃO: `navItemsFor` filtra por `PUBLISH_CHANNELS.repository`, não por string solta, então a entrada e a constante não podem divergir; `(panel)/layout.tsx` chama `navItemsFor(resolveChannelConfig(process.env))` DEPOIS dos gates de sessão e instalação e envolve o `ShellLayout`. (b) ESTADO VAZIO: `apps/page.tsx` resolve a config uma vez e a usa nos DOIS lugares — o CTA do header e o `ChannelPicker` — e o grid com apps instalados só tem o tile do Catálogo, que é incondicional por desenho. (c) ROTA: em repository/page.tsx o portão está na primeira linha do corpo, antes de `getSession`, de `getWizardSession`, de `getGitHubConnections` e da montagem da URL de OAuth — nada de GitHub é tocado com o canal desligado (BR-cloud-09). (d) RULE-cloud-04: varri a árvore por links para o canal (`grep` por `PUBLISH_CHANNELS.repository` e `/repository` fora de tests/) — os ÚNICOS dois no código de produção são os dois de apps/page.tsx, ambos dentro do `repositoryEnabled &&`. Nenhuma ação de painel escreve `PLAY_CHANNELS`."
+    },
+    {
+      "type": "code",
+      "detail": "Desvio do plano avaliado e considerado sólido, não apenas registrado. O plano dizia \"Sidebar recebe `items` do layout\" e o implementador entregou contexto (`NavItemsProvider`) porque `ShellLayout.tsx` — que é quem renderiza `<Sidebar />` — não estava no write set. Verifiquei o risco real do desenho, que é o default do contexto: `createContext(NAV_ITEMS)` devolve a nav COMPLETA a qualquer `<Sidebar>` renderizado fora de um provider. Procurei todos os pontos de renderização na árvore: `ShellLayout` é importado em exatamente um lugar, `(panel)/layout.tsx`, sempre dentro do `NavItemsProvider`, e `<Sidebar>` não é usado em nenhum outro arquivo. Não há caminho em que a barra escape do portão hoje. A dívida que fica é de acoplamento, não de comportamento: um segundo consumidor futuro de `ShellLayout` herdaria o default silenciosamente, em vez de receber um erro de tipo como receberia com a prop."
+    },
+    {
+      "type": "code",
+      "detail": "Semântica do parser conferida contra RULE-cloud-04 e contra a nota da lane backend. Ausente/branco → default `catalog,repository` (AC-refound-01 intacto). `catalog` → Repositório desligado. Inválido → fail-closed em catálogo-só, NUNCA de volta ao default — é a direção certa: um typo à mão no `.env` não pode religar o canal de deploy Git. `repository` sozinho é tratado como inválido (o `.refine` exige `catalog`), coerente com o `install.sh`, que rejeita esse valor na entrada com código 2. `repository,catalog` é aceito e normalizado para a ordem canônica; o instalador nunca produz esse valor, e aceitá-lo à mão não abre nada que o valor default já não abrisse."
+    },
+    {
+      "type": "code",
+      "detail": "Cobertura dos testes de página avaliada com honestidade: os casos de `apps/page.tsx` e `repository/page.tsx` no two-channel-curation são ESTRUTURAIS (leem o texto-fonte e asseguram, por exemplo, que o índice de `repositoryEnabled` vem antes do de `await getGitHubConnections()`), não renderizam os componentes. É a mesma técnica que o arquivo já usava para o AC-refound-01, e para Server Components assíncronos com Prisma e next-intl atrás é uma escolha defensável — mas um teste estrutural passa se o gate for movido para um ramo morto. O que compensa isso é o smoke visual que o done-when pede e que continua devido (ver messages → integration)."
+    },
+    {
+      "type": "files",
+      "detail": "Corrigidos 3 de no máximo 3 arquivos permitidos, todos da unidade: apps/panel/i18n/messages/en.json, apps/panel/i18n/messages/pt-BR.json, apps/panel/tests/lib/two-channel-curation.test.ts. Nenhum arquivo fora da unidade foi tocado. O `\"installedAt\"` duplicado semeado no en.json para provar que o detector falha de verdade foi removido; os dois bundles fazem `JSON.parse` limpo e `grep '\"installation\"'` devolve UMA ocorrência por arquivo."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-2-frontend-settings",
+      "kind": "contract_change",
+      "text": "As chaves de Configurações que o implementador desta unidade anunciou existiam como bloco `settings.installation` DUPLICADO e eram descartadas pelo JSON.parse — quem as consumisse veria MISSING_MESSAGE em toda linha. Corrigido aqui: as sete chaves (`channelsLabel`, `channelCatalog`, `channelRepository`, `edgeTargetLabel`, `edgeTargetDirect`, `releaseVersionLabel`, `releaseVersionUnknown`) agora vivem DENTRO do bloco `settings.installation` que já servia as linhas do FirstRun, nos dois locales. O namespace anunciado (`settings.installation.*`) não mudou — só passou a existir de fato. Ao acrescentar chave nesses arquivos, acrescente ao bloco existente: há um teste novo que reprova qualquer chave duplicada nos bundles.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json", "apps/panel/tests/lib/two-channel-curation.test.ts"]
+    },
+    {
+      "to": "unit:phase-2-frontend-domains",
+      "kind": "note",
+      "text": "Você é a dona de `apps/panel/app/api/github/callback/route.ts` e de `apps/panel/app/(panel)/settings/page.tsx` pela tabela de unidades do plano (implementation-plan:332), com CAP-cloud-channel-config entre suas capacidades — o `high` que o implementador desta unidade mandou à integração descrevendo o callback como órfão está errado quanto à posse. O portão é `resolveChannelConfig(process.env).repositoryEnabled === false` → 404 no topo do GET, ANTES de qualquer troca de code (AC-cloud-06, BR-cloud-09). Para as linhas de Configurações, use `settings.installation.*` já mesclado nos dois locales e renderize `resolveChannelConfig(process.env).channels` mapeado por `channelCatalog`/`channelRepository`. Aviso separado: às 05:48 sua `lib/domain-actions.ts` estava em disco com `ProbeExpectation` novo e `tests/lib/domain-actions.test.ts` + `domains/connect/page.tsx` ainda no formato antigo — suíte do painel e `next build` vermelhos na árvore compartilhada nesse instante.",
+      "paths": ["apps/panel/app/api/github/callback/route.ts", "apps/panel/app/(panel)/settings/page.tsx", "apps/panel/lib/channel-config.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "O smoke visual do done-when continua devido e é o que fecha o AC-cloud-06 — os testes de página desta unidade são estruturais (leem o texto-fonte), então provam que o portão está escrito antes do trabalho de OAuth, não que o painel real o executa. Com `PLAY_CHANNELS=catalog` no dev-vps, conferir quatro coisas: (1) a barra sem a entrada Repositório e as outras seis intactas; (2) o dashboard vazio com um cartão só, e o CTA do header sem \"Conectar Repositório\"; (3) /repository devolvendo \"Canal indisponível nesta instalação\"; (4) /api/github/callback com 404 — este depende da onda 4 (2-frontend-domains). E com o default, a nav dos sete itens e os dois CTAs (AC-refound-01). Vale conferir junto o finding medium: nesse mesmo smoke, derrube o aioson.com e abra /install — o estado de indisponibilidade diz que \"o canal Repositório continua funcionando\" mesmo com ele desligado.",
+      "paths": ["docker/dev-vps/provision.sh", "apps/panel/app/(panel)/install/page.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "A escolha de contexto no lugar de prop (`NavItemsProvider` em Sidebar.tsx, em vez de threading por `ShellLayoutProps`) foi verificada e está correta hoje: `ShellLayout` tem exatamente um call site, o `(panel)/layout.tsx`, sempre dentro do provider, e `<Sidebar>` não aparece em nenhum outro lugar da árvore. Não recomendo desfazê-la agora — o `next build` valida a fronteira e o comportamento é o do plano. O que fica registrado é o custo: o default `createContext(NAV_ITEMS)` entrega a nav COMPLETA a um `<Sidebar>` fora de provider, então um segundo consumidor futuro de `ShellLayout` vazaria a entrada do canal desligado em silêncio, sem erro de tipo. Se `ShellLayout` ganhar um segundo call site, troque para a prop naquele momento.",
+      "paths": ["apps/panel/components/features/Sidebar.tsx", "apps/panel/app/(panel)/layout.tsx", "apps/panel/components/features/ShellLayout.tsx"]
+    }
+  ]
+}

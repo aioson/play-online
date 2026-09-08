@@ -10,6 +10,7 @@
 | painel-peles | in_progress | 2026-09-03 | — |
 | auth-servico-embarcado | in_progress | 2026-09-04 | — |
 | panel-login-config | done | 2026-09-07 | 2026-09-07 |
+| play-online-cloud | in_progress | 2026-09-07 | — |
 
 > Esta feature é o **projeto inteiro** (umbrella). Phases são sub-features dentro:
 > Phase 1 `runtime-core`, Phase 2 `caddy-proxy`, ..., Phase 7 `hostinger-homologation`.

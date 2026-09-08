@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "fad70c61-e964-4cea-a00a-2dad5191cdea",
+  "unit": "phase-4-backend-hosting-core",
+  "phase": "4-backend-hosting-core",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T10:37:00Z",
+  "finished_at": "2026-09-07T10:55:00Z",
+  "verdict": "PASS",
+  "capabilities": ["CAP-cloud-operator-config", "CAP-cloud-hosting-provision"],
+  "acceptance_criteria": ["AC-cloud-12", "AC-cloud-09", "AC-cloud-10", "AC-cloud-11", "AC-cloud-15"],
+  "interfaces_served": [],
+  "interfaces_consumed": ["IF-cloud-07"],
+  "files_changed": [
+    {
+      "path": "apps/hosting/package.json",
+      "action": "create",
+      "summary": "@aioson-play-online/hosting, private ESM workspace, Node >= 22. bin play-hosting -> ./dist/cli/index.js plus the oclif block (bin/dirname/commands) the CLI unit needs. Scripts build/typecheck/dev/test/test:watch/prisma:generate/prisma:migrate:dev/prisma:migrate:deploy, mirroring apps/core. Dependencies exactly as the delta lists them: @aioson-play-online/core (workspace:*), @oclif/core, @prisma/client, fastify, pino, zod; devDeps @types/node, oclif, prisma, tsx, typescript, vitest. No main/types field: nothing imports the package, it is entered through the bin and through node apps/hosting/dist/api/server-boot.js, and a main pointing at a file no unit in this plan creates would be a dangling promise."
+    },
+    {
+      "path": "apps/hosting/tsconfig.json",
+      "action": "create",
+      "summary": "Extends ../../tsconfig.base.json with outDir ./dist and rootDir ./src, same as apps/core. Excludes prisma/migrations so the DDL never reaches tsc."
+    },
+    {
+      "path": "apps/hosting/vitest.config.ts",
+      "action": "create",
+      "summary": "Byte-for-byte the core configuration: tests/**/*.test.ts, node environment, forks pool, 30s timeout."
+    },
+    {
+      "path": "apps/hosting/prisma/schema.prisma",
+      "action": "create",
+      "summary": "Tenant directory, MariaDB/MySQL. enum TenantStatus (provisioning|active|suspended|removing|failed) and TenantHostKind (subdomain|custom). model Tenant: id, accountId UNIQUE, accountEmail, slug UNIQUE, status, aiosonPlayId, containerRef, dbContainerRef, dataVolume, dbVolume, probeTokenHash, lastError, lastReconciledAt, createdAt, updatedAt, hosts[], @@index([status]), @@map(\"tenants\"). model TenantHost: id, tenantId, hostname UNIQUE, kind, createdAt, FK onDelete Cascade, @@map(\"tenant_hosts\"). Every column is a reference to something living elsewhere, never tenant content (RULE-cloud-08). The generator writes to ../node_modules/.prisma/hosting-client instead of the default: pnpm links core, panel and hosting to the same @prisma/client@5.22.0 store directory, and a default output here would overwrite the client core and panel compile against."
+    },
+    {
+      "path": "apps/hosting/prisma/migrations/0001_tenant_directory/migration.sql",
+      "action": "create",
+      "summary": "Initial MariaDB DDL for tenants and tenant_hosts, byte-identical to what prisma migrate diff --from-empty --to-schema-datamodel emits (verified), plus comments on the two constraints that carry a rule: UNIQUE account_id (RULE-cloud-12/BR-cloud-16, so two concurrent clicks cannot both create a Play) and UNIQUE hostname (RULE-cloud-13/BR-cloud-12, so the edge ask never resolves a host to two tenants)."
+    },
+    {
+      "path": "apps/hosting/prisma/migrations/migration_lock.toml",
+      "action": "create",
+      "summary": "provider = mysql. Outside the unit's allowed file list and declared as finding #2: prisma migrate deploy reads the lock to check the provider, and a migrations directory without it is not deployable. Same three lines apps/core commits in each of its migration sets."
+    },
+    {
+      "path": "apps/hosting/src/config.ts",
+      "action": "create",
+      "summary": "loadHostingConfig(env) -> HostingConfig, pure over the record it receives, no module-level cache and no hidden process.env read, which is what makes two operators loadable in one process (AC-cloud-12). Zod object keyed by the environment variable names themselves, so an issue path already is the name the operator has to fix; HostingConfigError carries issues[{variable, message}] and prints all of them. Required: HOSTING_OPERATOR_BEARER, HOSTING_BASE_DOMAIN, HOSTING_EDGE_TARGET, HOSTING_RELEASE_IMAGE, HOSTING_AIOSON_COM_URL, HOSTING_API_KEY (min 16 chars), HOSTING_EDGE_ADMIN_URL, DATABASE_URL (mysql:// only). Defaulted: HOSTING_FREE_APP_QUOTA=3, HOSTING_DOCKER_NETWORK=aioson-play-online. Domains are lowercased, root-label-stripped and *.-stripped; URLs lose trailing slashes; blank values count as absent. The quota accepts only /^\\d+$/, the same form apps/panel/lib/free-app-quota.ts accepts, so a typo is refused where the operator can still see it instead of silently failing closed inside every tenant. Also exports loadHostingConfigFromFile(envFile, overrides) and readEnvFile(path) for the CLI --env-file flag and the API boot, so those two units do not each write a second .env parser."
+    },
+    {
+      "path": "apps/hosting/tests/config.test.ts",
+      "action": "create",
+      "summary": "27 vitest checks. AC-cloud-12 head-on: two operator records (AIOSON on play.aioson.com, a third party on plays.agencia.dev) produce independent configs from the same function; loading one never mutates the other; nothing of the AIOSON edition leaks into the third party (RULE-cloud-06); two .env files bring up two operators side by side. Plus normalization (case, root label, wildcard prefix, the 127-0-0-1.sslip.io simulation domain, trailing slashes), blank-as-absent, defaults, every required variable reported by name, all offending variables reported at once, the five quota shapes the panel would read as zero, quota 0 accepted as a paid-only plan, non-http aioson.com URL, non-mysql DATABASE_URL, and a guessable API key."
+    },
+    {
+      "path": "apps/hosting/src/tenant-directory.ts",
+      "action": "create",
+      "summary": "PrismaTenantDirectory implements TenantDirectoryLike: findByAccount, findBySlug, findByHostname, createProvisioning, markActive, markSuspended, markRemoving, markFailed, remove, replaceHosts, listActive. createProvisioning is idempotent per account (reads first, and on a lost race catches P2002 and returns the winner's row, so BR-cloud-16 holds even under two simultaneous clicks) and creates the row plus its subdomain hosts in one interactive transaction; it raises TenantSlugTakenError only when the slug belongs to a different account. markActive clears lastError and never blanks a reference with an undefined patch key, so it serves both 'provisioning finished' and 'resume'. replaceHosts swaps the host set inside a transaction and stamps lastReconciledAt. Hostnames are normalized (lowercase, root label dropped) on every write and lookup. The Prisma client is described structurally (TenantDirectoryClient / TenantDirectoryTransaction, delegates declared method by method with the narrowest arg types that the generated client still satisfies) instead of imported, so the workspace typechecks in a clone that has not run prisma:generate; the real generated PrismaClient assigns to it with no cast, verified."
+    },
+    {
+      "path": "apps/core/src/index.ts",
+      "action": "modify",
+      "summary": "Added export * as caddy from './caddy/index.js' with the reason in place: apps/hosting drives the same edge Caddy through HttpCaddyAdminClient and buildDockerReverseProxyRoute, and a namespace keeps generic names (CertStatus, buildRouteId) out of the flat re-exports around it. Verified present in apps/core/dist/index.d.ts after a rebuild."
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "action": "modify",
+      "summary": "Regenerated by pnpm install when the new workspace was added; the unavoidable side effect of the unit's own done-when. Declared as finding #3."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "install",
+      "command": "pnpm install",
+      "result": "PASS",
+      "detail": "Scope: all 6 workspace projects (was 5) — the workspace is recognized without touching pnpm-workspace.yaml, which already globs apps/*. apps/hosting/node_modules is linked with @aioson-play-online/core, @oclif/core, @prisma/client, fastify, pino, prisma, tsx, typescript, vitest, zod, oclif. Done in 5.5s, no new downloads."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/hosting test",
+      "result": "PASS",
+      "detail": "vitest 2.1.9 — 1 file, 27 tests passed in 18ms. tests/config.test.ts covers CAP-cloud-operator-config end to end and cites AC-cloud-12 in the describe and in seven it titles."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm typecheck",
+      "result": "PASS",
+      "detail": "pnpm -r typecheck: packages/shared, apps/core, apps/panel, apps/portal, apps/hosting all Done. apps/hosting typechecks with no prisma:generate having been run for it, which is the property the structural client typing exists to guarantee."
+    },
+    {
+      "kind": "build",
+      "command": "pnpm --filter @aioson-play-online/core build && grep -n caddy apps/core/dist/index.d.ts",
+      "result": "PASS",
+      "detail": "tsc clean; dist/index.d.ts line 10 is `export * as caddy from './caddy/index.js';`, so the namespace is on the package surface apps/hosting will import from."
+    },
+    {
+      "kind": "build",
+      "command": "pnpm --filter @aioson-play-online/hosting build",
+      "result": "PASS",
+      "detail": "tsc emits dist/config.{js,d.ts,js.map,d.ts.map} and dist/tenant-directory.{js,d.ts,js.map,d.ts.map}."
+    },
+    {
+      "kind": "schema_check",
+      "command": "prisma validate (apps/hosting)",
+      "result": "PASS",
+      "detail": "The schema at prisma/schema.prisma is valid."
+    },
+    {
+      "kind": "schema_check",
+      "command": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script",
+      "result": "PASS",
+      "detail": "The DDL Prisma emits for the model is identical to the committed 0001_tenant_directory/migration.sql — same column types, same ENUM value lists, same three indexes on tenants, same two on tenant_hosts, same FK with ON DELETE CASCADE ON UPDATE CASCADE, same utf8mb4/utf8mb4_unicode_ci. The migration is not a hand transcription that drifted from the schema."
+    },
+    {
+      "kind": "isolation_check",
+      "command": "prisma generate (apps/hosting) && pnpm --filter @aioson-play-online/core typecheck",
+      "result": "PASS",
+      "detail": "Generated to ./node_modules/.prisma/hosting-client (workspace-local, gitignored), and apps/core still typechecks afterwards. This is the evidence for the custom generator output: with Prisma's default path, generating here would have written over node_modules/.pnpm/@prisma+client@5.22.0_prisma@5.22.0/node_modules/.prisma/client, which is the single physical directory core and panel both resolve."
+    },
+    {
+      "kind": "type_probe",
+      "command": "tsc --noEmit on a throwaway file assigning `new PrismaClient()` from '.prisma/hosting-client' to TenantDirectoryClient and into `new PrismaTenantDirectory(...)` (file deleted after the run)",
+      "result": "PASS",
+      "detail": "Clean, both with an explicit annotation and inline — the boot unit needs no cast. Getting there took three iterations and the failures are worth recording so nobody loosens these types back: `where: Record<string, unknown>` is NOT assignable from Prisma's TenantWhereUniqueInput (an AtLeast intersection gets no implicit index signature), `include?: unknown` is NOT assignable to TenantInclude | null | undefined, and a single-signature $transaction is not assignable from Prisma's overloaded one. The shipped shapes — TenantUniqueWhere/TenantFilterWhere/TenantInclude/TenantWriteData plus both $transaction overloads — are the narrowest that both describe the queries and accept the generated client."
+    },
+    {
+      "kind": "behaviour_probe",
+      "command": "vitest run against a throwaway in-memory TenantDirectoryClient harness for PrismaTenantDirectory (file deleted after the run)",
+      "result": "PASS",
+      "detail": "7 checks green on the first run: provisioning row created with both subdomain hosts normalized (Cliente.Play.Aioson.com. -> cliente.play.aioson.com); a second create for the same account returns the same row with created=false and leaves one row (BR-cloud-16); a row appearing between findByAccount and create is resolved through P2002 into the winner instead of an error; a slug held by another account raises TenantSlugTakenError; provisioning -> active -> suspended(reason) -> active -> removing -> failed keeps containerRef across the resume and clears lastError on markActive; replaceHosts swaps subdomain hosts for a custom one, stamps lastReconciledAt and makes findByHostname follow (case- and root-label-insensitive); remove drops the row and its hosts and empties listActive. The committed coverage for the directory belongs to the provisioner unit per the plan (tests/provisioner.test.ts) — see finding #5."
+    },
+    {
+      "kind": "diff_review",
+      "command": "git status --porcelain apps/hosting && git ls-files --others --exclude-standard apps/hosting",
+      "result": "PASS",
+      "detail": "Delivered: the 8 apps/hosting files of the contract plus prisma/migrations/migration_lock.toml (finding #2). Outside apps/hosting: apps/core/src/index.ts (contract) and pnpm-lock.yaml (finding #3). Nothing else in the tree was touched by this unit; scripts/install.sh and the other modified paths in git status predate it."
+    }
+  ],
+  "findings": [
+    {
+      "kind": "gap",
+      "severity": "high",
+      "summary": "docker/release/Dockerfile will now fail at `pnpm install --frozen-lockfile`: apps/hosting is in the lockfile but its package.json is not COPYed into the build context.",
+      "detail": "The builder stage copies the manifests one by one (lines 45-48: apps/core, apps/panel, apps/portal, packages/shared) and then runs `pnpm install --frozen-lockfile` before `COPY apps apps`. With apps/hosting now an importer in pnpm-lock.yaml and no apps/hosting/package.json on disk at that point, pnpm refuses the frozen lockfile and the release image build stops. One line fixes it — `COPY apps/hosting/package.json apps/hosting/package.json` beside the other three. docker/release/Dockerfile is in the backend lane's write paths but not in this unit's allowed file list, so it is left for the integration owner. Note this is only about the lockfile: the image does not otherwise need the hosting workspace, and whether hosting-api should ship inside the release image at all is Phase 5's call (docker/hosting/docker-compose.yml runs it from the same image with `command: node apps/hosting/dist/api/server-boot.js`, which does require it to be built there)."
+    },
+    {
+      "kind": "scope",
+      "severity": "medium",
+      "summary": "apps/hosting/prisma/migrations/migration_lock.toml was created although it is not in the unit's allowed file list.",
+      "detail": "`prisma migrate deploy` reads migration_lock.toml to check that the migrations match the datasource provider; a migrations directory without it is not deployable, so shipping only migration.sql would have been a migration that cannot be applied. The file is the same three generated lines apps/core commits in each of its three migration sets, with provider = mysql. Declared here rather than silently included: if the integration owner would rather the file came from a `prisma migrate dev` run, deleting and regenerating it changes nothing."
+    },
+    {
+      "kind": "scope",
+      "severity": "low",
+      "summary": "pnpm-lock.yaml is modified, which no unit's file list can avoid.",
+      "detail": "The unit's own done-when is that `pnpm install` recognizes the workspace, and that writes the new importer into the lockfile. The diff is limited to the apps/hosting importer plus the resolution entries it needs; no existing dependency moved version (pnpm reported `Already up to date`, 0 added, 0 downloaded)."
+    },
+    {
+      "kind": "gap",
+      "severity": "medium",
+      "summary": "CI generates only the core Prisma client, so whichever unit imports '.prisma/hosting-client' must add a hosting generate step to .github/workflows/ci.yml and to docker/release/Dockerfile.",
+      "detail": ".github/workflows/ci.yml runs `pnpm prisma:generate` with working-directory apps/core; docker/release/Dockerfile runs `pnpm --filter @aioson-play-online/core prisma:generate`. Neither reaches apps/hosting. This unit is unaffected on purpose — src/tenant-directory.ts describes the client structurally, so typecheck, build and test are green in a tree where the hosting client was never generated. The moment src/api/server-boot.ts does `import { PrismaClient } from '.prisma/hosting-client'`, both files need `pnpm --filter @aioson-play-online/hosting prisma:generate` (with a placeholder DATABASE_URL, as the core step already does) before typecheck and build. Both files are outside this unit's allowed list."
+    },
+    {
+      "kind": "coverage",
+      "severity": "medium",
+      "summary": "src/tenant-directory.ts ships with no committed test of its own; its only allowed test file in this unit was tests/config.test.ts.",
+      "detail": "The plan assigns the directory's coverage to the provisioner unit (apps/hosting/tests/provisioner.test.ts, wave 7). To avoid handing that unit an unexercised dependency, the directory was verified here against a throwaway in-memory client harness — 7 checks, all green, listed under the behaviour_probe evidence — and the harness was then deleted because tests/provisioner.test.ts is not this unit's file. If the provisioner unit's fixtures end up mocking TenantDirectoryLike rather than driving PrismaTenantDirectory, the class itself will reach main without a committed test and someone should add apps/hosting/tests/tenant-directory.test.ts."
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "The hosting Prisma client must keep its workspace-local generator output; reverting it to the default silently breaks apps/core and apps/panel.",
+      "detail": "pnpm links every workspace depending on @prisma/client@5.22.0 to one physical package directory, and the generated client is written next to it — node_modules/.pnpm/@prisma+client@5.22.0_prisma@5.22.0/node_modules/.prisma/client, verified as the single such directory in the repository. `output = \"../node_modules/.prisma/hosting-client\"` is what keeps `pnpm --filter hosting prisma:generate` from replacing the client core and panel compile against with one that has Tenant but no App. The failure would be loud but confusing (core suddenly missing prisma.app), and it would only appear after somebody ran generate."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:4-backend-hosting-provisioner",
+      "kind": "contract_change",
+      "text": "The two modules you build on, as shipped. CONFIG (src/config.ts): loadHostingConfig(env) is pure — pass it a record, get a HostingConfig {operatorBearer, baseDomain, edgeTarget, freeAppQuota, releaseImage, aiosonComUrl, apiKey, edgeAdminUrl, databaseUrl, dockerNetwork}; on failure it throws HostingConfigError with issues[{variable, message}]. baseDomain and edgeTarget arrive lowercased, without a root dot and without a '*.' prefix, so `${slug}.${config.baseDomain}` is always well formed. aiosonComUrl and edgeAdminUrl arrive without a trailing slash, so concatenate paths directly. freeAppQuota is a number and is already validated against /^\\d+$/ — inject String(config.freeAppQuota) into PLAY_FREE_APP_QUOTA and the panel's parser will accept it. DIRECTORY (src/tenant-directory.ts): three deliberate departures from the delta's method list, all additive. (1) createProvisioning takes {accountId, accountEmail, slug, probeTokenHash, hosts} and returns {tenant, created}; when created=false the account already had a Play and you must NOT start a pipeline — that is BR-cloud-16, and it also covers the lost race (P2002 is caught and the winning row returned). A slug held by a different account raises TenantSlugTakenError. (2) findByHostname(host) was added because edge/routes.ts isHostAllowed needs a host->tenant lookup and tenant_hosts.hostname is UNIQUE globally; it matches case- and root-label-insensitively. (3) markRemoving(id) was added so the `removing` status in the schema is reachable before remove(id) drops the row (hosts follow by FK cascade). Also: markActive(id, patch?) clears lastError and ignores undefined patch keys, so it serves both 'provisioning finished' and 'resume' without blanking containerRef; replaceHosts(id, hosts) stamps lastReconciledAt, so call it on every reconciliation pass, not only when the host set changed.",
+      "paths": ["apps/hosting/src/config.ts", "apps/hosting/src/tenant-directory.ts"]
+    },
+    {
+      "to": "unit:4-backend-hosting-provisioner",
+      "kind": "note",
+      "text": "Two schema decisions you will feel. (1) tenants.last_error is dual-purpose by design: it holds the failure that ended a provisioning run AND the reason the operator typed when suspending — the plan's column list has no second free-text column, and the block page of AC-cloud-15 has to render a reason. markSuspended(id, reason) and markFailed(id, error) both write it; markActive clears it. If edge/pages.ts wants the suspension reason, read tenant.lastError. (2) tenants.probe_token_hash stores only the SHA-256 of PLAY_PROBE_TOKEN, as the delta specifies, which means the directory cannot hand the plaintext back to anyone. The provisioner therefore has to keep the token it generated for the duration of the create, and the reconciler — which needs to call GET /api/health on an existing tenant long after that — has to recover it from the container itself (docker inspect on the tenant container's env; apps/core's DockerClient is a thin `docker` CLI runner, so `client.run(['inspect', ...])` is available). Flagging it rather than adding a plaintext column, because storing it would be the thing that makes a dump of the directory database dangerous.",
+      "paths": ["apps/hosting/prisma/schema.prisma", "apps/hosting/src/tenant-directory.ts"]
+    },
+    {
+      "to": "unit:4-backend-hosting-api",
+      "kind": "note",
+      "text": "For server-boot.ts: the generated hosting Prisma client is at the import specifier '.prisma/hosting-client' (schema output is ../node_modules/.prisma/hosting-client — it cannot use Prisma's default path without overwriting the client apps/core and apps/panel compile against). `new PrismaClient()` from there is assignable to TenantDirectoryClient with no cast, and `new PrismaTenantDirectory(new PrismaClient())` typechecks inline — verified against the real generated client. Two consequences: (a) run `pnpm --filter @aioson-play-online/hosting prisma:generate` before typechecking locally once you add that import, and (b) .github/workflows/ci.yml and docker/release/Dockerfile only generate the core client today, so that import makes a step in both mandatory — both files are outside my allowed list, so it is logged as finding #4 for the integration owner. Also from config.ts, for the API key check: config.apiKey is guaranteed >= 16 chars, so timingSafeEqual can compare fixed-length buffers without a length pre-check leaking anything, but still compare hashes or pad, since the incoming header length is attacker-controlled.",
+      "paths": ["apps/hosting/src/tenant-directory.ts", "apps/hosting/prisma/schema.prisma"]
+    },
+    {
+      "to": "unit:4-backend-hosting-cli",
+      "kind": "note",
+      "text": "For the --env-file flag: config.ts already exports loadHostingConfigFromFile(envFile, overrides = process.env) and readEnvFile(path), so base.ts does not need a second .env parser. Merge order is file first, then non-blank overrides — process.env wins, which is what lets an operator run `play-hosting --env-file ./agencia.env` and still override one variable inline. The format is the one apps/core's env-writer produces (# comments, KEY=value, optional single/double quotes with \\n \\\" \\\\ escapes). A missing file throws from readFileSync on purpose: whoever typed --env-file meant that file. For error output, HostingConfigError.issues is [{variable, message}] and .message is already a multi-line list — print the issues, not the stack.",
+      "paths": ["apps/hosting/src/config.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Two decisions I made that belong to whoever owns docker/hosting/.env.example, since that file is outside my list. (1) HOSTING_API_KEY is validated at min 16 characters — it is the only thing guarding POST /tenants and DELETE /tenants/:slug, so `changeme` fails to boot with a message naming the variable. The .env.example must therefore carry a generated value (or an obviously-invalid placeholder plus a `openssl rand -hex 24` instruction), not a short word, or the documented simulation will not come up. (2) DATABASE_URL is required to start with mysql:// — the delta puts the hosting Postgres variant out of this slice, and accepting a postgresql:// URL would have failed later and more confusingly, inside Prisma. If Phase 5 adds a Postgres directory, that refinement is one line in the schema plus one in config.ts. Assumed and shipped; say so if either should be looser.",
+      "paths": ["apps/hosting/src/config.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Answering the two quota notes from phase-4-frontend-quota: the operator-side value is validated before it can ever reach a tenant. HOSTING_FREE_APP_QUOTA accepts exactly /^\\d+$/ with surrounding whitespace tolerated — the same form your parser accepts — and anything else refuses to boot the hosting mode with the variable named, instead of provisioning tenants whose every FREE install is denied. Absent means 3 here (the operator default), which the provisioner injects explicitly, so a hosted tenant always has PLAY_FREE_APP_QUOTA set and never falls into your 'unlimited' branch; unlimited stays what it was, the self-hosted VPS that has no such variable. '0' passes through as the paid-only plan you already handle.",
+      "paths": ["apps/hosting/src/config.ts"]
+    }
+  ]
+}

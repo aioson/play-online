@@ -1,0 +1,159 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "0ecef639-32b4-4603-adea-4c5766167628",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "unit": "phase-4-backend-hosting-cli",
+  "phase": "4-backend-hosting-cli",
+  "capabilities": ["CAP-cloud-hosting-provision"],
+  "acceptance_criteria": ["AC-cloud-09", "AC-cloud-10", "AC-cloud-11", "AC-cloud-15"],
+  "started_at": "2026-09-07T17:51:00Z",
+  "finished_at": "2026-09-07T18:01:00Z",
+  "verdict": "PASS",
+
+  "corrections": [
+    {
+      "path": "apps/hosting/src/cli/commands/tenant-create.ts",
+      "summary": "Reject an empty or whitespace-only --account-id (exit 2) instead of passing '' to the provisioner. account_id is UNIQUE, so an empty key is one a first customer silently reserves and every later `--account-id=` then resolves to. Measured before the fix, against a real MariaDB directory holding a row with account_id='': `tenant-create --account-email=outro@exemplo.com --account-id=` answered '• this account already has a Play: vazio / address: https://vazio.127-0-0-1.sslip.io', exit 0 — a different customer's slug and address handed back to an operator asking about somebody else, and no Play created for the account they named. The command already validated the upper bound of the same flag (>64 chars) but not the lower one, and `POST /tenants` — the other composition root over the same key — enforces `z.string().trim().min(1)` (apps/hosting/src/api/server.ts:116), so this is the CLI drifting from the API contract rather than a deliberate looseness. After the fix both `--account-id=` and `--account-id=\"   \"` exit 2 with '--account-id: cannot be empty; leave the flag out to use --account-email as the account key', and the default-to-e-mail path is untouched (the idempotent `tenant-create --account-email=cliente@exemplo.com` still resolves to the existing row)."
+    }
+  ],
+
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-09",
+      "path": "docker/hosting/README.md:244",
+      "summary": "The troubleshooting row for 'Um tenant virou failed' tells the operator that 'um `tenant-create` para a mesma conta limpa os restos e tenta de novo', but for the very scenario the same row names — 'O container sumiu do daemon' — the provisioner refuses. A container the reconciler found gone belongs to a row that `markActive` had already filled with container_ref/volumes, so `hasInstanceReferences` is true and `TenantProvisioner.create` returns `needs_removal` (apps/hosting/src/provisioner.ts:413-421) rather than clearing anything — by design, because clearing would discard the customer's data (AC-cloud-15). Reproduced end to end: after `play-hosting reconcile` parked `cliente` as failed ('the instance container no longer exists'), `tenant-create --account-email=cliente@exemplo.com --json` answered {\"ok\":false,\"reason\":\"needs_removal\", …} with exit 1. The README's own remedy only holds for a `failed` row that never reached `active`. Outside this unit's files (docs owned by the docker/API unit); the failure message itself names the correct next command, which is why this is low and not medium."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-15",
+      "path": "apps/hosting/src/provisioner.ts:539",
+      "summary": "Suspending an already-suspended Play with a different `--reason` silently keeps the old reason on the block page. `TenantProvisioner.suspend` short-circuits on `tenant.status === 'suspended'` with `{ ok: true, tenant }` before `lastError` is written, so the customer keeps reading the previous text. Measured: a row suspended with 'pagamento em atraso', then `play-hosting tenant-suspend maria --reason=\"chargeback\"` -> '✔ maria suspended / reason shown to the customer: pagamento em atraso', exit 0. The CLI is honest about it (it prints the reason that is actually stored, not the one that was typed), which is the only thing keeping this from being higher, but an operator correcting a wrong reason has no command that does it. Outside this unit's files."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-15",
+      "path": "apps/hosting/src/cli/commands/tenant-suspend.ts:49",
+      "summary": "`tenant-suspend` prints 'waiting for <slug> to finish whatever it is doing before stopping it…' before the tenant is looked up at all, so a typo'd slug produces a waiting line followed immediately by not_found. Measured: `tenant-suspend fantasma --reason=\"teste\"` -> 'waiting for fantasma …' then '✖ fantasma was not suspended (not_found)', exit 1. Cosmetic only — the outcome and exit code are right — and left unfixed on purpose: moving the line after the lookup would mean an extra directory read inside a command whose stated shape is a thin front for the provisioner, which is a design call for the unit owner rather than a local correction."
+    }
+  ],
+
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The docker/hosting stack smoke named in this unit's Verification line (release image + edge + hosting-api + a tenant container + the docker/dev-vps marketplace on *.127-0-0-1.sslip.io, then `docker stop hosting-api` and suspend/resume/remove through the CLI) was NOT run here, and this review confirms rather than disputes the implementer's scope_boundary note: it exercises the whole phase, not a CLI unit, and building `play-online:dev` plus the marketplace is the integration owner's pass. What was substituted is a real one, not a mock: a throwaway `mariadb:11` with `prisma migrate deploy` applied from apps/hosting/prisma/migrations, seeded with active/suspended/failed rows, and every one of the six commands driven against it with the host's real Docker daemon (29.7.2) behind `HOSTING_DOCKER_BIN`. That covers the CLI's composition root, the directory reads and writes, the provisioner's refusal branches and a real `reconcile` pass; what it does not cover is the edge (HOSTING_EDGE_ADMIN_URL pointed at a dead port, so no command under test published a route) and the customer-visible half of AC-cloud-10/AC-cloud-11 — the panel answering on https://<slug>.<base> with the aioson.com login, the app on https://<app>.<slug>.<base>, 'Play não encontrado' for an unknown host, and the tenant surviving `docker stop hosting-api`. Those four remain open for the integration smoke.",
+      "paths": ["docker/hosting/README.md", "docker/hosting/docker-compose.yml"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The exit-code contract the implementer flagged as load-bearing is confirmed by measurement, and a script can rely on it: 2 = refused or misconfigured, nothing was attempted (`tenant-remove` with no --confirm, `--confirm=outro`, a malformed --account-email, an over-long --account-id, an empty --account-id after this review's correction, and any HostingConfigError — `tenant-list` with no HOSTING_* set listed all eight missing variables by name and exited 2); 1 = reached the provisioner and came back ok:false (not_found on suspend/resume/remove, needs_removal on create); 0 = done, including the idempotent 'this account already has a Play'. `--json` carries the same reason on stdout for the refusals decided by the command itself; note that the refusals raised through `this.error` (bad --account-email, bad --account-id, HostingConfigError) print human text even under --json, which is a small inconsistency an automated caller should know about.",
+      "paths": ["apps/hosting/src/cli/base.ts", "apps/hosting/src/cli/commands/tenant-remove.ts"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "Confirmed by reading both files side by side: `cli/base.ts::getServices` and `api/server-boot.ts::main` build the same seven objects with the same EDGE_SERVER_NAME 'srv0', the same HOSTING_DOCKER_BIN fallback and the same relative import of node_modules/.prisma/hosting-client. The duplication is real and typechecks against the same types, so it is not a defect today, but it is now two places: a change to the provisioner's dependencies, to the edge server name or to how the generated client is imported has to land in both or the CLI and the API stop agreeing about the same stack. Whoever extracts a shared `createHostingServices(config)` owns both call sites.",
+      "paths": ["apps/hosting/src/cli/base.ts", "apps/hosting/src/api/server-boot.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "This unit still ships no test file — the allowed-file list is the eight src/cli/** files, so a tests/cli-*.test.ts would have been a write outside the unit, and this review did not add one either. The six commands are therefore covered by the build, the --help surface and the manual runs recorded in this report's evidence, not by anything CI will re-run. The behaviours worth pinning first if the phase wants committed coverage: `tenant-remove`'s two refusals (they must return before getServices — that is what makes 'nothing happened' observable), `tenant-create`'s --account-id validation at both bounds, and `tenantHostnames` putting the computed <slug>.<base> ahead of the app subdomains regardless of TenantHost row order.",
+      "paths": ["apps/hosting/src/cli/base.ts", "apps/hosting/src/cli/commands/tenant-create.ts"]
+    }
+  ],
+
+  "evidence": [
+    {
+      "ac": "AC-cloud-09",
+      "what": "Build green and the binary lists exactly the six commands — the unit's 'done when', observed",
+      "where": "`pnpm --filter @aioson-play-online/hosting build` -> tsc, no output. `node apps/hosting/dist/cli/index.js --help` -> COMMANDS: reconcile, tenant-create, tenant-list, tenant-remove, tenant-resume, tenant-suspend (six, each with its description), exit 0. oclif discovers them through package.json `oclif.commands` = ./dist/cli/commands."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "The unit's verification commands pass after the correction",
+      "where": "`pnpm --filter @aioson-play-online/hosting test` -> 5 files, 163 tests passed (config 28, edge-routes 21, provisioner 46, reconciler 14, api-server 54). `pnpm typecheck` -> 5 workspace projects, all Done. Re-run after the tenant-create.ts correction: same results."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "The existing lifecycle PM2/Caddy suite is still green",
+      "where": "`npx vitest run tests/lifecycle/install-caddy.test.ts tests/lifecycle/install.test.ts` in apps/core -> 21 tests passed (6 + 15)."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "The CLI's composition root works against a real database, not only up to the driver: every command was driven against a live MariaDB directory",
+      "where": "Substituted for the stack smoke (see messages): `docker run mariadb:11` on 127.0.0.1:13399, `DATABASE_URL=… npx prisma migrate deploy` -> 0001_tenant_directory applied. With a complete HOSTING_* environment, `tenant-list` on the empty directory -> '(no Play hosted under 127-0-0-1.sslip.io)', exit 0. The throwaway container was removed afterwards; no repo file other than the corrected tenant-create.ts changed."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "A suspended Play and a failed one are visible to the operator with the exact reason the customer is being shown",
+      "where": "Seeded rows (cliente/active with two hosts, maria/suspended 'pagamento em atraso', joao/failed 'o container sumiu do daemon'). `tenant-list --no-versions` -> the SLUG/ACCOUNT/STATUS/HOSTS/VERSION table with widths measured from the content, then a blank line and 'joao: o container sumiu do daemon' / 'maria: pagamento em atraso'. This is what docker/hosting/README.md:244 promises about lastError, and it is AC-cloud-15's observable half."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "tenant-remove without a matching --confirm does nothing at all — proven by the absence of the configuration error every other command produces",
+      "where": "In a shell with zero HOSTING_* variables (`env | grep -c HOSTING_` -> 0): `tenant-remove cliente` -> '✖ nothing was removed: cliente needs an explicit confirmation' + what removal discards + the exact line to type + the tenant-suspend alternative, exit 2; `tenant-remove cliente --confirm=outro` -> '✖ nothing was removed: --confirm=outro does not match cliente', exit 2; `tenant-remove cliente --json` -> {\"ok\":false,\"reason\":\"confirm_required\",\"slug\":\"cliente\",\"status\":null}, exit 2. In the same shell `tenant-list` exits 2 with the eight-variable HostingConfigError list — so the refusals demonstrably returned before any configuration, database or Docker socket was touched (tenant-remove.ts:43-59, before getServices)."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "tenant-create is idempotent per account through the CLI, case-insensitively, and reports the existing Play as an outcome rather than an error (RULE-cloud-12, BR-cloud-16)",
+      "where": "Against the live directory: `tenant-create --account-email=Cliente@Exemplo.com` (mixed case, matching the stored cliente@exemplo.com) -> '• this account already has a Play: cliente / address: https://cliente.127-0-0-1.sslip.io / status: active', exit 0. No container, volume or route was created. `tenant-create --account-email=nao-e-email` -> exit 2; `--account-id=<72 chars>` -> 'the directory stores at most 64 characters and this one has 72', exit 2."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "The needs_removal refusal reaches the operator intact, with the command that unblocks it",
+      "where": "After `reconcile` parked cliente as failed: `tenant-create --account-email=cliente@exemplo.com --json` -> {\"ok\":false,\"reason\":\"needs_removal\",\"message\":\"… an operator has to run 'play-hosting tenant-remove --confirm=cliente' …\",\"slug\":\"cliente\",\"status\":\"failed\"}, exit 1. AC-cloud-15's guarantee holds from the terminal too: a create never discards the data of a Play that once ran."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "Suspend, resume and remove are driveable and their failure paths are the provisioner's, unedited",
+      "where": "`tenant-suspend fantasma --reason=\"teste\"` -> '✖ fantasma was not suspended (not_found) / no Play named fantasma is hosted here', exit 1; same for `tenant-resume fantasma` and `tenant-remove fantasma --confirm=fantasma`, exit 1 each. `tenant-suspend cliente` with no --reason -> oclif 'Missing required flag reason' (the flag is required because edge/pages.ts renders that string to the customer). `tenant-resume cliente` on an already-active Play -> '✔ cliente resumed / address: https://cliente.127-0-0-1.sslip.io', exit 0."
+    },
+    {
+      "ac": "AC-cloud-11",
+      "what": "reconcile runs one real pass against the host's Docker daemon and reports what it found; no command in this unit invents a hostname or writes a route by hand",
+      "where": "`play-hosting reconcile` with the real daemon -> '! tenant cliente: the instance container no longer exists — the Play is not serving and the directory was holding an address that answers nothing' then '✔ reconciled 1 Play at 2026-09-07T17:56:09.808Z / marked failed (container is gone): cliente', exit 0, and the directory row moved to failed with that sentence as lastError (confirmed by a following tenant-list). Reading the six commands: every edge interaction goes through EdgeRouter (reconcile.ts routesPublished, tenant-resume.ts), so the matcher set, the on-demand-TLS ask answer and the terminal fallback stay defined in edge/routes.ts alone; no command constructs a Caddy route or writes a TenantHost row."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "The address the CLI hands the operator is the panel address, computed rather than read from row order",
+      "where": "tenant-create prints EdgeRouter.tenantUrl(slug) = https://<slug>.<base> plus 'the customer signs in there with the same aioson.com login'; tenant-resume prints the same. For the table, base.ts::tenantHostnames computes tenantSubdomainHost(slug, baseDomain) and puts it first: with two host rows (cliente.127-0-0-1.sslip.io and loja.cliente.127-0-0-1.sslip.io, both filed `subdomain` by the reconciler) the table showed 'cliente.127-0-0-1.sslip.io (+1)' — the panel host, never the app host. Run under a different base domain via --env-file (file.example.com), the same rows correctly render without a computed address, since none of the stored hosts belongs to that base."
+    },
+    {
+      "ac": "AC-cloud-12",
+      "what": "--env-file is a working escape hatch and a bad configuration dies by variable name with exit 2, exactly as the API boot does",
+      "where": "`tenant-list --no-versions --env-file /tmp/qa-hosting.env` in a shell with no HOSTING_* and no DATABASE_URL -> the full table, exit 0 (the file alone configured the run). With neither file nor environment: 'Invalid hosting configuration:' followed by HOSTING_OPERATOR_BEARER, HOSTING_BASE_DOMAIN, HOSTING_EDGE_TARGET, HOSTING_RELEASE_IMAGE, HOSTING_AIOSON_COM_URL, HOSTING_API_KEY, HOSTING_EDGE_ADMIN_URL and DATABASE_URL, one per line, exit 2 (base.ts:104-118)."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "The version probe degrades instead of failing, and --json emits one parsable document",
+      "where": "`tenant-list` with probes on (default) against rows whose containers do not exist -> the same table with VERSION '-' for every row and no error, exit 0 (the per-row `.catch(() => null)` in tenant-list.ts:68 observed doing its job against a real daemon). `tenant-list --no-versions --json` -> a JSON array with slug/accountEmail/accountId/status/hosts/version/lastError/aiosonPlayId/createdAt per row, BigInt-free, parsable."
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "10dc9349-0c5d-4efb-92cb-0ead11bd5309",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-4-frontend-quota",
+  "scope": "CAP-cloud-free-quota",
+  "started_at": "2026-09-07T09:03:30.000Z",
+  "finished_at": "2026-09-07T09:07:40.000Z",
+  "verdict": "PASS",
+  "summary": "Free-app quota pre-step (AC-cloud-13, RULE-cloud-10): resolveFreeAppQuota reads PLAY_FREE_APP_QUOTA (IF-cloud-07); startCatalogInstall denies a FREE app at/over the limit BEFORE installWizard.create (no wizard session, no download, no partial state), audits install_denied_quota with limit/used, and returns a typed quota denial; CatalogAppCard renders the quota_exceeded state with both exits (remove a FREE app -> /apps, subscribe a PAID app -> aioson.com); the Catalog page shows the 'N of M free apps' usage line only when a quota exists. PAID apps never count: the count is prisma.app.count(catalogPricing='free') and the pre-step only runs for pricing==='free'.",
+  "files_changed": [
+    "apps/panel/lib/free-app-quota.ts (created)",
+    "apps/panel/tests/lib/free-app-quota.test.ts (created)",
+    "apps/panel/lib/wizard-actions.ts (modified: quota pre-step before installWizard.create + install_denied_quota audit + CatalogInstallResult with quota field)",
+    "apps/panel/components/features/CatalogAppCard.tsx (modified: quota_exceeded state with removeCta/subscribeCta exits)",
+    "apps/panel/app/(panel)/install/page.tsx (modified: quota usage line under the header when quota exists)",
+    "apps/panel/i18n/messages/pt-BR.json (modified: catalog.quota.usage + catalog.quota.exceeded.*)",
+    "apps/panel/i18n/messages/en.json (modified: same keys as pt-BR)"
+  ],
+  "findings": [
+    {
+      "id": "invalid-quota-fails-closed-to-zero",
+      "severity": "info",
+      "note": "Design decision: an invalid PLAY_FREE_APP_QUOTA value (non-integer, negative, '1e2') resolves fail-closed to limit 0 — the variable being present says the operator wanted a limit, and a typo silently becoming 'unlimited' would be the dangerous direction. Mirrors the resolveChannelConfig fail-closed precedent. Absent/blank stays 'unlimited' (self-hosted VPS). '0' is a valid paid-only plan."
+    },
+    {
+      "id": "hosted-tenant-smoke-pending-integration",
+      "severity": "minor",
+      "note": "The verification's smoke on a hosted tenant with PLAY_FREE_APP_QUOTA=1 needs the phase-4 hosting stack (provisioner injecting the env, docker/hosting edge) built by the backend lane in this same wave; it cannot run inside this isolated frontend unit. The unit's 'done when' (panel suite green: quota via IF-cloud-07, denial before installWizard.create, install_denied_quota audit, AC-cloud-13 cited) is fully met; the smoke remains for the integration owner."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 39 files, 537 tests, all green; includes tests/lib/free-app-quota.test.ts (8 tests citing AC-cloud-13 and RULE-cloud-10: absent env unlimited, blank as absent, below limit allowed, at limit denied (the PLAY_FREE_APP_QUOTA=1 smoke case), above limit denied with real usage, zero as paid-only, whitespace tolerated, invalid values fail closed to limit 0)"
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "PASS — tsc --noEmit clean, covering the widened installAction prop type on CatalogAppCard and the CatalogInstallResult change on startCatalogInstall"
+    },
+    {
+      "kind": "code-path",
+      "command": "apps/panel/lib/wizard-actions.ts startCatalogInstall",
+      "result": "Causal path: card 'Instalar' -> startCatalogInstall server action -> (pricing==='free') prisma.app.count(catalogPricing='free') -> resolveFreeAppQuota(process.env, count) -> denied: PrismaPanelAuditEmitter.emit({action:'install_denied_quota', result:'fail', appSlug, metadata:{limit,used}}) and return {ok:false, quota} WITHOUT calling installWizard.create (no session, no download, RULE-cloud-10); allowed/paid/unlimited: unchanged createWizardSession + redirect to wizard"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "startCatalogInstall's return type widened to CatalogInstallResult: {ok, quota?: {limit, used}, errorMessage?}. The quota field is present only on a free-app quota denial; CatalogAppCard's installAction prop was widened to match. Existing callers (install/page.tsx, catalog-states test) are compatible — extra optional field only. The hosted-tenant smoke (PLAY_FREE_APP_QUOTA=1: second FREE denied pre-download, PAID with subscription installs, no wizard session row) still needs running once the hosting provisioner from the backend lane injects the env.",
+      "paths": ["apps/panel/lib/wizard-actions.ts", "apps/panel/components/features/CatalogAppCard.tsx"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "The panel treats an invalid PLAY_FREE_APP_QUOTA as limit 0 (fail-closed, denial visible) and absent/blank as unlimited; '0' is a valid paid-only plan. If the provisioner ever validates the value, only non-negative decimal integers (/^\\d+$/, surrounding whitespace tolerated) pass the panel's parser.",
+      "paths": ["apps/panel/lib/free-app-quota.ts"]
+    }
+  ]
+}

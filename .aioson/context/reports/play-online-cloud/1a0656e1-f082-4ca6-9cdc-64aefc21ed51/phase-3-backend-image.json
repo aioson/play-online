@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "36d05a02-185f-49ae-bdc9-10463f3d724f",
+  "unit": "phase-3-backend-image",
+  "phase": "3-backend-image",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T08:58:00Z",
+  "finished_at": "2026-09-07T09:58:00Z",
+  "verdict": "PASS",
+  "capabilities": ["CAP-cloud-release-artifact"],
+  "acceptance_criteria": ["AC-cloud-08"],
+  "interfaces_served": ["IF-cloud-07"],
+  "interfaces_consumed": ["IF-cloud-01", "IF-cloud-05", "IF-cloud-06", "IF-cloud-08"],
+  "files_changed": [
+    {
+      "path": "docker/release/Dockerfile",
+      "action": "create",
+      "summary": "Multi-stage. Builder is node:22-bookworm working at /opt/aioson/play-online-src — the same absolute path as the runtime, because pnpm links node_modules/<pkg> to node_modules/.pnpm by symlink and a symlink stores a path: building at /build and copying elsewhere would leave every link dangling. Manifests are copied first so pnpm install --frozen-lockfile is its own cache layer; then tsconfig.base.json, packages, apps and scripts (not `COPY . .`, so editing the entrypoint does not invalidate the workspace build); then prisma:generate under a placeholder DATABASE_URL (same value ci.yml uses) and pnpm build; then the Next standalone asset copy (.next/static + public into .next/standalone/apps/<app>) with a hard failure when the bundle or server.js is missing — the step that regressed once in install.sh becomes a build gate here; then .next/cache is dropped. Runtime is node:22-bookworm-slim with ca-certificates curl jq git openssl procps tar python3 make g++ mariadb-client, pm2@5 (pinned: switching majors replaces the daemon and empties the process list), pnpm 9.15.9 via corepack (so the entrypoint calls the installer's own prisma:migrate:deploy:* scripts), and the Caddy binary from COPY --from=caddy:2.7.6 /usr/bin/caddy. Creates the VPS filesystem layout (apps/, ecosystem/, logs/, tarballs/, locks/, /var/lock 1777, /var/lib/caddy, /etc/caddy), copies the built tree and the AGPL LICENSE, sets ARG PLAY_RELEASE_VERSION -> ENV plus PM2_HOME/AIOSON_PLAY_ONLINE_ROOT/ports/CADDY_*, the five OCI labels (title, description, licenses, source, version, revision), EXPOSE 80 443 3003 3100 5181 and a HEALTHCHECK on the core's loopback /health."
+    },
+    {
+      "path": "docker/release/entrypoint.sh",
+      "action": "create",
+      "summary": "Does at container boot what install.sh does on a machine. Validates DATABASE_URL (the only required variable) and derives/validates DATABASE_PROVIDER; upserts $ROOT/.env with an INTERNAL_API_SECRET generated once and persisted, and with every IF-cloud-07 variable that came set — absence never blanks a key a previous boot wrote, and PLAY_PROVISION_TOKEN is never written to disk; writes PLAY_DOMAIN as both PLAY_DOMAIN and PLAY_ONLINE_DOMAIN (the name the health aggregator reads). Waits for the database over TCP, then prisma migrate deploy with three attempts. Writes /etc/caddy/caddy.json from scripts/caddy.json.stub, swapping in the internal issuer and automatic_https.disable_redirects when PLAY_EDGE_TARGET is set. Exports the .env into the process environment with a literal read loop (never `source`: a `$` in a database password would otherwise be expanded), then `exec pm2-runtime start ecosystem.config.cjs` as PID 1. A backgrounded post_boot waits for the Caddy admin API and re-asserts listeners, TLS policy and automatic_https, publishes the panel/portal/wildcard routes by @id (PATCH /id/<id> first, POST only when absent, so a restart updates in place instead of stacking duplicates behind the terminal wildcard), waits for the core and restores every app the database says is `running` from its own ecosystem/<slug>.config.js, and finally claims PLAY_PROVISION_TOKEN against the panel's POST /api/provision once, guarded by a marker file in the runtime volume."
+    },
+    {
+      "path": "docker/release/ecosystem.config.cjs",
+      "action": "create",
+      "summary": "core-api (dist/api/server-boot.js, cwd $ROOT), panel and portal (the standalone server.js, cwd at the bundle so .next/static and public resolve, PORT from the environment, HOSTNAME forced to 0.0.0.0), and caddy (interpreter 'none', `run --config /etc/caddy/caddy.json --resume`, HOME=/var/lib/caddy so autosave and certificates land in the volume). HOSTNAME is hardcoded rather than read: Docker exports HOSTNAME with the container id in every container, and Next would obey it, binding only the container IP and disappearing from 127.0.0.1 — which is where both the entrypoint and Caddy reach the panel. All four share the PM2_HOME the Dockerfile pins, so they are the same daemon the installed apps live in."
+    },
+    {
+      "path": "docker/release/Dockerfile.dockerignore",
+      "action": "create",
+      "summary": "Host artefacts (node_modules, dist, .next, tsbuildinfo, prisma/.postgres-deploy), .git/.github, docker/dev-vps (docker/release itself stays — the runtime stage COPYs from it), the process knowledge trees (.aioson, .claude, .codex, .gemini, plans, researchs, squad-searches, mappings, tutorials, docs), and secrets/local residue. Verified in effect: the cold build transferred 6.26 MB of context."
+    },
+    {
+      "path": ".github/workflows/release-image.yml",
+      "action": "create",
+      "summary": "Two jobs. `shellcheck` runs bash -n plus shellcheck -S warning on the entrypoint. `image` resolves the version (github.ref_name on a tag, the dispatch input otherwise), builds with docker/build-push-action@v6, pushes to ghcr.io/${{ github.repository_owner }}/play-online:<tag> and :sha-<rev> under permissions.packages: write, then smokes the published image: pulls it back, runs it beside mariadb:11 with PLAY_DOMAIN/PLAY_EDGE_TARGET/PLAY_PROBE_TOKEN, and asserts three things — GET /api/health with the token reports exactly the tag version, the same route without a token answers 401, and pm2 jlist shows caddy,core-api,panel,portal online. workflow_dispatch builds and smokes locally without pushing, so the pipeline can be rehearsed without cutting a tag."
+    },
+    {
+      "path": "docker/dev-vps/docker-compose.yml",
+      "action": "modify",
+      "summary": "Added the `image` profile: play-image (${PLAY_IMAGE}, envs pointing at the simulated marketplace, ports 18080/18443/13103/13200, volumes play_image_runtime and play_image_caddy) and play-image-db (mariadb:11, play_image_mysql, healthcheck gating the app's depends_on). Both on the existing aioson-play-online network. The internal API port is deliberately not published, with the reason in a comment (the core binds INTERNAL_API_HOST=127.0.0.1). PLAY_EDGE_TARGET defaults to a placeholder FQDN, which is what puts the instance's Caddy on the internal issuer with redirects off and lets the whole flow run over plain HTTP on the published port."
+    },
+    {
+      "path": "docker/dev-vps/README.md",
+      "action": "modify",
+      "summary": "New section 'Subir a imagem de release': build command, the profile, the surface table, why HTTP works here (PLAY_EDGE_TARGET plus http://localhost being a secure origin for the panel's Secure cookie), the authenticated probe with its expected body, Fluxo 1 step by step, the lifecycle commands, and the explicit statement that the release image ships no aioson-auth — with what that costs in the wizard and why the profile points at the simulation's Auth. The teardown section warns against `docker compose --profile image down -v` (down is project-wide and would wipe the simulated VPS's volumes) and gives the scoped `rm -sfv` + `volume rm` instead."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "build",
+      "command": "docker build -f docker/release/Dockerfile --build-arg PLAY_RELEASE_VERSION=v0.1.0-rc.1 --build-arg PLAY_RELEASE_REVISION=local -t play-online:v0.1.0-rc.1 .",
+      "result": "PASS",
+      "detail": "Cold build green from the repository root; context transfer 6.26 MB, which is the proof that Dockerfile.dockerignore is being honoured. docker inspect shows ENV PLAY_RELEASE_VERSION=v0.1.0-rc.1 and the six OCI labels (title, description, licenses, source, version=v0.1.0-rc.1, revision). docker images reports 570 MB; the built source tree is the dominant layer at 1.13 GB uncompressed."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "PLAY_IMAGE=play-online:v0.1.0-rc.1 docker compose --profile image up -d play-image-db play-image marketplace (docker/dev-vps)",
+      "result": "PASS",
+      "detail": "Clean boot from empty volumes: 23 migrations applied, Caddy config written for the edge, listeners :80/:443 asserted, internal issuer and disable_redirects asserted, the three base routes published, panel answered on 127.0.0.1:3003. `pm2 list` shows core-api, panel, portal and caddy online with 0 restarts in one daemon. AC-cloud-08."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "curl -H 'Authorization: Bearer <PLAY_PROBE_TOKEN>' http://localhost:13103/api/health",
+      "result": "PASS",
+      "detail": "{\"version\":\"v0.1.0-rc.1\",\"aiosonPlayId\":\"01a07b4b-0026-7418-8c45-f6f79f309504\",\"busy\":false,\"components\":{\"database\":\"ok\",\"pm2\":\"ok\",\"caddy\":\"ok\",\"auth_service\":\"down\"},\"hostnames\":[\"flow-deck.127-0-0-1.sslip.io\",\"play.127-0-0-1.sslip.io\"]}. The version is the one the --build-arg stamped, not a database value — the installation row also carries version=v0.1.0-rc.1. The same route without the token answers 401. AC-cloud-08 / AC-cloud-14 via IF-cloud-08."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "curl -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: play.127-0-0-1.sslip.io' http://127.0.0.1:18080/ (and the portal and wildcard hosts)",
+      "result": "PASS",
+      "detail": "Panel 307 -> /firstrun over plain HTTP with no HTTPS redirect (disable_redirects in effect), portal 200, an unbound subdomain 404 with 'No app is bound to this subdomain.' The live Caddy config reads listen [\":80\",\":443\"], tls.automation.policies=[{issuers:[{module:internal}]}], automatic_https={\"disable_redirects\":true}."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "docker compose up -d with PLAY_PROVISION_TOKEN issued by the simulated marketplace",
+      "result": "PASS",
+      "detail": "Entrypoint log: 'install claimed for the customer — aioson.com id 01a07b4b-0026-7418-8c45-f6f79f309504'; the marketplace logged 'instalação 01a07b4b-... registrada para cliente.imagem@simulacao.test'; the installations row carries that id, owner_user_id and owner_email. On the next boot the marker file short-circuits it: 'provisioning token already used by an earlier boot — skipping'. Negative branch also observed: a token issued against a marketplace container that was later recreated produced 'provisioning failed (HTTP 404, token_invalid)' in the log with the container staying up and aiosonPlayId null in the probe — the documented behaviour."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "Fluxo 1 — Catálogo -> app FREE running over HTTP, driven through the core's internal tRPC from inside the container (installWizard.create -> advance{hostname} -> prepare{ownerBearer} -> skip_auth -> start_install)",
+      "result": "PASS",
+      "detail": "Under the claimed owner's identity: the catalog answered flow-deck with pricing=free / entitlement=not_required (IF-cloud-01); prepare downloaded the build from the marketplace and verified SHA-256 d541c8cd1333…; the install pipeline ran for real (extract, npm ci, env, PM2, Caddy, healthcheck) and the session reached step=done with 'App instalado — porta 3300'. Result: apps row slug=flow-deck status=running; pm2 shows flow-deck online in the SAME daemon as core-api/panel/portal/caddy; Caddy has the app's exact-host route at routes/0 ahead of the panel, portal and wildcard routes; and curl -H 'Host: flow-deck.127-0-0-1.sslip.io' http://127.0.0.1:18080/ returns 200 with the real Flow Deck HTML over plain HTTP. The wizard was driven over tRPC rather than the browser because of the auth-binding gap in findings[0] — the same tRPC the panel's server actions call, with skip_auth (a transition the core's state machine already exposes) standing in for the binding step."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "Fluxo 1 — login leg through the panel's real login (aioson browser:run . --script=docker/dev-vps/walkthrough-flow-deck.json --url=http://localhost:13103)",
+      "result": "PARTIAL",
+      "detail": "Run against an earlier build of the same image (identical panel/portal/core layers). The browser reached /firstrun, submitted the credential, and the panel exchanged it with AIOSON_COM_URL and claimed the install: the installations row was created with owner_email=dono@simulacao.test, aioson_play_id=01a07b32-… and version=v0.1.0-rc.1, and a second run produced a second owner_sessions row through /login. So login and first-run work in the image. The walkthrough itself did not finish: aioson browser:run produced no output for 13 minutes and was killed by its timeout, and it never reached the catalog click — it also carries steps (Auth manager, the app's own login, absolute https://…sslip.io URLs) that belong to the VPS simulation and not to a standalone release image. Left to QA to script a walkthrough for this surface; the file lives outside this unit's allowed paths."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "docker compose --profile image restart play-image",
+      "result": "PASS",
+      "detail": "RULE-cloud-08. After the restart the entrypoint logged 'route panel updated in place' (x3, no duplicates) and 'restored flow-deck' / 'restored 1 installed app(s) into the process manager'; the probe reports components.pm2='ok' and both hostnames; the app still answers 200 over HTTP. Before the restore step was added the same test left the app absent from PM2 while the database still said running and Caddy still routed the subdomain — the probe caught it as pm2='degraded'."
+    },
+    {
+      "kind": "lint",
+      "command": "docker run --rm koalaman/shellcheck:stable -S warning /mnt/docker/release/entrypoint.sh; bash -n docker/release/entrypoint.sh; node --check docker/release/ecosystem.config.cjs",
+      "result": "PASS",
+      "detail": "No findings at severity warning or above; both syntax checks clean. The same shellcheck invocation is the first job of release-image.yml."
+    },
+    {
+      "kind": "lint",
+      "command": "docker run --rm rhysd/actionlint:latest .github/workflows/release-image.yml",
+      "result": "PASS",
+      "detail": "No findings. The jq expression the workflow asserts on was also run against real `pm2 jlist` output from the running container and returns exactly 'caddy,core-api,panel,portal'."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "release-image.yml green on a test v* tag publishing to GHCR",
+      "result": "NOT RUN",
+      "detail": "Not runnable in this lane: it needs a tag pushed to the GitHub remote and GHCR credentials, and this lane must not push. Everything the workflow does locally was exercised by hand instead — the same build command, the same run with mariadb:11, the same three assertions (version, 401, four processes online) — plus actionlint and shellcheck over the file. The first real tag is the remaining verification and belongs to the integration owner."
+    },
+    {
+      "kind": "note",
+      "command": "pnpm test / pnpm typecheck",
+      "result": "NOT RUN",
+      "detail": "This unit changed no TypeScript, no product code and no test: git status over the working tree shows only docker/release/**, .github/workflows/release-image.yml, docker/dev-vps/docker-compose.yml and docker/dev-vps/README.md attributable to it. Running the workspace suite would have measured other lanes' in-flight state, not this unit; the phase's 'pnpm test stays green' line is the integration owner's check."
+    }
+  ],
+  "findings": [
+    {
+      "kind": "gap",
+      "severity": "high",
+      "summary": "The release image ships no aioson-auth, and the Catálogo wizard cannot install an app without an Auth binding — so a genuinely standalone release image stops before installing anything.",
+      "detail": "install.sh installs aioson-auth beside the panel (clone_or_update_auth ... smoke_auth). The image does not: the service lives in a separate private repository the CI build cannot reach, and the Phase 3 plan lists exactly four processes — core, panel, portal, Caddy. That is fine for everything except one step. For an app that does not declare requires_auth_embedded (both simulation fixtures, and flow-deck in particular), the wizard's auth step calls createBinding in apps/panel/lib/auth-service-client.ts; with no Auth reachable it returns 'unavailable', the step renders 'Tentar de novo' and the wizard does not advance to Review. The core's own state machine has the escape hatch — envs --skip_auth--> review — but the panel only sends skip_auth when the manifest declares embedded auth. Consequences: (1) AC-cloud-08's 'sobe sozinha e completa o Fluxo 1' is only literally true if an Auth is pointed at, which is why the compose profile sets AIOSON_AUTH_URL/AIOSON_AUTH_INTERNAL_URL at the simulation's Auth and the README says so plainly; (2) the Phase 4 provisioner will hit the same wall per tenant, because it provisions from this image. Two ways out, both outside this unit's files: embed aioson-auth in the image (a build-time dependency on that repository), or let the panel offer an explicit 'continue without a binding' when the Auth is not configured, which is a product decision, not a packaging one.",
+      "paths": [
+        "docker/release/ecosystem.config.cjs",
+        "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+        "apps/panel/lib/wizard-actions.ts",
+        "apps/panel/lib/auth-service-client.ts"
+      ]
+    },
+    {
+      "kind": "note",
+      "severity": "medium",
+      "summary": "A container restart does not bring installed apps back on its own; the entrypoint restores them from the database plus each app's ecosystem file, which is a second restore path beside the VPS's pm2 resurrect.",
+      "detail": "Observed, not theorised: the first restart of an instance with flow-deck installed left PM2 with only the four platform processes while the database still said running and Caddy still routed the subdomain — the 502 shape that aioson-play-online-resurrect.service exists to prevent on a VPS (AC-RC-15). restore_installed_apps now asks the core for apps with status running and starts $ROOT/ecosystem/<slug>.config.js for each name PM2 does not have, then pm2 save. It deliberately reads the database rather than replaying $PM2_HOME/dump.pm2: the dump contains the four platform processes too, and pm2 resurrect would restart them mid-boot, including the panel the provisioning claim is about to call. The trade-off worth knowing: an app the owner stopped stays stopped (it is 'stopped' in the database), but an app the database believes is running comes back even if it was crash-looping when the container died.",
+      "paths": ["docker/release/entrypoint.sh", "scripts/systemd/aioson-play-online-resurrect.service"]
+    },
+    {
+      "kind": "note",
+      "severity": "medium",
+      "summary": "The image runs everything as root, unlike the VPS, where install.sh creates the aioson and caddy users and the systemd units drop privileges.",
+      "detail": "In a container the isolation boundary is the container, and one instance per tenant is the Phase 4 model, so a second boundary inside would buy little — but it is a real difference from install.sh and should be a deliberate decision rather than an accident. It also means an installed app's `npm ci` runs as root, which on a VPS it does not. Hardening options if the Pentester wants them: a non-root user for core/panel/portal with Caddy keeping CAP_NET_BIND_SERVICE, or --user on the container plus a non-privileged port with the edge in front. Nothing in the current code depends on being root except binding :80/:443.",
+      "paths": ["docker/release/Dockerfile", "docker/release/ecosystem.config.cjs"]
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "The image carries the workspace's devDependencies because the entrypoint needs the Prisma CLI at runtime.",
+      "detail": "The built tree layer is 1.13 GB uncompressed (docker images reports 570 MB). The entrypoint runs the installer's own prisma:migrate:deploy:mysql / :postgres scripts, and `prisma` is a devDependency of apps/core — pruning to production would remove the migration tool from the artefact that has to migrate. If the size becomes a problem for per-tenant provisioning, the shape of the fix is to promote the Prisma CLI (or vendor `prisma migrate deploy`) and then prune, not to change where migrations run.",
+      "paths": ["docker/release/Dockerfile", "apps/core/package.json"]
+    },
+    {
+      "kind": "note",
+      "severity": "medium",
+      "summary": "Operator damage during verification: `docker compose --profile image down -v` removed every named volume of the aioson-dev-vps project, not just the release image's.",
+      "detail": "`down` is project-scoped even with --profile, so the command took the running simulated VPS with it: vps_runtime, vps_src, vps_mysql, vps_postgres and marketplace_pack were all removed along with the three play_image_* volumes. No repository content was lost — those volumes are disposable by design and the README documents `down -v` as 'zera tudo' — but the environment has to be rebuilt with docker compose up -d --build, vps-provision and vps-simulate. The README section this unit added now warns against that command for the image profile and gives the scoped `docker compose --profile image rm -sfv play-image play-image-db` plus `docker volume rm` instead.",
+      "paths": ["docker/dev-vps/README.md", "docker/dev-vps/docker-compose.yml"]
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "The GHCR image name resolves the owner from the repository instead of hardcoding `aioson`.",
+      "detail": "The plan's delta says ghcr.io/aioson/play-online:<tag>. The workflow uses ghcr.io/${{ github.repository_owner }}/play-online, which is the same string when the repository lives under the aioson organisation and does not break a fork that cuts its own tag. If the published name must be literal for a consumer that is already coded against it, change IMAGE_NAME in the env block of .github/workflows/release-image.yml.",
+      "paths": [".github/workflows/release-image.yml"]
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:4-backend-hosting-provisioner",
+      "kind": "contract_change",
+      "text": "The image contract you provision against, as built. Required: DATABASE_URL only. Optional and all defaulting to today's behaviour: DATABASE_PROVIDER, INTERNAL_API_SECRET (generated and persisted when absent — pass your own so the hosting API can talk to the tenant), AIOSON_COM_URL, PLAY_DOMAIN, PLAY_CHANNELS, PLAY_EDGE_TARGET, PLAY_PROBE_TOKEN, PLAY_FREE_APP_QUOTA, PLAY_RELEASE_VERSION, PLAY_PROVISION_TOKEN, AIOSON_AUTH_URL, AIOSON_AUTH_INTERNAL_URL, GITHUB_CLIENT_ID/SECRET. Four things to code against. (1) Mount a volume at /opt/aioson/play-online AND one at /var/lib/caddy: those two plus the database are the whole tenant (RULE-cloud-08); without the second, certificates and the Caddy route autosave are lost on every restart. (2) Setting PLAY_EDGE_TARGET is what puts the instance's Caddy on the internal issuer and turns off the HTTP->HTTPS redirect, which is what lets your edge speak plain HTTP to it — do not expect it to answer TLS on the public name. (3) PLAY_PROVISION_TOKEN is consumed once and marked by $ROOT/.provisioned in the runtime volume; a failed claim logs loudly and leaves the container UP with aiosonPlayId null in the probe, so your readiness check must be 'health.aiosonPlayId is set', not 'the container started'. (4) The panel binds 0.0.0.0:3003 and the portal 0.0.0.0:3100 inside the container; the internal API stays on 127.0.0.1:5181 and is not reachable from the network by design.",
+      "paths": ["docker/release/entrypoint.sh", "docker/release/Dockerfile", "docker/dev-vps/docker-compose.yml"]
+    },
+    {
+      "to": "unit:4-backend-hosting-provisioner",
+      "kind": "question",
+      "text": "Blocking question for your unit, stated as an assumption here so this one could finish: a tenant provisioned from this image cannot install a Catálogo app, because the wizard requires an Auth binding and the image has no aioson-auth (findings[0]). My assumption is that the hosting mode will supply one — a shared Auth per operator reached over the tenant network via AIOSON_AUTH_INTERNAL_URL, with AIOSON_AUTH_URL as the public origin the app's browser bundle uses. That is what the simulation profile does today, pointed at the VPS container's Auth. If the answer is instead 'one Auth per tenant', it has to be embedded in this image and Phase 3 needs to be reopened; if it is 'no Auth at all in the hosted mode', then the panel needs an explicit way to install without a binding. Either way the decision is not a packaging detail and I did not make it here.",
+      "paths": ["docker/release/ecosystem.config.cjs", "apps/panel/lib/auth-service-client.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Unit green on everything runnable in this lane. Proven by hand on the real artefact: the build stamps the version and the OCI labels; the image boots alone in docker/dev-vps with its own MariaDB, migrates, writes the Caddy config, publishes the three base routes idempotently and reports v0.1.0-rc.1 on the authenticated probe (401 without the token); a provisioning token is claimed once; a FREE app installs through the real pipeline and answers 200 over plain HTTP on the image's own Caddy; and a restart brings the app and the routes back. Three things for you. First, the one verification I could not run is the workflow itself on a real v* tag against GHCR — this lane must not push tags; the file passes actionlint and every command inside it was executed by hand. Second, findings[0] is the one that matters for Phase 4: the image ships no aioson-auth, so a standalone release cannot complete a Catálogo install without an Auth pointed at it, and the compose profile papers over that with the simulation's Auth. Third, my own mistake: `docker compose --profile image down -v` during verification wiped every volume of the aioson-dev-vps project, including the running simulated VPS — no repository content was lost and the environment rebuilds with up --build + vps-provision + vps-simulate, and the README now warns against that command with the scoped alternative.",
+      "paths": [
+        "docker/release/Dockerfile",
+        "docker/release/entrypoint.sh",
+        ".github/workflows/release-image.yml",
+        "docker/dev-vps/README.md"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Two runtime facts about the image, in case a panel change assumes otherwise. The panel runs from apps/panel/.next/standalone/apps/panel with .next/static and public copied in at build time, so nothing loads from the source tree at runtime and a new asset directory outside those two has to be added to the Dockerfile's copy step. And the panel's environment comes from $ROOT/.env exported by the entrypoint, not from a .env next to the standalone bundle: a new PLAY_* variable the panel reads has to be added to write_env in docker/release/entrypoint.sh, or it will exist on a VPS and be missing in the image.",
+      "paths": ["docker/release/Dockerfile", "docker/release/entrypoint.sh"]
+    },
+    {
+      "to": "unit:5-backend-integration",
+      "kind": "note",
+      "text": "The image's boot log is designed to be the diagnosis: every line is prefixed [play], the sequence is env -> database -> migrations -> caddy config -> process manager -> caddy assertions -> routes -> app restore -> provisioning claim, and each failure warns with the reason instead of dying silently. Two behaviours worth a regression test if you write one: publishing the base routes twice must say 'updated in place' and leave exactly three @id routes (a POST loop would stack duplicates behind the terminal wildcard and kill every app route added after it), and a second boot with the same PLAY_PROVISION_TOKEN must say 'already used by an earlier boot' rather than re-POSTing a consumed token.",
+      "paths": ["docker/release/entrypoint.sh"]
+    }
+  ]
+}

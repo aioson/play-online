@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "f587e313-107e-4b0e-9aa3-05a900064094",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "unit": "phase-1-frontend-catalog",
+  "phase": "1-frontend-catalog",
+  "capabilities": ["CAP-cloud-catalog-free-account", "CAP-cloud-entitlement-download"],
+  "acceptance_criteria": ["AC-cloud-04", "AC-cloud-01", "AC-cloud-02"],
+  "started_at": "2026-09-07T07:36:10Z",
+  "finished_at": "2026-09-07T07:45:20Z",
+  "verdict": "PASS",
+  "verdict_rationale": "The unit's contract is met by production code, not by fixtures. AC-cloud-04: `fetchMarketplaceCatalog` normalizes `pricing`/`entitlement`/`subscribe_url` per row, the 403 account gate is gone from the client union, from `install/page.tsx` and from both dictionaries, and `CatalogAppCard` renders the per-row state — asserted through React's production renderer against the real pt-BR dictionary, not a copy of the copy. AC-cloud-01: `prepareWizardSession` resolves the owner Bearer, sends it as `installWizard.prepare.ownerBearer`, and a refused identity short-circuits before any `mutationCall` — verified with the real action and the core stubbed at the tRPC boundary. I cross-checked that boundary against the core actually in the tree: `wizard-router.ts:191-236` returns the typed denial as a successful tRPC result with the exact `{ok:false, reason, code?, message}` shape the panel's `PrepareOutcome` expects, and `marketplace-client.ts:24-35` declares the same five-value `reason` union and two-value `code` union — so the implementer's integration note holds today, it is not just an assumption. AC-cloud-02 is deliberately split by the plan: this unit ships the denial→state mapping and the copy for all four states plus the expired-update note in both locales; the surfaces that render them (InstallWizardFlow, UpdateAppButton, update-availability) are unit 1-frontend-entitlement's files and are correctly untouched here. The QA-FINDING-09 redaction test is genuinely hardened — the stub now throws an exception carrying the Bearer, so the assertion exercises `redactBearer` instead of passing vacuously. Verification is green as observed output: 34 files / 449 tests, focused trio 65 tests, `tsc --noEmit` clean. No correction was needed; the two findings are low and neither blocks the unit.",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-entitlement-download",
+      "ac": "AC-cloud-01",
+      "path": "apps/panel/tests/lib/wizard-form-parity.test.ts",
+      "summary": "The unit's declared file list is incomplete: adding `ownerBearer` to `installWizard.prepare` forced a change to `wizard-form-parity.test.ts`, which is not among the unit's eight files. The edit is minimal and necessary — that test asserts the prepare input with `toEqual`, so it would fail without it — and it stays inside the frontend lane's write paths, so nothing was written outside the lane. But the implementer's F-1 states no file outside the allowed list was touched, and `git diff --stat -- apps/panel/` shows nine changed files, not eight. The integration owner reconciling the run against the unit table should expect the ninth."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-catalog-free-account",
+      "ac": "AC-cloud-04",
+      "path": "apps/panel/components/features/CatalogAppCard.tsx",
+      "summary": "A PAID row that aioson.com marks `entitlement: 'not_required'` is labelled \"Assinatura deste app ativa\". `entitlementKey` (CatalogAppCard.tsx:41-42) is a two-branch ternary — `expired`, else `missing`, else `active` — so `not_required` falls through to `active`, and the line renders because the guard is `pricing === 'paid'` alone. IF-cloud-03 puts `not_required` in the enum for every row, not only FREE ones, so the value is reachable from a conforming server. Impact is cosmetic: the install button is still correct (`needsSubscription` is false, which is what the server asked for), the card just claims a subscription the account was never told it has. I did not correct it: the honest fix is either new copy in both locales or suppressing the line for `not_required`, and both are product-copy calls for the card's owner rather than a local defect."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Verified, not assumed: the IF-cloud-01/IF-cloud-02 contract this unit consumes already matches the core in the tree. `installWizard.prepare` (apps/core/src/install-wizard/wizard-router.ts:191-236) returns entitlement/identity/availability denials as a successful tRPC result carrying `{ok:false, reason, code?, message}` — only `session_not_found`, `manifest_missing` and `manifest_rejected` become TRPCErrors — and `DownloadFailureReason`/`EntitlementDenialCode` (apps/core/src/install-wizard/marketplace-client.ts:24-35) are exactly the unions `mapMarketplaceDenial` switches on. `installWizard.create` accepts `pricing` as a closed `z.enum(['free','paid']).optional()` (wizard-router.ts:51,75), which is what `createWizardSession` sends and omits. No contract gap between this unit and the backend units of wave 1.",
+      "paths": ["apps/panel/lib/wizard-actions.ts", "apps/core/src/install-wizard/wizard-router.ts"]
+    },
+    {
+      "to": "unit:1-frontend-entitlement",
+      "kind": "note",
+      "text": "AC-cloud-02 is not observable end-to-end after this unit and depends entirely on yours. `InstallWizardFlow.tsx:64-69` still collapses every prepare failure into `setError(result.errorMessage ?? t('prepareFailed'))` and ignores the new `entitlement` field, so today all four denials still read as one generic failure in the wizard — the state that RULE-cloud-09 forbids. The mapping and the copy are ready and unused: `wizard.entitlement.{noSubscription,identityRejected,unavailable,expired}.{title,body,cta}` and `apps.update.subscriptionExpired` exist in both pt-BR and en (key parity asserted by catalog-states.test.ts). Consume those keys rather than adding parallel ones; if your unit does not land, they are dead copy and AC-cloud-02 has no surface.",
+      "paths": [
+        "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+        "apps/panel/lib/update-availability.ts",
+        "apps/panel/i18n/messages/pt-BR.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The account-level catalog 403 is fully retired, with no orphans left behind: the `forbidden` reason is gone from `CatalogResult`, the `forbidden` branch and its `Lock`/`PUBLISH_CHANNELS` imports are gone from `install/page.tsx`, and `catalog.forbidden.*` is gone from both dictionaries. A repo-wide grep leaves only unrelated `forbidden` hits in `lib/workspace-role.ts` (the 403 of the workspace-role lookup, a different surface). The other catalog consumer, `app/(panel)/apps/[slug]/page.tsx`, only reads `catalog.apps[].version` for update availability and never branched on the reason, so it is unaffected — `tsc --noEmit` is clean across the package.",
+      "paths": ["apps/panel/app/(panel)/install/page.tsx", "apps/panel/lib/aioson-com-client.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 34 test files, 449 tests, 0 failures (observed output, exit code 0). This is the unit's named gate and it is green including the files this unit rewrote.",
+      "ac": ["AC-cloud-04", "AC-cloud-01", "AC-cloud-02"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/catalog-states.test.ts tests/lib/aioson-com-client.test.ts tests/lib/wizard-form-parity.test.ts",
+      "result": "PASS — 3 files, 65 tests (catalog-states 32, aioson-com-client 23, wizard-form-parity 10). Read before running: the tests drive the real modules, not copies — `fetchMarketplaceCatalog` with an injected fetch (IF-cloud-03 simulated by status), `CatalogAppCard` through `renderToStaticMarkup` with the real pt-BR dictionary loaded from disk, and `prepareWizardSession`/`createWizardSession` with only the tRPC transport and the owner-bearer resolver mocked.",
+      "ac": ["AC-cloud-04", "AC-cloud-01", "AC-cloud-02"]
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel exec tsc --noEmit",
+      "result": "PASS — no diagnostics. Covers the two shape changes that could have broken adjacent code: dropping `'forbidden'` from `CatalogFailureReason` and adding the required `pricing` parameter to `CatalogAppCardProps.installAction`.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "inspection",
+      "command": "read apps/core/src/install-wizard/wizard-router.ts:191-236 and apps/core/src/install-wizard/marketplace-client.ts:24-46 against apps/panel/lib/wizard-actions.ts:205-265",
+      "result": "The simulated interfaces match the real ones. Core returns the denial as `{ok:false, reason, ...(code?), message}` on the success channel; the panel's `MarketplaceDenial` declares the identical five `reason` values and two `code` values, and `mapMarketplaceDenial` covers all four states with `checksum_mismatch`/`too_large` falling through to the pre-existing generic path — which the focused test asserts explicitly. This is the check the implementer's own report left as an assumption for integration.",
+      "ac": ["AC-cloud-01", "AC-cloud-02"]
+    },
+    {
+      "kind": "inspection",
+      "command": "git diff -- apps/panel/i18n/messages/pt-BR.json apps/panel/i18n/messages/en.json",
+      "result": "Both locales gain the same key set and lose the same one: `catalog.badges.{free,paid}`, `catalog.subscribeToInstall`, `catalog.entitlement.{active,missing,expired}`, `wizard.entitlement.{noSubscription,identityRejected,unavailable,expired}.{title,body,cta}`, `apps.update.subscriptionExpired`; `catalog.forbidden.*` removed. The stale promise in `catalog.unauthenticated.body` (\"see the apps your subscription covers\") was rewritten to \"the full Catalog\" in both — consistent with RULE-cloud-02 rather than left contradicting it. catalog-states.test.ts asserts presence in both locales and that the four wizard titles are mutually distinct.",
+      "ac": ["AC-cloud-04", "AC-cloud-02"]
+    },
+    {
+      "kind": "inspection",
+      "command": "review of the Bearer-redaction path in apps/panel/lib/aioson-com-client.ts and apps/panel/lib/wizard-actions.ts",
+      "result": "No secret reaches a rendered message. The only failure branch that interpolates third-party text is the network throw, and it wraps `describe(err)` in `redactBearer`; the status branches build `catalog <status>` without the body. `prepareWizardSession` redacts both the transport error and the core's denial `message`. The QA-FINDING-09 test is now genuine: the stub throws `new Error('connect failed while sending <bearer>')`, so the assertion fails if redaction is removed — I confirmed the old vacuous form is gone, and a companion test pins that redaction keeps the ECONNREFUSED diagnostic instead of erasing it.",
+      "ac": ["AC-cloud-01"]
+    },
+    {
+      "kind": "inspection",
+      "command": "grep -rn \"forbidden\" apps/panel (excluding node_modules) and grep -rn \"fetchMarketplaceCatalog\" apps/panel",
+      "result": "No orphan of the retired account gate. Remaining `forbidden` hits are `lib/workspace-role.ts` (unrelated 403) and the test assertions that pin the removal. The two production consumers of the catalog are `install/page.tsx` and `apps/[slug]/page.tsx`; only the former branches on `reason`, and it now has four outcomes (list, empty, unauthenticated, unavailable) with `invalid_response` folded into unavailable.",
+      "ac": ["AC-cloud-04"]
+    },
+    {
+      "kind": "note",
+      "command": "smoke scope",
+      "result": "The unit's `done when` is the panel suite against simulated IF-cloud-01/02/03, which is what I ran. The two live smokes named in the CAP-level verification (docker/dev-vps marketplace in paid_missing/identity_rejected/dead/paid_expired, and the real-panel free-account walkthrough) exercise surfaces owned by 1-backend-download and 1-frontend-entitlement and cannot be observed from this unit's files alone — they belong to the integration owner after wave 2. Stated rather than skipped silently.",
+      "ac": ["AC-cloud-01", "AC-cloud-02", "AC-cloud-04"]
+    }
+  ]
+}

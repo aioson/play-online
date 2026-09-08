@@ -1,0 +1,50 @@
+{
+  "feature": "play-online-cloud",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Estrutura de arquivos e sintaxe básica — os cinco pacotes do monorepo (shared, core, panel, portal e o novo hosting) existem, resolvem seus imports e typecham. É o critério que pega o `apps/hosting` importando um símbolo que o `apps/core` não exporta mais.",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "pnpm typecheck"
+    },
+    {
+      "id": "RG-build",
+      "description": "Build/compile do workspace inteiro passa — a release só existe se o core, o painel, o portal e o hosting construírem; é o `apps/hosting/dist` construído aqui que a imagem da release empacota e que a CLI `play-hosting` executa.",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "pnpm build"
+    },
+    {
+      "id": "RG-test",
+      "description": "Suítes reais dos cinco pacotes passam — é o que prova que a API interna, o painel e o modo hospedagem sobem sem crash e que as regras de direito, quota, canais e ciclo de vida do tenant continuam valendo.",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "pnpm test"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "As migrations desta feature (0020_app_catalog_pricing, 0021_portal_config, 0022_install_session_catalog_pricing, 0023_provisioning_audit) existem nos três conjuntos do core — `migrations/`, `migrations-mysql/` e `migrations-postgresql/` —, são aditivas e usam o dialeto de cada provider; a guarda por varredura de diretório reprova qualquer migration que entre num conjunto só. A aplicação ao vivo em banco limpo foi verificada à mão e não entra no comando porque ele exigiria um DATABASE_URL que a máquina de desenvolvimento não tem: Postgres 0001→0023 num `harness_zero` recém-criado (`node scripts/migrate-deploy-postgres.mjs`, \"All migrations have been successfully applied\"), MySQL/MariaDB 0001→0023 no mesmo cenário (`prisma migrate deploy`), e `apps/hosting/prisma/migrations/0001_tenant_directory` aplicada do zero num banco vazio, deixando `tenants` e `tenant_hosts` com as colunas e os índices únicos de `account_id`, `slug` e `hostname`.",
+      "assertion": "migrations apply cleanly",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/core test -- tests/migrations/"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "Caminho feliz das duas formas de operar, no que é reexecutável sem bancada: os quatro estados de direito na instalação e na atualização (o download é pedido com a identidade do dono e quem recusa é o aioson.com), o provisionamento headless e a sonda autenticada da instância, a imagem da release subindo sozinha, e o modo hospedagem do `tenant-create` ao roteamento por host com suspensão e remoção. As metades que só existem no stack de verdade foram exercitadas na simulação e estão gravadas como evidência replayable: `.aioson/qa/walkthroughs/play-online-cloud/catalog-entitlement-states.json` (painel real do `docker/dev-vps` com o marketplace simulado em `paid_missing`, `paid_expired`, `identity_rejected` e `dead`) e `.aioson/qa/walkthroughs/play-online-cloud/hosted-play-first-app.json` (borda + instância provisionada do `docker/hosting`), com os relatórios em `.aioson/context/features/play-online-cloud/browser/`.",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/core test -- tests/install-wizard/marketplace-client.test.ts tests/install-wizard/install-runner.test.ts tests/api/apps-update-entitlement.test.ts tests/api/installation-health.test.ts tests/docker/runtime-checks.test.ts && pnpm --filter @aioson-play-online/panel test -- tests/lib/entitlement-states.test.ts tests/lib/provisioning.test.ts tests/lib/health-route.test.ts tests/lib/free-app-quota.test.ts && pnpm --filter @aioson-play-online/hosting test"
+    }
+  ]
+}

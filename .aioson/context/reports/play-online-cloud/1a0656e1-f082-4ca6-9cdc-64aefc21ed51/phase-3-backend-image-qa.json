@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "4ba5064a-2075-4d73-a770-0a95848f6e02",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "phase": "3-backend-image",
+  "unit": "phase-3-backend-image",
+  "scope": [
+    "CAP-cloud-release-artifact"
+  ],
+  "started_at": "2026-09-07T09:52:00Z",
+  "finished_at": "2026-09-07T10:31:00Z",
+  "verdict": "PASS",
+  "corrections": [
+    {
+      "path": ".github/workflows/release-image.yml",
+      "summary": "O smoke consultava a API interna por uma porta publicada (`-p 15181:5181` + `curl http://127.0.0.1:15181/health`) que NUNCA pode responder: o core liga em `127.0.0.1` dentro do container (`INTERNAL_API_HOST` em apps/core/src/api/server.ts), e o encaminhamento do Docker entrega na interface do container, onde não há ninguém escutando. A chamada não era opcional — `curl -fsS ... || { docker logs; exit 1; }` sob `set -euo pipefail` — então toda tag `v*` publicaria a imagem e REPROVARIA o job, que é justamente a evidência que AC-cloud-08 pede. Provado das duas pontas: (a) de um container par na mesma rede, `http://aioson-play-image:5181/health` dá 'Could not connect' (curl 7); (b) uma instância da própria imagem subida com `-p 15181:5181` responde 401 no painel publicado (13904) e devolve `curl (52) Empty reply from server`, HTTP 000, em `http://127.0.0.1:15181/health`. Correção: a espera e a asserção passaram a `docker exec play-smoke curl -fsS http://127.0.0.1:5181/health`, a publicação de 5181 saiu do `docker run`, e o porquê ficou em comentário. As três asserções do job foram então executadas à mão contra um container novo da imagem (ver evidência `ci_smoke_replicado`)."
+    },
+    {
+      "path": "docker/dev-vps/README.md",
+      "summary": "A seção nova apontava o operador para `http://localhost:13103` como o lugar de onde se entra no painel ('entre por aqui'), justificando com 'localhost é origem segura, então o cookie Secure é aceito sem TLS'. O raciocínio está pela metade e a conclusão está errada: o cookie de sessão é `Secure` E leva `Domain=.${PLAY_ONLINE_DOMAIN}` (apps/panel/lib/session.ts), que em `localhost` o navegador descarta. Observado: pelo `localhost:13103` a credencial é ACEITA no servidor (`panel_login_attempts` com success=1, linha em `owner_sessions` com o UA do HeadlessChrome) e a navegação seguinte volta para `/login` — laço. Pelo `https://play.127-0-0-1.sslip.io:18443` a mesma credencial entra e a sessão persiste. Corrigidos: a tabela de superfícies (o painel de navegador passa a ser a porta 18443; `localhost:13103` fica marcado como curl/sonda apenas), o parágrafo 'Por que HTTP funciona aqui', o passo 1 do Fluxo 1, e a afirmação — também falsa — de que `walkthrough-flow-deck.json` serviria 'sem edição, só trocando a base' (ele navega para `https://play.127-0-0-1.sslip.io/install` e `https://flow-deck.127-0-0-1.sslip.io/` em URL absoluta, que `--url` não reescreve, e termina no gerenciador do aioson-auth). Acrescentado também o pré-requisito que faltava no passo 4: o Auth vem do serviço `vps` e só existe depois de `vps-provision`."
+    },
+    {
+      "path": "docker/dev-vps/docker-compose.yml",
+      "summary": "O comentário da porta 13103 repetia a mesma afirmação errada do README ('é por aqui que o Fluxo 1 corre em HTTP ... o cookie Secure é aceito sem TLS nenhum'). Trocado pela regra real: a porta serve ao que não usa cookie (sonda com Bearer, curl de depuração) e o Fluxo 1 de navegador entra por `https://play.<domínio>:18443`. Nenhuma mudança de serviço, env, porta ou volume — só o comentário. `docker compose --profile image config` continua válido."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-release-artifact",
+      "ac": "AC-cloud-08",
+      "path": ".github/workflows/release-image.yml",
+      "summary": "O nome publicado no GHCR não é o do plano e não é normalizado para minúsculas. O delta da Fase 3 diz `ghcr.io/aioson/play-online:<tag>`; o workflow usa `IMAGE_NAME: ${{ github.repository_owner }}/play-online`, e o remoto deste repositório é `git@github.com:jaimevalasek/aioson-play-online.git` — ou seja, hoje uma tag publicaria `ghcr.io/jaimevalasek/play-online`, não o nome contra o qual o provisionador da Fase 4 vai codificar. Além disso `repository_owner` preserva as maiúsculas da conta: num dono com letra maiúscula o `docker push` morre com 'repository name must be lowercase'. Fora do meu orçamento de correção (3 arquivos já usados) e, no caso do nome, é decisão do dono da integração, não do lane."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-release-artifact",
+      "ac": "AC-cloud-08",
+      "path": "docker/release/entrypoint.sh",
+      "summary": "A imagem aceita, valida e migra `DATABASE_PROVIDER=postgresql`, mas o cliente Prisma que ela carrega foi gerado para MySQL — o core não conecta num Postgres. Verificado dentro do container: `node_modules/.pnpm/@prisma+client@5.22.0.../.prisma/client/schema.prisma` traz `datasource db { provider = \"mysql\" }`, porque o build roda `prisma:generate` sobre `schema.prisma` (a variante Postgres só é gerada dentro de `prisma:migrate:deploy:postgres`, num diretório descartável). Cenário concreto: um tenant provisionado com `DATABASE_URL=postgresql://…` aplica as 23 migrations com sucesso e depois o `core-api` fica em laço de reinício, sem que nada no boot avise. Não é regressão desta unit — `scripts/install.sh` faz exatamente o mesmo (linha 443) e o `ci.yml` só exercita as migrations no Postgres, nunca o runtime — mas a unit passou a ANUNCIAR `DATABASE_PROVIDER` como opção suportada na mensagem de contrato para a unit 4-backend-hosting-provisioner, e é lá que a conta chega."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-release-artifact",
+      "ac": "AC-cloud-08",
+      "path": "docker/release/entrypoint.sh",
+      "summary": "`post_boot` roda em segundo plano herdando `set -euo pipefail`, e uma falha de rede no meio dele mata o resto sem deixar aviso. O ponto exato é `slugs=\"$(curl -s --max-time 20 … | tr … | sed …)\"` em `restore_installed_apps`: com `pipefail`, um curl que estoure os 20s devolve status não-zero, a atribuição falha e `set -e` encerra o subshell — pulando `claim_provisioning_token` inteiro. Cenário concreto: num host de provisionamento carregado o core sobe (o `/health` responde) mas a query tRPC passa de 20s; o container fica de pé e saudável, os apps instalados não voltam, o token de provisionamento nunca é gasto e `aiosonPlayId` fica nulo — e o log NÃO tem nenhuma linha WARN explicando, porque nenhum dos dois ramos de aviso chega a executar. A Fase 4 confere exatamente `aiosonPlayId` para dar a instância por pronta. Todas as outras chamadas de rede do arquivo já se protegem com `|| code='000'`; esta não. Fora do orçamento de correção (3 arquivos já usados)."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-release-artifact",
+      "ac": "AC-cloud-08",
+      "path": "docker/release/Dockerfile",
+      "summary": "O tamanho da imagem no relatório do implementador está subestimado em ~4,5×: ele registra 'docker images reports 570 MB', e `docker images play-online:v0.1.0-rc.1 --format '{{.Size}}'` devolve **2.55GB** nesta máquina, para a mesma tag que ele construiu. A causa apontada por ele continua correta (a árvore construída carrega as devDependencies porque o entrypoint precisa do CLI do Prisma em tempo de execução), mas o número errado importa: é a partir dele que a Fase 4 vai dimensionar disco e tempo de pull por tenant."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "build",
+      "command": "docker build -f docker/release/Dockerfile --build-arg PLAY_RELEASE_VERSION=v0.1.0-rc.1 --build-arg PLAY_RELEASE_REVISION=qa-verify -t play-online:qa-verify .",
+      "result": "PASS",
+      "detail": "Build a partir do Dockerfile como está commitado (todas as camadas em cache do build frio do implementador — não é prova de build frio, é prova de que o arquivo entregue produz a mesma imagem). `docker inspect` da tag recém-construída: `org.opencontainers.image.revision=qa-verify` e `org.opencontainers.image.version=v0.1.0-rc.1` — os dois ARG chegam aos labels OCI. Na imagem v0.1.0-rc.1: `ENV PLAY_RELEASE_VERSION=v0.1.0-rc.1` e os seis labels (title, description, licenses=AGPL-3.0-only, source, version, revision). A tag de verificação foi removida ao fim. AC-cloud-08."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "PLAY_IMAGE=play-online:v0.1.0-rc.1 docker compose --profile image up (docker/dev-vps) — sonda IF-cloud-08",
+      "result": "PASS",
+      "detail": "`curl -H 'Authorization: Bearer <PLAY_PROBE_TOKEN>' http://localhost:13103/api/health` -> {\"version\":\"v0.1.0-rc.1\",\"aiosonPlayId\":\"01a07b4b-0026-7418-8c45-f6f79f309504\",\"busy\":false,\"components\":{\"database\":\"ok\",\"pm2\":\"ok\",\"caddy\":\"ok\",...},\"hostnames\":[...]}. A versão é a que o `--build-arg` gravou (confere com `ENV PLAY_RELEASE_VERSION` da imagem e com `version` da linha em `installations`). Sem o header a mesma rota responde 401. AC-cloud-08 / AC-cloud-14."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "Fluxo 1 COMPLETO pela UI de produção do painel da imagem — aioson browser:run, 21/21 passos PASS",
+      "result": "PASS",
+      "detail": "Esta é a evidência que faltava (o implementador registrou o Fluxo 1 como PARTIAL e dirigiu o wizard por tRPC com `skip_auth`, que o painel nunca emite para estes apps). Roteiro dirigido por `aioson browser:run` sobre `https://play.127-0-0-1.sslip.io:18443` (Chromium com --ignore-certificate-errors via --cdp), instalando o segundo app FREE (`free-deck`) para não tocar no `flow-deck` já instalado. Login de verdade primeiro: e-mail+senha no formulário do painel, credencial trocada com AIOSON_COM_URL, `panel_login_attempts` com success=1 e linha em `owner_sessions` com o UA do HeadlessChrome. Depois, sob a identidade do dono: Catálogo lista os 3 apps -> clique em Instalar no card do free-deck -> wizard 'Instalar free-deck' -> hostname free-deck.127-0-0-1.sslip.io -> prepare baixa e verifica o build do marketplace -> passo Envs -> passo 'Vínculo com o Auth' -> 'Criar vínculo e avançar' (o passo que o implementador nunca exercitou) -> Revisão -> 'Instalar agora' -> pipeline real. Resultado conferido fora do navegador: linha em `apps` com slug=free-deck, status=running, install_source=marketplace, auth_binding_id=cmtr3gmqq0002scqko5yw7did, auth_binding_status=active, catalog_pricing=free; `pm2 list` do container mostra free-deck online no MESMO daemon de core-api/panel/portal/caddy; a rota de host exato do app entra em routes/0 à frente do painel, do portal e do curinga; e `curl -H 'Host: free-deck.127-0-0-1.sslip.io' http://127.0.0.1:18080/` devolve 200 em HTTP puro. AC-cloud-08: login -> Catálogo -> app FREE em running com HTTP, sem modo hospedagem."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "ci_smoke_replicado — as três asserções de release-image.yml (já corrigido) contra um container novo da imagem + mariadb:11, em rede própria",
+      "result": "PASS",
+      "detail": "Réplica local exata do job `image`, a partir de volumes vazios: `docker network create` + `mariadb:11` + `docker run` da imagem com DATABASE_URL/PLAY_DOMAIN/PLAY_EDGE_TARGET/PLAY_PROBE_TOKEN/PLAY_CHANNELS e só `-p 13003:3003` (equivalente a 13903 aqui). A imagem sobe sozinha, migra e responde: (1) `/api/health` com Bearer -> version=v0.1.0-rc.1, database ok, pm2 ok, caddy ok, aiosonPlayId null (sem token de provisionamento); (2) sem Bearer -> 401; (3) `pm2 jlist | jq '[…online…]|sort|join(\",\")'` -> exatamente `caddy,core-api,panel,portal`, a string que o workflow compara. O gate de prontidão do core respondeu por `docker exec play-smoke curl -fsS http://127.0.0.1:5181/health` -> {\"ok\":true}, que é a forma corrigida. Containers e rede removidos ao fim."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "docker compose --profile image restart play-image — RULE-cloud-08 / restauração dos apps",
+      "result": "PASS",
+      "detail": "Reinício executado por mim, sem tocar em nada antes. Log: 'route panel/portal/wildcard updated in place' (três, nenhuma duplicada), 'restored flow-deck', 'restored 1 installed app(s) into the process manager', 'provisioning token already used by an earlier boot — skipping'. Depois: a contagem de rotas do Caddy continua exata (nenhum empilhamento após o segundo boot), `pm2 list` traz os quatro processos da plataforma mais o app, a sonda volta com a mesma versão e o app segue respondendo 200 por HTTP. O estado do tenant vive só nos dois volumes + banco."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "Caddy vivo: listeners, política de TLS, redirects e ordem das rotas",
+      "result": "PASS",
+      "detail": "`GET /config/` dentro do container: listen=[\":80\",\":443\"], automatic_https={\"disable_redirects\":true}, tls.automation.policies=[{issuers:[{module:\"internal\"}]}] — o ramo `PLAY_EDGE_TARGET` do entrypoint, afirmado depois do `--resume`. Pelo Caddy da imagem em HTTP puro (porta 18080): app 200, portal 200, subdomínio sem app 404 com 'No app is bound to this subdomain.', painel 307 para /login **sem** 308 para HTTPS. Ordem final das rotas: os dois apps em host exato, depois painel, portal e o curinga terminal por último."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "Prova do defeito do smoke de CI (antes da correção): a API interna não é alcançável por porta publicada",
+      "result": "PASS",
+      "detail": "(a) De um container par na mesma rede: `curl http://aioson-play-image:5181/health` -> 'curl: (7) Failed to connect ... Could not connect to server'. (b) Uma segunda instância da própria imagem subida com `-p 15181:5181 -p 13904:3003`: o painel publicado responde (401 sem Bearer, como esperado) e `curl -m 10 http://127.0.0.1:15181/health` devolve 'curl: (52) Empty reply from server', código 000. (c) Fonte: `apps/core/src/api/server.ts` define `INTERNAL_API_HOST='127.0.0.1'` e `server-boot.ts` não passa `host`. Portanto o `curl -fsS http://127.0.0.1:15181/health || exit 1` do job reprovaria toda tag `v*`."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "Prova do defeito do ponto de entrada documentado: cookie de sessão em localhost",
+      "result": "PASS",
+      "detail": "Mesmo roteiro, mesma credencial, duas bases. Em `http://localhost:13103`: o login é aceito no servidor (`panel_login_attempts` id=1 success=1, ip 172.18.0.1; `owner_sessions` com owner_user_id=local-5d6992180078 e UA HeadlessChrome) e o passo seguinte cai em `/login` com o formulário de novo — o navegador descartou o cookie. Em `https://play.127-0-0-1.sslip.io:18443`: a sessão persiste, o cabeçalho do painel mostra cliente.imagem@simulacao.test e o Fluxo 1 corre até o fim. Causa em `apps/panel/lib/session.ts`: `secure: NODE_ENV==='production'` (a imagem é production) somado a `domain: '.'+PLAY_ONLINE_DOMAIN` (o entrypoint grava PLAY_ONLINE_DOMAIN=127-0-0-1.sslip.io). Confirmado que `https://play.127-0-0-1.sslip.io:18443/login` responde 200 e que o Chromium recusa o certificado do emissor interno sem `--ignore-certificate-errors` (ERR_CERT_AUTHORITY_INVALID)."
+    },
+    {
+      "kind": "lint",
+      "command": "shellcheck -S warning docker/release/entrypoint.sh; bash -n docker/release/entrypoint.sh; node --check docker/release/ecosystem.config.cjs; actionlint .github/workflows/release-image.yml; docker compose --profile image config",
+      "result": "PASS",
+      "detail": "Executados por mim, e de novo depois das correções: shellcheck (koalaman/shellcheck:stable) sem achado em severidade warning ou acima, `bash -n` e `node --check` limpos, actionlint (rhysd/actionlint:latest) sem achado sobre o workflow já corrigido, e `docker compose --profile image config` continua válido."
+    },
+    {
+      "kind": "note",
+      "command": "release-image.yml verde numa tag `v*` publicando no GHCR",
+      "result": "NOT RUN",
+      "detail": "Não executável neste lane: exige uma tag empurrada para o remoto e credenciais do GHCR, e o lane não empurra nada. O que dava para exercitar localmente foi exercitado — o mesmo build, o mesmo run com mariadb:11, as mesmas três asserções (versão, 401, quatro processos online), mais actionlint e shellcheck sobre o arquivo. Com a correção da sonda interna aplicada, a primeira tag de verdade é a verificação que resta, e é do dono da integração."
+    },
+    {
+      "kind": "note",
+      "command": "pnpm test / pnpm typecheck",
+      "result": "NOT RUN",
+      "detail": "Confirmado por `git status`: a unit não tocou em TypeScript, código de produto nem teste — só `docker/release/**`, `.github/workflows/release-image.yml`, `docker/dev-vps/docker-compose.yml` e `docker/dev-vps/README.md`. Rodar a suíte do workspace mediria o trabalho em voo de outros lanes, não esta unit; a linha 'pnpm test continua verde' do plano é do dono da integração."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Unit APROVADA com três correções minhas, e uma delas muda o que você precisa checar. (1) O job de release estava condenado a reprovar em toda tag: o smoke consultava a API interna por `-p 15181:5181`, e o core liga em 127.0.0.1 dentro do container — provei dos dois lados (par na rede: curl 7; instância com a porta publicada: curl 52 / HTTP 000). Passou a `docker exec ... curl http://127.0.0.1:5181/health` e a publicação da porta saiu. A primeira tag `v*` de verdade continua sendo a única verificação que este lane não pode fazer. (2) O Fluxo 1 pela UI de produção, que o implementador registrou como PARTIAL, agora está PROVADO ponta a ponta na imagem: login real, Catálogo, wizard inteiro incluindo 'Criar vínculo e avançar', app FREE (free-deck) em `running` com auth_binding_status=active e 200 em HTTP puro pelo Caddy da imagem — 21/21 passos. O achado 'o wizard não instala' do implementador vira o que sempre foi: a imagem precisa de um Auth apontado, não de um Auth embarcado. (3) O ponto de entrada documentado estava errado e é por isso que ninguém tinha conseguido: `http://localhost:13103` aceita a credencial no servidor e o navegador descarta o cookie (`Domain=.${PLAY_ONLINE_DOMAIN}` + `Secure`), voltando para /login em laço. O caminho que funciona é `https://play.<domínio>:18443`. README e o comentário do compose corrigidos.",
+      "paths": [".github/workflows/release-image.yml", "docker/dev-vps/README.md", "docker/dev-vps/docker-compose.yml"]
+    },
+    {
+      "to": "unit:4-backend-hosting-provisioner",
+      "kind": "contract_change",
+      "text": "Três ajustes ao contrato de ambiente que a unit 3 te mandou. (1) NÃO provisione tenant em Postgres com esta imagem: ela aceita e migra `DATABASE_PROVIDER=postgresql`, mas o cliente Prisma embutido foi gerado com `provider = \"mysql\"` (conferido no .prisma/client dentro do container) — as migrations aplicam e o core-api entra em laço de reinício. Enquanto isso não mudar, o contrato real é MySQL/MariaDB. (2) A sua checagem de 'pronto' pela sonda continua certa, mas saiba que existe um caminho em que `aiosonPlayId` fica nulo SEM nenhuma linha WARN no log: `post_boot` roda com `set -e` e um curl lento (>20s) em `restore_installed_apps` encerra o subshell antes de `claim_provisioning_token`. Se a sonda vier com aiosonPlayId nulo e o log sem erro, é isso — não é token inválido. (3) O Auth: a imagem não embarca aioson-auth e o wizard do Catálogo exige o vínculo para app sem `requires_auth_embedded`. Confirmei que a premissa da unit 3 funciona — com `AIOSON_AUTH_INTERNAL_URL` apontando para um Auth em pé, o Fluxo 1 completa pela UI, vínculo criado e `auth_binding_status=active`. Ou seja: injetar o par AIOSON_AUTH_URL (origem pública, é o que vai no bundle do app) + AIOSON_AUTH_INTERNAL_URL (o que o servidor do painel chama) é requisito de tenant utilizável, não opcional.",
+      "paths": ["docker/release/entrypoint.sh", "apps/panel/lib/auth-service-client.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Duas decisões que não são do lane. (a) Nome no GHCR: o plano pede `ghcr.io/aioson/play-online:<tag>`; o workflow deriva do dono do repositório, e o remoto aqui é `jaimevalasek/aioson-play-online` — uma tag hoje publicaria `ghcr.io/jaimevalasek/play-online`. Se o provisionador da Fase 4 já vai codificar contra um nome, fixe `IMAGE_NAME` no bloco `env:` (e, seja qual for a escolha, normalize para minúsculas: `repository_owner` preserva maiúsculas e o push morre com 'repository name must be lowercase'). (b) O painel da release só é navegável por HTTPS com certificado do emissor interno, o que significa aviso do navegador na primeira visita de cada host — exatamente o que o README já diz do VPS. Se o modo hospedagem termina TLS na borda isso desaparece por si; se alguém precisar navegar direto numa instância, vai precisar do CA. Deixei documentado, não decidi nada.",
+      "paths": [".github/workflows/release-image.yml", "docker/dev-vps/README.md"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Confirmei por observação dois avisos do implementador e corrijo um número. Confirmados: a imagem roda tudo como root (`pm2 list` mostra user=root nos cinco processos, incluindo os apps instalados — diferente do VPS, onde os units largam privilégio), e `docker compose --profile image down -v` de fato apaga os volumes do projeto inteiro (o README já avisa e dá o `rm -sfv` + `volume rm` no escopo certo). Corrijo: o tamanho da imagem não é 570 MB — `docker images` devolve 2.55GB para a mesma tag. A explicação dele continua valendo (as devDependencies ficam porque o entrypoint precisa do CLI do Prisma para migrar), mas quem for dimensionar disco e tempo de pull por tenant na Fase 4 precisa do número certo. Estado deixado no ambiente: a instância da imagem está de pé com DOIS apps instalados (flow-deck do implementador, free-deck da minha verificação de Fluxo 1) — os dois em `running` e respondendo; o README diz como zerar só a release sem levar o VPS simulado junto.",
+      "paths": ["docker/release/Dockerfile", "docker/dev-vps/README.md"]
+    }
+  ]
+}

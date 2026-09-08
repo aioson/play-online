@@ -1,0 +1,100 @@
+{
+  "name": "hosted-play-first-app",
+  "feature": "play-online-cloud",
+  "url": "https://cliente.127-0-0-1.sslip.io:8443",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "ac": "AC-cloud-09",
+      "note": "PRÉ-CONDIÇÕES (docker/hosting § Simulação local): a stack do modo hospedagem no ar (`docker compose -f docker-compose.yml -f docker-compose.sim.yml up -d`), o marketplace e o VPS de bancada do `docker/dev-vps` também, e dois Plays criados pela CLI do operador — `play-hosting tenant-create --account-email=cliente@simulacao.test` e, para o outro, `play-hosting tenant-create --account-email=bloqueado@simulacao.test` seguido de `play-hosting tenant-suspend bloqueado --reason=\"pagamento em atraso\"`. Criar, suspender, retomar e remover são atos do operador, fora do navegador; o que este roteiro prova é o que o cliente vê em cada estado. O emissor da borda é o interno do Caddy: rode com `--cdp` apontando para um Chrome aberto com `--ignore-certificate-errors` e um `--user-data-dir` dedicado."
+    },
+    { "do": "expect", "contains": "Login", "ac": "AC-cloud-09", "note": "o endereço que o cliente recebeu — `<slug>.<base>` — já abre a instância dele pela borda, com TLS; não existe tela de boas-vindas de tenant no caminho" },
+
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente@simulacao.test", "ac": "AC-cloud-10", "note": "o mesmo login do aioson.com: quem troca a credencial é o AIOSON_COM_URL da própria instância, exatamente como num VPS próprio" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "ac": "AC-cloud-10" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "ac": "AC-cloud-10", "note": "a server action de login atravessou a borda: é o que prova que a instância recebe o Host que o cliente digitou, sem reescrita" },
+
+    { "do": "expect", "visible": "role=link[name=\"Apps\"][exact]", "ac": "AC-cloud-10", "note": "painel v1, o mesmo do VPS: navegação de sempre, sem nenhuma tela exclusiva de tenant. `[exact]` porque \"Catálogo\" sem ele também casa com o card \"Instalar do Catálogo\" da mesma página." },
+    { "do": "expect", "visible": "role=link[name=\"Catálogo\"][exact]", "ac": "AC-cloud-10" },
+    { "do": "expect", "visible": "role=link[name=\"Domínios\"][exact]", "ac": "AC-cloud-10" },
+    { "do": "expect", "visible": "role=link[name=\"Serviços\"][exact]", "ac": "AC-cloud-10" },
+    { "do": "expect", "visible": "role=link[name=\"Configurações\"][exact]", "ac": "AC-cloud-10" },
+    { "do": "expect", "target": "role=link[name=\"Repositório\"][exact]", "count": 0, "ac": "AC-cloud-09", "note": "a instância nasceu com PLAY_CHANNELS=catalog: o canal Repositório está desligado nela, e é o mesmo painel que decide isso pela configuração — não um build diferente" },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "screenshot", "name": "painel-do-tenant" },
+
+    { "do": "goto", "url": "/install", "ac": "AC-cloud-10", "note": "o Catálogo é o do aioson.com do operador, e o build do app FREE é o mesmo publicado (RULE-cloud-11)" },
+    { "do": "expect", "contains": "Free Deck", "ac": "AC-cloud-10" },
+    { "do": "expect", "contains": "apps gratuitos da sua conta em uso", "ac": "AC-cloud-09", "note": "a quota que o operador configurou (HOSTING_FREE_APP_QUOTA) chegou na instância como PLAY_FREE_APP_QUOTA" },
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>nth=1", "note": "Free Deck, o segundo card do Catálogo" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install/wizard" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "free-deck.cliente.127-0-0-1.sslip.io", "note": "o app do cliente mora no espaço `*.<slug>.<base>` — o mesmo que a borda roteia e para o qual ela pede certificado" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "ac": "AC-cloud-10" },
+    { "do": "expect", "contains": "FLOW_DECK_BOARD_TITLE", "timeout": 90000, "ac": "AC-cloud-10", "note": "RULE-cloud-11: o contrato do app não mudou — os campos vêm do .env.example de dentro do tarball verificado, como num VPS" },
+    { "do": "fill", "target": "role=textbox[name=\"FLOW_DECK_BOARD_TITLE\"]", "value": "Quadro do cliente" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo\"]" },
+    { "do": "wait", "ms": 6000 },
+    { "do": "expect", "contains": "Revisão" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]", "ac": "AC-cloud-10" },
+    { "do": "wait", "ms": 60000, "note": "pipeline de instalação real dentro da instância: unpack, .env, PM2 e rota no Caddy da própria instância" },
+    { "do": "goto", "url": "/apps/free-deck" },
+    { "do": "expect", "contains": "status running", "timeout": 60000, "ac": "AC-cloud-10" },
+    { "do": "screenshot", "name": "app-free-no-tenant" },
+
+    { "do": "goto", "url": "https://free-deck.cliente.127-0-0-1.sslip.io:8443/", "ac": ["AC-cloud-10", "AC-cloud-11"], "note": "o app do cliente responde no próprio subdomínio, pela borda, com HTTPS — certificado emitido sob demanda porque o host está dentro do espaço de um tenant registrado (RULE-cloud-13)" },
+    { "do": "eval", "expression": "location.protocol + '|' + location.hostname", "equals": "https:|free-deck.cliente.127-0-0-1.sslip.io", "ac": "AC-cloud-11" },
+    { "do": "expect", "visible": "role=heading[name=\"Free Deck\"]", "ac": "AC-cloud-10", "note": "é o app do cliente respondendo, não a página de bloqueio nem a de \"Play não encontrado\". Nesta bancada o tree do app não está montado (`FLOW_DECK_SRC`), então o pacote serve a página de aviso do próprio build — o que se prova aqui é o roteamento por host com TLS até o processo do app, não a interface dele." },
+    { "do": "screenshot", "name": "app-free-com-https" },
+
+    { "do": "goto", "url": "http://nao-existe-nenhum-tenant.127-0-0-1.sslip.io:8080/", "ac": "AC-cloud-11", "note": "host que nenhum tenant registrou. Sobre HTTP porque, sobre HTTPS, a prova é a outra: a borda não emite certificado nenhum para ele e o handshake nem chega a acontecer (passo seguinte)." },
+    { "do": "expect", "contains": "Play não encontrado", "ac": "AC-cloud-11" },
+    { "do": "expect", "contains": "Nenhum Play responde neste endereço", "ac": "AC-cloud-11" },
+    {
+      "do": "eval",
+      "expression": "(function(){var t=document.body.innerText;return /cliente|bloqueado|free-deck|flow-deck/i.test(t)?'vaza':'nao-vaza'})()",
+      "equals": "nao-vaza",
+      "ac": "AC-cloud-11",
+      "note": "a página não nomeia, lista nem conta nenhum outro tenant"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const p=async(u)=>{try{await fetch(u,{mode:'no-cors',cache:'no-store'});return 'tls-ok'}catch(e){return 'tls-recusado'}};return (await p('https://bloqueado.127-0-0-1.sslip.io:8443/'))+'|'+(await p('https://nao-existe-nenhum-tenant.127-0-0-1.sslip.io:8443/'))})()",
+      "equals": "tls-ok|tls-recusado",
+      "ac": "AC-cloud-11",
+      "note": "RULE-cloud-13: o host de um tenant registrado tem certificado (o handshake fecha, mesmo com o tenant suspenso); o host desconhecido não tem, e a borda não emite um só porque alguém pediu"
+    },
+    { "do": "screenshot", "name": "host-desconhecido" },
+
+    { "do": "goto", "url": "https://bloqueado.127-0-0-1.sslip.io:8443/", "ac": "AC-cloud-15", "note": "o outro Play, suspenso pelo operador com um motivo" },
+    { "do": "expect", "contains": "Este Play está suspenso", "ac": "AC-cloud-15" },
+    { "do": "expect", "contains": "pagamento em atraso", "ac": "AC-cloud-15", "note": "o motivo que o operador digitou, e não uma falha genérica" },
+    { "do": "expect", "contains": "Nenhum dado foi apagado", "ac": "AC-cloud-15", "note": "suspender não descarta nada; o descarte é só do remove, e só depois do confirm digitado" },
+    { "do": "expect", "target": "role=textbox[name=\"Email\"]", "count": 0, "ac": "AC-cloud-15", "note": "página de bloqueio no lugar do painel — nem o formulário de login aparece" },
+    {
+      "do": "eval",
+      "expression": "(function(){var css=Array.prototype.map.call(document.querySelectorAll('style'),function(s){return s.textContent}).join('');var tinta=css.indexOf('#0B0A08')>=0;var porcelana=css.indexOf('prefers-color-scheme: light')>=0&&css.indexOf('#F1EDE3')>=0;var vazamento=/cliente|free-deck|flow-deck/i.test(document.body.innerText);return (tinta&&porcelana?'dois-temas':'tema-unico')+'|'+(vazamento?'vaza':'nao-vaza')})()",
+      "equals": "dois-temas|nao-vaza",
+      "ac": ["AC-cloud-11", "AC-cloud-15"],
+      "note": "a página traz as duas peles do painel (tinta por padrão, porcelana em `prefers-color-scheme: light`) com a identidade do projeto, e não nomeia nenhum outro tenant"
+    },
+    { "do": "screenshot", "name": "play-suspenso" },
+
+    { "do": "goto", "url": "https://cliente.127-0-0-1.sslip.io:8443/apps/free-deck", "ac": "AC-cloud-09", "note": "LIMPEZA — e, de quebra, a prova de que suspender um Play não encosta no outro: o `cliente` segue servindo com sessão viva enquanto o `bloqueado` está fora do ar (RULE-cloud-05). O roteiro devolve a bancada ao estado em que a encontrou." },
+    { "do": "expect", "contains": "status running", "timeout": 30000, "ac": "AC-cloud-09" },
+    { "do": "click", "target": "role=button[name=\"Desinstalar\"]" },
+    { "do": "fill", "target": "role=textbox[name=\"Digite free-deck para confirmar a desinstalação\"]", "value": "free-deck" },
+    { "do": "click", "target": "role=button[name=\"Desinstalar permanentemente\"]" },
+    { "do": "wait", "ms": 25000, "note": "pipeline de desinstalação real dentro da instância" },
+    { "do": "goto", "url": "https://cliente.127-0-0-1.sslip.io:8443/apps" },
+    { "do": "expect", "target": "xpath=//a[@href='/apps/free-deck']", "count": 0 }
+  ]
+}

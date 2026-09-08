@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "9dd10723-4f58-4e94-877b-327aa5aefd56",
+  "unit": "phase-2-backend-domains-health",
+  "phase": "2-backend-domains-health",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T07:57:12Z",
+  "finished_at": "2026-09-07T08:06:41Z",
+  "verdict": "PASS",
+  "capabilities": ["CAP-cloud-managed-hint", "CAP-cloud-health-version"],
+  "acceptance_criteria": ["AC-cloud-07", "AC-cloud-14"],
+  "interfaces_served": ["IF-cloud-04", "IF-cloud-05"],
+  "files_changed": [
+    {
+      "path": "apps/core/src/install-wizard/dns-probe.ts",
+      "action": "modify",
+      "summary": "Added probeCname(hostname, expectedTarget) over node:dns resolveCname with the same timeout wrapper as probeDns: 'resolved' | 'wrong_target' | 'unresolved'. Added the exported normalizeDnsName helper (lowercase + strip the root label) so a fully qualified answer like 'edge.example.com.' is not read as a wrong target. probeDns is untouched (AC-refound-04)."
+    },
+    {
+      "path": "apps/core/src/install-wizard/index.ts",
+      "action": "modify",
+      "summary": "Exports probeCname, normalizeDnsName and the CnameProbeResult / CnameProbeOptions / CnameResult types."
+    },
+    {
+      "path": "apps/core/src/api/routers/domains.ts",
+      "action": "modify",
+      "summary": "Added the `target` query (IF-cloud-04): { kind:'cname', target } when PLAY_EDGE_TARGET is set, otherwise { kind:'ip', ip, source } from detectPublicIp. Rewrote `probe` to take { hostname, expected: { kind:'ip'|'cname', value } } and answer { hostname, status, resolvedValues, expected }, dispatching to probeDns or probeCname. Exported resolveDomainTarget + the DomainTarget type as the named seam. `publicIp` is unchanged."
+    },
+    {
+      "path": "apps/core/src/api/installation-health.ts",
+      "action": "create",
+      "summary": "buildInstallationHealth(deps, env) aggregating IF-cloud-05: version (PLAY_RELEASE_VERSION -> Installation.version -> 0.0.0-dev), aiosonPlayId, busy (apps in status 'installing' or a wizard session outside done/cancelled/error), components database|pm2|caddy|auth_service as ok/degraded/down, and hostnames (active app_domains plus play.<PLAY_ONLINE_DOMAIN>, lowercased, deduplicated, sorted). Every probe is independent and every failure becomes a status — the aggregator never throws."
+    },
+    {
+      "path": "apps/core/src/api/routers/installations.ts",
+      "action": "modify",
+      "summary": "Added the `health` protectedProcedure query delegating to buildInstallationHealth(ctx.services). Thin handler: authorization is protectedProcedure, aggregation lives in installation-health.ts."
+    },
+    {
+      "path": "apps/core/tests/install-wizard/dns-probe.test.ts",
+      "action": "modify",
+      "summary": "Added a probeCname describe block citing AC-cloud-07: right target, trailing-dot/case normalization, wrong target, NXDOMAIN, timeout, no CNAME record, and one of several targets matching."
+    },
+    {
+      "path": "apps/core/tests/api/domains-onboarding.test.ts",
+      "action": "modify",
+      "summary": "Migrated the existing AC-refound-04 probe cases to the IF-cloud-04 input/output shape (behaviour identical), added domains.target to the unauthenticated case, and added an edge-mode describe citing AC-cloud-07: target in both modes, BR-refound-08 null IP preserved, malformed PLAY_EDGE_TARGET refused naming the variable, CNAME probe resolved/wrong_target/unresolved, and a kind outside the enum refused before any DNS call."
+    },
+    {
+      "path": "apps/core/tests/api/installation-health.test.ts",
+      "action": "create",
+      "summary": "12 cases citing AC-cloud-14 / IF-cloud-05 / BR-cloud-17: unauthenticated probe refused, full authenticated answer through the real appRouter, version by env and by row and the 0.0.0-dev fallback, busy by installing app and by active session, pm2 degraded vs ok, all three components unreachable at once without the answer collapsing, Caddy not configured as degraded, auth states, database down, and hostname dedup/sort."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "79 test files passed, 4 skipped; 656 tests passed, 12 skipped, 0 failed. Includes tests/api/domains-onboarding.test.ts (16), tests/install-wizard/dns-probe.test.ts (13) and tests/api/installation-health.test.ts (12). This is the command named in the unit's Done when."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/api/domains-onboarding.test.ts tests/install-wizard/dns-probe.test.ts",
+      "result": "PASS",
+      "detail": "29 tests passed. Baseline before the change on the same two files was 14 passed, so the 15 added cases are the new AC-cloud-07 coverage and the pre-existing AC-refound-04 cases still pass under the IF-cloud-04 shape."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/api/installation-health.test.ts",
+      "result": "PASS",
+      "detail": "12 tests passed covering IF-cloud-05 end to end."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "detail": "35 test files, 470 tests passed. Run to prove this unit did not break the sibling lane's suite; the panel's domain-actions tests stub queryCall, so they are green but do not yet exercise the new IF-cloud-04 shape — that is unit 2-frontend-domains (wave 4)."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/core typecheck",
+      "result": "FAIL (pre-existing, not this unit)",
+      "detail": "One error, identical before and after this unit's changes: src/audit/prisma-adapter.ts(14,9) TS2322 — '\"panel_provisioned\"' is not assignable to $Enums.AuditAction. It comes from the concurrent wave-3 unit 2-backend-audit-sim, which added panel_provisioned to src/audit/types.ts and migration 0023_provisioning_audit while the generated Prisma client is still on the old enum. No file of this unit produces a typecheck error. Regenerating the client is that unit's prisma:migrate:dev step, and doing it here would have touched generated state shared with concurrent units."
+    },
+    {
+      "kind": "wiring",
+      "command": "appRouter.createCaller(...) in tests/api/domains-onboarding.test.ts and tests/api/installation-health.test.ts",
+      "result": "PASS",
+      "detail": "Both interfaces are exercised through the real production router (src/api/routers/_root.ts), not a local stub, so domains.target / domains.probe / installations.health are proven wired on the path the panel actually calls, including the UNAUTHORIZED branch from protectedProcedure."
+    },
+    {
+      "kind": "manual_smoke",
+      "command": "smoke with a real domain in both modes; curl -H 'Authorization: Bearer <token>' https://play.<domain>/api/health; curl 127.0.0.1:5181/health",
+      "result": "NOT RUN",
+      "detail": "Not runnable inside this unit: it needs a provisioned installation, a real domain and the panel route apps/panel/app/api/health/route.ts, which belongs to unit 2-frontend-provision-health. The loopback /health of the core (apps/core/src/api/server.ts:46, `{ ok: true }`, outside the tRPC umbrella and without auth) was deliberately left untouched, so the third leg of AC-cloud-14 is preserved by construction. Left to the integration owner / QA."
+    }
+  ],
+  "findings": [
+    {
+      "kind": "contract_change",
+      "severity": "high",
+      "summary": "domains.probe changed input and output shape per IF-cloud-04, so apps/panel/lib/domain-actions.ts is stale until unit 2-frontend-domains lands.",
+      "detail": "Input went from { hostname, expectedIp } to { hostname, expected: { kind: 'ip' | 'cname', value } }, and the answer's resolvedIps/expectedIp became resolvedValues/expected: { kind, value }. The panel still sends the old shape at runtime and would now get BAD_REQUEST from Zod. The panel test suite is green because its tests stub queryCall, so this will not surface as a red test — only in the real guide. apps/panel/lib/domain-actions.ts is outside this lane's write paths and is assigned to unit 2-frontend-domains (wave 4, depends on this unit), which is exactly where the plan schedules the fix. Nothing should ship to a real installation between the two units.",
+      "paths": ["apps/core/src/api/routers/domains.ts", "apps/panel/lib/domain-actions.ts"]
+    },
+    {
+      "kind": "blocked_by_other_unit",
+      "severity": "medium",
+      "summary": "pnpm --filter @aioson-play-online/core typecheck is red on a file owned by the concurrent unit 2-backend-audit-sim.",
+      "detail": "src/audit/prisma-adapter.ts(14,9) TS2322: the new audit action panel_provisioned exists in src/audit/types.ts but not in the generated Prisma client. Confirmed pre-existing: the identical single error was present on the first typecheck run of this session, before any file of this unit was written. It clears when 2-backend-audit-sim runs prisma:migrate:dev / prisma generate, which its own Done when already requires. Not fixed here because src/audit/** and prisma/** belong to that unit and regenerating the client would race with it.",
+      "paths": ["apps/core/src/audit/prisma-adapter.ts", "apps/core/src/audit/types.ts"]
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "PLAY_EDGE_TARGET set to a malformed value is refused with PRECONDITION_FAILED rather than silently falling back to the IP.",
+      "detail": "IF-cloud-07 requires an invalid value to be rejected at read time naming the variable, and IF-cloud-04's failure column only enumerates the request-level BAD_REQUEST cases, so the code chose PRECONDITION_FAILED — the code this router already uses for 'the installation is misconfigured' (see requireCaddy). Absent or empty stays the behaviour of today (IP mode), per IF-cloud-07's 'Ausência = comportamento atual'. The frontend unit should render this as an operator-facing configuration error on the guide, not as 'DNS not propagated'.",
+      "paths": ["apps/core/src/api/routers/domains.ts"]
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "busy covers apps in status 'installing' and non-finished wizard sessions only — not apps in 'uninstalling'.",
+      "detail": "The Implementation Delta defines busy as 'apps installing ou sessão de wizard ativa' and BR-cloud-17 is written about an install in flight, so the implementation follows the plan literally rather than widening it. An app being uninstalled therefore does not raise busy. If the hosting suspend gate needs to wait on uninstall too, that is a plan change, not a bug here.",
+      "paths": ["apps/core/src/api/installation-health.ts"]
+    },
+    {
+      "kind": "note",
+      "severity": "low",
+      "summary": "Manual smokes of both capabilities were not run in this unit; they need a live installation and the panel route.",
+      "detail": "See the manual_smoke evidence entry. The automated Done when of this unit is fully met.",
+      "paths": []
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:2-frontend-domains",
+      "kind": "contract_change",
+      "text": "IF-cloud-04 is live in the core. Two things changed on domains and one was added. (1) NEW query domains.target — no input, returns { kind:'ip', ip: string|null, source:'env_override'|'network_interface'|'unavailable' } when PLAY_EDGE_TARGET is absent or empty, and { kind:'cname', target: string } when it is set (lowercased, trailing dot stripped). If PLAY_EDGE_TARGET is set but is not a valid FQDN it throws PRECONDITION_FAILED with a message containing 'PLAY_EDGE_TARGET' — render that as an installation configuration error on the guide, never as 'DNS not propagated'. (2) domains.probe input changed from { hostname, expectedIp } to { hostname, expected: { kind:'ip'|'cname', value } }; a kind outside the enum is a Zod BAD_REQUEST before any DNS call. (3) domains.probe output changed from { hostname, status, resolvedIps, expectedIp } to { hostname, status, resolvedValues, expected: { kind, value } }, and status gained 'wrong_target' for the CNAME mode ('resolved' | 'wrong_ip' | 'wrong_target' | 'unresolved'). apps/panel/lib/domain-actions.ts still sends the old shape and will get BAD_REQUEST at runtime until you land — your panel tests will stay green regardless because they stub queryCall, so please assert the new wire shape explicitly. domains.publicIp is unchanged and still there, so anything that only needs 'which IP is this machine' (Settings) keeps working untouched.",
+      "paths": [
+        "apps/core/src/api/routers/domains.ts",
+        "apps/core/tests/api/domains-onboarding.test.ts",
+        "apps/panel/lib/domain-actions.ts"
+      ]
+    },
+    {
+      "to": "unit:2-frontend-provision-health",
+      "kind": "note",
+      "text": "IF-cloud-05 is live: installations.health is a protectedProcedure query with no input, answering { version: string, aiosonPlayId: string|null, busy: boolean, components: { database, pm2, caddy, auth_service } each 'ok'|'degraded'|'down', hostnames: string[] }. Note the component key is auth_service in snake_case, matching the interface contract. It never throws for a dead component — an unreachable one comes back as 'down' with the rest of the body intact — so the panel route can pass the body straight through and only needs to handle a transport failure. version resolves PLAY_RELEASE_VERSION -> Installation.version -> '0.0.0-dev'; since your unit also writes the installation version from PLAY_RELEASE_VERSION in auth-actions.ts, the two agree by construction and the env keeps winning. hostnames already includes play.<PLAY_ONLINE_DOMAIN> plus every active app domain, lowercased, deduplicated and sorted. The core's own loopback GET /health (127.0.0.1:5181, `{ ok: true }`, no auth) was left untouched, so your PLAY_PROBE_TOKEN gate on /api/health is the only new auth surface.",
+      "paths": [
+        "apps/core/src/api/installation-health.ts",
+        "apps/core/src/api/routers/installations.ts",
+        "apps/core/src/api/server.ts"
+      ]
+    },
+    {
+      "to": "unit:4-backend-hosting-provisioner",
+      "kind": "note",
+      "text": "For the suspend gate of AC-cloud-15 / BR-cloud-17, `busy` from installations.health means: at least one App row in status 'installing', or at least one InstallSession whose step is outside done/cancelled/error (the same definition PrismaWizardSessionStore.findActiveBySlug uses). It deliberately does NOT cover apps in status 'uninstalling', because the Implementation Delta scoped busy to installs; if the gate needs to wait on uninstall too, raise it as a plan change rather than reading busy as 'no lifecycle work in flight'. One more thing worth coding against: when the tenant's database does not answer, the probe reports components.database='down' AND busy=true, on purpose — 'cannot tell' must not read as 'safe to stop'. A retry loop that only watches busy would therefore spin forever on a broken tenant, so check components.database as well and fail the suspend with a reason instead of waiting.",
+      "paths": ["apps/core/src/api/installation-health.ts"]
+    },
+    {
+      "to": "unit:2-backend-audit-sim",
+      "kind": "note",
+      "text": "This unit reads three of the variables you write, so the names have to match exactly: PLAY_EDGE_TARGET (bare FQDN, no scheme and no trailing slash — 'https://edge.example.com/' is refused with PRECONDITION_FAILED naming the variable; empty or absent keeps today's IP mode), PLAY_RELEASE_VERSION (used as-is for the health version, falling back to Installation.version then '0.0.0-dev'), and PLAY_ONLINE_DOMAIN, which install.sh already writes today and which the health probe turns into the panel hostname as play.<domain>, matching the Caddy route at scripts/install.sh:1056. Also heads up that pnpm --filter @aioson-play-online/core typecheck is currently red on src/audit/prisma-adapter.ts because 'panel_provisioned' is in src/audit/types.ts but not yet in the generated Prisma client; it should clear with your prisma:migrate:dev / prisma generate step.",
+      "paths": [
+        "apps/core/src/api/routers/domains.ts",
+        "apps/core/src/api/installation-health.ts",
+        "scripts/install.sh"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Unit green: pnpm --filter @aioson-play-online/core test is 656 passed / 12 skipped / 0 failed with IF-cloud-04 and IF-cloud-05 served through the real appRouter, AC-cloud-07 and AC-cloud-14 cited in the test names. Two things for you. First, core typecheck is red on one pre-existing error owned by the concurrent unit 2-backend-audit-sim (src/audit/prisma-adapter.ts, panel_provisioned missing from the generated Prisma client) — identical before and after this unit, and it needs prisma generate, which I did not run because that generated state is shared with units running right now. Second, this unit changed the domains.probe wire contract per IF-cloud-04, so apps/panel/lib/domain-actions.ts is stale until unit 2-frontend-domains lands; the panel suite stays green through the gap because it stubs queryCall, so do not read that green as the panel being in sync. The manual smokes of both capabilities (real domain in both modes, authenticated curl against /api/health) were not runnable here and are still open.",
+      "paths": [
+        "apps/core/src/api/routers/domains.ts",
+        "apps/core/src/api/installation-health.ts",
+        "apps/panel/lib/domain-actions.ts",
+        "apps/core/src/audit/prisma-adapter.ts"
+      ]
+    }
+  ]
+}

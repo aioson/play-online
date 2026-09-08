@@ -1,0 +1,200 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "3fe6f132-1757-4c1f-a526-a28c94840bb1",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "phase": "4-backend-hosting-provisioner",
+  "unit": "phase-4-backend-hosting-provisioner",
+  "scope": [
+    "CAP-cloud-hosting-provision"
+  ],
+  "started_at": "2026-09-07T17:20:00Z",
+  "finished_at": "2026-09-07T17:36:00Z",
+  "verdict": "FAIL",
+  "corrections": [
+    {
+      "path": "apps/hosting/src/provisioner.ts",
+      "summary": "DATA LOSS: `create()` discarded a live customer's database and files from a button the customer presses. `failed` is not only 'a provisioning that never came up' — `TenantReconciler.reconcileActive` parks an `active` Play as `failed` the moment its container is missing from `docker ps -a` (reconciler.ts, 'the instance container no longer exists'), and that row still points at the volumes holding everything the customer owns. The next `create()` for that account matched `existing.status === 'failed'`, ran `destroyResources(slug)` — `docker volume rm -f` on the data, Caddy and db volumes — dropped the row and provisioned an empty Play. A container removed by a host cleanup or an operator's `docker rm` therefore turned 'Criar meu Play' into an unconfirmed, irreversible wipe, against AC-cloud-15 ('os dados são descartados só após confirmação explícita do operador'). Fixed by discriminating on the references rather than on the status: only `markActive` ever writes containerRef/dbContainerRef/dataVolume/dbVolume (verified in tenant-directory.ts — `createProvisioning` leaves all four null), so a `failed` row carrying any of them is a Play that ran. New exported guard `hasInstanceReferences(tenant)`; that case now returns `{ok:false, reason:'needs_removal'}` naming `play-hosting tenant-remove --confirm=<slug>`, touching no volume, no container and no row. The rolled-back-provisioning retry (BR-cloud-15) is unchanged and still covered by its own test. Also in this file: (2) `createProvisioning` can raise `TenantSlugTakenError` when a second account takes the address between `allocateSlug` and the write, and the call sat outside every try — the rejection escaped `create()` instead of becoming the `{ok:false, reason}` IF-cloud-09 requires, so the hosting API would have answered 500 rather than a failed provision; now caught and returned as `slug_unavailable`. (3) `instanceEnvArgs` never injected AIOSON_AUTH_URL / AIOSON_AUTH_INTERNAL_URL although `HostingConfig` carries `tenantAuthUrl`/`tenantAuthInternalUrl` (config.ts:169-213) and `docker/release/entrypoint.sh:126-127` reads both — dead configuration, and without it the Catálogo wizard stops at the auth-binding step, which is inside AC-cloud-10's 'instala um app FREE'. Injected when set, omitted when not, exactly as a VPS behaves. (The implementer's finding #8 says the field does not exist; it does.)"
+    },
+    {
+      "path": "apps/hosting/src/aioson-com-client.ts",
+      "summary": "The operator credential could still survive in an error message as a prefix. `redact()` was applied to `truncate(body)`, so a bearer straddling the 200-character clip lost its tail, stopped matching `text.includes(secret)` and travelled verbatim into `tenants.last_error`, the logs and the operator's screen — the exact leak the function was added to prevent, one clip away. Order reversed: redact the full body, then clip. Guarded by a test that puts the credential at offset ~190 of a long echoed body and asserts that no prefix of 8 characters or more survives."
+    },
+    {
+      "path": "apps/hosting/tests/provisioner.test.ts",
+      "summary": "Four tests for the three corrections, plus a `config` override on `harness()` so a provisioner can be built with a different operator configuration. 'AC-cloud-15: never discards the data of a Play that ran, on a create the customer pressed' provisions, marks the row `failed` the way the reconciler does, and asserts `reason: 'needs_removal'` with zero `volume rm` calls and both volumes, the container and the row still present. 'AC-cloud-10: points the instance at the operator Auth, so a FREE app can be installed' asserts both AIOSON_AUTH_* variables when configured and their absence when not. 'IF-cloud-09: a slug lost in a race is a reason on the answer, not a rejected promise'. 'redacts the credential before clipping the body, so no prefix of it survives'. Suite goes from 104 to 108 tests, all green."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "critical",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-09",
+      "path": "apps/hosting/src/provisioner.ts",
+      "summary": "Cross-tenant takeover: every tenant container is joined to the network that carries the edge's UNAUTHENTICATED Caddy admin API. `runCreatePipeline` step 5 runs `docker network connect ${config.dockerNetwork} aioson-tenant-<slug>`, and `dockerNetwork` is by config.ts's own words 'the network the edge and every tenant container share' — the same one the plan puts the edge's admin on (`HOSTING_EDGE_ADMIN_URL=http://edge:2019`; implementation-plan line 180: 'admin `edge:2019` na rede'). Caddy's admin API has no authentication at all: apps/core/src/caddy/admin-client.ts:34 states the assumption it is built on — '(admin API bind, never exposed externally)'. Any code executing inside a hosted instance — an installed marketplace app, an SSRF in the panel — can `PUT http://edge:2019/id/hosting-tenant-<other>` and repoint any other customer's hostname at itself, or `DELETE` the whole platform's routing. The per-tenant network the implementer added (finding #4) closes tenant→tenant database access but leaves this, and their note that the shared network 'is not an authentication bypass' is wrong for this reason: the admin API is the bypass. Fix is outside this unit's files and belongs with the integration owner: add `HOSTING_EDGE_CONTAINER` to config.ts, drop the shared-network join here in favour of `docker network connect aioson-tenant-<slug>-net <edge>`, and keep the edge's admin listener on a network only `hosting-api` joins (docker/hosting/docker-compose.yml + edge.json, wave 8). Worth a Pentester pass before the first real customer."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-10",
+      "path": "apps/hosting/src/edge/routes.ts",
+      "summary": "The apex Host rewrite can break every Server Action on a hosted panel — login included — and nothing in this unit can prove it does not. `buildTenantRoutes` sends `<slug>.<base>` upstream with `Host: play.<slug>.<base>` so the release image's panel route matches (the deviation the implementer documented). Next 15.5.18 aborts a Server Action when the host does not match the Origin, and it prefers `x-forwarded-host` over `host` when deciding: node_modules/next/dist/server/app-render/action-handler.js:283-293 (`parseHostHeader`) and :369-386 ('Invalid Server Actions request'). The browser sends `Origin: https://<slug>.<base>`. The edge's own `X-Forwarded-Host` is the pre-rewrite host, but the request then crosses the *instance's* Caddy, which re-derives `X-Forwarded-Host` from the rewritten `Host` unless it preserves the incoming header — a behaviour that depends on the Caddy version and its `trusted_proxies` setting and that I could not verify without a live edge. If it does not preserve it, every one of the 16 `'use server'` modules in apps/panel/lib (auth-actions.ts among them) fails on a hosted tenant while working perfectly on a VPS, and AC-cloud-10's 'entra com o mesmo login' is not met. apps/panel/next.config.ts sets no `serverActions.allowedOrigins`, and setting one there would bake the operator's base domain into the release image (RULE-cloud-03). Make this the first assertion of the phase smoke: log in on `https://<slug>.<base>` and submit one form. If it fails, the options are to proxy the apex straight to the panel port 3003 (the panel binds 0.0.0.0, so the instance's Caddy can be bypassed for that one host) or to publish the panel at the apex from docker/release/entrypoint.sh."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-15",
+      "path": "apps/hosting/src/provisioner.ts",
+      "summary": "A suspension that never happens still takes the customer's apps down for up to ten minutes, and then reports the opposite. `suspend()` calls `blockTenant` first, which matches ALL of the tenant's hosts — apex, `*.<slug>.<base>` and every connected domain (`tenantRouteHosts`) — and only then waits for `busy:false`. On timeout the routes are restored and the caller is told 'the suspension was not applied and the Play is still serving', but the panel AND every installed app answered the block page for the whole wait. BR-cloud-17 only needs the customer to be unable to start a *new* install, which the apex host alone delivers; blocking the wildcard and the custom domains during the wait buys nothing and costs a real outage on a Play the operator decided not to suspend. Suggest blocking only the panel host until the instance reports idle, then widening to the full host set at the moment the container is stopped. Left as a finding rather than a correction because it changes the atomicity the file's header promises and is the integration owner's call."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-11",
+      "path": "apps/hosting/src/edge/routes.ts",
+      "summary": "`isHostAllowed` lets anyone drive ACME issuance on the operator's account, exhausting a rate limit shared by the whole platform. Its second branch says yes to any name under a tenant's namespace whether or not that tenant registered it: `tenantSlugForHost(host, base)` then `findBySlug(slug) !== null`. The documented DNS setup points `*.<base>` at the edge, so `<random>.<slug>.<base>` resolves, the ACME challenge succeeds and a certificate is issued. A loop over random labels burns Let's Encrypt's certificates-per-registered-domain budget for `<base>` — after which no new tenant and no newly connected customer domain gets a certificate, which is AC-cloud-11's own promise. RULE-cloud-13 reads 'só emite certificado para hosts registrados por um tenant', and this branch is a deliberate widening (the implementer's comment explains it: a freshly installed app would otherwise wait for the next reconcile pass). Not a reason to remove it, but it needs a bound the `ask` answer cannot give on its own: Caddy's `on_demand` `rate_limit` in docker/hosting/edge.json (wave 8), and/or restricting this branch to hostnames the tenant's probe reported. Both are outside this unit's files."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-15",
+      "path": "apps/hosting/src/reconciler.ts",
+      "summary": "A suspended tenant whose container was also removed from the host loses its block page after an edge restart and falls to 'Play não encontrado'. `reconcileOnce` finds suspended tenants only through `docker ps -a --filter label=aioson.tenant` (`reconcileUnlisted`), because `listActive()` returns `active` rows only and `TenantDirectoryLike` has no `listByStatus`. The customer then sees the page that says no Play exists here instead of the one that says theirs is suspended and nothing was deleted — the opposite message, on the one screen AC-cloud-15 specifies. Confirms the implementer's own note #10; the three-line `listByStatus(status)` on src/tenant-directory.ts is outside this unit's files."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-hosting-provision",
+      "ac": "AC-cloud-10",
+      "path": "apps/hosting/src/provisioner.ts",
+      "summary": "The phase smoke named in this unit's Verification field did not run, and the PASS on the suite must not be read as covering it. `docker/hosting/{docker-compose.yml,edge.json,.env.example}` and `apps/hosting/src/api/server.ts` — which answer `/edge/ask`, `/blocked/:slug` and `/not-found` — belong to unit 4-backend-hosting-api in wave 8 and do not exist. So none of `play-hosting tenant-create` → panel at `https://<slug>.<base>` → FREE app over HTTPS → unknown host → `docker stop hosting-api` with the tenant still serving → suspend/resume/remove has been observed against a real Docker daemon or a real Caddy. Everything in this unit is verified against the in-memory directory and the fake Docker/Caddy of its own suite. The two findings above that depend on real infrastructure (the Server Action origin check, the ACME abuse bound) are exactly what that smoke would settle. Confirms the implementer's finding #6."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:4-backend-hosting-api",
+      "kind": "contract_change",
+      "text": "`ProvisionFailureReason` gained a sixth member since the implementer messaged you: `needs_removal`, alongside slug_unavailable | aioson_com | docker | health_timeout | edge. It means the account has a `failed` row that still carries the references of a Play that once ran, so its database and files are still on the host — the reconciler parks a Play there when its container disappears. `create()` refuses instead of clearing it, because clearing it would discard a customer's data on a request they made themselves and AC-cloud-15 gives that decision to an operator typing the slug. Map it to 409 (not 500 and not 200-with-failed): it is not a provisioning that failed, it is a create that was refused, and the message already names the exact command that unblocks it (`play-hosting tenant-remove --confirm=<slug>`). Two more things while you are at that surface. (1) `create()` no longer rejects: `TenantSlugTakenError` from the directory now comes back as `{ok:false, reason:'slug_unavailable'}`, so every path of `create` is a value. (2) `buildNotFoundRoute()` must be the LAST entry of `apps.http.servers.srv0.routes` in the static edge.json and must never be handed to `postRoute` — that does `PUT .../routes/0` and would answer 'Play não encontrado' for the whole platform. Confirmed by reading the builder and CaddyAdminClient; the implementer's warning is correct.",
+      "paths": [
+        "apps/hosting/src/provisioner.ts",
+        "apps/hosting/src/api/server.ts",
+        "docker/hosting/edge.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Two of the implementer's findings are stale — do not act on them. (a) Finding #2 says AC-cloud-10 'appears nowhere in apps/core/tests or apps/panel' and asks you to add the citation. It is already there, twice: apps/core/tests/lifecycle/install.test.ts:233-239 ('AC-cloud-10 o tenant hospedado instala pelo mesmo pipeline (PM2 + healthcheck) que a VPS…') and apps/core/tests/lifecycle/install-caddy.test.ts:236-239 ('AC-cloud-10 binds the hostname, enqueues a cert job, and audits success'). I ran that suite: 23 files, 175 passed, 3 skipped. AC-cloud-10's second evidence line — 'suíte lifecycle PM2/Caddy existente citando este AC' — is satisfied; only its first line (the smoke through the edge) is outstanding, and that is the wave-8 blocker. (b) Finding #8 says HostingConfig has no field for the tenant Auth URL and asks you to add one to config.ts. It has both: `tenantAuthUrl` and `tenantAuthInternalUrl`, loaded from HOSTING_TENANT_AUTH_URL / HOSTING_TENANT_AUTH_INTERNAL_URL at config.ts:169-213. The real defect was that `instanceEnvArgs` never read them, which I fixed here — no change to config.ts is needed, only an operator setting the variables in docker/hosting/.env.example.",
+      "paths": [
+        "apps/core/tests/lifecycle/install.test.ts",
+        "apps/core/tests/lifecycle/install-caddy.test.ts",
+        "apps/hosting/src/config.ts",
+        "apps/hosting/src/provisioner.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "The critical finding is a decision you own before wave 8 writes docker/hosting/docker-compose.yml, because the compose is half of it. Every tenant container is joined to the operator's shared Docker network, which is where the plan also puts the edge's Caddy admin API (`http://edge:2019`) — and that API has no authentication, as apps/core/src/caddy/admin-client.ts:34 says outright. Any app a customer installs on their own Play can rewrite the routing and TLS of every other customer. The shape of the fix is small and entirely in files you own: `HOSTING_EDGE_CONTAINER` in config.ts, `docker network connect aioson-tenant-<slug>-net <edge>` in place of the shared-network join in provisioner.ts step 5, and an edge whose admin listener is only reachable from `hosting-api`. I did not make the change myself because it needs a config field and a compose service that are outside this unit's files, and half of it landing would leave the join in place with nothing dialling the tenant. Second decision, cheaper: make 'log in on https://<slug>.<base> and submit one form' the first step of the phase smoke — the Host rewrite is safe only if the instance's Caddy preserves the edge's X-Forwarded-Host, which no test in this repository can establish.",
+      "paths": [
+        "apps/hosting/src/config.ts",
+        "apps/hosting/src/provisioner.ts",
+        "docker/hosting/docker-compose.yml",
+        "docker/hosting/edge.json"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/hosting test",
+      "result": "PASS",
+      "detail": "vitest 2.1.9 — 4 files, 108 tests passed (was 104 before my corrections; +4 from the three fixes). Baseline re-run before touching anything: 104 passed, exit 0. Every item of the unit's 'done when' has a named test that I read rather than trusted: rollback per step (12 parameterised cases asserting `docker.leftovers` is empty and one `failed` row remains), idempotency per account (3, driven through the real PrismaTenantDirectory against an in-memory client that enforces the UNIQUE on account_id), suspend awaiting `busy` (4, including 'anything short of an explicit false counts as busy'), `ask` only for registered hosts (5), both pages in both themes (1). AC-cloud-09 cited in 15 titles, AC-cloud-11 in 5, AC-cloud-15 in 7, AC-cloud-10 in 2."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm typecheck",
+      "result": "PASS",
+      "detail": "pnpm -r typecheck across packages/shared, apps/core, apps/panel, apps/portal, apps/hosting — all Done, after the corrections. apps/hosting still typechecks without `prisma generate` having run for it; the structural client typing holds."
+    },
+    {
+      "kind": "build",
+      "command": "pnpm --filter @aioson-play-online/hosting build",
+      "result": "PASS",
+      "detail": "tsc clean after the corrections."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/lifecycle tests/caddy",
+      "result": "PASS",
+      "detail": "23 files, 175 passed, 3 skipped (the admin-client contract suite needs a live Caddy). This is AC-cloud-10's second evidence line and, contrary to the implementer's finding #2, it does cite the AC: install.test.ts:239 and install-caddy.test.ts:239."
+    },
+    {
+      "kind": "defect_found_and_fixed",
+      "command": "vitest — 'AC-cloud-15: never discards the data of a Play that ran, on a create the customer pressed'",
+      "result": "PASS",
+      "detail": "Written first against the unfixed code, where it failed by returning `{ok:true, created:true}` after `docker volume rm -f` on both of the customer's volumes. Trigger chain traced end to end: reconciler.ts marks an `active` row `failed` when its container is absent from `docker ps -a` → the row keeps containerRef/dataVolume/dbVolume (markFailed writes only status and lastError, verified in tenant-directory.ts) → the next create matched `status === 'failed'` and ran destroyResources. Reachable from the customer's own 'Criar meu Play' (implementation-plan line 226: POST /api/hosted-plays → POST /tenants) and from an operator's `play-hosting tenant-create`, neither of which reads as destructive."
+    },
+    {
+      "kind": "defect_found_and_fixed",
+      "command": "vitest — 'IF-cloud-09: a slug lost in a race is a reason on the answer, not a rejected promise'",
+      "result": "PASS",
+      "detail": "`PrismaTenantDirectory.createProvisioning` raises TenantSlugTakenError when the UNIQUE on `slug` fires and the account has no Play of its own — reachable when two accounts with the same e-mail local part create simultaneously, since `allocateSlug` checks `findBySlug` and then writes. The call site had no try, so the rejection left `create()` unhandled. Now a `slug_unavailable` result; the test also asserts the fake Docker has no leftovers."
+    },
+    {
+      "kind": "defect_found_and_fixed",
+      "command": "vitest — 'AC-cloud-10: points the instance at the operator Auth, so a FREE app can be installed'",
+      "result": "PASS",
+      "detail": "Dead configuration, found by reading config.ts against instanceEnvArgs: HOSTING_TENANT_AUTH_URL / HOSTING_TENANT_AUTH_INTERNAL_URL load into `tenantAuthUrl`/`tenantAuthInternalUrl` (config.ts:169, 211-213) and docker/release/entrypoint.sh:126-127 reads AIOSON_AUTH_URL / AIOSON_AUTH_INTERNAL_URL when set, but nothing connected the two. A hosted tenant would have stopped at the Catálogo wizard's auth-binding step, which is inside AC-cloud-10."
+    },
+    {
+      "kind": "defect_found_and_fixed",
+      "command": "vitest — 'redacts the credential before clipping the body, so no prefix of it survives'",
+      "result": "PASS",
+      "detail": "`redact(… truncate(body) …)` clipped before redacting, so a bearer crossing the 200-character boundary no longer matched `text.includes(secret)` and its prefix reached tenants.last_error and the logs. The test puts the credential at offset ~190 of an echoed body and asserts no prefix of 8+ characters survives; it failed against the unfixed order."
+    },
+    {
+      "kind": "design_check",
+      "command": "read docker/release/entrypoint.sh, apps/panel/lib/session.ts, node_modules/next/dist/server/app-render/action-handler.js",
+      "result": "PARTIAL",
+      "detail": "Checking the Host-rewrite deviation against the image instead of accepting it. Confirmed: the entrypoint publishes the panel at `play.${PLAY_DOMAIN}` (:317-318), the portal at the apex (:329-330) and a catch-all at `*.${PLAY_DOMAIN}` (:345-346), so with PLAY_DOMAIN=`<slug>.<base>` the rewrite is what makes `<slug>.<base>` open the panel and apps land on `<app>.<slug>.<base>`. Confirmed: the session cookie is pinned to `.${PLAY_ONLINE_DOMAIN}` (session.ts:48), which covers both hosts. NOT confirmed, and the reason for the second finding: Next's Server Action CSRF check prefers `x-forwarded-host` over `host` and aborts on a mismatch with Origin (action-handler.js:283-293, 369-386), and whether the instance's Caddy passes the edge's X-Forwarded-Host through is not decidable from this repository."
+    },
+    {
+      "kind": "design_check",
+      "command": "read apps/core/src/caddy/admin-client.ts, apps/hosting/src/config.ts, implementation-plan line 180",
+      "result": "FAIL",
+      "detail": "Basis of the critical finding. The core's Caddy admin client sends no credential and documents the assumption it relies on — 'admin API bind, never exposed externally' (admin-client.ts:34). The hosting edition points it at `http://edge:2019` over `HOSTING_EDGE_ADMIN_URL`, on the network config.ts describes as 'the network the edge and every tenant container share', and provisioner.ts step 5 joins each tenant to it. Contradicts the implementer's finding #4 ('That is not an authentication bypass')."
+    },
+    {
+      "kind": "diff_review",
+      "command": "git status --porcelain apps/hosting && git ls-files --others --exclude-standard apps/hosting",
+      "result": "PASS",
+      "detail": "apps/hosting is entirely untracked (new workspace); it holds the previous unit's files plus this unit's eight and nothing else. My three corrections touched only apps/hosting/src/provisioner.ts, apps/hosting/src/aioson-com-client.ts and apps/hosting/tests/provisioner.test.ts — all three inside the unit's declared file list, and within the 3-file budget. No file outside apps/hosting was modified by this review."
+    },
+    {
+      "kind": "not_run",
+      "command": "smoke na simulação (docker/hosting + docker/dev-vps marketplace, *.127-0-0-1.sslip.io)",
+      "result": "BLOCKED",
+      "detail": "docker/hosting/{docker-compose.yml,edge.json,.env.example,README.md} and apps/hosting/src/api/server.ts belong to unit 4-backend-hosting-api (wave 8) and do not exist. Nothing in this unit's file list can bring the simulation up, so tenant-create → panel → FREE app over HTTPS → unknown host → `docker stop hosting-api` → suspend/resume/remove was not observed. The FAIL verdict does not rest on this; it rests on the critical and high findings."
+    }
+  ]
+}

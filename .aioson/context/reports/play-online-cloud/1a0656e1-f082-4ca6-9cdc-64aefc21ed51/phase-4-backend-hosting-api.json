@@ -1,0 +1,206 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "8e924565-4eb1-4e0e-806b-063237bec175",
+  "unit": "phase-4-backend-hosting-api",
+  "phase": "4-backend-hosting-api",
+  "agent": "dev",
+  "lane": "backend",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T17:26:00.000Z",
+  "finished_at": "2026-09-07T17:47:30.000Z",
+  "verdict": "PASS",
+  "scope": {
+    "capabilities": ["CAP-cloud-hosting-provision"],
+    "acceptance_criteria": ["AC-cloud-09", "AC-cloud-10", "AC-cloud-11", "AC-cloud-15"],
+    "files_created": [
+      "apps/hosting/src/api/server.ts",
+      "apps/hosting/src/api/server-boot.ts",
+      "apps/hosting/tests/api-server.test.ts",
+      "docker/hosting/docker-compose.yml",
+      "docker/hosting/edge.json",
+      "docker/hosting/.env.example",
+      "docker/hosting/README.md"
+    ],
+    "files_modified": [],
+    "files_outside_contract": []
+  },
+  "summary": "IF-cloud-09 served by apps/hosting/src/api/server.ts: five operator endpoints behind a constant-time x-hosting-api-key (POST /tenants 201/200, GET /tenants/:slug with hosts+version, suspend 423-on-busy, resume, DELETE 409-without-confirm) and four open edge endpoints (GET /edge/ask fail-closed, /blocked/:slug, /not-found, /health). server-boot.ts is the composition root (config by variable name, Prisma directory, Docker client, Caddy admin, API on 0.0.0.0:5191, one reconciliation pass before the 60s interval). docker/hosting brings the edge (caddy:2.7.6 with on-demand TLS gated by ask), the API from the release image, the directory MariaDB, a docker:27-cli sidecar that gives the release image a Docker client, plus .env.example and an operator README.",
+  "verification": [
+    {
+      "command": "pnpm --filter @aioson-play-online/hosting test",
+      "result": "PASS",
+      "detail": "163 tests / 5 files green; 54 of them in tests/api-server.test.ts citing AC-cloud-09, AC-cloud-11, AC-cloud-15, BR-cloud-12, BR-cloud-17, RULE-cloud-12 and RULE-cloud-13."
+    },
+    {
+      "command": "pnpm typecheck",
+      "result": "PASS",
+      "detail": "All 5 workspaces (shared, core, panel, portal, hosting) green."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/hosting build",
+      "result": "PASS",
+      "detail": "tsc emits dist/api/server.js and dist/api/server-boot.js; the generated Prisma import resolves to apps/hosting/node_modules/.prisma/hosting-client/index.js from dist/api/ and loads as ESM (verified with a real import)."
+    },
+    {
+      "command": "docker compose config (docker/hosting)",
+      "result": "PASS",
+      "detail": "exit 0 with no .env present and exit 0 with --env-file .env.example; the external network renders as aioson-play-online and HOSTING_RELEASE_IMAGE tracks PLAY_IMAGE."
+    },
+    {
+      "command": "docker run --rm -v .../edge.json:/etc/caddy/edge.json caddy:2.7.6 caddy validate --config /etc/caddy/edge.json",
+      "result": "PASS",
+      "detail": "\"Valid configuration\". The two warnings are the intent: automated certificate management disabled for srv0 and auto redirects disabled, so every certificate comes from on-demand TLS gated by ask (RULE-cloud-13)."
+    },
+    {
+      "command": "node dist/api/server-boot.js (production path, real HTTP)",
+      "result": "PASS",
+      "detail": "With no environment: prints the 8 offending variables by name and exits 2 (AC-cloud-12). With an environment: binds 0.0.0.0:5191, logs the operator identity, boot reconciliation fails gracefully with the directory DB absent and the API keeps serving. curl: /health 200, /not-found 404 with the real HTML page, /edge/ask?domain=phishing.example 404 (fail-closed while the directory is unreadable), POST /tenants 401 without the key, GET /tenants/:slug 500 with no database and no credential leak in the body."
+    },
+    {
+      "command": "docker run --rm -v hosting_cli_probe:/opt/docker-cli:ro --entrypoint /opt/docker-cli/docker play-online:v0.1.0-rc.1 --version",
+      "result": "PASS",
+      "detail": "The docker:27-cli sidecar mechanism verified end to end: the static CLI copied into the shared volume runs inside the Debian-based release image (Docker version 27.5.1)."
+    },
+    {
+      "command": "smoke on the simulation (docker/hosting + docker/dev-vps marketplace, *.127-0-0-1.sslip.io)",
+      "result": "NOT_RUN",
+      "detail": "Out of this unit's Done-when and blocked on artifacts it does not own: the local play-online:v0.1.0-rc.1 image predates the apps/hosting workspace (it has no /opt/aioson/play-online-src/apps/hosting), so the phase smoke needs a release image rebuilt after this wave. The README documents the exact sequence, including the internal-issuer edge config the sslip.io domain requires."
+    },
+    {
+      "command": "apps/core lifecycle PM2/Caddy suite citing AC-cloud-10",
+      "result": "NOT_RUN",
+      "detail": "apps/core/tests/** is in the lane's write paths but not in this unit's allowed files. AC-cloud-10's edge-side prerequisites (panel host routed with the Host override, apps under *.<slug>.<base>, HTTPS at the edge) are configured by docker/hosting/edge.json and the compose; its observable evidence is the phase smoke."
+    }
+  ],
+  "evidence": [
+    {
+      "ac": "AC-cloud-09",
+      "what": "\"Criar meu Play\" over HTTP is idempotent per account and a failure is a reason, not a 5xx",
+      "where": "apps/hosting/src/api/server.ts:189-236, apps/hosting/tests/api-server.test.ts (POST /tenants: 201 for a Play it built, 200 for the one that already existed, 200 with status 'failed' + lastError after rollback, 200 for a failure that never produced a row, 400 for a body that is not an account with the provisioner never called)"
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "With the hosting mode stopped the instances keep serving; on the way back the directory is reconciled",
+      "where": "apps/hosting/src/api/server-boot.ts:119-135 (one reconciliation pass before the interval, never fatal) and the real boot run: the API stayed up and served while the directory database was unreachable. docker/hosting/docker-compose.yml documents that every instance is a sibling container with --restart unless-stopped, and README § 'Parar o modo hospedagem' is the operator's version of RULE-cloud-07."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "The customer's address reaches the v1 panel of their own instance through the edge, with HTTPS",
+      "where": "docker/hosting/edge.json (srv0 on :80/:443, on-demand TLS, terminal fallback) + docker/hosting/docker-compose.yml (edge, API and every tenant on one Docker network so <slug>.<base> proxies to aioson-tenant-<slug>) + README § 'Simulação local'. The route shapes themselves are the provisioner unit's buildTenantRoutes, already covered by tests/edge-routes.test.ts."
+    },
+    {
+      "ac": "AC-cloud-11",
+      "what": "A certificate follows a registration, never a request",
+      "where": "apps/hosting/src/api/server.ts:281-305 (GET /edge/ask) and tests/api-server.test.ts: known host 200, *.<slug>.<base> 200, CNAME'd custom host 200, unknown host 404 with an empty body, no domain 404, and 404 (never open) while the directory throws. edge.json wires automation.on_demand.ask to exactly this endpoint, asserted by a drift test against HOSTING_API_HOST/HOSTING_API_PORT."
+    },
+    {
+      "ac": "AC-cloud-11",
+      "what": "An unknown host gets \"Play não encontrado\" and reveals no other tenant",
+      "where": "apps/hosting/src/api/server.ts:344 (GET /not-found) + tests asserting 404, text/html, the page text and the absence of any slug; edge.json's static route list is asserted to equal buildNotFoundRoute() so the boot configuration cannot drift from the page this server answers."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "Suspend waits for the pipeline instead of cutting an install in half",
+      "where": "apps/hosting/src/api/server.ts:238-252 delegating to TenantProvisioner.suspend, with LIFECYCLE_STATUS mapping busy to 423; tests: 423 with the provisioner's message, --force forwarded, 404 for a Play nobody hosts, 409 for an invalid state, 502 for Docker."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "A suspended Play answers a block page with the operator's reason, in both themes; removal needs the slug typed",
+      "where": "apps/hosting/src/api/server.ts:307-341 (GET /blocked/:slug → 503 with renderSuspendedPage) and 254-278 (DELETE with confirm); tests: reason rendered and escaped, both palettes present, a provisioning failure never shown to the customer of a live Play, unknown slug → the not-found page with no neighbour named, 409 when confirm does not match, and a body-less DELETE treated as unconfirmed."
+    },
+    {
+      "ac": "AC-cloud-12",
+      "what": "An operator's own configuration decides everything, and a mistake is named",
+      "where": "apps/hosting/src/api/server-boot.ts:151-159 plus the real run with no environment: the 8 variables printed by name, exit code 2. docker/hosting/.env.example is the operator's edition of that same list."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "kind": "contract_decision",
+      "title": "DELETE /tenants/:slug answers 200 { slug, status: 'removed', url: null, lastError: null }",
+      "detail": "IF-cloud-09 fixes the request and the failure codes for the removal but not its success body. The row is gone by then, so no TenantStatus describes it; 'removed' names the outcome of the call, not a state anybody can read back. Chosen over 204 so the CLI and the dashboard have something to print."
+    },
+    {
+      "severity": "info",
+      "kind": "security_boundary",
+      "title": "The two open edge endpoints are slug-existence oracles inside the operator's Docker network",
+      "detail": "GET /edge/ask and GET /blocked/:slug answer one bit about one name each (404 vs 200/503), by contract and because Caddy cannot send a header on an on-demand TLS question. Containment is the network, not the handler: port 5191 is not published (docker/hosting/docker-compose.yml), and neither endpoint lists, counts or names a tenant. Anything on that network already resolves aioson-tenant-<slug> by DNS, so the oracle adds nothing an attacker there did not have."
+    },
+    {
+      "severity": "medium",
+      "kind": "dependency",
+      "title": "The release image carries no Docker CLI, so the compose ships one",
+      "detail": "docker/release/Dockerfile installs curl, jq, git, mariadb-client and Caddy but no docker-ce-cli — correct for a self-hosted instance, which never creates sibling containers, and a hole for hosting-api, which does nothing else. docker/hosting/docker-compose.yml closes it with a run-once docker:27-cli sidecar that copies the static binary into a shared volume, plus HOSTING_DOCKER_BIN=/opt/docker-cli/docker (read by both server-boot.ts and the CLI's base.ts). Verified by running that copied binary inside the real release image. If a later slice adds docker-ce-cli to the release image, the sidecar and the variable can both go."
+    },
+    {
+      "severity": "medium",
+      "kind": "smoke_prerequisite",
+      "title": "The simulation needs an edge config with the internal issuer",
+      "detail": "edge.json ships the production truth: on-demand TLS through ACME, gated by ask. ACME cannot validate *.127-0-0-1.sslip.io (it resolves to 127.0.0.1), so the local smoke would get no certificate at all. Deliberately not softened with an internal-issuer fallback in the default file: a real customer whose issuance fails must fall to visible HTTP-only, not to a self-signed page. README § 'Simulação local' documents the one-line jq swap into edge.simulation.json plus HOSTING_EDGE_CONFIG, which the compose already parameterizes."
+    },
+    {
+      "severity": "low",
+      "kind": "operator_step",
+      "title": "The directory migrations are a documented step, not an automatic one at boot",
+      "detail": "server-boot.ts does not run prisma migrate deploy. Until the operator runs it (README step 3), the API serves the edge's pages and every reconciliation pass logs a missing-table error — loud but not fatal, which is the RULE-cloud-07 posture. If the phase prefers a self-migrating boot, it is a change in server-boot.ts only."
+    },
+    {
+      "severity": "low",
+      "kind": "duplication",
+      "title": "createTenantVersionLookup repeats the reconciler's probe-token read",
+      "detail": "Reading PLAY_PROBE_TOKEN out of the container and checking it against the row's hash exists three times now: TenantProvisioner.readProbeToken, TenantReconciler.readProbeToken and this one. It could not be shared: provisioner.ts and reconciler.ts belong to another unit. Exported from src/api/server.ts so play-hosting tenant-list uses it instead of adding a fourth; the natural home for all three is provisioner.ts."
+    },
+    {
+      "severity": "low",
+      "kind": "defect_fixed",
+      "title": "Malformed JSON answered 500 before the empty-body parser was corrected",
+      "detail": "The custom application/json parser (added so a resume with content-type json and no body is not a 400) handed Fastify a bare SyntaxError, which defaults to 500. It now stamps statusCode 400. Caught by the test that sends '{nope'."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "IF-cloud-09 as served: POST /tenants 201 when this call built the Play and 200 when the account already had one (RULE-cloud-12); a rolled-back failure is 200 with { slug, status: 'failed', url: null, lastError, reason } — not a 5xx — so the dashboard can show the reason (AC-cloud-09). GET /tenants/:slug adds hosts[] and version (read live off the instance, null when it cannot be asked). suspend accepts { reason?, force? } and answers 423 on busy, 409 on an invalid state, 404 unknown, 502 for Docker/edge. DELETE takes { confirm } — a missing body counts as unconfirmed and answers 409 — and its success body is 200 { slug, status: 'removed', url: null, lastError: null }. All five require x-hosting-api-key; /edge/ask, /blocked/:slug, /not-found and /health do not.",
+      "paths": ["apps/hosting/src/api/server.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "docker/hosting brings up four services: edge (caddy:2.7.6, publishes 80/443, admin on edge:2019 with origins pinned), hosting-api (the release image with entrypoint overridden to node apps/hosting/dist/api/server-boot.js, docker.sock mounted, port 5191 unpublished), hosting-db (mariadb:11) and a run-once docker:27-cli sidecar. The network is external and named aioson-play-online: create it first, or start docker/dev-vps first — a compose refuses to adopt a network another project created. The phase smoke also needs a release image rebuilt after this wave; the local play-online:v0.1.0-rc.1 predates apps/hosting and has no dist to boot from.",
+      "paths": ["docker/hosting/docker-compose.yml", "docker/hosting/README.md"]
+    },
+    {
+      "to": "unit:phase-4-backend-hosting-cli",
+      "kind": "note",
+      "text": "docker/hosting/README.md documents play-hosting as `docker compose exec hosting-api node apps/hosting/dist/cli/index.js`, and I checked your landed commands against every example: tenant-create --account-email/--account-id/--project-id, tenant-suspend <slug> --reason --force, tenant-remove <slug> --confirm=<slug>, tenant-list, reconcile. Your base.ts and my server-boot.ts read the same HOSTING_DOCKER_BIN, which the compose sets to the sidecar's binary, so exec-ing the CLI in that container works with no flags. For tenant-list's version column, src/api/server.ts exports createTenantVersionLookup({ docker, probe }) — the same container-env read plus hash check the reconciler does; use it rather than a fourth copy.",
+      "paths": ["apps/hosting/src/api/server.ts", "docker/hosting/README.md"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "For the aioson.com dashboard driving \"Criar meu Play\": a second POST /tenants for the same account_id is a 200 with the existing Play (not an error), and a provisioning failure is also a 200 — the body carries status 'failed' and lastError, which is the text to show. The only non-2xx answers on create are 401 (key) and 400 (body that is not an account). Send account_id, account_email and optionally project_id in snake_case.",
+      "paths": ["apps/hosting/src/api/server.ts"]
+    }
+  ]
+}

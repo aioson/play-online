@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "68c8c593-a5fc-4567-939b-1448b69d28f8",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-fable-5",
+  "model_resolved": "claude-fable-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/**", "tests: apps/panel/tests/**"],
+  "started_at": "2026-09-07T07:33:00Z",
+  "finished_at": "2026-09-07T07:38:13Z",
+  "verdict": "PASS",
+  "summary": "Unit phase-1-frontend-catalog verified complete. The working tree already carried the full frontend delta for CAP-cloud-catalog-free-account and the panel side of CAP-cloud-entitlement-download when this attempt started; every allowed file was audited line-by-line against the unit contract and the focused verification was re-run green. aioson-com-client.ts: catalog rows normalized with pricing (free|paid, retro-compat default free), entitlement (not_required|active|missing|expired, PAID without a declared entitlement reads as missing per RULE-cloud-01) and subscribeUrl; 403 maps to unavailable — forbidden is no longer a catalog state (RULE-cloud-02); Bearer redacted from every failure message. CatalogAppCard.tsx: FREE/PAID badge, per-row entitlement line, PAID missing/expired swaps Instalar for 'Assine para instalar' linking out to subscribeUrl. install/page.tsx: forbidden branch removed, four textually distinct page outcomes (list, empty, unauthenticated with re-login exit, unavailable with diagnostic). wizard-actions.ts: createWizardSession forwards pricing to installWizard.create (IF-cloud-02); prepareWizardSession resolves the owner Bearer, sends ownerBearer to installWizard.prepare (IF-cloud-01), maps the typed denial to the four AC-cloud-02 states (no_subscription, identity_rejected, aioson_unavailable, subscription_expired), never persists nor echoes the Bearer. i18n pt-BR/en carry the badge, entitlement, subscribeToInstall, wizard.entitlement.* and apps.update.subscriptionExpired keys; catalog.forbidden.* is gone from both locales.",
+  "findings": [
+    {
+      "id": "F-1",
+      "severity": "info",
+      "title": "Working tree already contained the unit's implementation at attempt start",
+      "detail": "All eight allowed files were already modified (visible in git status) when this attempt began — consistent with a prior attempt of this unit. This attempt audited each file against the Implementation Delta rows, confirmed no gap (including the QA-FINDING-09 hardened Bearer-redaction test), and re-ran the focused verification. No file outside the allowed list was touched by this attempt."
+    },
+    {
+      "id": "F-2",
+      "severity": "info",
+      "title": "AC-cloud-02 wizard/update UI surfaces belong to other units",
+      "detail": "InstallWizardFlow.tsx, UpdateAppButton.tsx, update-availability.ts, app-actions.ts and entitlement-states.test.ts are listed under CAP-cloud-entitlement-download but are outside this unit's allowed files (frontend lane, other phase-1/5 units own them). This unit delivers the action-layer mapping (prepareWizardSession → four typed states), the i18n keys for all four states plus the expired-update note, and catalog-states.test.ts coverage of the mapping. catalog-states.test.ts already exercises resolveUpdateAvailability's existing states; the subscription_expired input extension is owned by the unit that modifies update-availability.ts."
+    }
+  ],
+  "evidence": [
+    {
+      "type": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 34 files, 449 tests, 0 failures. tests/lib/catalog-states.test.ts (32 tests) cites AC-cloud-04 (full list with per-row pricing/entitlement, state (d) per row, residual 403 → unavailable, forbidden gone from page and both locales), AC-cloud-01 (ownerBearer travels in installWizard.prepare against simulated IF-cloud-01; refused owner identity never reaches the core; Bearer never echoed), AC-cloud-02 (the four typed denial states are mutually distinct, checksum_mismatch stays generic) and IF-cloud-02 (pricing forwarded in create, omitted when unknown). tests/lib/aioson-com-client.test.ts covers the new normalized fields, FREE retro-compat default, PAID-without-entitlement → missing, 401 → unauthenticated, 403 → unavailable, network → unavailable against simulated IF-cloud-03."
+    },
+    {
+      "type": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel exec tsc --noEmit",
+      "result": "PASS — no diagnostics."
+    },
+    {
+      "type": "inspection",
+      "command": "aioson context:brief . --agent=dev --mode=executing --paths=<unit files>",
+      "result": "must_load rules honored: source identifiers in English, user-facing copy in project locales, no persistence logic in components; page.tsx stays thin (fetch + dispatch to card), data access isolated in aioson-com-client.ts."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "prepareWizardSession expects installWizard.prepare to return the typed denial shape { ok:false, reason: 'unauthenticated'|'entitlement_required'|'unavailable'|'checksum_mismatch'|'too_large', code?: 'app_subscription_required'|'app_subscription_expired', message } (IF-cloud-01) and installWizard.create to accept optional pricing: 'free'|'paid' (IF-cloud-02). Both are exercised only against simulated interfaces here — the core-side wizard-router/install-runner contract must match on integration.",
+      "paths": ["apps/panel/lib/wizard-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Wizard/update UI consumers of this unit's outputs live in other units: InstallWizardFlow.tsx must render WizardPrepareResult.entitlement using the wizard.entitlement.{noSubscription,identityRejected,unavailable,expired} keys this unit published in both locales, and UpdateAppButton/update-availability must use apps.update.subscriptionExpired (also already published). Key parity between pt-BR and en verified by catalog-states.test.ts.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "note",
+      "text": "Acknowledging your catalog_pricing note: the frontend never reads catalog_pricing back for entitlement decisions. The card decides install vs subscribe from the live per-row entitlement of the catalog fetch (RULE-cloud-01), and pricing only travels forward into installWizard.create as the install-time record. Rows without pricing normalize to free/not_required (retro-compat), which is a display default, not an entitlement claim — the download gate on aioson.com remains the authority."
+    }
+  ]
+}

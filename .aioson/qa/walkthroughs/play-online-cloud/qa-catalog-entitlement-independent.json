@@ -1,0 +1,52 @@
+{
+  "name": "qa-catalog-entitlement-independent",
+  "feature": "play-online-cloud",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 140,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "http://127.0.0.1:15080/__mode/list",
+      "note": "PRÉ-CONDIÇÕES: bancada `docker/dev-vps` no ar (perfil padrão), marketplace simulado em http://127.0.0.1:15080, e a instalação reivindicada pelo e-mail lido de `installations.owner_email` (aqui `cliente@simulacao.test`). O emissor da borda é o interno do Caddy: rode com `--cdp` apontando para um Chrome aberto com `--ignore-certificate-errors` e `--user-data-dir` dedicado. O cookie de sessão do painel é `Secure` em produção — dirigir por HTTP não autentica. Este passo repõe o simulador em `list` antes de medir."
+    },
+
+    { "do": "goto", "url": "https://play.127-0-0-1.sslip.io/login" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente@simulacao.test" },
+    { "do": "fill", "target": "role=textbox[name=\"Password\"]", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "note": "login real contra o aioson.com simulado — nenhum atalho de dev" },
+
+    { "do": "goto", "url": "/install", "ac": "AC-cloud-04", "boundary": "GET /install -> 200" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "target": "role=article", "count": 3, "ac": "AC-cloud-04", "note": "conta gratuita recebe a lista COMPLETA elegível a VPS — o 403 de catálogo por plano deixou de existir (RULE-cloud-02)" },
+    { "do": "expect", "contains": "Flow Deck", "ac": "AC-cloud-04" },
+    { "do": "expect", "contains": "Free Deck", "ac": "AC-cloud-04" },
+    { "do": "expect", "contains": "Paid Deck", "ac": "AC-cloud-04" },
+    { "do": "expect", "contains": "Grátis", "ac": "AC-cloud-04", "note": "marcação FREE por linha" },
+    { "do": "expect", "contains": "Pago", "ac": "AC-cloud-04", "note": "marcação PAID por linha" },
+    { "do": "expect", "visible": "role=link[name=\"Assine para instalar\"]", "ac": ["AC-cloud-01", "AC-cloud-04"], "note": "o app PAID sem direito nunca ganha botão Instalar: a saída é assinar no aioson.com. O painel não decide o direito — ele mostra o que o aioson.com respondeu (RULE-cloud-01)" },
+    { "do": "snapshot", "max_lines": 80 },
+    { "do": "screenshot", "name": "catalogo-conta-gratuita" },
+
+    { "do": "goto", "url": "http://127.0.0.1:15080/__mode/identity_rejected", "note": "o aioson.com passa a recusar a identidade do dono" },
+    { "do": "goto", "url": "https://play.127-0-0-1.sslip.io/install", "ac": "AC-cloud-02" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "Sua identidade não foi aceita", "ac": "AC-cloud-02", "note": "estado próprio, com texto próprio — nunca catálogo vazio nem falha genérica (RULE-cloud-09)" },
+    { "do": "expect", "visible": "role=link[name=\"Entrar novamente\"]", "ac": "AC-cloud-02", "note": "a saída deste estado é reautenticar" },
+    { "do": "screenshot", "name": "catalogo-identidade-recusada" },
+
+    { "do": "goto", "url": "http://127.0.0.1:15080/__mode/dead", "note": "o aioson.com simulado derruba o socket" },
+    { "do": "goto", "url": "https://play.127-0-0-1.sslip.io/install", "ac": "AC-cloud-02" },
+    { "do": "wait", "ms": 6000 },
+    { "do": "expect", "contains": "Catálogo indisponível", "ac": "AC-cloud-02", "note": "terceira causa, terceiro texto: indisponibilidade não vira lista vazia (RULE-cloud-09)" },
+    { "do": "screenshot", "name": "catalogo-aioson-com-fora" },
+
+    { "do": "goto", "url": "http://127.0.0.1:15080/__mode/list", "note": "QA devolve o simulador ao normal — a bancada fica como estava" },
+    { "do": "goto", "url": "https://play.127-0-0-1.sslip.io/install" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "target": "role=article", "count": 3, "ac": "AC-cloud-04", "note": "e o Catálogo volta inteiro: a recusa era estado, não dano" }
+  ]
+}

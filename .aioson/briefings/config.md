@@ -1,6 +1,16 @@
 ---
-updated_at: 2026-09-04
+updated_at: 2026-09-07
 briefings:
+  - slug: play-online-cloud
+    status: approved
+    source_plans: ["conversational"]
+    created_at: "2026-09-07"
+    approved_at: "2026-09-07"
+    prd_generated: null
+    refinement_status: "applied"
+    refinement_updated_at: "2026-09-07T05:52:50.416Z"
+    review_html: ".aioson/briefings/play-online-cloud/review.html"
+    refinement_report: ".aioson/briefings/play-online-cloud/refinement-report.md"
   - slug: auth-servico-embarcado
     status: approved
     source_plans: ["plans/auth-online-subdomain.md", "conversational"]
@@ -65,6 +75,7 @@ briefings:
 
 | slug | status | source_plans | created | approved | prd | refinement |
 |------|--------|-------------|---------|----------|-----|------------|
+| play-online-cloud | approved | conversational | 2026-09-07 | 2026-09-07 | - | applied |
 | auth-servico-embarcado | approved | plans/auth-online-subdomain.md, conversational | 2026-09-04 | 2026-09-04 | - | applied |
 | project-deploy-channel | approved | conversational, .aioson/context/prd-project-deploy-channel.md | 2026-09-03 | 2026-09-03 | - | applied |
 | aioson-play-online | implemented | conversational | 2026-05-21 | 2026-05-21 | true | not_started |

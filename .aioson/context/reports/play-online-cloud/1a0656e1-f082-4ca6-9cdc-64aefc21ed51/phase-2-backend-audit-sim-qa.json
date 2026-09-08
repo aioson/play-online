@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "4a5eab43-0b04-43f9-b98f-f87b0f0df35a",
+  "agent": "qa",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "high",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "unit": "phase-2-backend-audit-sim",
+  "phase": "2-backend-audit-sim",
+  "capabilities": [
+    "CAP-cloud-headless-first-run",
+    "CAP-cloud-channel-config",
+    "CAP-cloud-managed-hint",
+    "CAP-cloud-health-version"
+  ],
+  "acceptance_criteria": ["AC-cloud-05", "AC-cloud-06", "AC-cloud-07", "AC-cloud-14"],
+  "started_at": "2026-09-07T08:24:10.000Z",
+  "finished_at": "2026-09-07T08:38:16.000Z",
+  "verdict": "PASS",
+
+  "corrections": [
+    {
+      "path": "apps/core/src/audit/types.ts",
+      "summary": "Added the three Refoundation Phase 3 values the union was missing — `panel_2fa_enrolled`, `panel_2fa_disabled`, `panel_login_throttled` — in the same position the schema puts them (after `paas_webhook_deploy`, before the auth-servico-embarcado block). The file's own header says it is aligned with `prisma/schema.prisma`, and it had drifted three values behind since migration `0015_panel_security`; `tsc` cannot catch it because the generated Prisma client is wider than the union, not narrower, so the gap was silent. The union is now value-for-value and order-for-order identical to the schema enum (46 = 46, `diff` empty). Verified after the edit: `pnpm --filter @aioson-play-online/core typecheck` clean and `pnpm --filter @aioson-play-online/core test` 657 passed / 12 skipped."
+    }
+  ],
+
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-cloud-channel-config",
+      "ac": "AC-cloud-06",
+      "path": "apps/core/prisma/migrations-postgresql",
+      "summary": "The Postgres migration set has no `0006_github_oauth` and no `0007_github_multi_account`, so a `--db postgres` installation built from the committed history has no `github_connections` table and the Repository channel — which the default `PLAY_CHANNELS` keeps switched on — has no storage behind it. Pre-existing (both twins are absent at HEAD, confirmed with `git ls-files`), not introduced by this unit, and outside its file list, so it was reported rather than fixed. Confirmed independently against a throwaway Postgres 16: the whole `migrations-postgresql` set applies through `0023`, and `prisma migrate diff --from-url <db> --to-schema-datamodel prisma/schema.postgresql.prisma` then reports `[+] Added tables - github_connections` plus a missing unique index on `github_login`. The MySQL sets both have the two migrations. Fix is to create the two Postgres twins; the integration owner should decide whether that lands in this feature or its own."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-headless-first-run",
+      "ac": "AC-cloud-05",
+      "path": "apps/core/prisma/migrations/0023_provisioning_audit/migration.sql",
+      "summary": "The migration is numbered `0023_provisioning_audit`, not `0021_provisioning_audit` as the unit contract and the Implementation Delta specify. The reason checks out: `0021_portal_config` and `0022_install_session_catalog_pricing` already existed in all three sets when this unit began (Phase 1 lanes created them), so a second `0021_*` directory would make the apply order depend on the rest of the folder name. Verified that the deviation is numbering only: the enum value list in the migration is value-for-value identical to `schema.prisma` (46 = 46), the first 43 are in the same order as `0019_app_auth_binding` with exactly three appended, so no existing MySQL ENUM ordinal shifts, and the header of each of the three files records the reason. Recorded so the integration owner accepts the number rather than discovering it; renumbering now would force the two Phase 1 migrations to move as well."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-headless-first-run",
+      "ac": "AC-cloud-05",
+      "path": "scripts/install.sh",
+      "summary": "`claim_provisioning_token` treats HTTP 409 `already_claimed` from `POST /api/provision` as a warning on stderr and exits 0, while the Implementation Delta says a provisioning failure 'aborta com a razão'. The reasoning holds — 409 means the install already has an owner, the token was not consumed, and failing there would return a non-zero exit for a completely correct machine and break the idempotent re-run the installer's own header promises. The residual hazard is operational, not technical: an operator doing a fresh headless delivery onto a machine that already has an owner gets exit 0, and the one line saying the customer was never granted access is a stderr warning in the middle of an otherwise successful install. Verified with a harness against a fake panel: 201 → exit 0 with the login URL, 409 → exit 0 with 'this install already has an owner', 403 `token_consumed` / 403 `token_expired` / 401 / panel-down → exit 1 with the reason. If the integration owner wants fail-closed on 409 too, it is `warn` → `fail` in one branch of the `case`."
+    },
+    {
+      "severity": "low",
+      "cap": "CAP-cloud-free-quota",
+      "ac": "AC-cloud-13",
+      "path": "scripts/install.sh",
+      "summary": "IF-cloud-07 names six environment variables; nothing in the repository writes or reads `PLAY_FREE_APP_QUOTA` (`grep` over `scripts/`, `docker/` and `apps/` returns nothing). This unit writes four (`PLAY_RELEASE_VERSION` always, `PLAY_CHANNELS`, `PLAY_EDGE_TARGET`, `PLAY_PROBE_TOKEN` on their flags) and deliberately never writes `PLAY_PROVISION_TOKEN`, which is correct — the Phase 2 Implementation Delta does not ask for a quota flag, so this is not a miss against this unit's contract. It is a forward gap: `CAP-cloud-free-quota` (Phase 4, wave 6) reads that variable from the installation's `.env`, and no unit currently puts it there. The extension point exists — a `--free-app-quota` flag plus one `upsert_env_var` line in `write_cloud_env`."
+    }
+  ],
+
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Verified the implementer's four claims to you and all four hold. (1) The migration really is 0023, not 0021, and the renumber is right — 0021/0022 were taken by Phase 1 in all three sets. (2) The `prisma generate` warning is a developer-machine note only, not a CI or install risk: `.github/workflows/ci.yml` runs `pnpm prisma:generate` before `pnpm typecheck`, and `build_source` in install.sh runs `prisma:generate` before `pnpm build`. (3) The `migrations-postgresql` gap is real — I reproduced it against a throwaway Postgres 16, where `migrate diff` reports `[+] Added tables - github_connections`. (4) `PLAY_FREE_APP_QUOTA` is written by nobody in the repository today and Phase 4 wave 6 will need it. One correction of my own landed in apps/core/src/audit/types.ts: the union was three values behind the schema enum since migration 0015 (`panel_2fa_enrolled`, `panel_2fa_disabled`, `panel_login_throttled`); it now matches the enum exactly, 46 for 46, with typecheck and the core suite green.",
+      "paths": [
+        "apps/core/src/audit/types.ts",
+        "apps/core/prisma/migrations-postgresql",
+        "scripts/install.sh",
+        ".github/workflows/ci.yml"
+      ]
+    },
+    {
+      "to": "unit:phase-2-frontend-provision-health",
+      "kind": "note",
+      "text": "Checked your `app/api/provision/route.ts` against the installer that calls it and the two sides fit, with one deviation from the plan that is harmless. install.sh sends `x-internal-auth` plus body `{\"token\":\"<t>\"}` with content-type application/json (observed on the wire), reads `aioson_play_id` and `reason` in snake_case, and branches 201 = success, 409 = non-fatal warning, everything else = abort with the reason. Your route answers 410 for token_reused/token_expired, 404 for token_invalid and 502 for aioson_com_unavailable where IF-cloud-08 specifies 403 with a `reason` — the installer handles all of them correctly through its catch-all because you put `reason` on every error body, so nothing is broken, but the status codes differ from the interface table and the integration owner may want that reconciled. Also worth knowing: install.sh validates `--channels` at entry and only accepts `catalog` or `catalog,repository`, exiting 2 before installing anything otherwise, so a `.env` written by the installer is never a source of an invalid `PLAY_CHANNELS`.",
+      "paths": [
+        "apps/panel/app/api/provision/route.ts",
+        "scripts/install.sh"
+      ]
+    }
+  ],
+
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "79 files, 657 tests passed, 12 skipped, 0 failures — run twice, once before my correction and once after. `pnpm --filter @aioson-play-online/core typecheck` clean after `prisma:generate` (the generated client has to be refreshed for the three new enum values; CI and install.sh both do this already)."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "37 files, 502 tests passed, 0 failures. Includes health-route.test.ts and provisioning-related suites from the sibling frontend units already on disk; nothing in this unit's diff disturbs them."
+    },
+    {
+      "kind": "migration",
+      "command": "docker run mariadb:10.11 (throwaway) && DATABASE_URL=mysql://play:playpw@127.0.0.1:13399/play_online npx prisma migrate deploy --schema prisma/schema.prisma",
+      "result": "Real MariaDB 10.11, empty database, the whole `prisma/migrations` set applied 0001 → 0023: 'All migrations have been successfully applied.' `_prisma_migrations` shows 0023_provisioning_audit finished. `information_schema.COLUMNS` shows the three new values at the end of the ENUM on install_audit_log.action. Went further than a definition check and wrote a row with each of the three values and read it back: `panel_provisioned`, `panel_provision_rejected` and `install_denied_quota` all round-trip. `migrate diff` against the datamodel afterwards shows only pre-existing drift (the `hostname_active` GENERATED column on app_domains, which Prisma does not model, and the `updated_at` defaults on environments/projects/runtime_states/services). Container removed."
+    },
+    {
+      "kind": "migration",
+      "command": "docker run postgres:16-alpine (throwaway) && DATABASE_URL=postgresql://play:playpw@127.0.0.1:15499/play_online node scripts/migrate-deploy-postgres.mjs",
+      "result": "Real Postgres 16, new database, the whole `migrations-postgresql` set applied through 0023 via the repo's own deploy script. `pg_enum` reports 46 values on \"AuditAction\" ending in panel_provisioned, panel_provision_rejected, install_denied_quota. `migrate diff` against `schema.postgresql.prisma` reports no enum difference; it reports the pre-existing github_connections gap recorded in the findings. Container removed."
+    },
+    {
+      "kind": "static",
+      "command": "enum set and order comparison: schema.prisma vs 0023 migration vs 0019 migration",
+      "result": "The MySQL 0023 does a full `MODIFY COLUMN ... ENUM(...)`, which is the shape where a dropped value silently breaks rows, so the list was compared rather than trusted. Sorted sets identical, 46 = 46, `diff` empty. Order identical to schema.prisma. The first 43 entries match 0019_app_auth_binding's list in the same order with exactly three appended, so no existing ENUM ordinal shifts. Also re-ran `node scripts/gen-postgres-schema.mjs`: the regenerated schema.postgresql.prisma is byte-identical to the committed one, so the Postgres schema is not a hand-edit that a later regeneration would undo."
+    },
+    {
+      "kind": "smoke",
+      "command": "node docker/dev-vps/marketplace/server.mjs (real file, real catalog dir) driven through the IF-cloud-06 contract",
+      "result": "11 checks, 10 pass and the one failure is a harness bug, not the server: I read the login bearer from `access_token` where the route returns `bearer`. Decoding the returned bearer shows user_id `local-ad2df71d4194`, which is exactly the `owner_user_id` the exchange returned for `Cliente@Exemplo.com` — the case-insensitive account parity holds. Verified: issue without Bearer → 401; with Bearer → 201 {token, expires_at}; exchange → 200 {owner_user_id, owner_email, project_id}; second exchange of the same token → 410 code token_consumed; unknown token → 404 token_invalid (uniform); ttl_minutes:0 → 410 token_expired; missing customer_email → 404 customer_not_found; `__mode/provision_rate_limited` → 429 on both provisioning routes while the Catalog stays 401 anonymous / 200 authenticated; `GET /health` reports provisioning.tokens_issued/tokens_consumed/installations with the registered `play-abc123` — the server-side install with no browser anywhere. A second run with MARKETPLACE_KNOWN_CUSTOMERS set confirms the listed e-mail issues 201 and any other gets 404 customer_not_found."
+    },
+    {
+      "kind": "test",
+      "command": "harness over write_cloud_env / upsert_env_var from the real scripts/install.sh (definitions sourced, throwaway ROOT)",
+      "result": "22 assertions, all pass. No cloud flags: only PLAY_RELEASE_VERSION lands and PLAY_CHANNELS / PLAY_EDGE_TARGET / PLAY_PROBE_TOKEN are absent, which is IF-cloud-07's 'absence = today's behaviour'. With the three flags: all four lines present. Re-run with a new --release and no other flags: the version is replaced in place (exactly one occurrence), and the other three survive untouched — the upgrade path. `PROVISION` never appears in the .env. A ref with a slash (`feature/edge-target`) survives the sed, and a value containing `&`, `|` and a backslash round-trips literally, so the replacement escaping is right. Argument validation on the real script: `--channels repository` and `--channels repository,catalog` exit 2, `--channels catalog` passes validation, a non-hostname `--edge-target` exits 2, a short `--probe-token` exits 2, and a `--provision-token` containing a quote or a backslash exits 2 before anything is installed."
+    },
+    {
+      "kind": "test",
+      "command": "harness over claim_provisioning_token from the real scripts/install.sh, against a fake panel speaking IF-cloud-08",
+      "result": "17 assertions, all pass. No token: no-op, exit 0, zero HTTP calls. 201: exit 0, logs the aioson.com id, points the customer at https://play.<domain>/login; the panel log shows the request arriving as `secret=s3cr3t-value ctype=application/json body={\"token\":\"VALID-token_123\"}`, so the token is intact and the .env secret is what travels in x-internal-auth (including correct handling of a quoted value in the .env). 409: exit 0 with 'this install already has an owner'. 403 token_consumed and 403 token_expired: exit 1 with the reason in the message. 401: exit 1. INTERNAL_API_SECRET absent from the .env: exit 1 naming the variable, before any call. Panel never answers: exit 1 saying so, bounded at 124 s — the readiness loop terminates instead of hanging, which is the failure mode the `|| code=\"000\"` placement exists to prevent."
+    },
+    {
+      "kind": "test",
+      "command": "harness over the INSTALL_FLAGS block of docker/dev-vps/provision.sh, with install.sh replaced by an argv echo",
+      "result": "8 assertions, all pass. With no cloud variables in the environment the argv is byte-for-byte what it is today — no new flag, so the existing smoke is unaffected. With only PLAY_CHANNELS, `--channels catalog` appears and nothing else. With all four, `--channels`, `--edge-target` and `--probe-token` appear and PLAY_PROVISION_TOKEN does NOT reach the command line; it reaches the child through the environment, which is the right call since the installer reads it from there and `ps` is world-readable. The `${INSTALL_FLAGS[@]+\"${INSTALL_FLAGS[@]}\"}` expansion behaves correctly with an empty array under `set -u`."
+    },
+    {
+      "kind": "lint",
+      "command": "bash -n on both scripts; node --check on server.mjs; docker run koalaman/shellcheck:stable",
+      "result": "`bash -n` green on scripts/install.sh and docker/dev-vps/provision.sh; `node --check docker/dev-vps/marketplace/server.mjs` green. Shellcheck: provision.sh completely clean; install.sh reports exactly SC2129 (style, the GitHub OAuth printf block) and SC2034 (unused `i` in smoke_portal). Established these are pre-existing rather than asserting it: ran the same shellcheck image against `git show HEAD:scripts/install.sh` and got the same two findings at the equivalent lines. No new finding comes from this diff."
+    },
+    {
+      "kind": "review",
+      "command": "read of the unit diff against the contract and the interface tables",
+      "result": "install.sh's run order puts write_cloud_env immediately after write_env (before run_migrations, so the panel and core read the variables from the EnvironmentFile at first start) and claim_provisioning_token last of all, after install_panel_systemd and smoke_portal — the panel has to be up for the claim, and it is. write_env returns early when a .env with INTERNAL_API_SECRET already exists, so write_cloud_env being separate is what makes the cloud variables work on the upgrade path. The generated INTERNAL_API_SECRET is base64url, so the `tr -d '\"'` in the secret extraction cannot corrupt it. `apps/panel/app/api/provision/route.ts` from the sibling unit fits the installer's expectations on every branch (see messages[])."
+    }
+  ]
+}

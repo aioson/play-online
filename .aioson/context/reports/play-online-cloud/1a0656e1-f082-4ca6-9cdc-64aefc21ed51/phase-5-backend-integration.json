@@ -1,0 +1,232 @@
+{
+  "version": 1,
+  "feature": "play-online-cloud",
+  "run_id": "1a0656e1-f082-4ca6-9cdc-64aefc21ed51",
+  "attempt_id": "9b6da8b2-e1ce-4599-9168-ac739bc4f401",
+  "unit": "phase-5-backend-integration",
+  "phase": "5-backend-integration",
+  "agent": "dev",
+  "lane": "backend",
+  "host": "claude",
+  "model_requested": "claude-opus-5",
+  "model_resolved": "claude-opus-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "max",
+  "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749",
+  "writable_roots": [],
+  "write_paths": [
+    "apps/core/**",
+    "apps/hosting/**",
+    "docker/**",
+    "scripts/**",
+    ".github/**",
+    ".aioson/plans/play-online-cloud/**",
+    ".aioson/qa/walkthroughs/play-online-cloud/**",
+    "tests: apps/core/tests/**",
+    "apps/hosting/tests/**"
+  ],
+  "started_at": "2026-09-07T18:03:00Z",
+  "finished_at": "2026-09-07T18:55:00Z",
+  "verdict": "PASS",
+  "scope": {
+    "capabilities": ["CAP-cloud-entitlement-download", "CAP-cloud-hosting-provision"],
+    "acceptance_criteria": [
+      "AC-cloud-01",
+      "AC-cloud-02",
+      "AC-cloud-09",
+      "AC-cloud-10",
+      "AC-cloud-11",
+      "AC-cloud-15"
+    ],
+    "files_allowed": [
+      ".aioson/plans/play-online-cloud/harness-contract.json",
+      ".aioson/qa/walkthroughs/play-online-cloud/catalog-entitlement-states.json",
+      ".aioson/qa/walkthroughs/play-online-cloud/hosted-play-first-app.json"
+    ],
+    "files_touched": [
+      ".aioson/plans/play-online-cloud/harness-contract.json",
+      ".aioson/qa/walkthroughs/play-online-cloud/catalog-entitlement-states.json",
+      ".aioson/qa/walkthroughs/play-online-cloud/hosted-play-first-app.json"
+    ],
+    "files_outside_unit_touched": []
+  },
+  "summary": "No new product code — this unit is the phase's proof that the two ways of operating work in the same real stack, and its three artefacts are the contract that says so. (1) `harness-contract.json` with C1 + the four RG criteria; every `verification` is a command that runs anywhere with no bench, and the legs that only exist against live containers are named in the descriptions with the paths of the reports that hold them, rather than being asserted. (2) `catalog-entitlement-states.json`: 136 steps against the real panel of `docker/dev-vps`, proving the four entitlement outcomes on the install side AND on the update side, plus a free-account catalogue and a full FREE install, and leaving the bench exactly as it found it. (3) `hosted-play-first-app.json`: 60 steps against `docker/hosting`, a customer signing into their hosted Play with the same aioson.com login, installing a FREE app that answers over HTTPS on its own subdomain, an unknown host getting \"Play não encontrado\" and no certificate, and a suspended Play showing the operator's reason in both palettes. Both are green and persisted as delivery evidence. Two things the integration is worth having found. First: the bench was running a release image built before the phase-4 fix that stopped the edge rewriting `Host` for the panel host; on that stale image every Server Action in a hosted panel was rejected by Next.js (`x-forwarded-host` ≠ `origin`) and no customer could log in. Rebuilding the image from current `HEAD` made the whole hosted path work — the source is correct, the artefact was stale, and this is now the first thing to check when a hosted panel looks read-only. Second: `tenants.account_id` is written differently by the CLI (the customer's e-mail) and by `POST /tenants` (the aioson.com account id), which is visible in the live directory right now and narrows RULE-cloud-12's idempotency to one caller at a time. The operator lifecycle that a browser cannot drive — create, the idempotent second create, remove refused without and with a wrong `--confirm`, suspend, resume, re-suspend, and the hosting mode stopped while the tenants keep serving — was executed against the live stack and is recorded below.",
+  "verification": {
+    "unit_done_when": "PASS — `aioson harness:check . --slug=play-online-cloud` reports 5/5; both walkthroughs run green in the simulation and are persisted under `--slug`; `pnpm typecheck && pnpm build && pnpm test` are green across the five workspaces. `npm test` in `C:/dev/aioson-com` is green for this feature (43 tests in the 5 files it owns) with one pre-existing, unrelated failure detailed in the findings.",
+    "commands": [
+      "aioson harness:check . --slug=play-online-cloud -> 5/5 passed: C1 `pnpm typecheck` 6459ms; RG-build `pnpm build` 63049ms; RG-test `pnpm test` 17000ms; RG-migrate 2284ms; RG-smoke 10655ms",
+      "pnpm typecheck -> exit 0, 5 workspaces Done (shared, core, panel, portal, hosting)",
+      "pnpm build -> exit 0 (measured as RG-build)",
+      "pnpm test -> exit 0; apps/core 79 files / 658 tests passed + 4 files / 12 tests skipped; apps/hosting 5 files / 163 tests passed; panel, portal and shared Done",
+      "pnpm --filter @aioson-play-online/core test -- tests/lifecycle/install-caddy.test.ts tests/lifecycle/install.test.ts -> 2 files, 21 tests passed (the existing PM2/Caddy lifecycle suite named for AC-cloud-10)",
+      "npm test (C:/dev/aioson-com) -> 196 files, 2342 passed / 20 failed, all 20 in tests/stripe-checkout-mentoria.test.ts ('Please make sure your database server is running at 127.0.0.1:3306') — pre-existing and untouched by this feature; see findings",
+      "npx vitest run tests/play-online-app-download-route.test.ts tests/app-entitlements.test.ts tests/hosted-plays-route.test.ts tests/aioson-play-installations.test.ts tests/vps-catalog-provider-listing.test.ts (C:/dev/aioson-com) -> 5 files, 43 tests passed — the aioson.com side of AC-cloud-01",
+      "aioson browser:run . --script=.aioson/qa/walkthroughs/play-online-cloud/catalog-entitlement-states.json --url=https://play.127-0-0-1.sslip.io --cdp=http://127.0.0.1:9222 --slug=play-online-cloud -> PASS 136/136; AC-CLOUD-01 pass, AC-CLOUD-02 pass, AC-CLOUD-04 pass",
+      "aioson browser:run . --script=.aioson/qa/walkthroughs/play-online-cloud/hosted-play-first-app.json --url=https://cliente.127-0-0-1.sslip.io:8443 --cdp=http://127.0.0.1:9222 --slug=play-online-cloud -> PASS 60/60; AC-CLOUD-09 pass, AC-CLOUD-10 pass, AC-CLOUD-11 pass, AC-CLOUD-15 pass",
+      "docker build -f docker/release/Dockerfile --build-arg PLAY_RELEASE_VERSION=v0.1.0-rc.2 -t play-online:v0.1.0-rc.2 . -> exit 0 (the bench was running an image that predated the phase-4 edge fix; see findings)"
+    ],
+    "not_run_here": "Nothing in the unit's Done-when was left unrun. Two things outside it were deliberately not done: the walkthroughs are driven over `--cdp` rather than the bundled Chromium, because the Caddy internal CA of `docker/dev-vps` is regenerated by every `docker compose down -v` and installing a root certificate into the machine's trust store is an operator decision, not an agent's (both scripts carry that instruction in their first `note`); and the cross-caller `account_id` finding was reported from the live directory rows rather than confirmed by running a `tenant-create` that could have destroyed the tenant the walkthrough depends on."
+  },
+  "evidence": [
+    {
+      "ac": "AC-cloud-01",
+      "what": "The download carries the owner's identity and the aioson.com side is the one that refuses; the panel never decides and never downloads without a right (RULE-cloud-01)",
+      "where": ".aioson/context/features/play-online-cloud/browser/catalog-entitlement-states.json — steps 20/24, 34/38, 49/53, 64/68 are the four `Continuar` clicks that make the core ask for the build with the Bearer, each followed by 'Nada foi baixado' on the page; step 74 checks `/apps` still has no `flow-deck` after all four refusals, i.e. none of them left a partial install. The marketplace side of the same contract: 43 tests in `C:/dev/aioson-com` (tests/play-online-app-download-route.test.ts, app-entitlements.test.ts, hosted-plays-route.test.ts, aioson-play-installations.test.ts, vps-catalog-provider-listing.test.ts). Offline half: RG-smoke runs marketplace-client, install-runner and apps-update-entitlement."
+    },
+    {
+      "ac": "AC-cloud-02",
+      "what": "Four textually distinct outcomes on the INSTALL side, each with its own way out, none of them a generic failure or an empty catalogue (RULE-cloud-09)",
+      "where": "Same report, steps 21-23 ('Este app precisa de assinatura' + `[data-entitlement=no_subscription]` + link 'Assinar no aioson.com'), 35-37 ('Sua assinatura deste app venceu' + `subscription_expired` + 'Renovar no aioson.com'), 50-52 ('Sua identidade não foi aceita ao baixar o build' + `identity_rejected` + 'Entrar novamente'), 65-67 ('O aioson.com está indisponível' + `aioson_unavailable` + button 'Tentar de novo'). The provider is driven into each state through the simulated marketplace's `/__mode/` switch (`paid_missing`, `paid_expired`, `identity_rejected`, `dead`), so the panel is reacting to a real refusal on the wire, not to a stubbed state."
+    },
+    {
+      "ac": "AC-cloud-02",
+      "what": "The same four outcomes on the UPDATE side, including the one that removes the offer entirely",
+      "where": "Same report, steps 94-99 (mode flipped to `paid_missing` after the page rendered, then 'Reinstalar versão atual' → 'Atualizar agora' → `[data-entitlement=no_subscription]`, and 'Atualizar agora' count 0 because the confirmation closes), 104-108 (`identity_rejected`), 113-118 (`aioson_unavailable`, and this is the one case where 'Atualizar agora' stays visible, because retrying *is* the way out), 120-126 (mode `paid_expired` before the render: the card itself shows 'Assinatura deste app vencida', 'O app segue rodando normalmente', and both 'Reinstalar versão atual' and 'Atualizar' count 0). Flipping the mode after the render is what separates the two halves: with the entitlement already stale at catalogue time the offer never appears; with it going stale between render and click the refusal arrives at the click."
+    },
+    {
+      "ac": "AC-cloud-04",
+      "what": "A free account sees the whole catalogue, installs the FREE app and is told to subscribe for the PAID one",
+      "where": "Same report, steps 7-12 (three cards; 'Instalar' on Flow Deck; 'Requer assinatura deste app' and the link 'Assine para instalar' on Paid Deck) and 88/91 (the real FREE install of `free-deck` through the production wizard — build downloaded and checksummed, envs collected, Auth binding created, PM2 + Caddy — ending in 'status running' on `/apps/free-deck`). The script then uninstalls it (steps 129-135), so a replay starts from the same precondition."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "'Criar meu Play' provisions an isolated instance, and a second one for the same account returns the existing Play instead of a second (RULE-cloud-12, BR-cloud-16)",
+      "where": "Live run against `docker/hosting`: `play-hosting tenant-create --account-email=bloqueado@simulacao.test` -> '✔ Play created: bloqueado / address: https://bloqueado.127-0-0-1.sslip.io / status: active'; the same command again -> '• this account already has a Play: bloqueado', and `docker ps --filter label=aioson.tenant` still lists exactly two containers (aioson-tenant-cliente, aioson-tenant-bloqueado). Isolation is visible in the artefacts each tenant owns: containers `aioson-tenant-<slug>` + `aioson-tenant-<slug>-db`, volumes `aioson-tenant-<slug>-{data,db,caddy}` and network `aioson-tenant-<slug>-net`, one set per customer. The directory holds references only (`SELECT id,slug,account_id,account_email,status,container_ref FROM tenants` returns two rows and nothing a customer owns). Rollback per step is covered offline by apps/hosting/tests/provisioner.test.ts inside RG-smoke."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "The operator's configuration reaches the instance as the instance's own environment, and the instance is a normal Play with those knobs set",
+      "where": ".aioson/context/features/play-online-cloud/browser/hosted-play-first-app.json steps 12 and 17: the nav has no 'Repositório' item (the instance was born with `PLAY_CHANNELS=catalog`, RULE-cloud-04) and the catalogue header reads 'N de 3 apps gratuitos da sua conta em uso' (`HOSTING_FREE_APP_QUOTA=3` arriving as `PLAY_FREE_APP_QUOTA`). Confirmed at the source with `docker exec aioson-tenant-cliente env`: PLAY_DOMAIN, PLAY_EDGE_TARGET, PLAY_FREE_APP_QUOTA=3, PLAY_CHANNELS=catalog, PLAY_PROVISION_TOKEN, PLAY_PROBE_TOKEN, PLAY_RELEASE_VERSION, INTERNAL_API_SECRET and its own DATABASE_URL pointing at its own database container."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "With the hosting mode stopped the existing instances keep serving, and the directory is reconciled when it comes back (RULE-cloud-07)",
+      "where": "Live: `docker stop hosting-api` -> `https://cliente.127-0-0-1.sslip.io:8443/login` = 200 and `https://flow-deck.cliente.127-0-0-1.sslip.io:8443/` = 200, i.e. panel and app both still served by the edge. What does stop is the operator's own surface: the block page and 'Play não encontrado' answer 502 while the API is down, because it is the API that renders them. `docker start hosting-api` -> the log's first line after boot is `boot reconciliation finished {checked:2, missing:[], orphans:[], routesPublished:['cliente','bloqueado']}`, and the two pages are back (503 and 404 respectively)."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "The customer signs in at `<slug>.<base>` with the same aioson.com login and finds the v1 panel, with no tenant-only screen anywhere",
+      "where": ".aioson/context/features/play-online-cloud/browser/hosted-play-first-app.json steps 0-11: `https://cliente.127-0-0-1.sslip.io:8443/login`, the same credential the self-hosted bench uses, and the login server action completing into `/apps` — that completion is itself the proof that the instance receives the host the customer typed, unrewritten. Steps 7-11 then check the nav is the ordinary one (Apps, Catálogo, Domínios, Serviços, Configurações), all with `[exact]` because 'Catálogo' without it also matches the page's own 'Instalar do Catálogo' card."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "The customer installs a FREE app from the same published build, with the app contract unchanged (RULE-cloud-11), and it answers on its own subdomain over HTTPS",
+      "where": "Same report, steps 18-33 (the production wizard inside the instance: hostname `free-deck.cliente.127-0-0-1.sslip.io`, the env fields read out of the verified tarball, the Auth binding, 'Instalar agora', then 'status running') and 35-37 (`https://free-deck.cliente.127-0-0-1.sslip.io:8443/` with `location.protocol|location.hostname` = `https:|free-deck.cliente.127-0-0-1.sslip.io` and the app's own heading). Supporting suite: apps/core/tests/lifecycle/install-caddy.test.ts + install.test.ts, 21 tests passed."
+    },
+    {
+      "ac": "AC-cloud-11",
+      "what": "The edge routes by host with TLS, and issues a certificate only for a host a tenant registered (RULE-cloud-13)",
+      "where": "Same report, step 43: a page-side probe fetches both `https://bloqueado.127-0-0-1.sslip.io:8443/` (a registered host, suspended) and `https://nao-existe-nenhum-tenant.127-0-0-1.sslip.io:8443/` (registered by nobody) and returns `tls-ok|tls-recusado` — the registered host completes the handshake, the unknown one cannot, because no certificate was ever issued for it. Steps 39-42: over HTTP the same unknown host gets 404 'Play não encontrado' / 'Nenhum Play responde neste endereço', and a scan of the page text finds no tenant slug, app slug or count."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "Suspend, resume and remove are the operator's, and removal discards data only after the slug is typed back",
+      "where": "Live runs: `tenant-suspend bloqueado --reason=\"pagamento em atraso\"` -> 'waiting for bloqueado to finish whatever it is doing before stopping it…' then suspended (BR-cloud-17: the wait is real, not a formality); `tenant-resume bloqueado` -> container up and routes restored (`/login` went 502 -> 307 as it booted); `tenant-suspend` again to put the bench back. `tenant-remove cliente` with no flag -> '✖ nothing was removed: cliente needs an explicit confirmation', listing what would be discarded and offering `tenant-suspend` instead; `tenant-remove cliente --confirm=errado` -> '✖ nothing was removed: --confirm=errado does not match cliente'. In both refusals the directory was unchanged and the tenant kept serving."
+    },
+    {
+      "ac": "AC-cloud-15",
+      "what": "A suspended instance answers a block page carrying the operator's reason, in both palettes, instead of the panel",
+      "where": ".aioson/context/features/play-online-cloud/browser/hosted-play-first-app.json steps 45-50: 'Este Play está suspenso', the exact reason 'pagamento em atraso', 'Nenhum dado foi apagado', zero Email textboxes (the panel is not behind it), and a stylesheet probe returning `dois-temas|nao-vaza` — the page carries the ink palette by default and the porcelain one under `prefers-color-scheme: light`, and names no other tenant. Step 52 then loads the other tenant's panel in the same session: suspending one Play does not touch the other."
+    },
+    {
+      "ac": "AC-cloud-01",
+      "what": "The migrations of this feature apply from zero on both providers, and the hosting directory's own migration does too",
+      "where": "Live, against clean databases created for the purpose and dropped afterwards. Postgres: `DATABASE_URL=postgresql://…/harness_zero node scripts/migrate-deploy-postgres.mjs` applied 0001 through 0023 — 'All migrations have been successfully applied.' MySQL/MariaDB: `prisma migrate deploy` on a clean `harness_zero` applied the same 24 migrations. Hosting: `apps/hosting/prisma/migrations/0001_tenant_directory/migration.sql` piped into an empty database left `tenants` (with the `provisioning|active|suspended|removing|failed` enum, UNIQUE `account_id` and `slug`) and `tenant_hosts` (UNIQUE `hostname`, `subdomain|custom` enum). The repeatable half is RG-migrate, whose directory-sweeping guard fails any migration that lands in only one of the three sets."
+    },
+    {
+      "ac": "AC-cloud-09",
+      "what": "Time from 'Criar meu Play' to the customer's first FREE app answering over HTTPS, against the PRD's ≤ 10 min target",
+      "where": "Provisioning: the hosting API's own request log records `POST /tenants` completing 201 in 26 967 ms. Install: steps 18 to 37 of the hosted walkthrough sum to ≈ 69.8 s, so the whole path is under two minutes — comfortably inside the target. Stated as an upper bound rather than a measurement, because ~69 s of those 70 are the script's own deliberately generous fixed waits (3 s + 6 s + 60 s) and the real pipeline finished somewhere inside them."
+    },
+    {
+      "ac": "AC-cloud-10",
+      "what": "The same release image serves both ways of operating, and the self-hosted way needs no hosting mode at all (RULE-cloud-03)",
+      "where": "`play-online:v0.1.0-rc.2` is at once the image `hosting-api` runs and the image every tenant is provisioned from (`hosting API listening {releaseImage: 'play-online:v0.1.0-rc.2'}`, and `tenant-list` reports v0.1.0-rc.2 for the tenant it probed). Alongside it, `aioson-play-image` runs the same artefact with a database beside it and no hosting mode in the picture, healthy and answering 200 — the self-hosted operator's path, exercised by the `image` profile of `docker/dev-vps`."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "major",
+      "kind": "stale_artifact",
+      "title": "The bench was running a release image built before the phase-4 host-rewrite fix, and on it no hosted customer could log in",
+      "detail": "First run of the hosted walkthrough failed at the login: the panel answered 500 and the instance logged '`x-forwarded-host` header with value `play.cliente.127-0-0-1.sslip.io` does not match `origin` header with value `cliente.127-0-0-1.sslip.io:8443` from a forwarded Server Actions request. Aborting the action.' Next.js rejects every Server Action in that shape, so login, install and domain connection were all dead on a hosted Play while the panel still rendered — a surface that looks alive and does nothing. The cause was not the current source: `apps/hosting/src/edge/routes.ts` already passes `Host` through untouched and says why ('a rewritten `Host` broke the login of every hosted tenant in the phase smoke'), and `docker/release/entrypoint.sh` already publishes the panel at the apex as well as at `play.<PLAY_DOMAIN>` when `PLAY_EDGE_TARGET` is set. The running `play-online:v0.1.0-rc.2` predated both — verified by grepping the image's own `apps/hosting/dist/edge/routes.js`, which lacked the fix. Rebuilding the image from HEAD, recreating `hosting-api` and re-provisioning made the whole hosted path work, and the walkthrough is green on it. Nothing to change in the repository; what this is worth is the diagnosis: when a hosted panel renders but no button does anything, check the image's build date before the code, and confirm that the edge is not rewriting `Host` for the panel host."
+    },
+    {
+      "severity": "minor",
+      "kind": "contract_gap",
+      "title": "`tenants.account_id` means two different things depending on which caller created the Play, narrowing RULE-cloud-12 to one caller",
+      "detail": "The live directory shows it plainly: `bloqueado` was created by the CLI and carries `account_id = 'bloqueado@simulacao.test'`; `cliente` was created over `POST /tenants` and carries `account_id = 'local-1e015973b292'` — the aioson.com account id — with the same `account_email = 'cliente@simulacao.test'`. Per-account idempotency is keyed on `account_id`, so 'a second Criar meu Play leads to the existing Play' holds within a caller and not across them: the same customer created once from the dashboard and once from the CLI default does not match by account, and lands on the UNIQUE slug instead. The phase-4 CLI unit predicted exactly this in its own report (`slug_unavailable`, 'a refusal, never a second Play for one account'), so the failure mode is safe — no duplicate Play is created — but the customer-visible outcome differs between 'you already have a Play' and a slug error, and only the first is what AC-cloud-09 promises. Not confirmed by running it, deliberately: the only way to confirm was a `tenant-create` against the live `cliente` the walkthrough depends on. Cheapest fix if it is worth one: have `TenantProvisioner.create` fall back to `account_email` when the `account_id` lookup misses, or have the CLI resolve the real account id from the provisioning-token response it already receives."
+    },
+    {
+      "severity": "minor",
+      "kind": "environment",
+      "title": "The walkthroughs need `--cdp`, because the bench's Caddy CA is regenerated by every `docker compose down -v`",
+      "detail": "`docker/dev-vps` and `docker/hosting` both serve HTTPS from Caddy's internal issuer, and the bundled Chromium goes through the machine's trust store: with the root the bench generated today ('Caddy Local Authority - 2026 ECC Root', notBefore 2026-09-07T10:05:33Z) absent from it, every `goto` fails with `net::ERR_CERT_AUTHORITY_INVALID`. The Windows store here holds two older Caddy roots, so this bench has already rotated at least twice. Both scripts therefore carry the instruction in their first `note`: attach with `--cdp` to a Chrome started with `--ignore-certificate-errors` and a dedicated `--user-data-dir`. Installing the current root into the trust store also works and makes the bundled browser usable again, but that is a machine-level change and an operator's call, not an agent's — which is why it was not done."
+    },
+    {
+      "severity": "minor",
+      "kind": "unexplained_event",
+      "title": "An unattributed `POST /tenants` recreated the `cliente` Play once, on the hosting API's loopback listener",
+      "detail": "Recorded in full because it moved the bench and I could not name the caller. About 34 s after `hosting-api` was recreated, its log shows `GET /tenants/cliente` and then `POST /tenants` (201, 26 967 ms), both with `remoteAddress: 127.0.0.1`, creating `cliente` with the aioson.com-derived `account_id` rather than the e-mail the CLI writes; the simulated marketplace confirms two provisioning tokens issued for `cliente@simulacao.test` minutes apart. It was not the CLI: `play-hosting` composes the services directly, and a control run of `tenant-remove bloqueado` (no confirm) produced zero entries under `\"url\":\"/tenants…\"` in the log. It did not repeat — exactly one POST in the container's whole log — and the tenant it produced is correct and is the one both the walkthrough and this report exercised. Two candidates worth ruling out before it is dismissed: something in the release image's entrypoint reaching the API when the container is recreated, and a client on the shared `aioson-play-online` bench network whose peer address is being reported as loopback. Note that whoever it was had `HOSTING_API_KEY`, since `POST /tenants` is key-protected."
+    },
+    {
+      "severity": "info",
+      "kind": "pre_existing_failure",
+      "title": "`npm test` in aioson-com has 20 failures in one file, all from a database this machine does not run",
+      "detail": "`tests/stripe-checkout-mentoria.test.ts` fails 20 of its assertions with 'Please make sure your database server is running at `127.0.0.1:3306`' — `readMentoriaSlotsTotal` reaching Prisma for real. The file, `lib/mentoria/slots.ts` and `app/api/stripe/checkout/mentoria/route.ts` are all untouched by play-online-cloud (they are not in `git status` for that repository), and the run exits 0, so the failure is invisible to anything reading the exit code. The five files this feature owns there pass: 43 tests across play-online-app-download-route, app-entitlements, hosted-plays-route, aioson-play-installations and vps-catalog-provider-listing. Recorded rather than fixed: that surface is outside this repository and outside this feature."
+    },
+    {
+      "severity": "info",
+      "kind": "plan_deviation",
+      "title": "RG-migrate covers 0020 through 0023, not the 0020/0021 the plan named",
+      "detail": "The plan's Phase 5 line says '0020/0021 + apps/hosting 0001 do zero'. Two more migrations landed after it was written — `0022_install_session_catalog_pricing` and `0023_provisioning_audit` — so the criterion covers all four, plus the hosting directory's 0001. It costs nothing to widen: the guard the criterion runs enumerates the three migration sets by directory rather than by name, so it already covers every migration present and every one added later."
+    },
+    {
+      "severity": "info",
+      "kind": "scope_boundary",
+      "title": "The operator's lifecycle transitions are preconditions of the hosted walkthrough, not steps in it",
+      "detail": "`browser:run` drives a page; it cannot run `play-hosting`, and the hosting API's port 5191 is deliberately unpublished, so no `eval` can reach it either. A single replayable script therefore cannot suspend a Play and then look at the result. The shape chosen instead: two tenants — one active, one suspended with a reason — so one pass sees both states, with the exact CLI commands that produce that precondition written into the script's first `note`. The transitions themselves were run against the live stack and are in the evidence above, and the state machine behind them is covered offline by apps/hosting/tests/provisioner.test.ts inside RG-smoke. The alternative — publishing 5191 so a script could POST to it — would have weakened the product to make the test easier."
+    },
+    {
+      "severity": "info",
+      "kind": "test_environment",
+      "title": "The FREE app in the simulation serves its own 'no build' notice, which is what the walkthrough asserts on",
+      "detail": "`free-deck` is packed by the simulated marketplace from `/upstream/free-deck`, which is not mounted on this machine (`FLOW_DECK_SRC`), so the installed app answers with the package's built-in notice — heading 'Free Deck', 'Este pacote foi instalado sem o build da interface.' — rather than a product UI. What the walkthrough claims is exactly what that proves: host-based routing through the edge, with TLS, reaching the app's own process inside the customer's instance. It does not claim the app's interface works, and the step says so in its note. Mounting the app tree would upgrade the assertion without changing the routing it measures."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Reproducing the two smokes needs the bench in a known state, and it is cheap to describe: (1) `docker/dev-vps` up with `vps-provision` + `vps-simulate`, the panel claimed by `cliente@simulacao.test` (the simulated marketplace accepts any password; the e-mail is what the owner is derived from) and no app installed — `catalog-entitlement-states.json` installs `free-deck` and uninstalls it, so it ends where it starts; (2) `docker/hosting` up with `docker compose -f docker-compose.yml -f docker-compose.sim.yml up -d` on an image built from current HEAD, with two Plays: `cliente` active and `bloqueado` suspended with the reason 'pagamento em atraso'. Both scripts carry these preconditions in their first step's `note`, including the `--cdp` requirement. Neither script leaves anything behind: the marketplace mode is put back to `list` and the app each installs is uninstalled.",
+      "paths": [
+        ".aioson/qa/walkthroughs/play-online-cloud/catalog-entitlement-states.json",
+        ".aioson/qa/walkthroughs/play-online-cloud/hosted-play-first-app.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "The harness contract names the criterion `RG-test`, as the phase plan asks, where `aioson harness:init` seeds `RG-boot`; `harness:check` accepts it and reports 5/5. Every `verification` is a repository-local command that needs no bench — `pnpm typecheck`, `pnpm build`, `pnpm test`, the migration contract suite, and a focused set standing in for the smoke. The legs that only exist against live containers are named in the criterion descriptions together with the paths of the browser reports that hold them, so a later `harness:check` never claims to have re-proved something it did not run.",
+      "paths": [".aioson/plans/play-online-cloud/harness-contract.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The bench currently holds two hosted Plays — `cliente` (active, with `flow-deck` installed from an earlier unit's run) and `bloqueado` (suspended, 'pagamento em atraso') — plus the whole `docker/hosting` stack and `docker/dev-vps` on `play-online:v0.1.0-rc.2` rebuilt from HEAD. `bloqueado` exists only so a single walkthrough pass can see a suspended Play; it was never claimed, so its apex serves the portal's SSO redirect rather than a panel login, which is correct for an unclaimed instance and is not what the script looks at. Two temporary databases used for the from-zero migration check (`harness_zero` on both providers, `harness_hosting_zero`) were dropped afterwards; the bench is otherwise as this unit found it.",
+      "paths": ["docker/hosting/README.md"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "question",
+      "text": "For whoever owns `apps/hosting/src/provisioner.ts` next: is the `account_id` divergence in the minor finding worth closing in this slice? The safe failure (`slug_unavailable`) is already there, so nothing duplicates; what is lost is the friendly outcome AC-cloud-09 describes when a customer arrives through the other door. I assumed it is acceptable for a slice with one operator and one dashboard, and finished on that assumption rather than editing a file outside this unit.",
+      "paths": ["apps/hosting/src/provisioner.ts", "apps/hosting/src/cli/commands/tenant-create.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Both walkthroughs assert nav links with `[exact]`. Without it Playwright's accessible-name match is a substring, and `role=link[name=\"Catálogo\"]` also matches the 'Instalar do Catálogo' cards on the same page — which cost one failed run with a misleading 'is not visible' rather than an ambiguity error. Worth carrying into any future script that targets this panel's navigation.",
+      "paths": [".aioson/qa/walkthroughs/play-online-cloud/hosted-play-first-app.json"]
+    }
+  ]
+}

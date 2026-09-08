@@ -1,0 +1,1375 @@
+{
+  "version": 2,
+  "generator": "aioson execution:compile@2",
+  "feature": "play-online-cloud",
+  "generated_at": "2026-09-07T06:47:54.041Z",
+  "source": {
+    "plan": ".aioson/context/implementation-plan-play-online-cloud.md",
+    "plan_digest": "0cd6d066839bebc779160dd5c40deb1f7f71b2e2a0611149ff5e13e11457f416",
+    "prd": ".aioson/context/prd-play-online-cloud.md",
+    "prd_digest": "2fa5d59a8e318365fb4d89e32d2c8b399fc5f282fc9ec2fd9ebfb9047a88fcd5",
+    "roles": ".aioson/config/execution-roles.json",
+    "roles_digest": "c24df06a9e77ad15872e1e5b16dec50e7dd6894d0d2e665f46b1d110dd4dbf3f",
+    "rules": ".aioson/rules",
+    "rules_digest": "7ec252905ada0f3812027fd40fc15344ef187ec1dbc4a11a9cbdcea39d757642",
+    "rules_files": 21,
+    "dev_profile": {
+      "source": ".aioson/agents/dev.md",
+      "sections": [
+        "implementation-strategy",
+        "execution-invariants"
+      ],
+      "digest": "94f46ed6abb57a9add0e78e02739c1fd2150ec456c1ad258218bae7900c95daf"
+    },
+    "manifest_digest": "027778bcae35037da214f64b9f2b1f3e784df491edaf666851e857c791caa749"
+  },
+  "lanes": {
+    "backend": {
+      "write_paths": [
+        "apps/core/**",
+        "apps/hosting/**",
+        "docker/**",
+        "scripts/**",
+        ".github/**",
+        ".aioson/plans/play-online-cloud/**",
+        ".aioson/qa/walkthroughs/play-online-cloud/**",
+        "tests: apps/core/tests/**",
+        "apps/hosting/tests/**"
+      ],
+      "integration_owner": "dev",
+      "dev": {
+        "role": "backend_dev",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "max",
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-07T06:46:37.377Z",
+          "expires_at": "2026-09-08T06:46:37.377Z"
+        }
+      },
+      "qa": {
+        "role": "qa",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "high",
+        "inherited": true,
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-07T06:47:14.590Z",
+          "expires_at": "2026-09-08T06:47:14.590Z"
+        },
+        "max_fix_files": 3,
+        "max_rework_rounds": 0
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/backend.md",
+      "prompt_digest": "050979f4a427814f777e5d9c8defd365d42dc02601d9cf5a1e1f3fd3eeabd867",
+      "plan_host": null,
+      "plan_model": null,
+      "units": [
+        "phase-1-backend-pricing",
+        "phase-1-backend-download",
+        "phase-2-backend-audit-sim",
+        "phase-2-backend-domains-health",
+        "phase-3-backend-image",
+        "phase-4-backend-hosting-core",
+        "phase-4-backend-hosting-provisioner",
+        "phase-4-backend-hosting-api",
+        "phase-4-backend-hosting-cli",
+        "phase-5-backend-integration"
+      ]
+    },
+    "frontend": {
+      "write_paths": [
+        "apps/panel/**",
+        "tests: apps/panel/tests/**"
+      ],
+      "integration_owner": "dev",
+      "dev": {
+        "role": "frontend_dev",
+        "host": "claude",
+        "model": "claude-fable-5",
+        "reasoning_effort": "high",
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-07T06:46:57.490Z",
+          "expires_at": "2026-09-08T06:46:57.490Z"
+        }
+      },
+      "qa": {
+        "role": "qa",
+        "host": "claude",
+        "model": "claude-opus-5",
+        "reasoning_effort": "high",
+        "inherited": true,
+        "signature": {
+          "state": "valid",
+          "checked_at": "2026-09-07T06:47:14.590Z",
+          "expires_at": "2026-09-08T06:47:14.590Z"
+        },
+        "max_fix_files": 3,
+        "max_rework_rounds": 0
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/frontend.md",
+      "prompt_digest": "d74f9ceb8a6eb7b1a898af035e866e602051b668fe246e7d9cce162389ce447c",
+      "plan_host": null,
+      "plan_model": null,
+      "units": [
+        "phase-1-frontend-catalog",
+        "phase-1-frontend-entitlement",
+        "phase-2-frontend-provision-health",
+        "phase-2-frontend-channels",
+        "phase-2-frontend-domains",
+        "phase-4-frontend-quota"
+      ]
+    }
+  },
+  "parallel": {
+    "max_concurrent_lanes": 2
+  },
+  "on_unavailable": "ask",
+  "scheduling": "dependencies",
+  "waves": [
+    {
+      "wave": 1,
+      "units": [
+        "phase-1-backend-pricing",
+        "phase-1-frontend-catalog"
+      ],
+      "lane_units": 2,
+      "integration_units": 0
+    },
+    {
+      "wave": 2,
+      "units": [
+        "phase-1-backend-download",
+        "phase-1-frontend-entitlement"
+      ],
+      "lane_units": 2,
+      "integration_units": 0
+    },
+    {
+      "wave": 3,
+      "units": [
+        "phase-2-backend-audit-sim",
+        "phase-2-backend-domains-health",
+        "phase-2-frontend-provision-health",
+        "phase-2-frontend-channels"
+      ],
+      "lane_units": 4,
+      "integration_units": 0
+    },
+    {
+      "wave": 4,
+      "units": [
+        "phase-2-frontend-domains"
+      ],
+      "lane_units": 1,
+      "integration_units": 0
+    },
+    {
+      "wave": 5,
+      "units": [
+        "phase-3-backend-image"
+      ],
+      "lane_units": 1,
+      "integration_units": 0
+    },
+    {
+      "wave": 6,
+      "units": [
+        "phase-4-backend-hosting-core",
+        "phase-4-frontend-quota"
+      ],
+      "lane_units": 2,
+      "integration_units": 0
+    },
+    {
+      "wave": 7,
+      "units": [
+        "phase-4-backend-hosting-provisioner"
+      ],
+      "lane_units": 1,
+      "integration_units": 0
+    },
+    {
+      "wave": 8,
+      "units": [
+        "phase-4-backend-hosting-api",
+        "phase-4-backend-hosting-cli"
+      ],
+      "lane_units": 2,
+      "integration_units": 0
+    },
+    {
+      "wave": 9,
+      "units": [
+        "phase-5-backend-integration"
+      ],
+      "lane_units": 1,
+      "integration_units": 0
+    }
+  ],
+  "edges": [
+    {
+      "from": "phase-1-backend-pricing",
+      "to": "phase-1-backend-download",
+      "gate": "after_dev"
+    },
+    {
+      "from": "phase-1-frontend-catalog",
+      "to": "phase-1-frontend-entitlement",
+      "gate": "after_dev"
+    },
+    {
+      "from": "phase-1-backend-pricing",
+      "to": "phase-2-backend-audit-sim",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-catalog",
+      "to": "phase-2-backend-audit-sim",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-backend-download",
+      "to": "phase-2-backend-audit-sim",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-entitlement",
+      "to": "phase-2-backend-audit-sim",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-backend-pricing",
+      "to": "phase-2-backend-domains-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-catalog",
+      "to": "phase-2-backend-domains-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-backend-download",
+      "to": "phase-2-backend-domains-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-entitlement",
+      "to": "phase-2-backend-domains-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-backend-pricing",
+      "to": "phase-2-frontend-provision-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-catalog",
+      "to": "phase-2-frontend-provision-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-backend-download",
+      "to": "phase-2-frontend-provision-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-entitlement",
+      "to": "phase-2-frontend-provision-health",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-backend-pricing",
+      "to": "phase-2-frontend-channels",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-catalog",
+      "to": "phase-2-frontend-channels",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-backend-download",
+      "to": "phase-2-frontend-channels",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-1-frontend-entitlement",
+      "to": "phase-2-frontend-channels",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-frontend-channels",
+      "to": "phase-2-frontend-domains",
+      "gate": "after_dev"
+    },
+    {
+      "from": "phase-2-backend-domains-health",
+      "to": "phase-2-frontend-domains",
+      "gate": "after_dev"
+    },
+    {
+      "from": "phase-2-backend-audit-sim",
+      "to": "phase-3-backend-image",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-backend-domains-health",
+      "to": "phase-3-backend-image",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-frontend-provision-health",
+      "to": "phase-3-backend-image",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-frontend-channels",
+      "to": "phase-3-backend-image",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-frontend-domains",
+      "to": "phase-3-backend-image",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-3-backend-image",
+      "to": "phase-4-backend-hosting-core",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-backend-audit-sim",
+      "to": "phase-4-frontend-quota",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-backend-domains-health",
+      "to": "phase-4-frontend-quota",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-frontend-provision-health",
+      "to": "phase-4-frontend-quota",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-frontend-channels",
+      "to": "phase-4-frontend-quota",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-2-frontend-domains",
+      "to": "phase-4-frontend-quota",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-4-backend-hosting-core",
+      "to": "phase-4-backend-hosting-provisioner",
+      "gate": "after_dev"
+    },
+    {
+      "from": "phase-4-backend-hosting-provisioner",
+      "to": "phase-4-backend-hosting-api",
+      "gate": "after_dev"
+    },
+    {
+      "from": "phase-4-backend-hosting-provisioner",
+      "to": "phase-4-backend-hosting-cli",
+      "gate": "after_dev"
+    },
+    {
+      "from": "phase-4-backend-hosting-core",
+      "to": "phase-5-backend-integration",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-4-frontend-quota",
+      "to": "phase-5-backend-integration",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-4-backend-hosting-provisioner",
+      "to": "phase-5-backend-integration",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-4-backend-hosting-api",
+      "to": "phase-5-backend-integration",
+      "gate": "after_qa"
+    },
+    {
+      "from": "phase-4-backend-hosting-cli",
+      "to": "phase-5-backend-integration",
+      "gate": "after_qa"
+    }
+  ],
+  "units": [
+    {
+      "id": "phase-1-backend-pricing",
+      "phase": "1-backend-pricing",
+      "phase_number": "1",
+      "wave": 1,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/schema.postgresql.prisma",
+        "apps/core/prisma/migrations/0020_app_catalog_pricing/migration.sql",
+        "apps/core/prisma/migrations-mysql/0020_app_catalog_pricing/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0020_app_catalog_pricing/migration.sql",
+        "apps/core/src/lifecycle/install.ts",
+        "apps/core/tests/lifecycle/install.test.ts"
+      ],
+      "scope": "CAP-cloud-catalog-free-account",
+      "done": "`pnpm --filter @aioson-play-online/core prisma:migrate:dev` aplica `0020` e `pnpm --filter @aioson-play-online/core test` verde com `catalogPricing` opcional coberto",
+      "caps": [
+        "CAP-cloud-catalog-free-account"
+      ],
+      "acs": [
+        "AC-cloud-04"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-catalog-free-account",
+          "command": "pnpm --filter @aioson-play-online/panel test` (catalog-states citando AC-cloud-04) + `pnpm --filter @aioson-play-online/core prisma:migrate:dev` (0020) + `pnpm --filter @aioson-play-online/core test` + smoke no painel real com conta gratuita: lista completa FREE/PAID, FREE instala até `running`, PAID sem assinatura mostra \"Assine para instalar\""
+        }
+      ],
+      "depends_on": [],
+      "context": {
+        "prompt_bytes": 13356,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-1-backend-pricing.md",
+      "prompt_digest": "09248393649e1e17a52c2ff1ee8c2df49d9a8a6dc04f1ff3f38cf9bc2da68254",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-backend-pricing.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-backend-pricing-qa.json"
+    },
+    {
+      "id": "phase-1-frontend-catalog",
+      "phase": "1-frontend-catalog",
+      "phase_number": "1",
+      "wave": 1,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/aioson-com-client.ts",
+        "apps/panel/tests/lib/aioson-com-client.test.ts",
+        "apps/panel/tests/lib/catalog-states.test.ts",
+        "apps/panel/components/features/CatalogAppCard.tsx",
+        "apps/panel/app/(panel)/install/page.tsx",
+        "apps/panel/lib/wizard-actions.ts",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ],
+      "scope": "CAP-cloud-catalog-free-account, CAP-cloud-entitlement-download",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde contra IF-cloud-01, IF-cloud-02 e IF-cloud-03 simulados, com AC-cloud-04 citado e o Bearer viajando em `prepare`",
+      "caps": [
+        "CAP-cloud-catalog-free-account",
+        "CAP-cloud-entitlement-download"
+      ],
+      "acs": [
+        "AC-cloud-04",
+        "AC-cloud-01",
+        "AC-cloud-02"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-entitlement-download",
+          "command": "pnpm --filter @aioson-play-online/core test` (marketplace-client, install-runner e apps-update-entitlement citando AC-cloud-01) + `pnpm --filter @aioson-play-online/panel test` (entitlement-states citando AC-cloud-02) + smoke no `docker/dev-vps` com o marketplace simulado em `paid_missing`, `identity_rejected`, `dead` e `paid_expired`: instalação e atualização mostram os quatro estados e nada é baixado"
+        },
+        {
+          "cap": "CAP-cloud-catalog-free-account",
+          "command": "pnpm --filter @aioson-play-online/panel test` (catalog-states citando AC-cloud-04) + `pnpm --filter @aioson-play-online/core prisma:migrate:dev` (0020) + `pnpm --filter @aioson-play-online/core test` + smoke no painel real com conta gratuita: lista completa FREE/PAID, FREE instala até `running`, PAID sem assinatura mostra \"Assine para instalar\""
+        }
+      ],
+      "depends_on": [],
+      "context": {
+        "prompt_bytes": 20048,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-1-frontend-catalog.md",
+      "prompt_digest": "a856c72bc5b062d1083d1ae2d91aa5c147a8e212a7d9a85ad9bc7375e9bd84e4",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-frontend-catalog.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-frontend-catalog-qa.json"
+    },
+    {
+      "id": "phase-1-backend-download",
+      "phase": "1-backend-download",
+      "phase_number": "1",
+      "wave": 2,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/core/src/install-wizard/marketplace-client.ts",
+        "apps/core/tests/install-wizard/marketplace-client.test.ts",
+        "apps/core/src/install-wizard/install-runner.ts",
+        "apps/core/tests/install-wizard/install-runner.test.ts",
+        "apps/core/src/install-wizard/wizard-router.ts",
+        "apps/core/src/api/routers/apps.ts",
+        "apps/core/tests/api/apps-update-entitlement.test.ts",
+        "docker/dev-vps/marketplace/server.mjs"
+      ],
+      "scope": "CAP-cloud-entitlement-download, CAP-cloud-catalog-free-account, CAP-cloud-app-subscription",
+      "done": "`pnpm --filter @aioson-play-online/core test` verde servindo IF-cloud-01 e IF-cloud-02; o marketplace simulado serve IF-cloud-03 e IF-cloud-06 com os modos de falha; AC-cloud-01 e AC-cloud-03 citados",
+      "caps": [
+        "CAP-cloud-entitlement-download",
+        "CAP-cloud-catalog-free-account",
+        "CAP-cloud-app-subscription"
+      ],
+      "acs": [
+        "AC-cloud-01",
+        "AC-cloud-03",
+        "AC-cloud-02",
+        "AC-cloud-04"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-entitlement-download",
+          "command": "pnpm --filter @aioson-play-online/core test` (marketplace-client, install-runner e apps-update-entitlement citando AC-cloud-01) + `pnpm --filter @aioson-play-online/panel test` (entitlement-states citando AC-cloud-02) + smoke no `docker/dev-vps` com o marketplace simulado em `paid_missing`, `identity_rejected`, `dead` e `paid_expired`: instalação e atualização mostram os quatro estados e nada é baixado"
+        },
+        {
+          "cap": "CAP-cloud-catalog-free-account",
+          "command": "pnpm --filter @aioson-play-online/panel test` (catalog-states citando AC-cloud-04) + `pnpm --filter @aioson-play-online/core prisma:migrate:dev` (0020) + `pnpm --filter @aioson-play-online/core test` + smoke no painel real com conta gratuita: lista completa FREE/PAID, FREE instala até `running`, PAID sem assinatura mostra \"Assine para instalar\""
+        },
+        {
+          "cap": "CAP-cloud-app-subscription",
+          "command": "npm test` no `aioson-com` (app-entitlements e app-subscription-route citando AC-cloud-03) + smoke local: assinar e cancelar no marketplace simulado muda o estado por linha do Catálogo no painel real na consulta seguinte"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-1-backend-pricing",
+          "gate": "after_dev"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 21686,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-1-backend-download.md",
+      "prompt_digest": "619f3f2d0bdd96ceb568592845ca1fcbef0c162283f421588b733a6b93c2a6bc",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-backend-download.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-backend-download-qa.json"
+    },
+    {
+      "id": "phase-1-frontend-entitlement",
+      "phase": "1-frontend-entitlement",
+      "phase_number": "1",
+      "wave": 2,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/app-actions.ts",
+        "apps/panel/tests/lib/app-actions.test.ts",
+        "apps/panel/components/features/wizard/InstallWizardFlow.tsx",
+        "apps/panel/components/features/UpdateAppButton.tsx",
+        "apps/panel/lib/update-availability.ts",
+        "apps/panel/tests/lib/entitlement-states.test.ts",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ],
+      "scope": "CAP-cloud-entitlement-download",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde com os quatro estados de AC-cloud-02 e `subscription_expired`, paridade de chaves, nenhum Bearer nas mensagens",
+      "caps": [
+        "CAP-cloud-entitlement-download"
+      ],
+      "acs": [
+        "AC-cloud-02",
+        "AC-cloud-01"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-entitlement-download",
+          "command": "pnpm --filter @aioson-play-online/core test` (marketplace-client, install-runner e apps-update-entitlement citando AC-cloud-01) + `pnpm --filter @aioson-play-online/panel test` (entitlement-states citando AC-cloud-02) + smoke no `docker/dev-vps` com o marketplace simulado em `paid_missing`, `identity_rejected`, `dead` e `paid_expired`: instalação e atualização mostram os quatro estados e nada é baixado"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-1-frontend-catalog",
+          "gate": "after_dev"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 15297,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-1-frontend-entitlement.md",
+      "prompt_digest": "a6195b8722e06fc1b1fd50431d505d2eccbfcf2ebc2fb1cff50d2b7a2e123274",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-frontend-entitlement.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-1-frontend-entitlement-qa.json"
+    },
+    {
+      "id": "phase-2-backend-audit-sim",
+      "phase": "2-backend-audit-sim",
+      "phase_number": "2",
+      "wave": 3,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/core/src/audit/types.ts",
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/schema.postgresql.prisma",
+        "apps/core/prisma/migrations/0021_provisioning_audit/migration.sql",
+        "apps/core/prisma/migrations-mysql/0021_provisioning_audit/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0021_provisioning_audit/migration.sql",
+        "docker/dev-vps/marketplace/server.mjs",
+        "docker/dev-vps/provision.sh",
+        "scripts/install.sh"
+      ],
+      "scope": "CAP-cloud-headless-first-run, CAP-cloud-channel-config, CAP-cloud-managed-hint, CAP-cloud-health-version",
+      "done": "`prisma:migrate:dev` aplica `0021`; `install.sh` aceita `--provision-token`, `--channels`, `--edge-target`, `--probe-token` e grava IF-cloud-07; `bash -n` e `shellcheck` verdes; o simulado serve IF-cloud-06",
+      "caps": [
+        "CAP-cloud-headless-first-run",
+        "CAP-cloud-channel-config",
+        "CAP-cloud-managed-hint",
+        "CAP-cloud-health-version"
+      ],
+      "acs": [
+        "AC-cloud-05",
+        "AC-cloud-06",
+        "AC-cloud-07",
+        "AC-cloud-14"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-headless-first-run",
+          "command": "pnpm --filter @aioson-play-online/panel test` (provisioning citando AC-cloud-05) + `prisma:migrate:dev` (0021) + smoke no `docker/dev-vps`: `vps-provision` com `PLAY_PROVISION_TOKEN` cria a instalação sem abrir navegador, o cliente entra pelo `/login` direto em `/apps`; token repetido é recusado com auditoria"
+        },
+        {
+          "cap": "CAP-cloud-channel-config",
+          "command": "pnpm --filter @aioson-play-online/panel test` (channel-config e two-channel-curation citando AC-cloud-06) + smoke visual no painel real com `PLAY_CHANNELS=catalog`: nav e estado vazio só com Catálogo, `/repository` indisponível, callback 404; com default, AC-refound-01 intacto"
+        },
+        {
+          "cap": "CAP-cloud-managed-hint",
+          "command": "pnpm --filter @aioson-play-online/core test` + `pnpm --filter @aioson-play-online/panel test` (dns-probe, domains-onboarding, domain-actions citando AC-cloud-07) + smoke manual com domínio real e `PLAY_EDGE_TARGET` definido (guia mostra CNAME e valida) e sem (IP como hoje)"
+        },
+        {
+          "cap": "CAP-cloud-health-version",
+          "command": "pnpm --filter @aioson-play-online/core test` + `pnpm --filter @aioson-play-online/panel test` (installation-health e health-route citando AC-cloud-14) + smoke: `curl -H 'Authorization: Bearer <token>' https://play.<domínio>/api/health` devolve versão e componentes; sem token 401; `curl 127.0.0.1:5181/health` continua `{ ok:true }"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-1-backend-pricing",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-catalog",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-backend-download",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-entitlement",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 23440,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-2-backend-audit-sim.md",
+      "prompt_digest": "a8fa0ce79a0af5b796264816e64b7d6ae42d995fde4119ceeed7d345a3bde9ea",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-backend-audit-sim.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-backend-audit-sim-qa.json"
+    },
+    {
+      "id": "phase-2-backend-domains-health",
+      "phase": "2-backend-domains-health",
+      "phase_number": "2",
+      "wave": 3,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/core/src/install-wizard/dns-probe.ts",
+        "apps/core/tests/install-wizard/dns-probe.test.ts",
+        "apps/core/src/install-wizard/index.ts",
+        "apps/core/src/api/routers/domains.ts",
+        "apps/core/tests/api/domains-onboarding.test.ts",
+        "apps/core/src/api/installation-health.ts",
+        "apps/core/src/api/routers/installations.ts",
+        "apps/core/tests/api/installation-health.test.ts"
+      ],
+      "scope": "CAP-cloud-managed-hint, CAP-cloud-health-version",
+      "done": "`pnpm --filter @aioson-play-online/core test` verde servindo IF-cloud-04 e IF-cloud-05; AC-cloud-07 e AC-cloud-14 citados",
+      "caps": [
+        "CAP-cloud-managed-hint",
+        "CAP-cloud-health-version"
+      ],
+      "acs": [
+        "AC-cloud-07",
+        "AC-cloud-14"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-managed-hint",
+          "command": "pnpm --filter @aioson-play-online/core test` + `pnpm --filter @aioson-play-online/panel test` (dns-probe, domains-onboarding, domain-actions citando AC-cloud-07) + smoke manual com domínio real e `PLAY_EDGE_TARGET` definido (guia mostra CNAME e valida) e sem (IP como hoje)"
+        },
+        {
+          "cap": "CAP-cloud-health-version",
+          "command": "pnpm --filter @aioson-play-online/core test` + `pnpm --filter @aioson-play-online/panel test` (installation-health e health-route citando AC-cloud-14) + smoke: `curl -H 'Authorization: Bearer <token>' https://play.<domínio>/api/health` devolve versão e componentes; sem token 401; `curl 127.0.0.1:5181/health` continua `{ ok:true }"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-1-backend-pricing",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-catalog",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-backend-download",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-entitlement",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 15061,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-2-backend-domains-health.md",
+      "prompt_digest": "9bf3daffc705965f35a1e66cf14429856f1207892595d3db9ab0a9e7e328eb47",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-backend-domains-health.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-backend-domains-health-qa.json"
+    },
+    {
+      "id": "phase-2-frontend-provision-health",
+      "phase": "2-frontend-provision-health",
+      "phase_number": "2",
+      "wave": 3,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/provisioning.ts",
+        "apps/panel/app/api/provision/route.ts",
+        "apps/panel/tests/lib/provisioning.test.ts",
+        "apps/panel/lib/aioson-com-client.ts",
+        "apps/panel/lib/audit-emit.ts",
+        "apps/panel/app/api/health/route.ts",
+        "apps/panel/tests/lib/health-route.test.ts",
+        "apps/panel/lib/auth-actions.ts"
+      ],
+      "scope": "CAP-cloud-headless-first-run, CAP-cloud-health-version",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde servindo IF-cloud-08 contra IF-cloud-05 e IF-cloud-06 simulados; AC-cloud-05 e AC-cloud-14 citados; auditoria em cada ramo",
+      "caps": [
+        "CAP-cloud-headless-first-run",
+        "CAP-cloud-health-version"
+      ],
+      "acs": [
+        "AC-cloud-05",
+        "AC-cloud-14"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-headless-first-run",
+          "command": "pnpm --filter @aioson-play-online/panel test` (provisioning citando AC-cloud-05) + `prisma:migrate:dev` (0021) + smoke no `docker/dev-vps`: `vps-provision` com `PLAY_PROVISION_TOKEN` cria a instalação sem abrir navegador, o cliente entra pelo `/login` direto em `/apps`; token repetido é recusado com auditoria"
+        },
+        {
+          "cap": "CAP-cloud-health-version",
+          "command": "pnpm --filter @aioson-play-online/core test` + `pnpm --filter @aioson-play-online/panel test` (installation-health e health-route citando AC-cloud-14) + smoke: `curl -H 'Authorization: Bearer <token>' https://play.<domínio>/api/health` devolve versão e componentes; sem token 401; `curl 127.0.0.1:5181/health` continua `{ ok:true }"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-1-backend-pricing",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-catalog",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-backend-download",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-entitlement",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 15992,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-2-frontend-provision-health.md",
+      "prompt_digest": "21886103566f800e6f0d7f4c6e596aead04d64a2da61327fcb7b830495c5a23e",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-frontend-provision-health.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-frontend-provision-health-qa.json"
+    },
+    {
+      "id": "phase-2-frontend-channels",
+      "phase": "2-frontend-channels",
+      "phase_number": "2",
+      "wave": 3,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/channel-config.ts",
+        "apps/panel/tests/lib/channel-config.test.ts",
+        "apps/panel/lib/nav-items.ts",
+        "apps/panel/components/features/Sidebar.tsx",
+        "apps/panel/app/(panel)/layout.tsx",
+        "apps/panel/app/(panel)/apps/page.tsx",
+        "apps/panel/app/(panel)/repository/page.tsx",
+        "apps/panel/tests/lib/two-channel-curation.test.ts",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ],
+      "scope": "CAP-cloud-channel-config",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde nos dois valores de `PLAY_CHANNELS` (IF-cloud-07); AC-cloud-06 citado; AC-refound-01 intacto no default",
+      "caps": [
+        "CAP-cloud-channel-config"
+      ],
+      "acs": [
+        "AC-cloud-06",
+        "AC-refound-01"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-channel-config",
+          "command": "pnpm --filter @aioson-play-online/panel test` (channel-config e two-channel-curation citando AC-cloud-06) + smoke visual no painel real com `PLAY_CHANNELS=catalog`: nav e estado vazio só com Catálogo, `/repository` indisponível, callback 404; com default, AC-refound-01 intacto"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-1-backend-pricing",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-catalog",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-backend-download",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-1-frontend-entitlement",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 12557,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-2-frontend-channels.md",
+      "prompt_digest": "46e0872ee6544f9b74b9e332565e9b9b745860223865bbb2c059348d04a225ee",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-frontend-channels.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-frontend-channels-qa.json"
+    },
+    {
+      "id": "phase-2-frontend-domains",
+      "phase": "2-frontend-domains",
+      "phase_number": "2",
+      "wave": 4,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/domain-actions.ts",
+        "apps/panel/tests/lib/domain-actions.test.ts",
+        "apps/panel/components/features/DomainConnectFlow.tsx",
+        "apps/panel/app/(panel)/domains/connect/page.tsx",
+        "apps/panel/app/(panel)/settings/page.tsx",
+        "apps/panel/app/api/github/callback/route.ts",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ],
+      "scope": "CAP-cloud-managed-hint, CAP-cloud-channel-config",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde contra IF-cloud-04 simulado nos dois modos; AC-cloud-07 citado; Configurações mostra canais, borda e versão; callback 404 com canal desligado",
+      "caps": [
+        "CAP-cloud-managed-hint",
+        "CAP-cloud-channel-config"
+      ],
+      "acs": [
+        "AC-cloud-07",
+        "AC-cloud-06"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-channel-config",
+          "command": "pnpm --filter @aioson-play-online/panel test` (channel-config e two-channel-curation citando AC-cloud-06) + smoke visual no painel real com `PLAY_CHANNELS=catalog`: nav e estado vazio só com Catálogo, `/repository` indisponível, callback 404; com default, AC-refound-01 intacto"
+        },
+        {
+          "cap": "CAP-cloud-managed-hint",
+          "command": "pnpm --filter @aioson-play-online/core test` + `pnpm --filter @aioson-play-online/panel test` (dns-probe, domains-onboarding, domain-actions citando AC-cloud-07) + smoke manual com domínio real e `PLAY_EDGE_TARGET` definido (guia mostra CNAME e valida) e sem (IP como hoje)"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-2-frontend-channels",
+          "gate": "after_dev"
+        },
+        {
+          "unit": "phase-2-backend-domains-health",
+          "gate": "after_dev"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 15771,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-2-frontend-domains.md",
+      "prompt_digest": "3f7757329d9dd495d6696a107a2cd5b0df43c0faf3cb2954790ec321f1aad00d",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-frontend-domains.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-2-frontend-domains-qa.json"
+    },
+    {
+      "id": "phase-3-backend-image",
+      "phase": "3-backend-image",
+      "phase_number": "3",
+      "wave": 5,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "docker/release/Dockerfile",
+        "docker/release/entrypoint.sh",
+        "docker/release/ecosystem.config.cjs",
+        "docker/release/Dockerfile.dockerignore",
+        ".github/workflows/release-image.yml",
+        "docker/dev-vps/docker-compose.yml",
+        "docker/dev-vps/README.md"
+      ],
+      "scope": "CAP-cloud-release-artifact",
+      "done": "`docker build` local com `PLAY_RELEASE_VERSION` e `docker compose --profile image up` no `docker/dev-vps`: `/api/health` (IF-cloud-08) responde a versão e o Fluxo 1 completa; AC-cloud-08 citado",
+      "caps": [
+        "CAP-cloud-release-artifact"
+      ],
+      "acs": [
+        "AC-cloud-08"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-release-artifact",
+          "command": "docker build -f docker/release/Dockerfile --build-arg PLAY_RELEASE_VERSION=v0.1.0-rc.1 .` local + `docker compose --profile image up` no `docker/dev-vps` com `PLAY_IMAGE` apontando para a imagem: `/api/health` responde a versão e o Fluxo 1 (login → Catálogo → app FREE em `running` com HTTP) completa sem o modo hospedagem (AC-cloud-08); `release-image.yml` verde numa tag `v*` de teste publicando no GHCR"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-2-backend-audit-sim",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-backend-domains-health",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-frontend-provision-health",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-frontend-channels",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-frontend-domains",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 11325,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-3-backend-image.md",
+      "prompt_digest": "4cc00ff8dbc270089511847b96038440e833c3e6db0488401fbf8a958fa428b5",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-3-backend-image.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-3-backend-image-qa.json"
+    },
+    {
+      "id": "phase-4-backend-hosting-core",
+      "phase": "4-backend-hosting-core",
+      "phase_number": "4",
+      "wave": 6,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/hosting/package.json",
+        "apps/hosting/tsconfig.json",
+        "apps/hosting/vitest.config.ts",
+        "apps/hosting/prisma/schema.prisma",
+        "apps/hosting/prisma/migrations/0001_tenant_directory/migration.sql",
+        "apps/hosting/src/config.ts",
+        "apps/hosting/tests/config.test.ts",
+        "apps/hosting/src/tenant-directory.ts",
+        "apps/core/src/index.ts"
+      ],
+      "scope": "CAP-cloud-operator-config, CAP-cloud-hosting-provision",
+      "done": "`pnpm install` reconhece o workspace; `pnpm --filter @aioson-play-online/hosting test` verde (config com dois operadores, AC-cloud-12 citado); `pnpm typecheck` verde com `caddy` exportado do core",
+      "caps": [
+        "CAP-cloud-operator-config",
+        "CAP-cloud-hosting-provision"
+      ],
+      "acs": [
+        "AC-cloud-12",
+        "AC-cloud-09",
+        "AC-cloud-10",
+        "AC-cloud-11",
+        "AC-cloud-15"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-hosting-provision",
+          "command": "pnpm --filter @aioson-play-online/hosting test` (provisioner, edge-routes, reconciler, api-server citando AC-cloud-09/11/15) + `pnpm typecheck` + smoke na simulação (`docker/hosting` + marketplace do `docker/dev-vps`, domínio base `*.127-0-0-1.sslip.io`): `play-hosting tenant-create` → `https://<slug>.<base>` abre o painel v1 com o mesmo login, app FREE responde em `https://<app>.<slug>.<base>`; host desconhecido → \"Play não encontrado\"; `docker stop hosting-api` → tenant segue servindo; suspend/resume/remove pela CLI; suíte lifecycle PM2/Caddy existente citando AC-cloud-10"
+        },
+        {
+          "cap": "CAP-cloud-operator-config",
+          "command": "pnpm --filter @aioson-play-online/hosting test` (config citando AC-cloud-12) + smoke: segundo `.env` com outro domínio base e outro Bearer sobe uma segunda borda na simulação e provisiona um tenant no próprio domínio"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-3-backend-image",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 23529,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-4-backend-hosting-core.md",
+      "prompt_digest": "dfd683ae3d68582d9a4428aeb4a69ebf4215b0d4cc5f342bb581e726d0de527c",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-core.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-core-qa.json"
+    },
+    {
+      "id": "phase-4-frontend-quota",
+      "phase": "4-frontend-quota",
+      "phase_number": "4",
+      "wave": 6,
+      "owner": "lane",
+      "lane": "frontend",
+      "files": [
+        "apps/panel/lib/free-app-quota.ts",
+        "apps/panel/tests/lib/free-app-quota.test.ts",
+        "apps/panel/lib/wizard-actions.ts",
+        "apps/panel/components/features/CatalogAppCard.tsx",
+        "apps/panel/app/(panel)/install/page.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ],
+      "scope": "CAP-cloud-free-quota",
+      "done": "`pnpm --filter @aioson-play-online/panel test` verde: quota via IF-cloud-07, negação antes de `installWizard.create`, auditoria `install_denied_quota`; AC-cloud-13 citado",
+      "caps": [
+        "CAP-cloud-free-quota"
+      ],
+      "acs": [
+        "AC-cloud-13"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-free-quota",
+          "command": "pnpm --filter @aioson-play-online/panel test` (free-app-quota citando AC-cloud-13) + smoke num tenant hospedado com `PLAY_FREE_APP_QUOTA=1`: segundo app FREE negado antes do download com explicação; PAID com assinatura instala; nenhuma sessão de wizard criada"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-2-backend-audit-sim",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-backend-domains-health",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-frontend-provision-health",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-frontend-channels",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-2-frontend-domains",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 11418,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-4-frontend-quota.md",
+      "prompt_digest": "8268ddbfa69096f355f28c6757ab6d74e080147df021982a278e5e69e42be3b1",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-frontend-quota.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-frontend-quota-qa.json"
+    },
+    {
+      "id": "phase-4-backend-hosting-provisioner",
+      "phase": "4-backend-hosting-provisioner",
+      "phase_number": "4",
+      "wave": 7,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/hosting/src/aioson-com-client.ts",
+        "apps/hosting/src/provisioner.ts",
+        "apps/hosting/src/edge/routes.ts",
+        "apps/hosting/src/edge/pages.ts",
+        "apps/hosting/src/reconciler.ts",
+        "apps/hosting/tests/provisioner.test.ts",
+        "apps/hosting/tests/edge-routes.test.ts",
+        "apps/hosting/tests/reconciler.test.ts"
+      ],
+      "scope": "CAP-cloud-hosting-provision",
+      "done": "`pnpm --filter @aioson-play-online/hosting test` verde: rollback por passo, idempotência por conta, suspend aguardando `busy` (IF-cloud-05 via IF-cloud-08), `ask` só para hosts registrados, páginas nos dois temas; AC-cloud-09, AC-cloud-11 e AC-cloud-15 citados",
+      "caps": [
+        "CAP-cloud-hosting-provision"
+      ],
+      "acs": [
+        "AC-cloud-09",
+        "AC-cloud-11",
+        "AC-cloud-15",
+        "AC-cloud-10"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-hosting-provision",
+          "command": "pnpm --filter @aioson-play-online/hosting test` (provisioner, edge-routes, reconciler, api-server citando AC-cloud-09/11/15) + `pnpm typecheck` + smoke na simulação (`docker/hosting` + marketplace do `docker/dev-vps`, domínio base `*.127-0-0-1.sslip.io`): `play-hosting tenant-create` → `https://<slug>.<base>` abre o painel v1 com o mesmo login, app FREE responde em `https://<app>.<slug>.<base>`; host desconhecido → \"Play não encontrado\"; `docker stop hosting-api` → tenant segue servindo; suspend/resume/remove pela CLI; suíte lifecycle PM2/Caddy existente citando AC-cloud-10"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-4-backend-hosting-core",
+          "gate": "after_dev"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 21859,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-4-backend-hosting-provisioner.md",
+      "prompt_digest": "0b29877bb755f6f2197dddebb04b118dc5b0350c49dc57d4033aef148b270667",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-provisioner.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-provisioner-qa.json"
+    },
+    {
+      "id": "phase-4-backend-hosting-api",
+      "phase": "4-backend-hosting-api",
+      "phase_number": "4",
+      "wave": 8,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/hosting/src/api/server.ts",
+        "apps/hosting/src/api/server-boot.ts",
+        "apps/hosting/tests/api-server.test.ts",
+        "docker/hosting/docker-compose.yml",
+        "docker/hosting/edge.json",
+        "docker/hosting/.env.example",
+        "docker/hosting/README.md"
+      ],
+      "scope": "CAP-cloud-hosting-provision",
+      "done": "`pnpm --filter @aioson-play-online/hosting test` verde servindo IF-cloud-09; `docker compose config` válido em `docker/hosting`",
+      "caps": [
+        "CAP-cloud-hosting-provision"
+      ],
+      "acs": [
+        "AC-cloud-09",
+        "AC-cloud-10",
+        "AC-cloud-11",
+        "AC-cloud-15"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-hosting-provision",
+          "command": "pnpm --filter @aioson-play-online/hosting test` (provisioner, edge-routes, reconciler, api-server citando AC-cloud-09/11/15) + `pnpm typecheck` + smoke na simulação (`docker/hosting` + marketplace do `docker/dev-vps`, domínio base `*.127-0-0-1.sslip.io`): `play-hosting tenant-create` → `https://<slug>.<base>` abre o painel v1 com o mesmo login, app FREE responde em `https://<app>.<slug>.<base>`; host desconhecido → \"Play não encontrado\"; `docker stop hosting-api` → tenant segue servindo; suspend/resume/remove pela CLI; suíte lifecycle PM2/Caddy existente citando AC-cloud-10"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-4-backend-hosting-provisioner",
+          "gate": "after_dev"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 21577,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-4-backend-hosting-api.md",
+      "prompt_digest": "88f7838c39967808e2e0a6b3d2b8d927db1d08c04dd53b9904da0caf84ee8fc7",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-api.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-api-qa.json"
+    },
+    {
+      "id": "phase-4-backend-hosting-cli",
+      "phase": "4-backend-hosting-cli",
+      "phase_number": "4",
+      "wave": 8,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        "apps/hosting/src/cli/index.ts",
+        "apps/hosting/src/cli/base.ts",
+        "apps/hosting/src/cli/commands/tenant-create.ts",
+        "apps/hosting/src/cli/commands/tenant-suspend.ts",
+        "apps/hosting/src/cli/commands/tenant-resume.ts",
+        "apps/hosting/src/cli/commands/tenant-remove.ts",
+        "apps/hosting/src/cli/commands/tenant-list.ts",
+        "apps/hosting/src/cli/commands/reconcile.ts"
+      ],
+      "scope": "CAP-cloud-hosting-provision",
+      "done": "`pnpm --filter @aioson-play-online/hosting build` e `play-hosting --help` listam os seis comandos; `tenant-remove` sem `--confirm` não age",
+      "caps": [
+        "CAP-cloud-hosting-provision"
+      ],
+      "acs": [
+        "AC-cloud-09",
+        "AC-cloud-10",
+        "AC-cloud-11",
+        "AC-cloud-15"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-hosting-provision",
+          "command": "pnpm --filter @aioson-play-online/hosting test` (provisioner, edge-routes, reconciler, api-server citando AC-cloud-09/11/15) + `pnpm typecheck` + smoke na simulação (`docker/hosting` + marketplace do `docker/dev-vps`, domínio base `*.127-0-0-1.sslip.io`): `play-hosting tenant-create` → `https://<slug>.<base>` abre o painel v1 com o mesmo login, app FREE responde em `https://<app>.<slug>.<base>`; host desconhecido → \"Play não encontrado\"; `docker stop hosting-api` → tenant segue servindo; suspend/resume/remove pela CLI; suíte lifecycle PM2/Caddy existente citando AC-cloud-10"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-4-backend-hosting-provisioner",
+          "gate": "after_dev"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 21830,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-4-backend-hosting-cli.md",
+      "prompt_digest": "6572232e7370f1a41065c8d35924458151c06a322ac047f69a43d6710404b659",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-cli.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-4-backend-hosting-cli-qa.json"
+    },
+    {
+      "id": "phase-5-backend-integration",
+      "phase": "5-backend-integration",
+      "phase_number": "5",
+      "wave": 9,
+      "owner": "lane",
+      "lane": "backend",
+      "files": [
+        ".aioson/plans/play-online-cloud/harness-contract.json",
+        ".aioson/qa/walkthroughs/play-online-cloud/catalog-entitlement-states.json",
+        ".aioson/qa/walkthroughs/play-online-cloud/hosted-play-first-app.json"
+      ],
+      "scope": "CAP-cloud-entitlement-download, CAP-cloud-hosting-provision",
+      "done": "`aioson harness:check . --slug=play-online-cloud` válido; os dois roteiros verdes via `aioson browser:run` na simulação; `pnpm typecheck && pnpm build && pnpm test` e `npm test` no `aioson-com` verdes",
+      "caps": [
+        "CAP-cloud-entitlement-download",
+        "CAP-cloud-hosting-provision"
+      ],
+      "acs": [
+        "AC-cloud-01",
+        "AC-cloud-02",
+        "AC-cloud-09",
+        "AC-cloud-10",
+        "AC-cloud-11",
+        "AC-cloud-15"
+      ],
+      "verification": [
+        {
+          "cap": "CAP-cloud-entitlement-download",
+          "command": "pnpm --filter @aioson-play-online/core test` (marketplace-client, install-runner e apps-update-entitlement citando AC-cloud-01) + `pnpm --filter @aioson-play-online/panel test` (entitlement-states citando AC-cloud-02) + smoke no `docker/dev-vps` com o marketplace simulado em `paid_missing`, `identity_rejected`, `dead` e `paid_expired`: instalação e atualização mostram os quatro estados e nada é baixado"
+        },
+        {
+          "cap": "CAP-cloud-hosting-provision",
+          "command": "pnpm --filter @aioson-play-online/hosting test` (provisioner, edge-routes, reconciler, api-server citando AC-cloud-09/11/15) + `pnpm typecheck` + smoke na simulação (`docker/hosting` + marketplace do `docker/dev-vps`, domínio base `*.127-0-0-1.sslip.io`): `play-hosting tenant-create` → `https://<slug>.<base>` abre o painel v1 com o mesmo login, app FREE responde em `https://<app>.<slug>.<base>`; host desconhecido → \"Play não encontrado\"; `docker stop hosting-api` → tenant segue servindo; suspend/resume/remove pela CLI; suíte lifecycle PM2/Caddy existente citando AC-cloud-10"
+        }
+      ],
+      "depends_on": [
+        {
+          "unit": "phase-4-backend-hosting-core",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-4-frontend-quota",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-4-backend-hosting-provisioner",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-4-backend-hosting-api",
+          "gate": "after_qa"
+        },
+        {
+          "unit": "phase-4-backend-hosting-cli",
+          "gate": "after_qa"
+        }
+      ],
+      "context": {
+        "prompt_bytes": 27196,
+        "reads": []
+      },
+      "prompt": ".aioson/context/execution-prompts/play-online-cloud/phase-5-backend-integration.md",
+      "prompt_digest": "8c34aa401aefea722f189b3801de900427c31741c3155bdd54246c1344af1170",
+      "report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-5-backend-integration.json",
+      "qa_report": ".aioson/context/reports/play-online-cloud/{run_id}/phase-5-backend-integration-qa.json"
+    }
+  ],
+  "integration": {
+    "owner": "dev",
+    "units": [],
+    "role": null
+  },
+  "warnings": [
+    {
+      "check": "self_review_same_model",
+      "message": "lane \"backend\": dev and qa run the same host/model (claude/claude-opus-5) — the lane review is not independent (a warning by default: the run proceeds and the implementer reviews itself; \"execution\": {\"require_independent_qa\": true} in .aioson/config/execution-roles.json turns this into a refusal)",
+      "lane": "backend"
+    },
+    {
+      "check": "unit_spans_surfaces",
+      "message": "unit phase-2-frontend-domains (phase \"2-frontend-domains\") writes backend (apps/panel/app/api/github/callback/route.ts) and frontend (apps/panel/components/features/DomainConnectFlow.tsx, apps/panel/app/(panel)/domains/connect/page.tsx, apps/panel/app/(panel)/settings/page.tsx) files in one context — one row per lane/surface in the same wave, joined by Interface Contract rows (IF-*), lets each side run on its own model",
+      "unit": "phase-2-frontend-domains",
+      "backend": [
+        "apps/panel/app/api/github/callback/route.ts"
+      ],
+      "frontend": [
+        "apps/panel/components/features/DomainConnectFlow.tsx",
+        "apps/panel/app/(panel)/domains/connect/page.tsx",
+        "apps/panel/app/(panel)/settings/page.tsx"
+      ]
+    },
+    {
+      "check": "unit_spans_surfaces",
+      "message": "unit phase-4-backend-hosting-provisioner (phase \"4-backend-hosting-provisioner\") writes backend (apps/hosting/src/edge/routes.ts) and frontend (apps/hosting/src/edge/pages.ts) files in one context — one row per lane/surface in the same wave, joined by Interface Contract rows (IF-*), lets each side run on its own model",
+      "unit": "phase-4-backend-hosting-provisioner",
+      "backend": [
+        "apps/hosting/src/edge/routes.ts"
+      ],
+      "frontend": [
+        "apps/hosting/src/edge/pages.ts"
+      ]
+    }
+  ],
+  "summary": {
+    "lanes": 2,
+    "units": 16,
+    "lane_units": 16,
+    "integration_units": 0,
+    "waves": 9,
+    "edges": 39,
+    "processes": 32,
+    "parallelism": {
+      "max_concurrent_units": 4,
+      "serial_chain": 9,
+      "critical_path_processes": 18,
+      "serial": false
+    },
+    "ceiling": {
+      "max_files": 10,
+      "max_acs": 6
+    },
+    "context_bytes_max": 27196
+  }
+}

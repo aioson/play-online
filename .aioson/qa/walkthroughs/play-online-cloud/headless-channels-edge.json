@@ -1,0 +1,39 @@
+{
+  "name": "cloud-headless-channels-edge",
+  "feature": "play-online-cloud",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    { "do": "goto", "url": "/", "ac": "AC-cloud-05", "note": "PRÉ-CONDIÇÃO: instalação reivindicada sem navegador por POST /api/provision (mesma chamada de install.sh --provision-token) em nome de cliente@simulacao.test; .env com PLAY_CHANNELS=catalog, PLAY_EDGE_TARGET=edge.simulacao.test, PLAY_PROBE_TOKEN e PLAY_RELEASE_VERSION=v0.1.0-smoke" },
+    { "do": "expect", "url": "/login", "ac": "AC-cloud-05", "note": "sem /firstrun: a instalação já tem dono" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "ac": "AC-cloud-05", "note": "o cliente entra pelo login normal" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/apps" },
+    { "do": "expect", "url": "/apps", "ac": "AC-cloud-05", "note": "cai em /apps como dono, sem primeiro acesso manual" },
+
+    { "do": "expect", "target": "role=navigation[name=\"Primary\"]", "contains": "Catálogo", "ac": "AC-cloud-06" },
+    { "do": "expect", "target": "role=link[name=\"Repositório\"]", "count": 0, "ac": "AC-cloud-06", "note": "nenhum link para o canal desligado em lugar nenhum da página" },
+    { "do": "expect", "target": "role=link[name=\"Conectar Repositório\"]", "count": 0, "ac": "AC-cloud-06", "note": "nenhum CTA do canal desligado" },
+    { "do": "screenshot", "name": "nav-so-catalogo" },
+    { "do": "goto", "url": "/repository", "ac": "AC-cloud-06" },
+    { "do": "expect", "contains": "indisponível nesta instalação", "ac": "AC-cloud-06", "note": "rota direta responde canal indisponível (BR-cloud-09)" },
+    { "do": "snapshot", "max_lines": 40 },
+    { "do": "screenshot", "name": "repositorio-indisponivel" },
+
+    { "do": "goto", "url": "/domains/connect", "ac": "AC-cloud-07" },
+    { "do": "expect", "contains": "CNAME", "ac": "AC-cloud-07", "note": "guia em modo borda: registro CNAME" },
+    { "do": "expect", "contains": "edge.simulacao.test", "ac": "AC-cloud-07", "note": "o destino é o PLAY_EDGE_TARGET, não o IP" },
+    { "do": "snapshot", "max_lines": 80 },
+    { "do": "screenshot", "name": "dominio-cname-borda" },
+
+    { "do": "goto", "url": "/settings", "ac": "AC-cloud-06" },
+    { "do": "expect", "contains": "v0.1.0-smoke", "ac": "AC-cloud-14", "note": "versão da release gravada pelo instalador" },
+    { "do": "expect", "contains": "edge.simulacao.test", "ac": "AC-cloud-07", "note": "destino da borda em Configurações, read-only" },
+    { "do": "snapshot", "max_lines": 100 },
+    { "do": "screenshot", "name": "configuracoes-canais-borda-versao" }
+  ]
+}

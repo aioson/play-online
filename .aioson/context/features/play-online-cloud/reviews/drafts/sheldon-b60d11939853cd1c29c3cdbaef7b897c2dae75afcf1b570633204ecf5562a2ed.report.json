@@ -1,0 +1,175 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:b60d11939853cd1c29c3cdbaef7b897c2dae75afcf1b570633204ecf5562a2ed",
+  "feature_slug": "play-online-cloud",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-play-online-cloud.md",
+    "sha256": "2fa5d59a8e318365fb4d89e32d2c8b399fc5f282fc9ec2fd9ebfb9047a88fcd5"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent two-pass specification review of prd-play-online-cloud.md. Authority verified: briefing approved 2026-09-07, refinement round 1 applied with binding authority (archive round 1, source hash 2159dc96…, applied hash 30eb7377… equal to the current briefing), nine accepted decisions with valid cardinality, prototype none / identity project. Pass 1 (coverage, ambiguity, edge cases, failure modes, ownership, verifiability) found one factual error inherited from the briefing (installer flags), one ambiguity (Plays per account), one missing rule (edge certificate issuance), one missing FREE-install statement and one linter-required rationale form; all repaired in place. Pass 2 (consume the finished specification) found one missing transition (suspend during install) and one prose-only visual constraint (suspended page themes); both converted to AC/branch rows. kind=prd and kind=sources measure clean; classification MEDIUM confirmed; sheldon_review: approved.",
+  "findings": [
+    {
+      "id": "SHELDON-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Factual error inherited from the briefing: the PRD stated that scripts/install.sh accepts only --domain. The installer accepts release, repo, db, user, port, domain and auth/panel/portal ports. The material fact for CAP-cloud-headless-first-run is that no flag creates the installation or binds the owner.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "Lines 70–84: case block with --release, --repo, --user, --port, --skip-deps, --caddy-release, --caddy-binary, --skip-caddy, --domain, --auth-repo, --auth-port, --panel-port, --portal-port; no owner or token flag."
+        }
+      ],
+      "impact": "Planner would have sized a flag-parsing change instead of a bootstrap/binding change.",
+      "recommendation": "Repaired in Problem and in the fit rows of CAP-cloud-headless-first-run and CAP-cloud-operator-config; the briefing keeps the imprecise sentence as history and is not edited by Sheldon.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "SHELDON-002",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Two capable implementers could disagree on whether an account may create several hosted Plays per operator. The quota (F4) is per account and the smallest slice never mentions multiple Plays.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-cloud.md",
+          "detail": "RULE-cloud-12 and BR-cloud-16 added; AC-cloud-09 now states one hosted Play per account per operator with an idempotent 'Criar meu Play'."
+        }
+      ],
+      "impact": "Determines the tenant directory key and the quota semantics.",
+      "recommendation": "Keep one Play per account per operator in this slice; multiple Plays per account is a later evolution.",
+      "alternatives": ["Multiple hosted Plays per account from the first slice"],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low — inference stated in the rule's Source column; the owner can overturn it at Planner time without changing other capabilities."
+    },
+    {
+      "id": "SHELDON-003",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "On-demand TLS at the edge without a registration check lets any host pointed at the edge trigger certificate issuance (rate-limit abuse, certificate for unknown hosts).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-cloud.md",
+          "detail": "RULE-cloud-13 added and cited by AC-cloud-11: certificates are issued only for hosts a tenant registered; unknown hosts get 'Play não encontrado' without issuance."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-cloud/briefings.md",
+          "detail": "Risk 4 names the edge as a new critical surface."
+        }
+      ],
+      "impact": "Safety of the shared edge in the hosting mode.",
+      "recommendation": "Planner carries the registration check into the edge stage.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "SHELDON-004",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Pass 2: suspending an instance while an app installation is in progress had no defined transition; the install pipeline has 13 steps with rollback and a half-installed app would be left behind.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/install.ts",
+          "detail": "Install pipeline with rollback on failure; no external stop signal."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-cloud.md",
+          "detail": "BR-cloud-17 added and cited by AC-cloud-15."
+        }
+      ],
+      "impact": "Prevents partial app state on operator actions.",
+      "recommendation": "None further.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "SHELDON-005",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Two mechanical gaps: the Source Coverage header lacked the 'rationale' column token required by kind=sources, and PROM-09/PROM-15 (required in the briefing) were downgraded to not_applicable without the explicit user-decision wording the lineage check requires. Also, AC-cloud-04 did not state explicitly that a FREE app installs without any subscription, and the suspended-instance page's light/dark rendering lived only in prose.",
+      "evidence": [
+        {
+          "type": "command",
+          "path": ".aioson/context/prd-play-online-cloud.md",
+          "command": "aioson verify:artifact . --kind=sources --slug=play-online-cloud && aioson verify:artifact . --kind=prd --slug=play-online-cloud",
+          "status": "passed",
+          "detail": "Both report OK with no issues after the repairs."
+        }
+      ],
+      "impact": "Mechanical contract clean before the seal; PROM downgrades now cite the user's decisions verbatim.",
+      "recommendation": "None further.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low."
+    },
+    {
+      "id": "SHELDON-006",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "OQ-1 remains open: whether the aioson-com download endpoint accepts identity today and whether per-app recurring subscription extends the desktop licence model. It does not block the PRD (the required behavior is specified regardless) but it bounds the aioson-com delta in the plan.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/install-wizard/marketplace-client.ts",
+          "detail": "Consumer side verified: no Authorization header on download."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-cloud.md",
+          "detail": "OQ-1 owner @analyst, blocking: no for PRD, yes for the aioson-com plan."
+        }
+      ],
+      "impact": "Planner must schedule the analyst evidence pass before the aioson-com stage.",
+      "recommendation": "Analyst evidence pass on aioson-com right after this seal, merged into the implementation plan.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "analyst",
+      "residual_risk": "Medium until the evidence pass lands; contained to the aioson-com stage."
+    },
+    {
+      "id": "SHELDON-007",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Speculative scope check: no capability beyond the accepted decisions was found. Custom domain (PROM-03) kept required by Product with a low-cost rationale (on-demand TLS); the seven deferred capabilities each carry a concrete rationale. Rules audit: no AC contradicts .aioson/rules (status-change-confirmation honored in AC-cloud-15; vocabulary binds UI strings only).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-cloud.md",
+          "detail": "Feature Capability Map: 11 required, 7 deferred; Source Coverage: 15 PROMs, each once."
+        }
+      ],
+      "impact": "Planner can sequence without inventing product behavior.",
+      "recommendation": "None.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low."
+    }
+  ],
+  "completed_at": "2026-09-07T06:40:00.000Z"
+}

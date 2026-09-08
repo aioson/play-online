@@ -1,0 +1,27 @@
+{
+  "name": "cloud-free-quota",
+  "feature": "play-online-cloud",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    { "do": "goto", "url": "/", "note": "PRÉ-CONDIÇÃO: PLAY_FREE_APP_QUOTA=1 no .env; flow-deck (FREE) e paid-deck (PAID, catalog_pricing paid) já instalados; free-deck (FREE) publicado no marketplace simulado" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/install", "ac": "AC-cloud-13" },
+    { "do": "expect", "contains": "1 de 1 app gratuito da sua conta em uso", "ac": "AC-cloud-13", "note": "indicador da quota: o PAID instalado não conta" },
+    { "do": "expect", "text": "Free Deck" },
+    { "do": "click", "target": "role=button[name=\"Instalar\"]>>first", "ac": "AC-cloud-13", "note": "segundo app FREE além do limite" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install", "ac": "AC-cloud-13", "note": "nenhum wizard aberto: negado antes de qualquer sessão ou download (RULE-cloud-10)" },
+    { "do": "expect", "contains": "Limite de apps gratuitos atingido", "ac": "AC-cloud-13" },
+    { "do": "expect", "contains": "nada foi baixado", "ac": "AC-cloud-13" },
+    { "do": "expect", "visible": "role=link[name=\"Remover um app gratuito\"]", "ac": "AC-cloud-13", "note": "saída 1: remover um FREE" },
+    { "do": "expect", "visible": "role=link[name=\"Ver apps pagos no aioson.com\"]", "ac": "AC-cloud-13", "note": "saída 2: assinar um PAID" },
+    { "do": "screenshot", "name": "quota-excedida", "full_page": true },
+    { "do": "snapshot", "max_lines": 120 }
+  ]
+}
