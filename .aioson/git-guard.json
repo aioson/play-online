@@ -84,6 +84,20 @@
         "generic_secret_assignment"
       ],
       "reason": "confirmed false positive: line 472 carries the simulation credential documented in docker/dev-vps/README.md for a disposable local environment; verified pre-existing and unchanged by the panel-login-config walkthrough migration"
+    },
+    {
+      "path": "apps/core/tests/install-wizard/install-runner.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 242 and 245 feed a synthetic wizard form field as the PLAINTEXT input to encryptWizardFormData, so the test can assert the ciphertext does not contain it; the fixture is a 10-char placeholder and does not match the Stripe live-key shape (prefix plus 24+ chars, underscore separator). The sibling root-secret fixture on line 36 is already auto-suppressed as synthetic"
+    },
+    {
+      "path": "apps/panel/tests/lib/provisioning.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 28 declares the synthetic provisioning-token fixture that the AC-cloud-05 suite replays through the valid, reused, expired and invalid branches; the literal is a short local placeholder and no real credential is committed"
     }
   ]
 }

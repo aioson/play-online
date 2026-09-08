@@ -3,11 +3,60 @@ import { z } from 'zod';
 import { bindDockerDomainInputSchema, type PaasDomainBindingDto } from '@aioson-play-online/shared';
 
 import { buildDockerReverseProxyRoute } from '../../caddy/index.js';
-import { detectPublicIp, probeDns } from '../../install-wizard/index.js';
+import { detectPublicIp, normalizeDnsName, probeCname, probeDns } from '../../install-wizard/index.js';
 import { actorAuditMetadata, protectedProcedure, requireActorUserId, router } from '../trpc.js';
 import type { CaddyServices } from '../services.js';
 
 const FQDN_REGEX = /^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+/**
+ * play-online-cloud Phase 2 (IF-cloud-07) — the edge host a hosted installation
+ * sits behind. Absent (or empty) means the installation answers on its own
+ * public IP, which is the behaviour of today (AC-refound-04).
+ */
+const EDGE_TARGET_ENV = 'PLAY_EDGE_TARGET';
+
+/**
+ * The same normalization `probe` applies to the expected CNAME, so the two
+ * halves of the guide agree on what one host name is: `Edge.Example.com.` is
+ * the canonical root-terminated form of `edge.example.com`, not a typo. Without
+ * this the operator who writes the FQDN the way DNS tooling prints it would
+ * take the whole guide down with a PRECONDITION_FAILED.
+ */
+const edgeTargetSchema = z
+  .string()
+  .transform(normalizeDnsName)
+  .refine((value) => FQDN_REGEX.test(value));
+
+/** What the client must publish in DNS: an A record here, or a CNAME to the edge. */
+export type DomainTarget =
+  | { kind: 'ip'; ip: string | null; source: 'env_override' | 'network_interface' | 'unavailable' }
+  | { kind: 'cname'; target: string };
+
+/**
+ * BR-cloud-10. Reads `PLAY_EDGE_TARGET` once per call so a reinstall that adds
+ * or drops the flag changes the guide without any other moving part.
+ *
+ * A malformed value is refused loudly, naming the variable (IF-cloud-07):
+ * silently falling back to the IP would hand the client a guide that cannot
+ * work, since the edge — not this machine — is what terminates their traffic.
+ */
+export function resolveDomainTarget(env: NodeJS.ProcessEnv = process.env): DomainTarget {
+  const raw = env[EDGE_TARGET_ENV];
+  if (raw === undefined || raw.trim() === '') {
+    const detected = detectPublicIp();
+    return { kind: 'ip', ip: detected.ip, source: detected.source };
+  }
+
+  const parsed = edgeTargetSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new TRPCError({
+      code: 'PRECONDITION_FAILED',
+      message: `${EDGE_TARGET_ENV} is not a valid FQDN: '${raw.trim()}'`,
+    });
+  }
+  return { kind: 'cname', target: parsed.data };
+}
 
 function requireCaddy(caddy: CaddyServices | null): CaddyServices {
   if (!caddy) {
@@ -31,14 +80,28 @@ export const domainsRouter = router({
   }),
 
   /**
-   * Valida a propagação do registro: o hostname resolve para o IP do VPS?
-   * Handler fino sobre o probeDns já testado do wizard.
+   * play-online-cloud Phase 2 (IF-cloud-04, AC-cloud-07) — what the guide asks
+   * the client to publish. `publicIp` above stays as it is because it answers a
+   * narrower question ("which IP is this machine?") that Settings and the
+   * pre-edge guide still ask; this one answers the guide's actual question and
+   * covers both modes (BR-cloud-10).
+   */
+  target: protectedProcedure.query((): DomainTarget => resolveDomainTarget()),
+
+  /**
+   * Valida a propagação do registro: o hostname já aponta para o destino que o
+   * guia mostrou? Handler fino sobre os probes já testados do wizard —
+   * `probeDns` para o modo IP (AC-refound-04) e `probeCname` para o modo borda
+   * (AC-cloud-07). Um `kind` fora do enum é recusado pelo Zod antes do DNS.
    */
   probe: protectedProcedure
     .input(
       z.object({
         hostname: z.string().min(1).max(253),
-        expectedIp: z.string().min(1).max(45),
+        expected: z.discriminatedUnion('kind', [
+          z.object({ kind: z.literal('ip'), value: z.string().min(1).max(45) }),
+          z.object({ kind: z.literal('cname'), value: z.string().min(1).max(253) }),
+        ]),
       }),
     )
     .query(async ({ input }) => {
@@ -49,12 +112,25 @@ export const domainsRouter = router({
           message: 'invalid hostname: must be lowercase FQDN',
         });
       }
-      const result = await probeDns(hostname, input.expectedIp.trim());
+
+      if (input.expected.kind === 'cname') {
+        const expected = normalizeDnsName(input.expected.value);
+        const result = await probeCname(hostname, expected);
+        return {
+          hostname,
+          status: result.status,
+          resolvedValues: result.resolvedTargets,
+          expected: { kind: 'cname' as const, value: result.expectedTarget },
+        };
+      }
+
+      const expectedIp = input.expected.value.trim();
+      const result = await probeDns(hostname, expectedIp);
       return {
         hostname,
         status: result.status,
-        resolvedIps: result.resolvedIps,
-        expectedIp: result.expectedIp,
+        resolvedValues: result.resolvedIps,
+        expected: { kind: 'ip' as const, value: result.expectedIp },
       };
     }),
 

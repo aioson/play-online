@@ -174,11 +174,11 @@ SELECT
     WHEN a."status" = 'error' THEN 'failed'
     WHEN a."status" = 'installing' THEN 'building'
     ELSE 'archived'
-  END,
+  END::"ServiceStatus",
   CASE
     WHEN a."install_source" = 'github' THEN 'github'
     ELSE 'aioson_marketplace'
-  END,
+  END::"ServiceSourceKind",
   a."id",
   a."installed_at",
   a."updated_at"

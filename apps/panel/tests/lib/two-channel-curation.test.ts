@@ -2,7 +2,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { NAV_ITEMS, PUBLISH_CHANNELS } from '../../lib/nav-items.js';
+import { resolveChannelConfig } from '../../lib/channel-config.js';
+import { NAV_ITEMS, PUBLISH_CHANNELS, navItemsFor } from '../../lib/nav-items.js';
 
 // AC-refound-01 — o painel apresenta exatamente duas entradas de publicação
 // ("Instalar do Catálogo" e "Conectar Repositório") e nenhuma superfície PaaS
@@ -119,5 +120,109 @@ describe('two-channel curation', () => {
     expect(routes).not.toContain('terminal');
     expect(routes).not.toContain('studio');
     expect(routes).not.toContain('editor');
+  });
+});
+
+// AC-cloud-06 (CAP-cloud-channel-config) — a curadoria acima é o produto; o
+// que segue é o que UMA instalação expõe, decidido por `PLAY_CHANNELS`
+// (RULE-cloud-04). Com a config default nada muda (AC-refound-01 intacto);
+// com `PLAY_CHANNELS=catalog` a navegação e o estado vazio mostram só o
+// Catálogo e a rota /repository responde "canal indisponível" (BR-cloud-09).
+describe('per-installation channel configuration (AC-cloud-06)', () => {
+  it('keeps the full curated nav under the default config (AC-refound-01 intact)', () => {
+    const items = navItemsFor(resolveChannelConfig({}));
+    expect(items).toEqual(NAV_ITEMS);
+    expect(items.map((item) => item.href)).toContain(PUBLISH_CHANNELS.repository);
+  });
+
+  it('drops only the Repository entry from the nav with PLAY_CHANNELS=catalog', () => {
+    const items = navItemsFor(resolveChannelConfig({ PLAY_CHANNELS: 'catalog' }));
+    const hrefs = items.map((item) => item.href);
+
+    expect(hrefs).not.toContain(PUBLISH_CHANNELS.repository);
+    expect(hrefs).toContain(PUBLISH_CHANNELS.catalog);
+    expect(items).toHaveLength(NAV_ITEMS.length - 1);
+    // A curadoria do produto não muda: PUBLISH_CHANNELS segue os dois canais.
+    expect(PUBLISH_CHANNELS).toEqual({ catalog: '/install', repository: '/repository' });
+  });
+
+  it('gates the empty dashboard and header CTAs on the channel config', () => {
+    const page = readFileSync(join(ROUTE_GROUP, 'apps', 'page.tsx'), 'utf8');
+
+    // O header e o estado vazio só mostram o CTA do Repositório com o canal
+    // ligado; o CTA do Catálogo permanece incondicional.
+    expect(page).toContain('resolveChannelConfig');
+    expect(page).toMatch(/repositoryEnabled && \(/);
+    expect(page).toContain('<ChannelPicker repositoryEnabled={channelConfig.repositoryEnabled} />');
+  });
+
+  it('answers "channel unavailable" on /repository before any OAuth work', () => {
+    const page = readFileSync(join(ROUTE_GROUP, 'repository', 'page.tsx'), 'utf8');
+
+    const gate = page.indexOf('repositoryEnabled');
+    // O call site, não o import do topo do arquivo.
+    const oauth = page.indexOf('await getGitHubConnections()');
+    expect(gate).toBeGreaterThan(-1);
+    expect(oauth).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(oauth);
+    expect(page).toContain("getTranslations('repository.unavailable')");
+  });
+
+  it('ships the unavailable-channel copy in both locales', () => {
+    for (const locale of ['pt-BR', 'en'] as const) {
+      const dict = messages(locale);
+      expect(lookup(dict, 'repository.unavailable.title')).toBeTruthy();
+      expect(lookup(dict, 'repository.unavailable.body')).toBeTruthy();
+    }
+  });
+
+  it('adds no duplicate key to the message bundles', () => {
+    // Duas unidades escrevem os mesmos arquivos de mensagem nesta fase, e um
+    // bloco novo com o nome de um bloco que já existe é JSON válido: o
+    // `JSON.parse` fica com o último e o outro some sem erro. Foi o que
+    // aconteceu com `settings.installation` — as linhas de canais e borda
+    // eram sombreadas pelas linhas do FirstRun. A varredura é por indentação
+    // porque os bundles são impressos com 2 espaços e chave por linha.
+    for (const locale of ['pt-BR', 'en'] as const) {
+      const raw = readFileSync(
+        join(PANEL_ROOT, 'i18n', 'messages', `${locale}.json`),
+        'utf8',
+      );
+      const seen: Set<string>[] = [new Set()];
+      const path: string[] = [];
+      const duplicates: string[] = [];
+
+      for (const line of raw.split(/\r?\n/)) {
+        const entry = /^\s*"([^"]+)":/.exec(line);
+        if (entry) {
+          const key = entry[1] as string;
+          const scope = seen[seen.length - 1] as Set<string>;
+          if (scope.has(key)) duplicates.push([...path, key].join('.'));
+          scope.add(key);
+          if (/\{\s*$/.test(line)) {
+            seen.push(new Set());
+            path.push(key);
+          }
+          continue;
+        }
+        if (/^\s*[}\]],?\s*$/.test(line) && seen.length > 1) {
+          seen.pop();
+          path.pop();
+        }
+      }
+
+      expect(duplicates, `duplicate keys in ${locale}.json`).toEqual([]);
+    }
+  });
+
+  it('ships the installation config rows in both locales (AC-cloud-06)', () => {
+    for (const locale of ['pt-BR', 'en'] as const) {
+      const dict = messages(locale);
+      for (const key of ['channelsLabel', 'channelCatalog', 'channelRepository']) {
+        expect(lookup(dict, `settings.installation.${key}`)).toBeTruthy();
+      }
+      // As linhas pré-existentes do bloco continuam de pé.
+      expect(lookup(dict, 'settings.installation.vpsHostname')).toBeTruthy();
+    }
   });
 });

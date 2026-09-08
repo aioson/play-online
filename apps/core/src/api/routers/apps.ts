@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import type { AuditAction, AuditResult } from '../../audit/types.js';
 import { isSecretKey, readEnvFile } from '../../lifecycle/runners/env-reader.js';
-import { downloadTarball, readTarballEntries } from '../../install-wizard/index.js';
+import { downloadTarball, readTarballEntries, type DownloadError } from '../../install-wizard/index.js';
 import { readAppLogs, type LogStream } from '../log-reader.js';
 import { protectedProcedure, requireActorUserId, router } from '../trpc.js';
 
@@ -511,6 +511,13 @@ export const appsRouter = router({
    * busca o build publicado (checksum SHA-256 verificado no downloadTarball),
    * lê o manifest de dentro do tarball e delega ao LifecycleUpdate — que
    * preserva a porta e restaura o backup em falha (`restored: true`).
+   *
+   * play-online-cloud Phase 1 (AC-cloud-01, AC-cloud-02) — atualizar é baixar,
+   * então a atualização passa exatamente pelo mesmo direito da instalação: o
+   * `ownerBearer` vai no download e a recusa do aioson.com volta tipada, para
+   * a tela dizer "assinatura vencida" em vez de uma falha genérica
+   * (RULE-cloud-09). O checksum continua erro: build corrompido não é um
+   * estado do dono, é um build que ninguém deve instalar.
    */
   updateFromMarketplace: protectedProcedure
     .input(
@@ -518,6 +525,8 @@ export const appsRouter = router({
         slug,
         version: z.string().min(1),
         actorUserId: z.string().min(1),
+        /** Identidade do dono. Vai ao aioson.com e não é persistida. */
+        ownerBearer: z.string().min(1),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -534,9 +543,17 @@ export const appsRouter = router({
         input.slug,
         input.version,
         join(ctx.services.installRoot, 'tarballs'),
-        { baseURL },
+        { bearer: input.ownerBearer, baseURL },
       );
       if (!download.ok) {
+        if (isEntitlementDenial(download.reason)) {
+          return {
+            ok: false as const,
+            reason: download.reason,
+            ...(download.code ? { code: download.code } : {}),
+            message: download.errorMessage,
+          };
+        }
         throw new TRPCError({
           code: download.reason === 'checksum_mismatch' ? 'BAD_REQUEST' : 'INTERNAL_SERVER_ERROR',
           message: `marketplace download failed (${download.reason}): ${download.errorMessage}`,
@@ -575,6 +592,23 @@ export const appsRouter = router({
       return result;
     }),
 });
+
+/**
+ * As recusas que o dono resolve por conta própria — assinar, entrar de novo ou
+ * esperar o aioson.com voltar (AC-cloud-02). Elas voltam como resultado para a
+ * tela poder oferecer a saída de cada uma; o resto continua erro.
+ */
+const ENTITLEMENT_DENIALS = [
+  'unauthenticated',
+  'entitlement_required',
+  'unavailable',
+] as const satisfies readonly DownloadError['reason'][];
+
+type EntitlementDenialReason = (typeof ENTITLEMENT_DENIALS)[number];
+
+function isEntitlementDenial(reason: DownloadError['reason']): reason is EntitlementDenialReason {
+  return (ENTITLEMENT_DENIALS as readonly string[]).includes(reason);
+}
 
 /**
  * Which audit event each outcome of the binding step is. `embedded` has none

@@ -337,6 +337,10 @@ export async function linkPlayToWorkspace(
 
 // ─── Marketplace catalog (canal Catálogo — AC-refound-02) ───────────────────
 
+export type CatalogPricing = 'free' | 'paid';
+
+export type CatalogEntitlement = 'not_required' | 'active' | 'missing' | 'expired';
+
 export interface MarketplaceCatalogEntry {
   slug: string;
   name: string;
@@ -345,14 +349,23 @@ export interface MarketplaceCatalogEntry {
   vpsPartial: boolean;
   vpsPartialNotes: string | null;
   requiresAuthEmbedded: boolean;
+  /** AC-cloud-04 — cobrança por app: um app FREE instala sem assinatura. */
+  pricing: CatalogPricing;
+  /** AC-cloud-04 — o direito por app, por linha (o antigo estado (d) de conta). */
+  entitlement: CatalogEntitlement;
+  /** Saída para assinar um app PAID sem direito ("Assine para instalar"). */
+  subscribeUrl: string | null;
 }
 
 export type CatalogFailureReason =
   /** aioson.com recusou a identidade do dono (BR-refound-09). */
   | 'unauthenticated'
-  /** Identidade aceita, assinatura sem direito ao Catálogo (BR-refound-10). */
-  | 'forbidden'
-  /** Rede, timeout ou qualquer outro status não-2xx. */
+  /**
+   * Rede, timeout ou qualquer outro status não-2xx. RULE-cloud-02: o gate por
+   * plano saiu da listagem e o direito passou a viajar por linha, então um 403
+   * aqui é anomalia do servidor — cai neste estado com a mensagem, nunca num
+   * estado próprio de conta.
+   */
   | 'unavailable'
   /** Resposta 200 num shape que o normalizador não reconhece. */
   | 'invalid_response';
@@ -361,6 +374,25 @@ export type CatalogResult =
   | { ok: true; apps: MarketplaceCatalogEntry[] }
   | { ok: false; reason: CatalogFailureReason; errorMessage: string };
 
+const CATALOG_ENTITLEMENTS: readonly CatalogEntitlement[] = [
+  'not_required',
+  'active',
+  'missing',
+  'expired',
+];
+
+/**
+ * Linha sem direito declarado (ou fora do enum): FREE não exige nada; PAID
+ * assume "sem assinatura" — o contrário ofereceria um download que o servidor
+ * recusa por direito (RULE-cloud-01).
+ */
+function normalizeEntitlement(raw: unknown, pricing: CatalogPricing): CatalogEntitlement {
+  if (CATALOG_ENTITLEMENTS.includes(raw as CatalogEntitlement)) {
+    return raw as CatalogEntitlement;
+  }
+  return pricing === 'free' ? 'not_required' : 'missing';
+}
+
 function normalizeCatalogEntry(raw: unknown): MarketplaceCatalogEntry | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const row = raw as Record<string, unknown>;
@@ -368,6 +400,10 @@ function normalizeCatalogEntry(raw: unknown): MarketplaceCatalogEntry | null {
   const version = row.version ?? row.latest_version;
   if (typeof slug !== 'string' || slug.length === 0) return null;
   if (typeof version !== 'string' || version.length === 0) return null;
+
+  // Linha publicada antes da cobrança por app não declara `pricing` — FREE é a
+  // leitura retro-compatível (nada muda para quem já instalava).
+  const pricing: CatalogPricing = row.pricing === 'paid' ? 'paid' : 'free';
 
   return {
     slug,
@@ -380,21 +416,29 @@ function normalizeCatalogEntry(raw: unknown): MarketplaceCatalogEntry | null {
         ? row.vps_partial_notes
         : null,
     requiresAuthEmbedded: row.requires_auth_embedded === true,
+    pricing,
+    entitlement: normalizeEntitlement(row.entitlement, pricing),
+    subscribeUrl:
+      typeof row.subscribe_url === 'string' && row.subscribe_url.length > 0
+        ? row.subscribe_url
+        : null,
   };
 }
 
 /**
- * Lista os apps elegíveis a VPS que a assinatura do dono cobre.
+ * Lista completa dos apps elegíveis a VPS, com o direito por app por linha.
  *
  * O Catálogo é sempre consultado sob a identidade do dono (RULE-refound-07):
- * o filtro por plano acontece no aioson.com, então uma chamada anônima
- * devolveria um catálogo que não é o desta instalação. Contrato do endpoint em
- * `.aioson/docs/integrations/play-online-vps-catalog.md`.
+ * é ela que resolve `entitlement` por linha no aioson.com, então uma chamada
+ * anônima devolveria um catálogo que não é o desta instalação. Contrato do
+ * endpoint em `.aioson/docs/integrations/play-online-vps-catalog.md`.
  *
- * Cada modo de falha tem razão própria porque o painel escolhe saídas
- * diferentes: identidade recusada manda reautenticar, assinatura sem direito
- * não, e indisponibilidade não é nenhuma das duas. Lista vazia nunca representa
- * erro — o operador a leria como "catálogo sem apps".
+ * AC-cloud-04 / RULE-cloud-02: a listagem não tem gate por plano — toda conta
+ * vê a lista inteira com `pricing` FREE/PAID e o direito por linha. Cada modo
+ * de falha tem razão própria porque o painel escolhe saídas diferentes:
+ * identidade recusada manda reautenticar; indisponibilidade, tentar de novo.
+ * Lista vazia nunca representa erro — o operador a leria como "catálogo sem
+ * apps".
  */
 export async function fetchMarketplaceCatalog(
   bearer: string,
@@ -427,7 +471,9 @@ export async function fetchMarketplaceCatalog(
     return { ok: false, reason: 'unauthenticated', errorMessage: 'catalog 401' };
   }
   if (res.status === 403) {
-    return { ok: false, reason: 'forbidden', errorMessage: 'catalog 403' };
+    // RULE-cloud-02: o 403 de catálogo deixou de existir — o direito é por
+    // app, por linha. Um 403 residual não é um estado de conta.
+    return { ok: false, reason: 'unavailable', errorMessage: 'catalog 403' };
   }
   if (!res.ok) {
     return { ok: false, reason: 'unavailable', errorMessage: `catalog ${res.status}` };
@@ -449,6 +495,120 @@ export async function fetchMarketplaceCatalog(
     .filter((entry): entry is MarketplaceCatalogEntry => entry !== null);
 
   return { ok: true, apps };
+}
+
+// ─── Provisioning token exchange (CAP-cloud-headless-first-run) ─────────────
+
+export interface ProvisioningExchangeInput {
+  aioson_play_id: string;
+  platform?: string;
+  machine_label?: string;
+  app_version?: string;
+}
+
+/**
+ * AC-cloud-05 — cada recusa tem razão própria porque a auditoria e o instalador
+ * precisam distinguir "token já gasto" de "token vencido" de "token que nunca
+ * existiu". `aioson_com_unavailable` é a única razão que não julga o token:
+ * o provedor não respondeu, e o instalador pode tentar de novo com o MESMO
+ * token — nada foi consumido.
+ */
+export type ProvisioningTokenRejection =
+  | 'token_reused'
+  | 'token_expired'
+  | 'token_invalid';
+
+export type ProvisioningExchangeResult =
+  | { ok: true; ownerUserId: string; ownerEmail: string; projectId: string | null }
+  | {
+      ok: false;
+      reason: ProvisioningTokenRejection | 'aioson_com_unavailable';
+      errorMessage: string;
+    };
+
+/**
+ * Troca de uso único (IF-cloud-06): o aioson.com consome o token, registra a
+ * instalação `aioson_play_id` em nome do cliente e devolve o dono. Contrato do
+ * provedor: 200 `{ owner_user_id, owner_email, project_id }`; 410 com
+ * `code: 'token_consumed' | 'token_expired'`; 404 para token desconhecido
+ * (resposta uniforme — quem adivinha não aprende nada).
+ */
+export async function exchangeProvisioningToken(
+  token: string,
+  input: ProvisioningExchangeInput,
+  baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com',
+  fetchImpl: FetchLike = (target, init) => globalThis.fetch(target, init),
+): Promise<ProvisioningExchangeResult> {
+  const url = `${baseUrl.replace(/\/+$/, '')}/api/aioson-play/provisioning-tokens/exchange`;
+
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ token, ...input }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    // Mesma postura de `fetchMarketplaceCatalog`: a mensagem da exceção é de
+    // terceiro e vira diagnóstico visível — o token nunca viaja nela.
+    return {
+      ok: false,
+      reason: 'aioson_com_unavailable',
+      errorMessage: redactBearer(describe(err), token),
+    };
+  }
+
+  if (res.status === 410) {
+    const body = (await res.json().catch(() => null)) as { code?: string } | null;
+    const reason: ProvisioningTokenRejection =
+      body?.code === 'token_expired' ? 'token_expired' : 'token_reused';
+    return { ok: false, reason, errorMessage: `exchange 410: ${body?.code ?? 'token_consumed'}` };
+  }
+  if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 404) {
+    return {
+      ok: false,
+      reason: 'token_invalid',
+      errorMessage: `exchange ${res.status}: provisioning token not recognized`,
+    };
+  }
+  if (!res.ok) {
+    const body = await safeText(res);
+    return {
+      ok: false,
+      reason: 'aioson_com_unavailable',
+      errorMessage: redactBearer(`exchange ${res.status}: ${truncate(body)}`, token),
+    };
+  }
+
+  const json = (await res.json().catch(() => null)) as
+    | { owner_user_id?: unknown; owner_email?: unknown; project_id?: unknown }
+    | null;
+  if (
+    !json ||
+    typeof json.owner_user_id !== 'string' ||
+    json.owner_user_id.length === 0 ||
+    typeof json.owner_email !== 'string' ||
+    json.owner_email.length === 0
+  ) {
+    // 200 num shape irreconhecível é anomalia do provedor, não veredito sobre
+    // o token — mas o token FOI consumido; a mensagem diz isso ao instalador.
+    return {
+      ok: false,
+      reason: 'aioson_com_unavailable',
+      errorMessage: 'exchange 200 with malformed body — token may have been consumed',
+    };
+  }
+
+  return {
+    ok: true,
+    ownerUserId: json.owner_user_id,
+    ownerEmail: json.owner_email,
+    projectId:
+      typeof json.project_id === 'string' && json.project_id.length > 0
+        ? json.project_id
+        : null,
+  };
 }
 
 export async function registerPlayInstallation(

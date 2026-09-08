@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { resolveChannelConfig } from '../../../lib/channel-config.js';
 import { getSession } from '../../../lib/session.js';
 import { getGitHubConnections, getActiveGitHubConnection, listGitHubRepos } from '../../../lib/github-client.js';
 import { GitHubRepoList } from '../../../components/features/GitHubRepoList.js';
@@ -23,6 +24,22 @@ export default async function RepositoryPage({
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
+  // play-online-cloud Phase 2 (CAP-cloud-channel-config, AC-cloud-06): com o
+  // canal Repositório desligado em `PLAY_CHANNELS`, a rota responde "canal
+  // indisponível nesta instalação" (BR-cloud-09) antes de qualquer sessão de
+  // wizard ou chamada GitHub — nada aqui monta URL de OAuth nem lista repos,
+  // e nenhuma ação do painel religa o canal (RULE-cloud-04).
+  const channelConfig = resolveChannelConfig(process.env);
+  if (!channelConfig.repositoryEnabled) {
+    const t = await getTranslations('repository.unavailable');
+    return (
+      <div className="mx-auto max-w-2xl space-y-2 text-center">
+        <h1 className="text-xl font-semibold">{t('title')}</h1>
+        <p className="text-sm text-muted">{t('body')}</p>
+      </div>
+    );
+  }
+
   const session = await getSession();
   // Só uma instalação ainda em execução justifica o desvio para o stream. Com
   // uma sessão já terminada, este desvio trancaria o canal Repositório —

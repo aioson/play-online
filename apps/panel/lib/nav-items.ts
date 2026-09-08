@@ -8,6 +8,8 @@
 // de serviços de plataforma (o Auth embarcado) — não é a rota PaaS genérica
 // retirada na refundação, que listava serviços por app.
 
+import type { ChannelConfig } from './channel-config.js';
+
 export type NavIconName =
   | 'apps'
   | 'catalog'
@@ -33,6 +35,19 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/settings', labelKey: 'settings', icon: 'settings' },
   { href: '/apps?view=logs', labelKey: 'logs', icon: 'logs' },
 ] as const;
+
+/**
+ * play-online-cloud Phase 2 (CAP-cloud-channel-config, AC-cloud-06) — a
+ * navegação que a instalação realmente expõe. Com o canal Repositório
+ * desligado a entrada some da barra; com a config default a lista é NAV_ITEMS
+ * inteira (AC-refound-01 intacto). PUBLISH_CHANNELS segue inalterado: é o
+ * vocabulário canônico dos dois canais do produto, não o que esta instalação
+ * ligou.
+ */
+export function navItemsFor(config: ChannelConfig): readonly NavItem[] {
+  if (config.repositoryEnabled) return NAV_ITEMS;
+  return NAV_ITEMS.filter((item) => item.href !== PUBLISH_CHANNELS.repository);
+}
 
 /** As duas entradas de publicação apresentadas como CTAs no dashboard. */
 export const PUBLISH_CHANNELS = {

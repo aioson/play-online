@@ -9,8 +9,14 @@ import {
   isValidPublicOrigin,
 } from './auth-service-client.js';
 import { prisma } from './db.js';
-import { fetchMarketplaceCatalog } from './aioson-com-client.js';
+import {
+  fetchMarketplaceCatalog,
+  redactBearer,
+  type CatalogPricing,
+} from './aioson-com-client.js';
 import { aiosonComBaseUrl, resolveOwnerBearer } from './owner-bearer.js';
+import { PrismaPanelAuditEmitter } from './audit-emit.js';
+import { resolveFreeAppQuota } from './free-app-quota.js';
 import { mutationCall, queryCall } from './internal-api.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
@@ -33,13 +39,22 @@ export async function createWizardSession(
   appSlug: string,
   manifestVersion: string,
   requiresAuthEmbedded: boolean,
+  pricing?: CatalogPricing,
 ): Promise<WizardCreateResult> {
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
 
+  // AC-cloud-04 (IF-cloud-02): o `pricing` da linha do Catálogo viaja com a
+  // sessão para ser gravado na linha do app no fim do install.
   const result = await mutationCall<{ sessionId: string; step: string }>(
     'installWizard.create',
-    { appSlug, manifestVersion, ownerUserId: actor, requiresAuthEmbedded },
+    {
+      appSlug,
+      manifestVersion,
+      ownerUserId: actor,
+      requiresAuthEmbedded,
+      ...(pricing ? { pricing } : {}),
+    },
   );
 
   if (!result.ok) {
@@ -123,26 +138,80 @@ export async function cancelWizardSession(
   return { ok: true };
 }
 
+export interface CatalogInstallResult {
+  ok: boolean;
+  /**
+   * AC-cloud-13 (RULE-cloud-10): quota de apps FREE excedida. Presente só na
+   * negação de quota — o card explica o limite e as saídas com estes números.
+   */
+  quota?: { limit: number; used: number };
+  errorMessage?: string;
+}
+
 /**
  * Refoundation Phase 1 (AC-refound-02) — "Instalar" no card do Catálogo:
  * abre a sessão do wizard e leva o operador para os steps. Um install já em
  * andamento (CONFLICT do core) reaproveita a sessão ativa da própria sessão
  * de painel em vez de travar o operador num erro sem saída.
+ *
+ * play-online-cloud Phase 4 (CAP-cloud-free-quota, AC-cloud-13) — pré-passo de
+ * quota ANTES de `installWizard.create`: num Play hospedado
+ * (`PLAY_FREE_APP_QUOTA` presente, IF-cloud-07), um app FREE além do limite é
+ * negado aqui, sem sessão de wizard e portanto sem download nem estado parcial
+ * (RULE-cloud-10). Só apps instalados com `catalogPricing = 'free'` contam;
+ * PAID com assinatura instala direto (AC-cloud-13). A negação deixa trilha
+ * `install_denied_quota` com limite e uso.
  */
 export async function startCatalogInstall(
   slug: string,
   version: string,
   requiresAuthEmbedded: boolean,
-): Promise<{ ok: boolean; errorMessage?: string }> {
-  const result = await createWizardSession(slug, version, requiresAuthEmbedded);
+  pricing?: CatalogPricing,
+): Promise<CatalogInstallResult> {
+  if (pricing === 'free') {
+    const actor = await getOwnerUserId();
+    if (!actor) redirect('/login');
+
+    const installedFreeCount = await prisma.app.count({
+      where: { catalogPricing: 'free' },
+    });
+    const freeQuota = resolveFreeAppQuota(process.env, installedFreeCount);
+    if (freeQuota !== 'unlimited' && !freeQuota.allowed) {
+      await new PrismaPanelAuditEmitter(prisma).emit({
+        action: 'install_denied_quota',
+        actorUserId: actor,
+        result: 'fail',
+        appSlug: slug,
+        metadata: { limit: freeQuota.limit, used: freeQuota.used },
+      });
+      return { ok: false, quota: { limit: freeQuota.limit, used: freeQuota.used } };
+    }
+  }
+
+  const result = await createWizardSession(slug, version, requiresAuthEmbedded, pricing);
   if (!result.ok) {
     return { ok: false, ...(result.errorMessage ? { errorMessage: result.errorMessage } : {}) };
   }
   redirect(`/install/wizard?sessionId=${result.sessionId}`);
 }
 
+/**
+ * AC-cloud-02 — os quatro estados tipados da recusa de download, cada um com
+ * a própria saída na UI: assinar (no_subscription), reautenticar
+ * (identity_rejected), tentar de novo (aioson_unavailable) e renovar, sem
+ * "Atualizar" (subscription_expired). Nenhum vira falha genérica
+ * (RULE-cloud-09).
+ */
+export type EntitlementDeniedState =
+  | 'no_subscription'
+  | 'identity_rejected'
+  | 'aioson_unavailable'
+  | 'subscription_expired';
+
 export interface WizardPrepareResult {
   ok: boolean;
+  /** Presente só quando a recusa é de direito/identidade (AC-cloud-02). */
+  entitlement?: EntitlementDeniedState;
   errorMessage?: string;
   data?: {
     checksum: string;
@@ -161,23 +230,81 @@ export interface WizardPrepareResult {
   };
 }
 
+/** Recusa tipada do core (IF-cloud-01) — nunca carrega o Bearer. */
+interface MarketplaceDenial {
+  ok: false;
+  reason: 'unauthenticated' | 'entitlement_required' | 'unavailable' | 'checksum_mismatch' | 'too_large';
+  code?: 'app_subscription_required' | 'app_subscription_expired';
+  message: string;
+}
+
+type PrepareOutcome =
+  | ({ ok?: true } & NonNullable<WizardPrepareResult['data']>)
+  | MarketplaceDenial;
+
+function mapMarketplaceDenial(denial: MarketplaceDenial): EntitlementDeniedState | null {
+  switch (denial.reason) {
+    case 'unauthenticated':
+      return 'identity_rejected';
+    case 'entitlement_required':
+      return denial.code === 'app_subscription_expired'
+        ? 'subscription_expired'
+        : 'no_subscription';
+    case 'unavailable':
+      return 'aioson_unavailable';
+    default:
+      // checksum_mismatch / too_large seguem no caminho genérico existente.
+      return null;
+  }
+}
+
 /**
  * Baixa o build publicado (checksum SHA-256 verificado core-side), lê o
  * manifest e o `.env.example` de dentro do tarball e devolve o formulário de
  * envs do step 2. Falha aqui nunca instala nada (BR-refound-02).
+ *
+ * AC-cloud-01 (RULE-cloud-01): o download viaja sob a identidade do dono —
+ * o Bearer é resolvido aqui, entra no input de `prepare` e não é persistido
+ * em lugar nenhum. A recusa volta tipada (IF-cloud-01) e vira um dos quatro
+ * estados de AC-cloud-02; quem decide entregar ou não o build é o aioson.com,
+ * nunca o painel.
  */
 export async function prepareWizardSession(sessionId: string): Promise<WizardPrepareResult> {
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
 
-  const result = await mutationCall<NonNullable<WizardPrepareResult['data']>>(
+  // Todas as causas de `owner-bearer` têm a mesma saída do dono — entrar de
+  // novo —, então convergem em identity_rejected. A razão entra como
+  // diagnóstico; nunca carrega o segredo.
+  const owner = await resolveOwnerBearer();
+  if (!owner.ok) {
+    return {
+      ok: false,
+      entitlement: 'identity_rejected',
+      errorMessage: `owner bearer ${owner.reason}`,
+    };
+  }
+
+  const result = await mutationCall<PrepareOutcome>(
     'installWizard.prepare',
-    { sessionId },
+    { sessionId, ownerBearer: owner.bearer },
   );
   if (!result.ok) {
-    return { ok: false, errorMessage: result.errorMessage };
+    return { ok: false, errorMessage: redactBearer(result.errorMessage, owner.bearer) };
   }
-  return { ok: true, data: result.data };
+
+  const outcome = result.data;
+  if (outcome.ok === false) {
+    const entitlement = mapMarketplaceDenial(outcome);
+    return {
+      ok: false,
+      ...(entitlement ? { entitlement } : {}),
+      errorMessage: redactBearer(outcome.message, owner.bearer),
+    };
+  }
+
+  const { ok: _ok, ...data } = outcome;
+  return { ok: true, data };
 }
 
 export async function getWizardSession(sessionId: string) {

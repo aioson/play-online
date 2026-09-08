@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
 import { ShellLayout } from '../../components/features/ShellLayout.js';
+import { NavItemsProvider } from '../../components/features/Sidebar.js';
+import { resolveChannelConfig } from '../../lib/channel-config.js';
+import { navItemsFor } from '../../lib/nav-items.js';
 import { prisma } from '../../lib/db.js';
 import { PrismaInstallationStore } from '../../lib/installation-store.js';
 import { getSession } from '../../lib/session.js';
@@ -33,14 +36,21 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   // Touch last_seen (throttled to 60s — no write storm under polling).
   void sessionStore.touchLastSeen(active.id, new Date());
 
+  // play-online-cloud Phase 2 (CAP-cloud-channel-config, AC-cloud-06): o
+  // layout resolve os canais da instalação e entrega à Sidebar só os itens
+  // que ela expõe. Com a config default, a nav é a mesma de sempre.
+  const channelConfig = resolveChannelConfig(process.env);
+
   return (
-    <ShellLayout
-      topbar={{
-        hostname: installation.vpsHostname,
-        ownerEmail: installation.ownerEmail,
-      }}
-    >
-      {children}
-    </ShellLayout>
+    <NavItemsProvider items={navItemsFor(channelConfig)}>
+      <ShellLayout
+        topbar={{
+          hostname: installation.vpsHostname,
+          ownerEmail: installation.ownerEmail,
+        }}
+      >
+        {children}
+      </ShellLayout>
+    </NavItemsProvider>
   );
 }

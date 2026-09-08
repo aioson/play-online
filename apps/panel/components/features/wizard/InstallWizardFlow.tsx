@@ -12,6 +12,7 @@ import {
   advanceWizardStep,
   cancelWizardSession,
   prepareWizardSession,
+  type EntitlementDeniedState,
   type WizardAuthBindingFailure,
   type WizardPrepareResult,
 } from '../../../lib/wizard-actions.js';
@@ -55,16 +56,21 @@ function useWizardSession(sessionId: string, initialStep: WizardStepId, initialH
   const [prepared, setPrepared] = useState<PreparedBuild | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [entitlementDenied, setEntitlementDenied] = useState<EntitlementDeniedState | null>(null);
   const [bindingFailure, setBindingFailure] = useState<WizardAuthBindingFailure | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const prepare = useCallback(async () => {
     setPreparing(true);
     setError(null);
+    setEntitlementDenied(null);
     const result = await prepareWizardSession(sessionId);
     setPreparing(false);
     if (!result.ok || !result.data) {
-      setError(result.errorMessage ?? t('prepareFailed'));
+      // AC-cloud-02 (RULE-cloud-09): a recusa tipada tem tela própria com a
+      // saída dela; só o resto cai na mensagem genérica.
+      if (!result.ok && result.entitlement) setEntitlementDenied(result.entitlement);
+      else setError(result.errorMessage ?? t('prepareFailed'));
       return;
     }
     const build = result.data;
@@ -78,9 +84,12 @@ function useWizardSession(sessionId: string, initialStep: WizardStepId, initialH
     });
   }, [sessionId, t]);
 
+  // `!error && !entitlementDenied` segura o refetch: sem isso a falha do
+  // prepare re-dispararia o download sozinha em loop — e um estado de direito
+  // recusado só pode tentar de novo pela saída explícita da própria tela.
   useEffect(() => {
-    if (step === 'envs' && !prepared && !preparing) void prepare();
-  }, [step, prepared, preparing, prepare]);
+    if (step === 'envs' && !prepared && !preparing && !error && !entitlementDenied) void prepare();
+  }, [step, prepared, preparing, error, entitlementDenied, prepare]);
 
   const advance = (
     action: 'advance' | 'skip_auth' | 'start_install',
@@ -138,6 +147,8 @@ function useWizardSession(sessionId: string, initialStep: WizardStepId, initialH
     prepared,
     preparing,
     error,
+    entitlementDenied,
+    retryPrepare: () => void prepare(),
     bindingFailure,
     advance,
     advanceAuth,
@@ -162,11 +173,33 @@ export function InstallWizardFlow({
     prepared,
     preparing,
     error,
+    entitlementDenied,
+    retryPrepare,
     bindingFailure,
     advance,
     advanceAuth,
     nav,
   } = useWizardSession(sessionId, initialStep, initialHostname);
+
+  // AC-cloud-02: a recusa de direito substitui o step inteiro — nada foi
+  // baixado, então não há formulário a mostrar; só a saída do estado.
+  if (entitlementDenied) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-6">
+        <WizardHeader
+          appSlug={appSlug}
+          version={version}
+          step={step}
+          skipAuth={requiresAuthEmbedded}
+        />
+        <EntitlementDeniedNotice
+          state={entitlementDenied}
+          onRetry={retryPrepare}
+          {...nav}
+        />
+      </div>
+    );
+  }
 
   return (
     // Formulário de coluna única. A largura vinha do layout compartilhado, que
@@ -232,6 +265,68 @@ function StepError({ message }: { message: string | null }) {
     <p className="rounded-sm border border-danger/30 bg-danger/5 p-3 text-sm text-danger" role="alert">
       {message}
     </p>
+  );
+}
+
+/** As chaves de `wizard.entitlement` por estado tipado (AC-cloud-02). */
+const ENTITLEMENT_KEY: Record<EntitlementDeniedState, string> = {
+  no_subscription: 'noSubscription',
+  identity_rejected: 'identityRejected',
+  aioson_unavailable: 'unavailable',
+  subscription_expired: 'expired',
+};
+
+/**
+ * AC-cloud-02 (RULE-cloud-09) — os quatro estados textualmente distintos da
+ * recusa de download, cada um com a própria saída: assinar (no_subscription),
+ * reautenticar (identity_rejected), tentar de novo (aioson_unavailable) e
+ * renovar (subscription_expired). Nada foi baixado em nenhum deles
+ * (RULE-cloud-01) — quem recusou foi o aioson.com, nunca o painel.
+ */
+function EntitlementDeniedNotice({
+  state,
+  onRetry,
+  ...nav
+}: StepNavProps & { state: EntitlementDeniedState; onRetry: () => void }) {
+  const t = useTranslations('wizard');
+  const tCommon = useTranslations('common');
+  const key = ENTITLEMENT_KEY[state];
+  const externalCtaClass =
+    'inline-flex items-center rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-fg transition-opacity hover:opacity-90';
+
+  return (
+    <section
+      className="space-y-4 rounded-md border border-border bg-card p-5"
+      data-entitlement={state}
+      role="alert"
+    >
+      <StepSection title={t(`entitlement.${key}.title`)} body={t(`entitlement.${key}.body`)} />
+      <div className="flex justify-end gap-2">
+        <Button variant="ghost" size="sm" onClick={nav.onCancel} disabled={nav.isPending}>
+          {tCommon('cancel')}
+        </Button>
+        {state === 'aioson_unavailable' && (
+          <Button size="sm" onClick={onRetry} disabled={nav.isPending}>
+            {t(`entitlement.${key}.cta`)}
+          </Button>
+        )}
+        {state === 'identity_rejected' && (
+          <a href="/login" className={externalCtaClass}>
+            {t(`entitlement.${key}.cta`)}
+          </a>
+        )}
+        {(state === 'no_subscription' || state === 'subscription_expired') && (
+          <a
+            href="https://aioson.com"
+            target="_blank"
+            rel="noreferrer"
+            className={externalCtaClass}
+          >
+            {t(`entitlement.${key}.cta`)}
+          </a>
+        )}
+      </div>
+    </section>
   );
 }
 

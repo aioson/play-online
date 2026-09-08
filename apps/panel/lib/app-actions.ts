@@ -2,10 +2,13 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { redactBearer } from './aioson-com-client.js';
 import { prisma } from './db.js';
 import { mutationCall } from './internal-api.js';
+import { resolveOwnerBearer } from './owner-bearer.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
+import type { EntitlementDeniedState } from './wizard-actions.js';
 
 // Phase 3 (panel-ui-core, slice 32) — Per-app actions.
 // Server Actions invoked from AppActionsMenu / UninstallConfirm. Each
@@ -52,6 +55,38 @@ export async function startAppAction(slug: string): Promise<AppActionState> {
 export interface UpdateAppState extends AppActionState {
   /** True quando o update falhou e a versão anterior voltou a servir. */
   restored?: boolean;
+  /** Presente só quando a recusa é de direito/identidade (AC-cloud-02). */
+  entitlement?: EntitlementDeniedState;
+}
+
+/**
+ * Recusa tipada do core (IF-cloud-01) — nunca carrega o Bearer. Duplicada de
+ * `wizard-actions.ts` porque um módulo `'use server'` só pode exportar funções
+ * async; o mapper síncrono não tem como ser compartilhado de lá.
+ */
+interface MarketplaceDenial {
+  ok: false;
+  reason: 'unauthenticated' | 'entitlement_required' | 'unavailable' | 'checksum_mismatch' | 'too_large';
+  code?: 'app_subscription_required' | 'app_subscription_expired';
+  message: string;
+}
+
+type UpdateOutcome = { ok: true; slug: string } | MarketplaceDenial;
+
+function mapMarketplaceDenial(denial: MarketplaceDenial): EntitlementDeniedState | null {
+  switch (denial.reason) {
+    case 'unauthenticated':
+      return 'identity_rejected';
+    case 'entitlement_required':
+      return denial.code === 'app_subscription_expired'
+        ? 'subscription_expired'
+        : 'no_subscription';
+    case 'unavailable':
+      return 'aioson_unavailable';
+    default:
+      // checksum_mismatch / too_large seguem no caminho genérico existente.
+      return null;
+  }
 }
 
 /**
@@ -59,6 +94,13 @@ export interface UpdateAppState extends AppActionState {
  * O core busca o build publicado da versão-alvo (checksum verificado), roda
  * o LifecycleUpdate preservando a porta e, em falha, restaura o backup —
  * `restored` sinaliza isso na UI (BR-refound-03).
+ *
+ * AC-cloud-01 (RULE-cloud-01): atualizar é baixar, então a atualização viaja
+ * sob a identidade do dono — o Bearer é resolvido aqui, entra no input e não é
+ * persistido. A recusa do aioson.com chega como resultado tipado dentro do
+ * envelope de transporte (`result.ok` do transporte fica `true`) e vira um dos
+ * quatro estados de AC-cloud-02; quem decide entregar o build é o aioson.com,
+ * nunca o painel.
  */
 export async function updateAppAction(
   slug: string,
@@ -67,16 +109,38 @@ export async function updateAppAction(
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
 
-  const result = await mutationCall<{ ok: true; slug: string }>(
+  // Todas as causas de `owner-bearer` têm a mesma saída do dono — entrar de
+  // novo —, então convergem em identity_rejected sem tocar o core.
+  const owner = await resolveOwnerBearer();
+  if (!owner.ok) {
+    return {
+      ok: false,
+      entitlement: 'identity_rejected',
+      errorMessage: `owner bearer ${owner.reason}`,
+    };
+  }
+
+  const result = await mutationCall<UpdateOutcome>(
     'apps.updateFromMarketplace',
-    { slug, version, actorUserId: actor },
+    { slug, version, actorUserId: actor, ownerBearer: owner.bearer },
   );
 
   if (!result.ok) {
+    const errorMessage = redactBearer(result.errorMessage, owner.bearer);
     return {
       ok: false,
-      errorMessage: result.errorMessage,
-      restored: result.errorMessage.includes('versão anterior restaurada'),
+      errorMessage,
+      restored: errorMessage.includes('versão anterior restaurada'),
+    };
+  }
+
+  const outcome = result.data;
+  if (outcome.ok === false) {
+    const entitlement = mapMarketplaceDenial(outcome);
+    return {
+      ok: false,
+      ...(entitlement ? { entitlement } : {}),
+      errorMessage: redactBearer(outcome.message, owner.bearer),
     };
   }
 

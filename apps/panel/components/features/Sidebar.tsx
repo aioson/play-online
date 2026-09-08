@@ -1,5 +1,6 @@
 'use client';
 
+import { createContext, useContext, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -14,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { NAV_ITEMS, type NavIconName } from '../../lib/nav-items.js';
+import { NAV_ITEMS, type NavIconName, type NavItem } from '../../lib/nav-items.js';
 import { cn } from '../../lib/cn.js';
 
 // Refoundation Phase 1 (AC-refound-01) — nav curada dos dois canais.
@@ -35,9 +36,27 @@ const ICONS: Record<NavIconName, LucideIcon> = {
   logs: ScrollText,
 };
 
+// play-online-cloud Phase 2 (CAP-cloud-channel-config, AC-cloud-06): a barra
+// recebe do layout os itens que a instalação expõe — com `PLAY_CHANNELS`
+// desligando o Repositório, a entrada não é renderizada. O contexto (em vez de
+// prop direta) atravessa o ShellLayout sem acoplá-lo à config de canais; o
+// fallback NAV_ITEMS mantém a nav completa fora do route group autenticado.
+const NavItemsContext = createContext<readonly NavItem[]>(NAV_ITEMS);
+
+export function NavItemsProvider({
+  items,
+  children,
+}: {
+  items: readonly NavItem[];
+  children: ReactNode;
+}) {
+  return <NavItemsContext.Provider value={items}>{children}</NavItemsContext.Provider>;
+}
+
 export function Sidebar() {
   const t = useTranslations('shell.nav');
   const pathname = usePathname();
+  const items = useContext(NavItemsContext);
 
   return (
     // Sem `h-full`: o pai é `min-h-screen`, altura mínima e não definida, então
@@ -49,7 +68,7 @@ export function Sidebar() {
       aria-label="Primary"
     >
       <ul className="space-y-1">
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const Icon = ICONS[item.icon];
           const current = isCurrent(pathname, item.href);
           return (

@@ -12,6 +12,7 @@ import {
 import { TwoFactorCard } from '../../../components/features/TwoFactorCard.js';
 import { AppearanceCard } from '../../../components/features/AppearanceCard.js';
 import { getAppearance } from '../../../lib/theme.js';
+import { resolveChannelConfig } from '../../../lib/channel-config.js';
 
 // Phase 3 (panel-ui-core, slice 35) — Settings.
 // Architect Phase 3 round 2: Settings started **read-only in v1** (operator
@@ -45,6 +46,21 @@ export default async function SettingsPage() {
   const installRoot = process.env.AIOSON_PLAY_ONLINE_ROOT ?? '/opt/aioson/play-online';
   const caddyAdminUrl = process.env.CADDY_ADMIN_URL ?? '';
   const caddyStateDir = process.env.CADDY_STATE_DIR ?? '';
+
+  // play-online-cloud Phase 2 (AC-cloud-06, AC-cloud-07) — o que ESTA
+  // instalação expõe, lido do `.env` gravado pelo instalador. Read-only de
+  // propósito (RULE-cloud-04): nenhuma ação do painel religa canal ou muda a
+  // borda — só quem opera o VPS.
+  const channelConfig = resolveChannelConfig(process.env);
+  const edgeTarget = process.env.PLAY_EDGE_TARGET?.trim() || null;
+  const releaseVersion = process.env.PLAY_RELEASE_VERSION?.trim() || null;
+  const channelLabels = channelConfig.channels
+    .map((channel) =>
+      channel === 'catalog'
+        ? t('installation.channelCatalog')
+        : t('installation.channelRepository'),
+    )
+    .join(' + ');
 
   return (
     <div className="space-y-6">
@@ -88,6 +104,17 @@ export default async function SettingsPage() {
           ) : (
             <p className="text-muted">{t('installation.empty')}</p>
           )}
+          <Row label={t('installation.channelsLabel')} value={channelLabels} />
+          <Row
+            label={t('installation.edgeTargetLabel')}
+            value={edgeTarget ?? t('installation.edgeTargetDirect')}
+            mono={edgeTarget != null}
+          />
+          <Row
+            label={t('installation.releaseVersionLabel')}
+            value={releaseVersion ?? t('installation.releaseVersionUnknown')}
+            mono={releaseVersion != null}
+          />
         </CardContent>
       </Card>
 

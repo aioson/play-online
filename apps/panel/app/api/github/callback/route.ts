@@ -1,10 +1,18 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '../../../../lib/db.js';
+import { resolveChannelConfig } from '../../../../lib/channel-config.js';
 
 const GITHUB_CLIENT_ID = process.env.GITHUB_CLIENT_ID ?? '';
 const GITHUB_CLIENT_SECRET = process.env.GITHUB_CLIENT_SECRET ?? '';
 
 export async function GET(request: NextRequest) {
+  // AC-cloud-06 (RULE-cloud-04, BR-cloud-09) — com o canal Repositório
+  // desligado nesta instalação a rota não existe: 404 antes de ler o `code`
+  // ou trocar qualquer token, para o OAuth não religar o canal por fora.
+  if (!resolveChannelConfig(process.env).repositoryEnabled) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   const code = request.nextUrl.searchParams.get('code');
   if (!code) {
     return NextResponse.redirect(new URL('/install?error=no_code', request.url));

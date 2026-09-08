@@ -78,6 +78,19 @@ export interface InstallInput {
   hostname?: string;
   /** Opt out of HSTS for this hostname (AC-CP-06). */
   disableHsts?: boolean;
+  /**
+   * play-online-cloud Phase 1 (CAP-cloud-catalog-free-account, AC-cloud-04) —
+   * how the catalog priced this app on the card the owner clicked. Optional
+   * because an install that did not come from the catalog (repository channel,
+   * local tarball, CLI) has nothing to say here, and because the listing is
+   * free to answer without the field.
+   *
+   * Recording it is the whole of what this pipeline does with it. It is never
+   * an entitlement: the right to a paid app is the aioson.com's answer, asked
+   * for before the download ever reaches step 5 (RULE-cloud-01), so no step
+   * below branches on this value.
+   */
+  catalogPricing?: 'free' | 'paid';
 }
 
 export interface InstallSuccess {
@@ -147,6 +160,14 @@ export class LifecycleInstall {
           ? { authBindingId: wizardBindingId, authBindingStatus: (input.hostname ? 'active' : 'origin_pending') as 'active' | 'origin_pending' }
           : {};
 
+      // play-online-cloud (AC-cloud-04): the FREE/PAID marking the catalog put
+      // on the card travels with the wizard session, so the row is born
+      // knowing it. Absent stays absent — a row without the column never means
+      // "free", it means this install had no catalog listing behind it.
+      const catalogPricing = input.catalogPricing
+        ? { catalogPricing: input.catalogPricing }
+        : {};
+
       // Step 2 — create apps row (status=installing).
       currentStep = 'create_app_row';
       const app = await this.deps.prisma.app.create({
@@ -158,6 +179,7 @@ export class LifecycleInstall {
           manifestSnapshot: manifest.snapshot as object,
           status: 'installing',
           ...authBinding,
+          ...catalogPricing,
         },
         select: { id: true },
       });

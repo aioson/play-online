@@ -11,12 +11,20 @@ import {
   probeHostnameAction,
   retryCertAction,
   retryOriginSyncAction,
+  type DnsProbeStatus,
 } from '../../lib/domain-actions.js';
 
 // Refoundation Phase 2 (AC-refound-04, BR-refound-01, BR-refound-08) — guia de
-// três passos: mostrar o IP do VPS → validar a propagação → emitir HTTPS.
-// Nenhum registro é criado em provedor: o cliente cria o A/CNAME e o painel
+// três passos: mostrar o destino do DNS → validar a propagação → emitir HTTPS.
+// Nenhum registro é criado em provedor: o cliente cria o registro e o painel
 // confere. Quando o TLS falha, o vhost segue em HTTP-only com "tentar agora".
+//
+// play-online-cloud Phase 2 (CAP-cloud-managed-hint, AC-cloud-07) — o guia tem
+// dois modos, decididos pelo `domains.target` do core (BR-cloud-10): no modo IP
+// tudo segue como hoje; no modo borda o registro é um CNAME para o destino
+// configurado, sem campo de IP manual, e o passo 3 explica que o HTTPS é
+// emitido pela borda depois da propagação — sem "tentar agora" local, porque o
+// certificado não é deste VPS.
 //
 // auth-servico-embarcado Phase 3 (CAP-ase-origin-sync, AC-ase-15) — quando o
 // bind conclui no Caddy mas a origem não chega ao Auth, o guia mostra "origem
@@ -28,23 +36,27 @@ export interface DomainAppOption {
   port: number | null;
 }
 
+/** O modo do guia, já resolvido no server component da página (IF-cloud-04). */
+export type DomainTargetMode =
+  | { kind: 'ip'; detectedIp: string | null }
+  | { kind: 'cname'; target: string };
+
 export interface DomainConnectFlowProps {
   apps: DomainAppOption[];
-  detectedIp: string | null;
-  detectionFailed: boolean;
+  target: DomainTargetMode;
 }
 
 type Phase = 'dns' | 'bound';
 
-/** Estado do guia: IP → hostname/app → probe → bind → acompanhamento do TLS. */
-function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
+/** Estado do guia: destino → hostname/app → probe → bind → acompanhamento. */
+function useDomainConnect(apps: DomainAppOption[], target: DomainTargetMode) {
   const t = useTranslations('domains.connect');
-  const [ip, setIp] = useState(detectedIp ?? '');
+  const [ip, setIp] = useState(target.kind === 'ip' ? (target.detectedIp ?? '') : '');
   const [slug, setSlug] = useState(apps[0]?.slug ?? '');
   const [hostname, setHostnameState] = useState('');
-  const [probe, setProbe] = useState<{ status: DnsStatus; resolvedIps: string[] }>({
+  const [probe, setProbe] = useState<{ status: DnsProbeStatus | null; resolvedValues: string[] }>({
     status: null,
-    resolvedIps: [],
+    resolvedValues: [],
   });
   const [phase, setPhase] = useState<Phase>('dns');
   const [certStatus, setCertStatus] = useState<string | null>(null);
@@ -54,6 +66,10 @@ function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
 
   const selectedApp = apps.find((a) => a.slug === slug) ?? null;
   const normalizedHostname = () => hostname.trim().toLowerCase();
+  const expected = () =>
+    target.kind === 'cname'
+      ? ({ kind: 'cname', value: target.target } as const)
+      : ({ kind: 'ip', value: ip.trim() } as const);
 
   return {
     ip,
@@ -63,7 +79,7 @@ function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
     hostname,
     setHostname: (value: string) => {
       setHostnameState(value);
-      setProbe({ status: null, resolvedIps: [] });
+      setProbe({ status: null, resolvedValues: [] });
     },
     probe,
     selectedApp,
@@ -74,14 +90,14 @@ function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
     runProbe: () => {
       setError(null);
       startTransition(async () => {
-        const result = await probeHostnameAction(normalizedHostname(), ip.trim());
+        const result = await probeHostnameAction(normalizedHostname(), expected());
         if (!result.ok) {
           setError(result.errorMessage ?? t('probeFailed'));
           return;
         }
         setProbe({
-          status: (result.status ?? null) as DnsStatus,
-          resolvedIps: result.resolvedIps ?? [],
+          status: result.status ?? null,
+          resolvedValues: result.resolvedValues ?? [],
         });
       });
     },
@@ -121,8 +137,9 @@ function useDomainConnect(apps: DomainAppOption[], detectedIp: string | null) {
   };
 }
 
-export function DomainConnectFlow({ apps, detectedIp, detectionFailed }: DomainConnectFlowProps) {
-  const flow = useDomainConnect(apps, detectedIp);
+export function DomainConnectFlow({ apps, target }: DomainConnectFlowProps) {
+  const flow = useDomainConnect(apps, target);
+  const edgeMode = target.kind === 'cname';
 
   return (
     <div className="space-y-4">
@@ -132,18 +149,23 @@ export function DomainConnectFlow({ apps, detectedIp, detectionFailed }: DomainC
         </p>
       )}
 
-      <PointDomainStep
-        ip={flow.ip}
-        hostname={flow.hostname}
-        detectionFailed={detectionFailed}
-        onIpChange={flow.setIp}
-      />
+      {edgeMode ? (
+        <PointCnameStep edgeTarget={target.target} hostname={flow.hostname} />
+      ) : (
+        <PointDomainStep
+          ip={flow.ip}
+          hostname={flow.hostname}
+          detectionFailed={target.kind === 'ip' && target.detectedIp === null}
+          onIpChange={flow.setIp}
+        />
+      )}
 
       <ValidatePropagationStep
         apps={apps}
         slug={flow.slug}
         hostname={flow.hostname}
-        ip={flow.ip}
+        expectedValue={edgeMode ? target.target : flow.ip}
+        edgeMode={edgeMode}
         probe={flow.probe}
         selectedApp={flow.selectedApp}
         isPending={flow.isPending}
@@ -154,13 +176,17 @@ export function DomainConnectFlow({ apps, detectedIp, detectionFailed }: DomainC
         onBind={flow.runBind}
       />
 
-      <HttpsStep
-        bound={flow.phase === 'bound'}
-        hostname={flow.hostname}
-        certStatus={flow.certStatus}
-        isPending={flow.isPending}
-        onRetry={flow.runRetryCert}
-      />
+      {edgeMode ? (
+        <EdgeHttpsStep bound={flow.phase === 'bound'} hostname={flow.hostname} />
+      ) : (
+        <HttpsStep
+          bound={flow.phase === 'bound'}
+          hostname={flow.hostname}
+          certStatus={flow.certStatus}
+          isPending={flow.isPending}
+          onRetry={flow.runRetryCert}
+        />
+      )}
 
       {flow.phase === 'bound' && flow.originPending && (
         <OriginSyncNotice isPending={flow.isPending} onRetry={flow.runRetryOriginSync} />
@@ -212,17 +238,6 @@ function PointDomainStep({
   onIpChange: (value: string) => void;
 }) {
   const t = useTranslations('domains.connect');
-  const [copied, setCopied] = useState(false);
-
-  const copyIp = async () => {
-    try {
-      await navigator.clipboard.writeText(ip);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   return (
     <StepCard step={1} title={t('step1.title')} body={t('step1.body')}>
@@ -246,29 +261,79 @@ function PointDomainStep({
             className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
             aria-label={t('step1.ipLabel')}
           />
-          <Button variant="outline" size="md" onClick={copyIp} disabled={!ip} aria-label={t('step1.copy')}>
-            {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-          </Button>
+          <CopyButton value={ip} label={t('step1.copy')} />
         </div>
       </label>
-      <DnsRecordPreview hostname={hostname} ip={ip} />
+      <DnsRecordPreview type="A" hostname={hostname} value={ip} />
     </StepCard>
   );
 }
 
+/**
+ * AC-cloud-07 — modo borda: a instalação vive atrás de `PLAY_EDGE_TARGET`, o
+ * cliente cria um CNAME para a borda e não digita IP nenhum. O destino é
+ * read-only porque quem o define é a operação do VPS, não o guia.
+ */
+function PointCnameStep({ edgeTarget, hostname }: { edgeTarget: string; hostname: string }) {
+  const t = useTranslations('domains.connect');
+
+  return (
+    <StepCard step={1} title={t('edge.step1.title')} body={t('edge.step1.body')}>
+      <div className="text-sm">
+        <span className="mb-1 block font-medium">{t('edge.step1.targetLabel')}</span>
+        <div className="flex gap-2">
+          <output className="block w-full truncate rounded border border-border bg-bg px-3 py-2 font-mono text-sm">
+            {edgeTarget}
+          </output>
+          <CopyButton value={edgeTarget} label={t('edge.step1.copy')} />
+        </div>
+      </div>
+      <DnsRecordPreview type="CNAME" hostname={hostname} value={edgeTarget} />
+    </StepCard>
+  );
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <Button variant="outline" size="md" onClick={copy} disabled={!value} aria-label={label}>
+      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+    </Button>
+  );
+}
+
 /** O registro exato que o cliente copia para o provedor de DNS. */
-function DnsRecordPreview({ hostname, ip }: { hostname: string; ip: string }) {
+function DnsRecordPreview({
+  type,
+  hostname,
+  value,
+}: {
+  type: 'A' | 'CNAME';
+  hostname: string;
+  value: string;
+}) {
   const t = useTranslations('domains.connect');
   return (
     <div className="rounded-sm border border-border bg-bg p-3 text-sm">
       <p className="font-medium">{t('step1.recordTitle')}</p>
       <dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-4 gap-y-1 font-mono text-xs">
         <dt className="text-muted">{t('step1.recordType')}</dt>
-        <dd>A</dd>
+        <dd>{type}</dd>
         <dt className="text-muted">{t('step1.recordName')}</dt>
         <dd>{hostname || t('step1.recordNamePlaceholder')}</dd>
         <dt className="text-muted">{t('step1.recordValue')}</dt>
-        <dd>{ip || '—'}</dd>
+        <dd>{value || '—'}</dd>
         <dt className="text-muted">{t('step1.recordTtl')}</dt>
         <dd>{t('step1.recordTtlValue')}</dd>
       </dl>
@@ -277,11 +342,55 @@ function DnsRecordPreview({ hostname, ip }: { hostname: string; ip: string }) {
   );
 }
 
+/**
+ * Badge de propagação do modo borda. O `DnsStatusBadge` do wizard fala de IPs
+ * (`wrong_ip`, "DNS aponta para {ip}"); aqui a pergunta é de CNAME, então o
+ * estado `wrong_target` ganha as próprias vozes em vez de fingir ser um IP.
+ */
+function CnameStatusBadge({
+  status,
+  resolvedTargets,
+  expectedTarget,
+}: {
+  status: DnsProbeStatus | null;
+  resolvedTargets: string[];
+  expectedTarget: string;
+}) {
+  const t = useTranslations('domains.connect');
+
+  if (!status) return null;
+
+  const styles: Record<string, string> = {
+    resolved: 'border-success/40 bg-success/10 text-fg',
+    wrong_target: 'border-danger/40 bg-danger/10 text-fg',
+    unresolved: 'border-warning/40 bg-warning/10 text-fg',
+  };
+  const icons: Record<string, string> = { resolved: '✅', wrong_target: '❌', unresolved: '⏳' };
+
+  return (
+    <div
+      className={`rounded border p-3 text-sm ${styles[status] ?? ''}`}
+      role="status"
+      aria-live="polite"
+    >
+      <span className="mr-1.5">{icons[status]}</span>
+      {status === 'resolved' && t('edge.probe.resolved')}
+      {status === 'wrong_target' &&
+        t('edge.probe.wrongTarget', {
+          actual: resolvedTargets.join(', ') || '?',
+          expected: expectedTarget,
+        })}
+      {status === 'unresolved' && t('edge.probe.unresolved')}
+    </div>
+  );
+}
+
 function ValidatePropagationStep({
   apps,
   slug,
   hostname,
-  ip,
+  expectedValue,
+  edgeMode,
   probe,
   selectedApp,
   isPending,
@@ -294,8 +403,10 @@ function ValidatePropagationStep({
   apps: DomainAppOption[];
   slug: string;
   hostname: string;
-  ip: string;
-  probe: { status: DnsStatus; resolvedIps: string[] };
+  /** IP digitado no modo IP; destino da borda no modo CNAME. */
+  expectedValue: string;
+  edgeMode: boolean;
+  probe: { status: DnsProbeStatus | null; resolvedValues: string[] };
   selectedApp: DomainAppOption | null;
   isPending: boolean;
   alreadyBound: boolean;
@@ -305,7 +416,7 @@ function ValidatePropagationStep({
   onBind: () => void;
 }) {
   const t = useTranslations('domains.connect');
-  const canProbe = ip.trim() !== '' && hostname.trim() !== '';
+  const canProbe = expectedValue.trim() !== '' && hostname.trim() !== '';
   const canBind = probe.status === 'resolved' && selectedApp?.port != null;
 
   return (
@@ -344,7 +455,19 @@ function ValidatePropagationStep({
         </select>
       </label>
 
-      <DnsStatusBadge status={probe.status} resolvedIps={probe.resolvedIps} expectedIp={ip} />
+      {edgeMode ? (
+        <CnameStatusBadge
+          status={probe.status}
+          resolvedTargets={probe.resolvedValues}
+          expectedTarget={expectedValue}
+        />
+      ) : (
+        <DnsStatusBadge
+          status={probe.status as DnsStatus}
+          resolvedIps={probe.resolvedValues}
+          expectedIp={expectedValue}
+        />
+      )}
 
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={onProbe} disabled={!canProbe || isPending}>
@@ -404,6 +527,29 @@ function HttpsStep({
       <Button size="sm" variant="outline" onClick={onRetry} disabled={isPending}>
         {httpOnly ? t('step3.retryNow') : t('step3.checkNow')}
       </Button>
+    </StepCard>
+  );
+}
+
+/**
+ * AC-cloud-07 — passo 3 do modo borda: o certificado é emitido pela borda
+ * quando o CNAME propaga, então não existe "tentar agora" local — forçar o
+ * scheduler de TLS deste VPS não emite o certificado de quem termina o
+ * tráfego lá fora.
+ */
+function EdgeHttpsStep({ bound, hostname }: { bound: boolean; hostname: string }) {
+  const t = useTranslations('domains.connect');
+
+  return (
+    <StepCard step={3} title={t('step3.title')} body={t('edge.step3.body')}>
+      {bound ? (
+        <p className="flex items-start gap-2 rounded-sm border border-success/30 bg-success/5 p-3 text-sm">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+          <span>{t('edge.step3.issuing', { hostname })}</span>
+        </p>
+      ) : (
+        <p className="text-sm text-muted">{t('step3.waiting')}</p>
+      )}
     </StepCard>
   );
 }

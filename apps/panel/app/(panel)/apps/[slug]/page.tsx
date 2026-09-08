@@ -94,14 +94,19 @@ export default async function AppDetailPage({
     const catalog = owner.ok
       ? await fetchMarketplaceCatalog(owner.bearer, aiosonComBaseUrl())
       : null;
+    // AC-cloud-02: o direito vem da linha do Catálogo desta consulta — nunca
+    // do `catalog_pricing` gravado no install, que BR-cloud-05 torna obsoleto
+    // a qualquer cancelamento. `expired`/`missing` num app PAID tiram a
+    // oferta do card ("assinatura vencida", sem Atualizar nem Reinstalar).
+    const catalogEntry =
+      catalog?.ok === true
+        ? catalog.apps.find((entry) => entry.slug === app.slug)
+        : undefined;
     const lookup: PublishedVersionLookup =
       catalog?.ok === true
-        ? {
-            consulted: true,
-            version: catalog.apps.find((entry) => entry.slug === app.slug)?.version ?? null,
-          }
+        ? { consulted: true, version: catalogEntry?.version ?? null }
         : { consulted: false };
-    updateAvailability = resolveUpdateAvailability(app.version, lookup);
+    updateAvailability = resolveUpdateAvailability(app.version, lookup, catalogEntry?.entitlement);
   }
 
   // Banco gerenciado (AC-refound-06) — serve apps dos dois canais. A API

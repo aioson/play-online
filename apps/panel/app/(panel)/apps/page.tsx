@@ -5,6 +5,7 @@ import { prisma } from '../../../lib/db.js';
 import { AppLauncherTile } from '../../../components/features/AppLauncherTile.js';
 import { AppsAutoRefresh } from '../../../components/features/AppsAutoRefresh.js';
 import { PUBLISH_CHANNELS } from '../../../lib/nav-items.js';
+import { resolveChannelConfig } from '../../../lib/channel-config.js';
 
 // Refoundation Phase 1 (AC-refound-01) — o dashboard apresenta exatamente
 // duas entradas de publicação: "Instalar do Catálogo" (build publicado no
@@ -13,9 +14,15 @@ import { PUBLISH_CHANNELS } from '../../../lib/nav-items.js';
 // IDE/terminal (RULE-refound-04). No estado vazio as duas entradas são os
 // CTAs primários; com apps instalados o grid segue sendo o widget focal
 // (rule management-home-widgets).
+//
+// play-online-cloud Phase 2 (CAP-cloud-channel-config, AC-cloud-06): com o
+// canal Repositório desligado em `PLAY_CHANNELS` (RULE-cloud-04), o header e
+// o estado vazio mostram só "Instalar do Catálogo"; com a config default nada
+// muda (AC-refound-01 intacto).
 
 export default async function AppsPage() {
   const t = await getTranslations('apps');
+  const channelConfig = resolveChannelConfig(process.env);
   const apps = await prisma.app.findMany({
     orderBy: { updatedAt: 'desc' },
     include: {
@@ -45,18 +52,20 @@ export default async function AppsPage() {
               <Store className="h-4 w-4" aria-hidden="true" />
               {t('channels.catalog.cta')}
             </Link>
-            <Link
-              href={PUBLISH_CHANNELS.repository}
-              className="flex items-center gap-1.5 rounded-sm border border-border px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-primary-ink hover:text-primary-ink"
-            >
-              <GitBranch className="h-4 w-4" aria-hidden="true" />
-              {t('channels.repository.cta')}
-            </Link>
+            {channelConfig.repositoryEnabled && (
+              <Link
+                href={PUBLISH_CHANNELS.repository}
+                className="flex items-center gap-1.5 rounded-sm border border-border px-4 py-2 text-sm font-semibold text-fg transition-colors hover:border-primary-ink hover:text-primary-ink"
+              >
+                <GitBranch className="h-4 w-4" aria-hidden="true" />
+                {t('channels.repository.cta')}
+              </Link>
+            )}
           </div>
         </header>
 
         {apps.length === 0 ? (
-          <ChannelPicker />
+          <ChannelPicker repositoryEnabled={channelConfig.repositoryEnabled} />
         ) : (
           <AppsGrid
             apps={apps.map((app) => ({
@@ -73,11 +82,15 @@ export default async function AppsPage() {
   );
 }
 
-/** Estado vazio: as duas entradas de publicação como CTAs primários. */
-async function ChannelPicker() {
+/**
+ * Estado vazio: as entradas de publicação da instalação como CTAs primários —
+ * as duas na config default, só o Catálogo com o Repositório desligado
+ * (AC-cloud-06).
+ */
+async function ChannelPicker({ repositoryEnabled }: { repositoryEnabled: boolean }) {
   const t = await getTranslations('apps.channels');
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className={repositoryEnabled ? 'grid gap-4 sm:grid-cols-2' : 'grid max-w-xl gap-4'}>
       <ChannelCard
         href={PUBLISH_CHANNELS.catalog}
         icon={<Store className="h-6 w-6" aria-hidden="true" />}
@@ -86,13 +99,15 @@ async function ChannelPicker() {
         cta={t('catalog.cta')}
         primary
       />
-      <ChannelCard
-        href={PUBLISH_CHANNELS.repository}
-        icon={<GitBranch className="h-6 w-6" aria-hidden="true" />}
-        title={t('repository.title')}
-        body={t('repository.body')}
-        cta={t('repository.cta')}
-      />
+      {repositoryEnabled && (
+        <ChannelCard
+          href={PUBLISH_CHANNELS.repository}
+          icon={<GitBranch className="h-6 w-6" aria-hidden="true" />}
+          title={t('repository.title')}
+          body={t('repository.body')}
+          cta={t('repository.cta')}
+        />
+      )}
     </div>
   );
 }

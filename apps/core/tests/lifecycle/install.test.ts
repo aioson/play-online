@@ -229,6 +229,44 @@ describe('LifecycleInstall — happy path', () => {
       metadata: { port, healthcheck_healthy: true, healthcheck_status: 200 },
     });
   });
+
+  // play-online-cloud (AC-cloud-10, RULE-cloud-03, RULE-cloud-11): a instância
+  // hospedada roda a mesma release e o mesmo pipeline de instalação da VPS. O
+  // modo hospedagem só configura o produto por variáveis de ambiente
+  // (IF-cloud-07); nada aqui lê PLAY_CHANNELS, PLAY_EDGE_TARGET ou quota, e um
+  // app instalado num tenant passa pelos mesmos 13 passos — download com a
+  // identidade do dono, extração, .env, PM2 e healthcheck — até `running`.
+  it('AC-cloud-10 o tenant hospedado instala pelo mesmo pipeline (PM2 + healthcheck) que a VPS, sem nenhum passo condicionado ao ambiente', async () => {
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+    const hostedEnv = {
+      ...process.env,
+      PLAY_CHANNELS: 'catalog',
+      PLAY_EDGE_TARGET: 'edge.play.example.test',
+      PLAY_FREE_APP_QUOTA: '3',
+    };
+    const previousEnv = process.env;
+    process.env = hostedEnv;
+    try {
+      const { deps, prisma, pm2Client, envWriter } = makeDeps({
+        portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+      });
+
+      const result = await new LifecycleInstall(deps).install({
+        ...baseInput,
+        installRoot,
+        catalogPricing: 'free',
+      });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(prisma.apps.get(result.appId)?.status).toBe('running');
+      expect(pm2Client.startEcosystem).toHaveBeenCalledOnce();
+      expect(envWriter.write).toHaveBeenCalledOnce();
+    } finally {
+      process.env = previousEnv;
+    }
+  });
 });
 
 describe('LifecycleInstall — endereço do aioson-auth no .env do app', () => {
@@ -406,6 +444,87 @@ describe('LifecycleInstall — app embedded continua como na Phase 6 (AC-ase-27)
     expect(scripts.run).not.toHaveBeenCalledWith(
       expect.objectContaining({ args: ['install', '@aioson/auth-sdk', 'bcryptjs'] }),
     );
+  });
+});
+
+describe('LifecycleInstall — marcação FREE/PAID do Catálogo (AC-cloud-04)', () => {
+  // A marcação que o Catálogo mostrou no card viaja pela sessão do wizard até a
+  // linha do app. Aqui ela só é registrada: o direito a um app PAID é resposta
+  // do aioson.com, perguntada antes do download (RULE-cloud-01), então nenhum
+  // dos 13 passos decide nada com este valor.
+
+  function createdData(prisma: FakePrisma): Record<string, unknown> {
+    return prisma.app.create.mock.calls[0]?.[0].data as unknown as Record<string, unknown>;
+  }
+
+  it('AC-cloud-04 grava `free` na linha do app e a instalação chega a running sem nenhuma assinatura', async () => {
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+
+    const { deps, prisma } = makeDeps({
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      installRoot,
+      env: { NODE_ENV: 'production' },
+      catalogPricing: 'free',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // O app FREE percorre o pipeline inteiro: nada aqui pede assinatura.
+    expect(prisma.apps.get(result.appId)?.status).toBe('running');
+    expect(createdData(prisma).catalogPricing).toBe('free');
+  });
+
+  it('AC-cloud-04 grava `paid` na linha do app pelo mesmo caminho', async () => {
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+
+    const { deps, prisma } = makeDeps({
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      installRoot,
+      env: { NODE_ENV: 'production' },
+      catalogPricing: 'paid',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Chegar até aqui não é direito de uso: quem instala um app PAID já passou
+    // pela recusa do aioson.com no download (AC-cloud-01).
+    expect(prisma.apps.get(result.appId)?.status).toBe('running');
+    expect(createdData(prisma).catalogPricing).toBe('paid');
+  });
+
+  it('sem a marcação a instalação é a de hoje: a coluna não é escrita e a linha não vira `free`', async () => {
+    // Instalação pelo canal Repositório, por tarball local ou pelo CLI não tem
+    // listagem do Catálogo atrás. Ausente precisa continuar ausente — uma linha
+    // sem a coluna significa "não havia Catálogo", nunca "é gratuito".
+    const { port } = await startHealthyServer();
+    const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
+
+    const { deps, prisma, envWriter, pm2Client } = makeDeps({
+      portAllocator: { allocate: vi.fn().mockResolvedValue({ port, appPortId: 1n }) },
+    });
+
+    const result = await new LifecycleInstall(deps).install({
+      ...baseInput,
+      installRoot,
+      env: { NODE_ENV: 'production' },
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(createdData(prisma)).not.toHaveProperty('catalogPricing');
+    expect(prisma.apps.get(result.appId)?.status).toBe('running');
+    expect(envWriter.write).toHaveBeenCalledOnce();
+    expect(pm2Client.startEcosystem).toHaveBeenCalledOnce();
   });
 });
 

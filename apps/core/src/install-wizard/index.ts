@@ -14,7 +14,16 @@ export {
   type UpdateFields,
 } from './session-store.js';
 
-export { probeDns, type DnsProbeResult, type DnsResult } from './dns-probe.js';
+export {
+  probeDns,
+  probeCname,
+  normalizeDnsName,
+  type DnsProbeResult,
+  type DnsResult,
+  type CnameProbeResult,
+  type CnameProbeOptions,
+  type CnameResult,
+} from './dns-probe.js';
 
 export {
   detectPublicIp,

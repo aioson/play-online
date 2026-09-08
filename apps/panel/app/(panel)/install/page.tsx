@@ -1,16 +1,17 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { AlertTriangle, ExternalLink, LogIn, Lock } from 'lucide-react';
+import { AlertTriangle, ExternalLink, LogIn } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 import { getSession } from '../../../lib/session.js';
+import { prisma } from '../../../lib/db.js';
+import { resolveFreeAppQuota } from '../../../lib/free-app-quota.js';
 import {
   fetchMarketplaceCatalog,
   type CatalogResult,
 } from '../../../lib/aioson-com-client.js';
 import { aiosonComBaseUrl, resolveOwnerBearer } from '../../../lib/owner-bearer.js';
 import { getWizardSession, startCatalogInstall } from '../../../lib/wizard-actions.js';
-import { PUBLISH_CHANNELS } from '../../../lib/nav-items.js';
 import { CatalogAppCard } from '../../../components/features/CatalogAppCard.js';
 
 // Refoundation Phase 1 (AC-refound-02) — canal "Instalar do Catálogo".
@@ -18,11 +19,12 @@ import { CatalogAppCard } from '../../../components/features/CatalogAppCard.js';
 // aviso do que fica reduzido (BR-refound-07) e inicia o wizard de instalação.
 // Git não participa deste canal (RULE-refound-03).
 //
-// Refoundation Phase 6 (AC-refound-09) — a consulta vai sob a identidade do
-// dono (RULE-refound-07) e tem cinco desfechos textualmente distintos: lista,
-// catálogo vazio, identidade não aceita (com reautenticação), assinatura sem
-// direito (sem reautenticação — BR-refound-10) e indisponibilidade. Lista vazia
-// jamais representa erro.
+// play-online-cloud Phase 1 (AC-cloud-04, RULE-cloud-02) — a listagem não tem
+// gate por plano: toda conta vê a lista completa com FREE/PAID e o direito por
+// app por linha (no card). Os desfechos da página são quatro, textualmente
+// distintos: lista, catálogo vazio, identidade não aceita (com reautenticação)
+// e indisponibilidade. O antigo estado de conta sem direito ao Catálogo deixou
+// de existir. Lista vazia jamais representa erro.
 
 export const dynamic = 'force-dynamic';
 
@@ -54,11 +56,24 @@ export default async function CatalogPage() {
     ? await fetchMarketplaceCatalog(owner.bearer, aiosonComBaseUrl())
     : { ok: false, reason: 'unauthenticated', errorMessage: `owner bearer ${owner.reason}` };
 
+  // play-online-cloud Phase 4 (AC-cloud-13) — num Play hospedado
+  // (`PLAY_FREE_APP_QUOTA` presente, IF-cloud-07) a página mostra o uso da
+  // quota de apps FREE; sem quota, nenhuma linha aparece.
+  const freeQuota = resolveFreeAppQuota(
+    process.env,
+    await prisma.app.count({ where: { catalogPricing: 'free' } }),
+  );
+
   return (
     <div className="space-y-6">
       <header>
         <h1 className="text-xl font-semibold">{t('title')}</h1>
         <p className="mt-1 text-sm text-muted">{t('subtitle')}</p>
+        {freeQuota !== 'unlimited' && (
+          <p className="mt-2 text-xs text-muted">
+            {t('quota.usage', { used: freeQuota.used, limit: freeQuota.limit })}
+          </p>
+        )}
       </header>
 
       {!catalog.ok && catalog.reason === 'unauthenticated' ? (
@@ -73,25 +88,6 @@ export default async function CatalogPage() {
                 className="mt-3 inline-flex items-center gap-1.5 rounded-sm bg-primary px-4 py-2 text-sm font-semibold text-primary-fg transition-opacity hover:opacity-90"
               >
                 {t('unauthenticated.cta')}
-              </Link>
-            </div>
-          </div>
-        </div>
-      ) : !catalog.ok && catalog.reason === 'forbidden' ? (
-        // BR-refound-10: reautenticar devolveria o dono ao mesmo estado, então
-        // este estado não oferece login — nomeia a limitação da conta e mantém
-        // o canal Repositório anunciado como alternativa.
-        <div className="rounded-md border border-border bg-card p-4">
-          <div className="flex items-start gap-2">
-            <Lock className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
-            <div>
-              <p className="text-sm font-medium text-fg">{t('forbidden.title')}</p>
-              <p className="mt-1 text-sm text-muted">{t('forbidden.body')}</p>
-              <Link
-                href={PUBLISH_CHANNELS.repository}
-                className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary-ink hover:underline"
-              >
-                {t('forbidden.repositoryCta')}
               </Link>
             </div>
           </div>

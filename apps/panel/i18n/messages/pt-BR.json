@@ -98,6 +98,7 @@
         "lookupFailed": "Não foi possível consultar a versão publicada agora, então atualizar e reinstalar ficam indisponíveis — as duas baixam o build do aioson.com. O app segue rodando normalmente; tente de novo quando o Catálogo responder.",
         "notListed": "Este app não aparece no Catálogo que a sua conta enxerga, então não há versão publicada para comparar. Atualizar e reinstalar ficam indisponíveis; o app segue rodando normalmente."
       },
+      "subscriptionExpired": "Assinatura deste app vencida — atualizar e reinstalar ficam indisponíveis até renovar no aioson.com. O app segue rodando normalmente.",
       "succeeded": "Atualizado para v{version}.",
       "failed": "falha na atualização",
       "restoredNote": "A versão anterior foi restaurada e segue rodando na mesma porta.",
@@ -339,6 +340,24 @@
       "title": "Conectar domínio",
       "subtitle": "Aponte seu domínio para este VPS, valide a propagação e receba HTTPS — sem SSH e sem editar arquivo no servidor.",
       "probeFailed": "não foi possível consultar o DNS agora",
+      "targetFailed": "Não foi possível determinar para onde apontar o domínio: {message}. Confira a configuração da instalação no VPS e recarregue a página.",
+      "edge": {
+        "step1": {
+          "title": "Aponte o domínio para a borda",
+          "body": "Esta instalação responde atrás de uma borda gerenciada. Crie um registro CNAME no seu provedor de DNS apontando para o destino abaixo.",
+          "targetLabel": "Destino da borda (CNAME)",
+          "copy": "Copiar destino"
+        },
+        "step3": {
+          "body": "Com o CNAME propagado, o certificado é emitido pela borda automaticamente.",
+          "issuing": "Domínio conectado. Assim que o CNAME de {hostname} propagar, a borda emite o certificado e a página passa a responder em HTTPS."
+        },
+        "probe": {
+          "resolved": "CNAME apontando corretamente.",
+          "wrongTarget": "O CNAME aponta para {actual}, mas deveria ser {expected}. Corrija no seu provedor.",
+          "unresolved": "O CNAME ainda não propagou — pode levar até 1h. Revalide até ficar verde."
+        }
+      },
       "noApps": {
         "title": "Nenhum app instalado ainda",
         "body": "Instale um app antes de conectar um domínio — o domínio precisa apontar para algum app.",
@@ -497,20 +516,32 @@
     "install": "Instalar",
     "installing": "Abrindo instalação…",
     "installFailed": "não foi possível iniciar a instalação",
+    "subscribeToInstall": "Assine para instalar",
     "badges": {
       "vpsPartial": "VPS parcial",
       "vpsPartialFallback": "Este app roda no VPS com funcionalidade reduzida.",
-      "authEmbedded": "Traz autenticação embutida"
+      "authEmbedded": "Traz autenticação embutida",
+      "free": "Grátis",
+      "paid": "Pago"
+    },
+    "entitlement": {
+      "active": "Assinatura deste app ativa",
+      "missing": "Requer assinatura deste app",
+      "expired": "Assinatura deste app vencida"
+    },
+    "quota": {
+      "usage": "{used} de {limit, plural, one {# app gratuito} other {# apps gratuitos}} da sua conta em uso",
+      "exceeded": {
+        "title": "Limite de apps gratuitos atingido",
+        "body": "Sua conta já usa {used} de {limit, plural, one {# app gratuito} other {# apps gratuitos}} e nada foi baixado. Para continuar, remova um app gratuito ou assine um app pago — apps pagos com assinatura não contam no limite.",
+        "removeCta": "Remover um app gratuito",
+        "subscribeCta": "Ver apps pagos no aioson.com"
+      }
     },
     "unauthenticated": {
       "title": "Sua identidade não foi aceita",
-      "body": "O aioson.com não reconheceu a sessão desta instalação ao consultar o Catálogo. Entre de novo para voltar a ver os apps que a sua assinatura cobre. O canal Repositório continua funcionando.",
+      "body": "O aioson.com não reconheceu a sessão desta instalação ao consultar o Catálogo. Entre de novo para voltar a ver o Catálogo completo. O canal Repositório continua funcionando.",
       "cta": "Entrar novamente"
-    },
-    "forbidden": {
-      "title": "Sua assinatura não dá acesso ao Catálogo",
-      "body": "A sua conta foi reconhecida, mas o plano atual não inclui os apps do Catálogo. Entrar de novo não muda isso — a mudança é no plano da conta no aioson.com.",
-      "repositoryCta": "Publicar pelo canal Repositório"
     },
     "unavailable": {
       "title": "Catálogo indisponível",
@@ -526,7 +557,11 @@
     "title": "Conectar Repositório",
     "subtitle": "Publique seus próprios apps direto do Git — desenvolvidos no Play desktop, servidos por este VPS.",
     "error": "Erro: {message}",
-    "connected": "Conta GitHub @{account} conectada!"
+    "connected": "Conta GitHub @{account} conectada!",
+    "unavailable": {
+      "title": "Canal indisponível nesta instalação",
+      "body": "O canal Repositório está desligado na configuração desta instalação. Para publicar um app, use \"Instalar do Catálogo\". Religar o canal é uma operação de quem administra o VPS, fora do painel."
+    }
   },
   "wizard": {
     "title": "Instalar app",
@@ -536,6 +571,28 @@
     "next": "Continuar",
     "prepareFailed": "não foi possível preparar a instalação",
     "advanceFailed": "não foi possível avançar",
+    "entitlement": {
+      "noSubscription": {
+        "title": "Este app precisa de assinatura",
+        "body": "Sua conta foi reconhecida, mas não tem assinatura ativa deste app. Nada foi baixado. Assine no aioson.com e volte para instalar.",
+        "cta": "Assinar no aioson.com"
+      },
+      "identityRejected": {
+        "title": "Sua identidade não foi aceita ao baixar o build",
+        "body": "O aioson.com não reconheceu a sessão desta instalação ao pedir o build. Nada foi baixado. Entre de novo para continuar.",
+        "cta": "Entrar novamente"
+      },
+      "unavailable": {
+        "title": "O aioson.com está indisponível",
+        "body": "Não foi possível falar com o aioson.com para baixar o build. Nada foi baixado. Tente de novo em instantes.",
+        "cta": "Tentar de novo"
+      },
+      "expired": {
+        "title": "Sua assinatura deste app venceu",
+        "body": "A assinatura que dava direito a este app não está mais ativa. Nada foi baixado. Renove no aioson.com para voltar a instalar e atualizar.",
+        "cta": "Renovar no aioson.com"
+      }
+    },
     "url": {
       "title": "Endereço público",
       "body": "Informe o domínio que servirá este app. Você pode deixar em branco e conectar o domínio depois em Domínios.",
@@ -746,7 +803,14 @@
       "ownerUserId": "User ID do owner",
       "vpsHostname": "Hostname do VPS",
       "version": "Versão do Play Online",
-      "installedAt": "Instalado em"
+      "installedAt": "Instalado em",
+      "channelsLabel": "Canais ativos",
+      "channelCatalog": "Catálogo",
+      "channelRepository": "Repositório",
+      "edgeTargetLabel": "Destino da borda",
+      "edgeTargetDirect": "Direto no IP do VPS",
+      "releaseVersionLabel": "Versão da release",
+      "releaseVersionUnknown": "desconhecida"
     },
     "counts": {
       "title": "Contagens",

@@ -108,6 +108,13 @@ enum AuditAction {
   auth_binding_created
   auth_binding_failed
   auth_origin_synced
+  // play-online-cloud Phase 2 — the headless first run (CAP-cloud-headless-first-run,
+  // AC-cloud-05) and the free-app quota (CAP-cloud-free-quota, AC-cloud-13).
+  // Nobody is watching a screen when an instalação is claimed by a
+  // provisioning token, so the trail is the only witness of what happened.
+  panel_provisioned
+  panel_provision_rejected
+  install_denied_quota
 }
 
 enum AuditResult {
@@ -393,6 +400,16 @@ model App {
   /// `null` status means "never went through the binding step".
   authBindingId         String?            @map("auth_binding_id") @db.VarChar(64)
   authBindingStatus     AuthBindingStatus? @map("auth_binding_status")
+  /// play-online-cloud Phase 1 (CAP-cloud-catalog-free-account, AC-cloud-04).
+  /// How the catalog priced this app when it was installed — `free` or `paid`.
+  /// It is a snapshot for the record, never an entitlement: the right to a paid
+  /// app lives in the aioson.com and is asked for on every consult
+  /// (RULE-cloud-01), so nothing here may be read as "this app is allowed".
+  /// Nullable and without default because the catalog is free to answer without
+  /// the field, and because every app installed before this feature keeps
+  /// `null` — which reads as "the install did not know the pricing", never as
+  /// free.
+  catalogPricing        String?            @map("catalog_pricing") @db.VarChar(8)
   isSiteApp             Boolean          @default(false) @map("is_site_app")
   widgetEnabled         Boolean          @default(true) @map("widget_enabled")
   displayOrder          Int              @default(0) @map("display_order")
@@ -914,6 +931,11 @@ model InstallSession {
   formDataIv            String?      @map("form_data_iv") @db.VarChar(32)
   formDataAuthTag       String?      @map("form_data_auth_tag") @db.VarChar(32)
   requiresAuthEmbedded  Boolean      @default(false) @map("requires_auth_embedded")
+  // play-online-cloud (IF-cloud-02): how the Catálogo priced the app when the
+  // session was created ('free' | 'paid'); travels to App.catalogPricing at the
+  // end of the install. NULL = the session did not come from the Catálogo.
+  // A record, never an entitlement (RULE-cloud-01).
+  catalogPricing        String?      @map("catalog_pricing") @db.VarChar(8)
   resourceEstimate      Json?        @map("resource_estimate")
   ownerUserId           String       @map("owner_user_id") @db.VarChar(64)
   tarballPath           String?      @map("tarball_path") @db.VarChar(512)

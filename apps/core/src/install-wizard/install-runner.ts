@@ -7,7 +7,12 @@ import * as tar from 'tar';
 import { canInstallOnVps } from '@aioson-play-online/shared';
 
 import type { InstallInput, InstallResult } from '../lifecycle/install.js';
-import { downloadTarball, type MarketplaceClientOptions } from './marketplace-client.js';
+import {
+  downloadTarball,
+  type DownloadFailureReason,
+  type EntitlementDenialCode,
+  type MarketplaceClientOptions,
+} from './marketplace-client.js';
 import { parseEnvExample, type EnvExampleResult } from './env-example-parser.js';
 import type { LogEmitterLike } from './log-emitter.js';
 import type { InstallSessionRow, SessionStoreLike } from './session-store.js';
@@ -144,7 +149,16 @@ export interface PrepareSuccess {
 
 export interface PrepareFailure {
   ok: false;
-  reason: 'session_not_found' | 'download_failed' | 'manifest_missing' | 'manifest_rejected';
+  /**
+   * play-online-cloud (AC-cloud-02, IF-cloud-01) — as razões do marketplace
+   * atravessam inteiras em vez de virar um `download_failed` só: cada uma tem
+   * uma saída diferente na tela, e colapsá-las devolveria a falha genérica que
+   * RULE-cloud-09 proíbe. As três de sessão/manifest continuam como estavam.
+   */
+  reason: 'session_not_found' | 'manifest_missing' | 'manifest_rejected' | DownloadFailureReason;
+  /** Só em `entitlement_required`: qual das duas recusas de direito é. */
+  code?: EntitlementDenialCode;
+  /** Nunca contém o Bearer do dono. */
   errorMessage: string;
 }
 
@@ -171,10 +185,48 @@ async function hashFile(path: string): Promise<string> {
   return hash.digest('hex');
 }
 
+/** O `free`/`paid` que a linha do Catálogo carregava (IF-cloud-02). */
+export type SessionCatalogPricing = NonNullable<InstallInput['catalogPricing']>;
+
+/**
+ * play-online-cloud (AC-cloud-04) — a marcação FREE/PAID que o dono viu no card
+ * viaja com a sessão e é gravada na linha do app pelo `create_app_row`.
+ *
+ * Lê defensivamente porque o valor vem de fora do processo e é opcional em toda
+ * a cadeia: uma sessão criada sem `pricing` (canal repositório, sessão antiga,
+ * listagem que não declarou o campo) segue sem ele, e ausência nunca vira
+ * `free` — a linha do app sem a coluna significa "este install não conhecia o
+ * preço", não "app gratuito". Qualquer valor fora do par é tratado como
+ * ausência pelo mesmo motivo.
+ */
+export function sessionCatalogPricing(
+  session: InstallSessionRow,
+): SessionCatalogPricing | undefined {
+  const value = (session as InstallSessionRow & { catalogPricing?: unknown }).catalogPricing;
+  return value === 'free' || value === 'paid' ? value : undefined;
+}
+
+interface EnsureTarballFailure {
+  ok: false;
+  reason: DownloadFailureReason;
+  code?: EntitlementDenialCode;
+  errorMessage: string;
+}
+
+/**
+ * O build verificado da sessão: o já baixado, ou um download novo sob a
+ * identidade do dono.
+ *
+ * `ownerBearer` é `null` no caminho do runner, que roda fire-and-forget depois
+ * do `start_install` e não tem como resolver a identidade. Nesse caminho o
+ * tarball é sempre o que o `prepare` já baixou e verificou; sem ele, a resposta
+ * é recusar — nunca baixar anonimamente (RULE-cloud-01).
+ */
 async function ensureTarball(
   deps: WizardRunnerDeps,
   session: InstallSessionRow,
-): Promise<{ ok: true; tarballPath: string; checksum: string | null; cached: boolean } | { ok: false; errorMessage: string }> {
+  ownerBearer: string | null,
+): Promise<{ ok: true; tarballPath: string; checksum: string | null; cached: boolean } | EnsureTarballFailure> {
   if (session.tarballPath && (await fileExists(session.tarballPath))) {
     // O tarball em cache é re-verificado contra o checksum registrado no
     // download: reusar o arquivo sem conferir abriria uma janela entre o
@@ -184,20 +236,36 @@ async function ensureTarball(
       if (actual !== session.tarballChecksum) {
         return {
           ok: false,
-          errorMessage: `checksum_mismatch: cached tarball expected ${session.tarballChecksum}, got ${actual ?? 'unreadable'}`,
+          reason: 'checksum_mismatch',
+          errorMessage: `cached tarball expected ${session.tarballChecksum}, got ${actual ?? 'unreadable'}`,
         };
       }
     }
     return { ok: true, tarballPath: session.tarballPath, checksum: session.tarballChecksum, cached: true };
   }
 
+  if (!ownerBearer) {
+    return {
+      ok: false,
+      reason: 'unauthenticated',
+      errorMessage:
+        'no verified build in the session and no owner identity to ask aioson.com for one',
+    };
+  }
+
   const targetDir = join(deps.installRoot, 'tarballs');
   const result = await downloadTarball(session.appSlug, session.manifestVersion, targetDir, {
+    bearer: ownerBearer,
     baseURL: marketplaceBaseUrl(deps),
     ...(deps.fetch ? { fetch: deps.fetch } : {}),
   });
   if (!result.ok) {
-    return { ok: false, errorMessage: `${result.reason}: ${result.errorMessage}` };
+    return {
+      ok: false,
+      reason: result.reason,
+      ...(result.code ? { code: result.code } : {}),
+      errorMessage: result.errorMessage,
+    };
   }
   return { ok: true, tarballPath: result.tarballPath, checksum: result.checksum, cached: false };
 }
@@ -207,19 +275,30 @@ async function ensureTarball(
  * .env.example de dentro dele, valida elegibilidade VPS (AC-ME-02) e persiste
  * `tarballPath`/`tarballChecksum` na sessão. Chamado pelo painel ao entrar no
  * step `envs`.
+ *
+ * play-online-cloud (AC-cloud-01): `ownerBearer` é a identidade do dono sob a
+ * qual o aioson.com decide entregar o build. Ela atravessa esta função e morre
+ * aqui — só `tarballPath` e `tarballChecksum` chegam à sessão; o Bearer nunca é
+ * persistido nem entra numa mensagem de erro.
  */
 export async function prepareWizardSession(
   deps: WizardRunnerDeps,
   sessionId: string,
+  ownerBearer: string,
 ): Promise<PrepareResult> {
   const session = await deps.sessionStore.findBySessionId(sessionId);
   if (!session) {
     return { ok: false, reason: 'session_not_found', errorMessage: 'install session not found' };
   }
 
-  const tarball = await ensureTarball(deps, session);
+  const tarball = await ensureTarball(deps, session, ownerBearer);
   if (!tarball.ok) {
-    return { ok: false, reason: 'download_failed', errorMessage: tarball.errorMessage };
+    return {
+      ok: false,
+      reason: tarball.reason,
+      ...(tarball.code ? { code: tarball.code } : {}),
+      errorMessage: tarball.errorMessage,
+    };
   }
 
   const entries = await readTarballEntries(tarball.tarballPath, [
@@ -296,13 +375,16 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
     if (!session) return;
     if (session.step !== 'installing') return;
 
-    await emit('download', 'progress', `Baixando ${session.appSlug}@${session.manifestVersion} do marketplace...`);
-    const tarball = await ensureTarball(deps, session);
+    await emit('download', 'progress', `Conferindo o build de ${session.appSlug}@${session.manifestVersion}...`);
+    // Sem Bearer aqui de propósito: o build já foi baixado e verificado no
+    // `prepare`, sob a identidade do dono (AC-cloud-01). O que sobra é conferir
+    // o cache — nada é baixado anonimamente neste caminho.
+    const tarball = await ensureTarball(deps, session, null);
     if (!tarball.ok) {
-      await failSession('download', tarball.errorMessage);
+      await failSession('download', `${tarball.reason}: ${tarball.errorMessage}`);
       return;
     }
-    await emit('download', 'done', tarball.cached ? 'Tarball já baixado (cache da sessão)' : 'Download concluído');
+    await emit('download', 'done', 'Build da sessão conferido');
     await emit('checksum', 'done', tarball.checksum ? `SHA-256 ${tarball.checksum.slice(0, 12)}… verificado` : 'Checksum não informado pelo marketplace');
 
     const entries = await readTarballEntries(tarball.tarballPath, [MANIFEST_FILENAME]).catch(
@@ -330,6 +412,8 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
 
     await emit('install', 'progress', 'Executando pipeline de instalação (extract → npm → build → migrate → pm2 → proxy)...');
 
+    const catalogPricing = sessionCatalogPricing(session);
+
     const result = await deps.install.install({
       manifest: manifestRaw,
       source: tarball.tarballPath,
@@ -337,6 +421,7 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
       env,
       installRoot: deps.installRoot,
       ...(session.hostname ? { hostname: session.hostname } : {}),
+      ...(catalogPricing ? { catalogPricing } : {}),
     });
 
     if (!result.ok) {

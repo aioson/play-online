@@ -8,6 +8,8 @@ export interface CreateSessionInput {
   manifestVersion: string;
   ownerUserId: string;
   requiresAuthEmbedded: boolean;
+  /** IF-cloud-02: pricing of the Catálogo row that started the session. */
+  catalogPricing?: 'free' | 'paid';
 }
 
 export interface InstallSessionRow {
@@ -22,6 +24,7 @@ export interface InstallSessionRow {
   formDataIv: string | null;
   formDataAuthTag: string | null;
   requiresAuthEmbedded: boolean;
+  catalogPricing: string | null;
   resourceEstimate: unknown;
   ownerUserId: string;
   tarballPath: string | null;
@@ -80,6 +83,8 @@ export class PrismaWizardSessionStore implements SessionStoreLike {
         manifestVersion: input.manifestVersion,
         ownerUserId: input.ownerUserId,
         requiresAuthEmbedded: input.requiresAuthEmbedded,
+        // Absent stays absent (NULL): never written as 'free' by default.
+        ...(input.catalogPricing ? { catalogPricing: input.catalogPricing } : {}),
         step: 'url',
       },
     });

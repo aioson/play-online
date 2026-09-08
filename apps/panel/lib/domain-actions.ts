@@ -33,7 +33,7 @@ async function getOwnerUserId(): Promise<string | null> {
   return active?.ownerUserId ?? null;
 }
 
-export type DnsProbeStatus = 'resolved' | 'wrong_ip' | 'unresolved';
+export type DnsProbeStatus = 'resolved' | 'wrong_ip' | 'wrong_target' | 'unresolved';
 
 export interface PublicIpState {
   ok: boolean;
@@ -57,18 +57,64 @@ export async function getPublicIpAction(): Promise<PublicIpState> {
   return { ok: true, ip: result.data.ip, source: result.data.source };
 }
 
-export interface ProbeState {
+// play-online-cloud Phase 2 (CAP-cloud-managed-hint, AC-cloud-07, BR-cloud-10)
+// — o que o guia pede ao cliente para publicar no DNS. Com `PLAY_EDGE_TARGET`
+// definido no VPS a instalação vive atrás de uma borda e a resposta é um CNAME
+// para ela; sem a flag, o IP público como hoje (AC-refound-04). A decisão é do
+// core (IF-cloud-04): o painel só repassa.
+
+export type DomainTarget =
+  | {
+      kind: 'ip';
+      ip: string | null;
+      source: 'env_override' | 'network_interface' | 'unavailable';
+    }
+  | { kind: 'cname'; target: string };
+
+export interface DomainTargetState {
   ok: boolean;
-  status?: DnsProbeStatus;
-  resolvedIps?: string[];
-  expectedIp?: string;
+  target?: DomainTarget;
   errorMessage?: string;
 }
 
-/** Revalida a propagação do registro até ficar verde. */
+/**
+ * Destino que o guia de domínio mostra (IF-cloud-04). Um `PLAY_EDGE_TARGET`
+ * malformado volta como erro — o core recusa alto em vez de cair para o IP,
+ * porque nesse cenário é a borda, não este VPS, quem termina o tráfego.
+ */
+export async function getDomainTargetAction(): Promise<DomainTargetState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await queryCall<DomainTarget>('domains.target', undefined);
+  if (!result.ok) {
+    return { ok: false, errorMessage: result.errorMessage };
+  }
+  return { ok: true, target: result.data };
+}
+
+/** O registro que o guia espera encontrar no DNS: um A aqui, ou um CNAME na borda. */
+export interface ProbeExpectation {
+  kind: 'ip' | 'cname';
+  value: string;
+}
+
+export interface ProbeState {
+  ok: boolean;
+  status?: DnsProbeStatus;
+  resolvedValues?: string[];
+  expected?: ProbeExpectation;
+  errorMessage?: string;
+}
+
+/**
+ * Revalida a propagação do registro até ficar verde — A/AAAA no modo IP
+ * (AC-refound-04), CNAME no modo borda (AC-cloud-07). O despacho entre
+ * `probeDns` e `probeCname` é do core; aqui só viaja o `expected` tipado.
+ */
 export async function probeHostnameAction(
   hostname: string,
-  expectedIp: string,
+  expected: ProbeExpectation,
 ): Promise<ProbeState> {
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
@@ -76,9 +122,9 @@ export async function probeHostnameAction(
   const result = await queryCall<{
     hostname: string;
     status: DnsProbeStatus;
-    resolvedIps: string[];
-    expectedIp: string;
-  }>('domains.probe', { hostname, expectedIp });
+    resolvedValues: string[];
+    expected: ProbeExpectation;
+  }>('domains.probe', { hostname, expected });
 
   if (!result.ok) {
     return { ok: false, errorMessage: result.errorMessage };
@@ -86,8 +132,8 @@ export async function probeHostnameAction(
   return {
     ok: true,
     status: result.data.status,
-    resolvedIps: result.data.resolvedIps,
-    expectedIp: result.data.expectedIp,
+    resolvedValues: result.data.resolvedValues,
+    expected: result.data.expected,
   };
 }
 

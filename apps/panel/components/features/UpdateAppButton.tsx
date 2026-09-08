@@ -7,6 +7,16 @@ import { ArrowUpCircle } from 'lucide-react';
 import { Button } from '../ui/button.js';
 import { updateAppAction } from '../../lib/app-actions.js';
 import type { UpdateAvailability } from '../../lib/update-availability.js';
+import type { EntitlementDeniedState } from '../../lib/wizard-actions.js';
+
+/** As chaves de `wizard.entitlement` — o mesmo copy nomeia o estado nos dois
+ * lugares em que ele aparece (instalação e atualização, AC-cloud-02). */
+const ENTITLEMENT_KEY: Record<EntitlementDeniedState, string> = {
+  no_subscription: 'noSubscription',
+  identity_rejected: 'identityRejected',
+  aioson_unavailable: 'unavailable',
+  subscription_expired: 'expired',
+};
 
 // Refoundation Phase 1 (AC-refound-02, BR-refound-03) — atualizar um app do
 // Catálogo para a versão publicada. Update é hard-to-reverse (para o app,
@@ -26,11 +36,25 @@ export interface UpdateAppButtonProps {
 export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
   const t = useTranslations('apps.update');
   const tCommon = useTranslations('common');
+  const tEntitlement = useTranslations('wizard.entitlement');
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<
-    { kind: 'error'; text: string; restored: boolean } | { kind: 'success'; text: string } | null
+    | { kind: 'error'; text: string; restored: boolean; entitlement: EntitlementDeniedState | null }
+    | { kind: 'success'; text: string }
+    | null
   >(null);
   const [isPending, startTransition] = useTransition();
+
+  // AC-cloud-02 (RULE-cloud-09): assinatura vencida é um estado nomeado do
+  // card, não uma falha genérica — e sem "Atualizar" nem "Reinstalar", porque
+  // as duas baixam um build que o aioson.com recusaria por direito.
+  if (availability.state === 'subscription_expired') {
+    return (
+      <p className="text-sm text-muted" data-entitlement="subscription_expired">
+        {t('subscriptionExpired')}
+      </p>
+    );
+  }
 
   if (availability.state === 'target_unknown') {
     return (
@@ -58,11 +82,18 @@ export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
     startTransition(async () => {
       const state = await updateAppAction(slug, targetVersion);
       if (!state.ok) {
+        const entitlement = state.entitlement ?? null;
         setResult({
           kind: 'error',
           text: state.errorMessage ?? t('failed'),
           restored: state.restored === true,
+          entitlement,
         });
+        // AC-cloud-02: a recusa que chega no clique fecha a confirmação, senão
+        // "Atualizar agora" fica ao lado do aviso de assinatura vencida — o
+        // oposto do "sem Atualizar" do critério. Só `aioson_unavailable` a
+        // mantém aberta: ali a saída do estado É tentar de novo.
+        if (entitlement && entitlement !== 'aioson_unavailable') setOpen(false);
         return;
       }
       setResult({ kind: 'success', text: t('succeeded', { version: targetVersion }) });
@@ -94,12 +125,22 @@ export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
         </div>
       )}
 
-      {result?.kind === 'error' && (
-        <p className="text-sm text-danger" role="alert">
-          {result.text}
-          {result.restored && <span className="mt-1 block text-muted">{t('restoredNote')}</span>}
-        </p>
-      )}
+      {result?.kind === 'error' &&
+        (result.entitlement ? (
+          // AC-cloud-02: a recusa tipada chegada na hora do clique aparece com
+          // o próprio nome, nunca como falha genérica (RULE-cloud-09).
+          <p className="text-sm text-danger" role="alert" data-entitlement={result.entitlement}>
+            {tEntitlement(`${ENTITLEMENT_KEY[result.entitlement]}.title`)}
+            <span className="mt-1 block text-muted">
+              {tEntitlement(`${ENTITLEMENT_KEY[result.entitlement]}.body`)}
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm text-danger" role="alert">
+            {result.text}
+            {result.restored && <span className="mt-1 block text-muted">{t('restoredNote')}</span>}
+          </p>
+        ))}
       {result?.kind === 'success' && (
         <p className="text-sm text-success" role="status">
           {result.text}

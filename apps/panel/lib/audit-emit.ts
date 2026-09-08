@@ -19,7 +19,13 @@ export type PanelAuditAction =
   // estes valores ao enum AuditAction do banco.
   | 'panel_login_throttled'
   | 'panel_2fa_enrolled'
-  | 'panel_2fa_disabled';
+  | 'panel_2fa_disabled'
+  // play-online-cloud Phase 2 (CAP-cloud-headless-first-run / CAP-cloud-free-
+  // quota) — migration 0023. O primeiro acesso headless acontece sem ninguém
+  // olhando uma tela, então a trilha é a única testemunha do que o token fez.
+  | 'panel_provisioned'
+  | 'panel_provision_rejected'
+  | 'install_denied_quota';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

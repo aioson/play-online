@@ -1,10 +1,18 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import React, { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // AC-refound-04 (CAP-refound-dns-onboarding) — as actions do guia de domínio:
 // mostrar o IP do VPS (com null quando a detecção falha — BR-refound-08),
 // revalidar a propagação até verde, vincular o hostname ao app e forçar nova
 // tentativa de certificado quando o vhost caiu para HTTP-only (BR-refound-01).
 // Toda action exige sessão de owner antes de tocar a API interna.
+//
+// play-online-cloud Phase 2 (CAP-cloud-managed-hint, AC-cloud-07), contra
+// IF-cloud-04 simulado nos dois modos: `getDomainTargetAction` repassa o
+// destino do core (CNAME para a borda com `PLAY_EDGE_TARGET`, IP como hoje
+// sem) e `probeHostnameAction` valida a propagação com o `expected` tipado —
+// `probeDns` ou `probeCname` é decisão do core, não deste cliente.
 //
 // auth-servico-embarcado Phase 3 (CAP-ase-origin-sync), contra IF-ase-05
 // simulado no nível HTTP (fetch stubado + auth-service-client real):
@@ -128,11 +136,19 @@ vi.mock('../../lib/session-store.js', () => ({
     }
   },
 }));
+// O guia é renderizado pelo próprio server renderer do React mais abaixo. O
+// tradutor devolve o caminho da chave em vez da cópia: a asserção fica sobre
+// QUAL chave cada modo pede (é isso que distingue o modo borda do modo IP), e
+// a existência da cópia em cada locale é checada contra os bundles reais.
+vi.mock('next-intl', () => ({
+  useTranslations: (namespace: string) => (key: string) => `${namespace}.${key}`,
+}));
 
 import {
   backfillAuthOrigins,
   bindDomainAction,
   getDomainStatusAction,
+  getDomainTargetAction,
   getPublicIpAction,
   probeHostnameAction,
   retryCertAction,
@@ -161,7 +177,10 @@ describe('domain onboarding server actions', () => {
     mocks.state.sessionId = undefined;
 
     await expect(getPublicIpAction()).rejects.toMatchObject({ path: '/login' });
-    await expect(probeHostnameAction('app.example.com', '198.51.100.7')).rejects.toMatchObject({
+    await expect(getDomainTargetAction()).rejects.toMatchObject({ path: '/login' });
+    await expect(
+      probeHostnameAction('app.example.com', { kind: 'ip', value: '198.51.100.7' }),
+    ).rejects.toMatchObject({
       path: '/login',
     });
     await expect(bindDomainAction('demo-app', 'app.example.com', 3310)).rejects.toMatchObject({
@@ -201,16 +220,18 @@ describe('domain onboarding server actions', () => {
   });
 
   it('AC-refound-04: probing reports each propagation state back to the guide', async () => {
+    const expectedIp = { kind: 'ip', value: '198.51.100.7' } as const;
+
     mocks.state.result = {
       ok: true,
       data: {
         hostname: 'app.example.com',
         status: 'unresolved',
-        resolvedIps: [],
-        expectedIp: '198.51.100.7',
+        resolvedValues: [],
+        expected: expectedIp,
       },
     };
-    await expect(probeHostnameAction('app.example.com', '198.51.100.7')).resolves.toMatchObject({
+    await expect(probeHostnameAction('app.example.com', expectedIp)).resolves.toMatchObject({
       ok: true,
       status: 'unresolved',
     });
@@ -220,14 +241,14 @@ describe('domain onboarding server actions', () => {
       data: {
         hostname: 'app.example.com',
         status: 'wrong_ip',
-        resolvedIps: ['192.0.2.55'],
-        expectedIp: '198.51.100.7',
+        resolvedValues: ['192.0.2.55'],
+        expected: expectedIp,
       },
     };
-    await expect(probeHostnameAction('app.example.com', '198.51.100.7')).resolves.toMatchObject({
+    await expect(probeHostnameAction('app.example.com', expectedIp)).resolves.toMatchObject({
       ok: true,
       status: 'wrong_ip',
-      resolvedIps: ['192.0.2.55'],
+      resolvedValues: ['192.0.2.55'],
     });
 
     mocks.state.result = {
@@ -235,19 +256,96 @@ describe('domain onboarding server actions', () => {
       data: {
         hostname: 'app.example.com',
         status: 'resolved',
-        resolvedIps: ['198.51.100.7'],
-        expectedIp: '198.51.100.7',
+        resolvedValues: ['198.51.100.7'],
+        expected: expectedIp,
       },
     };
-    await expect(probeHostnameAction('app.example.com', '198.51.100.7')).resolves.toMatchObject({
+    await expect(probeHostnameAction('app.example.com', expectedIp)).resolves.toMatchObject({
       ok: true,
       status: 'resolved',
     });
 
-    expect(mocks.state.calls.map((c) => c.procedure)).toEqual([
-      'domains.probe',
-      'domains.probe',
-      'domains.probe',
+    // O `expected` tipado viaja intacto até o core (IF-cloud-04).
+    expect(mocks.state.calls).toEqual([
+      { procedure: 'domains.probe', input: { hostname: 'app.example.com', expected: expectedIp } },
+      { procedure: 'domains.probe', input: { hostname: 'app.example.com', expected: expectedIp } },
+      { procedure: 'domains.probe', input: { hostname: 'app.example.com', expected: expectedIp } },
+    ]);
+  });
+
+  it('AC-cloud-07: the guide target is the edge CNAME when the core says so', async () => {
+    mocks.state.result = {
+      ok: true,
+      data: { kind: 'cname', target: 'edge.aioson.com' },
+    };
+
+    await expect(getDomainTargetAction()).resolves.toEqual({
+      ok: true,
+      target: { kind: 'cname', target: 'edge.aioson.com' },
+    });
+    expect(mocks.state.calls).toEqual([{ procedure: 'domains.target', input: undefined }]);
+  });
+
+  it('AC-cloud-07: without an edge target the guide keeps the public IP of today (AC-refound-04)', async () => {
+    mocks.state.result = {
+      ok: true,
+      data: { kind: 'ip', ip: '203.0.113.10', source: 'network_interface' },
+    };
+
+    await expect(getDomainTargetAction()).resolves.toEqual({
+      ok: true,
+      target: { kind: 'ip', ip: '203.0.113.10', source: 'network_interface' },
+    });
+  });
+
+  it('AC-cloud-07: a refused edge target surfaces as an error, never as a silent IP fallback', async () => {
+    mocks.state.result = {
+      ok: false,
+      errorMessage: "PLAY_EDGE_TARGET is not a valid FQDN: 'not a host'",
+    };
+
+    await expect(getDomainTargetAction()).resolves.toEqual({
+      ok: false,
+      errorMessage: "PLAY_EDGE_TARGET is not a valid FQDN: 'not a host'",
+    });
+  });
+
+  it('AC-cloud-07: probing in edge mode sends the CNAME expectation and maps every state', async () => {
+    const expectedCname = { kind: 'cname', value: 'edge.aioson.com' } as const;
+
+    mocks.state.result = {
+      ok: true,
+      data: {
+        hostname: 'loja.example.com',
+        status: 'wrong_target',
+        resolvedValues: ['other.example.net'],
+        expected: expectedCname,
+      },
+    };
+    await expect(probeHostnameAction('loja.example.com', expectedCname)).resolves.toEqual({
+      ok: true,
+      status: 'wrong_target',
+      resolvedValues: ['other.example.net'],
+      expected: expectedCname,
+    });
+
+    mocks.state.result = {
+      ok: true,
+      data: {
+        hostname: 'loja.example.com',
+        status: 'resolved',
+        resolvedValues: ['edge.aioson.com'],
+        expected: expectedCname,
+      },
+    };
+    await expect(probeHostnameAction('loja.example.com', expectedCname)).resolves.toMatchObject({
+      ok: true,
+      status: 'resolved',
+    });
+
+    expect(mocks.state.calls.map((c) => c.input)).toEqual([
+      { hostname: 'loja.example.com', expected: expectedCname },
+      { hostname: 'loja.example.com', expected: expectedCname },
     ]);
   });
 
@@ -584,6 +682,45 @@ describe('origin sync with the embedded Auth (CAP-ase-origin-sync)', () => {
   });
 });
 
+// AC-cloud-06 (CAP-cloud-channel-config, RULE-cloud-04, BR-cloud-09) — com o
+// canal Repositório desligado, o callback OAuth do GitHub não existe: 404
+// antes de qualquer troca de token, para o OAuth não religar o canal por fora.
+// (Vive neste arquivo por contrato de unidade: é o único test file da unidade
+// phase-2-frontend-domains, que também é dona da rota do callback.)
+describe('GET /api/github/callback under channel configuration (AC-cloud-06)', () => {
+  beforeEach(resetState);
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('answers 404 before any exchange when the Repository channel is off', async () => {
+    vi.stubEnv('PLAY_CHANNELS', 'catalog');
+    const { GET } = await import('../../app/api/github/callback/route.js');
+    const { NextRequest } = await import('next/server');
+
+    // Mesmo com um `code` presente, nada é trocado: o canal não existe aqui.
+    const response = await GET(
+      new NextRequest('https://play.example.com/api/github/callback?code=abc123'),
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it('keeps the redirect behaviour of today under the default config (AC-refound-01 intact)', async () => {
+    vi.stubEnv('PLAY_CHANNELS', '');
+    const { GET } = await import('../../app/api/github/callback/route.js');
+    const { NextRequest } = await import('next/server');
+
+    const response = await GET(
+      new NextRequest('https://play.example.com/api/github/callback'),
+    );
+
+    // Sem `code` o callback devolve o redirect de erro — a rota existe.
+    expect(response.status).toBe(307);
+    expect(response.headers.get('location')).toContain('/install?error=no_code');
+  });
+});
+
 // PROM-11 / métrica "onboarding completável sem SSH": o estado vazio é o estado
 // default de uma VPS nova, então é justamente ali que o painel não pode mandar
 // o operador para a CLI.
@@ -606,5 +743,81 @@ describe('AC-refound-04: os estados vazios de domínio apontam para o guia, não
     expect(messages.apps.detail.domains.connectCta).toBe(messages.domains.connectCta);
     expect(messages.apps.detail.domains).not.toHaveProperty('emptyCliHintSuffix');
     expect(messages.apps.detail.domains.empty).not.toMatch(/domain-add/);
+  });
+});
+
+// AC-cloud-07 (CAP-cloud-managed-hint, BR-cloud-10) — o guia que o cliente lê,
+// renderizado pelo server renderer do React: as asserções caem na marcação que
+// o painel envia, não numa reconstrução do componente. O que muda entre os dois
+// modos é o registro pedido (CNAME para a borda × A para este VPS) e quem emite
+// o certificado; o modo IP tem que continuar idêntico ao de hoje (AC-refound-04).
+describe('AC-cloud-07: o guia de domínio renderiza os dois modos', () => {
+  let flow: typeof import('../../components/features/DomainConnectFlow.js');
+
+  beforeAll(async () => {
+    // O Vitest do painel preserva JSX; o runtime automático precisa do React
+    // global só para este renderer de Node (mesmo padrão do deploy-gate).
+    (globalThis as typeof globalThis & { React: typeof React }).React = React;
+    flow = await import('../../components/features/DomainConnectFlow.js');
+  });
+
+  const apps = [{ slug: 'demo-app', port: 3310 }];
+
+  const render = (target: import('../../components/features/DomainConnectFlow.js').DomainTargetMode) =>
+    renderToStaticMarkup(createElement(flow.DomainConnectFlow, { apps, target }));
+
+  it('modo borda: pede um CNAME para o destino e nunca um IP', () => {
+    const markup = render({ kind: 'cname', target: 'edge.aioson.com' });
+
+    expect(markup).toContain('domains.connect.edge.step1.title');
+    expect(markup).toContain('domains.connect.edge.step1.targetLabel');
+    expect(markup).toContain('edge.aioson.com');
+    expect(markup).toContain('<dd>CNAME</dd>');
+
+    // Nenhum campo de IP: atrás de uma borda, o IP deste VPS não é o destino.
+    expect(markup).not.toContain('domains.connect.step1.ipLabel');
+    expect(markup).not.toContain('domains.connect.step1.ipPlaceholder');
+    expect(markup).not.toContain('domains.connect.step1.detectionFailed');
+  });
+
+  it('modo borda: o passo 3 diz que quem emite o certificado é a borda', () => {
+    const markup = render({ kind: 'cname', target: 'edge.aioson.com' });
+
+    expect(markup).toContain('domains.connect.edge.step3.body');
+    expect(markup).not.toContain('domains.connect.step3.body');
+  });
+
+  it('AC-refound-04 intacto: sem borda o guia segue no registro A com o IP detectado', () => {
+    const markup = render({ kind: 'ip', detectedIp: '203.0.113.10' });
+
+    expect(markup).toContain('domains.connect.step1.ipLabel');
+    expect(markup).toContain('203.0.113.10');
+    expect(markup).toContain('<dd>A</dd>');
+    expect(markup).toContain('domains.connect.step3.body');
+    // Nenhuma cópia do modo borda vaza para a instalação sem `PLAY_EDGE_TARGET`.
+    expect(markup).not.toContain('domains.connect.edge.');
+  });
+
+  it('BR-refound-08 intacto: detecção falha continua abrindo a entrada manual do IP', () => {
+    const markup = render({ kind: 'ip', detectedIp: null });
+
+    expect(markup).toContain('domains.connect.step1.detectionFailed');
+    expect(markup).toContain('domains.connect.step1.ipLabel');
+  });
+
+  it.each(['pt-BR', 'en'] as const)('%s: as chaves do modo borda existem no bundle', async (locale) => {
+    const messages = (await import(`../../i18n/messages/${locale}.json`)).default;
+    const edge = messages.domains.connect.edge;
+
+    expect(edge.step1.title).toBeTruthy();
+    expect(edge.step1.body).toBeTruthy();
+    expect(edge.step1.targetLabel).toBeTruthy();
+    expect(edge.step1.copy).toBeTruthy();
+    expect(edge.step3.body).toBeTruthy();
+    expect(edge.step3.issuing).toContain('{hostname}');
+    expect(edge.probe.resolved).toBeTruthy();
+    expect(edge.probe.wrongTarget).toContain('{expected}');
+    expect(edge.probe.unresolved).toBeTruthy();
+    expect(messages.domains.connect.targetFailed).toContain('{message}');
   });
 });

@@ -7,6 +7,8 @@ import {
   encryptWizardFormData,
   prepareWizardSession,
   runWizardInstall,
+  sessionCatalogPricing,
+  type SessionCatalogPricing,
   type WizardRunnerDeps,
 } from './install-runner.js';
 import { canTransition, isTerminal, type WizardStep } from './state-machine.js';
@@ -40,6 +42,23 @@ const slug = z
   .max(64)
   .regex(/^[a-z][a-z0-9-]{0,62}[a-z0-9]$/, 'slug must be kebab-case lowercase');
 
+/**
+ * play-online-cloud (IF-cloud-02) — enum fechado, nunca `z.string()`. A coluna
+ * é `VARCHAR(8)` sem CHECK e o MySQL fora do modo estrito trunca em vez de
+ * recusar, então esta é a única fronteira onde um valor maior seria barrado
+ * (contrato recebido da unidade `1-backend-pricing`).
+ */
+const catalogPricing = z.enum(['free', 'paid']);
+
+/**
+ * O input do store mais o preço do Catálogo. Declarado aqui porque
+ * `CreateSessionInput` pertence ao store, e a sessão precisa carregar o campo
+ * do card até o `create_app_row`.
+ */
+type CreateSessionWithPricing = Parameters<WizardRunnerDeps['sessionStore']['create']>[0] & {
+  catalogPricing?: SessionCatalogPricing;
+};
+
 export const installWizardRouter = router({
   create: protectedProcedure
     .input(
@@ -48,6 +67,12 @@ export const installWizardRouter = router({
         manifestVersion: z.string().min(1),
         ownerUserId: z.string().min(1),
         requiresAuthEmbedded: z.boolean().default(false),
+        /**
+         * AC-cloud-04 — como o Catálogo precificou o app no card que o dono
+         * clicou. Opcional: o canal repositório e a CLI não têm o que dizer
+         * aqui, e a listagem pode responder sem o campo.
+         */
+        pricing: catalogPricing.optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -62,7 +87,14 @@ export const installWizardRouter = router({
         });
       }
 
-      const session = await ctx.services.wizardSessionStore.create(input);
+      const createInput: CreateSessionWithPricing = {
+        appSlug: input.appSlug,
+        manifestVersion: input.manifestVersion,
+        ownerUserId: input.ownerUserId,
+        requiresAuthEmbedded: input.requiresAuthEmbedded,
+        ...(input.pricing ? { catalogPricing: input.pricing } : {}),
+      };
+      const session = await ctx.services.wizardSessionStore.create(createInput);
 
       ctx.services.audit.log({
         appSlug: input.appSlug,
@@ -76,6 +108,7 @@ export const installWizardRouter = router({
         sessionId: session.sessionId,
         step: session.step,
         appSlug: session.appSlug,
+        pricing: sessionCatalogPricing(session) ?? null,
       };
     }),
 
@@ -90,6 +123,9 @@ export const installWizardRouter = router({
         ...session,
         id: session.id.toString(),
         appId: session.appId?.toString() ?? null,
+        // IF-cloud-02 — a sessão devolve o preço do Catálogo com o nome do
+        // contrato, e `null` quando o install não veio de uma linha do card.
+        pricing: sessionCatalogPricing(session) ?? null,
       };
     }),
 
@@ -142,15 +178,46 @@ export const installWizardRouter = router({
       return { sessionId: input.sessionId, step: nextStep };
     }),
 
+  /**
+   * IF-cloud-01 — o download do build sob a identidade do dono.
+   *
+   * A recusa do aioson.com volta **como resultado**, não como erro: o painel
+   * precisa distinguir "sem assinatura deste app", "identidade não aceita",
+   * "aioson.com indisponível" e "assinatura vencida" para oferecer a saída
+   * certa em cada uma (AC-cloud-02), e um `TRPCError` colapsaria as quatro na
+   * falha genérica que RULE-cloud-09 proíbe. Sessão inexistente e manifest
+   * inválido continuam erro — não são estados do dono, são chamada errada.
+   */
   prepare: protectedProcedure
-    .input(z.object({ sessionId: z.string().min(1) }))
+    .input(
+      z.object({
+        sessionId: z.string().min(1),
+        /**
+         * Bearer do dono. Atravessa até o `downloadTarball` e morre lá: não é
+         * gravado na sessão nem entra em mensagem nenhuma (RULE-cloud-01).
+         */
+        ownerBearer: z.string().min(1),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
-      const result = await prepareWizardSession(runnerDeps(ctx.services), input.sessionId);
+      const result = await prepareWizardSession(
+        runnerDeps(ctx.services),
+        input.sessionId,
+        input.ownerBearer,
+      );
       if (!result.ok) {
-        throw new TRPCError({
-          code: result.reason === 'session_not_found' ? 'NOT_FOUND' : 'BAD_REQUEST',
+        if (result.reason === 'session_not_found') {
+          throw new TRPCError({ code: 'NOT_FOUND', message: result.errorMessage });
+        }
+        if (result.reason === 'manifest_missing' || result.reason === 'manifest_rejected') {
+          throw new TRPCError({ code: 'BAD_REQUEST', message: result.errorMessage });
+        }
+        return {
+          ok: false as const,
+          reason: result.reason,
+          ...(result.code ? { code: result.code } : {}),
           message: result.errorMessage,
-        });
+        };
       }
       const manifest = result.manifest as {
         vps_partial?: boolean;
@@ -158,6 +225,7 @@ export const installWizardRouter = router({
         requires_auth_embedded?: boolean;
       };
       return {
+        ok: true as const,
         checksum: result.checksum,
         envFields: result.envExample.fields,
         envSections: result.envExample.sections,

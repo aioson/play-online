@@ -18,6 +18,7 @@ import {
   checkLoginRateLimit,
   recordLoginAttempt,
 } from './rate-limit.js';
+import { releaseVersion } from './provisioning.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
 import { decryptTotpSecret, matchRecoveryCode, verifyTotpCode } from './totp.js';
@@ -28,7 +29,6 @@ import { isSafeNextPath } from './url-safety.js';
 // origin check; iron-session signed cookie covers session integrity; no
 // extra token plumbing.
 
-const PANEL_VERSION = '0.1.0';
 const SESSION_ID_BYTES = 32;
 
 const credentialsSchema = z.object({
@@ -157,10 +157,13 @@ async function claimInstallation(input: {
   payload: { user_id: string; email: string };
   bearer: string;
 }): Promise<void> {
+  // AC-cloud-14 — a versão gravada na linha é a que `install.sh` estampou em
+  // `PLAY_RELEASE_VERSION`; é ela que a sonda `/api/health` reporta quando o
+  // env não está mais presente.
   const claimed = await input.installations.firstRun({
     ownerUserId: input.payload.user_id,
     ownerEmail: input.payload.email,
-    version: PANEL_VERSION,
+    version: releaseVersion(),
   });
   if (!claimed.ok) {
     await input.audit.emit({

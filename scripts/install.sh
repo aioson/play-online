@@ -23,6 +23,17 @@
 #   --caddy-binary <path>        skip download and copy a pre-built binary from here
 #   --skip-caddy                 do not install Caddy (panel-only mode; Phase 2 features disabled)
 #   --skip-deps                  skip apt installs (assume Node/pnpm/PM2/DB already present)
+#   --provision-token <t>        claim this install for a customer with an aioson.com
+#                                provisioning token — no browser first run. Single use.
+#                                Also read from PLAY_PROVISION_TOKEN, which keeps the
+#                                secret out of the process list. Never written to .env.
+#   --channels <list>            active install channels: 'catalog,repository' (default)
+#                                or 'catalog' alone. Writes PLAY_CHANNELS.
+#   --edge-target <host>         managed edge hostname customers point a CNAME at.
+#                                Writes PLAY_EDGE_TARGET; absent = public IP as today.
+#   --probe-token <t>            bearer for the authenticated health probe on
+#                                /api/health (>= 32 chars). Writes PLAY_PROBE_TOKEN;
+#                                absent = the probe stays off and answers 401.
 #   --help
 #
 # Idempotency: every step is safe to re-run. The script detects an existing
@@ -57,6 +68,18 @@ PANEL_PORT="3003"
 PORTAL_PORT="3100"
 PLAY_DOMAIN=""
 
+# play-online-cloud (IF-cloud-07). Todas vazias por padrão, e vazio é o
+# comportamento de hoje: dois canais, IP público no guia de domínio, sonda
+# desligada. Nada aqui liga sozinho.
+#
+# O token de provisionamento também é lido do ambiente porque um argumento fica
+# visível em `ps` durante a execução inteira, e este é o único segredo de uso
+# único que passa por aqui. A flag continua valendo e vence o ambiente.
+PROVISION_TOKEN="${PLAY_PROVISION_TOKEN:-}"
+CHANNELS=""
+EDGE_TARGET=""
+PROBE_TOKEN=""
+
 # ---------- arg parsing ----------
 usage() {
   sed -n 's/^# \{0,1\}//p' "$0" | sed -n '/^AIOSON Play Online/,/^Idempotency/p'
@@ -80,6 +103,10 @@ while [[ $# -gt 0 ]]; do
     --auth-port)  AUTH_PORT="$2";     shift 2 ;;
     --panel-port) PANEL_PORT="$2";   shift 2 ;;
     --portal-port) PORTAL_PORT="$2"; shift 2 ;;
+    --provision-token) PROVISION_TOKEN="$2"; shift 2 ;;
+    --channels)   CHANNELS="$2";     shift 2 ;;
+    --edge-target) EDGE_TARGET="$2"; shift 2 ;;
+    --probe-token) PROBE_TOKEN="$2"; shift 2 ;;
     --help|-h)    usage; exit 0 ;;
     *) echo "[install] unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -89,6 +116,37 @@ case "$DB" in
   mariadb|postgres) ;;
   *) echo "[install] --db must be 'mariadb' or 'postgres' (got: $DB)" >&2; exit 2 ;;
 esac
+
+# IF-cloud-07 é lido por um parser Zod do outro lado, mas um valor errado aqui
+# só apareceria depois do install inteiro, na forma de um painel que não sobe.
+# Recusar na entrada custa quatro `case` e devolve o erro a quem pode corrigi-lo.
+
+# Um canal só nunca é o Repositório: o Catálogo é o caminho que toda instalação
+# tem (RULE-cloud-04). Uma lista sem `catalog` não é uma configuração enxuta, é
+# uma instalação sem jeito de instalar nada.
+case "$CHANNELS" in
+  ''|'catalog'|'catalog,repository') ;;
+  *) echo "[install] --channels must be 'catalog' or 'catalog,repository' (got: $CHANNELS)" >&2; exit 2 ;;
+esac
+
+if [[ -n "$EDGE_TARGET" ]] && ! [[ "$EDGE_TARGET" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$ ]]; then
+  echo "[install] --edge-target must be a hostname (got: $EDGE_TARGET)" >&2
+  exit 2
+fi
+
+# Uma sonda autenticada por um token curto é uma sonda aberta com passos extras.
+if [[ -n "$PROBE_TOKEN" ]] && (( ${#PROBE_TOKEN} < 32 )); then
+  echo "[install] --probe-token must have at least 32 characters" >&2
+  exit 2
+fi
+
+# O token viaja num corpo JSON montado por concatenação mais adiante. Em vez de
+# escapar, recusamos o que não é um token: os formatos que o aioson.com emite
+# (base64url, base64, hex, JWT) cabem todos aqui.
+if [[ -n "$PROVISION_TOKEN" ]] && ! [[ "$PROVISION_TOKEN" =~ ^[A-Za-z0-9._~:+/=-]+$ ]]; then
+  echo "[install] --provision-token has characters outside the expected token alphabet" >&2
+  exit 2
+fi
 
 # ---------- helpers ----------
 log()  { printf '[install] %s\n' "$*"; }
@@ -488,6 +546,52 @@ GITHUB_CLIENT_SECRET=
 EOF
   chown "$USER_NAME:$USER_NAME" "$ROOT/.env"
   chmod 0600 "$ROOT/.env"
+}
+
+# Escreve `chave=valor` no .env da instalação: substitui a linha quando ela já
+# existe, anexa quando não.
+#
+# Os backfills acima só anexam, e para uma chave que nunca muda isso basta.
+# `PLAY_RELEASE_VERSION` muda: re-rodar o instalador é o caminho de upgrade
+# documentado, e um append deixaria a versão presa na da instalação original —
+# a sonda de saúde passaria a mentir sobre o que está no ar (AC-cloud-14).
+upsert_env_var() {
+  local key="$1" value="$2" file="$ROOT/.env" escaped
+  [[ -f "$file" ]] || return 0
+  if grep -q "^${key}=" "$file"; then
+    escaped="$(printf '%s' "$value" | sed -e 's/[\\&|]/\\&/g')"
+    sed -i "s|^${key}=.*|${key}=${escaped}|" "$file"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$file"
+  fi
+  # `sed -i` troca o arquivo por um novo; sem isto o .env volta a ser do root.
+  chown "$USER_NAME:$USER_NAME" "$file"
+  chmod 0600 "$file"
+}
+
+# IF-cloud-07 no .env da instalação. Roda depois de `write_env` e antes de
+# qualquer serviço subir, porque painel e core leem estas variáveis pelo
+# `EnvironmentFile`.
+#
+# Só a versão da release é escrita sempre. As outras três entram apenas quando
+# a flag correspondente veio: ausência é o comportamento de hoje, e escrever
+# `PLAY_CHANNELS=` vazio num re-run apagaria a configuração de quem já instalou
+# com um canal só.
+write_cloud_env() {
+  upsert_env_var PLAY_RELEASE_VERSION "$RELEASE"
+  if [[ -n "$CHANNELS" ]]; then
+    upsert_env_var PLAY_CHANNELS "$CHANNELS"
+    log "PLAY_CHANNELS=$CHANNELS"
+  fi
+  if [[ -n "$EDGE_TARGET" ]]; then
+    upsert_env_var PLAY_EDGE_TARGET "$EDGE_TARGET"
+    log "PLAY_EDGE_TARGET=$EDGE_TARGET"
+  fi
+  # O valor não vai para o log — só o fato de existir.
+  if [[ -n "$PROBE_TOKEN" ]]; then
+    upsert_env_var PLAY_PROBE_TOKEN "$PROBE_TOKEN"
+    log "PLAY_PROBE_TOKEN written — /api/health probe enabled"
+  fi
 }
 
 run_migrations() {
@@ -1122,6 +1226,87 @@ backfill_portal_env() {
   fi
 }
 
+# CAP-cloud-headless-first-run / AC-cloud-05.
+#
+# O primeiro acesso normal é uma pessoa abrindo o painel e entrando com a conta
+# do aioson.com. Numa entrega para cliente não há ninguém na frente da tela: o
+# operador traz um token de uso único emitido em nome do cliente, e a instalação
+# nasce registrada e vinculada sem browser nenhum. O cliente entra pelo /login e
+# já cai em /apps.
+#
+# Roda por último de propósito — precisa do painel de pé — e só quando o token
+# veio. Sem `--provision-token` nada aqui acontece e o primeiro acesso continua
+# sendo o de hoje.
+claim_provisioning_token() {
+  [[ -n "$PROVISION_TOKEN" ]] || return 0
+
+  local secret url body body_file out code reason play_id login_url i
+
+  secret="$(sed -n 's/^INTERNAL_API_SECRET=//p' "$ROOT/.env" 2>/dev/null | head -n1 | tr -d '"')" \
+    || secret=""
+  [[ -n "$secret" ]] \
+    || fail "--provision-token given but INTERNAL_API_SECRET is missing from $ROOT/.env"
+
+  url="http://127.0.0.1:${PANEL_PORT}/api/provision"
+
+  log "waiting for the panel before claiming the provisioning token"
+  code="000"
+  for i in $(seq 1 30); do
+    # `-w '%{http_code}'` já imprime 000 quando a conexão nem acontece, e o
+    # curl ainda sai diferente de zero: um `|| echo 000` concatenaria e o
+    # "000000" resultante passaria pelo teste abaixo como se o painel tivesse
+    # respondido. O fallback vai na atribuição, não no pipe.
+    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+      "http://127.0.0.1:${PANEL_PORT}/" 2>/dev/null)" || code="000"
+    if [[ "$code" != "000" ]]; then break; fi
+    sleep 2
+  done
+  [[ "$code" != "000" ]] \
+    || fail "panel never answered on 127.0.0.1:${PANEL_PORT} — provisioning token not used"
+
+  # O token vai num arquivo, não na linha de comando: `ps` é legível por
+  # qualquer usuário da máquina e o instalador roda como root.
+  body_file="$(mktemp)"
+  out="$(mktemp)"
+  chmod 0600 "$body_file"
+  printf '{"token":"%s"}' "$PROVISION_TOKEN" > "$body_file"
+
+  code="$(curl -s -o "$out" -w '%{http_code}' --max-time 60 -X POST "$url" \
+    -H 'content-type: application/json' \
+    -H "x-internal-auth: $secret" \
+    --data-binary "@$body_file" 2>/dev/null)" || code="000"
+  rm -f "$body_file"
+
+  body="$(cat "$out" 2>/dev/null || true)"
+  rm -f "$out"
+  reason="$(printf '%s' "$body" | sed -n 's/.*"reason"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+  play_id="$(printf '%s' "$body" | sed -n 's/.*"aioson_play_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+
+  case "$code" in
+    201)
+      login_url="http://127.0.0.1:${PANEL_PORT}/login"
+      if [[ -n "$PLAY_DOMAIN" ]]; then
+        login_url="https://play.${PLAY_DOMAIN}/login"
+      fi
+      log "✔ install claimed for the customer — aioson.com id ${play_id:-<not returned>}"
+      log "  the customer signs in at $login_url — no first-run screen"
+      ;;
+    409)
+      # A instalação já tem dono. O token não foi gasto e não há nada a
+      # reivindicar, então o install está completo: abortar aqui devolveria
+      # erro para uma máquina inteiramente correta e quebraria a idempotência
+      # que o instalador promete no cabeçalho.
+      warn "this install already has an owner — the provisioning token was not used"
+      ;;
+    *)
+      # 401 (segredo recusado), 403 com a razão do token, 000 (painel caiu no
+      # meio) e qualquer outro: o operador pediu uma entrega headless e ela não
+      # aconteceu. O código de saída tem de dizer isso.
+      fail "provisioning failed (HTTP ${code}${reason:+, ${reason}}) — the customer has no access to this install"
+      ;;
+  esac
+}
+
 smoke_portal() {
   log "smoke check portal (127.0.0.1:$PORTAL_PORT)"
   local i
@@ -1141,6 +1326,8 @@ log "AIOSON Play Online installer"
 log "  db=$DB  root=$ROOT  src=$SRC  release=$RELEASE  user=$USER_NAME  port=$PORT"
 log "  caddy=$([[ "$SKIP_CADDY" == 1 ]] && echo skip || echo "$CADDY_RELEASE")"
 log "  domain=${PLAY_DOMAIN:-<not set>}"
+log "  channels=${CHANNELS:-catalog,repository (default)}  edge-target=${EDGE_TARGET:-<none, public IP>}"
+log "  health probe=$([[ -n "$PROBE_TOKEN" ]] && echo enabled || echo off)  provisioning token=$([[ -n "$PROVISION_TOKEN" ]] && echo present || echo none)"
 
 check_port_conflicts
 ensure_apt_basics
@@ -1155,6 +1342,7 @@ clone_or_update_source
 build_source
 ensure_database_role
 write_env
+write_cloud_env
 run_migrations
 ensure_caddy_binary
 ensure_caddy_config
@@ -1183,6 +1371,7 @@ install_portal_systemd
 backfill_portal_env
 setup_caddy_full_routing
 smoke_portal
+claim_provisioning_token
 
 log "✔ install complete."
 log "  core API: 127.0.0.1:$PORT"

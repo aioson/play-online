@@ -229,9 +229,11 @@ describe('catalog install: create-edit field parity', () => {
 
     const result = await prepareWizardSession('sess-1');
 
+    // IF-cloud-01: o Bearer do dono viaja no prepare para o download ser
+    // autenticado no aioson.com (AC-cloud-01).
     expect(mocks.state.mutations.at(-1)).toEqual({
       procedure: 'installWizard.prepare',
-      input: { sessionId: 'sess-1' },
+      input: { sessionId: 'sess-1', ownerBearer: OWNER_BEARER },
     });
     expect(result.ok).toBe(true);
     expect(result.data?.envFields.map((f) => f.key)).toEqual(['APP_KEY']);

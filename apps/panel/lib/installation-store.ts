@@ -29,6 +29,15 @@ export interface FirstRunInput {
   ownerUserId: string;
   ownerEmail: string;
   version: string;
+  /**
+   * play-online-cloud (AC-cloud-05): the headless claim registers the
+   * installation in the aioson.com before the local row exists, so the id it
+   * registered is written in the same INSERT. Absent (interactive FirstRun)
+   * the store generates one, as before.
+   */
+  aiosonPlayId?: string;
+  /** Same shortcut `linkWorkspaceAction` uses (`ws:<projectId>`); absent = host name. */
+  vpsHostname?: string;
 }
 
 export type FirstRunResult =
@@ -58,10 +67,10 @@ export class PrismaInstallationStore implements InstallationStoreLike {
       const row = await this.prisma.installation.create({
         data: {
           id: 1n,
-          aiosonPlayId: uuidv7(),
+          aiosonPlayId: input.aiosonPlayId ?? uuidv7(),
           ownerUserId: input.ownerUserId,
           ownerEmail: input.ownerEmail,
-          vpsHostname: hostname(),
+          vpsHostname: input.vpsHostname ?? hostname(),
           version: input.version,
         },
       });

@@ -280,7 +280,11 @@ describe('HttpAiosonComClient — malformed responses', () => {
 // "nenhum app publicado").
 //
 // AC-refound-09 / RULE-refound-07 — a consulta viaja sob a identidade do dono
-// e distingue identidade recusada (401) de assinatura sem direito (403).
+// e distingue identidade recusada (401) de indisponibilidade.
+//
+// AC-cloud-04 / RULE-cloud-02 — a listagem não tem gate por plano: cada linha
+// carrega `pricing` FREE/PAID, o direito por app (`entitlement`) e a saída
+// para assinar (`subscribe_url`); o 403 de catálogo deixou de ser um estado.
 describe('fetchMarketplaceCatalog', () => {
   const OWNER_BEARER = 'header.payload-do-dono.assinatura';
   const CATALOG_ROW = {
@@ -291,6 +295,9 @@ describe('fetchMarketplaceCatalog', () => {
     vps_partial: true,
     vps_partial_notes: 'Sem envio de e-mail no VPS.',
     requires_auth_embedded: true,
+    pricing: 'paid',
+    entitlement: 'active',
+    subscribe_url: 'https://aioson.com/apps/demo-app#subscribe',
   };
 
   it('requests targets=vps under the owner identity and normalizes the published rows', async () => {
@@ -322,6 +329,9 @@ describe('fetchMarketplaceCatalog', () => {
           vpsPartial: true,
           vpsPartialNotes: 'Sem envio de e-mail no VPS.',
           requiresAuthEmbedded: true,
+          pricing: 'paid',
+          entitlement: 'active',
+          subscribeUrl: 'https://aioson.com/apps/demo-app#subscribe',
         },
       ],
     });
@@ -345,9 +355,30 @@ describe('fetchMarketplaceCatalog', () => {
           vpsPartial: false,
           vpsPartialNotes: null,
           requiresAuthEmbedded: false,
+          // AC-cloud-04: linha publicada antes da cobrança por app lê como
+          // FREE sem exigência de direito — nada muda para quem já instalava.
+          pricing: 'free',
+          entitlement: 'not_required',
+          subscribeUrl: null,
         },
       ],
     });
+  });
+
+  it('AC-cloud-04: a PAID row without a declared entitlement reads as missing, never installable', async () => {
+    const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
+      'https://aioson.test',
+      async () =>
+        new Response(
+          JSON.stringify([{ slug: 'pro-app', version: '2.0.0', pricing: 'paid', entitlement: 'garbled' }]),
+          { status: 200 },
+        ),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.apps[0]).toMatchObject({ pricing: 'paid', entitlement: 'missing' });
   });
 
   it('reports an HTTP failure as unavailable instead of an empty catalog', async () => {
@@ -370,14 +401,14 @@ describe('fetchMarketplaceCatalog', () => {
     expect(result).toMatchObject({ ok: false, reason: 'unauthenticated' });
   });
 
-  it('BR-refound-10: reports an entitled-but-forbidden plan (403) as forbidden', async () => {
+  it('RULE-cloud-02 (AC-cloud-04): a residual 403 is unavailable — the catalog plan gate no longer exists', async () => {
     const result = await fetchMarketplaceCatalog(
       OWNER_BEARER,
       'https://aioson.test',
       async () => new Response(JSON.stringify({ error: 'plan' }), { status: 403 }),
     );
 
-    expect(result).toMatchObject({ ok: false, reason: 'forbidden' });
+    expect(result).toMatchObject({ ok: false, reason: 'unavailable' });
   });
 
   it('reports a network failure as unavailable', async () => {

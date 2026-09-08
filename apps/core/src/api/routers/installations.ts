@@ -2,6 +2,7 @@ import { TRPCError } from '@trpc/server';
 import { v7 as uuidv7 } from 'uuid';
 import { z } from 'zod';
 
+import { buildInstallationHealth, type InstallationHealth } from '../installation-health.js';
 import { protectedProcedure, router } from '../trpc.js';
 
 // BR-RC-01: singleton row. firstRun() creates it; subsequent calls return
@@ -23,6 +24,17 @@ export const installationsRouter = router({
     if (!row) return null;
     return { ...row, id: row.id.toString() };
   }),
+
+  /**
+   * play-online-cloud Phase 2 (CAP-cloud-health-version, AC-cloud-14,
+   * IF-cloud-05) — the authenticated probe. `protectedProcedure` is the whole
+   * of the authorization: without the shared secret the answer is UNAUTHORIZED
+   * and nothing about the installation leaks. The aggregation itself lives in
+   * `installation-health.ts` so this stays a handler.
+   */
+  health: protectedProcedure.query(
+    ({ ctx }): Promise<InstallationHealth> => buildInstallationHealth(ctx.services),
+  ),
 
   firstRun: protectedProcedure.input(firstRunInput).mutation(async ({ ctx, input }) => {
     const existing = await ctx.services.prisma.installation.findFirst();

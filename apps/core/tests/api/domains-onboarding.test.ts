@@ -10,12 +10,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
   resolve4: vi.fn<(hostname: string) => Promise<string[]>>(),
+  resolveCname: vi.fn<(hostname: string) => Promise<string[]>>(),
   interfaces: vi.fn(),
 }));
 
 vi.mock('node:dns/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:dns/promises')>();
-  return { ...actual, resolve4: hoisted.resolve4 };
+  return { ...actual, resolve4: hoisted.resolve4, resolveCname: hoisted.resolveCname };
 });
 
 vi.mock('node:os', async (importOriginal) => {
@@ -63,18 +64,26 @@ describe('domains onboarding queries', () => {
     vi.clearAllMocks();
     hoisted.interfaces.mockReturnValue({});
     hoisted.resolve4.mockResolvedValue([]);
+    hoisted.resolveCname.mockResolvedValue([]);
+    // Every case declares the mode it exercises; the default is the
+    // installation of today, with no edge in front of it.
+    vi.stubEnv('PLAY_EDGE_TARGET', '');
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('rejects unauthenticated callers on both queries', async () => {
+  it('rejects unauthenticated callers on every query', async () => {
     const caller = appRouter.createCaller(makeCtx(false));
 
     await expect(caller.domains.publicIp()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(caller.domains.target()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
     await expect(
-      caller.domains.probe({ hostname: 'app.example.com', expectedIp: '198.51.100.7' }),
+      caller.domains.probe({
+        hostname: 'app.example.com',
+        expected: { kind: 'ip', value: '198.51.100.7' },
+      }),
     ).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
   });
 
@@ -117,14 +126,15 @@ describe('domains onboarding queries', () => {
     hoisted.resolve4.mockResolvedValue(['198.51.100.7']);
 
     await expect(
-      appRouter
-        .createCaller(makeCtx())
-        .domains.probe({ hostname: 'App.Example.com ', expectedIp: ' 198.51.100.7 ' }),
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'App.Example.com ',
+        expected: { kind: 'ip', value: ' 198.51.100.7 ' },
+      }),
     ).resolves.toEqual({
       hostname: 'app.example.com',
       status: 'resolved',
-      resolvedIps: ['198.51.100.7'],
-      expectedIp: '198.51.100.7',
+      resolvedValues: ['198.51.100.7'],
+      expected: { kind: 'ip', value: '198.51.100.7' },
     });
     expect(hoisted.resolve4).toHaveBeenCalledWith('app.example.com');
   });
@@ -133,29 +143,161 @@ describe('domains onboarding queries', () => {
     hoisted.resolve4.mockResolvedValue(['192.0.2.55']);
 
     await expect(
-      appRouter
-        .createCaller(makeCtx())
-        .domains.probe({ hostname: 'app.example.com', expectedIp: '198.51.100.7' }),
-    ).resolves.toMatchObject({ status: 'wrong_ip', resolvedIps: ['192.0.2.55'] });
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'app.example.com',
+        expected: { kind: 'ip', value: '198.51.100.7' },
+      }),
+    ).resolves.toMatchObject({ status: 'wrong_ip', resolvedValues: ['192.0.2.55'] });
   });
 
   it('AC-refound-04: probe reports unresolved while propagation is pending', async () => {
     hoisted.resolve4.mockRejectedValue(Object.assign(new Error('ENOTFOUND'), { code: 'ENOTFOUND' }));
 
     await expect(
-      appRouter
-        .createCaller(makeCtx())
-        .domains.probe({ hostname: 'app.example.com', expectedIp: '198.51.100.7' }),
-    ).resolves.toMatchObject({ status: 'unresolved', resolvedIps: [] });
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'app.example.com',
+        expected: { kind: 'ip', value: '198.51.100.7' },
+      }),
+    ).resolves.toMatchObject({ status: 'unresolved', resolvedValues: [] });
   });
 
   it('AC-refound-04: probe rejects a malformed hostname before touching DNS', async () => {
     await expect(
-      appRouter
-        .createCaller(makeCtx())
-        .domains.probe({ hostname: 'http://app.example.com/', expectedIp: '198.51.100.7' }),
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'http://app.example.com/',
+        expected: { kind: 'ip', value: '198.51.100.7' },
+      }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
+    expect(hoisted.resolve4).not.toHaveBeenCalled();
+  });
+});
+
+// play-online-cloud Phase 2 (CAP-cloud-managed-hint, AC-cloud-07, BR-cloud-10,
+// IF-cloud-04) — `domains.target` is what the guide asks before drawing the DNS
+// record, and `domains.probe` validates whichever record it drew. The pair has
+// exactly two modes and the mode is decided by one variable of IF-cloud-07:
+// with `PLAY_EDGE_TARGET` the client publishes a CNAME to the edge, without it
+// the guide is byte-for-byte the one of today (AC-refound-04).
+describe('domains target and probe in edge mode (AC-cloud-07)', () => {
+  const EDGE = 'edge.play.aioson.com';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    hoisted.interfaces.mockReturnValue({});
+    hoisted.resolve4.mockResolvedValue([]);
+    hoisted.resolveCname.mockResolvedValue([]);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('AC-cloud-07: without an edge target the guide still points at the public IP', async () => {
+    vi.stubEnv('PLAY_EDGE_TARGET', '');
+    vi.stubEnv('VPS_PUBLIC_IP', '203.0.113.10');
+
+    await expect(appRouter.createCaller(makeCtx()).domains.target()).resolves.toEqual({
+      kind: 'ip',
+      ip: '203.0.113.10',
+      source: 'env_override',
+    });
+  });
+
+  it('BR-refound-08: the IP mode still answers null instead of guessing', async () => {
+    vi.stubEnv('PLAY_EDGE_TARGET', '');
+    vi.stubEnv('VPS_PUBLIC_IP', '');
+    hoisted.interfaces.mockReturnValue({ lo: [ipv4('127.0.0.1', true)] });
+
+    await expect(appRouter.createCaller(makeCtx()).domains.target()).resolves.toEqual({
+      kind: 'ip',
+      ip: null,
+      source: 'unavailable',
+    });
+  });
+
+  it('AC-cloud-07: with an edge target the guide points at the CNAME, never at the IP', async () => {
+    vi.stubEnv('PLAY_EDGE_TARGET', `  ${EDGE.toUpperCase()}  `);
+    vi.stubEnv('VPS_PUBLIC_IP', '203.0.113.10');
+
+    await expect(appRouter.createCaller(makeCtx()).domains.target()).resolves.toEqual({
+      kind: 'cname',
+      target: EDGE,
+    });
+  });
+
+  it('AC-cloud-07: the root-terminated form of the edge target is the same target', async () => {
+    vi.stubEnv('PLAY_EDGE_TARGET', `${EDGE}.`);
+
+    await expect(appRouter.createCaller(makeCtx()).domains.target()).resolves.toEqual({
+      kind: 'cname',
+      target: EDGE,
+    });
+  });
+
+  it('IF-cloud-07: a malformed edge target is refused naming the variable', async () => {
+    vi.stubEnv('PLAY_EDGE_TARGET', 'https://edge.play.aioson.com/');
+
+    await expect(appRouter.createCaller(makeCtx()).domains.target()).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      message: expect.stringContaining('PLAY_EDGE_TARGET'),
+    });
+  });
+
+  it('AC-cloud-07: probe validates CNAME propagation against the edge', async () => {
+    hoisted.resolveCname.mockResolvedValue([`${EDGE}.`]);
+
+    await expect(
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'Cliente.Example.com',
+        expected: { kind: 'cname', value: `${EDGE}.` },
+      }),
+    ).resolves.toEqual({
+      hostname: 'cliente.example.com',
+      status: 'resolved',
+      resolvedValues: [EDGE],
+      expected: { kind: 'cname', value: EDGE },
+    });
+    expect(hoisted.resolveCname).toHaveBeenCalledWith('cliente.example.com');
+    expect(hoisted.resolve4).not.toHaveBeenCalled();
+  });
+
+  it('AC-cloud-07: probe reports wrong_target when the CNAME points elsewhere', async () => {
+    hoisted.resolveCname.mockResolvedValue(['edge.competitor.example.net']);
+
+    await expect(
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'cliente.example.com',
+        expected: { kind: 'cname', value: EDGE },
+      }),
+    ).resolves.toMatchObject({
+      status: 'wrong_target',
+      resolvedValues: ['edge.competitor.example.net'],
+    });
+  });
+
+  it('AC-cloud-07: probe reports unresolved while the CNAME has not propagated', async () => {
+    hoisted.resolveCname.mockRejectedValue(
+      Object.assign(new Error('ENODATA'), { code: 'ENODATA' }),
+    );
+
+    await expect(
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'cliente.example.com',
+        expected: { kind: 'cname', value: EDGE },
+      }),
+    ).resolves.toMatchObject({ status: 'unresolved', resolvedValues: [] });
+  });
+
+  it('IF-cloud-04: probe refuses an expectation kind outside the enum', async () => {
+    await expect(
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'cliente.example.com',
+        expected: { kind: 'txt', value: EDGE },
+      } as unknown as { hostname: string; expected: { kind: 'cname'; value: string } }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
+    expect(hoisted.resolveCname).not.toHaveBeenCalled();
     expect(hoisted.resolve4).not.toHaveBeenCalled();
   });
 });

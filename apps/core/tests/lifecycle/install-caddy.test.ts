@@ -233,7 +233,10 @@ describe('LifecycleInstall.caddy_bind — happy path', () => {
     installRoot = mkdtempSync(join(tmpdir(), 'root-'));
   });
 
-  it('binds the hostname, enqueues a cert job, and audits success', async () => {
+  // AC-cloud-10 (play-online-cloud): num tenant hospedado o app responde no
+  // próprio hostname pela mesma rota Caddy que a VPS publica — a borda só
+  // encaminha o host até aqui.
+  it('AC-cloud-10 binds the hostname, enqueues a cert job, and audits success', async () => {
     const { port } = await startHealthyServer();
     const caddy = makeFakeCaddy();
     const { deps, auditAdapter, portAllocator } = makeDeps({ caddy });

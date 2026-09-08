@@ -11,9 +11,15 @@ Documento de contrato para fechar **QA-FINDING-04**. Escrito a partir do código
 dos dois repositórios, não de suposição: cada afirmação abaixo aponta o arquivo
 e a linha onde ela pode ser conferida.
 
-**Decisão do dono (2026-09-02):** o catálogo é **ligado à assinatura** do dono da
+**Decisão do dono (2026-09-02):** o catálogo é **ligado à identidade** do dono da
 instalação, servido sob o namespace `/api/aioson-play` que o painel já usa. Não
 é uma superfície pública anônima.
+
+**Revisão (2026-09-07, feature `play-online-cloud`, RULE-cloud-02):** o gate
+passou a ser **por app, não por plano**, nas duas edições. Conta gratuita vê a
+lista completa elegível a VPS; cada linha diz se o app é `free` ou `paid` e qual
+é o direito desta conta a ele; quem recusa é o **download** (§3.1), nunca a
+listagem. O 403 de catálogo (`catalog_plan_required`) deixou de existir.
 
 ## 1. Estado atual
 
@@ -85,24 +91,58 @@ Array puro **ou** `{ "apps": [...] }` — o normalizador aceita as duas formas
 | `vps_partial` | boolean | não | comparação estrita `=== true`; qualquer outra coisa é `false` |
 | `vps_partial_notes` | string não-vazia | não | vira `null` |
 | `requires_auth_embedded` | boolean | não | comparação estrita `=== true` |
+| `pricing` | `'free' \| 'paid'` | não | ausente vira `free`; PAID é o app com espelho de comércio `visibility: paid` + `requiresLicense` |
+| `entitlement` | `'not_required' \| 'active' \| 'missing' \| 'expired'` | não | ausente vira `not_required`; FREE é sempre `not_required`; o painel só mostra estado, nunca decide (RULE-cloud-01) |
+| `subscribe_url` | string (URL) | não | só em PAID; destino de "Assine para instalar" (página de apps da conta no aioson.com) |
 
 Campos extras são ignorados. Referência: `normalizeCatalogEntry`,
-`aioson-com-client.ts:341`.
+`aioson-com-client.ts`. Provedor: `lib/subscriber-catalog/vps-catalog.ts` +
+`lib/app-entitlements.ts` (`listAppEntitlements`).
+
+### 3.1 Download do build (feature `play-online-cloud`, AC-cloud-01)
+
+```
+GET {AIOSON_COM_URL}/api/aioson-play/apps/{slug}/versions/{version}/download
+Authorization: Bearer <bearer do dono da instalação>
+```
+
+Provedor: `app/api/aioson-play/apps/[slug]/versions/[version]/download/route.ts`,
+sobre `getCatalogArtifactDownload` (kind `SOURCE`, só releases `vpsEligible`)
+com a política de direito **por app** injetada (`assertEntitlement`); os
+chamadores antigos de `/api/catalog/...` seguem no gate por plano.
+
+| Situação | Status | Corpo / headers | Razão no core (`marketplace-client.ts`) |
+|---|---|---|---|
+| build entregue (FREE, ou PAID com direito `active`) | `200` | bytes do artefato; `x-checksum-sha256` (e `X-AIOSON-SHA256`); `Cache-Control: no-store` | `ok` — checksum conferido em stream |
+| Bearer ausente/inválido | `401` | `{ ok: false, error: 'authentication_required' }` | `unauthenticated` |
+| PAID sem assinatura desta conta | `403` | `{ ok: false, error: 'app_subscription_required', code: 'app_subscription_required' }` | `entitlement_required` + `code` |
+| PAID com assinatura vencida/cancelada | `403` | `{ ..., code: 'app_subscription_expired' }` | `entitlement_required` + `code` |
+| slug, versão ou release não elegível a VPS | `404` | `{ ok: false, error: 'catalog_app_not_found' \| 'release_not_available' }` | `unavailable` |
+| rede, timeout, demais status | — | — | `unavailable` |
+
+O caminho antigo `/api/marketplace/apps/{slug}/versions/{version}/download`
+**nunca existiu** no aioson.com e foi retirado do core.
+
+### Assinatura por app (AC-cloud-03)
+
+`POST /api/apps/{slug}/subscription` (sessão da conta) abre o Checkout mensal
+da Stripe; `DELETE` cancela na hora (Stripe + licença vencida agora). A
+ativação chega pelo webhook (`marketplaceServiceAppSlug` na metadata), que
+concede `AppSubscription` + `AppLicense` — inclusive para app oficial sem
+vendedor. App PAID sem `stripePriceIdMonthly` responde `409 subscribe_unavailable`.
 
 ### Erros e degradação
 
 | Situação | Status esperado | Resultado no painel | Estado de AC-refound-09 |
 |---|---|---|---|
 | Bearer inválido, expirado ou instalação não reconhecida | `401` | `{ ok: false, reason: 'unauthenticated' }` | (c) identidade não aceita — **com** saída de reautenticação |
-| identidade aceita, assinatura sem direito ao Catálogo | `403` | `{ ok: false, reason: 'forbidden' }` | (d) assinatura sem direito — **sem** saída de reautenticação |
+| identidade aceita, app PAID sem assinatura | `200`, linha com `entitlement: 'missing' \| 'expired'` | linha com "Assine para instalar" (`subscribe_url`) | (d) passou a ser **por linha**; não há mais 403 de catálogo |
 | rede caiu / timeout de 10s | — | `{ ok: false, reason: 'unavailable' }` | (e) indisponível |
-| qualquer outro status não-2xx | `4xx`/`5xx` | `{ ok: false, reason: 'unavailable' }`, mensagem `catalog <status>` | (e) indisponível |
+| qualquer outro status não-2xx (inclusive um 403 inesperado) | `4xx`/`5xx` | `{ ok: false, reason: 'unavailable' }`, mensagem `catalog <status>` | (e) indisponível |
 | corpo que não é array nem `{apps}` | `200` | `{ ok: false, reason: 'invalid_response' }` | (e) indisponível |
 
-**401 e 403 não são intercambiáveis.** O painel oferece "entrar novamente" no
-401 e deliberadamente **não** oferece no 403 (BR-refound-10: reautenticar
-devolveria o dono ao mesmo estado). Responder 403 para um Bearer inválido — ou
-401 para um plano sem direito — leva o dono à saída errada.
+O painel oferece "entrar novamente" no 401. Um 403 na listagem não é mais um
+estado do contrato: o consumidor o trata como indisponível.
 
 O painel **nunca** mostra lista vazia silenciosa — o operador leria como
 "catálogo sem apps". Um catálogo legitimamente vazio deve responder `200` com
@@ -135,10 +175,10 @@ array vazio, e não um 404 nem um 403.
 
 ## 5. Aberto para @product + @sheldon
 
-1. ✔ **Gate de plano:** vale. Apps fora do plano são filtrados no servidor e
-   **não** aparecem — o painel não os lista bloqueados com CTA de upgrade
-   (out-of-scope declarado no PRD). Um dono sem direito nenhum ao Catálogo
-   recebe 403, não uma lista vazia.
+1. ✔ **Gate de plano:** ~~vale~~ **superado em 2026-09-07** por RULE-cloud-02
+   (`prd-play-online-cloud.md`): o gate é por app, no download; a listagem é
+   completa para qualquer conta identificada, com `pricing`/`entitlement` por
+   linha e "Assine para instalar" no PAID sem direito.
 2. **Origem de `targets`:** derivado do manifest no publish, ou campo editorial
    independente que o admin controla? (OQ-6 do PRD — não muda comportamento
    observável no painel.)

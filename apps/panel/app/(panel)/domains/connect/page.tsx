@@ -3,19 +3,26 @@ import { ArrowLeft } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
 import { prisma } from '../../../../lib/db.js';
-import { getPublicIpAction } from '../../../../lib/domain-actions.js';
-import { DomainConnectFlow } from '../../../../components/features/DomainConnectFlow.js';
+import { getDomainTargetAction } from '../../../../lib/domain-actions.js';
+import {
+  DomainConnectFlow,
+  type DomainTargetMode,
+} from '../../../../components/features/DomainConnectFlow.js';
 
 // Refoundation Phase 2 (AC-refound-04) — a página do guia assistido: escolher
-// o app, ver o IP do VPS, criar o registro no provedor, revalidar e emitir
-// HTTPS. Sem SSH e sem editar arquivo no VPS.
+// o app, ver o destino do DNS, criar o registro no provedor, revalidar e
+// emitir HTTPS. Sem SSH e sem editar arquivo no VPS.
+//
+// play-online-cloud Phase 2 (CAP-cloud-managed-hint, AC-cloud-07) — o destino
+// vem de `domains.target` (IF-cloud-04): CNAME para a borda quando
+// `PLAY_EDGE_TARGET` está definido, o IP público como hoje quando não está.
 
 export const dynamic = 'force-dynamic';
 
 export default async function DomainConnectPage() {
   const t = await getTranslations('domains.connect');
 
-  const [apps, publicIp] = await Promise.all([
+  const [apps, targetState] = await Promise.all([
     prisma.app.findMany({
       orderBy: { slug: 'asc' },
       select: {
@@ -23,10 +30,17 @@ export default async function DomainConnectPage() {
         ports: { where: { processName: 'default' }, take: 1, select: { port: true } },
       },
     }),
-    getPublicIpAction(),
+    getDomainTargetAction(),
   ]);
 
-  const detectedIp = publicIp.ok ? (publicIp.ip ?? null) : null;
+  // Um `PLAY_EDGE_TARGET` malformado (ou o core fora) volta como erro em vez
+  // de cair para o modo IP: atrás de uma borda, o guia de IP simplesmente não
+  // funciona, então errado-e-alto ganha de errado-e-plausível.
+  const target: DomainTargetMode | null = !targetState.ok
+    ? null
+    : targetState.target!.kind === 'cname'
+      ? { kind: 'cname', target: targetState.target!.target }
+      : { kind: 'ip', detectedIp: targetState.target!.ip };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -39,7 +53,11 @@ export default async function DomainConnectPage() {
         <p className="mt-1 text-sm text-muted">{t('subtitle')}</p>
       </header>
 
-      {apps.length === 0 ? (
+      {target === null ? (
+        <p className="rounded-md border border-danger/30 bg-danger/5 p-4 text-sm" role="alert">
+          {t('targetFailed', { message: targetState.errorMessage ?? '?' })}
+        </p>
+      ) : apps.length === 0 ? (
         <div className="rounded-md border border-border bg-card p-6">
           <p className="text-sm font-medium">{t('noApps.title')}</p>
           <p className="mt-1 text-sm text-muted">{t('noApps.body')}</p>
@@ -53,8 +71,7 @@ export default async function DomainConnectPage() {
       ) : (
         <DomainConnectFlow
           apps={apps.map((app) => ({ slug: app.slug, port: app.ports[0]?.port ?? null }))}
-          detectedIp={detectedIp}
-          detectionFailed={detectedIp === null}
+          target={target}
         />
       )}
     </div>
