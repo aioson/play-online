@@ -29,8 +29,17 @@ You operate as AIOSON in this repo.
 - ✅ Gate A (requirements) — approved
 - ✅ Gate B (design) — approved
 - ✅ Gate C (plan) — approved
-- ✅ UX design (light mode default + dark toggle) — approved
-- 🚧 Implementation — in progress (Phase 1 `runtime-core`)
+- ✅ UX design — approved (pele Aioson em tinta por padrão, porcelana a um
+  clique; oito peles em Configurações › Aparência — feature `painel-peles`)
+- ✅ Implementation — Phases 1-6 `qa_approved` (a última, `sdk-embedded-auth`,
+  em 2026-06-01)
+- ⏸️ Phase 7 `hostinger-homologation` — pending, external-blocked (spike
+  paralelo; não bloqueia o v1)
+
+> Status por fase: a Phase table de `.aioson/plans/aioson-play-online/manifest.md`
+> é a fonte de verdade. As features entregues **depois** do plano fasado
+> (`play-online-refoundation`, `painel-peles`, `panel-login-config`,
+> `play-online-cloud`, …) vivem em `.aioson/context/features.md`.
 
 ### Stack
 
