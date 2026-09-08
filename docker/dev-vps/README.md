@@ -66,6 +66,25 @@ Abra `https://play.127-0-0-1.sslip.io` e a raiz do painel decide o caminho:
 O rate-limit, o 2FA e a checagem de dono são os de produção: este ambiente
 exercita o caminho inteiro, não um desvio.
 
+### Qual e-mail reivindicou este ambiente
+
+A tela de recusa não diz de quem é o painel — num VPS de verdade isso vazaria o
+e-mail do cliente para quem só chutou uma credencial. Aqui você tem o banco:
+
+```bash
+docker compose exec vps mysql -N -B -e "select owner_email, owner_user_id from aioson_play_online.installations;"
+# cliente@simulacao.test   local-1e015973b292
+```
+
+Sem linha nenhuma, o painel ainda não tem dono e a raiz leva ao `/firstrun`. O
+`owner_user_id` é derivado do e-mail, sempre igual, então dá para conferir um
+candidato sem gastar tentativa do rate-limit:
+
+```bash
+docker compose exec vps node -e "const{createHash}=require('crypto');const e=process.argv[1].trim().toLowerCase();console.log('local-'+createHash('sha256').update(e).digest('hex').slice(0,12))" cliente@simulacao.test
+# local-1e015973b292
+```
+
 > **Ambiente provisionado antes desta mudança.** Se a instalação foi
 > reivindicada pelo antigo `/dev-login`, o dono gravado é `dev-user-local` — um
 > identificador que nenhuma credencial produz, então nenhum login entra. Limpe
@@ -242,6 +261,220 @@ docker compose exec vps test ! -e /etc/sudoers.d/aioson-auth-restart && echo "se
 docker compose exec vps systemctl show aioson-play-online.service -p NoNewPrivileges
 ```
 
+## Subir a imagem de release
+
+Tudo até aqui exercita o caminho do VPS: `install.sh` clona, constrói e instala
+no destino. Esta seção exercita o **outro** caminho de entrega — a imagem OCI
+que uma tag publica (`CAP-cloud-release-artifact`, `AC-cloud-08`). É o mesmo
+painel, o mesmo core, o mesmo Caddy; o que muda é que nada é construído no
+destino: a imagem já chega pronta e o entrypoint só monta o `.env`, migra o
+banco, escreve as rotas e sobe os quatro processos sob um PM2.
+
+A mesma imagem é o que o modo hospedagem vai provisionar por cliente. Que ela
+suba **aqui**, sem modo hospedagem nenhum, é o ponto: o painel single-tenant
+nunca depende dele (RULE-cloud-03).
+
+### 1. Construir a imagem
+
+O contexto é a raiz do repositório — o build precisa do workspace inteiro:
+
+```bash
+cd ~/dev/aioson-play-online
+docker build -f docker/release/Dockerfile \
+  --build-arg PLAY_RELEASE_VERSION=v0.1.0-rc.1 \
+  -t play-online:v0.1.0-rc.1 .
+```
+
+`PLAY_RELEASE_VERSION` é a única coisa que a tag grava na imagem, e é o que a
+sonda de saúde devolve depois (AC-cloud-14). Sem o `--build-arg` a imagem se
+declara `0.0.0-dev`, que é a verdade de um build local.
+
+No CI isso é `.github/workflows/release-image.yml`: numa tag `v*` ele constrói,
+publica em `ghcr.io/<owner>/play-online:<tag>` e `:sha-<rev>`, e só passa depois
+de a imagem **publicada** subir ao lado de um `mariadb:11` e responder a versão
+da tag na sonda.
+
+### 2. Subir
+
+```bash
+cd docker/dev-vps
+PLAY_IMAGE=play-online:v0.1.0-rc.1 docker compose --profile image up -d
+```
+
+O perfil acrescenta dois serviços — `play-image` (a release) e `play-image-db`
+(`mariadb:11`) — à rede que a simulação já usa. Os serviços sem perfil sobem
+junto: `marketplace` é o Catálogo que a imagem consulta, e `vps` entra pelo
+aioson-auth (ver a ressalva no fim desta seção).
+
+| Superfície da release | Endereço |
+|---|---|
+| Painel no navegador — **entre por aqui** | https://play.127-0-0-1.sslip.io:18443 |
+| Painel direto (curl: sonda, depuração — **não serve para navegar**) | http://localhost:13103 |
+| Portal | http://localhost:13200 |
+| Caddy em HTTP (portal em `<domínio>`, apps em `*.<domínio>`) | http://127-0-0-1.sslip.io:18080 |
+
+A API interna (5181) não tem porta publicada: ela liga em `127.0.0.1` dentro do
+container, por decisão do produto. Para inspecioná-la, entre no container —
+`docker compose exec play-image curl -s http://127.0.0.1:5181/health`.
+
+O primeiro boot leva um ou dois minutos: as migrations rodam antes de qualquer
+processo atender. Acompanhe com `docker compose logs -f play-image`.
+
+**Por que HTTP funciona aqui e no VPS não.** O serviço declara
+`PLAY_EDGE_TARGET`, e isso muda duas coisas dentro da imagem: o emissor de
+certificado vira o interno do Caddy (ACME não teria como validar um nome que só
+resolve para 127.0.0.1) e o redirect automático para HTTPS sai — porque numa
+instância hospedada quem termina TLS é a borda, e ela fala com a instância em
+HTTP. É por isso que o portal e os apps instalados respondem 200 em HTTP puro
+na porta 18080, sem nenhum 308 para HTTPS.
+
+**Mas o painel, no navegador, exige HTTPS — vale aqui a mesma regra do VPS.** O
+cookie de sessão é `Secure` **e** leva `Domain=.${PLAY_ONLINE_DOMAIN}`
+(`apps/panel/lib/session.ts`), e isso fecha as duas portas de HTTP:
+
+- em `http://localhost:13103` a credencial é aceita (a linha entra em
+  `panel_login_attempts` com `success=1` e a sessão nasce em `owner_sessions`),
+  mas o navegador **descarta** o cookie — o domínio dele não é `localhost` — e a
+  navegação seguinte volta para `/login`, em laço;
+- em `http://play.127-0-0-1.sslip.io:18080` o domínio bate, mas o cookie é
+  `Secure` e a origem é HTTP simples: o navegador também o descarta.
+
+Entre por `https://play.127-0-0-1.sslip.io:18443`. O certificado é do emissor
+interno do Caddy **desta imagem** (não é o CA do serviço `vps`): o navegador
+avisa uma vez por host e aceitar é o esperado. Para automatizar, use um Chromium
+com `--ignore-certificate-errors` e `aioson browser:run --cdp=<endpoint>`.
+
+`http://localhost:13103` continua sendo o caminho certo para o que não usa
+cookie — a sonda `/api/health` com o Bearer, e qualquer `curl` de depuração.
+
+### 3. A sonda: a imagem diz qual versão é
+
+```bash
+curl -s -H 'Authorization: Bearer simulacao-probe-token-0123456789abcdef' \
+  http://localhost:13103/api/health | jq
+
+# {
+#   "version": "v0.1.0-rc.1",      <- gravada no build, AC-cloud-14
+#   "aiosonPlayId": null,
+#   "busy": false,
+#   "components": { "database": "ok", "pm2": "ok", "caddy": "ok", "auth_service": "down" },
+#   "hostnames": ["play.127-0-0-1.sslip.io"]
+# }
+
+curl -s -o /dev/null -w '%{http_code}\n' http://localhost:13103/api/health
+# 401 — sem token a sonda não conta nada sobre a instalação
+```
+
+`auth_service` sai `down` quando a imagem não tem um aioson-auth apontado — ver
+a ressalva abaixo. Os quatro processos, sob o mesmo daemon PM2 em que os apps
+instalados vivem:
+
+```bash
+docker compose exec play-image pm2 list
+# core-api  panel  portal  caddy   (+ um por app instalado)
+```
+
+### 4. Fluxo 1 pelo painel da imagem
+
+> **Pré-requisito do passo 4:** o wizard do Catálogo cria o vínculo com o Auth
+> antes de instalar, e a imagem não embarca o aioson-auth (ver a ressalva no fim
+> desta seção). O perfil aponta a release para o Auth do serviço `vps`, e esse
+> Auth só existe depois que o VPS simulado foi provisionado — `docker compose
+> exec vps vps-provision`. Sem isso o roteiro abaixo para no passo do vínculo,
+> com "Tentar de novo" e `auth_service: "down"` na sonda.
+
+O mesmo roteiro do VPS, na porta da release:
+
+1. `https://play.127-0-0-1.sslip.io:18443` → `/firstrun` (instalação sem dono)
+   ou `/login` (já reivindicada). Aceite o aviso do certificado interno. O
+   marketplace simulado aceita qualquer e-mail e senha; **repita sempre o mesmo
+   e-mail**, porque é dele que o dono é derivado. Por `http://localhost:13103` o
+   login é aceito no servidor e mesmo assim a tela volta para `/login` — veja
+   "Mas o painel, no navegador, exige HTTPS" acima.
+2. **Catálogo** (`/install`) → *Instalar* no Flow Deck.
+3. Hostname do app: `flow-deck.127-0-0-1.sslip.io`.
+4. Preencha os envs, crie o vínculo com o Auth, *Instalar agora*.
+5. `/apps` mostra `flow-deck` em **running**, e o app responde em HTTP pela porta
+   do Caddy da imagem:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' \
+  -H 'Host: flow-deck.127-0-0-1.sslip.io' http://127.0.0.1:18080/
+# 200
+```
+
+**O roteiro replayável do VPS não serve aqui.** `walkthrough-flow-deck.json` é
+do VPS simulado em três pontos que `--url` não reescreve: ele navega para
+`https://play.127-0-0-1.sslip.io/install` e `https://flow-deck.127-0-0-1.sslip.io/`
+em URL absoluta — sem a porta 18443, ou seja, para a instalação do VPS ao lado —
+e termina no gerenciador do aioson-auth e no login do próprio app, duas telas
+que uma release sem Auth embarcado não tem. Rodá-lo contra a imagem mede o VPS,
+não esta instalação. Para automatizar o Fluxo 1 da release, escreva um roteiro
+próprio para esta superfície, com a base
+`--url=https://play.127-0-0-1.sslip.io:18443` e `--cdp` apontando para um
+Chromium com `--ignore-certificate-errors`.
+
+### Ressalva: a imagem não embarca o aioson-auth
+
+O `install.sh` instala o aioson-auth junto do painel, clonando um repositório
+separado. A imagem de release **não** o traz: o build do CI não alcança aquele
+repositório, e o plano da Fase 3 lista quatro processos — core, painel, portal e
+Caddy.
+
+Isso tem uma consequência concreta no Fluxo 1: o wizard do Catálogo cria o
+vínculo do app com o Auth antes de instalar, e um app que não declara
+`requires_auth_embedded` **não avança sem esse vínculo**. Uma release sozinha,
+sem Auth nenhum apontado, para nesse passo.
+
+Por isso o perfil aponta a imagem para o Auth do serviço `vps`:
+
+```yaml
+AIOSON_AUTH_URL: https://auth.127-0-0-1.sslip.io
+AIOSON_AUTH_INTERNAL_URL: http://aioson-vps:3001
+```
+
+É uma costura da simulação, não um traço da release — e é o que faz o `vps`
+entrar junto no `--profile image up`. Fechar a lacuna de verdade é embarcar o
+Auth na imagem, o que a Fase 3 não faz.
+
+### Ciclo de vida
+
+```bash
+docker compose --profile image logs -f play-image
+docker compose --profile image restart play-image     # rotas e apps voltam sozinhos
+docker compose --profile image stop play-image play-image-db
+
+# Zerar SÓ a release, preservando o VPS simulado ao lado:
+docker compose --profile image rm -sfv play-image play-image-db
+docker volume rm aioson-dev-vps_play_image_runtime \
+                 aioson-dev-vps_play_image_caddy \
+                 aioson-dev-vps_play_image_mysql
+```
+
+> **Não use `docker compose --profile image down -v` para zerar a release.** O
+> `down` é do projeto inteiro, não do perfil: ele derruba também o serviço `vps`
+> e o `-v` apaga **todos** os volumes nomeados — runtime, código, MariaDB e o CA
+> do Caddy da simulação junto. O par `rm -sfv` + `volume rm` acima remove apenas
+> os três volumes da imagem.
+
+O `restart` é o teste que importa: o estado do tenant vive em dois volumes —
+`play_image_runtime` (`.env`, apps instalados, ecosystems, logs, tarballs, dump
+do PM2) e `play_image_caddy` (certificados e autosave das rotas) — mais o banco
+em `play_image_mysql`. Nada da instância vive fora deles (RULE-cloud-08).
+
+Reiniciar derruba o daemon do PM2 inteiro, e o ecosystem da imagem só devolve
+core, painel, portal e Caddy. Os apps instalados voltam por outro caminho: o
+entrypoint pergunta ao core quais apps o banco diz `running` e sobe o
+`ecosystem/<slug>.config.js` que a instalação gravou — o mesmo papel que o
+`aioson-play-online-resurrect.service` cumpre num VPS (AC-RC-15). Um app que o
+dono parou continua parado; ele está `stopped` no banco. Para conferir:
+
+```bash
+curl -s -H 'Authorization: Bearer simulacao-probe-token-0123456789abcdef' \
+  http://localhost:13103/api/health | jq '.components.pm2'
+# "ok" — "degraded" aqui significa que o banco espera um processo que o PM2 não tem
+```
+
 ## Operação
 
 ```bash
@@ -309,24 +542,42 @@ A rede se chama `aioson-play-online` de propósito — o nome está fixo em
 ## Marketplace simulado
 
 O painel busca o Catálogo em `/api/aioson-play/apps?targets=vps` e o core baixa
-o build em `/api/marketplace/apps/<slug>/versions/<v>/download`, ambos sob a
-identidade do dono. **Nenhuma das duas rotas existe no aioson.com ainda**
-(QA-FINDING-04 / OQ-5; contrato em
-`.aioson/docs/integrations/play-online-vps-catalog.md`). Sem provedor, o
-Catálogo só alcança "indisponível" e nenhuma instalação começa.
+o build em `/api/aioson-play/apps/<slug>/versions/<v>/download`, ambos sob a
+identidade do dono (contrato em
+`.aioson/docs/integrations/play-online-vps-catalog.md`, §3 e §3.1). O gate é
+**por app** (RULE-cloud-02): a listagem vem completa com `pricing` e
+`entitlement` por linha, e é o download que recusa um build PAID sem
+assinatura, com `403` e `code` (`app_subscription_required` /
+`app_subscription_expired`).
 
 O container `marketplace` fala exatamente esse contrato. Ele empacota o que
 estiver em `marketplace/apps/<slug>/` e, quando há um tree montado em
 `/upstream/<slug>/dist`, usa a interface construída de verdade daquele app.
 
 ```bash
-curl http://localhost:15080/__mode/forbidden   # força um desfecho do Catálogo
-curl http://localhost:15080/__mode/list        # volta ao normal
-curl http://localhost:15080/__repack           # reempacota após editar o app
+curl http://localhost:15080/__mode/paid_missing  # força um desfecho do download
+curl http://localhost:15080/__mode/list          # volta ao normal
+curl http://localhost:15080/__repack             # reempacota após editar o app
 ```
 
-Modos: `list`, `empty`, `unauthenticated`, `forbidden`, `server_error`,
-`invalid`, `dead` — os cinco estados que o painel distingue (AC-refound-09).
+Modos do Catálogo: `list`, `empty`, `unauthenticated`, `forbidden`,
+`server_error`, `invalid`, `dead` (AC-refound-09; `forbidden` sobrevive só para
+provar que o painel trata um 403 residual como indisponível). Modos do direito
+(AC-cloud-01, AC-cloud-02): `paid_missing`, `paid_expired`,
+`identity_rejected` — mexem no direito, não no preço, para o card seguir
+oferecendo "Instalar" e o wizard chegar até a recusa do download.
+
+Para existir um app PAID de verdade na simulação, suba o `marketplace` com
+`MARKETPLACE_PAID_SLUGS=flow-deck` (ou `"pricing": "paid"` no manifest). A
+assinatura por conta e app (AC-cloud-03) vive em memória:
+
+```bash
+curl -X POST   -H "Authorization: Bearer $BEARER" http://localhost:15080/api/apps/flow-deck/subscription
+curl -X DELETE -H "Authorization: Bearer $BEARER" http://localhost:15080/api/apps/flow-deck/subscription
+```
+
+A página inicial do simulado (`http://localhost:15080/`) lista as rotas e os
+modos atuais.
 
 ## O que o `vps-simulate` ainda faz, e o que deixou de fazer
 

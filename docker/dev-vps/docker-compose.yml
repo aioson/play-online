@@ -168,6 +168,120 @@ services:
       timeout: 5s
       retries: 30
 
+  # ---------------------------------------------------------------------
+  # Perfil `image` — a release, subindo como um cliente a subiria
+  # ---------------------------------------------------------------------
+  # CAP-cloud-release-artifact / AC-cloud-08. Os dois serviços abaixo não fazem
+  # parte da simulação de VPS: eles sobem a imagem OCI que a tag publica, com um
+  # banco próprio ao lado, e nada mais. Nenhum install.sh, nenhum systemd,
+  # nenhum clone — é o mesmo artefato que o modo hospedagem da Fase 4 vai
+  # provisionar por cliente, exercitado aqui sem modo hospedagem nenhum
+  # (RULE-cloud-03).
+  #
+  #   docker build -f ../release/Dockerfile \
+  #     --build-arg PLAY_RELEASE_VERSION=v0.1.0-rc.1 \
+  #     -t play-online:v0.1.0-rc.1 ../..
+  #   PLAY_IMAGE=play-online:v0.1.0-rc.1 docker compose --profile image up -d
+  #
+  # Ver README § "Subir a imagem de release".
+  play-image:
+    image: ${PLAY_IMAGE:-play-online:dev}
+    container_name: aioson-play-image
+    profiles: ["image"]
+    restart: unless-stopped
+    depends_on:
+      play-image-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://play:playpw@play-image-db:3306/play_online
+
+      # O mesmo marketplace simulado que o VPS usa, pelo nome do serviço na rede
+      # compartilhada. É o que dá Catálogo e download de build à imagem.
+      AIOSON_COM_URL: ${AIOSON_COM_URL:-http://marketplace:8080}
+
+      # Apex servido pelo Caddy de dentro da imagem. Resolve para 127.0.0.1 sem
+      # tocar no hosts, igual ao do VPS; o que separa as duas instalações são as
+      # portas publicadas, não o nome.
+      PLAY_DOMAIN: ${PLAY_IMAGE_DOMAIN:-127-0-0-1.sslip.io}
+
+      # A borda declarada muda duas coisas dentro do container: o emissor de
+      # certificado vira o interno (ACME não teria como validar um nome que só
+      # resolve para 127.0.0.1) e o redirect automático para HTTPS sai. É o que
+      # deixa o Fluxo 1 inteiro correr em HTTP pela porta publicada — e é
+      # exatamente a configuração que o modo hospedagem injeta, onde quem
+      # termina TLS é a borda.
+      PLAY_EDGE_TARGET: ${PLAY_IMAGE_EDGE_TARGET:-edge.simulacao.test}
+
+      # Sonda autenticada (IF-cloud-08). Sem token a rota responde 401 a todo
+      # mundo; com ele, `GET /api/health` devolve a versão gravada na imagem.
+      PLAY_PROBE_TOKEN: ${PLAY_IMAGE_PROBE_TOKEN:-simulacao-probe-token-0123456789abcdef}
+
+      # Vazias por default: a imagem sobe com o comportamento de fábrica (dois
+      # canais, sem quota, primeiro acesso pelo navegador). Preencha para
+      # ensaiar a entrega headless ou uma instância de um canal só.
+      PLAY_CHANNELS: ${PLAY_IMAGE_CHANNELS:-}
+      PLAY_FREE_APP_QUOTA: ${PLAY_IMAGE_FREE_APP_QUOTA:-}
+      PLAY_PROVISION_TOKEN: ${PLAY_PROVISION_TOKEN:-}
+
+      # A imagem de release não embarca o aioson-auth: ele vive num repositório
+      # separado que o build do CI não alcança, e o `install.sh` o instala à
+      # parte. Enquanto isso não muda, o wizard do Catálogo — que cria o vínculo
+      # do app com o Auth antes de instalar — precisa de um Auth em pé, e aqui
+      # ele é o do serviço `vps`. Aponte para outro, ou deixe vazio e o wizard
+      # para no passo do vínculo.
+      AIOSON_AUTH_URL: ${PLAY_IMAGE_AUTH_URL:-https://auth.127-0-0-1.sslip.io}
+      AIOSON_AUTH_INTERNAL_URL: ${PLAY_IMAGE_AUTH_INTERNAL_URL:-http://aioson-vps:3001}
+
+    ports:
+      # Caddy da própria imagem: portal em <domínio>, painel em play.<domínio>,
+      # apps em *.<domínio>. Deslocadas para não colidir com o serviço `vps`,
+      # que já ocupa 80/443 no host.
+      - "${PLAY_IMAGE_HTTP_PORT:-18080}:80"
+      - "${PLAY_IMAGE_HTTPS_PORT:-18443}:443"
+      # Painel direto, sem passar pelo Caddy. Serve para o que NÃO usa cookie —
+      # a sonda `/api/health` com o Bearer e qualquer curl de depuração. No
+      # navegador não serve: o cookie de sessão leva
+      # `Domain=.${PLAY_ONLINE_DOMAIN}` (apps/panel/lib/session.ts), o navegador
+      # o descarta em `localhost` e a tela volta para /login em laço. O Fluxo 1
+      # pelo navegador entra por `https://play.<domínio>:18443` — ver README
+      # § "Subir a imagem de release".
+      - "${PLAY_IMAGE_PANEL_PORT:-13103}:3003"
+      - "${PLAY_IMAGE_PORTAL_PORT:-13200}:3100"
+      # A API interna (5181) não é publicada, e não é omissão: ela liga em
+      # 127.0.0.1 dentro do container por decisão do produto
+      # (`INTERNAL_API_HOST` em apps/core/src/api/server.ts). Publicar a porta
+      # não a alcançaria e daria a impressão contrária. Para depurar:
+      #   docker compose exec play-image curl -s http://127.0.0.1:5181/health
+
+    volumes:
+      # Os dois caminhos que guardam estado do tenant (RULE-cloud-08): runtime
+      # da instalação (.env, apps instalados, ecosystems, logs, tarballs, dump
+      # do PM2) e estado do Caddy (certificados e autosave das rotas). Com os
+      # dois em volume, `docker compose restart play-image` devolve a instância
+      # inteira — apps no ar e rotas publicadas.
+      - play_image_runtime:/opt/aioson/play-online
+      - play_image_caddy:/var/lib/caddy
+
+  # O banco da release. `mariadb:11` — a mesma imagem que o provisionador do
+  # modo hospedagem sobe por tenant.
+  play-image-db:
+    image: mariadb:11
+    container_name: aioson-play-image-db
+    profiles: ["image"]
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpw
+      MARIADB_DATABASE: play_online
+      MARIADB_USER: play
+      MARIADB_PASSWORD: playpw
+    volumes:
+      - play_image_mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mariadb-admin", "ping", "-uplay", "-pplaypw", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
 volumes:
   vps_runtime:
   vps_src:
@@ -175,6 +289,9 @@ volumes:
   vps_mysql:
   vps_postgres:
   marketplace_pack:
+  play_image_runtime:
+  play_image_caddy:
+  play_image_mysql:
 
 networks:
   # O nome importa: ManagedDatabaseProvisioner faz

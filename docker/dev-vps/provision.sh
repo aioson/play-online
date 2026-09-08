@@ -136,6 +136,37 @@ fi
 log "instalando ref '$RELEASE' a partir de $REPO_MOUNT"
 
 # ---------- 6. install.sh, sem modificações ----------
+# As quatro configurações de nuvem (IF-cloud-07) chegam pelo ambiente e viram
+# flags só quando definidas — ausentes, o instalador roda exatamente como antes.
+# Elas não estão no `environment:` do compose de propósito: são de execução, não
+# do serviço. O caminho é
+#
+#   docker compose exec -e PLAY_PROVISION_TOKEN=<token> \
+#                       -e PLAY_CHANNELS=catalog \
+#                       -e PLAY_EDGE_TARGET=edge.exemplo.test \
+#                       -e PLAY_PROBE_TOKEN=<32+ chars> \
+#                       vps vps-provision
+#
+# `PLAY_PROVISION_TOKEN` não vira flag: o install.sh já o lê do ambiente, e
+# assim o token de uso único não aparece na linha de comando de ninguém.
+INSTALL_FLAGS=()
+if [[ -n "${PLAY_CHANNELS:-}" ]]; then
+  INSTALL_FLAGS+=(--channels "$PLAY_CHANNELS")
+  log "canais: $PLAY_CHANNELS"
+fi
+if [[ -n "${PLAY_EDGE_TARGET:-}" ]]; then
+  INSTALL_FLAGS+=(--edge-target "$PLAY_EDGE_TARGET")
+  log "destino de borda: $PLAY_EDGE_TARGET"
+fi
+if [[ -n "${PLAY_PROBE_TOKEN:-}" ]]; then
+  INSTALL_FLAGS+=(--probe-token "$PLAY_PROBE_TOKEN")
+  log 'sonda de saúde autenticada: ligada'
+fi
+if [[ -n "${PLAY_PROVISION_TOKEN:-}" ]]; then
+  export PLAY_PROVISION_TOKEN
+  log 'token de provisionamento presente — primeiro acesso headless'
+fi
+
 bash "$REPO_MOUNT/scripts/install.sh" \
   --repo "$REPO_MOUNT" \
   --release "$RELEASE" \
@@ -144,7 +175,8 @@ bash "$REPO_MOUNT/scripts/install.sh" \
   --db "$DB" \
   --user "$USER_NAME" \
   --domain "$DOMAIN" \
-  --caddy-binary /usr/local/share/aioson/caddy
+  --caddy-binary /usr/local/share/aioson/caddy \
+  ${INSTALL_FLAGS[@]+"${INSTALL_FLAGS[@]}"}
 
 # ---------- 7. SMTP de teste ----------
 # O `write_auth_env` do instalador não escreve SMTP nenhum, e está certo: num
@@ -209,6 +241,9 @@ cat <<EOF
     e-mail   http://127.0.0.1:8025  (caixa do mailpit: reset e confirmação)
 
   Auth:    $( [[ -f "$AUTH_SRC/src/app.ts" ]] && echo "aioson-auth real, semeado de $AUTH_UPSTREAM" || echo 'modo stub — ver "Limitações" no README' )
+  Nuvem:   canais=${PLAY_CHANNELS:-catalog,repository (default)}  borda=${PLAY_EDGE_TARGET:-<nenhuma, IP público>}
+           sonda=$( [[ -n "${PLAY_PROBE_TOKEN:-}" ]] && echo 'ligada em /api/health' || echo 'desligada (401)' )
+           primeiro acesso=$( [[ -n "${PLAY_PROVISION_TOKEN:-}" ]] && echo 'headless, já reivindicado pelo token' || echo 'pelo navegador, como sempre' )
 
   Estado:   docker compose exec vps systemctl status aioson-play-online
   Logs:     docker compose exec vps journalctl -u aioson-play-online -f
