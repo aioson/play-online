@@ -1,0 +1,206 @@
+# AIOSON Play Online — modo hospedagem (CAP-cloud-hosting-provision).
+#
+# Três containers e nada mais: a borda que termina TLS e roteia por host, a API
+# que provisiona instâncias, e o banco do diretório de tenants — que guarda só
+# referências (RULE-cloud-08). As instâncias dos clientes NÃO estão aqui: cada
+# uma é um container irmão, criado pela API com `docker run` no daemon do host,
+# com `--restart unless-stopped`. É isso que faz o `docker stop hosting-api`
+# do smoke não derrubar nenhum Play (RULE-cloud-07).
+#
+#   cp .env.example .env && $EDITOR .env
+#   docker compose up -d
+#
+# Ver README.md para o passo a passo completo, inclusive as migrations do
+# diretório e a simulação local com `*.127-0-0-1.sslip.io`.
+
+name: aioson-hosting
+
+services:
+  # A borda. Um Caddy para todos os tenants: TLS sob demanda com `ask`
+  # (RULE-cloud-13), rotas publicadas em tempo de execução pela API através da
+  # admin API, e o fallback terminal que responde "Play não encontrado".
+  #
+  # O `container_name` não é o nome do serviço de propósito: a rede é
+  # compartilhada com outras stacks (o `docker/dev-vps` da simulação, por
+  # exemplo), e `edge` é genérico demais para um namespace comum. O alias de DNS
+  # `edge` continua existindo — ele vem do nome do serviço, não do container.
+  edge:
+    image: caddy:2.7.6
+    container_name: hosting-edge
+    restart: unless-stopped
+    # A admin API (2019) não tem autenticação, e a borda é anexada à rede de
+    # cada tenant para roteá-lo — se ela ouvisse em 0.0.0.0, um app instalado
+    # por um cliente alcançaria a admin pela interface da borda na rede dele e
+    # reescreveria as rotas e o TLS de todos os outros (provado em QA). Por
+    # isso a admin ouve SÓ no endereço que a borda tem nesta rede de controle:
+    # o endereço é descoberto no boot (a borda ainda só tem esta rede) e entra
+    # em `edge.json` pelo placeholder `{env.HOSTING_EDGE_ADMIN_IP}`. As redes de
+    # tenant anexadas depois ganham interface, mas nenhum listener.
+    command:
+      - sh
+      - -c
+      # `$$` porque o compose interpola `$`: o shell da borda vê um `$` só.
+      - |
+        ip="$$(hostname -i | cut -d' ' -f1)"
+        printf '%s' "$$ip" > /tmp/edge-admin-ip
+        export HOSTING_EDGE_ADMIN_IP="$$ip"
+        exec caddy run --config /etc/caddy/edge.json
+    ports:
+      - "${HOSTING_HTTP_PORT:-80}:80"
+      - "${HOSTING_HTTPS_PORT:-443}:443"
+    volumes:
+      # A configuração estática. Só o fallback e a política de TLS moram aqui;
+      # toda rota de tenant entra pela admin API e é republicada pelo
+      # reconciliador a cada minuto, então uma borda que sobe vazia se enche
+      # sozinha. `HOSTING_EDGE_CONFIG` existe para a simulação, que troca o
+      # emissor ACME pelo interno (README § Simulação local).
+      - ${HOSTING_EDGE_CONFIG:-./edge.json}:/etc/caddy/edge.json:ro
+      # Certificados e autosave das rotas. Sem este volume, cada `up` recomeça
+      # a emissão do zero e bate no rate limit da Let's Encrypt.
+      - hosting_edge_data:/data
+      - hosting_edge_config:/config
+    healthcheck:
+      # A admin não está em 127.0.0.1 de propósito (ver `command`); o endereço
+      # que o boot gravou é o único onde ela responde.
+      # `Host: edge:2019` porque a admin só aceita as origens listadas em
+      # `edge.json`; o endereço numérico é só para o socket.
+      test: ["CMD-SHELL", "wget -qO /dev/null --header 'Host: edge:2019' \"http://$$(cat /tmp/edge-admin-ip):2019/config/\""]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # A API do modo hospedagem (IF-cloud-09), a partir da MESMA imagem que uma
+  # instância de cliente usa (RULE-cloud-03). Ela não sobe o produto: o
+  # entrypoint da imagem (que subiria PM2, Caddy e painel) é substituído pelo
+  # `node` do boot da API.
+  #
+  # A porta 5191 não é publicada, e não é omissão: quem fala com ela é a borda,
+  # pelo nome do serviço na rede interna. O `x-hosting-api-key` protege as rotas
+  # de ciclo de vida; as quatro rotas da borda (`ask`, bloqueio, não-encontrado,
+  # health) são abertas por contrato — o Caddy não tem como mandar header.
+  hosting-api:
+    image: ${PLAY_IMAGE:-play-online:dev}
+    container_name: hosting-api
+    restart: unless-stopped
+    working_dir: /opt/aioson/play-online-src
+    entrypoint: ["node"]
+    command: ["apps/hosting/dist/api/server-boot.js"]
+    depends_on:
+      hosting-db:
+        condition: service_healthy
+      docker-cli:
+        condition: service_completed_successfully
+      edge:
+        condition: service_started
+    environment:
+      # ---- Identidade do operador (AC-cloud-12) ----------------------------
+      HOSTING_OPERATOR_BEARER: ${HOSTING_OPERATOR_BEARER:-}
+      HOSTING_BASE_DOMAIN: ${HOSTING_BASE_DOMAIN:-}
+      HOSTING_EDGE_TARGET: ${HOSTING_EDGE_TARGET:-}
+      HOSTING_AIOSON_COM_URL: ${HOSTING_AIOSON_COM_URL:-https://aioson.com}
+      HOSTING_RELEASE_IMAGE: ${PLAY_IMAGE:-play-online:dev}
+      HOSTING_FREE_APP_QUOTA: ${HOSTING_FREE_APP_QUOTA:-3}
+      HOSTING_API_KEY: ${HOSTING_API_KEY:-}
+
+      # ---- Onde estão as coisas -------------------------------------------
+      # `edge` resolve para o endereço da borda NESTA rede — o único onde a
+      # admin API ouve (ver o `command` da borda).
+      HOSTING_EDGE_ADMIN_URL: http://edge:2019
+      HOSTING_DOCKER_NETWORK: ${HOSTING_DOCKER_NETWORK:-aioson-hosting}
+      DATABASE_URL: mysql://${HOSTING_DB_USER:-hosting}:${HOSTING_DB_PASSWORD:-}@hosting-db:3306/${HOSTING_DB_NAME:-hosting_directory}
+
+      # ---- Quem é anexado à rede de cada tenant ---------------------------
+      # Um tenant nasce numa rede só dele (`aioson-tenant-<slug>-net`) e não
+      # entra nesta. Quem entra na dele são estes dois containers, pelo nome:
+      # a borda, para rotear, e ESTA API, porque a sonda de saúde fala direto
+      # com a instância (`http://aioson-tenant-<slug>:3003/api/health`). Sem
+      # `HOSTING_API_CONTAINER` a API não é anexada, a sonda nunca responde e
+      # todo `tenant-create` termina em `health_timeout` com rollback.
+      HOSTING_EDGE_CONTAINER: ${HOSTING_EDGE_CONTAINER:-hosting-edge}
+      HOSTING_API_CONTAINER: ${HOSTING_API_CONTAINER:-hosting-api}
+
+      # Redes extras que a INSTÂNCIA também deve alcançar. Vazio em produção
+      # (ela chega ao aioson.com pela internet); na simulação é onde estão o
+      # marketplace e o Auth de bancada (README § Simulação local).
+      HOSTING_TENANT_NETWORKS: ${HOSTING_TENANT_NETWORKS:-}
+      HOSTING_TENANT_AUTH_URL: ${HOSTING_TENANT_AUTH_URL:-}
+      HOSTING_TENANT_AUTH_INTERNAL_URL: ${HOSTING_TENANT_AUTH_INTERNAL_URL:-}
+
+      # O binário que o serviço `docker-cli` deixou no volume compartilhado. A
+      # imagem de release carrega o produto, não um cliente Docker — uma
+      # instância auto-hospedada nunca cria containers irmãos.
+      HOSTING_DOCKER_BIN: /opt/docker-cli/docker
+
+      LOG_LEVEL: ${HOSTING_LOG_LEVEL:-info}
+    volumes:
+      # O daemon do host. É com ele que a API cria a instância de cada cliente,
+      # como container irmão desta stack — nunca como filho.
+      - /var/run/docker.sock:/var/run/docker.sock
+      - hosting_docker_cli:/opt/docker-cli:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5191/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # O diretório de tenants. Um banco pequeno e substituível: perdê-lo não perde
+  # dado de cliente nenhum (RULE-cloud-08) — o reconciliador reconstrói o que
+  # Docker e as instâncias souberem contar.
+  hosting-db:
+    image: mariadb:11
+    container_name: hosting-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${HOSTING_DB_ROOT_PASSWORD:-}
+      MARIADB_DATABASE: ${HOSTING_DB_NAME:-hosting_directory}
+      MARIADB_USER: ${HOSTING_DB_USER:-hosting}
+      MARIADB_PASSWORD: ${HOSTING_DB_PASSWORD:-}
+    volumes:
+      - hosting_db:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mariadb-admin",
+          "ping",
+          "-u${HOSTING_DB_USER:-hosting}",
+          "-p${HOSTING_DB_PASSWORD:-}",
+          "--silent",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Roda uma vez e sai: copia o cliente Docker (binário estático) para um volume
+  # que a API monta. Sem ele, `hosting-api` teria o socket do daemon e nenhum
+  # programa para falar com ele. Um operador que prefira montar o binário do
+  # próprio host troca isto por um bind e aponta `HOSTING_DOCKER_BIN` para lá.
+  docker-cli:
+    image: docker:27-cli
+    container_name: hosting-docker-cli
+    restart: "no"
+    command:
+      ["sh", "-c", "cp /usr/local/bin/docker /shared/docker && chmod 0755 /shared/docker"]
+    volumes:
+      - hosting_docker_cli:/shared
+
+volumes:
+  hosting_edge_data:
+  hosting_edge_config:
+  hosting_db:
+  hosting_docker_cli:
+
+networks:
+  # A rede de controle do operador, criada por este compose: aqui vivem a borda,
+  # a API e o diretório — e mais ninguém. É nela, e só nela, que a admin API da
+  # borda ouve (ver o `command` da borda). NENHUMA instância de cliente entra
+  # nesta rede: o provisionador cria uma rede por tenant
+  # (`aioson-tenant-<slug>-net`) e anexa a borda e a API a ela, para que o
+  # operador alcance todo tenant, nenhum tenant alcance outro e nenhum tenant
+  # alcance a admin da borda (RULE-cloud-05). Na simulação, a API entra também
+  # na rede do `docker/dev-vps` pelo `docker-compose.sim.yml`, para achar o
+  # marketplace de bancada; a borda não precisa dela.
+  default:
+    name: ${HOSTING_DOCKER_NETWORK:-aioson-hosting}

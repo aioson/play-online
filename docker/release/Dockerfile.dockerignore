@@ -1,0 +1,60 @@
+# Contexto do build da imagem de release (CAP-cloud-release-artifact).
+#
+# O BuildKit prefere `<dockerfile>.dockerignore` ao `.dockerignore` da raiz, o
+# que deixa este contexto independente de qualquer outro build do repositório.
+#
+# O contexto é a raiz do repositório porque `pnpm install --frozen-lockfile`
+# precisa do workspace inteiro. O que sai daqui é o que o build refaz do zero
+# (artefatos do host) ou o que não é código de produto.
+
+# Artefatos do host: `node_modules` e os engines do Prisma são binários nativos
+# da máquina de quem construiu. Mandá-los para dentro do contexto é lento e, na
+# melhor das hipóteses, inútil — o Dockerfile os reconstrói no Linux do builder.
+node_modules
+**/node_modules
+dist
+**/dist
+.next
+**/.next
+*.tsbuildinfo
+**/*.tsbuildinfo
+prisma/.postgres-deploy
+**/prisma/.postgres-deploy
+
+# Histórico e metadados: a versão entra por `--build-arg PLAY_RELEASE_VERSION`,
+# não por `git describe` dentro da imagem.
+.git
+.github
+.gitignore
+
+# Ambiente de simulação: a imagem é consumida por ele, nunca o contrário. Só o
+# `docker/dev-vps` sai — `docker/release/` precisa ficar, porque é de lá que o
+# `COPY` traz o entrypoint e o ecosystem.
+docker/dev-vps
+
+# Conhecimento e rascunhos do processo — nada disso é código de produto.
+.aioson
+.claude
+.codex
+.gemini
+plans
+researchs
+squad-searches
+mappings
+tutorials
+docs
+
+# Segredos e resíduo local.
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+coverage
+**/coverage
+*.log
+aioson-logs
+artifacts
+aioson-caddy-root.crt
+cookies.txt

@@ -1,0 +1,65 @@
+{
+  "admin": {
+    "listen": "{env.HOSTING_EDGE_ADMIN_IP}:2019",
+    "origins": ["edge:2019", "hosting-edge:2019", "{env.HOSTING_EDGE_ADMIN_IP}:2019"]
+  },
+  "logging": {
+    "logs": {
+      "default": {
+        "level": "INFO"
+      }
+    }
+  },
+  "apps": {
+    "http": {
+      "servers": {
+        "srv0": {
+          "listen": [":80", ":443"],
+          "automatic_https": {
+            "disable_certificates": true,
+            "disable_redirects": true
+          },
+          "tls_connection_policies": [{}],
+          "routes": [
+            {
+              "@id": "hosting-not-found",
+              "handle": [
+                {
+                  "handler": "headers",
+                  "response": {
+                    "set": {
+                      "X-Frame-Options": ["SAMEORIGIN"],
+                      "X-Content-Type-Options": ["nosniff"],
+                      "Referrer-Policy": ["strict-origin-when-cross-origin"]
+                    }
+                  }
+                },
+                {
+                  "handler": "rewrite",
+                  "uri": "/not-found"
+                },
+                {
+                  "handler": "reverse_proxy",
+                  "upstreams": [{ "dial": "hosting-api:5191" }]
+                }
+              ],
+              "terminal": true
+            }
+          ]
+        }
+      }
+    },
+    "tls": {
+      "automation": {
+        "on_demand": {
+          "ask": "http://hosting-api:5191/edge/ask"
+        },
+        "policies": [
+          {
+            "on_demand": true
+          }
+        ]
+      }
+    }
+  }
+}

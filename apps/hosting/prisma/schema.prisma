@@ -1,0 +1,121 @@
+// AIOSON Play Online — tenant directory of the hosting mode.
+// play-online-cloud Phase 4 (CAP-cloud-hosting-provision, AC-cloud-09).
+//
+// This database is NOT a tenant database. Every byte a hosted customer owns —
+// apps, domains, sessions, audit — lives inside their own instance, exactly as
+// it does on a self-hosted VPS (RULE-cloud-05). What is kept here is the
+// smallest set of references an operator needs to find, route to and manage
+// those instances: which account owns which slug, which containers and volumes
+// carry it, and which hostnames it answers on. Drop this database and no
+// customer data is lost; the instances keep serving (RULE-cloud-07) and the
+// reconciler rebuilds the directory from what Docker and the instances report.
+// That asymmetry is what keeps an instance exportable (RULE-cloud-08).
+//
+// Provider: MariaDB/MySQL, the same default the core runs on. The hosting
+// directory has no Postgres variant in this slice — one operator, one small
+// table set, no reason to carry the dual-migration machinery of `apps/core`.
+//
+// The generated client goes to a workspace-local path on purpose. pnpm links
+// every workspace that depends on `@prisma/client@5.22.0` to the *same* store
+// directory, and `prisma generate` writes the client next to that package: with
+// the default output, generating here would overwrite the core/panel client and
+// break both. See apps/hosting/src/tenant-directory.ts for how the runtime
+// client reaches the directory without the rest of the code importing it.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/hosting-client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ---- Enums ----------------------------------------------------------------
+
+/// Lifecycle of one hosted instance as the operator sees it.
+/// `provisioning` and `removing` are in-flight states: a row in either is owned
+/// by a running pipeline, and the reconciler never touches it. `failed` is the
+/// resting place of a create that could not be rolled back cleanly — it carries
+/// `last_error` so the operator sees why without reading logs.
+enum TenantStatus {
+  provisioning
+  active
+  suspended
+  removing
+  failed
+}
+
+/// `subdomain` = the host the operator's base domain gives every tenant
+/// (`<slug>.<base>` and `*.<slug>.<base>`); `custom` = a hostname the customer
+/// pointed here by CNAME. The distinction is what the edge answers `ask` with,
+/// so a certificate is only ever issued for a host a tenant registered
+/// (RULE-cloud-13).
+enum TenantHostKind {
+  subdomain
+  custom
+}
+
+// ---- Models ---------------------------------------------------------------
+
+/// One hosted instance. `account_id` is UNIQUE: in this slice an account has at
+/// most one Play per operator, which is what makes "Criar meu Play" idempotent
+/// — a second click finds this row instead of building a second instance
+/// (RULE-cloud-12, BR-cloud-16).
+///
+/// Every column below is a reference to something that lives elsewhere (a
+/// container, a volume, an aioson.com registration), never tenant content.
+model Tenant {
+  id           BigInt       @id @default(autoincrement())
+  accountId    String       @unique @map("account_id") @db.VarChar(64)
+  accountEmail String       @map("account_email") @db.VarChar(320)
+  slug         String       @unique @db.VarChar(64)
+  status       TenantStatus @default(provisioning)
+
+  /// Identity the instance registered with at aioson.com, read back from its
+  /// health probe. Null until the probe answers — a provisioning row has no
+  /// instance yet.
+  aiosonPlayId String? @map("aioson_play_id") @db.VarChar(36)
+
+  containerRef   String? @map("container_ref") @db.VarChar(128)
+  dbContainerRef String? @map("db_container_ref") @db.VarChar(128)
+  dataVolume     String? @map("data_volume") @db.VarChar(128)
+  dbVolume       String? @map("db_volume") @db.VarChar(128)
+
+  /// SHA-256 of the probe token injected into the instance as `PLAY_PROBE_TOKEN`.
+  /// The directory stores the hash, never the token: a dump of this database
+  /// does not hand anyone the key to a customer's health endpoint.
+  probeTokenHash String? @map("probe_token_hash") @db.VarChar(64)
+
+  /// Human-readable reason for the current non-active status, in the operator's
+  /// language: the failure that ended a provisioning run, or the reason the
+  /// operator typed when suspending. The block page renders it, so it is the
+  /// one column here a customer can see.
+  lastError String? @map("last_error") @db.Text
+
+  lastReconciledAt DateTime? @map("last_reconciled_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  hosts TenantHost[]
+
+  @@index([status])
+  @@map("tenants")
+}
+
+/// A hostname the edge routes to a tenant. UNIQUE across all tenants: two Plays
+/// can never claim the same host, and the `ask` endpoint answers from exactly
+/// this table.
+model TenantHost {
+  id        BigInt         @id @default(autoincrement())
+  tenantId  BigInt         @map("tenant_id")
+  hostname  String         @unique @db.VarChar(253)
+  kind      TenantHostKind @default(subdomain)
+  createdAt DateTime       @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_hosts")
+}

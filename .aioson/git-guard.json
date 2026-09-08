@@ -98,6 +98,27 @@
         "generic_secret_assignment"
       ],
       "reason": "confirmed false positive: line 28 declares the synthetic provisioning-token fixture that the AC-cloud-05 suite replays through the valid, reused, expired and invalid branches; the literal is a short local placeholder and no real credential is committed"
+    },
+    {
+      "path": "apps/hosting/src/aioson-com-client.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 71 assigns a URL path, not a credential; the detector matched the identifier name alone"
+    },
+    {
+      "path": "docker/release/entrypoint.sh",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 107, 110, 407 and 488 read INTERNAL_API_SECRET from the instance .env or generate it with crypto.randomBytes at container start; no literal value is committed. Same shape already recorded for scripts/install.sh"
+    },
+    {
+      "path": ".github/workflows/release-image.yml",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 149 passes a self-describing throwaway probe token to the smoke container the job itself builds, runs and discards; it authorizes nothing outside that ephemeral container"
     }
   ]
 }

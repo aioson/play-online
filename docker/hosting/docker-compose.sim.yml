@@ -1,0 +1,19 @@
+# Simulação local do modo hospedagem (README § Simulação local).
+#
+#   docker compose -f docker-compose.yml -f docker-compose.sim.yml up -d
+#
+# Só a API entra na rede do `docker/dev-vps`: é lá que o marketplace simulado
+# responde (`HOSTING_AIOSON_COM_URL=http://marketplace:8080`) e é a ele que a
+# API pede os tokens de provisionamento. A borda fica fora dela de propósito —
+# nada de bancada precisa alcançar a admin API, e os tenants entram nessa rede
+# só por `HOSTING_TENANT_NETWORKS`, para achar o marketplace e o Auth.
+services:
+  hosting-api:
+    networks:
+      - default
+      - dev-vps
+
+networks:
+  dev-vps:
+    name: aioson-play-online
+    external: true

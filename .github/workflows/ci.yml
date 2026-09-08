@@ -55,6 +55,14 @@ jobs:
           DATABASE_URL: mysql://placeholder:placeholder@localhost:3306/placeholder
         run: pnpm prisma:generate
 
+      # play-online-cloud: o diretório de tenants do modo hospedagem tem o
+      # próprio cliente, gerado num caminho do workspace `apps/hosting`.
+      - name: Generate Prisma client (hosting directory)
+        working-directory: apps/hosting
+        env:
+          DATABASE_URL: mysql://placeholder:placeholder@localhost:3306/placeholder
+        run: pnpm prisma:generate
+
       - name: Typecheck (workspace-wide)
         run: pnpm typecheck
 
