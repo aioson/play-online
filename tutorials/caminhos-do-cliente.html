@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caminhos do cliente até um Play</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #fbfbfd;
+    --surface: #ffffff;
+    --surface-alt: #f4f4f7;
+    --fg: #17181d;
+    --muted: #63666f;
+    --border: #e2e3e9;
+    --accent: #0f7b4f;
+    --accent-soft: #e8f5ee;
+    --warn: #a4620a;
+    --warn-soft: #fdf5e6;
+    --danger: #b3261e;
+    --danger-soft: #fdeceb;
+    --code-bg: #14161b;
+    --code-fg: #e6e8ee;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #0e0f13;
+      --surface: #16181e;
+      --surface-alt: #1c1f26;
+      --fg: #e7e9ef;
+      --muted: #9ba1ad;
+      --border: #282c35;
+      --accent: #4ade9b;
+      --accent-soft: #14261e;
+      --warn: #e3ac5b;
+      --warn-soft: #2a2115;
+      --danger: #f0837b;
+      --danger-soft: #2c1817;
+      --code-bg: #0a0b0e;
+      --code-fg: #e6e8ee;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0e0f13;
+    --surface: #16181e;
+    --surface-alt: #1c1f26;
+    --fg: #e7e9ef;
+    --muted: #9ba1ad;
+    --border: #282c35;
+    --accent: #4ade9b;
+    --accent-soft: #14261e;
+    --warn: #e3ac5b;
+    --warn-soft: #2a2115;
+    --danger: #f0837b;
+    --danger-soft: #2c1817;
+    --code-bg: #0a0b0e;
+    --code-fg: #e6e8ee;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 60rem; margin: 0 auto; padding: 3.5rem 1.5rem 6rem; }
+
+  header.hero { border-bottom: 1px solid var(--border); padding-bottom: 2rem; margin-bottom: 2.5rem; }
+  .eyebrow {
+    font: 600 0.72rem/1 var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 .9rem;
+  }
+  h1 { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; margin: 0 0 .8rem; letter-spacing: -.02em; }
+  .lede { font-size: 1.08rem; color: var(--muted); margin: 0; max-width: 46rem; }
+
+  h2 {
+    font-size: 1.35rem; letter-spacing: -.01em;
+    margin: 3.2rem 0 .5rem; padding-top: 1.6rem;
+    border-top: 1px solid var(--border);
+  }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  h2 .num {
+    display: inline-block; min-width: 1.7rem;
+    font: 600 .95rem/1.7 var(--mono); color: var(--accent);
+  }
+  h3 { font-size: 1.02rem; margin: 2rem 0 .4rem; }
+  p { margin: .7rem 0; }
+  a { color: var(--accent); }
+  ul, ol { padding-left: 1.3rem; }
+  li { margin: .35rem 0; }
+  strong { font-weight: 650; }
+
+  code {
+    font: 0.875em/1.5 var(--mono);
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: .1em .35em;
+    word-break: break-word;
+  }
+  pre {
+    position: relative;
+    background: var(--code-bg); color: var(--code-fg);
+    border-radius: 8px; padding: 1rem 1.1rem;
+    overflow-x: auto; margin: 1rem 0;
+    font: .845rem/1.65 var(--mono);
+  }
+  pre code { background: none; border: none; padding: 0; color: inherit; font-size: 1em; }
+  pre .c { color: #7f8794; }
+  .copy {
+    position: absolute; top: .5rem; right: .5rem;
+    background: rgba(255,255,255,.08); color: #cbd0d9;
+    border: 1px solid rgba(255,255,255,.14); border-radius: 5px;
+    font: 500 .7rem/1 var(--mono); padding: .38rem .55rem;
+    cursor: pointer; opacity: 0; transition: opacity .12s;
+  }
+  pre:hover .copy, .copy:focus-visible { opacity: 1; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1.1rem 1.25rem; margin: 1.2rem 0;
+  }
+  .note { border-left: 3px solid var(--accent); background: var(--accent-soft); }
+  .warn { border-left: 3px solid var(--warn); background: var(--warn-soft); }
+  .bug  { border-left: 3px solid var(--danger); background: var(--danger-soft); }
+  .card > :first-child { margin-top: 0; }
+  .card > :last-child { margin-bottom: 0; }
+  .card h4 { margin: 0 0 .4rem; font-size: .95rem; }
+
+  figure { margin: 1.5rem 0; }
+  figure img {
+    display: block; width: 100%; height: auto;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface);
+  }
+  figcaption { color: var(--muted); font-size: .85rem; margin-top: .55rem; }
+
+  .scroll { overflow-x: auto; margin: 1.2rem 0; }
+  table { border-collapse: collapse; width: 100%; font-size: .92rem; min-width: 34rem; }
+  th, td { border-bottom: 1px solid var(--border); padding: .6rem .7rem; text-align: left; vertical-align: top; }
+  th { font-weight: 620; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+  td code { font-size: .82em; }
+  .muted { color: var(--muted); font-size: .85em; }
+
+  .diagram {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 1.25rem; overflow-x: auto; margin: 1.4rem 0;
+  }
+  .diagram pre { background: none; color: var(--fg); padding: 0; margin: 0; font-size: .8rem; line-height: 1.55; }
+
+  .steps { list-style: none; padding: 0; counter-reset: step; }
+  .steps > li {
+    counter-increment: step; position: relative;
+    padding-left: 2.6rem; margin: 1.6rem 0;
+  }
+  .steps > li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: .05rem;
+    width: 1.75rem; height: 1.75rem; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    border: 1px solid var(--accent);
+    font: 600 .82rem/1.65rem var(--mono); text-align: center;
+  }
+  .steps > li > :first-child { margin-top: 0; }
+
+  .kv { display: grid; grid-template-columns: minmax(8rem, max-content) 1fr; gap: .35rem 1.1rem; font-size: .92rem; }
+  .kv dt { color: var(--muted); }
+  .kv dd { margin: 0; }
+  .kv dd code { font-size: .85em; }
+
+  footer { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: .87rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <p class="eyebrow">AIOSON Play Online · caminho do cliente</p>
+  <h1>Quem é o dono do painel, e por onde o cliente instala</h1>
+  <p class="lede">
+    O dono é uma conta do aioson.com — sempre, nas três formas de ter um Play.
+    O que muda é quem contrata a máquina e quem roda o instalador: o próprio
+    cliente, um operador, ou ninguém (no modo hospedagem). Esta página mostra os
+    passos de cada caminho e diz, sem rodeio, o que já está de pé.
+  </p>
+</header>
+
+<div class="card note">
+  <p>
+    Esta é a página do caminho <strong>real</strong>. Para ensaiar tudo isso na
+    sua máquina, num VPS de mentira dentro do Docker, veja
+    <a href="index.html">Simular a instalação do Flow Deck num VPS</a>.
+  </p>
+</div>
+
+<h2><span class="num">1</span> Quem é o dono do painel</h2>
+
+<p>
+  <strong>Uma conta do aioson.com.</strong> O painel não tem cadastro próprio e
+  não existe "criar usuário do painel": a tela de login manda e-mail e senha ao
+  aioson.com, recebe um Bearer de volta e guarda a identidade que veio dentro
+  dele.
+</p>
+
+<div class="scroll">
+<table>
+  <tr><th>O que a instalação guarda</th><th>O que é</th></tr>
+  <tr>
+    <td><code>owner_user_id</code></td>
+    <td>O id da conta <strong>no aioson.com</strong>. É esta a identidade que a checagem de propriedade compara a cada login.</td>
+  </tr>
+  <tr>
+    <td><code>owner_email</code></td>
+    <td>O e-mail do dono, para exibir. Não é ele que autoriza nada.</td>
+  </tr>
+  <tr>
+    <td><code>aioson_play_id</code></td>
+    <td>O id desta instalação, registrado no aioson.com. É por ele que a conta reconhece este Play como dela.</td>
+  </tr>
+</table>
+</div>
+
+<p>A instalação ganha um dono de duas maneiras, e só duas:</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Como</th><th>Quando</th><th>O que acontece</th></tr>
+  <tr>
+    <td><strong>FirstRun</strong>, no navegador</td>
+    <td>VPS recém-instalado, ninguém reivindicou</td>
+    <td>A raiz do painel leva a <code>/firstrun</code>. Quem entrar primeiro com uma conta do aioson.com vira o dono, e a instalação é anunciada ao aioson.com.</td>
+  </tr>
+  <tr>
+    <td><strong>Token de provisionamento</strong></td>
+    <td>Operador instala em nome de um cliente</td>
+    <td>O instalador troca o token e a instalação já nasce do cliente — sem ninguém abrir navegador. O cliente entra direto no <code>/login</code>.</td>
+  </tr>
+</table>
+</div>
+
+<div class="card note">
+  <h4>Quem mais consegue entrar</h4>
+  <p>
+    O dono, e quem for <strong>OWNER ou ADMIN do workspace</strong> vinculado a
+    esta instalação no aioson.com. Qualquer outra conta do aioson.com, mesmo com
+    a senha certa, é recusada em <code>/login/ownership-rejection</code> antes de
+    existir qualquer sessão.
+  </p>
+</div>
+
+<div class="card warn">
+  <h4>A senha nunca é do painel</h4>
+  <p>
+    Trocar senha, recuperar senha, ativar 2FA da conta: tudo no aioson.com. O
+    painel só guarda a sessão, com o Bearer cifrado no banco dele. Uma
+    consequência prática: <strong>um Play que não alcança o aioson.com não tem
+    login nenhum</strong> — é por isso que a base fica em
+    <code>AIOSON_COM_URL</code>, e é o que permite apontá-la para um provedor
+    simulado numa bancada.
+  </p>
+</div>
+
+<h2><span class="num">2</span> Três caminhos até um Play</h2>
+
+<div class="scroll">
+<table>
+  <tr>
+    <th></th>
+    <th>A · VPS próprio</th>
+    <th>B · Play hospedado</th>
+    <th>C · Operador provisiona</th>
+  </tr>
+  <tr>
+    <td><strong>Quem contrata a máquina</strong></td>
+    <td>o cliente</td>
+    <td>ninguém — o operador já tem</td>
+    <td>o operador ou a agência</td>
+  </tr>
+  <tr>
+    <td><strong>Quem roda o instalador</strong></td>
+    <td>o cliente</td>
+    <td>o modo hospedagem, sozinho</td>
+    <td>o operador</td>
+  </tr>
+  <tr>
+    <td><strong>Endereço</strong></td>
+    <td>o domínio do cliente</td>
+    <td><code>cliente.play.aioson.com</code>, mais o domínio próprio por CNAME</td>
+    <td>o domínio do cliente</td>
+  </tr>
+  <tr>
+    <td><strong>Primeiro acesso</strong></td>
+    <td><code>/firstrun</code> no navegador</td>
+    <td>já vem reivindicado</td>
+    <td>já vem reivindicado</td>
+  </tr>
+  <tr>
+    <td><strong>Canais de instalação</strong></td>
+    <td>Catálogo e Repositório</td>
+    <td>só Catálogo</td>
+    <td>o que o operador ligar</td>
+  </tr>
+  <tr>
+    <td><strong>Quem opera</strong> (atualizar, backup, disco)</td>
+    <td>o cliente</td>
+    <td>o operador</td>
+    <td>o operador</td>
+  </tr>
+  <tr>
+    <td><strong>Preço do painel</strong></td>
+    <td colspan="3">Grátis nos três. O que se paga é o app — veja a seção 6.</td>
+  </tr>
+</table>
+</div>
+
+<p>
+  O painel é o <strong>mesmo</strong> nos três: mesma release, mesmas telas.
+  Nenhuma capacidade entra no painel se não servir também a quem hospeda
+  sozinho, e o painel nunca depende do modo hospedagem para funcionar.
+</p>
+
+<h2><span class="num">3</span> Caminho A — o cliente contrata o VPS</h2>
+
+<p>
+  É o caminho de quem quer a própria máquina. Cinco passos, e o cliente faz
+  todos.
+</p>
+
+<ol class="steps">
+  <li>
+    <p>
+      <strong>Contratar o VPS.</strong> Ubuntu 22.04 LTS é o alvo primário
+      (24.04 e Debian 12 também servem). Qualquer provedor serve — Hostinger,
+      Hetzner, DigitalOcean, Contabo. Duas vCPU e 4 GB de RAM rodam confortável;
+      o instalador compila o painel na máquina.
+    </p>
+  </li>
+  <li>
+    <p>
+      <strong>Apontar o DNS antes de instalar.</strong> O Caddy pede o
+      certificado durante a instalação, e ACME só emite para um nome que já
+      resolve. Quatro entradas, todas para o IP do VPS:
+    </p>
+<div class="scroll">
+<table>
+  <tr><th>Nome</th><th>Tipo</th><th>Serve</th></tr>
+  <tr><td><code>exemplo.com</code></td><td>A</td><td>o portal</td></tr>
+  <tr><td><code>play</code></td><td>A</td><td>o painel admin</td></tr>
+  <tr><td><code>auth</code></td><td>A</td><td>o AIOSON Auth desta instalação</td></tr>
+  <tr><td><code>*</code></td><td>A</td><td>cada app instalado, em <code>&lt;slug&gt;.exemplo.com</code></td></tr>
+</table>
+</div>
+  </li>
+  <li>
+    <p><strong>Rodar o instalador</strong>, como root, passando o domínio:</p>
+<pre><code>sudo bash scripts/install.sh --domain exemplo.com</code></pre>
+    <p>
+      Ele instala Node, pnpm, PM2, MariaDB e Caddy, cria o usuário
+      <code>aioson</code>, constrói o painel, aplica as migrations, sobe os
+      units do systemd e publica as rotas. É idempotente: rodar de novo é
+      seguro e atualiza no lugar.
+    </p>
+  </li>
+  <li>
+    <p>
+      <strong>Entrar e virar dono.</strong> Abra <code>https://play.exemplo.com</code>.
+      Sem dono ainda, a raiz leva a <code>/firstrun</code>: e-mail e senha
+      <strong>da conta aioson.com</strong>, e pronto — a instalação é sua e fica
+      registrada na sua conta.
+    </p>
+  </li>
+  <li>
+    <p>
+      <strong>Instalar o primeiro app.</strong> Catálogo → escolher → o wizard
+      pede o endereço público (<code>app.exemplo.com</code>) e as variáveis, e o
+      pipeline faz o resto: baixa o build com a sua identidade, confere o
+      checksum, instala, sobe no PM2, publica a rota e confirma a saúde.
+    </p>
+  </li>
+</ol>
+
+<div class="card note">
+  <h4>O instalador imprime um token do Auth no fim</h4>
+  <p>
+    É o bootstrap do AIOSON Auth, mostrado uma vez e guardado em lugar nenhum.
+    <strong>Você não precisa dele</strong>: no painel, <em>Serviços → Auth →
+    Abrir gerenciador</em> cria o mesmo dono a partir da sua sessão do
+    aioson.com, e é esse o caminho que o produto espera. O token existe para o
+    caso de você preferir uma senha local. Nenhuma credencial default nasce
+    nesta instalação.
+  </p>
+</div>
+
+<div class="card warn">
+  <h4>O comando de uma linha ainda não funciona</h4>
+  <p>
+    O <code>docs/installation.md</code> anuncia o clássico
+    <code>curl … | sudo bash</code> apontando para
+    <code>raw.githubusercontent.com/aioson/play-online</code>. Esse endereço
+    responde <strong>404 hoje</strong>: o repositório ainda é privado e não está
+    na organização <code>aioson</code>. Até publicá-lo, instala-se clonando o
+    repositório na máquina, ou passando <code>--repo</code> com o remoto real.
+  </p>
+</div>
+
+<h2><span class="num">4</span> Caminho B — "Criar meu Play", sem servidor nenhum</h2>
+
+<p>
+  O cliente não contrata máquina, não vê instalador e não sabe o que é systemd.
+  Do lado dele são três passos:
+</p>
+
+<ol class="steps">
+  <li><p><strong>Criar a conta</strong> no aioson.com.</p></li>
+  <li>
+    <p>
+      <strong>Clicar em "Criar meu Play".</strong> A tela mostra
+      "provisionando" e vai consultando; se algum passo falhar, o motivo aparece
+      e dá para tentar de novo — nunca sobra uma instância fantasma.
+    </p>
+  </li>
+  <li>
+    <p>
+      <strong>Abrir o Play.</strong> Ele responde em
+      <code>cliente.play.aioson.com</code>, com o <em>mesmo</em> login do
+      aioson.com, e é o painel de sempre: nenhuma tela exclusiva de inquilino.
+    </p>
+  </li>
+</ol>
+
+<p>Do lado de quem hospeda, o que existe é isto:</p>
+
+<div class="diagram">
+<pre>
+                *.play.aioson.com                    Docker do host
+  navegador ──────────► [ borda ] ───────────► [ instância do cliente ]
+                           │  ▲                        │
+                    páginas │  │ rotas                 └── [ banco do cliente ]
+                           ▼  │
+                     [ API do modo hospedagem ] ──► cria, suspende, remove
+                           │
+                     [ diretório ]   só referências: conta, slug, hostnames
+</pre>
+</div>
+
+<p>
+  Cada cliente é um <strong>container próprio</strong>, com banco, volumes e
+  processos próprios, numa rede só dele — nenhuma tabela ganha coluna de
+  inquilino. É o que sustenta duas promessas: um cliente não alcança o outro, e
+  <strong>parar o modo hospedagem não tira ninguém do ar</strong> — o que para é
+  a capacidade de criar, suspender e remover; a de servir continua.
+</p>
+
+<p>O operador prepara uma vez e opera pela CLI:</p>
+
+<pre><code><span class="c"># uma vez: domínio base, bearer de operador, chave da API, imagem da release</span>
+cp .env.example .env &amp;&amp; $EDITOR .env
+docker compose up -d
+
+<span class="c"># por cliente</span>
+play-hosting tenant-create --account-email=cliente@example.com
+play-hosting tenant-suspend cliente --reason="pagamento em atraso"
+play-hosting tenant-resume cliente
+play-hosting tenant-remove cliente --confirm=cliente</code></pre>
+
+<div class="scroll">
+<table>
+  <tr><th>O que o operador configura</th><th>Para quê</th></tr>
+  <tr><td><code>HOSTING_BASE_DOMAIN</code></td><td>De onde pendura cada cliente: <code>&lt;slug&gt;.&lt;base&gt;</code>, e os apps em <code>*.&lt;slug&gt;.&lt;base&gt;</code>.</td></tr>
+  <tr><td><code>HOSTING_EDGE_TARGET</code></td><td>O nome que o painel do cliente mostra na tela de domínios, para ele criar o CNAME.</td></tr>
+  <tr><td><code>HOSTING_OPERATOR_BEARER</code></td><td>A conta de operador no aioson.com. É com ela que o token de provisionamento é pedido em nome do cliente.</td></tr>
+  <tr><td><code>HOSTING_FREE_APP_QUOTA</code></td><td>Quantos apps FREE cada cliente pode instalar. Vazio = sem limite.</td></tr>
+  <tr><td><code>HOSTING_RELEASE_IMAGE</code></td><td>A imagem da release. É a mesma de onde a própria API roda — o modo hospedagem nunca provisiona uma versão diferente da que ele é.</td></tr>
+</table>
+</div>
+
+<p>
+  O <strong>domínio próprio</strong> do cliente é conectado por ele, dentro do
+  painel dele, como num VPS: a tela mostra o CNAME a criar, ele cria, e a borda
+  passa a emitir o certificado para aquele nome. Só para ele — um domínio
+  apontado para a borda por quem não é cliente recebe "Play não encontrado", e
+  nenhum certificado é emitido.
+</p>
+
+<div class="card note">
+  <h4>Um Play por conta, por operador</h4>
+  <p>
+    Clicar em "Criar meu Play" de novo não cria um segundo: leva ao que já
+    existe. Vários Plays por conta ficam para depois.
+  </p>
+</div>
+
+<h2><span class="num">5</span> Caminho C — o operador instala em nome do cliente</h2>
+
+<p>
+  É o caminho da agência que monta o VPS para o cliente, ou de quem provisiona
+  em escala sem abrir navegador em cada máquina. Três passos:
+</p>
+
+<ol class="steps">
+  <li>
+    <p>
+      <strong>Emitir o token</strong> no aioson.com, com o Bearer do operador,
+      para o e-mail do cliente. Volta um token de <strong>uso único</strong>,
+      com validade curta (uma hora por padrão), e opcionalmente o workspace ao
+      qual vincular.
+    </p>
+<pre><code>curl -sX POST https://aioson.com/api/aioson-play/provisioning-tokens \
+  -H "authorization: Bearer $OPERATOR_BEARER" -H 'content-type: application/json' \
+  -d '{"email":"cliente@example.com","project_id":"ws-123"}'</code></pre>
+  </li>
+  <li>
+    <p><strong>Instalar com o token</strong> — pelo ambiente, para ele não ficar visível no <code>ps</code>:</p>
+<pre><code>sudo PLAY_PROVISION_TOKEN="$TOKEN" bash scripts/install.sh --domain cliente.com</code></pre>
+    <p>
+      No fim, o instalador diz em uma linha que a instalação foi reivindicada
+      para o cliente e onde ele entra. O token não é gravado no
+      <code>.env</code> nem em lugar nenhum.
+    </p>
+  </li>
+  <li>
+    <p>
+      <strong>O cliente entra.</strong> Direto em <code>/login</code>, com a
+      conta dele do aioson.com. Sem FirstRun, sem senha provisória, sem o
+      operador precisar saber a senha do cliente.
+    </p>
+  </li>
+</ol>
+
+<div class="card warn">
+  <h4>O token é de uso único, e falhar é o comportamento certo</h4>
+  <p>
+    Token repetido, vencido ou inválido é <strong>recusado com registro em
+    auditoria</strong>, e nenhuma sessão é criada. Se a instalação já tem dono, o
+    token não é gasto e o instalador avisa em vez de falhar — a máquina está
+    correta, só não havia nada a reivindicar. Qualquer outra recusa derruba o
+    instalador com o código de saída certo: quem pediu uma entrega sem navegador
+    precisa saber que ela não aconteceu.
+  </p>
+</div>
+
+<p>
+  As outras três flags do mesmo conjunto ajustam a instalação ao que o operador
+  vende, e todas são opcionais — ausentes, o comportamento é o de sempre:
+</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Flag</th><th>O que muda</th></tr>
+  <tr><td><code>--channels catalog</code></td><td>Desliga o canal Repositório: a navegação, o estado vazio e as rotas somem, e o cliente não consegue religá-lo pelo painel.</td></tr>
+  <tr><td><code>--edge-target &lt;host&gt;</code></td><td>A tela de domínios passa a pedir um CNAME para esse nome em vez do IP público da máquina.</td></tr>
+  <tr><td><code>--probe-token &lt;t&gt;</code></td><td>Liga a sonda autenticada em <code>/api/health</code>, com saúde dos componentes e versão instalada, para o operador acompanhar a frota. Sem ela, a sonda responde 401.</td></tr>
+</table>
+</div>
+
+<h2><span class="num">6</span> O que é grátis e o que se paga</h2>
+
+<p>
+  <strong>O painel é grátis nos três caminhos</strong>, e é AGPL: qualquer um
+  pode rodá-lo, e quem modifica e oferece como serviço publica as modificações.
+  O que se paga é o <strong>app</strong>, por assinatura, na conta do
+  aioson.com.
+</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Situação</th><th>O que o cliente vê no painel</th></tr>
+  <tr><td>App FREE</td><td>Instala. Nenhuma assinatura é pedida.</td></tr>
+  <tr><td>App PAID, com assinatura ativa</td><td>Instala. O painel baixa o build com a identidade do dono.</td></tr>
+  <tr><td>App PAID, sem assinatura</td><td>"Assine para instalar", com saída para o aioson.com. Nada é baixado.</td></tr>
+  <tr><td>Assinatura vencida</td><td>O painel deixa de oferecer "Atualizar" e mostra "assinatura vencida". O app já instalado continua rodando.</td></tr>
+  <tr><td>aioson.com fora do ar</td><td>"aioson.com indisponível", com tentar de novo. Nunca instala às cegas.</td></tr>
+  <tr><td>Quota de FREE estourada (Play hospedado)</td><td>Negado <em>antes</em> de baixar qualquer coisa, com o limite explicado. Nenhum estado parcial.</td></tr>
+</table>
+</div>
+
+<div class="card note">
+  <p>
+    A decisão nunca é local: o painel <strong>pergunta</strong> ao aioson.com e
+    mostra a resposta como estado. Um painel modificado não se autoriza sozinho,
+    porque o direito é imposto no download, do lado de lá.
+  </p>
+</div>
+
+<h2><span class="num">7</span> O que já está de pé, e o que falta</h2>
+
+<p>
+  Estado em <strong>7 de setembro de 2026</strong>. As linhas com verificação
+  foram conferidas contra o aioson.com de produção, sem credencial, na data.
+</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Peça</th><th>Estado</th></tr>
+  <tr>
+    <td>Instalador em VPS</td>
+    <td><strong>Funciona.</strong> O <code>install.sh</code> de produção roda sem patch num Ubuntu com systemd de verdade — é o que a página de simulação exercita a cada execução.</td>
+  </tr>
+  <tr>
+    <td>Comando de uma linha público</td>
+    <td><strong>Ainda não.</strong> <code>raw.githubusercontent.com/aioson/play-online/…</code> responde 404: o repositório é privado e não está na organização. Depende de publicá-lo.</td>
+  </tr>
+  <tr>
+    <td>Catálogo no aioson.com</td>
+    <td><strong>De pé.</strong> <code>/api/aioson-play/apps?targets=vps</code> responde 401 sem identidade — a rota existe e exige a conta, como o contrato pede.</td>
+  </tr>
+  <tr>
+    <td>"Criar meu Play" no aioson.com</td>
+    <td><strong>Implementado, não publicado.</strong> <code>/api/hosted-plays</code> responde 404 em produção. O botão e a rota existem no repositório do aioson.com; falta o deploy.</td>
+  </tr>
+  <tr>
+    <td>Token de provisionamento</td>
+    <td><strong>Implementado dos dois lados, não publicado.</strong> <code>/api/aioson-play/provisioning-tokens</code> responde 404 em produção. O fluxo inteiro está provado na simulação.</td>
+  </tr>
+  <tr>
+    <td>Modo hospedagem</td>
+    <td><strong>Funciona ponta a ponta na simulação:</strong> criar o cliente, painel na borda com HTTPS, app instalado e servindo, suspender, retomar, remover, e a borda seguindo de pé com a API parada. Falta o primeiro cliente real.</td>
+  </tr>
+  <tr>
+    <td>Imagem de release</td>
+    <td><strong>Construída e provada localmente:</strong> painel, portal e um app FREE rodando dentro dela, com a sonda respondendo a versão. Vai <em>sem</em> o AIOSON Auth (primeira decisão abaixo), e nenhuma tag <code>v*</code> foi publicada no GHCR ainda — publicar é decisão humana.</td>
+  </tr>
+  <tr>
+    <td>Hostinger 1-click</td>
+    <td><strong>Não começou.</strong> É a Fase 7 do plano, um spike paralelo que não bloqueia nada.</td>
+  </tr>
+</table>
+</div>
+
+<div class="card warn">
+  <h4>Decisões que ainda são do dono do produto</h4>
+  <p>
+    Nenhuma delas está resolvida no código, e nenhuma é escolha de quem
+    implementa:
+  </p>
+  <ul>
+    <li>
+      <strong>O AIOSON Auth entra na imagem de release?</strong> Hoje não entra
+      (o repositório é privado e o CI não o alcança), e sem Auth o wizard do
+      Catálogo não conclui para apps que pedem vínculo. Ou se embute o Auth na
+      imagem, ou o painel passa a oferecer seguir sem vínculo.
+    </li>
+    <li>
+      <strong>Qual o nome da imagem no GHCR?</strong> Publicando do repositório
+      atual, o nome sai sob o dono do repositório, não sob a organização
+      <code>aioson</code>. O nome canônico exige mover o repositório.
+    </li>
+    <li>
+      <strong>Postgres na imagem?</strong> A imagem hoje recusa subir com
+      Postgres, e diz por quê: o cliente Prisma embarcado é gerado para MySQL.
+      Suportar os dois exige gerar um cliente por provedor no build.
+    </li>
+    <li>
+      <strong>Uma passada de segurança no modo hospedagem</strong> antes do
+      primeiro cliente real — o isolamento entre inquilinos já foi endurecido
+      uma vez durante a implementação, e vale conferir de fora.
+    </li>
+    <li>
+      <strong>O nome público da edição oficial</strong> e o domínio base
+      (<code>play.aioson.com</code> é o valor de exemplo, não um nome fechado),
+      além da política de marca para operadores terceiros.
+    </li>
+  </ul>
+</div>
+
+<footer>
+  <p>
+    Fontes: <code>scripts/install.sh</code>,
+    <code>apps/panel/lib/auth-actions.ts</code>, <code>apps/hosting/</code>,
+    <code>docker/hosting/README.md</code>, <code>docker/release/</code> e o PRD
+    <code>.aioson/context/prd-play-online-cloud.md</code>. O ensaio local do
+    caminho inteiro está em
+    <a href="index.html">Simular a instalação do Flow Deck num VPS</a>.
+  </p>
+</footer>
+
+</div>
+
+<script>
+  // Botão de copiar em cada bloco de comando. Progressivo: sem JS, o bloco
+  // continua selecionável do jeito normal.
+  for (const pre of document.querySelectorAll('pre')) {
+    const button = document.createElement('button');
+    button.className = 'copy';
+    button.type = 'button';
+    button.textContent = 'copiar';
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(pre.querySelector('code').innerText);
+        button.textContent = 'copiado';
+      } catch {
+        button.textContent = 'falhou';
+      }
+      setTimeout(() => { button.textContent = 'copiar'; }, 1400);
+    });
+    pre.appendChild(button);
+  }
+</script>
+</body>
+</html>

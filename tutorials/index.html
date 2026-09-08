@@ -147,6 +147,7 @@
   th, td { border-bottom: 1px solid var(--border); padding: .6rem .7rem; text-align: left; vertical-align: top; }
   th { font-weight: 620; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
   td code { font-size: .82em; }
+  .muted { color: var(--muted); font-size: .85em; }
 
   .diagram {
     background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
@@ -190,6 +191,16 @@
     contratar servidor nenhum.
   </p>
 </header>
+
+<div class="card note">
+  <p>
+    Esta página é o <strong>ensaio</strong>. Se o que você quer saber é o
+    caminho real — quem é o dono do painel e por onde um cliente contrata,
+    instala ou ganha um Play hospedado — comece por
+    <a href="caminhos-do-cliente.html">Quem é o dono do painel, e por onde o
+    cliente instala</a>.
+  </p>
+</div>
 
 <h2><span class="num">1</span> O que este ambiente é</h2>
 
@@ -296,9 +307,10 @@ docker compose up -d --build</code></pre>
   </li>
   <li>
     <p>
-      <strong>Preparar a simulação.</strong> Aponta o painel para o marketplace,
-      destranca a sessão de desenvolvimento, completa o build do Next e ajusta o
-      Caddy (detalhes na seção 8).
+      <strong>Preparar a simulação.</strong> Aponta <code>AIOSON_COM_URL</code>
+      para o marketplace simulado — é o que faz o login de verdade funcionar
+      sem alcançar o aioson.com (seção 4) —, completa o build do Next e ajusta
+      o Caddy (estados do Catálogo na seção 8).
     </p>
 <pre><code>docker compose exec vps vps-simulate</code></pre>
   </li>
@@ -374,37 +386,186 @@ Import-Certificate -FilePath .\aioson-caddy-root.crt -CertStoreLocation Cert:\Lo
 [sim]   exportar:  docker compose exec vps cat …/root.crt &gt; aioson-caddy-root.crt</code></pre>
 </div>
 
-<h2><span class="num">4</span> Entrar no painel</h2>
-
-<p>Abra, aceitando o aviso de certificado:</p>
-
-<pre><code>https://play.127-0-0-1.sslip.io/dev-login</code></pre>
+<h2><span class="num">4</span> Entrar no painel: e-mail e senha</h2>
 
 <p>
-  Você cai direto em <code>/apps</code>, já autenticado como dono
-  (<code>dev@localhost</code>). Sem digitar nada.
+  Não existe mais atalho. A porta é o <strong>login de verdade</strong>, a mesma
+  tela que um cliente vê no VPS dele. Abra a raiz e aceite o aviso de
+  certificado:
+</p>
+
+<pre><code>https://play.127-0-0-1.sslip.io</code></pre>
+
+<p>A raiz não é uma página — ela decide para onde você vai:</p>
+
+<div class="scroll">
+<table>
+  <tr><th>Estado da instalação</th><th>Onde você cai</th><th>O que acontece</th></tr>
+  <tr>
+    <td>VPS recém-provisionado, <strong>sem dono</strong></td>
+    <td><code>/firstrun</code></td>
+    <td>O formulário <strong>reivindica</strong> a instalação: o e-mail que você digitar vira o dono dela. Termina em <code>/firstrun/workspace</code>.</td>
+  </tr>
+  <tr>
+    <td>Já reivindicado, sem sessão</td>
+    <td><code>/login</code></td>
+    <td>Login recorrente. Termina em <code>/apps</code>.</td>
+  </tr>
+  <tr>
+    <td>Sessão viva</td>
+    <td><code>/apps</code></td>
+    <td>—</td>
+  </tr>
+</table>
+</div>
+
+<h3>Que e-mail e que senha digitar</h3>
+
+<p>
+  Os dois formulários são iguais: e-mail e senha. Quem confere é o
+  <strong>marketplace simulado</strong> — o <code>vps-simulate</code> aponta
+  <code>AIOSON_COM_URL</code> para ele, e é ele que responde no lugar do
+  aioson.com. Ele <strong>aceita qualquer e-mail e qualquer senha</strong> e
+  deriva o identificador do dono do e-mail.
+</p>
+
+<p>Na prática, duas consequências:</p>
+
+<ul>
+  <li>
+    <strong>A senha não é conferida por ninguém.</strong> Ela existe só porque o
+    formulário exige um campo preenchido.
+  </li>
+  <li>
+    <strong>O e-mail é a identidade.</strong> Escolha um e repita sempre o
+    mesmo, no FirstRun e em todo login depois dele.
+  </li>
+</ul>
+
+<p>
+  <strong>Num VPS ainda sem dono</strong>, se não quiser escolher, use o par que
+  os roteiros automatizados já usam:
+</p>
+
+<div class="scroll">
+<table>
+  <tr><th>E-mail</th><th>Senha</th></tr>
+  <tr><td><code>dono@simulacao.test</code></td><td><code>simulacao-2026</code></td></tr>
+</table>
+</div>
+
+<p>
+  <strong>Num ambiente que já foi reivindicado</strong>, esse par não serve —
+  serve o e-mail que reivindicou. Se você não lembra qual foi, o card abaixo
+  mostra como perguntar ao banco antes de gastar tentativa.
+</p>
+
+<h3>O que acontece quando você clica em Entrar</h3>
+
+<div class="diagram">
+<pre>
+  navegador                painel (servidor)              AIOSON_COM_URL
+  ─────────                ─────────────────              ──────────────
+  e-mail + senha ────────► 1. conta as tentativas
+                              (5 por 15 min, aqui mesmo)
+                           2. troca a credencial ───────► marketplace simulado
+                                                          POST /api/app-auth/token
+                           3. recebe o Bearer  ◄────────  { bearer } → user_id
+                              do e-mail
+                           4. é o dono desta instalação?
+                              não → /login/ownership-rejection
+                           5. 2FA, se enrolado
+                           6. grava a sessão no banco,
+                              Bearer cifrado
+  cookie assinado ◄──────  7. Secure, HttpOnly
+  /apps
+</pre>
+</div>
+
+<p>
+  A senha atravessa o painel e não fica: ela sai no passo 2 e o que volta é um
+  Bearer. O que o painel guarda é a sessão — no banco dele, com o Bearer
+  cifrado — e no seu navegador, só um cookie assinado. Num VPS de verdade o
+  passo 2 vai ao aioson.com; aqui, ao container ao lado.
+  <strong>Nada mais muda.</strong>
 </p>
 
 <div class="card warn">
-  <h4>Não use a tela <code>/login</code> — não há senha que funcione nela</h4>
+  <h4>"Este Play Online já tem dono" — trocar de e-mail tranca você fora</h4>
   <p>
-    Abrir a raiz do painel sem sessão joga você em <code>/login</code>, que é o
-    login <strong>de verdade</strong>: ele troca credenciais com o
-    <code>aioson.com</code>, e este ambiente não alcança o aioson.com. Nenhum
-    par de e-mail e senha passa ali. É beco sem saída — volte para
-    <code>/dev-login</code>.
+    O painel é de um dono só. Entrar com outro e-mail depois da reivindicação
+    cai em <code>/login/ownership-rejection</code> — não é bug, é a checagem de
+    propriedade fazendo o trabalho dela. A tela não diz <em>quem</em> é o dono,
+    de propósito: num VPS de verdade isso vazaria o e-mail do cliente para quem
+    só chutou uma credencial.
   </p>
   <p>
-    O atalho existe só aqui: responde 404 a menos que
-    <code>PANEL_DEV_LOGIN=1</code> esteja no ambiente, e nenhum
-    <code>.env</code> de produção tem essa chave.
+    Aqui dentro, porém, você tem o banco. Pergunte a ele:
+  </p>
+<pre><code>docker compose exec vps mysql -N -B -e "select owner_email, owner_user_id from aioson_play_online.installations;"
+<span class="c"># cliente@simulacao.test   local-1e015973b292</span></code></pre>
+  <p>
+    Entre com esse e-mail — a senha, de novo, é qualquer uma. Se quiser começar
+    de outro dono, limpe o claim (comando no fim desta seção) e reivindique de
+    novo pelo <code>/firstrun</code>.
+  </p>
+</div>
+
+<div class="card note">
+  <h4>Conferir se um e-mail é mesmo o dono, sem tentar entrar</h4>
+  <p>
+    O <code>owner_user_id</code> não é aleatório: o marketplace simulado o deriva
+    do e-mail, sempre igual. Dá para calcular o de qualquer candidato e comparar
+    com o da consulta acima, sem gastar tentativa do rate-limit:
+  </p>
+<pre><code>docker compose exec vps node -e "const{createHash}=require('crypto');const e=process.argv[1].trim().toLowerCase();console.log('local-'+createHash('sha256').update(e).digest('hex').slice(0,12))" cliente@simulacao.test
+<span class="c"># local-1e015973b292</span></code></pre>
+  <p>
+    Bateu com o <code>owner_user_id</code>? É o dono. Não bateu? Esse e-mail cai
+    na tela de recusa, com qualquer senha.
+  </p>
+</div>
+
+<div class="card note">
+  <h4>O que é real aqui</h4>
+  <p>
+    Tudo do lado do painel: o limite de <strong>5 tentativas por 15
+    minutos</strong> (contado <em>antes</em> de a credencial sair da máquina),
+    a checagem de dono, o segundo fator quando enrolado em Configurações, o
+    cookie de sessão assinado e o registro em auditoria de cada entrada e cada
+    recusa. Simulado é só o outro lado do fio: quem valida a credencial.
+  </p>
+  <p>
+    Por isso errar de propósito seis vezes trava o formulário por alguns
+    minutos, mesmo aqui — a mensagem diz quanto falta.
   </p>
 </div>
 
 <p>
-  Já dentro, se precisar trocar de sessão: <strong>Sair</strong> devolve você a
-  <code>/login</code> — e daí é <code>/dev-login</code> de novo, não a tela.
+  Já dentro, <strong>Sair</strong> devolve você a <code>/login</code>. Daí é a
+  mesma credencial de novo — o dono não muda.
 </p>
+
+<div class="card warn">
+  <h4>Ambiente provisionado antes desta mudança</h4>
+  <p>
+    Se a instalação foi reivindicada pelo antigo <code>/dev-login</code>, o dono
+    gravado é <code>dev-user-local</code> — um identificador que
+    <strong>nenhuma credencial produz</strong>, então todo login legítimo cai na
+    tela de recusa e não há senha que resolva. Apague o claim uma vez e volte
+    pelo <code>/firstrun</code>:
+  </p>
+<pre><code>docker compose exec vps bash -lc 'set -a; . /opt/aioson/play-online/.env; set +a;
+  PW=$(echo "$DATABASE_URL" | sed -E "s|mysql://[^:]+:([^@]+)@.*|\1|");
+  mysql -u aioson -p"$PW" aioson_play_online -e "
+    DELETE FROM owner_sessions; DELETE FROM panel_recovery_codes;
+    DELETE FROM installations;"'</code></pre>
+  <p>
+    Isso apaga o dono, as sessões e os códigos de recuperação do
+    <strong>painel</strong>. Os apps instalados, os domínios e o banco do
+    aioson-auth ficam onde estão.
+  </p>
+</div>
 
 <h2><span class="num">5</span> Instalar o Flow Deck</h2>
 
@@ -467,14 +628,24 @@ Import-Certificate -FilePath .\aioson-caddy-root.crt -CertStoreLocation Cert:\Lo
   existe é a pessoa que vai entrar. Ela nasce no gerenciador do Auth:
   <strong>Serviços → Abrir gerenciador</strong> abre a sessão do dono sem
   senha local, e em <em>Apps conectados → Flow Deck → Pessoas</em> você cria o
-  operador com o perfil que o manifest do app declara.
+  operador — nome, e-mail e a senha que você escolher — e depois o vincula a um
+  perfil dos que o manifest do app declara. Sem esse vínculo o login no app é
+  recusado, mesmo com a senha certa.
 </p>
 
 <p>
-  Para depuração existe o atalho <code>docker compose exec vps vps-seed-auth</code>,
-  que faz tudo isso por fora do painel com credenciais fixas — não é o caminho
-  do produto, e o README do <code>docker/dev-vps</code> explica quando usá-lo.
+  Essa senha é <strong>outra</strong>, e é de verdade: o AIOSON Auth a confere e
+  ela vale só dentro do app. A do painel é a do dono, da seção 4.
 </p>
+
+<p>
+  Para depuração existe o atalho <code>vps-seed-auth</code>, que faz tudo isso
+  por fora do painel com credenciais fixas. Ele <strong>recusa rodar</strong>
+  sem opt-in, porque semeia uma credencial administrativa default no Auth — o
+  que faria o ensaio do caminho do cliente mentir:
+</p>
+
+<pre><code>docker compose exec -e AIOSON_SEED_ALLOWED=1 vps vps-seed-auth flow-deck</code></pre>
 
 <h2><span class="num">6</span> O que conferir</h2>
 
@@ -599,8 +770,9 @@ curl http://localhost:15080/__repack</code></pre>
 <p>
   O <code>install.sh</code> sobe o <strong>aioson-auth</strong> junto — é ele
   que autentica os usuários <em>dos apps</em> publicados, não o dono do painel
-  (esse entra pelo aioson.com). Neste ambiente ele roda de verdade, a partir do
-  tree montado em <code>/upstream/aioson-auth</code>.
+  (esse entra pelo aioson.com — aqui, pelo marketplace simulado no lugar dele).
+  Neste ambiente ele roda de verdade, a partir do tree montado em
+  <code>/upstream/aioson-auth</code>.
 </p>
 
 <p>
@@ -628,22 +800,47 @@ docker compose exec vps mysql -N -B -e \
 
 <h3>Credenciais do ambiente</h3>
 
+<p>
+  São três logins diferentes, e confundi-los é o erro mais comum aqui. Um é o
+  <strong>dono do painel</strong> (seção 4), outro é a
+  <strong>administração do AIOSON Auth</strong>, e o terceiro é a
+  <strong>pessoa que usa o app</strong>.
+</p>
+
 <div class="scroll">
 <table>
   <tr><th>Onde</th><th>Usuário</th><th>Senha</th></tr>
   <tr>
-    <td><strong>Painel</strong> <code>play.&lt;domínio&gt;</code></td>
-    <td colspan="2">Não tem. <code>/dev-login</code> emite a sessão de dono sem credencial, e a rota é 404 sem <code>PANEL_DEV_LOGIN=1</code>. O login de verdade troca credenciais com o aioson.com, fora do alcance daqui.</td>
+    <td><strong>Painel</strong> <code>play.&lt;domínio&gt;</code><br><span class="muted">o dono</span></td>
+    <td><code>dono@simulacao.test</code></td>
+    <td><code>simulacao-2026</code></td>
   </tr>
   <tr>
-    <td><strong>Flow Deck</strong> <code>flow-deck.&lt;domínio&gt;</code></td>
-    <td><code>operador@aioson.test</code></td>
-    <td><code>simulacao123</code></td>
+    <td colspan="3">
+      Não é fixa: é a que <strong>você</strong> digitou no <code>/firstrun</code> — o
+      marketplace simulado aceita qualquer par. Este é o dos roteiros
+      automatizados, e vale repetir o mesmo e-mail sempre (seção 4).
+    </td>
   </tr>
   <tr>
-    <td><strong>Administração do AIOSON Auth</strong></td>
-    <td><code>admin@admin.com</code></td>
-    <td><code>12345678</code></td>
+    <td><strong>Administração do AIOSON Auth</strong><br><span class="muted">quem gerencia apps e pessoas</span></td>
+    <td colspan="2">
+      Sem senha local. <strong>Serviços → Abrir gerenciador</strong> abre a
+      sessão do dono por um código de uso único, com o Bearer que fica no
+      servidor do painel. No primeiro handoff é ele que cria o dono do Auth.
+    </td>
+  </tr>
+  <tr>
+    <td><strong>Flow Deck</strong> <code>flow-deck.&lt;domínio&gt;</code><br><span class="muted">quem usa o app</span></td>
+    <td><code>operador.simulacao@flow-deck.test</code></td>
+    <td><code>simulacao-2026</code></td>
+  </tr>
+  <tr>
+    <td colspan="3">
+      Também não é fixa: a pessoa nasce no gerenciador, em
+      <em>Pessoas → Nova pessoa</em>, e é você quem escolhe a senha (seção 5).
+      Este é o par que os roteiros criam.
+    </td>
   </tr>
   <tr>
     <td><strong>MariaDB</strong> (dentro do container)</td>
@@ -657,12 +854,27 @@ docker compose exec vps mysql -N -B -e \
 </table>
 </div>
 
+<div class="card note">
+  <h4>E o <code>admin@admin.com / 12345678</code>?</h4>
+  <p>
+    Era a credencial que o antigo <code>vps-seed-auth</code> deixava no Auth.
+    Ela não existe mais no caminho normal — e é justamente por isso que o
+    script agora <strong>recusa rodar</strong> sem
+    <code>AIOSON_SEED_ALLOWED=1</code>: uma instalação de produção não pode
+    nascer com credencial administrativa default, e semear aqui faria o ensaio
+    mentir (o dono nasceria pronto e o "Aguardando setup" passaria por
+    acidente). O script é depuração; o caminho é o gerenciador.
+  </p>
+</div>
+
 <div class="card warn">
   <p>
-    São credenciais de ambiente descartável, fixas e conhecidas. Não existe
-    caminho em que elas cheguem a um VPS de verdade — o <code>vps-seed-auth</code>
-    só existe no container e a rota <code>/dev-login</code> fica fechada sem a
-    variável de opt-in — mas vale a regra óbvia: nada disso sai daqui.
+    São credenciais de ambiente descartável, e as senhas acima estão escritas
+    num tutorial público. Elas valem só onde o marketplace simulado responde
+    pelo aioson.com; num VPS de verdade a mesma tela troca a credencial com o
+    aioson.com, e nenhuma delas passa. Ainda assim vale a regra óbvia: nada
+    disso sai daqui, e nada disso vira senha de nada que exista fora do
+    container.
   </p>
 </div>
 
@@ -746,7 +958,7 @@ docker compose exec vps mysql -N -B -e \
   <tr><td>Interface do Flow Deck</td><td><strong>Real.</strong> É o <code>dist/</code> construído do app.</td></tr>
   <tr><td>Catálogo e download do aioson.com</td><td><strong>Simulados.</strong> Container <code>marketplace</code> falando o contrato documentado — o provedor real ainda não existe.</td></tr>
   <tr><td>Backend do Flow Deck (Express + Prisma) e o aioson-auth</td><td><strong>Fora.</strong> Empacotá-los para VPS é trabalho no repositório do Flow Deck: processo único em vez de <code>concurrently</code>, lockfile sem caminho absoluto do Windows, MySQL provisionado. É o que <code>vps_partial: true</code> declara.</td></tr>
-  <tr><td>Sessão do dono</td><td><strong>Atalho.</strong> <code>/dev-login</code>, porque o login real fala com <code>https://aioson.com</code> fixo.</td></tr>
+  <tr><td>Login do dono no painel</td><td><strong>Real.</strong> A mesma tela de produção: rate-limit, checagem de dono, 2FA e cookie de sessão são o código que roda no VPS. <strong>Simulado</strong> é só quem valida a credencial: <code>AIOSON_COM_URL</code> aponta para o marketplace, que aceita qualquer par e deriva o dono do e-mail.</td></tr>
   <tr><td>Certificado TLS</td><td><strong>CA interno do Caddy.</strong> ACME não valida um domínio que só resolve para 127.0.0.1.</td></tr>
 </table>
 </div>
