@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "0f41443f-5b60-4eef-bc6e-369fe1ab91d4",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-1a-frontend",
+  "started_at": "2026-10-01T23:24:03Z",
+  "finished_at": "2026-10-01T23:29:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/components/features/background/useBackgroundPoll.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "Sidebar now calls t('heartbeat') and t('groups.background') under shell.nav; the keys are not in the bundles yet because pt-BR.json/en.json belong to unit 1b-frontend. Until they land, next-intl shows the missing-key fallback for the new entry.",
+      "paths": ["apps/panel/components/features/Sidebar.tsx", "apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "severity": "info",
+      "summary": "/heartbeat page does not exist yet (owned by 1b-frontend); the nav entry points to it.",
+      "paths": ["apps/panel/app/(panel)/heartbeat/page.tsx"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 51 test files, 752 tests, exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1a-frontend-dev/panel-test.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/two-channel-curation.test.ts tests/lib/background-format.test.ts tests/lib/background-actions.test.ts tests/lib/nav-active-state.test.ts tests/lib/llm-usage-actions.test.ts",
+      "result": "PASS — 5 files, 66 tests, exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1a-frontend-dev/focused.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "apps/panel: npx tsc --noEmit -p .",
+      "result": "PASS — exit 0, no diagnostics"
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-1b-frontend",
+      "kind": "contract_change",
+      "text": "Add shell.nav.heartbeat ('Marca-passo' / 'Heartbeat') and shell.nav.groups.background ('Trabalho de fundo' / 'Background work') to both bundles. Sidebar renders them via t(item.labelKey) and t(navGroupLabelKey(item.group)). The two-channel-curation test checks shell.nav key parity across locales, so add both keys to both files.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json", "apps/panel/components/features/Sidebar.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "Available for the Marca-passo UI: lib/background-actions.ts exports getHeartbeatStatusAction, testHeartbeatAction (mutation background.beat {source:'manual'}; returns BeatResult + roundTripMs measured in the panel), getStaffAction(appSlug?), listSystemTasksAction, pauseSystemTaskAction/resumeSystemTaskAction/runSystemTaskNowAction(key), all returning InternalApiResult<T> and redirecting to /login without a session. Also exported: types HeartbeatStatus, BeatResult, TestBeatResult, StaffWindow, SystemTask. lib/background-format.ts exports DEFAULT_TIMEZONE, formatClock, formatUtcClock, formatDateTime, formatDuration, minutesSince, formatRelativeMinutes, describeCron (locale 'pt-BR'|'en'). components/features/background/useBackgroundPoll.ts exports useBackgroundPoll(action, {initialData?, intervalMs?}) -> {data, error, loading, refresh}; it polls every 10 s and pauses while the tab is hidden.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/panel/lib/background-format.ts", "apps/panel/components/features/background/useBackgroundPoll.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "NavItem gained an optional group ('background'). Grouped items must stay contiguous at the END of NAV_ITEMS (the Sidebar prints the group title before the first item of a group; the curation test enforces this). Unit 2b-frontend should add /runs with group:'background' before /heartbeat, and bump the curation count from 8 to 9.",
+      "paths": ["apps/panel/lib/nav-items.ts", "apps/panel/tests/lib/two-channel-curation.test.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Assumption on IF-pv-04: SystemTask.lastRun is typed as {id, status, at} | null and nextRunAt as string | null, because the contract only names 'lastRun'. background.beat is called with {source:'manual'} and no actorUserId, matching IF-pv-02 exactly. If the core router differs, adjust the types in lib/background-actions.ts.",
+      "paths": ["apps/panel/lib/background-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred capability evidence not covered by this unit: AC-pv-01..05 and AC-pv-48 need the core router, installer, page and components from the other units, plus the bench walkthrough heartbeat.json. Only the navigation, format, actions and poll hook were verified here, against a mocked internal-api."
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "abe48b09-688f-4f9f-abbb-27e5f837a3a9",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-10-02T08:08:00Z",
+  "finished_at": "2026-10-02T08:18:05Z",
+  "verdict": "PASS",
+  "corrections": [],
+  "findings": [
+    {
+      "kind": "verification_not_run",
+      "severity": "medium",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-34, AC-pv-35, AC-pv-36",
+      "path": ".aioson/qa/walkthroughs/play-vivo/app-queues.json",
+      "summary": "The required VPS walkthrough remains unverified. The exact CDP command exited 1 with cdp_unreachable at http://127.0.0.1:9222; managed Chromium exited 1 at step 0 with net::ERR_CERT_AUTHORITY_INVALID on /login. No acceptance steps ran. See app-queues-browser-cdp-r1.log and app-queues-browser-managed-r1.log under the run-scoped QA directory."
+    },
+    {
+      "kind": "verification_not_run",
+      "severity": "medium",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-46",
+      "path": ".aioson/qa/walkthroughs/play-vivo/app-queues.json",
+      "summary": "The direct queue authorization checks remain unverified: deployed core source lacks queue-service.ts, app-api-routes.ts, and migration 0030_background_queues; POST probes to declared outbox and undeclared queue return generic HTTP 404 Route not found. Those dummy-token probes do not test the bg-probe secret (expected 202), a different app secret refusal, or absence of inserted rows. See vps-preflight-r1.log."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "previous_finding_rerun",
+      "name": "Prior QA finding in phase-5c-backend-qa.json: local Done when unverified because queue-capable VPS/API and browser were unavailable.",
+      "command": "docker exec aioson-vps preflight plus POST /background/v1/queues/outbox/items and /background/v1/queues/not-declared/items with an unissued dummy Bearer",
+      "result": "Finding remains unresolved: current container lacks queue-service.ts, app-api-routes.ts, and migration 0030_background_queues; both POSTs return HTTP 404 Route ... not found. No foreign-secret test or row check ran. Full output and exit code are in .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/vps-preflight-r1.log and .exit_code."
+    },
+    {
+      "kind": "smoke",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/app-queues.json --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --cdp=http://127.0.0.1:9222 --out=<run-dir> --no-persist --json",
+      "result": "Exited 1 with cdp_unreachable; no walkthrough steps ran. Full log and exit code: app-queues-browser-cdp-r1.log and .exit_code under the run-scoped QA directory."
+    },
+    {
+      "kind": "smoke",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/app-queues.json --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --browser=chromium --out=<run-dir> --no-persist --json",
+      "result": "Exited 1 at step 0 with net::ERR_CERT_AUTHORITY_INVALID; AC-pv-34/35/36 not reached. Full log and exit code: app-queues-browser-managed-r1.log and .exit_code under the run-scoped QA directory."
+    },
+    {
+      "kind": "command",
+      "command": "node --check docker/dev-vps/marketplace/apps/bg-probe/server.mjs",
+      "result": "Passed, exit 0. Full log/exit: server-node-check.log and .exit_code under the run-scoped QA directory."
+    },
+    {
+      "kind": "command",
+      "command": "Parse docker/dev-vps/marketplace/apps/bg-probe/manifest.json and assert manifest v2.1 with outbox and jobs",
+      "result": "Passed, exit 0. Full log/exit: manifest-json-check.log and .exit_code under the run-scoped QA directory."
+    },
+    {
+      "kind": "command",
+      "command": "node .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-dev/local-smoke.mjs",
+      "result": "Independently rerun; exit 0, LOCAL SMOKE PASS. Covers 202/404 publish, three-item publish, wrong consumer Bearer, and fail/recovery against fake core. It does not verify the production core foreign-secret boundary. Full log/exit: local-smoke-repro.log and .exit_code under the run-scoped QA directory."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/app-queues.json",
+        "docker/dev-vps/marketplace/apps/bg-probe/server.mjs",
+        "docker/dev-vps/marketplace/apps/bg-probe/manifest.json"
+      ],
+      "text": "The prior verification_not_run finding is still unresolved. Re-provision aioson-vps from the integrated queue-capable tree using the bench-snapshot recipe, migrate through 0030_background_queues, and reinstall bg-probe so outbox and jobs declarations sync. Then POST to /background/v1/queues/outbox/items with the bg-probe secret (expect 202 and an id), another app secret (expect refusal and no background_queue_items row), and queue nope (expect refusal and no row). Restore a reachable trusted browser/CDP session and rerun the app-queues.json walkthrough. The local PASS here covers only bg-probe behavior against a fake core; it does not approve the whole capability."
+    }
+  ]
+}

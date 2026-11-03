@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "dfe44340-ae3a-47f3-8d9e-7624e3176048",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "started_at": "2026-10-02T01:23:47.7980551Z",
+  "finished_at": "2026-10-02T01:27:46.9050638Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "evidence": [
+    {
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2c-frontend-qa/panel-test.log",
+      "exit_code": 0,
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2c-frontend-qa/panel-test.exit",
+      "summary": "58 test files passed; 842 tests passed; shell-responsive-nav.test.ts: 7 passed."
+    },
+    {
+      "paths": [
+        "apps/panel/components/features/Sidebar.tsx",
+        "apps/panel/components/features/ShellLayout.tsx",
+        "apps/panel/tests/lib/shell-responsive-nav.test.ts"
+      ],
+      "summary": "AC-pv-43 local shell/nav contract reviewed in Sidebar.tsx and ShellLayout.tsx; test asserts exported production classes. No local correction.",
+      "kind": "review"
+    },
+    {
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/runs-screen.json"
+      ],
+      "summary": "runs-screen.json is valid JSON with 42 steps and includes AC-pv-43 overflow, strip-nav, target-size, and drawer probes; top-level viewport is absent, so the 360 px browser evidence remains deferred to integration.",
+      "kind": "walkthrough"
+    }
+  ],
+  "messages": [
+    {
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/runs-screen.json"
+      ],
+      "text": "AC-pv-43 browser measurement remains deferred: runs-screen.json has no top-level viewport, so desktop execution short-circuits its viewport-dependent probes. Replay it with script-level viewport 360x800 and verify zero horizontal overflow, strip nav, >=44 px targets, and full-screen drawer.",
+      "kind": "note",
+      "to": "integration"
+    },
+    {
+      "paths": [
+        "apps/panel/components/features/Topbar.tsx",
+        "apps/panel/components/features/UserMenu.tsx",
+        ".aioson/qa/walkthroughs/play-vivo/runs-screen.json"
+      ],
+      "text": "Out-of-unit responsive risk confirmed in current source: Topbar hostname span at lines 22-25 has no truncation/min-width classes; the walkthrough target-size probe covers nav and main only. Include a long VPS hostname and topbar controls in the 360 px smoke; any fix belongs outside this unit.",
+      "kind": "note",
+      "to": "integration"
+    }
+  ]
+}

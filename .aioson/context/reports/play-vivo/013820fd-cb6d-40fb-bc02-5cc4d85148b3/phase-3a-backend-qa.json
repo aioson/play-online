@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "0068b748-4ba7-4e62-9fde-5c68ccfbe830",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "unit": "phase-3a-backend",
+  "capability": "CAP-pv-manifest-declarations",
+  "acceptance_criteria": ["AC-pv-24", "AC-pv-25"],
+  "started_at": "2026-10-02T01:35:10Z",
+  "finished_at": "2026-10-02T01:48:07Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The legacy 2.0 runtime.worker compatibility path maps the trimmed command directly to a normalized worker and bypasses the strict workers[].command schema (which rejects shell metacharacters and caps length). This unit verifies only a typical Node command. During integration, verify the consumer launches through an argument-safe process API or applies equivalent validation before execution.",
+      "paths": [
+        "packages/shared/src/manifest/background-declarations.ts",
+        "apps/core/src/lifecycle/manifest.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "review",
+      "path": "packages/shared/src/manifest/background-declarations.ts",
+      "result": "Strict schedule, declared-worker, and queue schemas provide field paths; declaration versions are gated to 2.1; duplicate names and queue-to-worker references are checked. The legacy runtime.worker mapping is retained."
+    },
+    {
+      "kind": "review",
+      "path": "apps/core/src/lifecycle/manifest.ts",
+      "result": "2.1 manifests and manifests carrying declaration fields are validated through shared before returning; successful parses preserve the raw snapshot and expose normalized declarations."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/shared test && pnpm --filter @aioson-play-online/core test",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-backend-qa/done-when.log",
+      "exit_code": 0,
+      "result": "Shared: 4 files / 75 tests passed. Core: 112 files passed, 5 skipped; 1115 tests passed, 14 skipped."
+    }
+  ]
+}

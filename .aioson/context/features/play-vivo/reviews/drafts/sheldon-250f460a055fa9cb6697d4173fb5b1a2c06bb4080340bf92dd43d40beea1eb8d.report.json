@@ -1,0 +1,207 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:250f460a055fa9cb6697d4173fb5b1a2c06bb4080340bf92dd43d40beea1eb8d",
+  "feature_slug": "play-vivo",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-play-vivo.md",
+    "sha256": "4e35facc52868128def2c42b487bba239fd184d2aeaeeb3e6ec2492bde14de52"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent two-pass review of PRD 1 of play-vivo (Waves 1 and 2, VPS and hosted). Refinement authority verified (round 1, source and applied hashes match, single selections have exactly one option, legacy decisions carry recommendations). Cited code re-inspected; one wrong fit citation repaired (rotate-secret rotates only the core INTERNAL_API_SECRET, so no per-app secret exists). Eight gaps repaired in place: per-app secret delivery by environment, isolation between apps (RULE-pv-13, AC-pv-46), hosted Marca-passo state without shell command (AC-pv-47), uninstaller removing the heartbeat (AC-pv-48), installer failure, preservation of pending cert jobs and AI revocations across the upgrade, queue consumer types and attention-item resolution (BR-pv-16), output truncation and a performance bound with 90 days of history (AC-pv-49). Two cross-repo dependencies recorded as non-blocking open questions. 11 CAPs, 49 ACs, 13 rules, 17 branches; kind=prd clean, prototype binding 21/21, classification MEDIUM.",
+  "findings": [
+    {
+      "id": "REVIEW-SH-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The CAP-pv-app-schedules fit row cited the CLI rotate-secret as if per-app secrets existed; it only rotates the core INTERNAL_API_SECRET, and no per-app background-work secret exists.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/cli/commands/rotate-secret.ts",
+          "detail": "Line 13: 'Rotate INTERNAL_API_SECRET — invalidates current panel sessions'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "Fit row corrected; AC-pv-27 now states the secret reaches the app by an environment variable injected at install and is never shown."
+        }
+      ],
+      "impact": "The Planner would have assumed an existing secret mechanism.",
+      "recommendation": "Repaired in place.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Secret rotation for background work is not in this PRD."
+    },
+    {
+      "id": "REVIEW-SH-002",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Nothing prevented one app from publishing into another app's queue or receiving another app's scheduled calls on a multi-client VPS.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "RULE-pv-13 and AC-pv-46 added; AC-pv-27 cites RULE-pv-13."
+        }
+      ],
+      "impact": "Cross-client data leakage through the new queue boundary.",
+      "recommendation": "Repaired in place.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "The local publishing interface is still a Planner choice (open question 2)."
+    },
+    {
+      "id": "REVIEW-SH-003",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The owner decision to include hosted Plays arrived after the prototype was approved; the Marca-passo screen would show a shell repair command to a hosted owner who has no shell. The uninstaller also left the heartbeat entry behind, and the installer failure path had no AC.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/uninstall.sh",
+          "detail": "Lines 75-89 disable panel systemd units; no heartbeat entry exists yet."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "AC-pv-47, AC-pv-48, BR-pv-17, AC-pv-01 failure clause and a recorded prototype extension row."
+        }
+      ],
+      "impact": "Hosted owners would see an unusable instruction; uninstalled VPS would keep calling a missing binary.",
+      "recommendation": "Repaired in place.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "The hosted screen variant has no prototype; it follows the existing Marca-passo layout."
+    },
+    {
+      "id": "REVIEW-SH-004",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Migrating the internal loops to the engine did not say what happens to cert jobs and AI revocations already pending at upgrade time.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/cert-jobs/policy.ts",
+          "detail": "Schedule 1 min to 24 h, abandon after 6 attempts."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/ai-platform/revocation.ts",
+          "detail": "Lines 20-21: retry every 10 min, give up after 24 h."
+        }
+      ],
+      "impact": "An upgrade could reset or drop pending retries.",
+      "recommendation": "Repaired in AC-pv-15 and AC-pv-16.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None beyond implementation."
+    },
+    {
+      "id": "REVIEW-SH-005",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Queue consumer types and the rule for when a 'Precisa de você' item disappears were open to incompatible readings; the prototype even labels a queue as consumed by a schedule.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/prototype.html",
+          "detail": "Seed data: outbox 'consumida por agenda processar-outbox'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "AC-pv-33 names route or worker consumers; BR-pv-16 and AC-pv-21 define resolution; prototype deviation row added."
+        }
+      ],
+      "impact": "Two implementers could build different queue and attention semantics.",
+      "recommendation": "Repaired in place.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-SH-006",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "An every-minute agenda produces about 130 thousand executions in the 90-day retention window, but the PRD had no performance bound and no limit on stored output.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "AC-pv-49 (first page and filters within 2 s on the bench VPS) and the output truncation clause in AC-pv-23."
+        }
+      ],
+      "impact": "A slow history screen and unbounded database growth on small VPSs.",
+      "recommendation": "Repaired in place; the 2 s bound is a proposed target measured on the bench.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "sheldon",
+      "residual_risk": "The bench VPS must be rebuilt to measure it."
+    },
+    {
+      "id": "REVIEW-SH-007",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Two cross-repository dependencies gate real-world value: the desktop Play must accept manifest 2.1 before apps publish it, and the atendimento app must add its declarations to prove the first success metric.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "packages/shared/src/manifest/validator.ts",
+          "detail": "Lines 42-48: unknown manifest versions are refused; the desktop has its own parser."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "Open questions 6 and 7."
+        }
+      ],
+      "impact": "A 2.1 app could break on the desktop, and the headline metric cannot be measured until the atendimento changes.",
+      "recommendation": "The Planner checks the desktop parser first and coordinates the atendimento change; ACs use an example app meanwhile.",
+      "alternatives": [
+        "Keep manifest_schema_version 2.0 with optional fields, trading the explicit 'update Play Online' error for silent no-op on old Plays"
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Publishing 2.1 apps stays blocked until open question 6 is answered."
+    },
+    {
+      "id": "REVIEW-SH-008",
+      "lens": "coverage",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Play-hosted queues are required by the approved prototype and PROM-05 but no ecosystem app uses them yet; schedules and workers carry the proven demand.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/ecossistema-play-online.md",
+          "detail": "Section 7: the atendimento drains its own queue through a cron route."
+        }
+      ],
+      "impact": "Engine effort could land before any consumer exists.",
+      "recommendation": "The Planner sequences the queue slice after schedules and workers, so the proven value ships first.",
+      "alternatives": [
+        "Move queues to a later PRD (needs an owner scope decision)"
+      ],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "Unproven demand for queues."
+    }
+  ],
+  "completed_at": "2026-10-01T21:05:00.000Z"
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "3c6cdd44-69e0-4b28-b869-3e1ef4350ca1",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**","packages/shared/**","apps/hosting/**","scripts/**","docker/**","docs/installation.md",".github/workflows/ci.yml","pnpm-lock.yaml",".aioson/docs/integrations/play-online-vps-catalog.md",".aioson/docs/integrations/ecossistema-play-online.md",".aioson/plans/play-vivo/harness-contract.json","apps/panel/app/api/heartbeat/route.ts","apps/panel/app/api/health/route.ts","apps/panel/lib/probe-auth.ts","apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "started_at": "2026-10-02T08:02:00Z",
+  "finished_at": "2026-10-02T08:06:30Z",
+  "verdict": "PASS",
+  "findings": [
+    {
+      "kind": "verification_not_run",
+      "severity": "medium",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-33, AC-pv-34, AC-pv-35, AC-pv-36, AC-pv-46",
+      "path": ".aioson/qa/walkthroughs/play-vivo/app-queues.json",
+      "summary": "The Phase 5 smoke on the vps did not run: neither the app-queues.json walkthrough nor the curl refusals (bg-probe secret should get 202, another app's secret and an undeclared queue should be refused). The bench was rechecked on 2026-10-02. The aioson-vps container still runs an old core snapshot: /opt/aioson/play-online-src/apps/core/src/background has no queue-service.ts or app-api-routes.ts, the migrations end at 0029, and POST http://127.0.0.1:5181/background/v1/queues/outbox/items returns 404. This is an environment limit, not a defect in this unit. bg-probe/server.mjs and manifest.json cannot provide a core endpoint, and re-provisioning the shared bench is integration's job. Commands: docker exec aioson-vps curl -X POST http://127.0.0.1:5181/background/v1/queues/outbox/items ...; aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/app-queues.json --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --cdp=http://127.0.0.1:9222"
+    }
+  ],
+  "evidence": [
+    {"kind": "command", "command": "node .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-dev/local-smoke.mjs", "result": "exit 0, LOCAL SMOKE PASS. A fake core received POST /api/publish/outbox, forwarded to PLAY_BACKGROUND_URL/queues/outbox/items with a Bearer token, and the /queue/:name consumer failed on command. Log: local-smoke-r2.log, exit code in local-smoke-r2.exit"},
+    {"kind": "command", "command": "node --check docker/dev-vps/marketplace/apps/bg-probe/server.mjs && JSON.parse(manifest.json)", "result": "syntax ok, manifest json ok"},
+    {"kind": "command", "command": "manifest-probe.ts (shared validateManifest + parseBackgroundDeclarations)", "result": "round 0, exit 0. The 2.1 manifest validated, and the queues parsed: outbox with consumer route:/queue/outbox, jobs with consumer worker:probe-worker"},
+    {"kind": "command", "command": "MSYS_NO_PATHCONV=1 docker exec aioson-vps ls .../apps/core/src/background; curl POST :5181/background/v1/queues/outbox/items", "result": "no queue-service.ts or app-api-routes.ts; HTTP 404. The bench is not queue-capable."}
+  ],
+  "messages": [
+    {"to": "integration", "kind": "note", "text": "To run the phase-5c-backend vps smoke: (1) re-provision aioson-vps from the integrated working tree using the bench-snapshot recipe (rsync /mnt/repo to /tmp/repo-wt, commit on bench-snapshot, REPO_MOUNT=/tmp/repo-wt RELEASE=bench-snapshot vps-provision); (2) migrate to 0030_background_queues; (3) reinstall bg-probe so the outbox and jobs queues sync; (4) inside the container, POST http://127.0.0.1:5181/background/v1/queues/outbox/items with body {\"payload\":{}} three times: with the bg-probe secret (expect 202 {id}), with another app's secret (expect a refusal and no row in background_queue_items), and to queue 'nope' (expect a refusal and no row); (5) relaunch the CDP Chromium with --ignore-certificate-errors and --host-resolver-rules mapping *.127-0-0-1.sslip.io to [::1], then run aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/app-queues.json --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --cdp=http://127.0.0.1:9222.", "paths": ["docker/dev-vps/marketplace/apps/bg-probe/server.mjs", "docker/dev-vps/marketplace/apps/bg-probe/manifest.json", ".aioson/qa/walkthroughs/play-vivo/app-queues.json"]},
+    {"to": "integration", "kind": "note", "text": "The bg-probe server exposes three endpoints. POST /api/publish/:queue?count=N publishes to PLAY_BACKGROUND_URL/queues/<q>/items with a Bearer token. POST /queue/:name is the route consumer; it fails when payload.fail is set or when failure is toggled through /api/queue-fail. GET /api/calls lists recent publications and deliveries. worker.mjs is not in this unit's files, so the jobs queue being consumed by the worker (the worker path of AC-pv-33) still has to be done by whoever owns docker/dev-vps/marketplace/apps/bg-probe/worker.mjs.", "paths": ["docker/dev-vps/marketplace/apps/bg-probe/server.mjs", "docker/dev-vps/marketplace/apps/bg-probe/worker.mjs"]}
+  ]
+}

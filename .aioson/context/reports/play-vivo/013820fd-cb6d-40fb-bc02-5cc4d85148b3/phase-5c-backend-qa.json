@@ -1,0 +1,146 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "9026267a-daa3-4b8c-9f1e-a72c551b311b",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T07:22:51Z",
+  "finished_at": "2026-10-02T07:54:15Z",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "verdict": "BLOCKED",
+  "summary": "The required Phase 5 VPS walkthrough and real queue refusal checks could not execute against the current bench. The unit files passed static review and server syntax validation, but the live queue routes are absent and the browser did not reach any walkthrough assertions.",
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-34, AC-pv-35, AC-pv-36, AC-pv-46",
+      "path": ".aioson/qa/walkthroughs/play-vivo/app-queues.json",
+      "summary": "The local Done when remains unverified. The running VPS source lacks queue-service.ts, app-api-routes.ts, and migration 0030_background_queues; the outbox and undeclared-queue POST probes both return 404. The specified CDP browser run exits with cdp_unreachable, and bundled Chromium stops at step 0 with ERR_CERT_AUTHORITY_INVALID. No walkthrough assertions or foreign-app-secret refusal check ran. Integration must provide a queue-capable provisioned bench and reachable trusted browser session before this unit can be marked PASS."
+    }
+  ],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Please rerun the local verification after the integrated VPS build includes the queue API/routes and migration 0030, bg-probe is published with its queue manifest, and the browser session can trust the bench certificate. Required evidence: app-queues.json; curl using bg-probe's secret returns 202; a foreign app's secret and an undeclared queue are refused without inserts. Verify AC-pv-33 worker claim/ack/fail separately at integration; it is outside this unit's two files.",
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/app-queues.json",
+        "docker/dev-vps/provision.sh",
+        "docker/dev-vps/marketplace/apps/bg-probe/server.mjs",
+        "docker/dev-vps/marketplace/apps/bg-probe/worker.mjs"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "check",
+      "command": "node --check docker/dev-vps/marketplace/apps/bg-probe/server.mjs",
+      "result": "Passed; exit code 0.",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/server-node-check.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/server-node-check.exit_code"
+    },
+    {
+      "kind": "preflight",
+      "command": "docker compose exec -T vps file checks; curl.exe -sk health requests for play, bg-probe, flow-deck and browser CDP",
+      "result": "Diagnostic command exited 0. All three queue-core source/migration files were missing in the running VPS source tree; the three app health requests returned 404; CDP returned curl exit 7.",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/preflight.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/preflight.exit_code"
+    },
+    {
+      "kind": "smoke",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/app-queues.json --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --cdp=http://127.0.0.1:9222 --out=<run-directory>/browser-run --no-persist --json",
+      "result": "Exited 1 with cdp_unreachable; no walkthrough steps ran.",
+      "exit_code": 1,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/app-queues-browser-smoke.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/app-queues-browser-smoke.exit_code"
+    },
+    {
+      "kind": "smoke",
+      "command": "aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/app-queues.json --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --browser=chromium --out=<run-directory>/browser-run-managed --no-persist --json",
+      "result": "Exited 1 at step 0 with net::ERR_CERT_AUTHORITY_INVALID; AC-pv-34, AC-pv-35 and AC-pv-36 were not reached.",
+      "exit_code": 1,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/app-queues-browser-managed.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/app-queues-browser-managed.exit_code"
+    },
+    {
+      "kind": "curl_probe",
+      "command": "POST queue outbox and undeclared queue from VPS with unissued dummy Bearer (reachability probe only)",
+      "result": "Both routes returned 404 Route not found; no item was accepted. This did not verify foreign-app-secret isolation.",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/queue-endpoint-probe.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-qa/queue-endpoint-probe.exit_code"
+    }
+  ],
+  "assurance": {
+    "specification_fidelity": {
+      "status": "unverified",
+      "evidence": [
+        "docker/dev-vps/marketplace/apps/bg-probe/manifest.json declares outbox as route:/queue/outbox and jobs as worker:probe-worker.",
+        "The server's publication and consumer routes match those local declarations on static inspection."
+      ],
+      "residual_risk": "The VPS did not run the current queue-capable core or the probe app, so live behavior is not established."
+    },
+    "acceptance_coverage": {
+      "status": "unverified",
+      "evidence": [
+        "The browser run did not reach any acceptance steps.",
+        "The live queue API route probes returned 404."
+      ],
+      "residual_risk": "AC-pv-34, AC-pv-35, AC-pv-36 and AC-pv-46 have no production-path smoke evidence in this attempt."
+    },
+    "code_health": {
+      "status": "pass",
+      "evidence": [
+        "Reviewed both declared unit files.",
+        "node --check docker/dev-vps/marketplace/apps/bg-probe/server.mjs exited 0."
+      ],
+      "residual_risk": "Code health is based on bounded static review and syntax validation; live integration remains unverified."
+    },
+    "runtime_truth": {
+      "status": "unverified",
+      "evidence": [
+        "The required VPS browser and refusal paths were unavailable in the current environment."
+      ],
+      "residual_risk": "No current runtime result confirms the queue behavior."
+    },
+    "residual_risk": {
+      "status": "unverified",
+      "evidence": [
+        "The integrated VPS and browser-certificate conditions remain unresolved."
+      ],
+      "residual_risk": "The feature may pass once the integrated bench is provisioned; this run cannot determine that."
+    }
+  },
+  "review": {
+    "profile": "delivery-assurance",
+    "packet_id": "sha256:f57d3b3029a8825880c830c6737ec4a8ba8fdeec044195dd4abc05b9476826e7",
+    "passes_completed": 2
+  }
+}

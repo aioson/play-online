@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "e74987f8-a4d2-4589-bcc1-0ed9e83081e6",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T00:09:34Z",
+  "finished_at": "2026-10-02T00:14:53Z",
+  "verdict": "PASS",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "findings": [],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "AC-pv-09 recovery and AC-pv-14 concurrent materialization pass in engine.test.ts against MemoryRunStore; the Done when deploys the Prisma schema and migration on fresh MariaDB and Postgres. Production Prisma run-store query behavior under process restart still needs the integration E2E proof assigned to tests/e2e/background-restart.test.ts before capability-wide approval.",
+      "paths": [
+        "apps/core/src/background/run-store.ts",
+        "apps/core/tests/background/engine.test.ts",
+        "apps/core/tests/e2e/background-restart.test.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0027_background_engine && pnpm --filter @aioson-play-online/core run prisma:gen-postgres && pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "summary": "Fresh MariaDB and Postgres applied migration 0027_background_engine; Prisma Postgres generation completed; core suite passed 105 files and 1,023 tests, with 4 files and 12 tests skipped.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-backend-qa/done-when.log",
+      "exit_code_path": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-backend-qa/done-when.exit-code"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/background/engine.test.ts tests/migrations/play-vivo-migrations-contract.test.ts",
+      "exit_code": 0,
+      "summary": "2 focused test files passed: 20 tests.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-backend-qa/focused-tests.log",
+      "exit_code_path": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-backend-qa/focused-tests.exit-code"
+    }
+  ]
+}

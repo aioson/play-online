@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "39ea21bc-5ace-4a16-917d-4f5a68de9a8d",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "phase": "6b-backend",
+  "unit": "play-vivo/phase-6b-backend",
+  "rework_round": 1,
+  "started_at": "2026-10-02T06:41:30Z",
+  "finished_at": "2026-10-02T06:50:00Z",
+  "verdict": "PASS",
+  "changed_files": [],
+  "findings": [
+    {
+      "severity": "info",
+      "cap": "CAP-pv-hosted-heartbeat",
+      "ac": "AC-pv-06",
+      "path": "apps/core/tests/background/queue-service.test.ts",
+      "status": "resolved_no_change",
+      "summary": "The round-1 QA failure did not reproduce. A concurrent sibling unit rewrote apps/core/tests/background/queue-service.test.ts at 06:31:21Z and apps/core/src/background/queue-service.ts at 06:32:34Z. Both writes fell inside the QA window (06:22:41Z to 06:40:46Z), so QA ran against a half-applied lease/CAS rework. The tests use an injected fake clock, so they are deterministic and not flaky. On the current tree the file passes in isolation (28/28) and the full core suite exits 0. This unit edited no source files in this round."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/background/queue-service.test.ts (apps/core)",
+      "exit_code": 0,
+      "result": "28 passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-dev/queue.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "result": "127 files passed, 5 skipped; 1324 tests passed, 14 skipped; includes heartbeat.test.ts 19/19 (AC-pv-06, AC-pv-47) and queue-service.test.ts 28/28",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-dev/core-r1.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "exit_code": 0,
+      "result": "64 files, 944 tests passed; includes heartbeat-route.test.ts 8/8",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-dev/panel-r1.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Before re-running QA, wait for sibling units that edit the queue files to finish. The round-1 core failure came from a concurrent edit landing mid-run, not from this unit.",
+      "paths": [
+        "apps/core/src/background/queue-service.ts",
+        "apps/core/tests/background/queue-service.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still open from round 0: presentSchedulesForInstallation (engine.ts) still has to be wired into ScheduleService.list (schedule-service.ts, outside this unit) so that pausedReason 'instalação suspensa' reaches the panel.",
+      "paths": [
+        "apps/core/src/background/engine.ts",
+        "apps/core/src/background/schedule-service.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The Phase 6 docker/hosting bench smoke has not been run yet. It needs the reconciler/provisioner beat from the sibling unit and a rebuilt image. Run the active-beat, hosting-api outage and suspend/resume walkthrough at integration.",
+      "paths": [
+        "docker/hosting/README.md",
+        "apps/hosting/src/reconciler.ts",
+        "apps/hosting/src/provisioner.ts"
+      ]
+    }
+  ]
+}

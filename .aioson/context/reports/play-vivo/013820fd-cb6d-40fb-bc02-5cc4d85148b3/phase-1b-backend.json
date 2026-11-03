@@ -1,0 +1,125 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "f1316671-feec-4ae5-89d8-d86e336f4f64",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "unit": "phase-1b-backend",
+  "started_at": "2026-10-01T23:35:00Z",
+  "finished_at": "2026-10-01T23:58:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0027_background_engine/migration.sql",
+    "apps/core/prisma/migrations-mysql/0027_background_engine/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0027_background_engine/migration.sql",
+    "apps/core/tests/migrations/play-vivo-migrations-contract.test.ts",
+    "apps/core/src/audit/types.ts",
+    "apps/core/src/background/run-store.ts",
+    "apps/core/src/background/engine.ts",
+    "apps/core/tests/background/engine.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "kind": "test_scope",
+      "text": "engine.test.ts drives the real BackgroundEngine against an in-memory BackgroundRunStore that enforces the same unique dedup_key and guarded state transitions as PrismaBackgroundRunStore. PrismaBackgroundRunStore itself is typechecked against the regenerated client and its tables are proven to apply on MariaDB and Postgres (harness-migrate-fresh), but no test in this unit runs its queries against a real database. tests/e2e/background-restart.test.ts (E2E_DB=1, another unit) is where that proof belongs.",
+      "paths": ["apps/core/src/background/run-store.ts", "apps/core/tests/background/engine.test.ts"]
+    },
+    {
+      "severity": "info",
+      "kind": "design_fix",
+      "text": "BackgroundEngine.execute arms the time limit timer synchronously at claim time, before its first await (found by the AC-pv-13 test: arming after an await let a run escape its limit when the clock moved first).",
+      "paths": ["apps/core/src/background/engine.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0027_background_engine && pnpm --filter @aioson-play-online/core run prisma:gen-postgres && pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "summary": "migrations apply on fresh MariaDB and Postgres with 0027_background_engine present; core: 101 files passed, 4 skipped; 989 tests passed, 12 skipped",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-backend-dev/done-when.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/background/engine.test.ts tests/migrations/play-vivo-migrations-contract.test.ts",
+      "exit_code": 0,
+      "summary": "engine.test.ts 12 tests, play-vivo-migrations-contract.test.ts 8 tests passed"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core typecheck",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-backend-dev/typecheck.log"
+    }
+  ],
+  "acceptance": {
+    "AC-pv-08": "engine.test.ts 'AC-pv-08' — one run per due minute (dedup keys s:7:10:00Z, s:7:10:01Z), a second beat in the same minute materializes nothing; status, started_at, finished_at, duration_ms, attempt and output recorded",
+    "AC-pv-09": "engine.test.ts 'AC-pv-09' x2 — recoverInterrupted turns a running run into failure 'interrupted' retried at +1 min (attempt 4 closes failed), and occurrences missed during the downtime follow catch_up_once on the next beat. Restart against real MariaDB and the bench smoke remain for background-restart.test.ts / integration",
+    "AC-pv-12": "engine.test.ts 'AC-pv-12' — retries released exactly at +60 s, +300 s, +1800 s (not 1 s earlier); 4th failure closes failed with '--- tentativa 4 ---' in output; a successful retry closes succeeded",
+    "AC-pv-13": "engine.test.ts 'AC-pv-13' x2 — AbortController fires at the schedule limit (60 s), each attempt recorded timed_out, last closes status timed_out; limit clamped to 900 s",
+    "AC-pv-14": "engine.test.ts 'AC-pv-14' x2 — three concurrent ticks in one engine and two engines without a shared lock on one store both yield one run and one executor call; migration contract asserts the unique dedup_key index"
+  },
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Migration 0027_background_engine: tables background_schedules (schedule_key UNIQUE = 'system:<name>' | 'app:<app_id>:<name>', app_id FK CASCADE, origin, name, route, method default POST, cron, every, timezone, timeout_seconds default 60, missed_policy default catch_up_once, overlap_policy default skip, paused, paused_reason, declared_order, last_scheduled_for, next_run_at), background_runs (schedule_id/app_id FK SET NULL, app_slug, origin, name, triggered_by [Prisma field `trigger`], status, dedup_key UNIQUE nullable, scheduled_for, attempt, max_attempts, timeout_seconds, started_at, finished_at, duration_ms, next_attempt_at, failure_reason, http_status, output TEXT, output_truncated) and heartbeat_beats (source, ok, reason, received_at, response_ms, due, recovered, skipped, installation_state). AuditAction.background_owner_action added in schema, both dialects and src/audit/types.ts. Later migrations 0028-0030 should be appended to PLAY_VIVO_MIGRATIONS in tests/migrations/play-vivo-migrations-contract.test.ts.",
+      "paths": [
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/migrations/0027_background_engine/migration.sql",
+        "apps/core/tests/migrations/play-vivo-migrations-contract.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "run-store.ts: interface BackgroundRunStore + PrismaBackgroundRunStore(prisma). ScheduleRecord/RunRecord use string ids (bigint converted). Methods: listSchedules, findSchedule, activeScheduleIds, materialize(plannedRuns, schedulesById) via createMany skipDuplicates, saveCursors, createRun({schedule, trigger: manual|retry, scheduledFor, dedupKey}) -> null on P2002, releaseDueRetries(now) (retrying -> queued, attempt+1), listByStatus, findRun, claimQueued (queued->running guard), finish (running->status guard), scheduleRetry (running->retrying), cancelPending (queued|retrying->cancelled). Exported isUniqueViolation.",
+      "paths": ["apps/core/src/background/run-store.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "engine.ts: new BackgroundEngine({store, executors: {system?, app?}, now?, maxConcurrentForApp?(appId)=>number (default 2, DEFAULT_MAX_CONCURRENT_RUNS_PER_APP), timers?, onError?}). RunExecutor(ctx {run, schedule|null, attempt, signal}) -> {ok, output?, outputTruncated?, httpStatus?, failureReason?}; executors must honor ctx.signal. tick({suspended?}) -> {due, recovered, missed, skipped, materialized, released, started[], errors[]} (maps to background.beat recovered/skipped); recoverInterrupted() -> {retried, failed} must run at boot before listen; runNow(scheduleId), retry(runId) (only failed|timed_out; throws RunStateError/RunNotFoundError), cancel(runId) -> boolean, waitForIdle() for shutdown, runningCount. Audit of owner actions (AC-pv-45) is not emitted by the engine — the background router must log background_owner_action around runNow/retry/cancel/pause.",
+      "paths": ["apps/core/src/background/engine.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still owed by integration / sibling units for this capability: services.ts and server-boot.ts wiring (recoverInterrupted + boot marker before listen, waitForIdle on shutdown, RetentionCron/PendingAiRevocationWorker loops removed), executors (system tasks, app HTTP call), maxConcurrentForApp from apps.bg_max_concurrent_runs once 0028 lands (engine takes a sync function — preload limits per tick or cache), AC-pv-45 audit in background-router.test.ts, AC-pv-09/AC-pv-14 against real MariaDB in tests/e2e/background-restart.test.ts, and the bench restart smoke.",
+      "paths": [
+        "apps/core/src/api/services.ts",
+        "apps/core/src/api/server-boot.ts",
+        "apps/core/tests/e2e/background-restart.test.ts",
+        "apps/core/tests/api/background-router.test.ts"
+      ]
+    }
+  ]
+}

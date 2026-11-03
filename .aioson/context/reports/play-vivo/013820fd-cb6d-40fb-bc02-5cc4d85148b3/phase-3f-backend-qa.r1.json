@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "05d3e77b-faf6-43b8-9ae1-323519246eb5",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "started_at": "2026-10-02T04:09:00Z",
+  "finished_at": "2026-10-02T04:39:22Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"
+      ],
+      "text": "The prior phase-3f QA run's app-schedules smoke passed steps 0–52 and failed at step 53 / AC-pv-31 because redireciona was scheduled for a later wall-clock slot. This is outside AC-pv-24/25/26 and was not rerun in this unit review; integration should own the timing fix or rerun."
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [
+        ".aioson/docs/integrations/play-online-vps-catalog.md"
+      ],
+      "text": "The aioson.com test `npx vitest run tests/vps-catalog-provider-ingest.test.ts` was not run because its repository is outside this workspace. Previous dev evidence reports 11/11 pass; integration should independently run it in the owning repo."
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [
+        "apps/core/prisma/schema.prisma"
+      ],
+      "text": "The live uninstall smoke retained all 18 visible run IDs and removed the app link. BackgroundRun.app uses onDelete SetNull at schema.prisma:1280, but this attempt did not query the live row's app_id directly; use the integration-owned DB access path if row-level confirmation is required."
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-qa/update-020-r1.log"],
+      "text": "The 0.2.0 browser replay reported 3 console errors (0 page errors, 0 warnings) without individual error payloads. All 22 script assertions and the direct API version check passed; inspect the browser errors if integration needs their source."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "text": "`aioson context:validate . --json` -> valid=true, exit 0."
+    },
+    {
+      "kind": "browser",
+      "text": "Previous dev report F-3f-01 (bench/CDP unavailable) no longer blocked the reproduction: this attempt attached to Chrome 153 over CDP at 127.0.0.1:9222. `/__repack` returned HTTP 200 with bg-probe in the catalog; preflight observed installed v0.1.0. Logs: `repack-r1.log[.exit]`, `cdp-preflight.log[.exit]`, `calls-preflight.log[.exit]` under `.aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-qa/`."
+    },
+    {
+      "kind": "browser",
+      "text": "Prior QA finding `phase-3f-backend-qa.json#findings[0]` (AC-pv-26 update/diff/uninstall unverified after CDP loss) is resolved by independent live replays: 0.2.0 update diff passed 22/22 steps; uninstall passed 24/24, `/apps` had zero bg-probe links, and all 18 captured run IDs remained in `/runs` (`before=18, kept=18`). `BackgroundRun.app` is declared with `onDelete: SetNull` at `apps/core/prisma/schema.prisma:1280`; row data was not queried. Logs `update-020-r1.log[.exit]`, `uninstall-r1.log[.exit]`."
+    },
+    {
+      "kind": "browser",
+      "text": "AC-pv-25: published 0.1.1 (HTTP 200); update replay passed 15/15 and the alert named `schedules[0].route`. Follow-up `/api/calls` returned v0.1.0 with later auth=ok ticks (run IDs 74 and 75), confirming the prior version kept running. Logs `publish-011-r1.log[.exit]`, `update-011-r1.log[.exit]`, `calls-after-011-r1.log[.exit]`."
+    },
+    {
+      "kind": "browser",
+      "text": "AC-pv-26 update: schedule list changed from `falha,lenta,redireciona,tick` to `falha,lenta,resumo,tick`; `lenta` changed from `*/10` to `*/20`; app reported v0.2.0 without an error alert. Independent `/api/calls` returned v0.2.0 with Bearer-authenticated calls. Browser runner also reported 3 console errors, 0 page errors, and 0 warnings; it emitted no individual console payloads. All 22 assertions passed. Logs `calls-after-020-r1.log[.exit]` and `update-020-r1.log[.exit]`."
+    },
+    {
+      "kind": "browser",
+      "text": "Bench restored: `/__repack` returned HTTP 200; Catalog wizard completed 12/12 + 11/11 + 12/12 steps; final `/api/calls` returned `{\"version\":\"0.1.0\",\"total\":0,\"calls\":[]}`. Logs `repack-r1.log[.exit]`, `reinstall1-r1.log[.exit]`, `reinstall2-r1.log[.exit]`, `reinstall3-r1.log[.exit]`, `calls-after-reinstall-r1.log[.exit]`."
+    },
+    {
+      "kind": "command",
+      "text": "`pnpm typecheck` -> exit 0 (5 workspace packages); complete log `typecheck-r1.log`, marker `typecheck-r1.log.exit`."
+    },
+    {
+      "kind": "command",
+      "text": "`pnpm build` -> exit 0. Next.js warned that it inferred C:\\dev as workspace root from the parent lockfile; panel, portal, core, shared, hosting builds completed. Complete log `build-r1.log`, marker `build-r1.log.exit`."
+    },
+    {
+      "kind": "command",
+      "text": "`node --check docker/dev-vps/marketplace/apps/bg-probe/server.mjs` -> exit 0; log `server-syntax-r1.log[.exit]`."
+    },
+    {
+      "kind": "command",
+      "text": "Focused `probe.mjs` -> exit 0: base and 0.2.0 2.1 manifests accepted, 0.1.1 refused naming `schedules[0].route`; nine server/auth/secret-redaction checks passed (`ALL PASS`). Log `probe-r1.log[.exit]`."
+    },
+    {
+      "kind": "command",
+      "text": "`pnpm --filter @aioson-play-online/shared test -- tests/manifest/background-declarations.test.ts tests/manifest/validator.test.ts` -> 48/48 tests passed, including 2.0 `runtime.worker` recognition. Log `shared-manifest-tests-r1.log[.exit]`."
+    },
+    {
+      "kind": "command",
+      "text": "`aioson rules:check . --changed` -> exit 1 with out-of-unit changed-tree findings; no match in bg-probe unit paths. Complete output `rules-check-r1.log`, marker `rules-check-r1.log.exit`."
+    }
+  ]
+}

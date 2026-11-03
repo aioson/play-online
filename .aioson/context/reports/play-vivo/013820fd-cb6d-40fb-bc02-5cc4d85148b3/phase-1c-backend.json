@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "36c9059b-fc67-4170-b379-23595e3ab563",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-1c-backend",
+  "started_at": "2026-10-02T00:00:30Z",
+  "finished_at": "2026-10-02T00:11:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/background/heartbeat.ts",
+    "apps/core/tests/background/heartbeat.test.ts",
+    "apps/core/src/background/staff.ts",
+    "apps/core/tests/background/staff.test.ts",
+    "apps/core/src/background/system-tasks.ts",
+    "apps/core/tests/background/system-tasks.test.ts",
+    "apps/core/src/background/runs-retention.ts",
+    "apps/core/tests/background/runs-retention.test.ts",
+    "apps/core/src/cert-jobs/prisma-adapter.ts",
+    "apps/core/tests/cert-jobs/prisma-adapter.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "F-1c-01",
+      "severity": "info",
+      "title": "The engine has no work-probe hook; gating is a run-store decorator",
+      "detail": "engine.ts/schedule-plan.ts (not in this unit) materialize every due minute. `cert_retry` and `ai_revocation` must only produce a run when work is due, so system-tasks.ts exports `withSystemTaskProbes(store, systemTaskProbes(deps))`, which wraps BackgroundRunStore.materialize: gated system tasks keep one queued run per tick only when the probe finds work and drop their missed/skipped rows. Manual runs (createRun) bypass it. Integration must build the engine with the wrapped store.",
+      "paths": ["apps/core/src/background/system-tasks.ts", "apps/core/src/api/services.ts"]
+    },
+    {
+      "id": "F-1c-02",
+      "severity": "info",
+      "title": "CertJob maintenance is a separate interface",
+      "detail": "`releaseStale(olderThan)` and `countDuePending(now)` live in a new `CertJobMaintenanceLike` interface implemented by PrismaCertJobStore, so the InMemoryCertJobStore in tests/cert-jobs/scheduler.test.ts (implements CertJobStoreLike) still typechecks. releaseStale uses `updated_at` (claim time) and does not touch attempts or next_retry_at.",
+      "paths": ["apps/core/src/cert-jobs/prisma-adapter.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS — exit 0; 105 files passed, 4 skipped (109); 1023 tests passed, 12 skipped",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1c-backend-dev/done-when.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/core typecheck",
+      "result": "PASS — exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1c-backend-dev/typecheck.log"
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/heartbeat.test.ts",
+      "acs": ["AC-pv-03", "AC-pv-04", "AC-pv-05"],
+      "result": "13 passed: Batendo/Atrasado/Parado thresholds at 2 and 5 min, waiting = overdue occurrences + queued, manual beat does not change state, recovered/skipped stored and shown as lastReturn, response time, missed intervals with core_restart/core_unreachable/no_beat, repair command flags only when they differ, hosted mode without command, suspended tick"
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/staff.test.ts",
+      "result": "4 passed: 60-minute window with beat ticks (manual included), gaps, notes per run state at start minute, app filter, no gap before first beat"
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/system-tasks.test.ts",
+      "acs": ["AC-pv-15", "AC-pv-16"],
+      "result": "11 passed through the real BackgroundEngine and real CertJobScheduler: cert_retry only runs with a due CertJob and keeps the pre-update next_retry_at and attempt count, stuck CertJob (>15 min running) freed, no missed rows for a gap, Rodar agora bypasses the probe, today's schedules (6 h / 03:00 / 10 min / 03:30 UTC), audit/runs retention runs with history, revocation only when due, paused task produces nothing, ensureSystemSchedules keeps the owner's pause and skips certificate tasks without Caddy"
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/runs-retention.test.ts",
+      "acs": ["AC-pv-18"],
+      "result": "4 passed: runs >90 days deleted, newer kept; beats >7 days deleted; batch deletion; abort between batches"
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/cert-jobs/prisma-adapter.test.ts",
+      "acs": ["AC-pv-15"],
+      "result": "11 passed (2 new): releaseStale keeps attempts and next_retry_at; countDuePending"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Wiring for services.ts / server-boot.ts: (1) runStore = withSystemTaskProbes(new PrismaBackgroundRunStore(prisma), systemTaskProbes(deps)); engine = new BackgroundEngine({ store: runStore, executors: { system: createSystemTaskExecutor(deps), app: ... } }). deps: SystemTaskDeps = { certificates: caddy ? { scheduler: certJobScheduler, jobs: certJobStore (PrismaCertJobStore), watcher: certWatcher } : null, auditRetention: retentionPolicy (RetentionPolicy.run, not RetentionCron), aiRevocation: { worker: pendingAiRevocationWorker, store: prismaPendingAiRevocationStore }, runsRetention: new RunsRetention({ prisma }) }. (2) Boot: await engine.recoverInterrupted(); await heartbeat.recordBootMarker(); await ensureSystemSchedules(prisma, { certificates: Boolean(caddy) }); drop RetentionCron.start / PendingAiRevocationWorker.start / CertJobScheduler.start / CertWatcher.start loops.",
+      "paths": ["apps/core/src/api/services.ts", "apps/core/src/api/server-boot.ts", "apps/core/src/background/system-tasks.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Heartbeat/staff services for the background router: heartbeat = new HeartbeatService({ store: new PrismaHeartbeatStore(prisma), runStore, engine, heartbeatSource: process.env.PLAY_HEARTBEAT_SOURCE, rootDir: config root, srcDir?: defaults to the checkout this dist lives in, user?: defaults to os user }); methods beat({ source: 'system'|'operator'|'manual', installationState?: 'active'|'suspended' }) -> { beat, receivedAt, responseMs, tick }, recordBootMarker(), heartbeatStatus(now?) -> { state: 'beating'|'late'|'stopped', mode: 'vps'|'hosted', lastBeatAt, lastBeatSource, minutesSinceLastBeat, waiting, lastReturn: {at,recovered,skipped}|null, missed: [{from,to,minutes,reason:'core_restart'|'core_unreachable'|'no_beat'}], repairCommand: string|null, installationState }. Before the first beat ever: state 'stopped', lastBeatAt null. staff = new StaffService({ beats: PrismaHeartbeatStore, runs: new PrismaStaffStore(prisma) }).staffWindow({ minutes?: 1..1440 (60), appSlug? }) -> { from, to, minutes, beats: [{minute, sources[]}], gaps: [{from,to,minutes}], notes: [{runId,status,minute,name,origin,appSlug}] }.",
+      "paths": ["apps/core/src/background/heartbeat.ts", "apps/core/src/background/staff.ts", "apps/core/src/api/routers/background.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The heartbeat CLI's core_unreachable line should be written as { source: 'system' (or 'operator'), ok: false, reason: 'core_unreachable' } in heartbeat_beats; heartbeatStatus reads that shape to name the reason. System task ids/labels: SYSTEM_TASKS in system-tasks.ts (name, pt-BR label e.g. 'Retentativa de certificado', cron, timeoutSeconds); schedule_key 'system:<name>'. Pause/resume/runNow of system tasks is the router's job (engine.runNow and schedule paused flag); ensureSystemSchedules never resets paused.",
+      "paths": ["apps/core/src/cli/commands/heartbeat.ts", "apps/core/src/api/routers/background.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred integration evidence not covered by this unit: background-router.test.ts (AC-pv-17 pause/resume/runNow through the real router), heartbeat-command.test.ts, heartbeat-units.test.ts, bench smoke (domain forced to HTTP-only receiving 'Retentativa de certificado' runs), panel heartbeat/system-tasks tests.",
+      "paths": []
+    }
+  ]
+}

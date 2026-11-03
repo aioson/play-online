@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "cf36486a-23de-4bed-b8ff-940caed27ae6",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T02:25:00Z",
+  "finished_at": "2026-10-02T02:54:59Z",
+  "verdict": "PASS",
+  "lane": "frontend",
+  "unit": "phase-3b-frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "capabilities": [
+    "CAP-pv-app-limits",
+    "CAP-pv-app-schedules"
+  ],
+  "acceptance_criteria": [
+    "AC-pv-40",
+    "AC-pv-42"
+  ],
+  "findings": [],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The prior QA HIGH finding for AC-pv-42 (missing initial loading and retryable read error in the app Schedules tab) was rechecked and resolves locally: the detail route still mounts without initialSchedules, loading is visible, the error branch has retry, and the retry callback issues a fresh schedules list action. The callback repro uses a test action shim; run .aioson/qa/walkthroughs/play-vivo/app-schedules.json after the integrated Phase 3 build to verify the live boundary. Dev r2's F-3f-01 VPS check remains integration-owned and did not replace this finding. This local PASS does not approve the full capability.",
+      "paths": [
+        "apps/panel/components/features/background/AppSchedulesTab.tsx",
+        "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+        ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "historical_finding_reproduction",
+      "command": "Bounded source inspection plus focused AC-pv-42 regression tests in pnpm exec vitest run tests/lib/app-schedules-tab.test.ts tests/lib/app-limits-drawer.test.ts (apps/panel)",
+      "result": "PASS. The prior QA report phase-3b-frontend-qa.json recorded one HIGH on AC-pv-42: no loading state when initialSchedules is absent and no retry control after a read error; the app detail route still omits initialSchedules. Current AppSchedulesTab renders loading for no data and error with retry; the existing tests assert both states. This independently verifies the implementer report F-3b-r2-01 claim.",
+      "path": "apps/panel/components/features/background/AppSchedulesTab.tsx",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/focused-app-schedules-and-limits.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/focused-app-schedules-and-limits.log.exit-code.txt"
+    },
+    {
+      "kind": "retry_interaction_reproduction",
+      "command": "pnpm exec vitest run --config <run-scoped vitest-repro.config.ts> <run-scoped ac-pv-42-retry-repro.test.ts> (working directory: apps/panel)",
+      "result": "PASS, exit 0; 1 test. Rendered the error branch with no initial rows, invoked its retry callback, and observed a fresh listAppSchedulesAction('bg-probe') call. This exercises the retry interaction missing from the checked-in markup-only tests; the action is a test shim, not a live core call.",
+      "path": "apps/panel/components/features/background/AppSchedulesTab.tsx",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/ac-pv-42-retry-repro-r7.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/ac-pv-42-retry-repro-r7.log.exit-code.txt"
+    },
+    {
+      "kind": "focused_test",
+      "command": "pnpm exec vitest run tests/lib/app-schedules-tab.test.ts tests/lib/app-limits-drawer.test.ts (working directory: apps/panel)",
+      "result": "exit 0; 2 files, 36 tests passed, including AC-pv-40 validation/read-state checks and AC-pv-42 loading/error-state checks.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/focused-app-schedules-and-limits.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/focused-app-schedules-and-limits.log.exit-code.txt"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "exit 0; 61 files, 880 tests passed.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/panel-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/panel-test.log.exit-code.txt"
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm typecheck",
+      "result": "exit 0; shared, core, panel, portal, and hosting typechecked.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/typecheck.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-qa/typecheck.log.exit-code.txt"
+    }
+  ]
+}

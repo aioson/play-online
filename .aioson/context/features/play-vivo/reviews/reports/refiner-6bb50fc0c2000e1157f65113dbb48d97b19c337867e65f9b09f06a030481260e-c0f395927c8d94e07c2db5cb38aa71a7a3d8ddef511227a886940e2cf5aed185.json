@@ -1,0 +1,113 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:6bb50fc0c2000e1157f65113dbb48d97b19c337867e65f9b09f06a030481260e",
+  "feature_slug": "play-vivo",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/play-vivo/briefings.md",
+    "sha256": "1bd555322e639f12fd2068f5754922a43a5dc6bd5e53ecb199863ba4b72c3d57"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent two-pass review of the play-vivo briefing after round 1 was applied. Both former blockers are resolved by accepted owner decisions (F1 heartbeat reading confirmed with the Laravel schedule:run reference; F2 first PRD covers Waves 1 and 2). The SSRF restriction, hosted-mode heartbeat, desktop sibling feature, channel credentials and run retention are now in the briefing text. The owned prototype covers the first-PRD surfaces plus the mobile anchor and measured pass (precision 100/100, 9 runtime routes, walkthrough 84/84). Remaining open questions belong to the first PRD (manifest declaration format, defaults) or to later waves, each with a named owner.",
+  "findings": [
+    {
+      "id": "REVIEW-RF2-001",
+      "lens": "scope",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "The manifest declaration format for schedules, queues and workers (D-eco-4, open question 2) is still undecided and the first PRD covers Wave 2, which depends on it.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Open question 2 and Theme Onda 2 dependency."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/prototype-manifest.md",
+          "detail": "The prototype labels its manifest excerpt as a provisional format, so it does not pre-empt the decision."
+        }
+      ],
+      "impact": "Product cannot write Wave 2 acceptance rows for the declaration without choosing new v2 fields, a platform pass-through block or documentation only.",
+      "recommendation": "Product decides D-eco-4 in the first PRD with an architecture second voice, keeping RULE-refound-01 parity.",
+      "alternatives": [
+        "New fields in schema v2",
+        "Platform pass-through block",
+        "Documentation only"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "A second ecosystem app may start depending on the provisional pass-through before the decision."
+    },
+    {
+      "id": "REVIEW-RF2-002",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Engine defaults (one-minute granularity, catch-up-once missed policy, skip on overlap) and the cron versus systemd timer choice are proposed defaults, not decisions.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Open questions 5, 6 and 7 with proposed defaults."
+        }
+      ],
+      "impact": "Wave 1 acceptance criteria depend on these values.",
+      "recommendation": "Product records the defaults in the first PRD; the architect confirms cron or systemd against the images install.sh supports.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Minimal VPS images without cron need the systemd path."
+    },
+    {
+      "id": "REVIEW-RF2-003",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Later-wave owner decisions remain open: WhatsApp channel, server-job Linux user and limits, quota defaults, hosted idle-sleep, reference app and the end-customer demand test.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Open questions 4, 8, 9, 11, 14 and 19, each with owner and path."
+        }
+      ],
+      "impact": "None for the first PRD; each blocks only its own wave.",
+      "recommendation": "Resolve each before the PRD of its wave, starting with the demand test before Wave 5.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Waves 4 and 5 still rest on owner intuition until the test runs."
+    },
+    {
+      "id": "REVIEW-RF2-004",
+      "lens": "user-value",
+      "status": "resolved",
+      "severity": "info",
+      "description": "The visible surface had no owned prototype; it now covers the first-PRD screens plus the mobile anchor chosen in F10.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/prototype-manifest.md",
+          "detail": "Quality evidence: verdict pass, craft 4/4, runtime measured, routes 9."
+        },
+        {
+          "type": "command",
+          "command": "aioson browser:run . --script=.aioson/briefings/play-vivo/walkthrough-prototipo.json --file=.aioson/briefings/play-vivo/prototype.html --slug=play-vivo --prototype",
+          "status": "passed",
+          "detail": "84/84 steps; PROM-02, PROM-03, PROM-04, PROM-05, PROM-07 and PROM-11 demonstrated."
+        }
+      ],
+      "impact": "Product can bind layout, states and interactions after approval.",
+      "recommendation": "The owner approves the briefing, which freezes the manifest as binding.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "The prototype proves design and interaction, never backend integration."
+    }
+  ],
+  "completed_at": "2026-10-01T20:00:00.000Z"
+}

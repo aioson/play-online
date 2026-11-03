@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "0d8f7501-93c5-49e4-9720-64f58a6cd675",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T00:12:25.6804924Z",
+  "finished_at": "2026-10-02T00:47:53Z",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "verdict": "PASS",
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-pv-system-tasks",
+      "ac": "AC-pv-18",
+      "path": "apps/core/tests/background/runs-retention.test.ts",
+      "summary": "The test aborts its controller before RunsRetention.run starts (lines 96-99), so it does not verify the implementer-reported abort between batches. The implementation checks cancellation before each batch; the AC-pv-18 age cutoff and deletion tests pass. Add a deterministic abort-after-first-batch test when this coverage is next extended."
+    }
+  ],
+  "corrections": [],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS; process exit code 0; 108 test files passed, 5 skipped (113); 1053 tests passed, 14 skipped (1067).",
+      "runner_session": "42550",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1c-backend-qa/core-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1c-backend-qa/core-test.exit"
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/heartbeat.test.ts",
+      "result": "13 tests passed in the successful package run."
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/staff.test.ts",
+      "result": "4 tests passed in the successful package run."
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/system-tasks.test.ts",
+      "result": "11 tests passed in the successful package run."
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/background/runs-retention.test.ts",
+      "result": "4 tests passed in the successful package run; the mid-batch abort case remains unverified."
+    },
+    {
+      "kind": "focused-test",
+      "file": "apps/core/tests/cert-jobs/prisma-adapter.test.ts",
+      "result": "11 tests passed in the successful package run."
+    },
+    {
+      "kind": "context-validation",
+      "command": "aioson context:validate . --json",
+      "result": "ok=true, valid=true."
+    },
+    {
+      "kind": "review-pass",
+      "pass": 1,
+      "result": "Compared the five unit implementation files and focused tests to the listed scope and ACs. Heartbeat thresholds/recovery, due-only system task runs, stale CertJob release, and 90-day run retention align with the local contract. No production code correction."
+    },
+    {
+      "kind": "review-pass",
+      "pass": 2,
+      "result": "Challenged empty heartbeat history, no-Caddy operation, due/repeated retry behavior, manual run bypass, paused schedules, and interrupted retention. No critical/high gap; the test evidence gap above remains."
+    },
+    {
+      "kind": "review-axes",
+      "specification_fidelity": "PASS for this unit's listed ACs and done-when.",
+      "acceptance_coverage": "PASS for focused behaviors exercised by the passing package run; low finding limits the abort-between-batches claim.",
+      "code_health": "PASS; no local implementation defect found or corrected.",
+      "runtime_truth": "PASS for the declared core test command; no VPS bench or panel/browser smoke was run in this unit.",
+      "residual_risk": "Low retention cancellation coverage gap; production panel/bench evidence remains with integration."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Wire BackgroundEngine with store=withSystemTaskProbes(new PrismaBackgroundRunStore(prisma), systemTaskProbes(deps)) and executor=createSystemTaskExecutor(deps). The verified wrapper gates scheduled cert_retry and ai_revocation work, keeps at most one queued gated run per tick, drops gated missed/skipped rows, and delegates manual runNow through createRun. PrismaCertJobStore implements CertJobMaintenanceLike separately from CertJobStoreLike; releaseStale preserves attempts/nextRetryAt and countDuePending selects due pending jobs.",
+      "paths": [
+        "apps/core/src/background/system-tasks.ts",
+        "apps/core/src/cert-jobs/prisma-adapter.ts",
+        "apps/core/tests/background/system-tasks.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "HeartbeatService exposes beat({source, installationState?}), recordBootMarker(), and heartbeatStatus(); StaffService exposes staffWindow({minutes?, appSlug?}). The heartbeat CLI should persist core-unreachable records with source system/operator, ok=false, reason=core_unreachable; heartbeatStatus classifies that shape. System schedule keys are system:<name> and SYSTEM_TASKS contains the task labels/cadences. Router ownership includes pause/resume/runNow.",
+      "paths": [
+        "apps/core/src/background/heartbeat.ts",
+        "apps/core/src/background/staff.ts",
+        "apps/core/src/background/system-tasks.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The current core package run included background-router.test.ts (15), heartbeat-command.test.ts (5), and heartbeat-units.test.ts (10), all passing; these had been listed as deferred by the implementer. Panel/browser tests and the VPS bench smoke were not part of this unit run. Local PASS does not approve the full capabilities."
+    }
+  ]
+}

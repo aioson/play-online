@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Play vivo · protótipo</title>
+<!-- Entrega de fonte: em produção é next/font auto-hospedado. Aqui o host de fontes entrega Inter e JetBrains Mono;
+     as pilhas de fallback da identidade seguram a hierarquia offline e sob CSP restrita. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* =====================================================================
+   PLAY VIVO: protótipo da feature play-vivo (Ondas 1 e 2 + celular)
+   Identidade: Design-DNA v1 Tinta & Ouro, pele Aioson (.aioson/context/identity.md).
+   Slot é o contrato; hex e medida crua só aparecem neste bloco de tokens.
+   ===================================================================== */
+:root{
+  /* cor: pele Aioson em tinta */
+  --tinta:#0B0A08;--tinta-2:#0F0D0A;--superficie:#161310;--superficie-2:#1D1914;--solido:#242019;
+  --marfim:#F5F1E8;--marfim-2:#CDC5B4;--fumaca:#8F8674;
+  --linha:rgba(224,203,163,.14);--linha-2:rgba(233,214,177,.28);
+  --marca:#E8BA52;--sobre-marca:#1C1710;--produto:#D8895B;--vivo:#6EC6A2;--aviso:#D8895B;--perigo:#F07070;--sobre-perigo:#1C1710;--neutro:#B3C2D6;
+  --foco:#E8BA52;--sombra:rgba(0,0,0,.35);--veu:rgba(5,4,3,.58);
+  /* raio */
+  --r-sm:6px;--r-md:10px;--r-lg:14px;--r-pilula:999px;--r-fone:36px;--r-tela:26px;
+  /* espaço: base de 4px, escala da identidade */
+  --e1:4px;--e2:8px;--e3:12px;--e4:16px;--e5:20px;--e6:24px;--e8:32px;--e10:40px;
+  /* tipo: escala apertada de operação */
+  --t-meta:11px;--t-rot:12px;--t-apoio:13px;--t-corpo:14px;--t-card:16px;--t-secao:18px;--t-num:22px;--t-pagina:24px;--t-display:32px;
+  --lh-corpo:1.55;--lh-titulo:1.25;--lh-justo:1.2;
+  --peso-medio:500;--peso-forte:600;--rastro:.08em;
+  --voz-estrutura:Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --voz-titulo:var(--voz-estrutura);
+  --voz-humana:Georgia,"Iowan Old Style","Palatino Linotype","Book Antiqua",serif;
+  --voz-maquina:"JetBrains Mono","Cascadia Code",Consolas,monospace;
+  /* medidas do shell */
+  --topo:56px;--lado:216px;--gaveta:460px;--fone:380px;--alvo:44px;--ctl:36px;--ctl-sm:28px;--leitura:1160px;--traco:1px;--compasso:2px;--ponto:6px;
+  /* movimento: retorno de estado, nunca coreografia de página */
+  --dur:180ms;--dur-media:250ms;--dur-lenta:450ms;--saida:cubic-bezier(.2,.7,.2,1);
+  /* acabamento material: granulação estática + lavagens por papel */
+  --grao:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .91 0 0 0 0 .80 0 0 0 0 .62 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  --wash-marca:color-mix(in srgb,var(--marca) 7%,transparent);
+  --wash-produto:color-mix(in srgb,var(--produto) 8%,transparent);
+  --wash-vivo:color-mix(in srgb,var(--vivo) 9%,transparent);
+  --wash-aviso:color-mix(in srgb,var(--aviso) 9%,transparent);
+  --wash-perigo:color-mix(in srgb,var(--perigo) 8%,transparent);
+  --borda-marca:color-mix(in srgb,var(--marca) 45%,var(--linha));
+  color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --tinta:#F1EDE3;--tinta-2:#E9E4D6;--superficie:#F9F6EE;--superficie-2:#FFFDF7;--solido:#FFFDF7;
+  --marfim:#1C1710;--marfim-2:#4C4436;--fumaca:#6F6555;
+  --linha:rgba(92,74,44,.14);--linha-2:rgba(92,74,44,.26);
+  --marca:#8A6512;--sobre-marca:#FFFDF7;--produto:#A2582F;--vivo:#177A58;--aviso:#A2582F;--perigo:#BF3D47;--sobre-perigo:#FFFDF7;--neutro:#5C6D80;
+  --foco:#8A6512;--sombra:rgba(60,40,10,.12);--veu:rgba(28,23,16,.38);color-scheme:light;
+}
+
+*{box-sizing:border-box}
+html{scrollbar-color:var(--linha-2) var(--tinta);caret-color:var(--marca)}
+html,body{margin:0}
+body{background:var(--grao),var(--tinta);color:var(--marfim);font:var(--t-corpo)/var(--lh-corpo) var(--voz-estrutura);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+::selection{background:color-mix(in srgb,var(--marca) 34%,transparent);color:var(--marfim)}
+:focus-visible{outline:var(--compasso) solid var(--foco);outline-offset:var(--compasso)}
+a{color:var(--produto);text-decoration-thickness:var(--traco);text-underline-offset:3px}
+button{font:inherit;color:inherit;cursor:pointer}
+input,select{font:inherit;color:inherit;accent-color:var(--foco)}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--voz-titulo);font-weight:var(--peso-forte);line-height:var(--lh-titulo);text-wrap:balance}
+h1{font-size:var(--t-pagina)}
+h2{font-size:var(--t-secao)}
+h3{font-size:var(--t-card)}
+p{text-wrap:pretty}
+.mono{font-family:var(--voz-maquina)}
+.humana{font-family:var(--voz-humana);font-style:italic;color:var(--produto)}
+.sub{color:var(--fumaca);font-size:var(--t-apoio)}
+svg.i{width:var(--e4);height:var(--e4);stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+
+/* Batuta (D-01): o traço da rubrica em mono surge do nada e acelera */
+.eyebrow{font-family:var(--voz-maquina);font-size:var(--t-meta);letter-spacing:var(--rastro);text-transform:uppercase;color:var(--fumaca);display:flex;align-items:center;gap:var(--e2)}
+.eyebrow::before{content:"";width:26px;height:var(--compasso);background:linear-gradient(90deg,transparent,currentColor);flex-shrink:0}
+.migalha{display:flex;gap:var(--e2);align-items:center;font-size:var(--t-apoio);color:var(--fumaca)}
+.migalha a{color:var(--marfim-2);text-decoration:none}
+.migalha a:hover{color:var(--produto)}
+
+/* ---------- Shell: superfícies granuladas, profundidade por borda ---------- */
+/* a granulação se mistura ao tom de cada superfície em vez de pousar por cima dela */
+body,.topbar,.sidebar,.card,.widget,.tela,.cartao{background-blend-mode:soft-light,normal}
+.shell{display:flex;flex-direction:column;min-height:100vh}
+.topbar{height:var(--topo);display:flex;align-items:center;justify-content:space-between;gap:var(--e3);padding:0 var(--e4);background:var(--grao),var(--superficie);border-bottom:var(--traco) solid var(--linha);position:sticky;top:0;z-index:20}
+.marca-play{display:flex;align-items:center;gap:var(--e3);text-decoration:none;color:var(--marfim);min-width:0;min-height:var(--ctl)}
+.marca-play b{font-weight:var(--peso-forte);font-size:var(--t-card)}
+.marca-play .mono{font-size:var(--t-meta);color:var(--fumaca);white-space:nowrap}
+.topbar-dir{display:flex;align-items:center;gap:var(--e2)}
+.shell-body{display:flex;flex:1;min-height:0}
+.sidebar{width:var(--lado);flex-shrink:0;background:var(--grao),var(--superficie);border-right:var(--traco) solid var(--linha);padding:var(--e3);display:flex;flex-direction:column;gap:var(--e1)}
+.nav-sec{font-family:var(--voz-maquina);font-size:var(--t-meta);letter-spacing:var(--rastro);text-transform:uppercase;color:var(--fumaca);padding:var(--e4) var(--e2) var(--e1)}
+.nav-item{display:flex;align-items:center;gap:var(--e3);padding:var(--e2);border-radius:var(--r-sm);color:var(--marfim-2);text-decoration:none;font-size:var(--t-corpo);position:relative;min-height:var(--ctl);transition:background-color var(--dur),color var(--dur)}
+.nav-item:hover{background:var(--superficie-2);color:var(--marfim)}
+.nav-item[aria-current="page"]{background:var(--superficie-2);color:var(--marfim)}
+.nav-item[aria-current="page"]::before{content:"";position:absolute;left:calc(-1 * var(--e3));top:var(--e2);bottom:var(--e2);width:var(--compasso);background:var(--produto);border-radius:var(--compasso)}
+.nav-novo{margin-left:auto;font-family:var(--voz-maquina);font-size:var(--t-meta);color:var(--produto);border:var(--traco) solid color-mix(in srgb,var(--produto) 45%,transparent);border-radius:var(--r-pilula);padding:0 var(--e2);line-height:var(--e4)}
+main{flex:1;min-width:0;padding:var(--e6);outline:none}
+.pagina{max-width:var(--leitura);margin:0 auto;display:flex;flex-direction:column;gap:var(--e4);container-type:inline-size;container-name:pagina}
+.pag-h{display:flex;justify-content:space-between;align-items:flex-end;gap:var(--e4);flex-wrap:wrap}
+.pag-h .tit{display:flex;flex-direction:column;gap:var(--e2);min-width:0;max-width:72ch}
+.pag-h .acoes{display:flex;gap:var(--e2);flex-wrap:wrap}
+
+/* ---------- Controles ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--e2);padding:var(--e2) var(--e4);border-radius:var(--r-sm);border:var(--traco) solid transparent;font-size:var(--t-apoio);font-weight:var(--peso-forte);line-height:var(--lh-justo);min-height:var(--ctl);white-space:nowrap;text-decoration:none;background:transparent;transition:background-color var(--dur),border-color var(--dur),color var(--dur),filter var(--dur)}
+.btn-primario{background:var(--marca);color:var(--sobre-marca)}
+.btn-primario:hover{filter:brightness(1.07)}
+.btn-secundario{border-color:var(--linha-2);color:var(--marfim)}
+.btn-secundario:hover{border-color:var(--produto);color:var(--produto)}
+.btn-perigo{background:var(--perigo);color:var(--sobre-perigo)}
+.btn-perigo-sec{border-color:color-mix(in srgb,var(--perigo) 50%,transparent);color:var(--perigo)}
+.btn-perigo-sec:hover{background:var(--wash-perigo)}
+.btn-fantasma{color:var(--marfim-2)}
+.btn-fantasma:hover{background:var(--superficie-2);color:var(--marfim)}
+.btn-sm{min-height:var(--ctl-sm);padding:var(--e1) var(--e3);font-size:var(--t-rot)}
+.btn-icone{width:var(--ctl);padding:0}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.badge{display:inline-flex;align-items:center;gap:var(--e2);padding:0 var(--e2);min-height:22px;border-radius:var(--r-pilula);font-size:var(--t-rot);font-weight:var(--peso-medio);line-height:1.4;--tom:var(--neutro);border:var(--traco) solid color-mix(in srgb,var(--tom) 40%,transparent);background:color-mix(in srgb,var(--tom) 12%,transparent);color:var(--tom);white-space:nowrap}
+.badge::before{content:"";width:var(--ponto);height:var(--ponto);border-radius:50%;background:var(--tom);flex-shrink:0}
+.badge[data-tom="vivo"]{--tom:var(--vivo)}.badge[data-tom="aviso"]{--tom:var(--aviso)}.badge[data-tom="perigo"]{--tom:var(--perigo)}.badge[data-tom="produto"]{--tom:var(--produto)}.badge[data-tom="marca"]{--tom:var(--marca)}
+.badge[data-oco]::before{background:transparent;border:1.5px solid var(--tom)}
+.badge.pulsa::before{animation:pulsa 1.4s ease-in-out infinite}
+@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.3}}
+.card{background:var(--grao),var(--superficie);border:var(--traco) solid var(--linha);border-radius:var(--r-md);min-width:0}
+.card-h{padding:var(--e4) var(--e4) 0;display:flex;align-items:center;justify-content:space-between;gap:var(--e2);flex-wrap:wrap}
+.card-b{padding:var(--e3) var(--e4) var(--e4)}
+.field{display:flex;flex-direction:column;gap:var(--e2)}
+.field label,.field .rot{font-size:var(--t-apoio);font-weight:var(--peso-forte);color:var(--marfim-2)}
+.input,.select{min-height:var(--ctl);padding:var(--e2) var(--e3);border-radius:var(--r-sm);border:var(--traco) solid var(--linha-2);background:var(--tinta-2);color:var(--marfim);width:100%}
+.input:hover,.select:hover{border-color:color-mix(in srgb,var(--produto) 55%,var(--linha-2))}
+.input[aria-invalid="true"]{border-color:var(--perigo);background:var(--wash-perigo)}
+.erro-campo{font-size:var(--t-rot);color:var(--perigo)}
+.ajuda{font-size:var(--t-rot);color:var(--fumaca)}
+.radios{display:flex;flex-direction:column;gap:var(--e2)}
+.radio{display:flex;gap:var(--e3);align-items:flex-start;padding:var(--e2) var(--e3);border:var(--traco) solid var(--linha);border-radius:var(--r-sm);cursor:pointer;transition:border-color var(--dur),background-color var(--dur)}
+.radio:has(input:checked){border-color:var(--produto);background:var(--wash-produto)}
+.radio input{margin-top:var(--e1)}
+.radio small{display:block;color:var(--fumaca);font-size:var(--t-rot)}
+code,.code{font-family:var(--voz-maquina);font-size:var(--t-apoio)}
+pre.saida{margin:0;padding:var(--e3) var(--e4);background:var(--tinta-2);border:var(--traco) solid var(--linha);border-radius:var(--r-sm);font:var(--t-apoio)/1.6 var(--voz-maquina);color:var(--marfim-2);white-space:pre-wrap;word-break:break-word}
+pre.saida .t{color:var(--fumaca)}
+
+/* ---------- Pauta do relógio (assinatura) ---------- */
+.pauta-card{padding:var(--e4) var(--e4) var(--e3);display:flex;flex-direction:column;gap:var(--e3)}
+.pauta-h{display:flex;justify-content:space-between;align-items:center;gap:var(--e3);flex-wrap:wrap}
+.pauta-kpis{font-size:var(--t-rot);color:var(--marfim-2);display:flex;gap:var(--e4);flex-wrap:wrap}
+.pauta-kpis b{color:var(--marfim);font-weight:var(--peso-medio)}
+.pauta-kpis .k-falha b{color:var(--perigo)}
+.pauta-svg{display:block;width:100%;height:72px;overflow:visible}
+.pauta-svg .linha5{stroke:var(--linha-2);stroke-width:var(--traco);shape-rendering:crispEdges}
+.pauta-svg .compasso{fill:var(--produto)}
+.pauta-svg .batida{stroke:var(--produto);stroke-width:var(--traco);opacity:.42;shape-rendering:crispEdges}
+/* o passado esmaece: a máscara diz para que lado o tempo corre, o "agora" fica inteiro à direita */
+.pauta-svg .historico{-webkit-mask-image:linear-gradient(90deg,color-mix(in srgb,currentColor 35%,transparent),currentColor 40%);mask-image:linear-gradient(90deg,color-mix(in srgb,currentColor 35%,transparent),currentColor 40%)}
+.pauta-svg .batida.nova{opacity:.95;stroke-dasharray:44;stroke-dashoffset:44;animation:risca var(--dur-lenta) var(--saida) forwards}
+@keyframes risca{to{stroke-dashoffset:0}}
+.pauta-svg .vao{fill:var(--wash-aviso);stroke:var(--aviso);stroke-width:var(--traco);stroke-dasharray:2 2}
+.pauta-svg .nota{cursor:pointer;transition:r var(--dur) var(--saida)}
+.pauta-svg .nota:hover{r:5.5}
+.pauta-svg .n-ok{fill:var(--vivo)}
+.pauta-svg .n-falhou,.pauta-svg .n-tempo{fill:var(--perigo)}
+.pauta-svg .n-retentando{fill:var(--aviso)}
+.pauta-svg .n-pulada,.pauta-svg .n-cancelada{fill:var(--superficie);stroke:var(--neutro);stroke-width:1.4}
+.pauta-svg .n-perdida{fill:var(--superficie);stroke:var(--aviso);stroke-width:1.4}
+.pauta-svg .n-rodando,.pauta-svg .n-fila{fill:var(--vivo);animation:pulsa 1.4s ease-in-out infinite}
+.pauta-svg .n-fila{animation-duration:1.9s;animation-delay:-.6s}
+.pauta-svg .silencio{fill:none;stroke:var(--neutro);stroke-width:1.4;stroke-dasharray:2 2}
+.pauta-svg .cai{animation:cai var(--dur-lenta) var(--saida) both}
+@keyframes cai{from{transform:translateY(-14px);opacity:0}to{transform:none;opacity:1}}
+.pauta-svg .rotulo{font:var(--t-meta) var(--voz-maquina);fill:var(--fumaca)}
+.pauta-leg{display:flex;flex-wrap:wrap;gap:var(--e2) var(--e4);font:var(--t-meta) var(--voz-maquina);color:var(--fumaca)}
+.pauta-leg span{display:inline-flex;align-items:center;gap:var(--e2)}
+.pauta-leg i{width:var(--e2);height:var(--e2);border-radius:50%;display:inline-block}
+.pauta-leg .l-ok{background:var(--vivo)}.pauta-leg .l-falhou{background:var(--perigo)}.pauta-leg .l-ret{background:var(--aviso)}
+.pauta-leg .l-pul{border:1.4px solid var(--neutro)}.pauta-leg .l-vao{width:var(--e3);height:var(--e3);border-radius:var(--compasso);border:var(--traco) dashed var(--aviso);background:var(--wash-aviso)}
+
+/* ---------- Widgets (4, um dominante) ---------- */
+.widgets{display:grid;grid-template-columns:minmax(0,1.7fr) repeat(3,minmax(0,1fr));gap:var(--e3)}
+@container pagina (max-width:1000px){.widgets{grid-template-columns:repeat(3,minmax(0,1fr))}.widgets .w-gate{grid-column:1/-1}}
+@container pagina (max-width:640px){.widgets{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@container pagina (max-width:440px){.widgets{grid-template-columns:minmax(0,1fr)}}
+.widget{background:var(--grao),var(--superficie);border:var(--traco) solid var(--linha);border-radius:var(--r-md);padding:var(--e4);display:flex;flex-direction:column;gap:var(--e2);text-decoration:none;color:var(--marfim);min-width:0;transition:border-color var(--dur),transform var(--dur),box-shadow var(--dur)}
+a.widget:hover{border-color:var(--linha-2);transform:translateY(-1px);box-shadow:0 var(--e2) var(--e5) var(--sombra)}
+.w-num{font-size:var(--t-num);font-weight:var(--peso-forte);line-height:var(--lh-justo)}
+.w-num span{font-size:var(--t-apoio);font-weight:var(--peso-medio);color:var(--marfim-2);margin-left:var(--e1)}
+.w-num.vivo{color:var(--vivo)}.w-num.aviso{color:var(--aviso)}.w-num.perigo{color:var(--perigo)}
+.w-sub{font-size:var(--t-rot);color:var(--fumaca)}
+.w-gate{border-color:var(--borda-marca);background:var(--grao),linear-gradient(180deg,var(--wash-marca),transparent 70%),var(--superficie)}
+.w-gate .eyebrow{color:var(--marca)}
+.att{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.att li{display:flex;gap:var(--e3);align-items:flex-start;justify-content:space-between;padding:var(--e2) 0;border-top:var(--traco) solid var(--linha)}
+.att li:first-child{border-top:0;padding-top:var(--e1)}
+.att .txt{display:flex;flex-direction:column;gap:var(--e1);min-width:0}
+.att .txt b{font-weight:var(--peso-forte);font-size:var(--t-corpo)}
+.att .txt span{font-size:var(--t-rot);color:var(--fumaca);overflow-wrap:anywhere}
+.att .acs{display:flex;gap:var(--e2);flex-shrink:0;flex-wrap:wrap;justify-content:flex-end}
+.att li.sai{animation:sai var(--dur-media) var(--saida) forwards}
+@keyframes sai{to{opacity:0;transform:translateX(var(--e3))}}
+.att-vazio{font-size:var(--t-apoio);color:var(--marfim-2);padding:var(--e1) 0}
+
+/* ---------- Listas em linhas: regra forte no cabeçalho, regra fina entre linhas ---------- */
+.filtros{display:flex;gap:var(--e2);flex-wrap:wrap;align-items:flex-end;padding:var(--e3) var(--e4);border-bottom:var(--traco) solid var(--linha)}
+.filtros .field{min-width:132px}
+.filtros .field.busca{flex:1;min-width:180px}
+.contagem{padding:var(--e2) var(--e4);font-size:var(--t-rot);color:var(--fumaca);display:flex;justify-content:space-between;align-items:center;gap:var(--e2);flex-wrap:wrap;border-bottom:var(--traco) solid var(--linha)}
+.novas{border:var(--traco) solid color-mix(in srgb,var(--vivo) 45%,transparent);color:var(--vivo);background:var(--wash-vivo);border-radius:var(--r-pilula);padding:var(--e1) var(--e3);font-size:var(--t-rot);min-height:var(--ctl-sm)}
+.trow{display:grid;align-items:center;gap:var(--e3);padding:var(--e3) var(--e4);border-bottom:var(--traco) solid var(--linha);width:100%;background:transparent;border-left:0;border-right:0;border-top:0;text-align:left;color:var(--marfim);font-size:var(--t-apoio);transition:background-color var(--dur)}
+.trow.head{font:var(--t-meta) var(--voz-maquina);letter-spacing:.06em;text-transform:uppercase;color:var(--fumaca);padding-top:var(--e2);padding-bottom:var(--e2);border-bottom-color:var(--linha-2)}
+button.trow:hover,a.trow:hover{background:var(--superficie-2)}
+a.trow{text-decoration:none}
+.trow[data-tom="perigo"]{background:var(--wash-perigo);box-shadow:inset var(--compasso) 0 0 var(--perigo)}
+.trow[data-tom="aviso"]{box-shadow:inset var(--compasso) 0 0 var(--aviso)}
+.trow .nome{display:flex;flex-direction:column;gap:var(--e1);min-width:0}
+.trow .nome b{font-weight:var(--peso-forte);overflow-wrap:anywhere}
+.trow .nome .mono{font-size:var(--t-meta);color:var(--fumaca);overflow-wrap:anywhere}
+.trow .m{font-family:var(--voz-maquina);font-size:var(--t-rot);color:var(--marfim-2)}
+.trow .acs{display:flex;gap:var(--e2);justify-content:flex-end;flex-wrap:wrap}
+.trow.flash{animation:flash 1.2s var(--saida)}
+@keyframes flash{from{background:var(--wash-vivo)}to{background:transparent}}
+.g-run{grid-template-columns:120px minmax(0,1fr) 64px 48px 68px 72px var(--e4)}
+.g-sched{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 64px 108px 84px minmax(220px,auto)}
+.g-queue{grid-template-columns:minmax(0,1.3fr) 92px 96px minmax(300px,auto)}
+.g-worker{grid-template-columns:minmax(0,1.2fr) 80px 76px 112px minmax(232px,auto)}
+.g-task{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 64px 84px minmax(172px,auto)}
+.g-app{grid-template-columns:minmax(0,1.4fr) 96px 88px 64px 84px minmax(0,1fr) var(--e4)}
+.g-perdida{grid-template-columns:96px minmax(0,1fr);padding-left:0;padding-right:0;border-bottom:0}
+.chev{color:var(--fumaca)}
+.mais{display:flex;justify-content:center;padding:var(--e3)}
+.sub-falhas{padding:0 var(--e4) var(--e3);border-bottom:var(--traco) solid var(--linha)}
+.sub-falhas .falha{display:flex;justify-content:space-between;gap:var(--e3);align-items:center;padding:var(--e2) var(--e3);border:var(--traco) solid var(--linha);border-radius:var(--r-sm);margin-top:var(--e2);background:var(--tinta-2);box-shadow:inset var(--compasso) 0 0 var(--perigo)}
+.sub-falhas .falha span{font-size:var(--t-apoio);color:var(--marfim-2)}
+.sub-falhas .titulo-falhas{padding-top:var(--e2)}
+
+/* ---------- Abas ---------- */
+.abas{display:flex;gap:var(--e1);border-bottom:var(--traco) solid var(--linha);flex-wrap:wrap}
+.aba{padding:var(--e3) var(--e4);text-decoration:none;color:var(--marfim-2);font-size:var(--t-corpo);border-bottom:var(--compasso) solid transparent;margin-bottom:calc(-1 * var(--traco));white-space:nowrap;min-height:var(--alvo);display:flex;align-items:center;gap:var(--e2)}
+.aba:hover{color:var(--marfim)}
+.aba[aria-current="page"]{color:var(--marfim);border-bottom-color:var(--produto)}
+.aba .n{font-family:var(--voz-maquina);font-size:var(--t-meta);color:var(--fumaca)}
+
+/* ---------- Estados ---------- */
+.estado{padding:var(--e10) var(--e6);display:flex;flex-direction:column;align-items:center;text-align:center;gap:var(--e3)}
+.estado h2{font-size:var(--t-card)}
+.estado p{max-width:52ch;color:var(--marfim-2);font-size:var(--t-corpo)}
+.estado .acs{display:flex;gap:var(--e2);flex-wrap:wrap;justify-content:center;margin-top:var(--e2)}
+.estado svg.ilus{width:120px;height:44px}
+.estado.erro h2{color:var(--perigo)}
+.esq{height:var(--e3);border-radius:var(--e1);background:linear-gradient(90deg,var(--superficie-2),color-mix(in srgb,var(--superficie-2) 50%,var(--linha-2)),var(--superficie-2));background-size:200% 100%;animation:brilho 1.4s linear infinite}
+@keyframes brilho{to{background-position:-200% 0}}
+.faixa-ok{display:flex;gap:var(--e3);align-items:flex-start;padding:var(--e3) var(--e4);border:var(--traco) solid color-mix(in srgb,var(--vivo) 45%,transparent);background:var(--wash-vivo);border-radius:var(--r-md)}
+.faixa-ok b{color:var(--vivo)}
+.faixa-aviso{display:flex;gap:var(--e3);align-items:flex-start;padding:var(--e3) var(--e4);border:var(--traco) solid color-mix(in srgb,var(--aviso) 45%,transparent);background:var(--wash-aviso);border-radius:var(--r-md);font-size:var(--t-apoio)}
+
+/* ---------- Marca-passo ---------- */
+.mp-status{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:var(--e4)}
+.mp-col{display:flex;flex-direction:column;gap:var(--e2)}
+.mp-grande{font-size:var(--t-display);font-weight:var(--peso-forte);line-height:var(--lh-justo);display:flex;align-items:center;gap:var(--e3)}
+.mp-grande .ponto{width:var(--e3);height:var(--e3);border-radius:50%;background:currentColor}
+.mp-grande.vivo{color:var(--vivo)}.mp-grande.aviso{color:var(--aviso)}.mp-grande.perigo{color:var(--perigo)}
+.mp-grande.vivo .ponto{animation:pulsa 2.3s ease-in-out infinite}
+.dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:var(--e2) var(--e4);font-size:var(--t-apoio);margin:0}
+.dl dt{color:var(--fumaca)}
+.dl dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.cmd{display:flex;gap:var(--e2);align-items:center;padding:var(--e2) var(--e2) var(--e2) var(--e3);background:var(--tinta-2);border:var(--traco) solid var(--linha-2);border-radius:var(--r-sm)}
+.cmd code{flex:1;min-width:0;overflow-wrap:anywhere}
+
+/* ---------- Gaveta, modal, toast: sombra só no modal (identidade) ---------- */
+.veu{position:fixed;inset:0;background:var(--veu);z-index:40;animation:surge var(--dur) ease}
+@keyframes surge{from{opacity:0}}
+.gaveta{position:fixed;top:0;right:0;bottom:0;width:min(var(--gaveta),100%);background:var(--solido);border-left:var(--traco) solid var(--linha-2);z-index:41;display:flex;flex-direction:column;animation:entra var(--dur-media) var(--saida)}
+@keyframes entra{from{transform:translateX(var(--e6));opacity:0}}
+.gav-h{padding:var(--e4) var(--e5);border-bottom:var(--traco) solid var(--linha);display:flex;justify-content:space-between;gap:var(--e3);align-items:flex-start}
+.gav-h .tit{display:flex;flex-direction:column;gap:var(--e2);min-width:0}
+.gav-b{padding:var(--e4) var(--e5);overflow-y:auto;display:flex;flex-direction:column;gap:var(--e4);flex:1}
+.gav-f{padding:var(--e3) var(--e5);border-top:var(--traco) solid var(--linha);display:flex;gap:var(--e2);flex-wrap:wrap;justify-content:flex-end}
+.modal{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - var(--e8)));background:var(--solido);border:var(--traco) solid var(--linha-2);border-radius:var(--r-lg);z-index:51;box-shadow:0 var(--e6) 60px var(--sombra);animation:surge var(--dur) ease}
+.modal-h{padding:var(--e5) var(--e5) 0}
+.modal-h h2{font-size:var(--t-card)}
+.modal-b{padding:var(--e3) var(--e5);font-size:var(--t-corpo);color:var(--marfim-2)}
+.modal-f{padding:var(--e2) var(--e5) var(--e5);display:flex;justify-content:flex-end;gap:var(--e2);flex-wrap:wrap}
+.veu.modal-veu{z-index:50}
+#toasts{position:fixed;left:50%;bottom:var(--e5);transform:translateX(-50%);z-index:70;display:flex;flex-direction:column;gap:var(--e2);align-items:center;width:max-content;max-width:calc(100% - var(--e8))}
+.toast{background:var(--solido);border:var(--traco) solid var(--linha-2);border-radius:var(--r-sm);padding:var(--e3) var(--e4);font-size:var(--t-apoio);display:flex;gap:var(--e3);align-items:center;animation:sobe var(--dur-media) var(--saida)}
+.toast .badge{flex-shrink:0}
+@keyframes sobe{from{transform:translateY(var(--e2));opacity:0}}
+.pop{position:absolute;background:var(--solido);border:var(--traco) solid var(--linha-2);border-radius:var(--r-md);padding:var(--e2);z-index:45;min-width:220px}
+.pop a,.pop button{display:flex;align-items:center;gap:var(--e2);width:100%;padding:var(--e2) var(--e3);border:0;background:transparent;border-radius:var(--r-sm);text-align:left;color:var(--marfim);text-decoration:none;font-size:var(--t-apoio);min-height:var(--ctl)}
+.pop a:hover,.pop button:hover{background:var(--superficie-2)}
+.pop .pop-t{font:var(--t-meta) var(--voz-maquina);letter-spacing:var(--rastro);text-transform:uppercase;color:var(--fumaca);padding:var(--e2) var(--e3) var(--e1)}
+.pop a[aria-current="true"]{color:var(--produto)}
+.estados-btn{position:fixed;left:var(--e4);bottom:var(--e4);z-index:30;background:var(--solido);border:var(--traco) dashed var(--linha-2);color:var(--marfim-2);border-radius:var(--r-pilula);padding:var(--e2) var(--e3);font:var(--t-meta) var(--voz-maquina);min-height:var(--ctl)}
+.avatar{width:var(--ctl);height:var(--ctl);border-radius:50%;background:color-mix(in srgb,var(--produto) 22%,var(--superficie-2));color:var(--marfim);border:var(--traco) solid var(--linha-2);font-size:var(--t-rot);font-weight:var(--peso-forte)}
+
+/* ---------- Tour ---------- */
+.tour-veu{position:fixed;inset:0;z-index:80}
+.tour-foco{position:absolute;border:var(--compasso) solid var(--foco);border-radius:var(--r-md);box-shadow:0 0 0 9999px var(--veu);transition:all var(--dur-media) var(--saida);pointer-events:none}
+.tour-card{position:absolute;width:min(340px,calc(100% - var(--e8)));background:var(--solido);border:var(--traco) solid var(--borda-marca);border-radius:var(--r-lg);padding:var(--e4);display:flex;flex-direction:column;gap:var(--e2)}
+.tour-card p{font-size:var(--t-corpo);color:var(--marfim-2)}
+.tour-card .acs{display:flex;justify-content:space-between;align-items:center;gap:var(--e2);margin-top:var(--e1);flex-wrap:wrap}
+.tour-card .passo{font:var(--t-meta) var(--voz-maquina);color:var(--fumaca)}
+.tour-card .esq-acs,.tour-card .dir-acs{display:flex;gap:var(--e2);align-items:center}
+
+/* ---------- Celular ---------- */
+.cel-grid{display:grid;grid-template-columns:minmax(0,1fr) var(--fone);gap:var(--e8);align-items:start}
+.cel-expl{display:flex;flex-direction:column;gap:var(--e4);padding-top:var(--e2)}
+.cel-expl .tit{display:flex;flex-direction:column;gap:var(--e2)}
+.cel-expl .lead{font-size:var(--t-card);color:var(--marfim-2);max-width:52ch}
+.canal{display:flex;flex-direction:column;gap:var(--e2)}
+.notif{display:flex;gap:var(--e3);padding:var(--e3);border-radius:var(--r-md);background:var(--superficie-2);border:var(--traco) solid var(--linha);max-width:420px}
+.notif .ic{width:var(--e8);height:var(--e8);border-radius:var(--e2);background:var(--tinta);display:grid;place-items:center;flex-shrink:0;border:var(--traco) solid var(--linha-2)}
+.notif .tx{display:flex;flex-direction:column;gap:var(--e1);font-size:var(--t-apoio);min-width:0}
+.notif .tx .mono{font-size:var(--t-meta);color:var(--fumaca)}
+.tg-bts{display:flex;gap:var(--e2);margin-top:var(--e2);flex-wrap:wrap}
+.tg-bts span{border:var(--traco) solid var(--linha-2);border-radius:var(--r-sm);padding:var(--e1) var(--e3);font-size:var(--t-rot);color:var(--produto)}
+.telefone{width:var(--fone);border-radius:var(--r-fone);border:var(--traco) solid var(--linha-2);background:var(--tinta-2);padding:var(--e3)}
+.tela{border-radius:var(--r-tela);background:var(--grao),var(--tinta);overflow:hidden;min-height:680px;display:flex;flex-direction:column;border:var(--traco) solid var(--linha)}
+.tela-top{display:flex;justify-content:space-between;align-items:center;padding:var(--e4) var(--e5) var(--e2);font:var(--t-meta) var(--voz-maquina);color:var(--fumaca)}
+.tela-h{padding:var(--e2) var(--e5) var(--e3);display:flex;flex-direction:column;gap:var(--e1)}
+.tela-h h2{font-size:var(--t-num)}
+.tela-h h2 .n{color:var(--marca)}
+.tela-h .linha-estado{font:var(--t-meta) var(--voz-maquina);color:var(--vivo)}
+.tela-b{padding:0 var(--e3) var(--e3);display:flex;flex-direction:column;gap:var(--e3);flex:1}
+.cartao{background:var(--grao),var(--superficie);border:var(--traco) solid var(--linha);border-radius:var(--r-md);padding:var(--e3);display:flex;flex-direction:column;gap:var(--e2)}
+.cartao.gate{border-color:var(--borda-marca);background:var(--grao),linear-gradient(180deg,var(--wash-marca),transparent 80%),var(--superficie)}
+.cartao .t{font-weight:var(--peso-forte);font-size:var(--t-corpo)}
+.cartao .m{font:var(--t-meta) var(--voz-maquina);color:var(--fumaca)}
+.cartao .acs{display:flex;gap:var(--e2)}
+.cartao .acs .btn{flex:1;min-height:var(--alvo)}
+.tela-nav{display:flex;border-top:var(--traco) solid var(--linha);background:var(--superficie)}
+.tela-nav button{flex:1;border:0;background:transparent;padding:var(--e3) var(--e1) var(--e4);font-size:var(--t-rot);color:var(--fumaca);display:flex;flex-direction:column;align-items:center;gap:var(--e1);min-height:52px}
+.tela-nav button[aria-pressed="true"]{color:var(--produto)}
+.mini-run{display:flex;justify-content:space-between;align-items:center;gap:var(--e2);padding:var(--e3) var(--e1);border-bottom:var(--traco) solid var(--linha);font-size:var(--t-apoio)}
+.mini-run .mono{font-size:var(--t-meta);color:var(--fumaca)}
+
+/* ---------- Responsivo: celular é recomposição, não desktop encolhido ---------- */
+@media (max-width:1100px){
+  .cel-grid{grid-template-columns:minmax(0,1fr)}
+  .cel-grid .telefone-wrap{order:-1;display:flex;justify-content:center}
+}
+@media (max-width:900px){
+  .shell-body{flex-direction:column}
+  .sidebar{width:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:var(--traco) solid var(--linha);padding:var(--e2) var(--e3);gap:var(--e1)}
+  .nav-sec,.nav-novo{display:none}
+  .nav-item{min-height:var(--alvo)}
+  .nav-item[aria-current="page"]::before{left:var(--e2);right:var(--e2);top:auto;bottom:var(--e1);width:auto;height:var(--compasso)}
+  main{padding:var(--e4)}
+  .marca-play{min-height:var(--alvo)}
+  .marca-play .mono{display:none}
+  .btn,.btn-sm,.novas,.estados-btn,.input,.select{min-height:var(--alvo)}
+  .migalha a{min-height:var(--alvo);min-width:var(--alvo);display:inline-flex;align-items:center}
+  .btn-icone,.avatar{width:var(--alvo);height:var(--alvo)}
+  .topbar-dir{gap:var(--e1)}
+  .trow.head{display:none}
+  .trow{display:flex;flex-wrap:wrap;gap:var(--e2) var(--e3)}
+  .trow .nome{flex:1 1 100%}
+  .trow .chev{display:none}
+  .trow .acs{flex:1 1 100%;justify-content:flex-start}
+  .g-run .badge{order:-1}
+  .g-run .nome{flex:1 1 calc(100% - 140px)}
+  .g-perdida{display:grid}
+  .mp-status{grid-template-columns:minmax(0,1fr)}
+  .filtros .field{flex:1 1 calc(50% - var(--e2));min-width:0}
+  .filtros .field.busca{flex:1 1 100%}
+  .aba{padding:var(--e2) var(--e3)}
+  .telefone{width:100%;max-width:420px;border-radius:0;border:0;padding:0;background:transparent}
+  .tela{border-radius:var(--r-md);min-height:0}
+  .gaveta{width:100%}
+  .estados-btn{bottom:var(--e3);left:var(--e3)}
+}
+@media (max-width:520px){
+  .pag-h{align-items:flex-start}
+  .pauta-svg{height:64px}
+  .topbar-dir .btn span{display:none}
+  .topbar-dir .btn-secundario{width:var(--alvo);padding:0}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:0s!important;animation-iteration-count:1!important;transition-duration:0s!important}
+  .pauta-svg .batida.nova{stroke-dashoffset:0}
+  .badge.pulsa::before,.pauta-svg .n-rodando,.pauta-svg .n-fila,.mp-grande.vivo .ponto{animation:none;opacity:1}
+  .esq{animation:none}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar" data-aioson-id="topbar">
+    <a class="marca-play" href="#/execucoes" aria-label="Play Online, ir para Execuções">
+      <svg width="26" height="22" viewBox="0 0 26 22" aria-hidden="true"><rect x="0" y="3" width="2" height="16" fill="var(--produto)"/><g stroke="var(--linha-2)"><path d="M4 3h22M4 7h22M4 11h22M4 15h22M4 19h22"/></g><circle cx="11" cy="11" r="2.6" fill="var(--vivo)"/><circle cx="19" cy="7" r="2.6" fill="var(--marca)"/></svg>
+      <b>Play</b><span class="mono">prisma-01 · VPS própria</span>
+    </a>
+    <div class="topbar-dir">
+      <a class="btn btn-secundario btn-sm" href="#/celular" data-aioson-tour="celular" data-aioson-id="abrir-celular" aria-label="Prévia no celular"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg><span>Celular</span></a>
+      <button type="button" class="btn btn-fantasma btn-icone" data-act="tema" aria-label="Trocar para porcelana" data-aioson-id="trocar-tema"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button type="button" class="btn btn-fantasma btn-icone" data-act="tour" aria-label="Abrir o tour do protótipo" data-aioson-id="abrir-tour"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.4 2.3c-.6.3-.9.8-.9 1.4v.3M12 17h.01"/></svg></button>
+      <button type="button" class="avatar" data-act="conta" aria-haspopup="menu" aria-expanded="false" aria-label="Conta dona: Marina Duarte" data-aioson-id="menu-conta">MD</button>
+    </div>
+  </header>
+  <div class="shell-body">
+    <nav class="sidebar" aria-label="Principal" id="nav" data-aioson-id="navegacao"></nav>
+    <main id="main" tabindex="-1"></main>
+  </div>
+</div>
+<button type="button" class="estados-btn" data-act="estados" aria-haspopup="menu" data-aioson-id="alternar-estados">Protótipo · estados da tela</button>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="camada"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var pad = function (n) { return String(n).padStart(2, '0'); };
+  var fmt = function (m) { m = ((m % 1440) + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
+  var utc = function (m) { return fmt(m + 180) + ' UTC'; };
+  var reduz = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* armazenamento indisponível */ } }
+  function ler(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  /* ---------------- Ícones ---------------- */
+  var IC = {
+    apps: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+    catalogo: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
+    repo: '<circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="8" r="2.2"/><path d="M6 8.2v7.6M18 10.2c0 4-6 3-11 6"/>',
+    dominio: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/>',
+    servicos: '<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+    exec: '<path d="M2.5 6h19M2.5 10h19M2.5 14h19M2.5 18h19"/><circle cx="8" cy="12" r="1.8" fill="currentColor"/><circle cx="15" cy="8" r="1.8" fill="currentColor"/>',
+    sistema: '<path d="M3 12h4l2.5-6 5 12L17 12h4"/>',
+    play: '<path d="M7 5v14l11-7z"/>',
+    pausa: '<path d="M8 5v14M16 5v14"/>',
+    ajuste: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
+    retentar: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/>',
+    fechar: '<path d="M6 6l12 12M18 6 6 18"/>',
+    copiar: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+    chev: '<path d="m9 6 6 6-6 6"/>',
+    alerta: '<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4M12 17h.01"/>',
+    ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    lista: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+    sino: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'
+  };
+  function ic(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + IC[n] + '</svg>'; }
+
+  /* ---------------- Dados semeados ---------------- */
+  var S = {
+    agora: 14 * 60 + 37, seg: 0, hb: 'batendo',
+    faltou: { 842: 1, 843: 1 },
+    runs: [], seq: 0, novas: 0, pagina: 20, notaNova: null,
+    filtros: { estado: 'todos', origem: 'todas', app: 'todos', busca: '' },
+    apps: [
+      { slug: 'atendimento', nome: 'Atendimento', dominio: 'atendimento.clinicasorriso.com.br', manifest: '2.1' },
+      { slug: 'business-kit', nome: 'Business Kit', dominio: 'loja.prismadigital.com.br', manifest: '2.1' },
+      { slug: 'flow-deck', nome: 'Flow Deck', dominio: 'flow.prismadigital.com.br', manifest: '2.0' }
+    ],
+    agendas: [
+      { id: 's1', app: 'atendimento', nome: 'processar-fila', rota: 'POST /api/cron/process-queue', quando: 'a cada minuto', cron: '* * * * *', perdida: 'uma', sobrepor: 'pular', fuso: 'America/Sao_Paulo', ativa: true, proxima: function () { return S.agora + 1; } },
+      { id: 's2', app: 'atendimento', nome: 'lembretes-24h', rota: 'POST /api/cron/reminders', quando: 'a cada 15 minutos', cron: '*/15 * * * *', perdida: 'uma', sobrepor: 'pular', fuso: 'America/Sao_Paulo', ativa: true, proxima: function () { return Math.ceil((S.agora + 1) / 15) * 15; } },
+      { id: 's3', app: 'atendimento', nome: 'limpeza-sessoes', rota: 'POST /api/cron/cleanup', quando: 'todo dia às 03:30', cron: '30 3 * * *', perdida: 'pular', sobrepor: 'pular', fuso: 'America/Sao_Paulo', ativa: true, proxima: function () { return 3 * 60 + 30; } },
+      { id: 's4', app: 'business-kit', nome: 'processar-outbox', rota: 'POST /api/jobs/process-outbox', quando: 'a cada 5 minutos', cron: '*/5 * * * *', perdida: 'uma', sobrepor: 'pular', fuso: 'America/Sao_Paulo', ativa: true, proxima: function () { return Math.ceil((S.agora + 1) / 5) * 5; } }
+    ],
+    tarefas: [
+      { id: 't1', nome: 'Retentativa de certificado', det: 'loja.prismadigital.com.br em só-HTTP · tentativa 2 de 6', quando: '6 tentativas: 1 min, 5 min, 30 min, 1 h, 6 h, 24 h', proxima: '14:42', ativa: true },
+      { id: 't2', nome: 'Vigia de vencimento de certificados', det: '3 domínios', quando: 'a cada 6 horas', proxima: '20:00', ativa: true },
+      { id: 't3', nome: 'Revogação de credencial de IA', det: '0 pendências', quando: 'a cada 10 minutos', proxima: '14:40', ativa: true },
+      { id: 't4', nome: 'Retenção da auditoria', det: 'apaga registros com mais de 90 dias', quando: 'todo dia às 00:00 (03:00 UTC)', proxima: '00:00', ativa: true },
+      { id: 't5', nome: 'Backup do banco do Atendimento', det: 'MariaDB · leva o .env e a chave de cifra', quando: 'todo dia às 04:00', proxima: '04:00', ativa: true }
+    ],
+    filas: [
+      { id: 'q1', app: 'atendimento', nome: 'mensagens-whatsapp', consumidor: 'worker whatsapp-qr', prof: 3, estado: 'parada-worker', falhas: [{ id: 'f1', quando: '14:21', erro: 'O número +55 11 9····-0193 não tem WhatsApp', item: 'lembrete da consulta de 02/10 às 09:00' }] },
+      { id: 'q2', app: 'atendimento', nome: 'transcricoes', consumidor: 'rota POST /api/jobs/transcribe', prof: 0, estado: 'consumindo', falhas: [] },
+      { id: 'q3', app: 'business-kit', nome: 'outbox', consumidor: 'agenda processar-outbox', prof: 12, estado: 'consumindo', falhas: [{ id: 'f2', quando: '14:36', erro: 'HTTP 500 do provedor de pagamento', item: 'evento pedido.pago #4821' }, { id: 'f3', quando: '14:36', erro: 'HTTP 500 do provedor de pagamento', item: 'evento pedido.pago #4822' }] }
+    ],
+    workers: [
+      { id: 'w1', app: 'atendimento', nome: 'whatsapp-qr', cmd: 'node worker/whatsapp.js', mem: '256 MB', reinicios: 5, estado: 'crash' }
+    ],
+    limites: { atendimento: { max: 10, min: '1', conc: 2 }, 'business-kit': { max: 10, min: '1', conc: 1 }, 'flow-deck': { max: 10, min: '5', conc: 1 } },
+    atencao: [
+      { id: 'a1', tipo: 'falha', titulo: 'processar-outbox falhou 3 vezes', meta: 'Business Kit · 14:36 · HTTP 500', acao: 'Retentar', acao2: 'Ver saída' },
+      { id: 'a2', tipo: 'decisao', titulo: 'whatsapp-qr parou: 5 reinícios em 60 s', meta: 'Atendimento · worker · 14:29 · sessão expirada (401) · 3 mensagens esperando', acao: 'Religar', acao2: 'Manter parado', acao3: 'Ver logs' },
+      { id: 'a3', tipo: 'aviso', titulo: 'loja.prismadigital.com.br segue só em HTTP', meta: 'certificado · tentativa 2 de 6 · próxima às 14:42', acao: 'Ver tarefa', acao2: null }
+    ]
+  };
+  var MAPA = {
+    s1: { app: 'atendimento', origem: 'app' }, s2: { app: 'atendimento', origem: 'app' }, s3: { app: 'atendimento', origem: 'app' }, s4: { app: 'business-kit', origem: 'app' },
+    t1: { app: null, origem: 'sistema' }, t2: { app: null, origem: 'sistema' }, t3: { app: null, origem: 'sistema' }, t4: { app: null, origem: 'sistema' }, t5: { app: 'atendimento', origem: 'sistema' }
+  };
+  var LINHA = { t1: 0, t2: 0, t3: 0, t4: 0, t5: 0, s2: 1, s1: 2, s3: 2, s4: 3 };
+
+  function add(o) {
+    var r = { id: 'r' + (++S.seq), tent: 1, max: 3, dur: 800, saida: [] };
+    for (var k in o) r[k] = o[k];
+    S.runs.push(r); return r;
+  }
+  function semear() {
+    for (var m = S.agora - 59; m <= S.agora; m++) {
+      if (S.faltou[m]) {
+        add({ ref: 's1', m: m, estado: 'perdida', dur: 0, saida: ['A batida das ' + fmt(m) + ' não chegou: o core estava reiniciando (deploy do painel).', 'Política da agenda: recuperar uma vez.'] });
+        continue;
+      }
+      if (m === S.agora) add({ ref: 's1', m: m, estado: 'rodando', dur: 0, saida: ['Lendo a fila de mensagens recebidas...'] });
+      else if (m === 858) add({ ref: 's1', m: m, estado: 'ok', dur: 84000, saida: ['41 mensagens recebidas processadas.', 'Execução lenta: 84 s de um limite de 90 s.'] });
+      else if (m === 859) add({ ref: 's1', m: m, estado: 'pulada', dur: 0, saida: ['Pulada: a execução das 14:18 ainda estava rodando.', 'Política de sobreposição: pular.'] });
+      else if (m === 844) add({ ref: 's1', m: m, estado: 'ok', dur: 2100, recuperada: true, saida: ['Recuperação das batidas perdidas das 14:02 e 14:03.', '17 mensagens acumuladas processadas.'] });
+      else add({ ref: 's1', m: m, estado: 'ok', dur: 400 + ((m * 37) % 900), saida: [((m * 7) % 9) + ' mensagens recebidas processadas.', 'A fila terminou vazia.'] });
+      if (m % 15 === 0) {
+        if (m === 840) add({ ref: 's2', m: m, estado: 'tempo', dur: 120000, saida: ['Enviando lembretes de consulta para amanhã...', 'O provedor de WhatsApp não respondeu em 120 s.', 'Estourou o tempo limite da agenda (120 s).'] });
+        else add({ ref: 's2', m: m, estado: 'ok', dur: 5200, saida: ['14 lembretes de consulta enviados para amanhã.'] });
+      }
+      if (m % 5 === 0) {
+        if (m === 870) add({ ref: 's4', m: m, estado: 'falhou', dur: 30000, tent: 1, saida: ['POST /api/jobs/process-outbox', 'HTTP 500 · o provedor de pagamento recusou a conexão.', 'Nova tentativa em 1 min (backoff 1 min, 5 min, 30 min).'] });
+        else if (m === 875) add({ ref: 's4', m: m, estado: 'pulada', dur: 0, saida: ['Pulada: a retentativa da execução das 14:30 estava agendada para as 14:36.'] });
+        else add({ ref: 's4', m: m, estado: 'ok', dur: 1800, saida: ['3 eventos publicados do outbox.'] });
+      }
+      if (m === 871) add({ ref: 's4', m: m, estado: 'falhou', dur: 30000, tent: 2, saida: ['Tentativa 2 de 3.', 'HTTP 500 · o provedor de pagamento recusou a conexão.', 'Nova tentativa em 5 min.'] });
+      if (m === 876) add({ ref: 's4', m: m, estado: 'falhou', dur: 30000, tent: 3, saida: ['Tentativa 3 de 3.', 'HTTP 500 · o provedor de pagamento recusou a conexão.', 'Sem novas tentativas: 2 eventos ficaram nas falhas da fila outbox.'] });
+      if (m % 10 === 0) add({ ref: 't3', m: m, estado: 'ok', dur: 300, saida: ['0 revogações pendentes.'] });
+      if (m === 840) add({ ref: 't2', m: m, estado: 'ok', dur: 900, saida: ['3 certificados conferidos. Próximo vencimento: 28/11.'] });
+      if (m === 852) add({ ref: 't1', m: m, estado: 'retentando', dur: 4100, tent: 2, max: 6, saida: ['ACME: o DNS de loja.prismadigital.com.br não aponta para esta VPS.', 'O domínio continua em só-HTTP.', 'Próxima tentativa às 14:42 (backoff de 30 min).'] });
+    }
+  }
+  semear();
+
+  function info(r) {
+    var mp = MAPA[r.ref], ag = S.agendas.find(function (a) { return a.id === r.ref; }), ta = S.tarefas.find(function (t) { return t.id === r.ref; });
+    var app = mp.app ? S.apps.find(function (a) { return a.slug === mp.app; }) : null;
+    return { nome: ag ? ag.nome : ta.nome, alvo: ag ? ag.rota : 'tarefa interna do Play', origem: mp.origem, app: app, agenda: ag, tarefa: ta };
+  }
+  var ROT = { ok: ['ok', 'vivo'], falhou: ['falhou', 'perigo'], retentando: ['retentando', 'aviso'], rodando: ['rodando', 'vivo'], fila: ['na fila', 'neutro'], pulada: ['pulada', 'neutro'], perdida: ['perdida', 'aviso'], cancelada: ['cancelada', 'neutro'], tempo: ['estourou o tempo', 'perigo'] };
+  function badge(est) {
+    var r = ROT[est];
+    var oco = (est === 'pulada' || est === 'perdida' || est === 'cancelada') ? ' data-oco' : '';
+    var pul = (est === 'rodando' || est === 'fila') ? ' pulsa' : '';
+    return '<span class="badge' + pul + '" data-tom="' + r[1] + '"' + oco + '>' + r[0] + '</span>';
+  }
+  function tomLinha(est) { return (est === 'falhou' || est === 'tempo') ? ' data-tom="perigo"' : (est === 'retentando' || est === 'perdida') ? ' data-tom="aviso"' : ''; }
+  function dur(ms, est) {
+    if (est === 'rodando' || est === 'fila') return '…';
+    if (!ms) return '0 s';
+    if (ms < 1000) return ms + ' ms';
+    if (ms < 60000) return (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+    return Math.floor(ms / 60000) + ' min ' + Math.round((ms % 60000) / 1000) + ' s';
+  }
+
+  /* ---------------- Pauta do relógio ---------------- */
+  function pauta(opts) {
+    opts = opts || {};
+    var W = 640, x0 = 14, x1 = W - 6, ini = S.agora - 59, passo = (x1 - x0) / 59;
+    var ys = [16, 24, 32, 40, 48];
+    var s = '<svg class="pauta-svg" viewBox="0 0 ' + W + ' 64" preserveAspectRatio="none" role="img" aria-label="' + esc(resumoPauta()) + '">';
+    s += '<rect class="compasso" x="0" y="16" width="2" height="32"/>';
+    ys.forEach(function (y) { s += '<line class="linha5" x1="6" x2="' + W + '" y1="' + y + '" y2="' + y + '"/>'; });
+    var parado = S.hb === 'parado', atras = S.hb === 'atrasado';
+    s += '<g class="historico">';
+    for (var i = 0; i < 60; i++) {
+      var m = ini + i, x = x0 + i * passo;
+      var semBatida = S.faltou[m] || (parado && i > 52) || (atras && i > 56);
+      if (semBatida) s += '<rect class="vao" x="' + (x - passo / 2 + 1).toFixed(1) + '" y="12" width="' + (passo - 2).toFixed(1) + '" height="40" rx="2"><title>' + fmt(m) + ' · batida não chegou</title></rect>';
+      else s += '<line class="batida' + (i === 59 && opts.animar && !reduz ? ' nova' : '') + '" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="10" y2="54"/>';
+    }
+    s += '</g>';
+    if (!opts.semNotas) {
+      S.runs.forEach(function (r) {
+        if (r.m < ini || r.m > S.agora) return;
+        if (opts.app && MAPA[r.ref].app !== opts.app) return;
+        var x = x0 + (r.m - ini) * passo, y = ys[LINHA[r.ref]];
+        var inf = info(r);
+        var cls = 'nota n-' + r.estado + (S.notaNova === r.id ? ' cai' : '');
+        s += '<circle class="' + cls + '" data-act="abrir-exec" data-id="' + r.id + '" cx="' + x.toFixed(1) + '" cy="' + y + '" r="3.4"><title>' + fmt(r.m) + ' · ' + esc(inf.nome) + ' · ' + ROT[r.estado][0] + '</title></circle>';
+      });
+      /* agenda pausada: a linha dela fica em silêncio, com uma pausa vazada no lugar da próxima nota */
+      S.agendas.forEach(function (ag) {
+        if (ag.ativa || (opts.app && ag.app !== opts.app) || ag.id === 's3') return;
+        s += '<circle class="silencio" cx="' + (x1 + 3).toFixed(1) + '" cy="' + ys[LINHA[ag.id]] + '" r="3.4"><title>' + esc(ag.nome) + ' pausada</title></circle>';
+      });
+    }
+    s += '<text class="rotulo" x="14" y="63">' + fmt(ini) + '</text><text class="rotulo" x="' + (W - 6) + '" y="63" text-anchor="end">' + fmt(S.agora) + ' agora</text>';
+    return s + '</svg>';
+  }
+  function janela(app) { var ini = S.agora - 59; return S.runs.filter(function (r) { return r.m >= ini && (!app || MAPA[r.ref].app === app); }); }
+  function contas(app) {
+    var j = janela(app), c = { total: j.length, ok: 0, falha: 0, pulada: 0 };
+    j.forEach(function (r) { if (r.estado === 'ok') c.ok++; else if (r.estado === 'falhou' || r.estado === 'tempo') c.falha++; else if (r.estado === 'pulada' || r.estado === 'perdida') c.pulada++; });
+    return c;
+  }
+  function resumoPauta() { var c = contas(); return 'Pauta do relógio, últimos 60 minutos: ' + c.total + ' execuções, ' + c.falha + ' falhas, 2 batidas perdidas às 14:02 e 14:03.'; }
+  function blocoPauta(opts) {
+    opts = opts || {};
+    var c = contas(opts.app), nomeApp = opts.app ? S.apps.find(function (a) { return a.slug === opts.app; }).nome : null;
+    return '<section class="card pauta-card" data-aioson-primary data-aioson-tour="pauta" data-aioson-id="pauta-relogio" aria-labelledby="t-pauta">' +
+      '<div class="pauta-h"><p class="eyebrow" id="t-pauta">Pauta do relógio · ' + (nomeApp ? nomeApp + ' · ' : '') + 'últimos 60 min</p>' +
+      '<div class="pauta-kpis mono" data-vivo="kpis">' + kpis(c) + '</div></div>' +
+      '<p class="sub">Cada risco é uma batida do marca-passo, o cron do Linux chamando o Play a cada minuto. Cada bolinha é algo que rodou ' + (nomeApp ? 'no ' + nomeApp : 'nesta VPS') + '; toque para ver o resultado.</p>' +
+      '<div data-vivo="pauta">' + pauta(opts) + '</div>' +
+      '<div class="pauta-leg"><span><i class="l-ok"></i>ok</span><span><i class="l-falhou"></i>falhou</span><span><i class="l-ret"></i>retentando</span><span><i class="l-pul"></i>pulada ou perdida</span><span><i class="l-vao"></i>batida não chegou</span><span>linhas: sistema · lembretes · fila do atendimento · outbox</span></div>' +
+      '</section>';
+  }
+  function kpis(c) { return '<span><b>' + c.total + '</b> execuções</span><span><b>' + c.ok + '</b> ok</span><span class="k-falha"><b>' + c.falha + '</b> falharam</span><span><b>' + c.pulada + '</b> puladas ou perdidas</span><span>última batida <b data-vivo="batida">' + fmt(S.agora) + ':' + pad(S.seg) + '</b></span>'; }
+
+  /* ---------------- Navegação ---------------- */
+  var NAV = [
+    { sec: 'Publicar' },
+    { href: '#/apps', rot: 'Apps', ic: 'apps', casa: /^\/apps/ },
+    { href: '#/fora/catalogo', rot: 'Catálogo', ic: 'catalogo', casa: /^\/fora\/catalogo/ },
+    { href: '#/fora/repositorio', rot: 'Repositório', ic: 'repo', casa: /^\/fora\/repositorio/ },
+    { href: '#/fora/dominios', rot: 'Domínios', ic: 'dominio', casa: /^\/fora\/dominios/ },
+    { href: '#/fora/servicos', rot: 'Serviços', ic: 'servicos', casa: /^\/fora\/servicos/ },
+    { sec: 'Trabalho de fundo' },
+    { href: '#/execucoes', rot: 'Execuções', ic: 'exec', casa: /^\/execucoes/, novo: true },
+    { href: '#/sistema', rot: 'Marca-passo', ic: 'sistema', casa: /^\/sistema/, novo: true }
+  ];
+  function desenhaNav(caminho) {
+    $('#nav').innerHTML = NAV.map(function (n) {
+      if (n.sec) return '<p class="nav-sec">' + n.sec + '</p>';
+      var at = n.casa.test(caminho) ? ' aria-current="page"' : '';
+      return '<a class="nav-item" href="' + n.href + '"' + at + '>' + ic(n.ic) + '<span>' + n.rot + '</span>' + (n.novo ? '<span class="nav-novo">novo</span>' : '') + '</a>';
+    }).join('');
+  }
+  function lerRota() {
+    var h = location.hash.replace(/^#/, '') || '/execucoes';
+    var partes = h.split('?'), q = {};
+    (partes[1] || '').split('&').forEach(function (p) { if (!p) return; var kv = p.split('='); q[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || ''); });
+    return { caminho: partes[0], q: q };
+  }
+
+  /* ---------------- Telas ---------------- */
+  function cab(migalha, titulo, sub, acoes) {
+    return '<header class="pag-h"><div class="tit">' + (migalha ? '<nav class="migalha" aria-label="Caminho">' + migalha + '</nav>' : '') + '<h1>' + titulo + '</h1>' + (sub ? '<p class="sub">' + sub + '</p>' : '') + '</div>' + (acoes ? '<div class="acoes">' + acoes + '</div>' : '') + '</header>';
+  }
+  function telaExecucoes(q) {
+    var st = q.state;
+    var h = cab(null, 'Execuções', 'Tudo que o Play rodou sozinho nesta VPS, com o resultado de cada vez.', '<a class="btn btn-secundario" href="#/sistema">' + ic('sistema') + 'Marca-passo</a>');
+    if (st === 'denied') {
+      return h + '<section class="card estado erro" data-state="error" role="alert"><h2>Só a conta dona vê as execuções</h2><p>Você entrou com uma conta de funcionário do workspace. As execuções mostram rotas, saídas e erros dos apps, então ficam com quem administra esta instalação.</p><div class="acs"><a class="btn btn-secundario" href="#/execucoes">Entrar como dona</a></div></section>';
+    }
+    h += blocoPauta({ semNotas: st === 'empty' || st === 'loading' });
+    if (st === 'loading') {
+      h += '<section class="card" data-state="loading" aria-busy="true" aria-label="Carregando o histórico"><div class="filtros"><span class="sub">Carregando o histórico…</span></div>' +
+        [0, 1, 2, 3, 4, 5].map(function () { return '<div class="trow g-run skeleton"><div class="esq"></div><div class="esq"></div><div class="esq"></div><div class="esq"></div><div class="esq"></div><div class="esq"></div><span></span></div>'; }).join('') + '</section>';
+      return h;
+    }
+    if (st === 'empty') {
+      h += '<section class="card estado empty-state" data-state="empty"><svg class="ilus" viewBox="0 0 120 44" aria-hidden="true"><rect x="0" y="6" width="2" height="32" fill="var(--produto)"/><g stroke="var(--linha-2)"><path d="M6 6h114M6 14h114M6 22h114M6 30h114M6 38h114"/></g><g stroke="var(--produto)" opacity=".5"><path d="M20 2v40M40 2v40M60 2v40M80 2v40M100 2v40"/></g></svg>' +
+        '<h2>Nenhuma execução ainda</h2><p>O marca-passo já está batendo. A primeira execução aparece aqui assim que um app declarar uma agenda no manifest ou uma tarefa do sistema rodar.</p>' +
+        '<div class="acs"><a class="btn btn-secundario" href="#/apps">Ver apps</a><a class="btn btn-fantasma" href="#/apps/flow-deck/agendas">Como um app declara agendas</a></div></section>';
+      return h;
+    }
+    h += widgets();
+    if (st === 'error') {
+      h += '<section class="card estado erro error-state" data-state="error" role="alert"><h2>Não foi possível ler o histórico</h2><p>O core não respondeu em 127.0.0.1:5181 em 10 s. As agendas continuam rodando pelo marca-passo; só a leitura desta lista falhou.</p><div class="acs"><button type="button" class="btn btn-secundario" data-act="recarregar">' + ic('retentar') + 'Tentar de novo</button></div></section>';
+      return h;
+    }
+    h += '<section class="card" aria-label="Lista de execuções" data-aioson-tour="lista" data-aioson-id="lista-execucoes">' + filtros() + '<div data-vivo="lista">' + lista() + '</div></section>';
+    return h;
+  }
+  function widgets() {
+    var at = S.atencao;
+    var gate = '<article class="widget w-gate" data-aioson-tour="precisa" data-aioson-id="w-precisa" aria-label="Precisa de você"><p class="eyebrow">Precisa de você</p>' +
+      '<div class="w-num" data-vivo="n-atencao">' + at.length + ' <span>' + (at.length === 1 ? 'item' : 'itens') + '</span></div>' + listaAtencao() + '</article>';
+    var qtd = S.filas.reduce(function (a, f) { return a + f.prof; }, 0);
+    var w1 = S.workers[0];
+    return '<section class="widgets" aria-label="Resumo do trabalho de fundo">' + gate +
+      '<a class="widget" href="#/sistema" data-aioson-id="w-marcapasso"><p class="eyebrow">Marca-passo</p><div class="w-num ' + (S.hb === 'batendo' ? 'vivo">Batendo' : S.hb === 'atrasado' ? 'aviso">Atrasado' : 'perigo">Parado') + '</div><p class="w-sub mono">2 batidas perdidas nas últimas 24 h · ontem 0</p></a>' +
+      '<a class="widget" href="#/apps/atendimento/agendas" data-aioson-tour="app" data-aioson-id="w-agendas"><p class="eyebrow">Agendas dos apps</p><div class="w-num">4 <span>agendas em 2 apps</span></div><p class="w-sub">77 execuções previstas na próxima hora</p></a>' +
+      '<a class="widget" href="#/apps" data-aioson-id="w-filas"><p class="eyebrow">Filas</p><div class="w-num">' + qtd + ' <span>itens esperando</span></div><p class="w-sub">' + S.filas.filter(function (f) { return f.prof; }).map(function (f) { return f.nome + ' ' + f.prof; }).join(' · ') + (w1.estado === 'crash' ? ' · mensagens-whatsapp parada: worker fora' : '') + '</p></a>' +
+      '</section>';
+  }
+  function listaAtencao() {
+    if (!S.atencao.length) return '<p class="att-vazio">Nada precisa de você agora. Falhas novas e decisões aparecem aqui e no celular.</p>';
+    return '<ul class="att">' + S.atencao.map(function (a) {
+      return '<li data-att="' + a.id + '"><div class="txt"><b>' + esc(a.titulo) + '</b><span class="mono">' + esc(a.meta) + '</span></div><div class="acs">' +
+        '<button type="button" class="btn btn-sm ' + (a.tipo === 'aviso' ? 'btn-secundario' : 'btn-primario') + '" data-act="att" data-id="' + a.id + '" data-op="1">' + esc(a.acao) + '</button>' +
+        (a.acao2 ? '<button type="button" class="btn btn-sm btn-fantasma" data-act="att" data-id="' + a.id + '" data-op="2">' + esc(a.acao2) + '</button>' : '') +
+        (a.acao3 ? '<button type="button" class="btn btn-sm btn-fantasma" data-act="att" data-id="' + a.id + '" data-op="3">' + esc(a.acao3) + '</button>' : '') +
+        '</div></li>';
+    }).join('') + '</ul>';
+  }
+  function filtros() {
+    var f = S.filtros;
+    var op = function (v, r, atual) { return '<option value="' + v + '"' + (v === atual ? ' selected' : '') + '>' + r + '</option>'; };
+    return '<div class="filtros" role="search">' +
+      '<div class="field"><label for="f-estado">Estado</label><select class="select" id="f-estado" data-filtro="estado">' + op('todos', 'Todos', f.estado) + op('falhou', 'Falhou', f.estado) + op('retentando', 'Retentando', f.estado) + op('tempo', 'Estourou o tempo', f.estado) + op('rodando', 'Rodando ou na fila', f.estado) + op('pulada', 'Pulada ou perdida', f.estado) + op('ok', 'Ok', f.estado) + op('cancelada', 'Cancelada', f.estado) + '</select></div>' +
+      '<div class="field"><label for="f-origem">Origem</label><select class="select" id="f-origem" data-filtro="origem">' + op('todas', 'Todas', f.origem) + op('app', 'Agenda de app', f.origem) + op('sistema', 'Tarefa do sistema', f.origem) + '</select></div>' +
+      '<div class="field"><label for="f-app">App</label><select class="select" id="f-app" data-filtro="app">' + op('todos', 'Todos', f.app) + S.apps.map(function (a) { return op(a.slug, a.nome, f.app); }).join('') + '</select></div>' +
+      '<div class="field busca"><label for="f-busca">Buscar</label><input class="input" id="f-busca" type="search" inputmode="search" autocomplete="off" maxlength="60" placeholder="Agenda, rota ou texto da saída" value="' + esc(f.busca) + '" data-filtro="busca"></div>' +
+      '</div>';
+  }
+  function filtradas(appFixo) {
+    var f = S.filtros, b = f.busca.trim().toLowerCase();
+    return S.runs.slice().reverse().filter(function (r) {
+      var mp = MAPA[r.ref], inf = info(r);
+      if (appFixo) return mp.app === appFixo;
+      if (f.estado !== 'todos') {
+        if (f.estado === 'rodando' && !(r.estado === 'rodando' || r.estado === 'fila')) return false;
+        if (f.estado === 'pulada' && !(r.estado === 'pulada' || r.estado === 'perdida')) return false;
+        if (f.estado !== 'rodando' && f.estado !== 'pulada' && r.estado !== f.estado) return false;
+      }
+      if (f.origem !== 'todas' && mp.origem !== f.origem) return false;
+      if (f.app !== 'todos' && mp.app !== f.app) return false;
+      if (b && (inf.nome + ' ' + inf.alvo + ' ' + r.saida.join(' ')).toLowerCase().indexOf(b) < 0) return false;
+      return true;
+    });
+  }
+  function linhaRun(r) {
+    var inf = info(r);
+    return '<button type="button" class="trow g-run" data-act="abrir-exec" data-id="' + r.id + '" data-run="' + r.id + '"' + tomLinha(r.estado) + '>' + badge(r.estado) +
+      '<span class="nome"><b>' + esc(inf.nome) + '</b><span class="mono">' + (inf.app ? esc(inf.app.slug) + ' · ' : 'sistema · ') + esc(inf.alvo) + '</span></span>' +
+      '<span class="m">' + (inf.origem === 'app' ? 'app' : 'sistema') + '</span><span class="m">' + fmt(r.m) + '</span><span class="m">' + dur(r.dur, r.estado) + '</span><span class="m">tent. ' + r.tent + '/' + r.max + '</span><span class="chev">' + ic('chev') + '</span></button>';
+  }
+  function lista(appFixo) {
+    var todas = filtradas(appFixo), mostra = todas.slice(0, appFixo ? 15 : S.pagina);
+    var head = '<div class="trow g-run head" aria-hidden="true"><span>Estado</span><span>Agenda</span><span>Origem</span><span>Início</span><span>Duração</span><span>Tent.</span><span></span></div>';
+    var cont = appFixo ? '' : '<div class="contagem"><span>Mostrando ' + mostra.length + ' de ' + todas.length + ' execuções · horário de Brasília</span>' + (S.novas ? '<button type="button" class="novas" data-act="mostrar-novas">' + S.novas + (S.novas === 1 ? ' execução nova' : ' execuções novas') + ' · mostrar</button>' : '') + '</div>';
+    if (!todas.length) return cont + '<div class="estado no-results" data-state="empty"><h2>Nenhuma execução com esses filtros</h2><p>Troque o estado, a origem ou o texto da busca.</p><div class="acs"><button type="button" class="btn btn-secundario" data-act="limpar-filtros">Limpar filtros</button></div></div>';
+    var mais = (!appFixo && todas.length > mostra.length) ? '<div class="mais"><button type="button" class="btn btn-secundario" data-act="mais">Carregar mais 20</button></div>' : '';
+    return cont + head + mostra.map(linhaRun).join('') + mais;
+  }
+
+  function telaApps() {
+    var h = cab(null, 'Apps', 'Os apps desta VPS e o trabalho de fundo que cada um declarou.', '');
+    h += '<section class="card" aria-label="Apps instalados"><div class="trow g-app head" aria-hidden="true"><span>App</span><span>Estado</span><span>Agendas</span><span>Filas</span><span>Workers</span><span>Atenção</span><span></span></div>' +
+      S.apps.map(function (a) {
+        var ag = S.agendas.filter(function (x) { return x.app === a.slug; }).length, fi = S.filas.filter(function (x) { return x.app === a.slug; }).length, wo = S.workers.filter(function (x) { return x.app === a.slug; });
+        var alerta = a.slug === 'business-kit' && S.atencao.some(function (x) { return x.id === 'a1'; }) ? '<span class="badge" data-tom="perigo">outbox falhou</span>' : (wo.some(function (w) { return w.estado === 'crash'; }) ? '<span class="badge" data-tom="aviso">worker parado</span>' : '<span class="sub">nada</span>');
+        return '<a class="trow g-app" href="#/apps/' + a.slug + '/agendas"><span class="nome"><b>' + a.nome + '</b><span class="mono">' + a.dominio + '</span></span><span class="badge" data-tom="vivo">rodando</span><span class="m">' + ag + (ag === 1 ? ' agenda' : ' agendas') + '</span><span class="m">' + fi + (fi === 1 ? ' fila' : ' filas') + '</span><span class="m">' + wo.length + (wo.length === 1 ? ' worker' : ' workers') + '</span><span>' + alerta + '</span><span class="chev">' + ic('chev') + '</span></a>';
+      }).join('') + '</section>';
+    return h;
+  }
+  function telaApp(slug, aba) {
+    var a = S.apps.find(function (x) { return x.slug === slug; });
+    if (!a) return telaFora('app');
+    var ags = S.agendas.filter(function (x) { return x.app === slug; }), fis = S.filas.filter(function (x) { return x.app === slug; }), wos = S.workers.filter(function (x) { return x.app === slug; });
+    var h = cab('<a href="#/apps">Apps</a><span aria-hidden="true">/</span><span>' + a.nome + '</span>', a.nome, '<span class="mono">' + a.dominio + '</span> · manifest ' + a.manifest, '<button type="button" class="btn btn-secundario" data-act="limites" data-app="' + slug + '">' + ic('ajuste') + 'Limites</button>');
+    var abas = [['agendas', 'Agendas', ags.length], ['filas', 'Filas', fis.length], ['workers', 'Workers', wos.length], ['execucoes', 'Execuções', null]];
+    h += '<nav class="abas" aria-label="Seções do app">' + abas.map(function (b) { return '<a class="aba" href="#/apps/' + slug + '/' + b[0] + '"' + (b[0] === aba ? ' aria-current="page"' : '') + '>' + b[1] + (b[2] !== null ? '<span class="n">' + b[2] + '</span>' : '') + '</a>'; }).join('') + '</nav>';
+    if (aba === 'filas') h += abaFilas(a, fis);
+    else if (aba === 'workers') h += abaWorkers(a, wos);
+    else if (aba === 'execucoes') h += blocoPauta({ app: slug }) + '<section class="card" aria-label="Execuções do app">' + lista(slug) + '</section>';
+    else h += abaAgendas(a, ags);
+    return h;
+  }
+  function trechoManifest(a, ags) {
+    if (!ags.length) {
+      return '{\n  "manifest_schema_version": "2.1",\n  "schedules": [\n    { "name": "gerar-resumo", "route": "/api/cron/digest",\n      "every": "1h", "missed": "catch_up_once", "overlap": "skip" }\n  ]\n}';
+    }
+    var linhas = ags.map(function (g) { return '    { "name": "' + g.nome + '", "route": "' + g.rota.replace('POST ', '') + '",\n      "cron": "' + g.cron + '", "missed": "' + (g.perdida === 'uma' ? 'catch_up_once' : g.perdida === 'todas' ? 'run_all' : 'skip') + '", "overlap": "' + (g.sobrepor === 'pular' ? 'skip' : 'queue') + '" }'; });
+    var extra = a.slug === 'atendimento' ? ',\n  "queues": [ { "name": "mensagens-whatsapp", "consumer": "worker:whatsapp-qr" } ],\n  "workers": [ { "name": "whatsapp-qr", "command": "node worker/whatsapp.js", "memory": "256M" } ]' : '';
+    return '{\n  "manifest_schema_version": "' + a.manifest + '",\n  "schedules": [\n' + linhas.join(',\n') + '\n  ]' + extra + '\n}';
+  }
+  function abaAgendas(a, ags) {
+    if (!ags.length) {
+      return '<section class="card estado empty-state" data-state="empty"><h2>' + esc(a.nome) + ' não declarou agendas</h2><p>Para pedir trabalho de fundo, o app declara as agendas no manifest. O Play passa a chamar cada rota no horário, com segredo próprio, histórico e limites.</p></section>' +
+        '<section class="card"><div class="card-h"><p class="eyebrow">Exemplo de declaração</p><span class="sub">formato provisório do manifest</span></div><div class="card-b"><pre class="saida">' + esc(trechoManifest(a, [])) + '</pre></div></section>';
+    }
+    var linhas = ags.map(function (g) {
+      var ult = S.runs.slice().reverse().find(function (r) { return r.ref === g.id; });
+      return '<div class="trow g-sched" data-agenda="' + g.id + '"' + (g.ativa ? '' : ' data-tom="aviso"') + '><span class="nome"><b>' + g.nome + '</b><span class="mono">' + g.rota + '</span></span>' +
+        '<span class="nome"><span>' + g.quando + '</span><span class="mono">' + g.cron + ' · ' + (g.fuso === 'UTC' ? 'UTC' : g.fuso.split('/')[1].replace('_', ' ')) + '</span></span>' +
+        '<span class="m">' + (g.ativa ? fmt(g.proxima()) : 'pausada') + '</span><span>' + (ult ? badge(ult.estado) : '<span class="sub">nunca rodou</span>') + '</span>' +
+        '<span>' + (g.ativa ? '<span class="badge" data-tom="vivo">ativa</span>' : '<span class="badge" data-oco>pausada</span>') + '</span>' +
+        '<span class="acs"><button type="button" class="btn btn-sm btn-secundario" data-act="rodar-agenda" data-id="' + g.id + '"' + (g.ativa ? '' : ' disabled aria-disabled="true"') + '>' + ic('play') + 'Rodar agora</button>' +
+        '<button type="button" class="btn btn-sm btn-fantasma" data-act="pausar-agenda" data-id="' + g.id + '">' + (g.ativa ? ic('pausa') + 'Pausar' : ic('play') + 'Retomar') + '</button>' +
+        '<button type="button" class="btn btn-sm btn-fantasma btn-icone" data-act="ajustar-agenda" data-id="' + g.id + '" aria-label="Ajustar ' + g.nome + '">' + ic('ajuste') + '</button></span></div>';
+    }).join('');
+    return blocoPauta({ app: a.slug }) +
+      '<section class="card" aria-label="Agendas declaradas"><div class="trow g-sched head" aria-hidden="true"><span>Agenda</span><span>Quando</span><span>Próxima</span><span>Última</span><span>Estado</span><span></span></div>' + linhas +
+      '<div class="card-b"><p class="sub">Agendas declaradas não se excluem pelo painel: somem quando o app remove a declaração e é atualizado. Aqui você pausa, roda na hora e ajusta fuso e políticas.</p></div></section>' +
+      '<details class="card"><summary class="card-h" style="cursor:pointer;padding-bottom:var(--e4)"><span class="eyebrow">Como o app declarou</span><span class="sub">trecho do manifest do app, versão ' + a.manifest + '</span></summary><div class="card-b"><pre class="saida">' + esc(trechoManifest(a, ags)) + '</pre></div></details>';
+  }
+  function abaFilas(a, fis) {
+    if (!fis.length) return '<section class="card estado empty-state" data-state="empty"><h2>Nenhuma fila declarada</h2><p>' + esc(a.nome) + ' não usa filas do Play. Quando um app declara uma fila, ela aparece aqui com a profundidade e as falhas.</p></section>';
+    return '<section class="card" aria-label="Filas do app"><div class="trow g-queue head" aria-hidden="true"><span>Fila</span><span>Esperando</span><span>Estado</span><span></span></div>' + fis.map(function (f) {
+      var est = f.estado === 'consumindo' ? '<span class="badge" data-tom="vivo">consumindo</span>' : f.estado === 'pausada' ? '<span class="badge" data-oco>pausada</span>' : '<span class="badge" data-tom="aviso">worker fora</span>';
+      var falhas = f.falhas.length ? '<div class="sub-falhas"><p class="sub titulo-falhas">' + f.falhas.length + (f.falhas.length === 1 ? ' falha definitiva' : ' falhas definitivas') + '</p>' + f.falhas.map(function (x) { return '<div class="falha"><span><b class="mono">' + x.quando + '</b> · ' + esc(x.item) + ' · ' + esc(x.erro) + '</span><button type="button" class="btn btn-sm btn-fantasma" data-act="descartar-falha" data-fila="' + f.id + '" data-id="' + x.id + '">Descartar</button></div>'; }).join('') + '</div>' : '';
+      return '<div class="trow g-queue"' + (f.estado === 'consumindo' ? '' : ' data-tom="aviso"') + '><span class="nome"><b>' + f.nome + '</b><span class="mono">consumida por ' + f.consumidor + '</span></span><span class="m">' + f.prof + ' itens</span><span>' + est + '</span>' +
+        '<span class="acs"><button type="button" class="btn btn-sm btn-fantasma" data-act="pausar-fila" data-id="' + f.id + '">' + (f.estado === 'pausada' ? ic('play') + 'Retomar consumo' : ic('pausa') + 'Pausar consumo') + '</button>' +
+        '<button type="button" class="btn btn-sm btn-secundario" data-act="reprocessar" data-id="' + f.id + '"' + (f.falhas.length ? '' : ' disabled aria-disabled="true"') + '>' + ic('retentar') + 'Reprocessar falhas</button>' +
+        '<button type="button" class="btn btn-sm btn-perigo-sec" data-act="esvaziar" data-id="' + f.id + '"' + (f.prof ? '' : ' disabled aria-disabled="true"') + '>Esvaziar</button></span></div>' + falhas;
+    }).join('') + '</section>';
+  }
+  function abaWorkers(a, wos) {
+    if (!wos.length) return '<section class="card estado empty-state" data-state="empty"><h2>Nenhum worker declarado</h2><p>Workers são processos de fundo sem porta, como o que mantém o WhatsApp por QR conectado. ' + esc(a.nome) + ' não declarou nenhum.</p></section>';
+    return '<section class="card" aria-label="Workers do app"><div class="trow g-worker head" aria-hidden="true"><span>Worker</span><span>Memória</span><span>Reinícios</span><span>Estado</span><span></span></div>' + wos.map(function (w) {
+      var est = w.estado === 'rodando' ? '<span class="badge" data-tom="vivo">rodando</span>' : w.estado === 'parado' ? '<span class="badge" data-oco>parado</span>' : '<span class="badge" data-tom="perigo">parado por crash-loop</span>';
+      return '<div class="trow g-worker"' + (w.estado === 'crash' ? ' data-tom="perigo"' : '') + '><span class="nome"><b>' + w.nome + '</b><span class="mono">' + w.cmd + ' · supervisionado pelo PM2</span></span><span class="m">' + w.mem + '</span><span class="m">' + w.reinicios + ' em 60 s</span><span>' + est + '</span>' +
+        '<span class="acs"><button type="button" class="btn btn-sm btn-secundario" data-act="religar-worker" data-id="' + w.id + '">' + ic('retentar') + (w.estado === 'rodando' ? 'Reiniciar' : 'Religar') + '</button>' +
+        '<button type="button" class="btn btn-sm btn-fantasma" data-act="parar-worker" data-id="' + w.id + '"' + (w.estado === 'rodando' ? '' : ' disabled aria-disabled="true"') + '>Parar</button>' +
+        '<button type="button" class="btn btn-sm btn-fantasma" data-act="logs-worker" data-id="' + w.id + '">' + ic('lista') + 'Logs</button></span></div>';
+    }).join('') + (wos.some(function (w) { return w.estado === 'crash'; }) ? '<div class="card-b"><div class="faixa-aviso" role="note">' + ic('alerta') + '<span>O Play parou o worker depois de 5 reinícios em 60 s, a regra de crash-loop. A fila <b>mensagens-whatsapp</b> fica parada até você religar.</span></div></div>' : '') + '</section>';
+  }
+
+  function telaSistema(q) {
+    var est = q.state === 'parado' ? 'parado' : q.state === 'atrasado' ? 'atrasado' : 'batendo';
+    S.hb = est;
+    var h = cab(null, 'Marca-passo', 'Uma vez por minuto, o cron do Linux chama o Play, como o <span class="mono">schedule:run</span> do Laravel. É isso que mantém as agendas vivas.', '<button type="button" class="btn btn-secundario" data-act="testar-batida">' + ic('sistema') + 'Testar batida agora</button>');
+    if (q.state === 'reparado') h += '<div class="faixa-ok success-state" data-state="success" role="status">' + ic('ok') + '<div><b>O marca-passo voltou às 14:38.</b> As 9 execuções atrasadas rodaram pela política de cada agenda: 4 recuperadas uma vez, 5 puladas.</div></div>';
+    h += blocoPauta();
+    var grande = est === 'batendo' ? '<p class="mp-grande vivo"><span class="ponto"></span>Batendo</p><p class="sub">Última batida às <b class="mono" data-vivo="batida">' + fmt(S.agora) + ':' + pad(S.seg) + '</b> · há <span data-vivo="ha">' + S.seg + '</span> s</p>' :
+      est === 'atrasado' ? '<p class="mp-grande aviso"><span class="ponto"></span>Atrasado</p><p class="sub">A última batida foi há 3 min. Pode ser carga alta na VPS ou o cron reiniciando; as agendas esperam a próxima batida.</p>' :
+        '<p class="mp-grande perigo"><span class="ponto"></span>Parado há 7 min</p><p class="sub">Nenhuma batida desde as ' + fmt(S.agora - 7) + '. Nada roda sozinho até o marca-passo voltar: 9 execuções estão esperando.</p>';
+    var reparo = est === 'batendo' ? '' : '<div class="field"><span class="rot">Reparar pela linha de comando da VPS</span><div class="cmd"><code>sudo aioson-play heartbeat --repair</code><button type="button" class="btn btn-sm btn-fantasma" data-act="copiar" data-txt="sudo aioson-play heartbeat --repair">' + ic('copiar') + 'Copiar</button></div><p class="ajuda">O comando reinstala a entrada do cron e confere se o core responde.</p></div><div><a class="btn btn-primario" href="#/sistema?state=reparado" data-act="reparado">Já rodei o comando</a></div>';
+    h += '<section class="card" aria-label="Estado do marca-passo"><div class="card-b mp-status"><div class="mp-col">' + grande + reparo + '</div>' +
+      '<dl class="dl"><dt>Entrada</dt><dd><span class="mono">* * * * * aioson-play tick</span> no cron do sistema</dd><dt>Instalada por</dt><dd>atualização do painel em 01/10 às 09:12</dd><dt>Fuso</dt><dd>banco em UTC; telas em horário de Brasília</dd><dt>Perdidas em 24 h</dt><dd>2 batidas (14:02 e 14:03)</dd><dt>Alternativa</dt><dd>timer do systemd, nas VPS sem cron instalado</dd></dl></div></section>';
+    h += '<section class="card" aria-label="Batidas perdidas"><div class="card-h"><p class="eyebrow">Batidas perdidas</p></div><div class="card-b"><div class="trow g-perdida"><span class="m">14:02 e 14:03</span><span>Core reiniciando (deploy do painel). <b>processar-fila</b> foi recuperada uma vez às 14:04, como manda a política dela; as outras agendas não venciam nesses minutos.</span></div></div></section>';
+    h += '<section class="card" aria-label="Tarefas do sistema"><div class="card-h"><p class="eyebrow">Tarefas do sistema</p><span class="sub">o que o próprio Play roda; não se cria nem se exclui</span></div>' +
+      '<div class="trow g-task head" aria-hidden="true"><span>Tarefa</span><span>Quando</span><span>Próxima</span><span>Estado</span><span></span></div>' +
+      S.tarefas.map(function (t) {
+        return '<div class="trow g-task"' + (t.ativa ? '' : ' data-tom="aviso"') + '><span class="nome"><b>' + t.nome + '</b><span class="mono">' + t.det + '</span></span><span class="sub">' + t.quando + '</span><span class="m">' + (t.ativa ? t.proxima : 'pausada') + '</span><span>' + (t.ativa ? '<span class="badge" data-tom="vivo">ativa</span>' : '<span class="badge" data-oco>pausada</span>') + '</span>' +
+          '<span class="acs"><button type="button" class="btn btn-sm btn-secundario" data-act="rodar-tarefa" data-id="' + t.id + '"' + (t.ativa ? '' : ' disabled aria-disabled="true"') + '>' + ic('play') + 'Rodar agora</button><button type="button" class="btn btn-sm btn-fantasma" data-act="pausar-tarefa" data-id="' + t.id + '">' + (t.ativa ? 'Pausar' : 'Retomar') + '</button></span></div>';
+      }).join('') + '</section>';
+    return h;
+  }
+
+  var abaCel = 'precisa';
+  function telaCelular(q) {
+    if (q.state === 'empty') S.atencao = [];
+    return '<div class="cel-grid"><div class="cel-expl">' +
+      '<div class="tit"><h1>Precisa de você</h1><p class="sub">Prévia · painel instalado no celular</p></div>' +
+      '<p class="lead">O mesmo bloco do topo de Execuções, instalado na tela inicial do celular. Falha e decisão chegam por push, Telegram ou WhatsApp; <span class="humana">um toque resolve</span>, sem abrir o computador.</p>' +
+      '<div class="canal"><p class="eyebrow">Como chega: push do painel instalado</p><div class="notif"><div class="ic">' + ic('sino') + '</div><div class="tx"><span class="mono">Play · prisma-01 · agora</span><b>processar-outbox falhou 3 vezes</b><span>Business Kit · toque para ver a saída</span></div></div></div>' +
+      '<div class="canal"><p class="eyebrow">Como chega: Telegram</p><div class="notif"><div class="ic">' + ic('alerta') + '</div><div class="tx"><span class="mono">@play_prisma_bot</span><span>whatsapp-qr parou: 5 reinícios em 60 s. A fila mensagens-whatsapp está parada.</span><div class="tg-bts"><span>Religar</span><span>Manter parado</span></div></div></div></div>' +
+      '<p class="sub">Push, Telegram e WhatsApp chegam numa etapa seguinte à das agendas e filas. Esta tela mostra para onde o painel vai.</p>' +
+      '</div><div class="telefone-wrap"><div class="telefone" data-aioson-id="telefone"><div class="tela" id="tela-cel">' + telaFone() + '</div></div></div></div>';
+  }
+  function telaFone() {
+    var topo = '<div class="tela-top"><span>' + fmt(S.agora) + '</span><span>Play · prisma-01</span></div>';
+    var corpo;
+    if (abaCel === 'precisa') {
+      corpo = '<div class="tela-h"><h2>Precisa de você <span class="n">' + S.atencao.length + '</span></h2><p class="linha-estado">marca-passo batendo · ' + fmt(S.agora) + '</p></div><div class="tela-b">' +
+        (S.atencao.length ? S.atencao.map(function (a) {
+          return '<div class="cartao' + (a.tipo === 'decisao' ? ' gate' : '') + '" data-att="' + a.id + '"><span class="t">' + esc(a.titulo) + '</span><span class="m">' + esc(a.meta) + '</span><div class="acs"><button type="button" class="btn ' + (a.tipo === 'aviso' ? 'btn-secundario' : 'btn-primario') + '" data-act="att" data-id="' + a.id + '" data-op="1">' + esc(a.acao) + '</button>' + (a.acao2 ? '<button type="button" class="btn btn-secundario" data-act="att" data-id="' + a.id + '" data-op="2">' + esc(a.acao2) + '</button>' : '') + '</div>' + (a.acao3 ? '<button type="button" class="btn btn-fantasma" data-act="att" data-id="' + a.id + '" data-op="3">' + ic('lista') + esc(a.acao3) + '</button>' : '') + '</div>';
+        }).join('') : '<div class="estado empty-state" data-state="empty"><h2>Tudo em dia</h2><p>Nada precisa de você agora. Falhas novas e decisões chegam aqui por push.</p></div>') + '</div>';
+    } else {
+      var rs = S.runs.slice().reverse().slice(0, 12);
+      corpo = '<div class="tela-h"><h2>Execuções</h2><p class="sub">as últimas 12, da mais nova para a mais antiga</p></div><div class="tela-b">' + rs.map(function (r) { var inf = info(r); return '<div class="mini-run"><span><b>' + esc(inf.nome) + '</b><br><span class="mono">' + fmt(r.m) + ' · ' + (inf.app ? inf.app.nome : 'sistema') + '</span></span>' + badge(r.estado) + '</div>'; }).join('') + '</div>';
+    }
+    return topo + corpo + '<nav class="tela-nav" aria-label="Navegação do celular"><button type="button" data-act="aba-cel" data-aba="precisa" aria-pressed="' + (abaCel === 'precisa') + '">' + ic('sino') + 'Precisa de você</button><button type="button" data-act="aba-cel" data-aba="execucoes" aria-pressed="' + (abaCel === 'execucoes') + '">' + ic('exec') + 'Execuções</button></nav>';
+  }
+  function telaFora(nome) {
+    var nomes = { catalogo: 'Catálogo', repositorio: 'Repositório', dominios: 'Domínios', servicos: 'Serviços', app: 'App' };
+    return cab(null, nomes[nome] || 'Tela', '', '') + '<section class="card estado"><h2>Esta tela já existe no painel</h2><p>O play-vivo não muda ' + (nomes[nome] || 'esta tela') + '. O protótipo cobre Execuções, Marca-passo, as abas de trabalho de fundo dos apps e a prévia do celular.</p><div class="acs"><a class="btn btn-secundario" href="#/execucoes">Voltar para Execuções</a></div></section>';
+  }
+
+  /* ---------------- Render ---------------- */
+  var rotaAtual = null;
+  function render() {
+    var r = lerRota(); rotaAtual = r;
+    desenhaNav(r.caminho);
+    var p = r.caminho.split('/').filter(Boolean), html;
+    if (r.caminho !== '/sistema' && S.hb !== 'batendo') S.hb = 'batendo';
+    if (p[0] === 'execucoes') html = telaExecucoes(r.q);
+    else if (p[0] === 'apps' && p[1]) html = telaApp(p[1], p[2] || 'agendas');
+    else if (p[0] === 'apps') html = telaApps();
+    else if (p[0] === 'sistema') html = telaSistema(r.q);
+    else if (p[0] === 'celular') html = telaCelular(r.q);
+    else if (p[0] === 'fora') html = telaFora(p[1]);
+    else html = telaExecucoes(r.q);
+    $('#main').innerHTML = '<div class="pagina">' + html + '</div>';
+    S.notaNova = null;
+  }
+  function rerender() { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  window.addEventListener('hashchange', function () { fecharCamada(); S.pagina = 20; render(); window.scrollTo(0, 0); $('#main').focus({ preventScroll: true }); });
+
+  /* ---------------- Camadas: gaveta, modal, toast, popover ---------------- */
+  var voltaFoco = null;
+  function fecharCamada() { $('#camada').innerHTML = ''; document.removeEventListener('keydown', teclaCamada); var c = $('[data-act="conta"]'); if (c) c.setAttribute('aria-expanded', 'false'); if (voltaFoco && document.contains(voltaFoco)) voltaFoco.focus(); voltaFoco = null; }
+  function teclaCamada(e) {
+    if (e.key === 'Escape') { e.preventDefault(); fecharCamada(); return; }
+    if (e.key === 'Tab') {
+      var cx = $('#camada .modal') || $('#camada .gaveta') || $('#camada .pop');
+      if (!cx) return;
+      var f = $$('button:not([disabled]),a[href],input,select,[tabindex="0"]', cx);
+      if (!f.length) return;
+      if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  }
+  function abrirCamada(html, foco) {
+    voltaFoco = document.activeElement;
+    $('#camada').innerHTML = html;
+    document.addEventListener('keydown', teclaCamada);
+    var alvo = foco ? $(foco, $('#camada')) : $('#camada button, #camada a, #camada input');
+    if (alvo) alvo.focus();
+  }
+  function gaveta(titulo, contexto, corpo, rodape, extra) {
+    abrirCamada('<div class="veu" data-act="fechar"></div><aside class="gaveta" role="dialog" aria-modal="true" aria-labelledby="g-tit"><header class="gav-h"><div class="tit"><h2 id="g-tit">' + titulo + '</h2><p class="sub mono">' + contexto + '</p>' + (extra || '') + '</div><button type="button" class="btn btn-fantasma btn-icone" data-act="fechar" aria-label="Fechar">' + ic('fechar') + '</button></header><div class="gav-b">' + corpo + '</div>' + (rodape ? '<footer class="gav-f">' + rodape + '</footer>' : '') + '</aside>', '.gav-b input, .gav-b select, .gav-f button');
+  }
+  var aoConfirmar = null;
+  function confirmar(o) {
+    aoConfirmar = o.ok;
+    abrirCamada('<div class="veu modal-veu" data-act="fechar"></div><div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-tit" aria-describedby="m-desc"><div class="modal-h"><h2 id="m-tit">' + o.titulo + '</h2></div><div class="modal-b" id="m-desc">' + o.texto + '</div><div class="modal-f"><button type="button" class="btn btn-fantasma" data-act="fechar">Cancelar</button><button type="button" class="btn ' + (o.perigo ? 'btn-perigo' : 'btn-primario') + '" data-act="confirmar">' + o.rotulo + '</button></div></div>', '.modal-f .btn-fantasma');
+  }
+  function toast(txt, tom) {
+    var t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = '<span class="badge" data-tom="' + (tom || 'vivo') + '">' + (tom === 'perigo' ? 'erro' : tom === 'aviso' ? 'aviso' : 'feito') + '</span><span>' + txt + '</span>';
+    $('#toasts').appendChild(t);
+    setTimeout(function () { t.remove(); }, 3600);
+  }
+  function popover(ancora, html) {
+    var r = ancora.getBoundingClientRect();
+    abrirCamada('<div class="veu" style="background:transparent" data-act="fechar"></div><div class="pop" role="menu">' + html + '</div>');
+    var p = $('#camada .pop'), pw = p.offsetWidth, ph = p.offsetHeight;
+    var left = Math.min(Math.max(8, r.right - pw), window.innerWidth - pw - 8);
+    var top = r.bottom + 6 + ph > window.innerHeight ? r.top - ph - 6 : r.bottom + 6;
+    p.style.left = left + 'px'; p.style.top = (top + window.scrollY) + 'px';
+  }
+
+  /* ---------------- Ações ---------------- */
+  function buscaRun(id) { return S.runs.find(function (r) { return r.id === id; }); }
+  function nomePerdida(p) { return p === 'uma' ? 'recuperar uma vez' : p === 'todas' ? 'rodar todas' : 'pular'; }
+  function abrirExec(id) {
+    var r = buscaRun(id); if (!r) return;
+    var inf = info(r), ag = inf.agenda;
+    var corpo = '<dl class="dl"><dt>Origem</dt><dd>' + (inf.origem === 'app' ? 'agenda declarada no manifest' : 'tarefa do sistema') + '</dd>' + (inf.app ? '<dt>App</dt><dd>' + inf.app.nome + '</dd>' : '') + '<dt>Alvo</dt><dd class="mono">' + esc(inf.alvo) + '</dd><dt>Início</dt><dd class="mono">' + fmt(r.m) + ' · ' + utc(r.m) + '</dd><dt>Duração</dt><dd class="mono">' + dur(r.dur, r.estado) + '</dd><dt>Tentativa</dt><dd class="mono">' + r.tent + ' de ' + r.max + '</dd>' +
+      (ag ? '<dt>Políticas</dt><dd>perdida: ' + nomePerdida(ag.perdida) + ' · sobreposição: ' + (ag.sobrepor === 'pular' ? 'pular' : 'enfileirar') + '</dd>' : '') + (r.recuperada ? '<dt>Recuperação</dt><dd>esta execução recuperou batidas perdidas</dd>' : '') + '</dl>' +
+      '<div class="field"><span class="rot">Saída</span><pre class="saida">' + r.saida.map(function (l, i) { return '<span class="t">' + fmt(r.m) + ':' + pad(i * 3) + '</span>  ' + esc(l); }).join('\n') + '</pre></div>';
+    if (r.ref === 's4' && r.estado === 'falhou') corpo += '<div class="field"><span class="rot">Tentativas desta cadeia</span><pre class="saida">14:30  tentativa 1  falhou  HTTP 500\n14:31  tentativa 2  falhou  HTTP 500  (backoff 1 min)\n14:36  tentativa 3  falhou  HTTP 500  (backoff 5 min)</pre></div>';
+    var pode = r.estado === 'falhou' || r.estado === 'retentando' || r.estado === 'tempo' || r.estado === 'perdida';
+    var rod = (pode ? '<button type="button" class="btn btn-primario" data-act="retentar" data-id="' + r.id + '">' + ic('retentar') + 'Retentar agora</button>' : '') +
+      ((r.estado === 'rodando' || r.estado === 'fila') ? '<button type="button" class="btn btn-perigo-sec" data-act="cancelar-exec" data-id="' + r.id + '">Cancelar execução</button>' : '') +
+      '<button type="button" class="btn btn-fantasma" data-act="copiar" data-txt="' + esc(r.saida.join('\n')) + '">' + ic('copiar') + 'Copiar saída</button>' +
+      (inf.app && ag ? '<a class="btn btn-secundario" href="#/apps/' + inf.app.slug + '/agendas">Ver agenda</a>' : '<a class="btn btn-secundario" href="#/sistema">Ver tarefas do sistema</a>');
+    gaveta(esc(inf.nome), 'execução ' + r.id + ' · ' + (inf.origem === 'app' ? 'agenda do app' : 'tarefa do sistema'), corpo, rod, '<div>' + badge(r.estado) + '</div>');
+  }
+  function nova(ref, o) {
+    var r = add({ ref: ref, m: S.agora, estado: 'fila', dur: 0, tent: (o && o.tent) || 1, max: (o && o.max) || 3, saida: ['Na fila: disparada à mão pelo painel.'] });
+    S.notaNova = r.id;
+    setTimeout(function () { r.estado = 'rodando'; r.saida.push('Rodando.'); vivoRerender(); }, 900);
+    setTimeout(function () {
+      r.estado = 'ok'; r.dur = 700 + Math.round(Math.random() * 900);
+      r.saida.push(ref === 's4' ? '14 eventos publicados do outbox, incluindo os 2 que tinham falhado.' : 'Concluída sem erro.');
+      vivoRerender(r.id);
+    }, 2400);
+    return r;
+  }
+  function vivoRerender(flashId) {
+    if ($('#camada .gaveta, #camada .modal')) { atualizarPauta(); return; }
+    var caminho = rotaAtual ? rotaAtual.caminho : '';
+    if (caminho === '/celular') { var tc = $('#tela-cel'); if (tc) tc.innerHTML = telaFone(); return; }
+    rerender();
+    if (flashId) { var el = $('[data-run="' + flashId + '"]'); if (el) el.classList.add('flash'); }
+  }
+  function atualizarPauta(animar) {
+    $$('[data-vivo="pauta"]').forEach(function (el) {
+      var bloco = el.closest('.pauta-card'); var app = rotaAtual && rotaAtual.caminho.indexOf('/apps/') === 0 ? rotaAtual.caminho.split('/')[2] : null;
+      var semNotas = rotaAtual && (rotaAtual.q.state === 'empty' || rotaAtual.q.state === 'loading');
+      el.innerHTML = pauta({ animar: animar, app: app, semNotas: semNotas });
+      var k = $('[data-vivo="kpis"]', bloco); if (k) k.innerHTML = kpis(contas(app));
+    });
+  }
+  function resolverAtencao(id, txt, tom) {
+    $$('[data-att="' + id + '"]').forEach(function (x) { x.classList.add('sai'); });
+    setTimeout(function () {
+      S.atencao = S.atencao.filter(function (a) { return a.id !== id; });
+      vivoRerender();
+    }, reduz ? 0 : 260);
+    toast(txt, tom);
+  }
+  function religarWorker(w, depois) {
+    confirmar({
+      titulo: (w.estado === 'rodando' ? 'Reiniciar ' : 'Religar ') + w.nome + '?',
+      texto: 'Ele volta a consumir a fila <b>mensagens-whatsapp</b>. Se cair 5 vezes em 60 s de novo, o Play para o worker outra vez e avisa você.', rotulo: w.estado === 'rodando' ? 'Reiniciar worker' : 'Religar worker',
+      ok: function () {
+        w.estado = 'rodando'; w.reinicios = 0;
+        var f = S.filas.find(function (x) { return x.id === 'q1'; }); if (f && f.estado === 'parada-worker') { f.estado = 'consumindo'; f.prof = 0; }
+        if (depois) depois();
+        toast(w.nome + ' está rodando. A fila mensagens-whatsapp voltou a ser consumida.');
+        vivoRerender();
+      }
+    });
+  }
+  function abrirLogs(w) {
+    gaveta(w.nome, 'logs do worker · últimas linhas', '<pre class="saida"><span class="t">14:28:51</span>  conectando ao WhatsApp pela sessão salva\n<span class="t">14:28:58</span>  erro: sessão expirada (401)\n<span class="t">14:29:02</span>  PM2 reiniciou o processo (2 de 5)\n<span class="t">14:29:20</span>  erro: sessão expirada (401)\n<span class="t">14:29:41</span>  PM2 reiniciou o processo (5 de 5)\n<span class="t">14:29:44</span>  Play: crash-loop, worker parado\n<span class="t">14:29:44</span>  dica: abra o Atendimento e leia o QR de novo antes de religar</pre>', '<button type="button" class="btn btn-fantasma" data-act="fechar">Fechar</button>' + (w.estado === 'rodando' ? '' : '<button type="button" class="btn btn-primario" data-act="religar-worker" data-id="' + w.id + '">' + ic('retentar') + 'Religar</button>'));
+  }
+  function acaoAtencao(id, op) {
+    var a = S.atencao.find(function (x) { return x.id === id; }); if (!a) return;
+    if (id === 'a1') {
+      if (op === '2') { var r = S.runs.slice().reverse().find(function (x) { return x.ref === 's4' && x.estado === 'falhou'; }); if (r) abrirExec(r.id); return; }
+      nova('s4'); resolverAtencao('a1', 'Retentativa de processar-outbox na fila. Ela aparece no topo das execuções.');
+      var q3 = S.filas.find(function (x) { return x.id === 'q3'; }); if (q3) q3.falhas = [];
+      return;
+    }
+    if (id === 'a2') {
+      var w = S.workers[0];
+      if (op === '3') { abrirLogs(w); return; }
+      if (op === '2') { w.estado = 'parado'; resolverAtencao('a2', 'whatsapp-qr fica parado. A fila mensagens-whatsapp espera até você religar.', 'aviso'); return; }
+      religarWorker(w, function () { S.atencao = S.atencao.filter(function (x) { return x.id !== 'a2'; }); });
+      return;
+    }
+    if (id === 'a3') { location.hash = '#/sistema'; }
+  }
+
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]'); if (!el) return;
+    var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
+    if (act === 'reparado') return; /* segue o link */
+    if (el.tagName === 'A') e.preventDefault();
+    var ag, t, f, w, g;
+    switch (act) {
+      case 'fechar': fecharCamada(); break;
+      case 'confirmar': var fn = aoConfirmar; aoConfirmar = null; fecharCamada(); if (fn) fn(); break;
+      case 'abrir-exec': abrirExec(id); break;
+      case 'retentar':
+        var r0 = buscaRun(id); fecharCamada();
+        nova(r0.ref, { tent: Math.min(r0.tent + 1, r0.max), max: r0.max });
+        if (r0.ref === 's4') { S.atencao = S.atencao.filter(function (x) { return x.id !== 'a1'; }); var q3 = S.filas.find(function (x) { return x.id === 'q3'; }); if (q3) q3.falhas = []; }
+        toast('Retentativa na fila. Ela aparece no topo da lista.'); rerender(); break;
+      case 'cancelar-exec':
+        var rc = buscaRun(id);
+        confirmar({ titulo: 'Cancelar ' + info(rc).nome + '?', texto: 'O Play interrompe esta execução agora. Ela fica no histórico como cancelada e a agenda continua ativa para a próxima batida.', rotulo: 'Cancelar execução', perigo: true, ok: function () { rc.estado = 'cancelada'; rc.saida.push('Cancelada à mão pelo painel.'); toast('Execução cancelada.', 'aviso'); rerender(); } });
+        break;
+      case 'rodar-agenda':
+        ag = S.agendas.find(function (x) { return x.id === id; }); nova(id);
+        toast(ag.nome + ' foi para a fila e começa em instantes.'); rerender(); break;
+      case 'pausar-agenda':
+        ag = S.agendas.find(function (x) { return x.id === id; });
+        confirmar({ titulo: (ag.ativa ? 'Pausar ' : 'Retomar ') + ag.nome + '?', texto: ag.ativa ? 'O Play para de chamar <span class="mono">' + ag.rota + '</span> até você retomar. ' + (ag.id === 's1' ? 'A fila de mensagens do Atendimento deixa de ser processada.' : 'As batidas seguem; só esta agenda fica parada.') : 'O Play volta a chamar a rota na próxima batida, pela política de execução perdida: ' + nomePerdida(ag.perdida) + '.', rotulo: ag.ativa ? 'Pausar agenda' : 'Retomar agenda', perigo: ag.ativa, ok: function () { ag.ativa = !ag.ativa; toast(ag.nome + (ag.ativa ? ' voltou a rodar.' : ' está pausada.'), ag.ativa ? 'vivo' : 'aviso'); rerender(); } });
+        break;
+      case 'ajustar-agenda': abrirAjuste(id); break;
+      case 'salvar-ajuste': salvarAjuste(id); break;
+      case 'limites': abrirLimites(el.getAttribute('data-app')); break;
+      case 'salvar-limites': salvarLimites(el.getAttribute('data-app')); break;
+      case 'pausar-tarefa':
+        t = S.tarefas.find(function (x) { return x.id === id; });
+        confirmar({ titulo: (t.ativa ? 'Pausar ' : 'Retomar ') + t.nome.toLowerCase() + '?', texto: t.ativa ? 'Esta tarefa do próprio Play para de rodar até você retomar. ' + (t.id === 't1' ? 'O domínio em só-HTTP não recebe novas tentativas de certificado.' : '') : 'A tarefa volta a rodar na próxima batida.', rotulo: t.ativa ? 'Pausar tarefa' : 'Retomar tarefa', perigo: t.ativa, ok: function () { t.ativa = !t.ativa; toast(t.nome + (t.ativa ? ' voltou a rodar.' : ' está pausada.'), t.ativa ? 'vivo' : 'aviso'); rerender(); } });
+        break;
+      case 'rodar-tarefa':
+        t = S.tarefas.find(function (x) { return x.id === id; }); nova(id, { max: id === 't1' ? 6 : 3 }); toast(t.nome + ' foi para a fila.'); rerender(); break;
+      case 'testar-batida': S.seg = 0; atualizarPauta(true); toast('Batida recebida às ' + fmt(S.agora) + ':00. O core respondeu em 38 ms.'); break;
+      case 'copiar': try { navigator.clipboard.writeText(el.getAttribute('data-txt')); } catch (er) { /* sem clipboard */ } toast('Copiado para a área de transferência.'); break;
+      case 'pausar-fila':
+        f = S.filas.find(function (x) { return x.id === id; });
+        confirmar({ titulo: (f.estado === 'pausada' ? 'Retomar o consumo de ' : 'Pausar o consumo de ') + f.nome + '?', texto: f.estado === 'pausada' ? 'Os ' + f.prof + ' itens voltam a ser entregues a ' + f.consumidor + '.' : 'Novos itens continuam entrando na fila, mas ninguém os consome até você retomar.', rotulo: f.estado === 'pausada' ? 'Retomar consumo' : 'Pausar consumo', perigo: f.estado !== 'pausada', ok: function () { f.estado = f.estado === 'pausada' ? 'consumindo' : 'pausada'; toast('Fila ' + f.nome + (f.estado === 'pausada' ? ' pausada.' : ' consumindo de novo.'), f.estado === 'pausada' ? 'aviso' : 'vivo'); rerender(); } });
+        break;
+      case 'reprocessar':
+        f = S.filas.find(function (x) { return x.id === id; }); var n = f.falhas.length; f.prof += n; f.falhas = [];
+        toast(n + (n === 1 ? ' item voltou' : ' itens voltaram') + ' para a fila ' + f.nome + '.'); rerender(); break;
+      case 'descartar-falha':
+        f = S.filas.find(function (x) { return x.id === el.getAttribute('data-fila'); });
+        var fa = f.falhas.find(function (x) { return x.id === id; });
+        confirmar({ titulo: 'Descartar este item?', texto: '<b>' + esc(fa.item) + '</b> sai da fila para sempre. A falha continua registrada no histórico de execuções.', rotulo: 'Descartar item', perigo: true, ok: function () { f.falhas = f.falhas.filter(function (x) { return x.id !== id; }); toast('Item descartado.', 'aviso'); rerender(); } });
+        break;
+      case 'esvaziar':
+        f = S.filas.find(function (x) { return x.id === id; });
+        confirmar({ titulo: 'Esvaziar ' + f.nome + '?', texto: 'Os ' + f.prof + ' itens esperando são apagados e não podem ser recuperados. Use quando a fila encheu de itens que não fazem mais sentido.', rotulo: 'Esvaziar fila', perigo: true, ok: function () { f.prof = 0; toast('Fila ' + f.nome + ' esvaziada.', 'aviso'); rerender(); } });
+        break;
+      case 'religar-worker':
+        w = S.workers.find(function (x) { return x.id === id; });
+        religarWorker(w, function () { S.atencao = S.atencao.filter(function (x) { return x.id !== 'a2'; }); });
+        break;
+      case 'parar-worker':
+        w = S.workers.find(function (x) { return x.id === id; });
+        confirmar({ titulo: 'Parar ' + w.nome + '?', texto: 'O PM2 encerra o processo. A fila <b>mensagens-whatsapp</b> para de ser consumida até você religar.', rotulo: 'Parar worker', perigo: true, ok: function () { w.estado = 'parado'; toast(w.nome + ' parado.', 'aviso'); rerender(); } });
+        break;
+      case 'logs-worker': abrirLogs(S.workers.find(function (x) { return x.id === id; })); break;
+      case 'att': acaoAtencao(id, el.getAttribute('data-op')); break;
+      case 'mostrar-novas': S.novas = 0; rerender(); break;
+      case 'mais': S.pagina += 20; rerender(); break;
+      case 'limpar-filtros': S.filtros = { estado: 'todos', origem: 'todas', app: 'todos', busca: '' }; rerender(); break;
+      case 'recarregar':
+        $('#main').innerHTML = '<div class="pagina">' + telaExecucoes({ state: 'loading' }) + '</div>';
+        setTimeout(function () { location.hash = '#/execucoes'; }, 900); break;
+      case 'aba-cel': abaCel = el.getAttribute('data-aba'); $('#tela-cel').innerHTML = telaFone(); break;
+      case 'tema': trocarTema(); break;
+      case 'tour': abrirTour(0); break;
+      case 'conta':
+        el.setAttribute('aria-expanded', 'true');
+        popover(el, '<p class="pop-t">Conta dona</p><button type="button" role="menuitem" data-act="fechar">Marina Duarte · Prisma Digital</button><button type="button" role="menuitem" data-act="tema">Aparência: ' + (document.documentElement.getAttribute('data-theme') === 'light' ? 'porcelana' : 'tinta') + '</button><button type="button" role="menuitem" data-act="sair">Sair</button>');
+        break;
+      case 'sair': fecharCamada(); toast('Sessão encerrada (simulação; o protótipo não tem login).', 'aviso'); break;
+      case 'estados': abrirEstados(el); break;
+      case 'tour-prox': g = +el.getAttribute('data-i'); abrirTour(g); break;
+      case 'tour-fim': fecharTour(); break;
+    }
+  });
+  document.addEventListener('input', function (e) {
+    var k = e.target.getAttribute('data-filtro'); if (!k) return;
+    S.filtros[k] = e.target.value; S.pagina = 20;
+    var alvo = $('[data-vivo="lista"]'); if (alvo) alvo.innerHTML = lista();
+  });
+
+  /* ---------------- Ajuste da agenda e limites ---------------- */
+  function abrirAjuste(id) {
+    var ag = S.agendas.find(function (x) { return x.id === id; });
+    var rad = function (nome, v, rot, sub, atual) { return '<label class="radio"><input type="radio" name="' + nome + '" value="' + v + '"' + (v === atual ? ' checked' : '') + '><span>' + rot + '<small>' + sub + '</small></span></label>'; };
+    var corpo = '<p class="sub">O horário <span class="mono">' + ag.cron + '</span> vem do manifest. Mudar o horário é trabalho do dev do app; aqui você ajusta como o Play cumpre a agenda nesta VPS.</p>' +
+      '<div class="field"><label for="aj-fuso">Fuso da agenda</label><select class="select" id="aj-fuso">' + ['America/Sao_Paulo', 'America/Manaus', 'America/Recife', 'UTC'].map(function (z) { return '<option' + (z === ag.fuso ? ' selected' : '') + '>' + z + '</option>'; }).join('') + '</select><p class="ajuda">O banco guarda tudo em UTC; o fuso só decide quando "todo dia às 03:30" acontece.</p></div>' +
+      '<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="rot" style="margin-bottom:var(--e2)">Quando uma batida falta</legend><div class="radios">' + rad('perdida', 'pular', 'Pular', 'ignora o que deveria ter rodado enquanto o Play esteve fora', ag.perdida) + rad('perdida', 'uma', 'Recuperar uma vez', 'roda uma vez quando o Play volta, não importa quantas faltaram', ag.perdida) + rad('perdida', 'todas', 'Rodar todas', 'roda cada execução perdida, em ordem', ag.perdida) + '</div></fieldset>' +
+      '<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="rot" style="margin-bottom:var(--e2)">Quando a anterior ainda está rodando</legend><div class="radios">' + rad('sobrepor', 'pular', 'Pular', 'não começa outra; registra a execução como pulada', ag.sobrepor) + rad('sobrepor', 'enfileirar', 'Enfileirar', 'espera a anterior terminar e roda em seguida', ag.sobrepor) + '</div></fieldset>';
+    gaveta('Ajustar ' + ag.nome, S.apps.find(function (a) { return a.slug === ag.app; }).nome + ' · agenda do manifest', corpo, '<button type="button" class="btn btn-fantasma" data-act="fechar">Cancelar</button><button type="button" class="btn btn-primario" data-act="salvar-ajuste" data-id="' + id + '">Salvar ajustes</button>');
+  }
+  function salvarAjuste(id) {
+    var ag = S.agendas.find(function (x) { return x.id === id; });
+    ag.fuso = $('#aj-fuso').value;
+    var p = $('input[name="perdida"]:checked'), s = $('input[name="sobrepor"]:checked');
+    if (p) ag.perdida = p.value; if (s) ag.sobrepor = s.value;
+    fecharCamada(); toast('Ajustes de ' + ag.nome + ' salvos.'); rerender();
+  }
+  var appLimites = null;
+  function abrirLimites(app) {
+    appLimites = app;
+    var l = S.limites[app], a = S.apps.find(function (x) { return x.slug === app; });
+    var uso = S.agendas.filter(function (x) { return x.app === app; }).length;
+    var corpo = '<p class="sub">Limites protegem a VPS de um app que declara agendas demais ou dispara execuções em paralelo. Valem para as agendas do manifest e, mais tarde, para as agendas criadas pelos clientes do app.</p>' +
+      '<div class="field"><label for="li-max">Máximo de agendas</label><input class="input" id="li-max" type="number" inputmode="numeric" autocomplete="off" min="1" max="50" step="1" value="' + l.max + '" aria-describedby="li-max-a li-max-e"><p class="ajuda" id="li-max-a">Em uso: ' + uso + '. De 1 a 50.</p><p class="erro-campo" id="li-max-e" hidden></p></div>' +
+      '<div class="field"><label for="li-min">Intervalo mínimo entre execuções</label><select class="select" id="li-min"><option value="1"' + (l.min === '1' ? ' selected' : '') + '>1 minuto (o ritmo da batida)</option><option value="5"' + (l.min === '5' ? ' selected' : '') + '>5 minutos</option><option value="15"' + (l.min === '15' ? ' selected' : '') + '>15 minutos</option></select></div>' +
+      '<div class="field"><label for="li-conc">Execuções simultâneas</label><input class="input" id="li-conc" type="number" inputmode="numeric" autocomplete="off" min="1" max="10" step="1" value="' + l.conc + '" aria-describedby="li-conc-a li-conc-e"><p class="ajuda" id="li-conc-a">Cada execução usa memória do limite de 512 MB do app. De 1 a 10.</p><p class="erro-campo" id="li-conc-e" hidden></p></div>';
+    gaveta('Limites de ' + a.nome, 'trabalho de fundo · limites do app', corpo, '<button type="button" class="btn btn-fantasma" data-act="fechar">Cancelar</button><button type="button" class="btn btn-primario" data-act="salvar-limites" data-app="' + app + '">Salvar limites</button>');
+    ['li-max', 'li-conc'].forEach(function (k) { $('#' + k).addEventListener('blur', function () { validarCampo(k); }); });
+  }
+  function validarCampo(k) {
+    var el = $('#' + k), er = $('#' + k + '-e'), v = el.value.trim(), max = k === 'li-max' ? 50 : 10;
+    var uso = k === 'li-max' ? S.agendas.filter(function (x) { return x.app === appLimites; }).length : 1;
+    var msg = '';
+    if (!/^\d+$/.test(v)) msg = 'Use um número inteiro de 1 a ' + max + '.';
+    else if (+v < 1 || +v > max) msg = 'Use um número de 1 a ' + max + '.';
+    else if (k === 'li-max' && +v < uso) msg = 'O app já declarou ' + uso + ' agendas; o máximo não pode ficar abaixo disso.';
+    if (msg) { el.setAttribute('aria-invalid', 'true'); er.textContent = msg; er.hidden = false; } else { el.removeAttribute('aria-invalid'); er.textContent = ''; er.hidden = true; }
+    return !msg;
+  }
+  function salvarLimites(app) {
+    var ok1 = validarCampo('li-max'), ok2 = validarCampo('li-conc');
+    if (!ok1 || !ok2) { var inv = $('[aria-invalid="true"]', $('#camada')); if (inv) inv.focus(); return; }
+    S.limites[app] = { max: +$('#li-max').value, min: $('#li-min').value, conc: +$('#li-conc').value };
+    fecharCamada(); toast('Limites salvos.');
+  }
+
+  /* ---------------- Tema e estados ---------------- */
+  function trocarTema() {
+    var claro = document.documentElement.getAttribute('data-theme') === 'light';
+    document.documentElement.setAttribute('data-theme', claro ? 'dark' : 'light');
+    var b = $('.topbar [data-act="tema"]'); if (b) b.setAttribute('aria-label', claro ? 'Trocar para porcelana' : 'Trocar para tinta');
+    guardar('pv-tema', claro ? 'dark' : 'light');
+    if ($('#camada .pop')) fecharCamada();
+  }
+  if (ler('pv-tema') === 'light') document.documentElement.setAttribute('data-theme', 'light');
+  function abrirEstados(el) {
+    var c = rotaAtual ? rotaAtual.caminho : '/execucoes', atual = location.hash, itens;
+    if (c.indexOf('/sistema') === 0) itens = [['#/sistema', 'Batendo'], ['#/sistema?state=atrasado', 'Atrasado'], ['#/sistema?state=parado', 'Parado'], ['#/sistema?state=reparado', 'Reparado']];
+    else if (c.indexOf('/apps') === 0) itens = [['#/apps/atendimento/agendas', 'App com agendas'], ['#/apps/flow-deck/agendas', 'App sem agendas'], ['#/apps/flow-deck/workers', 'App sem workers']];
+    else if (c.indexOf('/celular') === 0) itens = [['#/celular', 'Com itens pendentes'], ['#/celular?state=empty', 'Tudo resolvido']];
+    else itens = [['#/execucoes', 'Populado'], ['#/execucoes?state=loading', 'Carregando'], ['#/execucoes?state=empty', 'Vazio'], ['#/execucoes?state=error', 'Erro de leitura'], ['#/execucoes?state=denied', 'Sem permissão']];
+    popover(el, '<p class="pop-t">Alternar estado desta tela</p>' + itens.map(function (i) { return '<a role="menuitem" href="' + i[0] + '"' + (i[0] === atual ? ' aria-current="true"' : '') + '>' + i[1] + '</a>'; }).join(''));
+    var p = $('#camada .pop'); if (p) { var r = el.getBoundingClientRect(); p.style.left = r.left + 'px'; p.style.top = (r.top + window.scrollY - p.offsetHeight - 6) + 'px'; }
+  }
+
+  /* ---------------- Tour do primeiro acesso ---------------- */
+  var PASSOS = [
+    { a: 'pauta', t: 'O relógio do Play', p: 'Uma vez por minuto, o cron do Linux acorda o Play. Cada risco nesta pauta é uma batida; um vão quer dizer que o Play esteve fora. As bolinhas são o que rodou em cada minuto.' },
+    { a: 'lista', t: 'Tudo que rodou fica registrado', p: 'Cada agenda que dispara vira uma linha com o resultado, a duração e a saída. Falhou? Abra a linha e retente dali.' },
+    { a: 'precisa', t: 'O que precisa de você', p: 'Falhas que você ainda não viu e decisões pendentes ficam aqui em cima, em ouro. É a mesma lista que chega no celular.' },
+    { a: 'app', t: 'O app pede, o Play executa', p: 'O Atendimento declarou no manifest que precisa processar a fila a cada minuto. O Play cumpre isso aqui na VPS, sem cron externo e sem Vercel.' },
+    { a: 'celular', t: 'No seu celular', p: 'Abra a prévia do painel instalado no celular: o mesmo "Precisa de você", com um toque para resolver.' }
+  ];
+  function abrirTour(i) {
+    if (i >= PASSOS.length) { fecharTour(); return; }
+    var r = lerRota();
+    if (r.caminho !== '/execucoes' || r.q.state) { location.hash = '#/execucoes'; setTimeout(function () { abrirTour(i); }, 60); return; }
+    var passo = PASSOS[i], alvo = $('[data-aioson-tour="' + passo.a + '"]');
+    if (!alvo) { abrirTour(i + 1); return; }
+    alvo.scrollIntoView({ block: 'center', behavior: reduz ? 'auto' : 'smooth' });
+    setTimeout(function () {
+      var b = alvo.getBoundingClientRect(), m = 6;
+      var cardTop = b.bottom + 12 + 220 > window.innerHeight ? Math.max(12, b.top - 232) : b.bottom + 12;
+      var cardLeft = Math.min(Math.max(16, b.left), window.innerWidth - Math.min(340, window.innerWidth - 32) - 16);
+      var velho = $('#tour'); if (velho) velho.remove();
+      var d = document.createElement('div');
+      d.id = 'tour'; d.className = 'tour-veu'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'tour-t');
+      d.innerHTML = '<div class="tour-foco" style="left:' + (b.left - m) + 'px;top:' + (b.top - m) + 'px;width:' + (b.width + m * 2) + 'px;height:' + (b.height + m * 2) + 'px"></div>' +
+        '<div class="tour-card" style="left:' + cardLeft + 'px;top:' + cardTop + 'px"><h2 id="tour-t">' + passo.t + '</h2><p>' + passo.p + '</p>' +
+        '<div class="acs"><span class="esq-acs"><span class="passo">' + (i + 1) + ' de ' + PASSOS.length + '</span><button type="button" class="btn btn-fantasma btn-sm" data-act="tour-fim">Pular o tour</button></span><span class="dir-acs">' + (i > 0 ? '<button type="button" class="btn btn-secundario btn-sm" data-act="tour-prox" data-i="' + (i - 1) + '">Voltar</button>' : '') + '<button type="button" class="btn btn-primario btn-sm" data-act="tour-prox" data-i="' + (i + 1) + '">' + (i === PASSOS.length - 1 ? 'Concluir' : 'Próximo') + '</button></span></div></div>';
+      document.body.appendChild(d);
+      $('.tour-card .btn-primario', d).focus();
+    }, reduz ? 0 : 260);
+  }
+  function fecharTour() { var d = $('#tour'); if (d) d.remove(); guardar('pv-tour', '1'); }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('#tour')) fecharTour(); });
+
+  /* ---------------- Relógio simulado: um minuto a cada 8 s ---------------- */
+  setInterval(function () {
+    S.seg = (S.seg + 1) % 60;
+    $$('[data-vivo="batida"]').forEach(function (b) { b.textContent = fmt(S.agora) + ':' + pad(S.seg); });
+    $$('[data-vivo="ha"]').forEach(function (b) { b.textContent = S.seg; });
+  }, 1000);
+  setInterval(function () {
+    if (S.hb !== 'batendo') return;
+    var cur = S.runs.find(function (r) { return r.ref === 's1' && r.estado === 'rodando' && r.m === S.agora; });
+    if (cur) { cur.estado = 'ok'; cur.dur = 640; cur.saida = ['2 mensagens recebidas processadas.', 'A fila terminou vazia.']; }
+    S.agora++; S.seg = 0;
+    var s1 = S.agendas[0], s2 = S.agendas[1], s4 = S.agendas[3], novas = 0;
+    if (s1.ativa) { add({ ref: 's1', m: S.agora, estado: 'rodando', dur: 0, saida: ['Lendo a fila de mensagens recebidas...'] }); novas++; }
+    if (S.agora % 5 === 0 && s4.ativa) { add({ ref: 's4', m: S.agora, estado: 'ok', dur: 1700, saida: ['2 eventos publicados do outbox.'] }); novas++; }
+    if (S.agora % 15 === 0 && s2.ativa) { add({ ref: 's2', m: S.agora, estado: 'ok', dur: 5000, saida: ['11 lembretes de consulta enviados para amanhã.'] }); novas++; }
+    if (S.agora % 10 === 0 && S.tarefas[2].ativa) { add({ ref: 't3', m: S.agora, estado: 'ok', dur: 280, saida: ['0 revogações pendentes.'] }); novas++; }
+    S.novas += novas;
+    atualizarPauta(true);
+    /* a lista não se redesenha sozinha: só o aviso de novas execuções muda, para nada pular sob o cursor */
+    var cont = $('.contagem');
+    if (cont && S.novas) {
+      var rot = S.novas + (S.novas === 1 ? ' execução nova' : ' execuções novas') + ' · mostrar', pil = $('.novas', cont);
+      if (pil) pil.textContent = rot; else cont.insertAdjacentHTML('beforeend', '<button type="button" class="novas" data-act="mostrar-novas">' + rot + '</button>');
+    }
+    var tc = $('#tela-cel'); if (tc && abaCel === 'execucoes') tc.innerHTML = telaFone();
+  }, 8000);
+
+  render();
+  var inicio = lerRota();
+  if (!ler('pv-tour') && inicio.caminho === '/execucoes' && !inicio.q.state) setTimeout(function () { abrirTour(0); }, 400);
+})();
+</script>
+</body>
+</html>

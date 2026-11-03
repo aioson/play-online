@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "984f9f67-f1ee-4870-96fa-08513a1ad7f2",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-5a-backend",
+  "started_at": "2026-10-02T06:05:00Z",
+  "finished_at": "2026-10-02T06:36:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/tests/migrations/play-vivo-migrations-contract.test.ts",
+    "apps/core/src/background/queue-service.ts",
+    "apps/core/tests/background/queue-service.test.ts"
+  ],
+  "rework": [
+    {
+      "finding": "schema.postgresql.prisma payload @db.MediumText rejected by Prisma for PostgreSQL (P1012) after the harness regenerates it",
+      "resolution": "Root cause was the source schema: schema.prisma now declares payload `String @db.Text` (like every other text column), so the provider-swap generator yields a valid Postgres schema with no generator change. The MySQL migrations keep `payload MEDIUMTEXT` for the 256 KiB publish cap; Prisma reads/writes either as a plain String. Postgres schema regenerated with gen-postgres-schema.mjs; contract test now asserts @db.Text in both schemas, MEDIUMTEXT in the MySQL migration, TEXT in the Postgres one, and no MySQL-only text type on BackgroundQueueItem. `prisma validate` passes for both schemas and the harness (which regenerates the Postgres schema) deploys 0030 on both providers.",
+      "status": "fixed"
+    },
+    {
+      "finding": "ack/fail settle without checking lease generation; an old holder could settle a re-leased item",
+      "resolution": "QueueService.ack(slug, id, lease?) and fail(slug, id, error, lease?) take `{ attempt }` (the attempt the claim returned; every lease increments attempts, so it names one lease). findLeasedItem refuses an attempt mismatch and any expired lease (even before the release pass). The settle write is a compare-and-set on the exact lease read: SettleGuard { token, attempts, liveAt } -> Prisma where leaseToken, attempts and leaseExpiresAt >= now, so a re-lease between read and write makes the write miss. Without `attempt` the expired-lease and same-token guards still apply; full protection against a stale holder needs the 5b route to forward `attempt` (message to integration).",
+      "status": "fixed_in_unit_route_wiring_pending"
+    },
+    {
+      "finding": "worker claim does not recheck pause in the persisted lease CAS",
+      "resolution": "PrismaQueueStore.leaseDue applies queue { paused: false } (plus consumerKind 'route' on the route pass) both in the candidate read and in the per-item updateMany compare-and-set, so a pause that commits after the service's pre-check leases nothing more.",
+      "status": "fixed"
+    }
+  ],
+  "findings": [],
+  "evidence": [
+    {
+      "kind": "regression_reproduction",
+      "command": "npx vitest run tests/background/queue-service.test.ts (apps/core, before the fix)",
+      "result": "5 new regression tests failed (stale holder ack/fail after re-lease, ack/fail after lease expiry, Prisma lease pause recheck worker+route, Prisma settle generation/expiry guard)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/repro.log"
+    },
+    {
+      "kind": "focused_test",
+      "command": "npx vitest run tests/background tests/migrations/play-vivo-migrations-contract.test.ts (apps/core)",
+      "result": "exit 0, 20 files, 253 passed (includes app-api-routes and app-queue-integration from 5b, unchanged)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/focused-r1.log"
+    },
+    {
+      "kind": "schema_validation",
+      "command": "npx prisma validate --schema prisma/schema.postgresql.prisma and --schema prisma/schema.prisma (dummy DATABASE_URL)",
+      "result": "both exit 0, valid",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/pg-validate.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/core",
+      "result": "exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/typecheck-r1.log"
+    },
+    {
+      "kind": "done_when",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0030_background_queues",
+      "result": "exit 0 — 0030_background_queues applied on MySQL and Postgres; regenerated Postgres schema has no @db.MediumText",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/harness-r1.log"
+    },
+    {
+      "kind": "done_when",
+      "command": "pnpm --filter @aioson-play-online/shared test",
+      "result": "exit 0, 4 files, 75 passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/shared-r1.log"
+    },
+    {
+      "kind": "done_when",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0, 127 files passed / 5 skipped, 1324 tests passed / 14 skipped",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/core-r1.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "QueueService.ack(slug, itemId, lease?: { attempt?: number }) and fail(slug, itemId, error, lease?: { attempt?: number }) now accept the lease generation returned by claim ({ id, payload, attempt }). apps/core/src/background/app-api-routes.ts (unit phase-5b backend) should accept an optional integer `attempt` in the ack/fail body (or query), pass it as the new last argument, and IF-pv-10 should document it; docker/dev-vps/marketplace/apps/bg-probe/worker.mjs should send back the claimed `attempt`. Until then the server already refuses ack/fail on an expired lease and settles only the exact lease it read, but a stale holder that answers after its item was re-leased to another live worker can still settle it. Existing callers without `attempt` keep working (backward compatible).",
+      "paths": ["apps/core/src/background/app-api-routes.ts", "apps/core/tests/background/app-api-routes.test.ts", "docker/dev-vps/marketplace/apps/bg-probe/worker.mjs", "apps/core/src/background/queue-service.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "BackgroundQueueItem.payload is `@db.Text` in schema.prisma (and the generated Postgres schema) while the MySQL migration creates MEDIUMTEXT. That is intentional: schema.prisma is the generator source for Postgres, which has no MediumText. A future `prisma migrate diff` against MySQL would report this column type as drift; it is not a runtime difference.",
+      "paths": ["apps/core/prisma/schema.prisma", "apps/core/prisma/migrations/0030_background_queues/migration.sql"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Ack/fail now return 'not found' (404 at the API) for an item whose lease has expired even before the engine's releaseExpiredLeases pass runs; the release pass then counts the attempt and requeues it. Worker callers should treat 404 on ack/fail as 'lease lost'.",
+      "paths": ["apps/core/src/background/queue-service.ts"]
+    }
+  ]
+}

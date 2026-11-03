@@ -1,0 +1,253 @@
+{
+  "name": "app-schedules",
+  "feature": "play-vivo",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Roda no vps com o bg-probe (manifest 2.1) já instalado pelo Catálogo depois de `curl http://localhost:15080/__repack`; o flow-deck (manifest 2.0) segue instalado para o estado vazio. As chamadas do Play ao app conferem-se fora do roteiro com `curl -sk https://bg-probe.127-0-0-1.sslip.io/api/calls`."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "goto",
+      "url": "/apps/bg-probe/schedules",
+      "note": "Apps › bg-probe › Agendas"
+    },
+    { "do": "expect", "url": "/apps/bg-probe/schedules" },
+    { "do": "snapshot", "max_lines": 80 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-background-tabs\"] a[data-tab=\"schedules\"][aria-current=\"page\"]",
+      "min": 1,
+      "ac": "AC-pv-29",
+      "note": "faixa de abas com Agendas atual e a contagem"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-schedule\"]",
+      "min": 4,
+      "ac": "AC-pv-29",
+      "note": "tick, falha, lenta e redireciona com nome, rota, quando, fuso, próxima, última e estado"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"clock-staff\"]",
+      "min": 1,
+      "ac": "AC-pv-29",
+      "note": "a pauta do app ganha uma nota por minuto"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-schedule\"][data-name=\"tick\"] [data-act=\"run-schedule\"]",
+      "ac": "AC-pv-29",
+      "note": "Rodar agora põe uma execução na fila no minuto atual"
+    },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"schedule-result\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-29"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-schedule\"][data-name=\"tick\"] [data-act=\"toggle-schedule\"]",
+      "ac": "AC-pv-30",
+      "note": "pausar pede confirmação que nomeia a rota"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"background-confirm\"]",
+      "min": 1,
+      "ac": "AC-pv-30"
+    },
+    { "do": "snapshot", "max_lines": 30 },
+    { "do": "wait", "ms": 1200, "note": "o botão de confirmar arma depois de um instante" },
+    { "do": "click", "target": "css=[data-act=\"confirm-ok\"]", "ac": "AC-pv-30" },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-schedule\"][data-name=\"tick\"][data-state=\"paused\"]",
+      "min": 1,
+      "ac": "AC-pv-30"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-schedule\"][data-name=\"tick\"] [data-act=\"run-schedule\"][disabled]",
+      "min": 1,
+      "ac": "AC-pv-30",
+      "note": "pausada, Rodar agora fica desabilitado"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-schedule\"][data-name=\"tick\"] [data-act=\"toggle-schedule\"]",
+      "ac": "AC-pv-30",
+      "note": "retomar também pede confirmação"
+    },
+    { "do": "wait", "ms": 1200 },
+    { "do": "click", "target": "css=[data-act=\"confirm-ok\"]", "ac": "AC-pv-30" },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-schedule\"][data-name=\"tick\"][data-state=\"active\"]",
+      "min": 1,
+      "ac": "AC-pv-30"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-schedule\"][data-name=\"tick\"] [data-act=\"adjust-schedule\"]",
+      "ac": "AC-pv-30",
+      "note": "o ajuste muda fuso e políticas; a expressão fica só para leitura"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"schedule-adjust\"] [data-field=\"cron\"]",
+      "min": 1,
+      "ac": "AC-pv-30"
+    },
+    {
+      "do": "select",
+      "target": "css=[data-testid=\"schedule-adjust\"] select[name=\"timezone\"]",
+      "value": "UTC",
+      "ac": "AC-pv-30"
+    },
+    { "do": "click", "target": "css=[data-act=\"save-adjust\"]", "ac": "AC-pv-30" },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('dialog[open]').length",
+      "equals": 0,
+      "ac": "AC-pv-30",
+      "note": "salvo, a gaveta fecha sem modal"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-act=\"open-limits\"]",
+      "ac": "AC-pv-40",
+      "note": "gaveta Limites com Em uso: 4"
+    },
+    { "do": "wait", "ms": 1500 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-limits\"]",
+      "min": 1,
+      "ac": "AC-pv-40"
+    },
+    { "do": "snapshot", "max_lines": 40 },
+    {
+      "do": "fill",
+      "target": "css=[data-testid=\"app-limits\"] input[name=\"maxSchedules\"]",
+      "value": "2",
+      "ac": "AC-pv-40",
+      "note": "abaixo das declaradas: erro no campo"
+    },
+    { "do": "click", "target": "css=[data-act=\"save-limits\"]", "ac": "AC-pv-40" },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-limits\"] input[name=\"maxSchedules\"][aria-invalid=\"true\"]",
+      "min": 1,
+      "ac": "AC-pv-40"
+    },
+    {
+      "do": "expect",
+      "target": "[data-error=\"maxSchedules\"]",
+      "min": 1,
+      "ac": "AC-pv-40",
+      "note": "mensagem específica: o app já declarou 4 agendas"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-testid=\"app-limits\"] input[name=\"maxSchedules\"]",
+      "value": "10",
+      "ac": "AC-pv-40"
+    },
+    {
+      "do": "select",
+      "target": "css=[data-testid=\"app-limits\"] select[name=\"minIntervalMinutes\"]",
+      "value": "5",
+      "ac": "AC-pv-40",
+      "note": "o tick roda a cada minuto e fica pausado pelo limite"
+    },
+    { "do": "click", "target": "css=[data-act=\"save-limits\"]", "ac": "AC-pv-40" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-schedule\"][data-name=\"tick\"][data-state=\"paused\"]",
+      "min": 1,
+      "ac": "AC-pv-40",
+      "note": "pausada pelo limite com o motivo na linha"
+    },
+    { "do": "click", "target": "css=[data-act=\"open-limits\"]", "ac": "AC-pv-40", "note": "volta o intervalo a 1 minuto" },
+    { "do": "wait", "ms": 1500 },
+    {
+      "do": "select",
+      "target": "css=[data-testid=\"app-limits\"] select[name=\"minIntervalMinutes\"]",
+      "value": "1",
+      "ac": "AC-pv-40"
+    },
+    { "do": "click", "target": "css=[data-act=\"save-limits\"]", "ac": "AC-pv-40" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "eval",
+      "expression": "['maxSchedules','minIntervalMinutes','maxConcurrentRuns'].map(name=>document.querySelector('[data-testid=\"app-limits\"] [name=\"'+name+'\"]')?.value).join('|')",
+      "equals": "10|1|2",
+      "ac": "AC-pv-40",
+      "note": "Salvar must retain the persisted numeric limits in the open drawer."
+    },
+    {
+      "do": "goto",
+      "url": "/apps/bg-probe/runs",
+      "note": "Execuções do app: falha retentada e depois em Precisa de você; redireciona falha com o motivo"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-runs-section\"][data-app=\"bg-probe\"] [data-testid=\"run-row\"]",
+      "min": 1,
+      "ac": "AC-pv-28"
+    },
+    {
+      "do": "goto",
+      "url": "/runs",
+      "note": "Locate the persisted redirect failure using the real filters; it may be older than the app's first page."
+    },
+    { "do": "select", "target": "role=combobox[name=\"App\"][exact]", "value": "bg-probe" },
+    { "do": "select", "target": "role=combobox[name=\"Estado\"][exact]", "value": "failed" },
+    {
+      "do": "fill",
+      "target": "role=searchbox[name=\"Texto\"][exact]",
+      "value": "redireciona",
+      "boundary": "POST /runs -> 200",
+      "boundary_wait": 20000
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"run-row\"]",
+      "contains": "redireciona",
+      "ac": "AC-pv-31"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-testid=\"run-row\"]')].filter(r=>/redireciona/.test(r.textContent||'')&&r.querySelector('[data-status=\"failed\"]')).length>0",
+      "equals": true,
+      "ac": "AC-pv-31",
+      "note": "a rota que redireciona falha; nada chega ao destino (conferir no log do core)"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck/schedules",
+      "note": "app 2.0 sem agendas declaradas"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-schedules-empty\"] + section [data-testid=\"manifest-example\"]",
+      "min": 1,
+      "ac": "AC-pv-32"
+    },
+    { "do": "screenshot" }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "76cefd4f-1711-4035-9aa8-0d5db1bf7664",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T00:25:19Z",
+  "finished_at": "2026-10-02T00:37:34Z",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "phase": "1c-frontend",
+  "capabilities": ["CAP-pv-system-tasks"],
+  "acceptance_criteria": ["AC-pv-17"],
+  "verdict": "PASS",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-pv-system-tasks",
+      "ac": "AC-pv-17",
+      "path": "apps/panel/lib/background-actions.ts",
+      "summary": "The panel SystemTask type omits the core list's label field and runSystemTaskNowAction omits the returned runId. Current AC-pv-17 UI uses locale names with a raw-key fallback and ignores runId, so this does not block the unit; reconcile the API types before a consumer relies on those fields."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "context_validation",
+      "command": "aioson context:validate . --json",
+      "exit_code": 0,
+      "result": "ok=true; valid=true"
+    },
+    {
+      "kind": "code_review",
+      "paths": [
+        "apps/panel/app/(panel)/heartbeat/page.tsx",
+        "apps/panel/components/features/background/SystemTasksList.tsx",
+        "apps/panel/components/features/background/BackgroundConfirmDialog.tsx",
+        "apps/panel/components/ui/dialog.tsx"
+      ],
+      "result": "The server page loads system tasks and renders the production list. Pause/resume flow through the confirmation dialog; run-now calls its Server Action directly and is disabled for paused tasks. The shared native dialog uses showModal for focus trapping and Escape handling; confirm is disarmed for 400 ms and guarded while pending or after firing."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "exit_code": 0,
+      "result": "55 test files passed; 811 tests passed; background-system-tasks.test.ts passed all 12 tests; duration 6.35s",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1c-frontend-qa/panel-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1c-frontend-qa/panel-test.exitcode"
+    },
+    {
+      "kind": "walkthrough_artifact",
+      "path": ".aioson/qa/walkthroughs/play-vivo/heartbeat.json",
+      "command": "PowerShell ConvertFrom-Json",
+      "result": "Valid JSON with 31 steps; includes AC-pv-17 cancel, pause, resume, paused-run-disabled, and run-now actions. Browser walkthrough not executed."
+    },
+    {
+      "kind": "contract_review",
+      "paths": [
+        "apps/core/src/api/routers/background.ts",
+        "apps/panel/lib/background-actions.ts",
+        "apps/panel/tests/lib/background-system-tasks.test.ts"
+      ],
+      "result": "Core list rows include label and runNow returns runId; panel action types omit both. Existing UI does not consume those fields. Focused tests import production components/helpers and mock Server Actions."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Run the AC-pv-17 browser smoke from heartbeat.json during integration on the rebuilt dev-vps bench with the heartbeat timer stopped for at least 6 minutes. It covers cancel, pause confirmation, paused run-now disabled, resume confirmation, and runs_retention run-now. The local panel suite passed.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/heartbeat.json"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "Verified reusable BackgroundConfirmDialog props: open, title, consequence, confirmLabel, destructive?, pending?, onCancel, onConfirm (plus armDelayMs test seam). Shared background.confirm.cancel/working strings are available; the confirm/cancel guard prevents action before arming and while pending.",
+      "paths": [
+        "apps/panel/components/features/background/BackgroundConfirmDialog.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ]
+    }
+  ]
+}

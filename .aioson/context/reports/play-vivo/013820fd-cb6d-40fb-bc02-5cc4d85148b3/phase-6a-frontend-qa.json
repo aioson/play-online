@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "3dfc727a-2fda-4c27-a5ef-2f73f2099a57",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "high",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "started_at": "2026-10-02T03:53:22Z",
+  "finished_at": "2026-10-02T03:54:48Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred CAP-pv-hosted-heartbeat evidence: run hosted-heartbeat.json against an active hosting tenant after confirming the operator beat, then with hosting-api stopped for at least 6 minutes; separately use tenant-suspend/tenant-resume and verify paused schedules, no new runs during suspension, and resume run history. The page-header background.heartbeat.subtitle and ClockStaff hosted explanatory copy still refer to a VPS/system scheduler; assess/update at integration. Paths: apps/panel/i18n/messages/pt-BR.json, apps/panel/i18n/messages/en.json, apps/panel/components/features/background/ClockStaff.tsx, .aioson/qa/walkthroughs/play-vivo/hosted-heartbeat.json",
+      "paths": [
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/components/features/background/ClockStaff.tsx",
+        ".aioson/qa/walkthroughs/play-vivo/hosted-heartbeat.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "HeartbeatStatus.tsx reads installationState ('active'|'suspended') from IF-pv-03 using a local cast because the HeartbeatStatus interface in background-actions.ts does not yet declare the field; add installationState?: 'active' | 'suspended' or confirm the intended shared contract.",
+      "paths": [
+        "apps/panel/components/features/background/HeartbeatStatus.tsx",
+        "apps/panel/lib/background-actions.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "inspection",
+      "result": "PASS",
+      "summary": "HeartbeatStatus hosted states render operator source/contact and suspended-installation status; repair command is limited to VPS mode. AC-pv-47 focused tests cover beating, late, stopped, never-beat, suspended, and unchanged VPS behavior. Walkthrough assertions cover hosted mode/source, late-or-stopped state, operator guidance, no repair control, and no VPS wording within the card. Hosted translation keys are present in both locales.",
+      "paths": [
+        "apps/panel/components/features/background/HeartbeatStatus.tsx",
+        "apps/panel/tests/lib/background-heartbeat.test.ts",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        ".aioson/qa/walkthroughs/play-vivo/hosted-heartbeat.json"
+      ]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS",
+      "exit_code": 0,
+      "summary": "63 test files passed; 936 tests passed.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-frontend-qa/panel-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-frontend-qa/panel-test.exit-code"
+    },
+    {
+      "kind": "deferred",
+      "result": "NOT_RUN_BY_UNIT_SCOPE",
+      "summary": "Hosted tenant outage browser smoke and suspend/resume execution-history proof are integration checks, outside this unit's local Done when / Verification."
+    }
+  ]
+}

@@ -1,0 +1,151 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:fad6bbc11c0cc64e5c25e319a9a0dedd64898eb26a2a558dbd326f9db9d96627",
+  "feature_slug": "play-vivo",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/play-vivo/briefings.md",
+    "sha256": "f1dab6b7c6e4e9fe3beb95fe51a9fd6332b47f648574fd709872b140694cc937"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Independent two-pass review of the play-vivo umbrella briefing. Sources reconcile (2/2 present, 11 promises, no silent drop). Two owner decisions block a responsible PRD: confirming the heartbeat reading of PROM-07 and the scope of the first PRD. The review also corrects one framing assumption (desktop and VPS instances are independent, so single-executor is the exception), adds an SSRF risk against the loopback Caddy admin API, reclassifies the hosting customer as a hosted owner, and routes desktop parity to its own repository. All twelve findings are in refinement-findings.json and the browser review.",
+  "findings": [
+    {
+      "id": "REVIEW-RF-001",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "PROM-07 (Linux cron keeps the Play alive) is read as a one-minute heartbeat with schedules stored in the database, but the owner has not confirmed that reading; the Wave 1 data model depends on it.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Context closing paragraph and open question 5 record the reading as unconfirmed."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/refinement-findings.json",
+          "detail": "F1, blocking, options marca-passo and crontab-por-agenda."
+        }
+      ],
+      "impact": "Product would design the engine around an interpretation the owner may not share.",
+      "recommendation": "Owner confirms the heartbeat reading in the browser review (F1, recommended option marca-passo).",
+      "alternatives": [
+        "One crontab line per schedule"
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "None once answered."
+    },
+    {
+      "id": "REVIEW-RF-002",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "The umbrella names seven waves but not which one the first PRD covers.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/refinement-findings.json",
+          "detail": "F2, blocking, options ondas-1-2, onda-1, programa."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/ecossistema-play-online.md",
+          "detail": "Section 7 rates scheduler and supervised worker high because atendimento needs /api/cron/process-queue every minute."
+        }
+      ],
+      "impact": "Product either writes an oversized PRD or picks the slice alone.",
+      "recommendation": "Owner picks Waves 1 and 2 together so the first cycle is proven by a real app.",
+      "alternatives": [
+        "Wave 1 only",
+        "Programme PRD with roadmap"
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Wave 2 still depends on D-eco-4, which Product resolves with an architecture second voice."
+    },
+    {
+      "id": "REVIEW-RF-003",
+      "lens": "problem",
+      "status": "open",
+      "severity": "warning",
+      "description": "Wave 6 assumes the desktop and VPS copies of an app must never run the same schedule twice, but each installation has its own database and desktop-online sync is out of scope, so independent execution is the common case.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-aioson-play-online.md",
+          "detail": "Line 55 keeps desktop-online sync out of scope."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/refinement-findings.json",
+          "detail": "F4 proposes single-executor only for apps that declare shared state."
+        }
+      ],
+      "impact": "An unnecessary cross-machine lock would be designed for every app.",
+      "recommendation": "Owner answers F4 in the browser review; the CLI applies the reframing to Theme Onda 6 and open question 3.",
+      "alternatives": [
+        "Keep single executor for every schedule"
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Apps that share an external account still need the executor rule."
+    },
+    {
+      "id": "REVIEW-RF-004",
+      "lens": "future-state",
+      "status": "open",
+      "severity": "warning",
+      "description": "HTTP targets in owner automations and end-customer schedules run on the VPS next to the unauthenticated loopback Caddy admin API, an SSRF path the Risks section does not mention.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/caddy/admin-client.ts",
+          "detail": "Line 80 defaults the admin API to http://127.0.0.1:2019."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/api/server.ts",
+          "detail": "Lines 12-14 bind the core API on 127.0.0.1:5181."
+        }
+      ],
+      "impact": "A malicious schedule could reconfigure the proxy for every app.",
+      "recommendation": "Accept F6 so the restriction (deny loopback, private ranges and cloud metadata except the app's own port; no free URLs for end customers) reaches the PRD.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "DNS rebinding and redirects need @pentester review during the Wave 4 PRD."
+    },
+    {
+      "id": "REVIEW-RF-005",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Desktop parity for app-declared schedules requires code in the sibling aioson-play repository, which a PRD in this repository cannot deliver.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-play src-tauri/src/integrations.rs lines 397-560 only parse interval:<min> and fixed:<HH:MM>."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/refinement-findings.json",
+          "detail": "F7 recommends a sibling feature in the desktop repository."
+        }
+      ],
+      "impact": "RULE-refound-01 parity would be promised by a PRD that cannot implement it.",
+      "recommendation": "Owner answers F7; Product records the sibling feature as a dependency.",
+      "alternatives": [
+        "Coordinate both repositories in one PRD"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Temporary divergence between desktop and online until the sibling feature ships."
+    }
+  ],
+  "completed_at": "2026-10-01T19:05:00.000Z"
+}

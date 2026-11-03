@@ -1,0 +1,372 @@
+[
+  {
+    "id": "F1",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A promessa PROM-07 (\"usar o cron do próprio Linux para manter todo o sistema do Play vivo\") foi lida pelo briefing como marca-passo: uma batida por minuto que acorda o Play, com a lista do que deve rodar no banco. O próprio briefing registra que essa leitura não foi confirmada (pergunta aberta 5). A Onda 1 inteira depende dela: com marca-passo, o modelo de dados é tabela de agendas e execuções; com uma linha de crontab por agenda, o painel passa a editar o crontab e o histórico vira leitura de log.",
+    "question": "O que você quis dizer com usar o cron do Linux para manter o Play vivo?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "marca-passo",
+        "label": "Marca-passo (uma batida por minuto)",
+        "description": "O cron do sistema chama o Play uma vez por minuto. A batida confere se ele está vivo, religa o que caiu e executa o que venceu. O que precisa rodar fica guardado no banco do Play.",
+        "impact": "Ganha retentativa, histórico, limites e funciona igual com milhares de agendas de clientes. O crontab tem uma linha só, e quem olha com crontab -l não vê cada agenda.",
+        "recommended": true,
+        "evidence_refs": [
+          "researchs/agent-scheduling-2026/summary.md",
+          "apps/core/src/audit/retention-cron.ts",
+          ".aioson/briefings/play-vivo/solution-options.md"
+        ]
+      },
+      {
+        "id": "crontab-por-agenda",
+        "label": "Uma linha de crontab por agenda",
+        "description": "Cada agenda criada no painel vira uma linha no crontab do servidor, que chama a rota do app ou o comando no horário.",
+        "impact": "Fica visível no crontab e sobrevive à queda do Play, mas não tem retentativa, histórico, limite nem proteção contra execução dupla; o contêiner da hospedagem e o desktop (Windows e macOS) não têm crontab.",
+        "recommended": false,
+        "evidence_refs": [
+          ".aioson/briefings/play-vivo/solution-options.md"
+        ]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/briefings.md",
+      "researchs/agent-scheduling-2026/summary.md"
+    ]
+  },
+  {
+    "id": "F2",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O briefing é um guarda-chuva de sete ondas, e o caminho seguinte é um PRD do @product. Sem dizer qual onda o primeiro PRD cobre, o @product ou escreve um PRD gigante com capacidades de ondas que ainda dependem de perguntas abertas, ou escolhe o recorte sozinho. O valor visível da Onda 1 sozinha é pequeno (conserta dívida interna); a prova de valor real é o atendimento rodando /api/cron/process-queue numa VPS, que é Onda 2.",
+    "question": "O que o primeiro PRD deve cobrir?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "ondas-1-2",
+        "label": "Ondas 1 e 2 juntas",
+        "description": "Marca-passo, fila e histórico mais agendas, filas e workers declarados pelo app, provados com o atendimento numa VPS.",
+        "impact": "Entrega algo que um app real usa no primeiro ciclo. PRD médio; depende de decidir como o manifest declara agendas (D-eco-4).",
+        "recommended": true,
+        "evidence_refs": [
+          ".aioson/docs/integrations/ecossistema-play-online.md"
+        ]
+      },
+      {
+        "id": "onda-1",
+        "label": "Só a Onda 1",
+        "description": "Só a fundação: batida, fila durável, histórico e migração das tarefas internas do Play.",
+        "impact": "PRD menor e sem dependência do manifest, mas nenhum app ganha agenda nesse ciclo.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "programa",
+        "label": "PRD do programa inteiro",
+        "description": "Um PRD com o roteiro das sete ondas e o detalhe só da primeira.",
+        "impact": "Dá visão única, mas fixa capacidades de ondas que ainda dependem de perguntas abertas e de um protótipo que não existe.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/briefings.md",
+      ".aioson/briefings/play-vivo/expansion-scout.md"
+    ]
+  },
+  {
+    "id": "F3",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": false,
+    "text": "A decisão D2 colocou jobs genéricos de servidor no escopo. A refundação tem a invariante RULE-refound-04 (\"o painel não embute IDE/terminal de desenvolvimento\", .aioson/context/prd-play-online-refoundation.md:134). Um job de servidor não é terminal interativo, mas executa comando no host; sem uma emenda escrita, o PRD da Onda 4 viola uma regra aprovada ou derruba a promessa. Não bloqueia o primeiro PRD se ele cobrir só as Ondas 1 e 2.",
+    "question": "Como os jobs de servidor convivem com a regra de que o painel não tem terminal?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "comandos-permitidos",
+        "label": "Comandos de uma lista permitida",
+        "description": "Só comandos não interativos que o dono cadastra numa lista, rodando como usuário Linux sem privilégio, com limite de tempo e memória e 2FA ao criar ou editar. A regra passa a dizer \"sem terminal interativo\".",
+        "impact": "Mantém o espírito da refundação e reduz o estrago de uma sessão roubada; tira a liberdade de rodar qualquer coisa.",
+        "recommended": true,
+        "evidence_refs": [
+          ".aioson/context/prd-play-online-refoundation.md",
+          "researchs/play-online-gap-audit-2026/summary.md"
+        ]
+      },
+      {
+        "id": "comandos-livres",
+        "label": "Qualquer comando, com 2FA e auditoria",
+        "description": "O dono escreve qualquer comando ou script; cada criação ou edição pede 2FA e fica auditada.",
+        "impact": "Liberdade total, emenda maior na regra e superfície de execução remota de código se o painel for invadido.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "decidir-na-onda-4",
+        "label": "Decidir no PRD da Onda 4",
+        "description": "Nada muda agora; a decisão volta quando a Onda 4 for planejada.",
+        "impact": "Não atrasa nada antes da Onda 4, mas a promessa fica em aberto até lá.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/context/prd-play-online-refoundation.md"
+    ]
+  },
+  {
+    "id": "F4",
+    "section_id": "themes",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A Onda 6 promete que o mesmo app no desktop e na VPS \"nunca executa a mesma agenda duas vezes\". Mas cada instalação tem banco próprio (SQLite no desktop; banco por app no Online, feature banco-do-app) e a sincronização desktop↔online está fora de escopo (.aioson/context/prd-aioson-play-online.md:55). Duas instâncias rodando process-queue cada uma contra a própria fila não é duplicação. Executor único só importa quando as duas compartilham estado ou uma conta externa (o mesmo número de WhatsApp, a mesma lista de pacientes).",
+    "question": "Quando o app está no desktop e na VPS, cada um roda as próprias agendas?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "cada-instancia",
+        "label": "Cada instalação roda as suas",
+        "description": "Cada instalação executa as próprias agendas contra os próprios dados. Executor único vale só para apps que declararem que compartilham estado ou conta externa.",
+        "impact": "Remove uma regra complexa do caso comum; a pergunta aberta 3 encolhe para apps com estado compartilhado.",
+        "recommended": true,
+        "evidence_refs": [
+          ".aioson/context/done/MANIFEST.md",
+          ".aioson/context/prd-aioson-play-online.md"
+        ]
+      },
+      {
+        "id": "executor-unico",
+        "label": "Uma agenda roda num lugar só",
+        "description": "Mantém o texto atual: toda agenda tem um executor único, escolhido entre desktop e VPS.",
+        "impact": "Exige trava entre máquinas para todo app, mesmo quando as instâncias não compartilham nada.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/briefings.md"
+    ]
+  },
+  {
+    "id": "F5",
+    "section_id": "problem",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O briefing trata o cliente da hospedagem como um público da Onda 5, ao lado do usuário final de app. Mas no modo hospedagem cada conta recebe um Play inteiro com o painel sem modificação (.aioson/context/done/play-online-cloud/prd-play-online-cloud.md); esse cliente é o dono de um Play hospedado. Ele usaria as mesmas telas de automação e aviso do dono (Onda 4), com cota pelo plano, e não o SDK de agendas do usuário final.",
+    "question": "O cliente da hospedagem é tratado como dono de um Play hospedado?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "dono-hospedado",
+        "label": "Sim, é um dono hospedado",
+        "description": "Usa Automações e Avisos como qualquer dono, com limites definidos pelo plano. A Onda 5 fica só para o usuário final de um app.",
+        "impact": "Uma superfície a menos; as cotas do plano viram trabalho do operador e do aioson.com.",
+        "recommended": true,
+        "evidence_refs": [
+          ".aioson/context/done/play-online-cloud/prd-play-online-cloud.md"
+        ]
+      },
+      {
+        "id": "publico-separado",
+        "label": "Não, tem uma tela própria",
+        "description": "Quem não administra servidor ganha uma tela simplificada de agendas, separada do painel completo do dono.",
+        "impact": "Mais simples para leigos, mas duplica telas e regras.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/briefings.md"
+    ]
+  },
+  {
+    "id": "F6",
+    "section_id": "risks",
+    "category": "risk",
+    "severity": "high",
+    "blocking": false,
+    "text": "Os riscos não cobrem requisição forjada a partir da VPS (SSRF). Automações do dono (Onda 4) e agendas de cliente final (Onda 5) com alvo HTTP rodam na própria VPS, onde a API de administração do Caddy escuta em http://127.0.0.1:2019 (apps/core/src/caddy/admin-client.ts:80) e o core em 127.0.0.1:5181 (apps/core/src/api/server.ts:12-14). Uma agenda que aponte para o Caddy pode reconfigurar o proxy de todos os apps.",
+    "recommendation": "Acrescentar aos riscos e levar ao PRD como restrição: alvos HTTP bloqueiam loopback, faixas privadas e endereços de metadados de nuvem, exceto a porta do próprio app; o cliente final nunca informa URL livre, só aciona rotas que o app expõe pelo SDK.",
+    "evidence_refs": [
+      "apps/core/src/caddy/admin-client.ts",
+      "apps/core/src/api/server.ts"
+    ]
+  },
+  {
+    "id": "F7",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A Onda 2 diz que o cron do Canvas do desktop passa a honrar a mesma declaração do manifest. Esse código mora em outro repositório (C:\\dev\\aioson-play, src-tauri/src/integrations.rs, que hoje só entende interval:<min> e fixed:<HH:MM>). Um PRD deste repositório não entrega código do desktop, e RULE-refound-01 exige o mesmo contrato nos dois lados.",
+    "question": "Como a paridade no desktop entra na Onda 2?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "irmao-no-desktop",
+        "label": "Feature irmã no repositório do desktop",
+        "description": "A Onda 2 entrega o Online e publica o contrato; o desktop ganha uma feature própria no repositório dele, com o mesmo contrato.",
+        "impact": "Cada repositório fecha no próprio ritmo; até o desktop chegar, o app no desktop roda sem as agendas declaradas e o dev testa chamando a rota à mão.",
+        "recommended": true,
+        "evidence_refs": [
+          ".aioson/context/prd-play-online-refoundation.md"
+        ]
+      },
+      {
+        "id": "coordenado",
+        "label": "Onda 2 só fecha com o desktop pronto",
+        "description": "O mesmo PRD coordena os dois repositórios e a onda só é aprovada quando o desktop honra a declaração.",
+        "impact": "Contrato idêntico desde o primeiro dia, ao custo de amarrar a entrega a dois repositórios.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/briefings.md"
+    ]
+  },
+  {
+    "id": "F8",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "No modo hospedagem, cada conta roda a imagem de release sem modificação num contêiner sem cron. A Onda 1 só cita o reconciliador do operador (apps/hosting/src/reconciler.ts:60) como \"ponto natural\" da batida; não diz o que acontece com tenant suspenso nem com a batida quando o reconciliador cai.",
+    "recommendation": "Registrar na Onda 1 como restrição para o @architect: a batida dos tenants vem do operador (por exemplo, o reconciliador chamando o tick de cada contêiner) ou de um laço interno do core; tenant suspenso não bate e suas agendas ficam pausadas com motivo visível; a queda do reconciliador gera aviso ao operador.",
+    "evidence_refs": [
+      "apps/hosting/src/reconciler.ts"
+    ]
+  },
+  {
+    "id": "F9",
+    "section_id": "identified-gaps",
+    "category": "gap",
+    "severity": "low",
+    "blocking": false,
+    "text": "O expansion-scout aponta que o histórico de execuções é imutável e cresce sem fim, mas o briefing não tem lacuna nem pergunta sobre retenção. Agendas de cliente final rodando a cada minuto geram centenas de milhares de linhas por mês numa VPS pequena.",
+    "recommendation": "Acrescentar uma lacuna de retenção para o @product decidir no primeiro PRD; padrão sugerido de 90 dias, como a auditoria, com possibilidade de prazo menor para execuções de cliente final.",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/expansion-scout.md"
+    ]
+  },
+  {
+    "id": "F10",
+    "section_id": "identified-gaps",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A aprovação do briefing exige um protótipo das telas (G7). Há identidade de projeto (.aioson/context/identity.md, Tinta & Ouro) e oito peles, então não é preciso criar sistema visual. Falta decidir quanto prototipar agora: as sete ondas somam mais de dez telas, e várias dependem de perguntas abertas.",
+    "question": "Quais telas entram no protótipo antes da aprovação?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "primeiro-prd-mais-celular",
+        "label": "Telas do primeiro PRD + celular",
+        "description": "Execuções, Agendas e Workers do app e a saúde do marca-passo, mais a tela \"Precisa de você\" no celular como âncora da visão.",
+        "impact": "Protótipo focado no que vai ser construído primeiro, sem perder a visão do celular.",
+        "recommended": true,
+        "evidence_refs": [
+          ".aioson/briefings/play-vivo/expansion-scout.md",
+          ".aioson/context/identity.md"
+        ]
+      },
+      {
+        "id": "so-primeiro-prd",
+        "label": "Só as telas do primeiro PRD",
+        "description": "Execuções, Agendas e Workers do app e a saúde do marca-passo, sem celular.",
+        "impact": "Mais rápido; a visão do celular fica para o protótipo da Onda 3.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "todas-as-ondas",
+        "label": "Todas as superfícies das Ondas 1 a 5",
+        "description": "Inclui Automações, Jobs de servidor, Avisos, Aprovações e agendas de cliente final.",
+        "impact": "Visão completa, com mais tempo e tokens e telas que podem mudar quando as perguntas abertas forem respondidas.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/briefings.md"
+    ]
+  },
+  {
+    "id": "F11",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A pergunta 17 pergunta se a Onda 1 começa já ou depois de fechar o que está aberto: play-online-refoundation com QA reprovado, project-deploy-channel qa_failed e gateway-ia-central na fase 1 de 4 (.aioson/context/features.md). Escrever o PRD não carrega a fila de implementação; implementar em paralelo sim.",
+    "question": "Quando o play-vivo entra na fila?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "planejar-ja",
+        "label": "Planejar já, implementar depois dos QAs",
+        "description": "PRD e plano do primeiro recorte saem agora; a implementação começa quando a refundação e o canal de deploy fecharem o QA.",
+        "impact": "O plano fica pronto sem disputar a atenção da implementação que está aberta.",
+        "recommended": true,
+        "evidence_refs": [
+          ".aioson/context/features.md"
+        ]
+      },
+      {
+        "id": "tudo-em-paralelo",
+        "label": "Planejar e implementar em paralelo",
+        "description": "A Onda 1 é implementada junto com o que está aberto, porque não depende das features reprovadas.",
+        "impact": "Destrava o atendimento mais cedo, com quatro features abertas ao mesmo tempo.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "esperar",
+        "label": "Esperar os QAs para planejar",
+        "description": "Nada do play-vivo começa antes de a refundação e o canal de deploy fecharem.",
+        "impact": "Foco total, ao custo de adiar até o planejamento.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [
+      ".aioson/briefings/play-vivo/briefings.md"
+    ]
+  },
+  {
+    "id": "F12",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "low",
+    "blocking": false,
+    "text": "A Onda 3 lista os canais (push, Telegram, WhatsApp) mas não diz onde ficam as credenciais deles (chaves VAPID do push, token do bot, credencial do provedor de WhatsApp) nem quem é dono do bot no modo hospedagem. O Play já guarda segredos de provedor cifrados na Conexão LLM (apps/hosting/prisma/schema.prisma, modelo LlmConnection).",
+    "recommendation": "Registrar na Onda 3: credenciais de canal ficam cifradas por instalação, no molde da Conexão LLM; no modo hospedagem o operador decide se oferece um bot compartilhado ou se cada conta conecta o seu.",
+    "evidence_refs": [
+      "apps/hosting/prisma/schema.prisma"
+    ]
+  }
+]

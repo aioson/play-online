@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "70a1e1d0-a16c-47c9-bc3b-8168b184e94e",
+  "unit": "phase-5c-backend",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "writable_roots": [],
+  "started_at": "2026-10-02T06:03:18Z",
+  "finished_at": "2026-10-02T06:06:51Z",
+  "verdict": "BLOCKED",
+  "files_changed": [
+    "docker/dev-vps/marketplace/apps/bg-probe/manifest.json",
+    "docker/dev-vps/marketplace/apps/bg-probe/server.mjs"
+  ],
+  "summary": "bg-probe now declares queues outbox (consumer route:/queue/outbox) and jobs (consumer worker:probe-worker). server.mjs adds POST /api/publish/<queue>[?count=N]. The route publishes {payload} to PLAY_BACKGROUND_URL/queues/<queue>/items with the app's own Bearer secret and relays the core's status and body (202 {id}, or the refusal). It also adds the consumer route POST /queue/<name>, which checks the Bearer, records the item id, attempt and payload, and fails with 500 when payload.fail === true or while POST /api/queue-fail {on:true} is set. GET /api/calls also lists the publications and the fail switch. The local smoke against a fake core and the shared manifest parsers pass. The bench smoke (the local Done when) was not run, because the aioson-vps core snapshot predates Phase 5.",
+  "findings": [
+    {
+      "id": "F-5c-1",
+      "severity": "blocking",
+      "kind": "verification_not_run",
+      "text": "The Phase 5 vps smoke was not run: no curl 202 for the bg-probe secret, no refusals for another app's secret or an undeclared queue, and no app-queues.json walkthrough. The bench core at /opt/aioson/play-online-src/apps/core/src/background has no queue-service.ts or app-api-routes.ts, and migration 0030 is not applied there, so /background/v1/queues does not exist on the bench. The integration owner must re-provision aioson-vps with the integrated working tree (bench-snapshot recipe: rsync /mnt/repo to /tmp/repo-wt, commit on bench-snapshot, then REPO_MOUNT=/tmp/repo-wt RELEASE=bench-snapshot vps-provision, then prisma migrate deploy). Then republish bg-probe 0.1.0 through the marketplace sim and run the smoke. Re-provisioning a shared bench is integration-level work, so this lane did not do it.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/server.mjs", "docker/dev-vps/marketplace/apps/bg-probe/manifest.json", ".aioson/qa/walkthroughs/play-vivo/app-queues.json"]
+    },
+    {
+      "id": "F-5c-2",
+      "severity": "medium",
+      "kind": "integration_gap",
+      "text": "Worker consumption of the jobs queue is not implemented here. The plan's step (7) asks for worker.mjs to consume jobs (claim, ack or fail via PLAY_BACKGROUND_URL), but docker/dev-vps/marketplace/apps/bg-probe/worker.mjs is not in this unit's allowed files. Until it is added, the jobs items stay waiting, which is enough for the worker_down / crash_loop state but not for AC-pv-33 'reivindicado pelo worker' on the bench.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/worker.mjs"]
+    },
+    {
+      "id": "F-5c-3",
+      "severity": "low",
+      "kind": "note",
+      "text": "bg-probe@0.2.0/manifest.json and bg-probe@0.1.1/manifest.json do not declare queues. Updating 0.1.0 to 0.2.0 on the bench would therefore remove outbox and jobs through declaration sync, so run the queue smoke before the update step of the schedules walkthrough, or add queues to 0.2.0.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe@0.2.0/manifest.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "smoke",
+      "command": "node .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-dev/local-smoke.mjs",
+      "result": "exit 0, LOCAL SMOKE PASS. The real bg-probe server.mjs runs against a fake core. /api/publish/outbox: the core receives {payload} with Bearer <secret> and the route relays 202 {id}. Undeclared queue: the core's 404 is relayed. ?count=3 publishes 3 items tagged with seq. /queue/outbox: 200 for a valid Bearer, 500 for payload.fail, 401 for a wrong Bearer, 500 while the queue-fail switch is on and 200 after it is off. /api/calls lists 5 publications and records the queueItemId and payload of each delivered item.",
+      "ac": ["AC-pv-33", "AC-pv-46"],
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-dev/local-smoke.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "probe",
+      "command": "apps/core/node_modules/.bin/tsx .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-dev/manifest-probe.ts",
+      "result": "exit 0. validateManifest ok (2.1). parseBackgroundDeclarations(raw,'2.1') ok, with queues [outbox → route /queue/outbox, jobs → worker probe-worker], the 4 schedules unchanged, and the probe-worker worker.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5c-backend-dev/manifest-probe.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "check",
+      "command": "node --check docker/dev-vps/marketplace/apps/bg-probe/server.mjs",
+      "result": "exit 0"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "To publish from the bench, call POST http://127.0.0.1:<bg-probe port>/api/publish/outbox with {\"payload\":{...}} (add ?count=N for N items). The response is {queue,status,core}, where core is the body of /background/v1/queues/<q>/items. A payload {\"fail\":true}, or POST /api/queue-fail {\"on\":true}, makes the /queue/outbox consumer answer 500 so the item reaches dead after 3 retries. Read deliveries and publications in GET /api/calls. The 'segredo de outro app' and 'fila não declarada' refusals must be curled straight at the core: http://127.0.0.1:5181/background/v1/queues/outbox/items with flow-deck's PLAY_BACKGROUND_SECRET, and /queues/nao-declarada/items with bg-probe's secret.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/server.mjs"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "worker.mjs still needs to claim and ack the jobs queue: POST {PLAY_BACKGROUND_URL}/queues/jobs/claim {max,leaseSeconds}, then POST /queue-items/<id>/ack or /fail, with the Bearer secret. That file is outside this unit's allowed files.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/worker.mjs"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The Phase 5 vps smoke needs the bench re-provisioned with the integrated build first. The current aioson-vps core snapshot lacks queue-service.ts, app-api-routes.ts and migration 0030.",
+      "paths": ["docker/dev-vps/provision.sh"]
+    }
+  ]
+}

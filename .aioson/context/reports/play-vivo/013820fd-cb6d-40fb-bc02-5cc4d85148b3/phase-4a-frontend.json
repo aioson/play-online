@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "ead87783-e51d-42ab-b56c-829d3c2bdc48",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-4a-frontend",
+  "started_at": "2026-10-02T02:56:35Z",
+  "finished_at": "2026-10-02T03:05:37Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/components/features/background/AppWorkersTab.tsx",
+    "apps/panel/components/features/background/WorkerLogsDialog.tsx",
+    "apps/panel/components/features/background/AttentionBlock.tsx",
+    "apps/panel/app/(panel)/apps/[slug]/workers/page.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/app-workers.json"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "info",
+      "summary": "The core appWorkers router does not exist yet in this worktree (it belongs to the backend lane). The panel is built against IF-pv-12: the list fields, the start/restart/stop/keepStopped/logs mutations and the logs response shape. Unit tests mock the actions, so the real wiring is only proven once integration runs the bench smoke.",
+      "paths": ["apps/panel/lib/background-actions.ts"]
+    },
+    {
+      "id": "F2",
+      "severity": "info",
+      "summary": "runs/page.tsx is not in this unit's files and passes only retry/view_output handlers. AttentionBlock therefore decides a crash-looped worker itself whenever no worker handler is given. Religar opens a confirm modal that warns about the crash-loop rule and then calls appWorkers.start. Manter parado calls keepStopped. Ver logs opens WorkerLogsDialog. The fallback links for worker actions now point to /apps/<slug>/workers.",
+      "paths": ["apps/panel/components/features/background/AttentionBlock.tsx"]
+    },
+    {
+      "id": "F3",
+      "severity": "info",
+      "summary": "AppWorkersTab and AttentionBlock read the worker server actions lazily, when a command runs, instead of at module load. Without this, background-runs-screen.test.ts, which mocks background-actions without the worker exports, failed at import.",
+      "paths": ["apps/panel/components/features/background/AppWorkersTab.tsx", "apps/panel/components/features/background/AttentionBlock.tsx"]
+    },
+    {
+      "id": "F4",
+      "severity": "info",
+      "summary": "Not run here: the browser smoke for AC-pv-21 (worker item) and AC-pv-39 on the bench vps is integration evidence. The script is ready at .aioson/qa/walkthroughs/play-vivo/app-workers.json, but it needs the backend router, the bg-probe worker, and the `crash` file created outside the script at the marked step.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-workers.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/app-workers-tab.test.ts tests/lib/attention-block.test.ts (cwd apps/panel)",
+      "result": "PASS: 2 files, 36 tests, exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4a-frontend-dev/focused.log",
+      "ac": ["AC-pv-21", "AC-pv-39", "AC-pv-42"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 62 files, 906 tests, exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4a-frontend-dev/panel.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p . (cwd apps/panel)",
+      "result": "PASS: exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4a-frontend-dev/typecheck.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "lane:backend",
+      "kind": "contract_change",
+      "text": "The panel calls appWorkers.list {slug} and expects rows {name, command, memoryBytes (number|null), restarts, state: 'running'|'stopped'|'crash_loop'}. Any other state is shown raw. It also calls appWorkers.restart, stop, start and keepStopped with {slug, name, actorUserId}, and appWorkers.logs with {slug, name, lines (1-500, default 200)}. For logs the panel accepts a string, a string[] or an object with lines, text or output. From 'Precisa de você', Religar on a crash_loop worker calls appWorkers.start, not restart. The Workers tab calls restart only on a running worker and start otherwise.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/panel/components/features/background/WorkerLogsDialog.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The attention item for a worker must use target = worker name and appSlug = app slug, so that the decide-here actions reach appWorkers.* for the right worker. The worker item on /runs works without any runs/page.tsx change. A future handler for restart, keep_stopped or view_logs passed through RunsSummaryBlocks turns the built-in decisions off for that item.",
+      "paths": ["apps/panel/components/features/background/AttentionBlock.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Integration still owes the bench smoke for AC-pv-21 (worker item) and AC-pv-39 with aioson browser:run and .aioson/qa/walkthroughs/play-vivo/app-workers.json. That needs the appWorkers router, bg-probe with probe-worker, and the `crash` file created outside the script at the marked wait step. AC-pv-37 and AC-pv-38 belong to the backend sibling.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-workers.json"]
+    },
+    {
+      "to": "unit:phase-5a-frontend",
+      "kind": "note",
+      "text": "Do not import a 'use server' action into a module-level constant in background components; read it lazily inside the handler. Otherwise a test that mocks background-actions without that export breaks at import. When you add queue actions, extend the vi.hoisted mocks in app-workers-tab.test.ts and attention-block.test.ts only if those components start importing them.",
+      "paths": ["apps/panel/components/features/background/AppWorkersTab.tsx"]
+    }
+  ]
+}

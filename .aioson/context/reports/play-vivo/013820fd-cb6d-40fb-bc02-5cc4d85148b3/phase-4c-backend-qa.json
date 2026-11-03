@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "4fbf222c-c98c-432c-9d03-8b9d9838627c",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "started_at": "2026-10-02T05:53:44.8293156Z",
+  "finished_at": "2026-10-02T06:01:14.287Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/background/worker-supervisor.test.ts tests/api/app-workers-router.test.ts",
+      "result": "exit 0 — 2 test files passed; 17 tests passed",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4c-backend-qa/focused-vitest.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0 — 127 test files passed, 5 skipped; 1312 tests passed, 14 skipped",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4c-backend-qa/core-test.log"
+    },
+    {
+      "kind": "smoke",
+      "command": "BG_PROBE_DATA_DIR=<run-scoped probe-data containing crash> node docker/dev-vps/marketplace/apps/bg-probe/worker.mjs",
+      "result": "worker exited 1 as expected with crash-present message; verification wrapper exited 0",
+      "exit_code": 1,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4c-backend-qa/probe-smoke.log"
+    },
+    {
+      "kind": "check",
+      "command": "aioson rules:check . --changed",
+      "result": "exit 1 — two HIGH source-language violations are in outside-unit tests; no HIGH in unit paths. MED advisory at apps/core/src/api/services.ts:304.",
+      "exit_code": 1,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4c-backend-qa/rules-check.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Confirmed apps/core/src/background/attention.ts:55-57 returns failed-run and HTTP-only-domain items only. Merge services.workerSupervisor.crashLoopItems() into the attention summary to surface the worker item required by AC-pv-38/AC-pv-21; this aggregation is outside this unit.",
+      "paths": [
+        "apps/core/src/background/attention.ts",
+        "apps/core/src/background/worker-supervisor.ts",
+        "apps/core/src/api/services.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The Phase 4 VPS app-workers.json walkthrough was not run; it depends on install/update declaration sync and worker startup plus attention aggregation. Run the real VPS walkthrough after those sibling integrations are ready. The local bg-probe crash-file exit check passed.",
+      "paths": [
+        "apps/core/src/lifecycle/install.ts",
+        "apps/core/src/lifecycle/update.ts",
+        ".aioson/qa/walkthroughs/play-vivo/app-workers.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "AC-pv-38 queue state worker fora is deferred to Phase 5 queue integration; this unit's probe worker has no queue consumer because the queue protocol is not yet present.",
+      "paths": [
+        "apps/core/src/background/queue-service.ts",
+        "apps/core/src/api/routers/app-queues.ts",
+        "docker/dev-vps/marketplace/apps/bg-probe/worker.mjs"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The global changed-path rules check exited 1 for HIGH source-language identifiers in two tests outside this unit. It also reported a MED buildServices size advisory at services.ts:304; treat that advisory as non-blocking craft feedback.",
+      "paths": [
+        "apps/core/tests/background/declarations.test.ts",
+        "apps/core/tests/lifecycle/update-background.test.ts",
+        "apps/core/src/api/services.ts"
+      ]
+    }
+  ]
+}

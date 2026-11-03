@@ -1,0 +1,545 @@
+{
+  "schema_version": "1.2",
+  "briefing_slug": "play-vivo",
+  "source_briefing_path": ".aioson/briefings/play-vivo/briefings.md",
+  "source_hash": "f1dab6b7c6e4e9fe3beb95fe51a9fd6332b47f648574fd709872b140694cc937",
+  "review_generated_at": "2026-10-01T18:34:38.193Z",
+  "last_modified_at": "2026-10-01T19:00:30.729Z",
+  "export_method": "file-system-access",
+  "round": 1,
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "O Play Online publica apps AIOSON numa VPS Linux com PM2 e Caddy. As fases 1 a 6\ndo plano fasado estão `qa_approved`, e as features posteriores fecharam o modo\nhospedagem (`play-online-cloud`, 08/set), a licença por workspace (09/set) e o\nbanco por app (`banco-do-app`, 01/out). O pulso do projeto está sem feature ativa.\n\n**Por que agora.** Três gatilhos chegaram juntos.\n\n1. **Mercado.** Em abril de 2026 a Anthropic lançou as Routines do Claude Code:\n   prompt salvo que roda na nuvem por agenda, chamada de API ou evento do GitHub,\n   com o notebook fechado. Ela já tinha tarefas agendadas no desktop e controle\n   pelo celular com push pedindo aprovação. A OpenAI oferece tarefas agendadas\n   com RRULE e gatilhos de Gmail, Slack e GitHub. Um agente que trabalha sozinho\n   no horário virou expectativa de quem usa software com IA\n   (`researchs/agent-scheduling-2026/summary.md`).\n2. **Ecossistema.** O app de atendimento precisa chamar `/api/cron/process-queue`\n   a cada minuto, e hoje isso só existe no `vercel.json` dele. O Business Kit\n   precisa de `/api/jobs/process-outbox`. Num VPS com Play Online nenhum dos dois\n   drena a própria fila; o mapa do ecossistema marca agendador e worker\n   supervisionado como prioridade **alta**\n   (`.aioson/docs/integrations/ecossistema-play-online.md:310-311`).\n3. **Dívida observada no código.** O Play não tem nenhum lugar onde trabalho de\n   fundo sobreviva a um reinício (detalhe abaixo).\n\n**Estado atual do Play Online (leitura do código em 01/out).**\n\n- Só dois laços internos ligam no boot, ambos `setTimeout`/`setInterval` dentro\n  do processo do core: a limpeza de auditoria às 03:00 UTC e a retentativa de\n  revogação de credencial de IA (`apps/core/src/api/server-boot.ts:32,35`). Se o\n  core cai, os dois param. A equipe recusou `node-cron` na fase 1\n  (`apps/core/src/audit/retention-cron.ts:3-4`, `spec-aioson-play-online.md:290`).\n- O agendador de certificados (`apps/core/src/cert-jobs/scheduler.ts`) e o vigia\n  de vencimento (`apps/core/src/cert-jobs/cert-watcher.ts`) são construídos em\n  `apps/core/src/api/services.ts:474-497`, mas ninguém chama `start()`. Só rodam\n  por clique ou CLI (`apps/core/src/api/routers/certs.ts:70-71`). A decisão\n  pré-fechada \"HTTPS falhou = HTTP-only com retry até 24 h\" depende de uma\n  retentativa que não acontece sozinha.\n- Deploy roda dentro da requisição com timeout de 15 min\n  (`apps/core/src/deploy-queue/queue.ts:104,191`); instalação é disparada sem\n  acompanhamento (`apps/core/src/install-wizard/wizard-router.ts:293`); backup\n  roda dentro da requisição (`apps/core/src/api/routers/databases.ts:343-377`).\n  Um reinício no meio perde o trabalho.\n- A política de crash-loop (5 reinícios em 60 s, decisão pré-fechada) guarda a\n  contagem só em memória e nada escuta os eventos do PM2 para alimentá-la\n  (`apps/core/src/pm2-wrapper/crash-policy.ts:21-57`).\n- O schema Prisma não tem modelo genérico de job, agenda, execução, evento ou\n  notificação. As únicas filas com retentativa são `CertJob` e\n  `PendingAiRevocation`, cada uma para um propósito (`apps/core/prisma/schema.prisma`).\n- Não há crontab nem timer do systemd; o instalador só registra serviços systemd\n  e o pm2-logrotate (`scripts/install.sh:252-255`).\n- Cada app recebe um único processo PM2, que precisa abrir uma porta\n  (`apps/core/src/pm2-wrapper/ecosystem-builder.ts:29-47`,\n  `apps/core/src/pm2-wrapper/wrapper.ts:58-77`). O worker declarado pelo app\n  aparece no painel com `supervised: false` e nunca é iniciado\n  (`apps/core/src/api/routers/apps.ts:247-261,781-799`).\n- O manifest v2 não tem campo de agenda, fila, worker, webhook ou gatilho\n  (`packages/shared/src/manifest/schema-v2.ts:14-32`, com `.passthrough()`).\n- O Play Online não envia nada para fora: nem e-mail, nem push, nem Telegram, nem\n  WhatsApp. A API do core só escuta em `127.0.0.1:5181`\n  (`apps/core/src/api/server.ts:12-14`). Os logs do painel atualizam por polling\n  de 5 s (`apps/panel/components/features/LiveLogPane.tsx:9-15`).\n- O painel não tem manifest de PWA nem service worker, e a barra lateral tem\n  largura fixa sem quebra para celular\n  (`apps/panel/components/features/ShellLayout.tsx:15-21`,\n  `apps/panel/components/features/Sidebar.tsx:70`).\n- O gateway de IA central (feature `gateway-ia-central`, em andamento) atende\n  `generate`, `embed` e `memory` com medição por resposta\n  (`apps/hosting/src/llm/gateway.ts:57`). Não há agente com ferramentas.\n- No modo hospedagem, o `apps/hosting` já roda laços próprios a cada 60 s\n  (reconciliador e sincronização de cobrança, `apps/hosting/src/reconciler.ts:60`).\n\n**Estado atual do Play desktop (repositório irmão `C:\\dev\\aioson-play`, leitura\ndelegada em 01/out).**\n\n- Existe um cron mínimo nas regras do Canvas de Integração: só `interval:`\n  ou `fixed:` em UTC, conferido a cada 30 s, com o último disparo guardado\n  em memória (`src-tauri/src/integrations.rs:397-560`).\n- O barramento entre apps guarda mensagens só em memória, na mesma máquina; a\n  persistência foi abandonada (`src-tauri/src/bus.rs`).\n- Fechar a janela encerra o Play: não há bandeja nem início com o sistema\n  (`src-tauri/src/lib.rs:375,539`). Tudo que é agendado para quando o app fecha.\n- O desktop já supervisiona processos com backoff\n  (`src-tauri/src/process_supervisor.rs`), tem relay de sincronização via\n  aioson.com por SSE (`src-tauri/src/sync_relay.rs`) e faz deploy por SSH com PM2\n  (`src-tauri/deploy-templates/node-pm2.json`).\n- Não há celular, push nem túnel. O controle remoto pelo celular foi declarado\n  fora de escopo no briefing `play-live-copilot`\n  (`.aioson/briefings/play-live-copilot/briefings.md:305`, no repositório do desktop).\n\n**Decisões do dono nesta sessão (01/out/2026, por pergunta estruturada).**\n\n- **D1, quem cria agendamentos inteligentes:** os três: o usuário final de um app\n  publicado no Play, o dono do Play e o cliente da hospedagem.\n- **D2, fronteira:** todas as camadas. O app declara agendas e workers no\n  manifest; o painel ganha uma área de automações do dono; e entram jobs\n  genéricos de servidor. Isto revoga de forma consciente a exclusão \"cron para o\n  usuário\" da auditoria de 03/set (`researchs/play-online-gap-audit-2026/summary.md:163`,\n  R1-C-2) e reabre parte do Risco 2 da refundação (virar PaaS genérico).\n- **D3, celular:** painel instalável com push, Telegram ou WhatsApp, e visão do\n  Play local pelo celular. App nativo não foi escolhido.\n- **D4, organização:** um briefing guarda-chuva com ondas. Cada onda vira uma\n  feature com PRD e plano próprios. Nome `play-vivo`.\n\nA leitura \"o cron do Linux é o marca-passo do Play\" (uma batida por minuto, não\numa linha de crontab por tarefa) foi apresentada ao dono antes das perguntas e\nnão foi contestada, mas também não foi confirmada de forma explícita. Fica como\nproposta, com a pergunta aberta 5.",
+      "original_hash": "851edf411b558cb1f50da35aec2054ea2a47bf4ae105246b2c51309af667276f",
+      "current_text": "O Play Online publica apps AIOSON numa VPS Linux com PM2 e Caddy. As fases 1 a 6\ndo plano fasado estão `qa_approved`, e as features posteriores fecharam o modo\nhospedagem (`play-online-cloud`, 08/set), a licença por workspace (09/set) e o\nbanco por app (`banco-do-app`, 01/out). O pulso do projeto está sem feature ativa.\n\n**Por que agora.** Três gatilhos chegaram juntos.\n\n1. **Mercado.** Em abril de 2026 a Anthropic lançou as Routines do Claude Code:\n   prompt salvo que roda na nuvem por agenda, chamada de API ou evento do GitHub,\n   com o notebook fechado. Ela já tinha tarefas agendadas no desktop e controle\n   pelo celular com push pedindo aprovação. A OpenAI oferece tarefas agendadas\n   com RRULE e gatilhos de Gmail, Slack e GitHub. Um agente que trabalha sozinho\n   no horário virou expectativa de quem usa software com IA\n   (`researchs/agent-scheduling-2026/summary.md`).\n2. **Ecossistema.** O app de atendimento precisa chamar `/api/cron/process-queue`\n   a cada minuto, e hoje isso só existe no `vercel.json` dele. O Business Kit\n   precisa de `/api/jobs/process-outbox`. Num VPS com Play Online nenhum dos dois\n   drena a própria fila; o mapa do ecossistema marca agendador e worker\n   supervisionado como prioridade **alta**\n   (`.aioson/docs/integrations/ecossistema-play-online.md:310-311`).\n3. **Dívida observada no código.** O Play não tem nenhum lugar onde trabalho de\n   fundo sobreviva a um reinício (detalhe abaixo).\n\n**Estado atual do Play Online (leitura do código em 01/out).**\n\n- Só dois laços internos ligam no boot, ambos `setTimeout`/`setInterval` dentro\n  do processo do core: a limpeza de auditoria às 03:00 UTC e a retentativa de\n  revogação de credencial de IA (`apps/core/src/api/server-boot.ts:32,35`). Se o\n  core cai, os dois param. A equipe recusou `node-cron` na fase 1\n  (`apps/core/src/audit/retention-cron.ts:3-4`, `spec-aioson-play-online.md:290`).\n- O agendador de certificados (`apps/core/src/cert-jobs/scheduler.ts`) e o vigia\n  de vencimento (`apps/core/src/cert-jobs/cert-watcher.ts`) são construídos em\n  `apps/core/src/api/services.ts:474-497`, mas ninguém chama `start()`. Só rodam\n  por clique ou CLI (`apps/core/src/api/routers/certs.ts:70-71`). A decisão\n  pré-fechada \"HTTPS falhou = HTTP-only com retry até 24 h\" depende de uma\n  retentativa que não acontece sozinha.\n- Deploy roda dentro da requisição com timeout de 15 min\n  (`apps/core/src/deploy-queue/queue.ts:104,191`); instalação é disparada sem\n  acompanhamento (`apps/core/src/install-wizard/wizard-router.ts:293`); backup\n  roda dentro da requisição (`apps/core/src/api/routers/databases.ts:343-377`).\n  Um reinício no meio perde o trabalho.\n- A política de crash-loop (5 reinícios em 60 s, decisão pré-fechada) guarda a\n  contagem só em memória e nada escuta os eventos do PM2 para alimentá-la\n  (`apps/core/src/pm2-wrapper/crash-policy.ts:21-57`).\n- O schema Prisma não tem modelo genérico de job, agenda, execução, evento ou\n  notificação. As únicas filas com retentativa são `CertJob` e\n  `PendingAiRevocation`, cada uma para um propósito (`apps/core/prisma/schema.prisma`).\n- Não há crontab nem timer do systemd; o instalador só registra serviços systemd\n  e o pm2-logrotate (`scripts/install.sh:252-255`).\n- Cada app recebe um único processo PM2, que precisa abrir uma porta\n  (`apps/core/src/pm2-wrapper/ecosystem-builder.ts:29-47`,\n  `apps/core/src/pm2-wrapper/wrapper.ts:58-77`). O worker declarado pelo app\n  aparece no painel com `supervised: false` e nunca é iniciado\n  (`apps/core/src/api/routers/apps.ts:247-261,781-799`).\n- O manifest v2 não tem campo de agenda, fila, worker, webhook ou gatilho\n  (`packages/shared/src/manifest/schema-v2.ts:14-32`, com `.passthrough()`).\n- O Play Online não envia nada para fora: nem e-mail, nem push, nem Telegram, nem\n  WhatsApp. A API do core só escuta em `127.0.0.1:5181`\n  (`apps/core/src/api/server.ts:12-14`). Os logs do painel atualizam por polling\n  de 5 s (`apps/panel/components/features/LiveLogPane.tsx:9-15`).\n- O painel não tem manifest de PWA nem service worker, e a barra lateral tem\n  largura fixa sem quebra para celular\n  (`apps/panel/components/features/ShellLayout.tsx:15-21`,\n  `apps/panel/components/features/Sidebar.tsx:70`).\n- O gateway de IA central (feature `gateway-ia-central`, em andamento) atende\n  `generate`, `embed` e `memory` com medição por resposta\n  (`apps/hosting/src/llm/gateway.ts:57`). Não há agente com ferramentas.\n- No modo hospedagem, o `apps/hosting` já roda laços próprios a cada 60 s\n  (reconciliador e sincronização de cobrança, `apps/hosting/src/reconciler.ts:60`).\n\n**Estado atual do Play desktop (repositório irmão `C:\\dev\\aioson-play`, leitura\ndelegada em 01/out).**\n\n- Existe um cron mínimo nas regras do Canvas de Integração: só `interval:`\n  ou `fixed:` em UTC, conferido a cada 30 s, com o último disparo guardado\n  em memória (`src-tauri/src/integrations.rs:397-560`).\n- O barramento entre apps guarda mensagens só em memória, na mesma máquina; a\n  persistência foi abandonada (`src-tauri/src/bus.rs`).\n- Fechar a janela encerra o Play: não há bandeja nem início com o sistema\n  (`src-tauri/src/lib.rs:375,539`). Tudo que é agendado para quando o app fecha.\n- O desktop já supervisiona processos com backoff\n  (`src-tauri/src/process_supervisor.rs`), tem relay de sincronização via\n  aioson.com por SSE (`src-tauri/src/sync_relay.rs`) e faz deploy por SSH com PM2\n  (`src-tauri/deploy-templates/node-pm2.json`).\n- Não há celular, push nem túnel. O controle remoto pelo celular foi declarado\n  fora de escopo no briefing `play-live-copilot`\n  (`.aioson/briefings/play-live-copilot/briefings.md:305`, no repositório do desktop).\n\n**Decisões do dono nesta sessão (01/out/2026, por pergunta estruturada).**\n\n- **D1, quem cria agendamentos inteligentes:** os três: o usuário final de um app\n  publicado no Play, o dono do Play e o cliente da hospedagem.\n- **D2, fronteira:** todas as camadas. O app declara agendas e workers no\n  manifest; o painel ganha uma área de automações do dono; e entram jobs\n  genéricos de servidor. Isto revoga de forma consciente a exclusão \"cron para o\n  usuário\" da auditoria de 03/set (`researchs/play-online-gap-audit-2026/summary.md:163`,\n  R1-C-2) e reabre parte do Risco 2 da refundação (virar PaaS genérico).\n- **D3, celular:** painel instalável com push, Telegram ou WhatsApp, e visão do\n  Play local pelo celular. App nativo não foi escolhido.\n- **D4, organização:** um briefing guarda-chuva com ondas. Cada onda vira uma\n  feature com PRD e plano próprios. Nome `play-vivo`.\n\nA leitura \"o cron do Linux é o marca-passo do Play\" (uma batida por minuto, não\numa linha de crontab por tarefa) foi confirmada pelo dono na rodada 1 de\nrefinamento (F1). A referência dele é o Laravel: uma linha de cron apontando\npara o `schedule:run` deu inteligência ao sistema, o Horizon processava as\nfilas e o Supervisor mantinha o Horizon aberto. A ideia é ter esse conjunto\ndentro do Play Online, com o PM2 no papel do Supervisor.\n\n**Decisões da rodada 1 de refinamento (01/out/2026).** O primeiro PRD cobre as\nOndas 1 e 2 (F2); jobs de servidor usam uma lista de comandos permitidos (F3);\ncada instalação roda as próprias agendas (F4); o cliente da hospedagem é um\ndono de Play hospedado (F5); a paridade do desktop vira feature irmã no\nrepositório do desktop (F7); o protótipo cobre as telas do primeiro PRD mais o\ncelular (F10); o play-vivo é planejado já e implementado depois de fechar os\nQAs abertos (F11).",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "problem",
+      "title": "Problem",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "Hoje um app publicado no Play só trabalha quando alguém faz uma requisição HTTP\na ele. Fila que precisa ser drenada a cada minuto, lembrete que sai 24 h antes,\nrelatório de segunda às 8 h, rotina de IA que resume o dia: nada disso tem onde\nmorar no Play, nem na VPS nem no desktop. E quando alguma coisa falha, o dono só\ndescobre abrindo o painel por acaso, ou pela reclamação do cliente.\n\nSão quatro trabalhos que hoje ninguém faz:\n\n- **Dono do Play (dev ou agência que opera a VPS).** Quando publico um app na\n  minha VPS e fecho o notebook, quero que o Play continue fazendo o trabalho de\n  fundo (filas, rotinas, lembretes, IA) e me chame no celular quando algo falhar\n  ou precisar da minha aprovação, para eu não descobrir o problema pelo cliente.\n- **Dev do app (quem escreve o app no Play desktop).** Quando meu app precisa\n  processar uma fila a cada minuto, como o atendimento faz hoje no Vercel, quero\n  declarar isso uma vez no manifest e ver funcionar igual no desktop e na VPS,\n  para não manter um cron externo por cliente.\n- **Usuário final do app (a clínica, a loja, o escritório que usa um sistema\n  publicado no Play).** Quando uso o sistema no dia a dia, quero pedir em\n  palavras simples \"me mande o fechamento toda segunda às 8 h\" ou \"lembre cada\n  paciente 24 h antes\", para o sistema trabalhar por mim sem eu ter de voltar a\n  ele.\n- **Cliente da hospedagem (quem tem um Play em `cliente.play.aioson.com`).**\n  Quando não administro servidor nenhum, quero que minhas agendas rodem com a\n  mesma confiança de quem tem VPS própria, para não precisar entender de cron.\n\nA dor comum: **o Play não tem relógio próprio nem memória do que deveria ter\nrodado.** O pouco que existe vive dentro de processos que morrem no primeiro\nreinício, e nenhuma falha sai da máquina.",
+      "original_hash": "15ab0c87f0e9e0cb3ddbb54eaa95c8e2701ff13d26e6bb8ef7044c40a2ac3200",
+      "current_text": "Hoje um app publicado no Play só trabalha quando alguém faz uma requisição HTTP\na ele. Fila que precisa ser drenada a cada minuto, lembrete que sai 24 h antes,\nrelatório de segunda às 8 h, rotina de IA que resume o dia: nada disso tem onde\nmorar no Play, nem na VPS nem no desktop. E quando alguma coisa falha, o dono só\ndescobre abrindo o painel por acaso, ou pela reclamação do cliente.\n\nSão quatro trabalhos que hoje ninguém faz:\n\n- **Dono do Play (dev ou agência que opera a VPS).** Quando publico um app na\n  minha VPS e fecho o notebook, quero que o Play continue fazendo o trabalho de\n  fundo (filas, rotinas, lembretes, IA) e me chame no celular quando algo falhar\n  ou precisar da minha aprovação, para eu não descobrir o problema pelo cliente.\n- **Dev do app (quem escreve o app no Play desktop).** Quando meu app precisa\n  processar uma fila a cada minuto, como o atendimento faz hoje no Vercel, quero\n  declarar isso uma vez no manifest e ver funcionar igual no desktop e na VPS,\n  para não manter um cron externo por cliente.\n- **Usuário final do app (a clínica, a loja, o escritório que usa um sistema\n  publicado no Play).** Quando uso o sistema no dia a dia, quero pedir em\n  palavras simples \"me mande o fechamento toda segunda às 8 h\" ou \"lembre cada\n  paciente 24 h antes\", para o sistema trabalhar por mim sem eu ter de voltar a\n  ele.\n- **Cliente da hospedagem (quem tem um Play em `cliente.play.aioson.com`).**\n  Quando não administro servidor nenhum, quero que minhas agendas rodem com a\n  mesma confiança de quem tem VPS própria, para não precisar entender de cron.\n  Na prática ele é o dono de um Play hospedado: usa as mesmas telas de\n  automação e aviso do dono, com limites definidos pelo plano (F5).\n\nA dor comum: **o Play não tem relógio próprio nem memória do que deveria ter\nrodado.** O pouco que existe vive dentro de processos que morrem no primeiro\nreinício, e nenhuma falha sai da máquina.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "proposed-solution",
+      "title": "Proposed solution",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "Hipótese principal (Opção A em `solution-options.md`), em uma frase: **o cron do\nLinux bate, o banco do Play lembra.**\n\n1. **Marca-passo.** O instalador registra uma entrada no cron do sistema (ou um\n   timer do systemd) que chama `aioson-play tick` uma vez por minuto. A batida\n   confere se o core está vivo, religa o que caiu e manda executar o que estiver\n   vencido. A lista do que precisa rodar fica no banco do Play, não no crontab.\n   Isso mantém a ideia do dono (o próprio Linux mantém o Play vivo) sem herdar o\n   que o cron puro não tem: retentativa, histórico, deduplicação, bloqueio de\n   sobreposição e limites.\n2. **Um motor de execução, quatro origens de agenda.** O mesmo motor atende:\n   - o **sistema** (certificados, vigia de vencimento, retenção, backups,\n     crash-loop, revogações), que hoje está espalhado e parte dele nunca liga;\n   - o **app**, que declara agendas, filas e workers no manifest;\n   - o **dono**, que cria automações e jobs de servidor no painel;\n   - o **usuário final** e o **cliente da hospedagem**, que criam agendas dentro\n     dos apps por meio de um SDK, cada uma marcada com o identificador do cliente\n     e sujeita a cota.\n3. **Quatro tipos de alvo.** Uma agenda dispara uma rota HTTP do app com segredo\n   gerado na instalação, uma mensagem para a fila de um worker do app, uma\n   execução de IA pelo gateway central (medida pela franquia existente) ou um\n   comando de servidor.\n4. **A execução é o objeto principal.** Cada disparo vira um registro com estado\n   (na fila, rodando, ok, falhou, retentando, pulada, esperando aprovação,\n   cancelada, estourou o tempo), saída, duração e custo de IA. O histórico de\n   execuções é a tela central, como nos produtos de referência.\n5. **Avisos e celular.** Falhas, crash-loops e pedidos de aprovação saem da\n   máquina por push do painel instalável, Telegram ou WhatsApp. Uma aprovação é\n   uma espera guardada no banco, com prazo e ação padrão ao expirar.\n6. **Local e online juntos.** O desktop honra a mesma declaração do manifest\n   enquanto está aberto; a regra de quem executa quando o app está nos dois\n   lugares é uma decisão aberta (pergunta 3). O celular enxerga o Play local pelo\n   relay do aioson.com, só com conexões de saída.\n\nAs alternativas que continuam na mesa (uma linha de crontab por agenda, motor de\nworkflow pronto embarcado, Redis com BullMQ, agendador central no aioson.com)\nestão comparadas em `solution-options.md`. A superfície de gestão de cada objeto\nestá em `expansion-scout.md`.",
+      "original_hash": "84113e19cee6ef46b66704b8b9a1cfc01875738c49127c78e3577a349020448b",
+      "current_text": "Hipótese principal (Opção A em `solution-options.md`), em uma frase: **o cron do\nLinux bate, o banco do Play lembra.** É o modelo que o dono já usou no Laravel\n(F1): uma linha de cron chama o `schedule:run` a cada minuto, o Horizon processa\nas filas e o Supervisor mantém os workers de pé. No Play, a batida chama o\n`aioson-play tick`, o motor de filas faz o papel do Horizon e o PM2 o do\nSupervisor.\n\n1. **Marca-passo.** O instalador registra uma entrada no cron do sistema (ou um\n   timer do systemd) que chama `aioson-play tick` uma vez por minuto. A batida\n   confere se o core está vivo, religa o que caiu e manda executar o que estiver\n   vencido. A lista do que precisa rodar fica no banco do Play, não no crontab.\n   Isso mantém a ideia do dono (o próprio Linux mantém o Play vivo) sem herdar o\n   que o cron puro não tem: retentativa, histórico, deduplicação, bloqueio de\n   sobreposição e limites.\n2. **Um motor de execução, quatro origens de agenda.** O mesmo motor atende:\n   - o **sistema** (certificados, vigia de vencimento, retenção, backups,\n     crash-loop, revogações), que hoje está espalhado e parte dele nunca liga;\n   - o **app**, que declara agendas, filas e workers no manifest;\n   - o **dono**, que cria automações e jobs de servidor no painel;\n   - o **usuário final** do app, que cria agendas dentro dos apps por meio de um\n     SDK, cada uma marcada com o identificador do cliente e sujeita a cota. O\n     cliente da hospedagem entra como dono de um Play hospedado (F5).\n3. **Quatro tipos de alvo.** Uma agenda dispara uma rota HTTP do app com segredo\n   gerado na instalação, uma mensagem para a fila de um worker do app, uma\n   execução de IA pelo gateway central (medida pela franquia existente) ou um\n   comando de servidor de uma lista permitida pelo dono (F3). O vocabulário\n   segue os jobs e as filas do Laravel: job despachado para uma fila,\n   tentativas e backoff, tempo limite, job único, sem sobreposição e uma lista\n   de jobs que falharam, com reprocessamento.\n4. **A execução é o objeto principal.** Cada disparo vira um registro com estado\n   (na fila, rodando, ok, falhou, retentando, pulada, esperando aprovação,\n   cancelada, estourou o tempo), saída, duração e custo de IA. O histórico de\n   execuções é a tela central, como nos produtos de referência.\n5. **Avisos e celular.** Falhas, crash-loops e pedidos de aprovação saem da\n   máquina por push do painel instalável, Telegram ou WhatsApp. Uma aprovação é\n   uma espera guardada no banco, com prazo e ação padrão ao expirar.\n6. **Local e online juntos.** Cada instalação roda as próprias agendas contra os\n   próprios dados (F4); executor único vale só para apps que declararem estado\n   ou conta externa compartilhados. O desktop honra a mesma declaração do\n   manifest enquanto está aberto, por uma feature irmã no repositório do desktop\n   (F7). O celular enxerga o Play local pelo relay do aioson.com, só com conexões\n   de saída.\n\nAs alternativas que continuam na mesa (uma linha de crontab por agenda, motor de\nworkflow pronto embarcado, Redis com BullMQ, agendador central no aioson.com)\nestão comparadas em `solution-options.md`. A superfície de gestão de cada objeto\nestá em `expansion-scout.md`.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "themes",
+      "title": "Themes",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "Cada onda tem uma preocupação e pode virar feature própria. A ordem segue as\ndependências; as ondas 3 e 2 podem andar em paralelo depois da 1.\n\n### Onda 1 — Marca-passo e fila durável\n\n- **Preocupação:** o Play passa a ter relógio e memória do que deve rodar.\n- **Candidatos:** batida por minuto pelo cron/systemd; tabela de agendas e de\n  execuções no banco do core; retentativa com backoff, deduplicação, trava contra\n  sobreposição e política de execução perdida; migração dos laços internos\n  (certificados, vigia, retenção, revogação de IA, backups, crash-loop) para o\n  motor; tela de execuções do sistema e saúde do marca-passo; instalação do\n  marca-passo também nas VPS que já têm o Play, pelo caminho de atualização do\n  painel, não só pelo `install.sh` de primeira instalação.\n- **Destrava:** todas as outras ondas; corrige a dívida citada em Context.\n- **Depende de:** nada novo. Respeita \"sem BullMQ na v1\" e o mesmo Prisma para\n  MariaDB e Postgres.\n- **Perguntas:** 5, 6, 7.\n\n### Onda 2 — Agendas, filas e workers declarados pelo app\n\n- **Preocupação:** o contrato do app ganha a capacidade de pedir trabalho de\n  fundo, igual no desktop e online (RULE-refound-01).\n- **Candidatos:** declaração de agendas (rota + intervalo ou cron + política),\n  filas nomeadas e workers sem porta no manifest; segredo por app gerado no\n  wizard; worker supervisionado pelo PM2; aba \"Agendas\" e \"Workers\" por app com\n  pausar, rodar agora e histórico; o cron do Canvas do desktop passa a honrar a\n  mesma declaração. Ao desinstalar o app, agendas, filas e workers somem com\n  ele, e o histórico de execuções segue a regra pré-fechada da auditoria\n  (exclusão definitiva com o registro preservado e `app_id = NULL`), salvo\n  decisão diferente do @product.\n- **Destrava:** atendimento (`/api/cron/process-queue` a cada minuto e o worker\n  do WhatsApp por QR) e Business Kit (`/api/jobs/process-outbox`) numa VPS.\n- **Depende de:** Onda 1; decisão D-eco-4 sobre como o manifest declara serviços\n  da plataforma.\n- **Perguntas:** 2, 3.\n\n### Onda 3 — Avisos e celular\n\n- **Preocupação:** o que acontece no Play chega ao dono onde ele estiver.\n- **Candidatos:** canais de aviso (push do painel instalável, Telegram,\n  WhatsApp); regras de quais eventos avisam (execução falhou, deploy falhou,\n  certificado caiu para HTTP, crash-loop, cota estourada, aprovação pendente);\n  caixa de aprovações com prazo; painel instalável e usável a 360 px nas telas de\n  saúde, execuções e aprovações.\n- **Destrava:** os itens que a auditoria de 03/set disse que importam\n  (notificações de deploy, certificado e crash-loop, R1-C-1); aprovação para as\n  ondas 4 e 5.\n- **Depende de:** Onda 1 para eventos de execução; identidade visual existente\n  (`.aioson/context/identity.md`) e um protótipo das telas de celular, que hoje\n  não existe (`CAP-pp-mobile-shell` adiado em `prd-painel-peles.md:70`).\n- **Perguntas:** 4, 12.\n\n### Onda 4 — Automações do dono e jobs de servidor\n\n- **Preocupação:** o dono cria as próprias rotinas no painel, sem escrever app.\n- **Candidatos:** área \"Automações\" com criar, editar, duplicar, pausar,\n  arquivar e excluir; alvos rota de app, chamada HTTP externa, execução de IA\n  pelo gateway e comando de servidor; modelos prontos; jobs de servidor com\n  usuário Linux sem privilégio, limite de tempo e memória, confirmação por 2FA e\n  auditoria.\n- **Destrava:** a camada \"automações no painel\" e \"jobs de servidor\" da decisão\n  D2.\n- **Depende de:** Ondas 1 e 3; reconciliação com RULE-refound-04 (painel sem\n  terminal) e com o congelamento do PaaS genérico (pergunta 1).\n- **Perguntas:** 1, 8.\n\n### Onda 5 — Agendamentos inteligentes para clientes\n\n- **Preocupação:** quem usa um app (ou um Play hospedado) cria agendas em\n  linguagem natural, com limite e custo controlados.\n- **Candidatos:** SDK para o app criar, listar, pausar e excluir agendas em nome\n  do próprio cliente (identificador externo + chave de deduplicação); conversão\n  de linguagem natural em agenda estruturada, confirmada antes de salvar, com\n  prévia das próximas execuções; execuções de IA debitadas da franquia pelo\n  gateway; cotas por app, por cliente final e por plano de hospedagem; visão\n  agregada no painel com pausa por app ou por cliente; um app de referência para\n  provar o SDK.\n- **Destrava:** os \"infinitos usos\" que o dono descreveu.\n- **Depende de:** Ondas 1, 2 e 3; `gateway-ia-central` concluída; regra para o\n  modo hospedagem dormir quando ocioso (pergunta 11).\n- **Perguntas:** 9, 10, 11, 14, 19.\n\n### Onda 6 — Local e online juntos\n\n- **Preocupação:** o mesmo app, instalado no desktop e na VPS, nunca executa a\n  mesma agenda duas vezes nem deixa de executá-la.\n- **Candidatos:** regra de executor único por agenda; modo sempre ligado no\n  desktop (bandeja, iniciar com o sistema); política de execução perdida no\n  desktop; celular enxergando o Play local pelo relay do aioson.com; desktop como\n  cabine dos Plays online.\n- **Depende de:** Ondas 2 e 3. A sincronização desktop↔online está fora de\n  escopo no PRD original (`prd-aioson-play-online.md:55`) e precisa ser reaberta\n  de forma explícita.\n- **Perguntas:** 3, 13.\n\n### Onda 7 — Agentes com ferramentas (pesquisa)\n\n- **Preocupação:** execuções de IA de vários passos que usam ferramentas e\n  conectores, como as Routines.\n- **Estado:** fora do recorte imediato. O gateway não tem tool use nem streaming,\n  e o desktop recusou rodar harnesses de IA no host remoto. Fica registrada para\n  quando a Onda 5 provar valor.\n- **Perguntas:** 15.",
+      "original_hash": "f4164d1b119f79e46c08fec1b202ec17dc3ec2a60981a3450a50c55445274044",
+      "current_text": "Cada onda tem uma preocupação e pode virar feature própria. A ordem segue as\ndependências; as ondas 3 e 2 podem andar em paralelo depois da 1.\n\n**Primeiro PRD (F2):** Ondas 1 e 2 juntas, provadas com o atendimento rodando\n`/api/cron/process-queue` numa VPS. O planejamento começa já; a implementação\ncomeça depois de a refundação e o `project-deploy-channel` fecharem o QA (F11).\n\n### Onda 1 — Marca-passo e fila durável\n\n- **Preocupação:** o Play passa a ter relógio e memória do que deve rodar.\n- **Candidatos:** batida por minuto pelo cron/systemd; tabela de agendas e de\n  execuções no banco do core; retentativa com backoff, deduplicação, trava contra\n  sobreposição e política de execução perdida; migração dos laços internos\n  (certificados, vigia, retenção, revogação de IA, backups, crash-loop) para o\n  motor; tela de execuções do sistema e saúde do marca-passo; instalação do\n  marca-passo também nas VPS que já têm o Play, pelo caminho de atualização do\n  painel, não só pelo `install.sh` de primeira instalação.\n- **Modelo de referência:** o scheduler e as filas do Laravel (F1, F3): uma\n  batida por minuto, jobs com tentativas, backoff, tempo limite, job único, sem\n  sobreposição e uma lista de jobs que falharam, com reprocessamento.\n- **Modo hospedagem (F8):** o contêiner do tenant não tem cron; a batida vem do\n  operador (por exemplo, o reconciliador chamando o tick de cada contêiner) ou\n  de um laço interno do core. Tenant suspenso não bate e suas agendas ficam\n  pausadas com motivo visível; a queda do reconciliador avisa o operador. O\n  desenho fica com o @architect, o agente do AIOSON que responde fronteiras\n  técnicas, consultado pelo @product no enriquecimento do PRD.\n- **Destrava:** todas as outras ondas; corrige a dívida citada em Context.\n- **Depende de:** nada novo. Respeita \"sem BullMQ na v1\" e o mesmo Prisma para\n  MariaDB e Postgres.\n- **Perguntas:** 5, 6, 7.\n\n### Onda 2 — Agendas, filas e workers declarados pelo app\n\n- **Preocupação:** o contrato do app ganha a capacidade de pedir trabalho de\n  fundo, igual no desktop e online (RULE-refound-01).\n- **Candidatos:** declaração de agendas (rota + intervalo ou cron + política),\n  filas nomeadas e workers sem porta no manifest; segredo por app gerado no\n  wizard; worker supervisionado pelo PM2; aba \"Agendas\" e \"Workers\" por app com\n  pausar, rodar agora e histórico; a paridade no desktop é uma\n  feature irmã no repositório `aioson-play`, com o mesmo contrato (F7); até\n  ela chegar, o app no desktop roda sem as agendas declaradas e o dev testa\n  chamando a rota à mão. Ao desinstalar o app, agendas, filas e workers somem com\n  ele, e o histórico de execuções segue a regra pré-fechada da auditoria\n  (exclusão definitiva com o registro preservado e `app_id = NULL`), salvo\n  decisão diferente do @product.\n- **Destrava:** atendimento (`/api/cron/process-queue` a cada minuto e o worker\n  do WhatsApp por QR) e Business Kit (`/api/jobs/process-outbox`) numa VPS.\n- **Depende de:** Onda 1; decisão D-eco-4 sobre como o manifest declara serviços\n  da plataforma.\n- **Perguntas:** 2, 3.\n\n### Onda 3 — Avisos e celular\n\n- **Preocupação:** o que acontece no Play chega ao dono onde ele estiver.\n- **Candidatos:** canais de aviso (push do painel instalável, Telegram,\n  WhatsApp); regras de quais eventos avisam (execução falhou, deploy falhou,\n  certificado caiu para HTTP, crash-loop, cota estourada, aprovação pendente);\n  caixa de aprovações com prazo; painel instalável e usável a 360 px nas telas de\n  saúde, execuções e aprovações. Credenciais de canal (chaves VAPID, token do\n  bot, credencial do provedor de WhatsApp) ficam cifradas por instalação, no\n  molde da Conexão LLM; no modo hospedagem o operador decide se oferece um bot\n  compartilhado ou se cada conta conecta o seu (F12).\n- **Destrava:** os itens que a auditoria de 03/set disse que importam\n  (notificações de deploy, certificado e crash-loop, R1-C-1); aprovação para as\n  ondas 4 e 5.\n- **Depende de:** Onda 1 para eventos de execução; identidade visual existente\n  (`.aioson/context/identity.md`) e um protótipo das telas de celular, que hoje\n  não existe (`CAP-pp-mobile-shell` adiado em `prd-painel-peles.md:70`).\n- **Perguntas:** 4, 12.\n\n### Onda 4 — Automações do dono e jobs de servidor\n\n- **Preocupação:** o dono cria as próprias rotinas no painel, sem escrever app.\n- **Candidatos:** área \"Automações\" com criar, editar, duplicar, pausar,\n  arquivar e excluir; alvos rota de app, chamada HTTP externa, execução de IA\n  pelo gateway e comando de servidor; modelos prontos; jobs de servidor com\n  comandos não interativos de uma lista permitida pelo dono, usuário Linux sem\n  privilégio, limite de tempo e memória, confirmação por 2FA ao criar ou editar\n  e auditoria (F3); a RULE-refound-04 passa a dizer \"sem terminal interativo\",\n  emenda registrada no PRD da Onda 4. Chamadas HTTP bloqueiam endereços\n  internos (F6).\n- **Destrava:** a camada \"automações no painel\" e \"jobs de servidor\" da decisão\n  D2.\n- **Depende de:** Ondas 1 e 3; emenda da RULE-refound-04 decidida na rodada 1\n  (F3).\n- **Perguntas:** 8.\n\n### Onda 5 — Agendamentos inteligentes para clientes\n\n- **Preocupação:** quem usa um app cria agendas em linguagem natural, com limite\n  e custo controlados. O cliente da hospedagem não entra aqui: ele é dono de um\n  Play hospedado e usa a Onda 4, com limites do plano (F5). O cliente final só\n  aciona rotas que o app expõe pelo SDK, nunca uma URL livre (F6).\n- **Candidatos:** SDK para o app criar, listar, pausar e excluir agendas em nome\n  do próprio cliente (identificador externo + chave de deduplicação); conversão\n  de linguagem natural em agenda estruturada, confirmada antes de salvar, com\n  prévia das próximas execuções; execuções de IA debitadas da franquia pelo\n  gateway; cotas por app, por cliente final e por plano de hospedagem; visão\n  agregada no painel com pausa por app ou por cliente; um app de referência para\n  provar o SDK.\n- **Destrava:** os \"infinitos usos\" que o dono descreveu.\n- **Depende de:** Ondas 1, 2 e 3; `gateway-ia-central` concluída; regra para o\n  modo hospedagem dormir quando ocioso (pergunta 11).\n- **Perguntas:** 9, 10, 11, 14, 19.\n\n### Onda 6 — Local e online juntos\n\n- **Preocupação:** o mesmo app, instalado no desktop e na VPS, roda as próprias\n  agendas em cada instalação, contra os próprios dados (F4). Executor único só\n  para apps que declararem estado ou conta externa compartilhados (o mesmo\n  número de WhatsApp, a mesma lista de clientes).\n- **Candidatos:** declaração de estado compartilhado e executor único para\n  esses apps; modo sempre ligado no\n  desktop (bandeja, iniciar com o sistema); política de execução perdida no\n  desktop; celular enxergando o Play local pelo relay do aioson.com; desktop como\n  cabine dos Plays online.\n- **Depende de:** Ondas 2 e 3. A sincronização desktop↔online está fora de\n  escopo no PRD original (`prd-aioson-play-online.md:55`) e precisa ser reaberta\n  de forma explícita.\n- **Perguntas:** 3, 13.\n\n### Onda 7 — Agentes com ferramentas (pesquisa)\n\n- **Preocupação:** execuções de IA de vários passos que usam ferramentas e\n  conectores, como as Routines.\n- **Estado:** fora do recorte imediato. O gateway não tem tool use nem streaming,\n  e o desktop recusou rodar harnesses de IA no host remoto. Fica registrada para\n  quando a Onda 5 provar valor.\n- **Perguntas:** 15.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "risks",
+      "title": "Risks",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "**Valor**\n- Agendas declaradas pelo app têm demanda comprovada (atendimento e Business\n  Kit). Automações do dono e agendamentos inteligentes do cliente final não têm\n  nenhuma evidência de uso além da intuição do dono; nenhum cliente foi ouvido.\n  Briefing de uma voz só: a viabilidade técnica das ondas 4 a 6 precisa de\n  segunda voz durante o enriquecimento do PRD (@product deve consultar @sheldon\n  sobre o motor e o modelo de cota).\n- Se cada app continuar resolvendo agendamento por conta própria (o atendimento\n  já tem `queue-worker.ts`), o motor central pode virar uma segunda forma de\n  fazer a mesma coisa.\n\n**Usabilidade**\n- Expressão cron confunde quem não é dev. A Onda 5 depende de linguagem natural\n  com prévia das próximas execuções; o banco grava UTC (decisão pré-fechada) e a\n  tela precisa mostrar o fuso de quem criou.\n- Aprovação no celular só funciona se couber em um toque com contexto\n  suficiente; uma notificação vaga vira aprovação às cegas.\n- Push web no iPhone só funciona com o painel instalado na tela inicial; o fluxo\n  de instalação precisa ser ensinado (pergunta 12).\n\n**Viabilidade técnica**\n- Modo hospedagem: o contêiner do cliente não tem crontab do host. A batida dos\n  tenants precisa vir do operador (o reconciliador de 60 s é o ponto natural).\n- Desktop em Windows e macOS não tem cron do Linux e só roda com a janela\n  aberta; a Onda 6 exige um modo sempre ligado que hoje não existe.\n- Fila no banco com várias execuções concorrentes depende de trava de linha\n  (`SKIP LOCKED` exige MariaDB 10.6+ ou MySQL 8); a versão mínima suportada pelo\n  instalador precisa ser conferida.\n- Workers sem porta exigem mudar o wrapper do PM2, que hoje espera a porta abrir.\n- Limite de 512 MB por app (decisão pré-fechada) e VPS pequenas: muitas\n  execuções simultâneas disputam memória com os sites.\n- Push web exige HTTPS; painéis que caíram no modo só-HTTP (decisão pré-fechada\n  de fallback) não recebem push.\n- WhatsApp oficial exige verificação de negócio na Meta e modelos aprovados; o\n  caminho por QR (não oficial) arrisca banimento do número.\n\n**Viabilidade de negócio, segurança e foco**\n- Jobs genéricos de servidor executam comando arbitrário: uma sessão roubada do\n  painel vira execução remota de código. Exige usuário sem privilégio, 2FA a cada\n  criação ou edição e auditoria; conflita com RULE-refound-04 e com o\n  congelamento do PaaS (pergunta 1).\n- Aprovar por mensagem de Telegram ou WhatsApp confia no canal, não numa prova\n  criptográfica (contraste com o CIBA da Auth0 na pesquisa).\n- Cliente final criando agendas de IA sem limite queima a franquia do dono do app\n  no gateway; sem cota por cliente, um usuário esgota a conta de todos.\n- Rota do app chamada pelo motor recebe dado que pode vir de terceiros (agenda\n  criada por cliente final); o padrão de mercado trata esse conteúdo como entrada\n  não confiável.\n- Foco: a refundação está com QA reprovado, `project-deploy-channel` também, e o\n  gateway está na fase 1 de 4. Abrir sete ondas ao mesmo tempo dilui a entrega\n  (pergunta 17).\n\n**Custo de não fazer**\n- O atendimento não processa a fila numa VPS e o Business Kit não esvazia o\n  outbox: os dois apps-âncora do ecossistema funcionam pela metade fora do\n  Vercel.\n- Um domínio que caiu para só-HTTP não recebe a retentativa prometida pela\n  decisão pré-fechada, porque o agendador não liga no boot.\n- Deploy, instalação e backup continuam perdidos a cada reinício.\n- O dono continua descobrindo falhas por acaso.\n- Com Anthropic e OpenAI normalizando agentes agendados, um Play sem relógio\n  parece estático justamente para o público que usa IA para criar apps.",
+      "original_hash": "16abb942f8ab934f77ae6583f5728b82ed7205600da73cde23125becc32cef32",
+      "current_text": "**Valor**\n- Agendas declaradas pelo app têm demanda comprovada (atendimento e Business\n  Kit). Automações do dono e agendamentos inteligentes do cliente final não têm\n  nenhuma evidência de uso além da intuição do dono; nenhum cliente foi ouvido.\n  Briefing de uma voz só: a viabilidade técnica das ondas 4 a 6 precisa de\n  segunda voz durante o enriquecimento do PRD (@product deve consultar @sheldon\n  sobre o motor e o modelo de cota).\n- Se cada app continuar resolvendo agendamento por conta própria (o atendimento\n  já tem `queue-worker.ts`), o motor central pode virar uma segunda forma de\n  fazer a mesma coisa.\n\n**Usabilidade**\n- Expressão cron confunde quem não é dev. A Onda 5 depende de linguagem natural\n  com prévia das próximas execuções; o banco grava UTC (decisão pré-fechada) e a\n  tela precisa mostrar o fuso de quem criou.\n- Aprovação no celular só funciona se couber em um toque com contexto\n  suficiente; uma notificação vaga vira aprovação às cegas.\n- Push web no iPhone só funciona com o painel instalado na tela inicial; o fluxo\n  de instalação precisa ser ensinado (pergunta 12).\n\n**Viabilidade técnica**\n- Modo hospedagem: o contêiner do cliente não tem crontab do host. A batida dos\n  tenants precisa vir do operador (o reconciliador de 60 s é o ponto natural).\n- Desktop em Windows e macOS não tem cron do Linux e só roda com a janela\n  aberta; a Onda 6 exige um modo sempre ligado que hoje não existe.\n- Fila no banco com várias execuções concorrentes depende de trava de linha\n  (`SKIP LOCKED` exige MariaDB 10.6+ ou MySQL 8); a versão mínima suportada pelo\n  instalador precisa ser conferida.\n- Workers sem porta exigem mudar o wrapper do PM2, que hoje espera a porta abrir.\n- Limite de 512 MB por app (decisão pré-fechada) e VPS pequenas: muitas\n  execuções simultâneas disputam memória com os sites.\n- Push web exige HTTPS; painéis que caíram no modo só-HTTP (decisão pré-fechada\n  de fallback) não recebem push.\n- WhatsApp oficial exige verificação de negócio na Meta e modelos aprovados; o\n  caminho por QR (não oficial) arrisca banimento do número.\n\n**Viabilidade de negócio, segurança e foco**\n- Jobs de servidor executam comando no host: uma sessão roubada do painel vira\n  execução de código. A rodada 1 limitou a comandos de uma lista permitida, com\n  usuário sem privilégio, 2FA ao criar ou editar e auditoria (F3).\n- Aprovar por mensagem de Telegram ou WhatsApp confia no canal, não numa prova\n  criptográfica (contraste com o CIBA da Auth0 na pesquisa).\n- Cliente final criando agendas de IA sem limite queima a franquia do dono do app\n  no gateway; sem cota por cliente, um usuário esgota a conta de todos.\n- Rota do app chamada pelo motor recebe dado que pode vir de terceiros (agenda\n  criada por cliente final); o padrão de mercado trata esse conteúdo como entrada\n  não confiável.\n- Requisição forjada a partir da VPS (SSRF): automações e agendas com alvo HTTP\n  rodam ao lado da API de administração do Caddy em `127.0.0.1:2019`\n  (`apps/core/src/caddy/admin-client.ts:80`) e do core em `127.0.0.1:5181`. Uma\n  agenda que aponte para o Caddy reconfigura o proxy de todos os apps. Restrição\n  para o PRD (F6): alvos HTTP bloqueiam loopback, faixas privadas e endereços de\n  metadados de nuvem, exceto a porta do próprio app; o cliente final nunca\n  informa URL livre.\n- Foco: a refundação está com QA reprovado, `project-deploy-channel` também, e o\n  gateway está na fase 1 de 4. Abrir sete ondas ao mesmo tempo dilui a entrega\n  (pergunta 17). Mitigação decidida na rodada 1: planejar já e implementar\n  depois de os QAs abertos fecharem (F11).\n\n**Custo de não fazer**\n- O atendimento não processa a fila numa VPS e o Business Kit não esvazia o\n  outbox: os dois apps-âncora do ecossistema funcionam pela metade fora do\n  Vercel.\n- Um domínio que caiu para só-HTTP não recebe a retentativa prometida pela\n  decisão pré-fechada, porque o agendador não liga no boot.\n- Deploy, instalação e backup continuam perdidos a cada reinício.\n- O dono continua descobrindo falhas por acaso.\n- Com Anthropic e OpenAI normalizando agentes agendados, um Play sem relógio\n  parece estático justamente para o público que usa IA para criar apps.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "identified-gaps",
+      "title": "Identified gaps",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "### G1 — Trabalho de fundo durável\n- **Hoje:** 2 laços internos ligam no boot, 2 nunca ligam; 0 tarefas sobrevivem\n  a um reinício do core; nenhuma batida externa.\n- **Desejado:** toda tarefa do sistema e dos apps registrada no banco e retomada\n  depois de reinício; batida a cada 60 s visível no painel.\n- **Medir:** tempo entre o core voltar e a primeira execução pendente rodar;\n  execuções perdidas por reinício (meta zero).\n\n### G2 — Contrato de trabalho de fundo do app\n- **Hoje:** 0 campos de agenda, fila ou worker no manifest v2; worker com\n  `supervised: false`.\n- **Desejado:** o atendimento roda `/api/cron/process-queue` a cada minuto numa\n  VPS sem `vercel.json`, e o worker do WhatsApp por QR fica de pé com o PWA\n  fechado.\n- **Medir:** atraso entre o minuto agendado e o início da execução.\n\n### G3 — Avisos para fora da máquina\n- **Hoje:** 0 canais de aviso no Play Online.\n- **Desejado:** falha de execução, deploy, certificado ou crash-loop chega ao\n  celular do dono.\n- **Medir:** tempo entre o evento e a entrega do aviso (meta a definir pelo\n  @product).\n\n### G4 — Painel no celular\n- **Hoje:** barra lateral fixa, sem quebra a 360 px; sem PWA.\n- **Desejado:** saúde, execuções e aprovações usáveis a 360 px com alvos de toque\n  de 44 px; painel instalável.\n\n### G5 — Desktop\n- **Hoje:** cron só com intervalo ou horário fixo em UTC, estado em memória, só\n  com a janela aberta.\n- **Desejado:** a mesma declaração do manifest roda no desktop, com política de\n  execução perdida explícita.\n\n### G6 — Cotas\n- **Hoje:** a única cota é a franquia de IA por (conta, app) no gateway.\n- **Desejado:** limites de quantidade de agendas, intervalo mínimo, concorrência\n  e orçamento de IA por app, por cliente final e por plano de hospedagem.\n\n### G7 — Autoridade visual das telas novas\n- **Hoje:** a identidade existe (`.aioson/context/identity.md`, Design-DNA Tinta\n  & Ouro, oito peles da `painel-peles`), mas nenhuma das telas novas (execuções,\n  automações, aprovações, avisos, versão de celular) tem protótipo, e o shell\n  mobile foi adiado sem dono.\n- **Rota:** exploração visual ou protótipo conduzido pelo @refiner antes do PRD\n  das ondas 3 e 4, partindo da identidade existente.\n- **Para o PRD:** os estados de cada tela (vazia, falhou, pulada, esperando\n  aprovação, cota estourada, só-HTTP sem push) precisam virar critérios de aceite\n  observáveis, não parágrafos.\n\n### G8 — Agentes\n- **Hoje:** o gateway atende `generate`, `embed` e `memory`; não há tool use,\n  streaming nem laço de agente.\n- **Desejado:** fora do recorte imediato (Onda 7).",
+      "original_hash": "36af10c0abdac0c6f7c1db61e909ea6aa2ca8f5face1bf364fa2abbaf9050c2c",
+      "current_text": "### G1 — Trabalho de fundo durável\n- **Hoje:** 2 laços internos ligam no boot, 2 nunca ligam; 0 tarefas sobrevivem\n  a um reinício do core; nenhuma batida externa.\n- **Desejado:** toda tarefa do sistema e dos apps registrada no banco e retomada\n  depois de reinício; batida a cada 60 s visível no painel.\n- **Medir:** tempo entre o core voltar e a primeira execução pendente rodar;\n  execuções perdidas por reinício (meta zero).\n\n### G2 — Contrato de trabalho de fundo do app\n- **Hoje:** 0 campos de agenda, fila ou worker no manifest v2; worker com\n  `supervised: false`.\n- **Desejado:** o atendimento roda `/api/cron/process-queue` a cada minuto numa\n  VPS sem `vercel.json`, e o worker do WhatsApp por QR fica de pé com o PWA\n  fechado.\n- **Medir:** atraso entre o minuto agendado e o início da execução.\n\n### G3 — Avisos para fora da máquina\n- **Hoje:** 0 canais de aviso no Play Online.\n- **Desejado:** falha de execução, deploy, certificado ou crash-loop chega ao\n  celular do dono.\n- **Medir:** tempo entre o evento e a entrega do aviso (meta a definir pelo\n  @product).\n\n### G4 — Painel no celular\n- **Hoje:** barra lateral fixa, sem quebra a 360 px; sem PWA.\n- **Desejado:** saúde, execuções e aprovações usáveis a 360 px com alvos de toque\n  de 44 px; painel instalável.\n\n### G5 — Desktop\n- **Hoje:** cron só com intervalo ou horário fixo em UTC, estado em memória, só\n  com a janela aberta.\n- **Desejado:** a mesma declaração do manifest roda no desktop, com política de\n  execução perdida explícita.\n\n### G6 — Cotas\n- **Hoje:** a única cota é a franquia de IA por (conta, app) no gateway.\n- **Desejado:** limites de quantidade de agendas, intervalo mínimo, concorrência\n  e orçamento de IA por app, por cliente final e por plano de hospedagem.\n\n### G7 — Autoridade visual das telas novas\n- **Hoje:** a identidade existe (`.aioson/context/identity.md`, Design-DNA Tinta\n  & Ouro, oito peles da `painel-peles`), mas nenhuma das telas novas (execuções,\n  automações, aprovações, avisos, versão de celular) tem protótipo, e o shell\n  mobile foi adiado sem dono.\n- **Rota (F10):** protótipo conduzido pelo @refiner antes da aprovação, com as\n  telas do primeiro PRD (Execuções, Agendas e Workers do app, saúde do\n  marca-passo) mais a tela \"Precisa de você\" no celular, partindo da identidade\n  existente. As telas das ondas 3 a 5 ganham protótipo no ciclo delas.\n- **Para o PRD:** os estados de cada tela (vazia, falhou, pulada, esperando\n  aprovação, cota estourada, só-HTTP sem push) precisam virar critérios de aceite\n  observáveis, não parágrafos.\n\n### G8 — Agentes\n- **Hoje:** o gateway atende `generate`, `embed` e `memory`; não há tool use,\n  streaming nem laço de agente.\n- **Desejado:** fora do recorte imediato (Onda 7).\n\n### G9 — Retenção do histórico de execuções\n- **Hoje:** não decidida; o registro de execução é imutável e cresce sem fim.\n- **Desejado:** prazo de retenção definido pelo @product no primeiro PRD;\n  padrão sugerido de 90 dias, como a auditoria, com prazo menor possível para\n  execuções de cliente final (F9).\n- **Medir:** linhas de execução por mês por app numa VPS pequena.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "sources",
+      "title": "Sources",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "Artefatos consultados nesta sessão (leitura dirigida, salvo indicado):\n\n- Código do `aioson-play-online` (levantamento delegado, somente leitura):\n  `apps/core/src/api/server-boot.ts`, `apps/core/src/api/services.ts`,\n  `apps/core/src/audit/retention-cron.ts`, `apps/core/src/cert-jobs/{scheduler,cert-watcher,policy}.ts`,\n  `apps/core/src/deploy-queue/queue.ts`, `apps/core/src/install-wizard/wizard-router.ts`,\n  `apps/core/src/api/routers/{apps,databases,certs}.ts`, `apps/core/src/pm2-wrapper/{ecosystem-builder,wrapper,crash-policy}.ts`,\n  `apps/core/prisma/schema.prisma`, `apps/core/src/api/server.ts`,\n  `packages/shared/src/manifest/schema-v2.ts`, `apps/hosting/src/llm/gateway.ts`,\n  `apps/hosting/src/reconciler.ts`, `apps/panel/lib/nav-items.ts`,\n  `apps/panel/components/features/{LiveLogPane,ShellLayout,Sidebar}.tsx`,\n  `scripts/install.sh`.\n- Código e documentos do `aioson-play` desktop (levantamento delegado, somente\n  leitura): `src-tauri/src/{integrations,bus,lib,process_supervisor,sync_relay}.rs`,\n  `src/services/notifications.ts`, `src-tauri/deploy-templates/node-pm2.json`,\n  `.aioson/docs/integrations/ai-app-integration.md`,\n  `.aioson/briefings/play-live-copilot/briefings.md`.\n- Planejamento deste repositório: `.aioson/docs/integrations/ecossistema-play-online.md`\n  (§6, §7, §9), `researchs/play-online-gap-audit-2026/summary.md` (§5),\n  `.aioson/context/prd-play-online-refoundation.md` (RULE-refound-01, RULE-refound-04),\n  `.aioson/context/prd-painel-peles.md` (`CAP-pp-mobile-shell`),\n  `.aioson/context/done/play-online-cloud/prd-play-online-cloud.md` (`CAP-cloud-idle-sleep`),\n  `.aioson/context/prd-gateway-ia-central.md` (título e escopo),\n  `.aioson/context/spec-aioson-play-online.md:290`,\n  `.aioson/context/requirements-aioson-play-online.md:512`,\n  `.aioson/context/architecture-aioson-play-online.md:319,1325`,\n  `.aioson/plans/aioson-play-online/manifest.md` (decisões pré-fechadas),\n  `.aioson/briefings/play-online-studio/briefings.md` (rascunho, Fase D fora do MVP).\n- Pesquisa web (01/out/2026, 4 buscas, páginas oficiais abertas), persistida em\n  `researchs/agent-scheduling-2026/summary.md`: code.claude.com (routines,\n  desktop-scheduled-tasks, remote-control, whats-new 2026-w16), learn.chatgpt.com\n  (automations, cloud), trigger.dev, docs.n8n.io, windmill.dev,\n  developers.cloudflare.com (agents schedule e human-in-the-loop), inngest.com,\n  docs.temporal.io, auth0.com. Duas páginas da OpenAI retornaram 403 e não\n  sustentam nenhuma afirmação.\n\n### Source Inventory\n\nNenhum pack de `plans/` foi usado (`source_plans` é só a conversa). Os SHA-256\nabaixo foram calculados com `sha256sum` sobre os arquivos no disco em 01/out/2026;\n`briefing:sources` só emite `fingerprint` para packs de diretório.\n\n| SRC | Path | Type | Role | Fingerprint | Purpose | Usage |\n|---|---|---|---|---|---|---|\n| SRC-01 | researchs/agent-scheduling-2026/summary.md | research | market baseline | sha256:acdaa4e23f5895c841a28a6a4fd1f2cc2acc0222709f89a501300b610b55371a | padrões de agendamento, fila, aprovação e celular em 2026; alimenta Context, Proposed solution, Risks e as opções | consulted |\n| SRC-02 | researchs/play-online-gap-audit-2026/summary.md | research | prior decision | sha256:1300fc2c3ae6040c14ee3fbd544f17741d642a912042000300df43674bf4fee0 | exclusão \"cron para o usuário\" (R1-C-2) e o que importa (R1-C-1); revogada em parte pela D2 | consulted |\n\nO mapa do ecossistema (`.aioson/docs/integrations/ecossistema-play-online.md`,\n`sha256:95c2fe55e0ed9c63e4e542f0901828188da531cb73620a822540758bb1898a9a` em\n01/out) foi consultado nas §6, §7 e §9, mas fica fora do inventário porque o\ninventário só aceita arquivos sob `plans/` ou `researchs/`.\n\n### Source Promise Map\n\n| PROM | Resumo | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-01 | O Play Online instalado numa VPS roda apps criados no local como sites, sistemas e SaaS | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"apps criados no local possam rodar online como sites, sistemas, saas\" | base já entregue pelo plano fasado; ponto de partida, não escopo novo | not_applicable |\n| PROM-02 | O mesmo app roda no Play local e no Play Online | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"apps implementando tanto no play local\" | contrato único de trabalho de fundo (Onda 2) e executor único (Onda 6) | required |\n| PROM-03 | O dono monitora o Play pelo celular | conversa direta (dono, 01/out/2026) + D3 | mensagem de ativação, \"podendo ser monitorado pelo mobile\"; resposta à pergunta \"Celular\" | painel instalável com push e Telegram/WhatsApp (Onda 3); Play local visível (Onda 6) | required |\n| PROM-04 | O Play Online oferece opções de cron | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"play online com opções de cron\" | agendas do sistema, do app, do dono e do cliente sobre um motor só (Ondas 1, 2, 4, 5) | required |\n| PROM-05 | Filas de processamento | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"imagine fila de processamentos\" | fila durável no banco (Onda 1) e filas/workers do app (Onda 2) | required |\n| PROM-06 | Clientes criam agendamentos inteligentes com infinitos usos | conversa direta (dono, 01/out/2026) + D1 | mensagem de ativação, \"clientes poderiam criar agendamentos inteligentes com infinitos usos\"; resposta à pergunta \"Cliente\" | três públicos: usuário final e cliente da hospedagem (Onda 5), dono (Onda 4) | required |\n| PROM-07 | O cron do próprio Linux mantém o Play vivo | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"usando o cron do próprio linux para manter todo o sistema do play vivo\" | marca-passo de uma batida por minuto com fila no banco (Onda 1); interpretação aberta na pergunta 5 | required |\n| PROM-08 | Preparar o Play para o futuro dos agentes que as empresas de IA estão lançando | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"lançamentos de anthropic, openai\" e \"ficar preparado para o futuro\" | padrões de mercado aplicados nas Ondas 1 a 5; agentes com ferramentas em pesquisa (Onda 7) | deferred |\n| PROM-09 | Criar quantos planos e passadas forem necessários | conversa direta (dono, 01/out/2026) + D4 | mensagem de ativação, \"quantidade de planos e passadas que forem necessárias\"; resposta à pergunta \"Escopo\" | guarda-chuva com sete ondas; cada onda vira feature com PRD e plano próprios | required |\n| PROM-10 | Fronteira com todas as camadas: capacidade do app, automações no painel e jobs genéricos de servidor | conversa direta (dono, 01/out/2026), decisão D2 | resposta \"Todas as opções\" à pergunta \"Fronteira\" | revoga R1-C-2 em parte; jobs de servidor dependem da pergunta 1 | required |\n| PROM-11 | Canais de celular: painel instalável com push, Telegram/WhatsApp e Play local visível; sem app nativo | conversa direta (dono, 01/out/2026), decisão D3 | resposta à pergunta \"Celular\" | app nativo fora do recorte | required |",
+      "original_hash": "eeed3243bb20fa55ac06d0910a175385177d21fb80098b6fbc7ce8bc42bd0f7c",
+      "current_text": "Artefatos consultados nesta sessão (leitura dirigida, salvo indicado):\n\n- Código do `aioson-play-online` (levantamento delegado, somente leitura):\n  `apps/core/src/api/server-boot.ts`, `apps/core/src/api/services.ts`,\n  `apps/core/src/audit/retention-cron.ts`, `apps/core/src/cert-jobs/{scheduler,cert-watcher,policy}.ts`,\n  `apps/core/src/deploy-queue/queue.ts`, `apps/core/src/install-wizard/wizard-router.ts`,\n  `apps/core/src/api/routers/{apps,databases,certs}.ts`, `apps/core/src/pm2-wrapper/{ecosystem-builder,wrapper,crash-policy}.ts`,\n  `apps/core/prisma/schema.prisma`, `apps/core/src/api/server.ts`,\n  `packages/shared/src/manifest/schema-v2.ts`, `apps/hosting/src/llm/gateway.ts`,\n  `apps/hosting/src/reconciler.ts`, `apps/panel/lib/nav-items.ts`,\n  `apps/panel/components/features/{LiveLogPane,ShellLayout,Sidebar}.tsx`,\n  `scripts/install.sh`.\n- Código e documentos do `aioson-play` desktop (levantamento delegado, somente\n  leitura): `src-tauri/src/{integrations,bus,lib,process_supervisor,sync_relay}.rs`,\n  `src/services/notifications.ts`, `src-tauri/deploy-templates/node-pm2.json`,\n  `.aioson/docs/integrations/ai-app-integration.md`,\n  `.aioson/briefings/play-live-copilot/briefings.md`.\n- Planejamento deste repositório: `.aioson/docs/integrations/ecossistema-play-online.md`\n  (§6, §7, §9), `researchs/play-online-gap-audit-2026/summary.md` (§5),\n  `.aioson/context/prd-play-online-refoundation.md` (RULE-refound-01, RULE-refound-04),\n  `.aioson/context/prd-painel-peles.md` (`CAP-pp-mobile-shell`),\n  `.aioson/context/done/play-online-cloud/prd-play-online-cloud.md` (`CAP-cloud-idle-sleep`),\n  `.aioson/context/prd-gateway-ia-central.md` (título e escopo),\n  `.aioson/context/spec-aioson-play-online.md:290`,\n  `.aioson/context/requirements-aioson-play-online.md:512`,\n  `.aioson/context/architecture-aioson-play-online.md:319,1325`,\n  `.aioson/plans/aioson-play-online/manifest.md` (decisões pré-fechadas),\n  `.aioson/briefings/play-online-studio/briefings.md` (rascunho, Fase D fora do MVP).\n- Pesquisa web (01/out/2026, 4 buscas, páginas oficiais abertas), persistida em\n  `researchs/agent-scheduling-2026/summary.md`: code.claude.com (routines,\n  desktop-scheduled-tasks, remote-control, whats-new 2026-w16), learn.chatgpt.com\n  (automations, cloud), trigger.dev, docs.n8n.io, windmill.dev,\n  developers.cloudflare.com (agents schedule e human-in-the-loop), inngest.com,\n  docs.temporal.io, auth0.com. Duas páginas da OpenAI retornaram 403 e não\n  sustentam nenhuma afirmação.\n\n### Source Inventory\n\nNenhum pack de `plans/` foi usado (`source_plans` é só a conversa). Os SHA-256\nabaixo foram calculados com `sha256sum` sobre os arquivos no disco em 01/out/2026;\n`briefing:sources` só emite `fingerprint` para packs de diretório.\n\n| SRC | Path | Type | Role | Fingerprint | Purpose | Usage |\n|---|---|---|---|---|---|---|\n| SRC-01 | researchs/agent-scheduling-2026/summary.md | research | market baseline | sha256:acdaa4e23f5895c841a28a6a4fd1f2cc2acc0222709f89a501300b610b55371a | padrões de agendamento, fila, aprovação e celular em 2026; alimenta Context, Proposed solution, Risks e as opções | consulted |\n| SRC-02 | researchs/play-online-gap-audit-2026/summary.md | research | prior decision | sha256:1300fc2c3ae6040c14ee3fbd544f17741d642a912042000300df43674bf4fee0 | exclusão \"cron para o usuário\" (R1-C-2) e o que importa (R1-C-1); revogada em parte pela D2 | consulted |\n\nO mapa do ecossistema (`.aioson/docs/integrations/ecossistema-play-online.md`,\n`sha256:95c2fe55e0ed9c63e4e542f0901828188da531cb73620a822540758bb1898a9a` em\n01/out) foi consultado nas §6, §7 e §9, mas fica fora do inventário porque o\ninventário só aceita arquivos sob `plans/` ou `researchs/`.\n\n### Source Promise Map\n\n| PROM | Resumo | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-01 | O Play Online instalado numa VPS roda apps criados no local como sites, sistemas e SaaS | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"apps criados no local possam rodar online como sites, sistemas, saas\" | base já entregue pelo plano fasado; ponto de partida, não escopo novo | not_applicable |\n| PROM-02 | O mesmo app roda no Play local e no Play Online | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"apps implementando tanto no play local\" | contrato único de trabalho de fundo (Onda 2) e executor único (Onda 6) | required |\n| PROM-03 | O dono monitora o Play pelo celular | conversa direta (dono, 01/out/2026) + D3 | mensagem de ativação, \"podendo ser monitorado pelo mobile\"; resposta à pergunta \"Celular\" | painel instalável com push e Telegram/WhatsApp (Onda 3); Play local visível (Onda 6) | required |\n| PROM-04 | O Play Online oferece opções de cron | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"play online com opções de cron\" | agendas do sistema, do app, do dono e do cliente sobre um motor só (Ondas 1, 2, 4, 5) | required |\n| PROM-05 | Filas de processamento | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"imagine fila de processamentos\" | fila durável no banco (Onda 1) e filas/workers do app (Onda 2) | required |\n| PROM-06 | Clientes criam agendamentos inteligentes com infinitos usos | conversa direta (dono, 01/out/2026) + D1 | mensagem de ativação, \"clientes poderiam criar agendamentos inteligentes com infinitos usos\"; resposta à pergunta \"Cliente\" | três públicos: usuário final e cliente da hospedagem (Onda 5), dono (Onda 4) | required |\n| PROM-07 | O cron do próprio Linux mantém o Play vivo | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"usando o cron do próprio linux para manter todo o sistema do play vivo\" | marca-passo de uma batida por minuto com fila no banco (Onda 1); interpretação aberta na pergunta 5 | required |\n| PROM-08 | Preparar o Play para o futuro dos agentes que as empresas de IA estão lançando | conversa direta (dono, 01/out/2026) | mensagem de ativação, \"lançamentos de anthropic, openai\" e \"ficar preparado para o futuro\" | padrões de mercado aplicados nas Ondas 1 a 5; agentes com ferramentas em pesquisa (Onda 7) | deferred |\n| PROM-09 | Criar quantos planos e passadas forem necessários | conversa direta (dono, 01/out/2026) + D4 | mensagem de ativação, \"quantidade de planos e passadas que forem necessárias\"; resposta à pergunta \"Escopo\" | guarda-chuva com sete ondas; cada onda vira feature com PRD e plano próprios | required |\n| PROM-10 | Fronteira com todas as camadas: capacidade do app, automações no painel e jobs genéricos de servidor | conversa direta (dono, 01/out/2026), decisão D2 | resposta \"Todas as opções\" à pergunta \"Fronteira\" | revoga R1-C-2 em parte; jobs de servidor dependem da pergunta 1 | required |\n| PROM-11 | Canais de celular: painel instalável com push, Telegram/WhatsApp e Play local visível; sem app nativo | conversa direta (dono, 01/out/2026), decisão D3 | resposta à pergunta \"Celular\" | app nativo fora do recorte | required |",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "open-questions",
+      "title": "Open questions",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "1. [decision-required] Os jobs genéricos de servidor (D2) executam comando sem\n   terminal interativo. Eles cabem em RULE-refound-04 (\"o painel não embute\n   IDE/terminal de desenvolvimento\") ou a regra precisa ser emendada, e quem\n   registra a revogação parcial do congelamento do PaaS na refundação?\n   - Dono: o dono, via @product. Caminho: emenda escrita no PRD da Onda 4.\n2. [decision-required] D-eco-4: como o manifest declara agendas, filas e workers:\n   campos novos no schema v2, bloco `platform` em pass-through ou só\n   documentação?\n   - Dono: @product com segunda voz do @architect. Caminho: decidir antes do PRD\n     da Onda 2, porque o segundo app já depende disso.\n3. [decision-required] Quando o mesmo app está no desktop e na VPS, quem executa\n   uma agenda: só a VPS, quem estiver de pé (com trava de executor) ou o dono\n   escolhe por agenda?\n   - Dono: o dono. Caminho: escolher antes do PRD da Onda 6; a Onda 2 assume \"só\n     a VPS executa agendas declaradas\" até lá.\n4. [decision-required] WhatsApp por qual caminho: API oficial da Meta (exige\n   verificação e modelos aprovados), provedor como Twilio, ou QR não oficial como\n   o atendimento usa (risco de banimento)?\n   - Dono: o dono. Caminho: comparar custo e risco no PRD da Onda 3; Telegram e\n     push podem sair primeiro.\n5. [research-able] O marca-passo usa o cron do sistema ou um timer do systemd? O\n   instalador já usa systemd; imagens mínimas e o catálogo da Hostinger podem não\n   trazer `cron`. Confirmar também que a leitura \"uma batida por minuto, lista no\n   banco\" é o que o dono quis dizer.\n   - Dono: @architect para a técnica; o dono confirma a leitura. Caminho: conferir\n     as imagens suportadas pelo `install.sh`.\n6. [decision-required] Granularidade mínima: 1 minuto (o que o cron dá e o que o\n   atendimento precisa) basta, ou alguma agenda exige segundos (o que obriga a um\n   laço interno além da batida)?\n   - Dono: @product. Default proposto: 1 minuto.\n7. [decision-required] Política padrão para execução perdida (pular, recuperar\n   uma vez, rodar todas) e para sobreposição (pular, enfileirar, cancelar a\n   anterior).\n   - Dono: @product. Default proposto: recuperar uma vez e pular sobreposição,\n     configurável por agenda.\n8. [decision-required] Jobs de servidor rodam como qual usuário Linux, com que\n   limite de tempo e memória, e com que confirmação (2FA a cada criação e edição,\n   lista de comandos permitidos)?\n   - Dono: o dono, com revisão do @pentester no PRD da Onda 4.\n9. [decision-required] Cotas padrão por camada: o dono tem limite? Quantas\n   agendas e qual intervalo mínimo por app, por cliente final e por plano de\n   hospedagem? Cota de hospedagem é cobrada pelo aioson.com?\n   - Dono: o dono. Caminho: tabela de cotas no PRD da Onda 5.\n10. [research-able] Quem paga a IA de um agendamento inteligente (dono do app ou\n    cliente final) e por qual operação do gateway passa a conversão de linguagem\n    natural em agenda?\n    - Dono: @product com a feature `gateway-ia-central`. Caminho: ler o ledger\n      por (conta, app) e RULE-gic-14 quando o gateway fechar.\n11. [decision-required] Modo hospedagem: um tenant com agenda ativa nunca dorme,\n    ou o operador acorda o tenant na hora da agenda (`CAP-cloud-idle-sleep`\n    adiado)?\n    - Dono: o dono. Caminho: decidir antes do PRD da Onda 5.\n12. [testable] O push web funciona no iPhone e no Android com o painel instalado\n    na tela inicial, a partir do domínio do dono?\n    - Dono: design + dev. Caminho: protótipo com service worker e um aviso de\n      teste, 1 a 2 dias.\n13. [research-able] O relay SSE do aioson.com que o desktop já usa para\n    sincronizar aguenta status e aprovações do Play local para o celular, e o que\n    falta para o desktop ficar ligado (bandeja, iniciar com o sistema)?\n    - Dono: @architect do desktop. Caminho: ler `src-tauri/src/sync_relay.rs` e o\n      protocolo de sync no repositório do desktop.\n14. [decision-required] Qual app prova o SDK de agendamentos para clientes: um\n    app próprio de referência no Catálogo ou o atendimento?\n    - Dono: o dono.\n15. [out-of-scope] Agentes de vários passos com ferramentas (Onda 7). Parqueado\n    até o gateway ganhar tool use e a Onda 5 provar valor.\n16. [out-of-scope] App nativo Android/iOS. Não escolhido em 01/out.\n17. [decision-required] Prioridade frente ao que está aberto: a refundação está\n    com QA reprovado, `project-deploy-channel` também, e o gateway está na fase 1\n    de 4. A Onda 1 começa já, ou depois de fechar esses?\n    - Dono: o dono.\n18. [out-of-scope] E-mail como canal de aviso. Não escolhido em 01/out; a\n    \"Conexão SMTP do operador\" segue como recomendação do mapa do ecossistema\n    (§7).\n19. [testable] Usuários finais criariam agendas por conta própria? Hoje não há\n    nenhuma evidência além da intuição do dono.\n    - Dono: o dono com o @product. Caminho: conversar com 3 a 5 clientes do\n      atendimento ou de outro app publicado, mostrando duas agendas de exemplo\n      em linguagem natural, antes do PRD da Onda 5.",
+      "original_hash": "ea123be31ae7785c57ed30bbb09c28e601642b0de494f017f9dafce7120bffed",
+      "current_text": "1. [decision-required] Os jobs genéricos de servidor (D2) executam comando sem\n   terminal interativo. Eles cabem em RULE-refound-04 (\"o painel não embute\n   IDE/terminal de desenvolvimento\") ou a regra precisa ser emendada, e quem\n   registra a revogação parcial do congelamento do PaaS na refundação?\n   - Resolvida na rodada 1 (F3): comandos não interativos de uma lista\n     permitida, usuário sem privilégio, limites, 2FA e auditoria, no espírito\n     dos jobs e filas do Laravel; a regra passa a dizer \"sem terminal\n     interativo\", emenda escrita pelo @product no PRD da Onda 4.\n2. [decision-required] D-eco-4: como o manifest declara agendas, filas e workers:\n   campos novos no schema v2, bloco `platform` em pass-through ou só\n   documentação?\n   - Dono: @product com segunda voz do @architect. Caminho: decidir antes do PRD\n     da Onda 2, porque o segundo app já depende disso.\n3. [decision-required] Para apps que compartilham estado ou conta externa entre\n   desktop e VPS, quem executa a agenda: só a VPS, quem estiver de pé (com trava\n   de executor) ou o dono escolhe por agenda? No caso comum cada instalação roda\n   as suas (F4).\n   - Dono: o dono. Caminho: escolher antes do PRD da Onda 6.\n4. [decision-required] WhatsApp por qual caminho: API oficial da Meta (exige\n   verificação e modelos aprovados), provedor como Twilio, ou QR não oficial como\n   o atendimento usa (risco de banimento)?\n   - Dono: o dono. Caminho: comparar custo e risco no PRD da Onda 3; Telegram e\n     push podem sair primeiro.\n5. [research-able] O marca-passo usa o cron do sistema ou um timer do systemd? O\n   instalador já usa systemd; imagens mínimas e o catálogo da Hostinger podem não\n   trazer `cron`. A leitura \"uma batida por minuto, lista no banco\" foi\n   confirmada pelo dono na rodada 1 (F1), no modelo `schedule:run` do Laravel.\n   - Dono: @architect. Caminho: conferir as imagens suportadas pelo\n     `install.sh`.\n6. [decision-required] Granularidade mínima: 1 minuto (o que o cron dá e o que o\n   atendimento precisa) basta, ou alguma agenda exige segundos (o que obriga a um\n   laço interno além da batida)?\n   - Dono: @product. Default proposto: 1 minuto.\n7. [decision-required] Política padrão para execução perdida (pular, recuperar\n   uma vez, rodar todas) e para sobreposição (pular, enfileirar, cancelar a\n   anterior).\n   - Dono: @product. Default proposto: recuperar uma vez e pular sobreposição,\n     configurável por agenda.\n8. [decision-required] Jobs de servidor rodam como qual usuário Linux, com que\n   limite de tempo e memória? A lista de comandos permitidos e o 2FA ao criar ou\n   editar já foram decididos na rodada 1 (F3).\n   - Dono: o dono, com revisão do @pentester no PRD da Onda 4.\n9. [decision-required] Cotas padrão por camada: o dono tem limite? Quantas\n   agendas e qual intervalo mínimo por app, por cliente final e por plano de\n   hospedagem? Cota de hospedagem é cobrada pelo aioson.com?\n   - Dono: o dono. Caminho: tabela de cotas no PRD da Onda 5.\n10. [research-able] Quem paga a IA de um agendamento inteligente (dono do app ou\n    cliente final) e por qual operação do gateway passa a conversão de linguagem\n    natural em agenda?\n    - Dono: @product com a feature `gateway-ia-central`. Caminho: ler o ledger\n      por (conta, app) e RULE-gic-14 quando o gateway fechar.\n11. [decision-required] Modo hospedagem: um tenant com agenda ativa nunca dorme,\n    ou o operador acorda o tenant na hora da agenda (`CAP-cloud-idle-sleep`\n    adiado)?\n    - Dono: o dono. Caminho: decidir antes do PRD da Onda 5.\n12. [testable] O push web funciona no iPhone e no Android com o painel instalado\n    na tela inicial, a partir do domínio do dono?\n    - Dono: design + dev. Caminho: protótipo com service worker e um aviso de\n      teste, 1 a 2 dias.\n13. [research-able] O relay SSE do aioson.com que o desktop já usa para\n    sincronizar aguenta status e aprovações do Play local para o celular, e o que\n    falta para o desktop ficar ligado (bandeja, iniciar com o sistema)?\n    - Dono: @architect do desktop. Caminho: ler `src-tauri/src/sync_relay.rs` e o\n      protocolo de sync no repositório do desktop.\n14. [decision-required] Qual app prova o SDK de agendamentos para clientes: um\n    app próprio de referência no Catálogo ou o atendimento?\n    - Dono: o dono.\n15. [out-of-scope] Agentes de vários passos com ferramentas (Onda 7). Parqueado\n    até o gateway ganhar tool use e a Onda 5 provar valor.\n16. [out-of-scope] App nativo Android/iOS. Não escolhido em 01/out.\n17. [decision-required] Prioridade frente ao que está aberto: a refundação está\n    com QA reprovado, `project-deploy-channel` também, e o gateway está na fase 1\n    de 4. A Onda 1 começa já, ou depois de fechar esses?\n    - Resolvida na rodada 1 (F11): planejar já (PRD e plano das Ondas 1 e 2);\n      implementar depois de a refundação e o `project-deploy-channel` fecharem\n      o QA.\n18. [out-of-scope] E-mail como canal de aviso. Não escolhido em 01/out; a\n    \"Conexão SMTP do operador\" segue como recomendação do mapa do ecossistema\n    (§7).\n19. [testable] Usuários finais criariam agendas por conta própria? Hoje não há\n    nenhuma evidência além da intuição do dono.\n    - Dono: o dono com o @product. Caminho: conversar com 3 a 5 clientes do\n      atendimento ou de outro app publicado, mostrando duas agendas de exemplo\n      em linguagem natural, antes do PRD da Onda 5.",
+      "status": "change_requested",
+      "comments_count": 0
+    },
+    {
+      "id": "additional-files",
+      "title": "Additional files",
+      "source_path": ".aioson/briefings/play-vivo/briefings.md",
+      "original_text": "- `solution-options.md`: cinco formatos de motor comparados, com a Opção A\n  recomendada e o mapa de objetos dela.\n- `expansion-scout.md`: mapa de possibilidades, mapa da superfície de gestão de\n  cada objeto (agenda, execução, fila, worker, automação, job de servidor, canal,\n  aprovação, cota) e o recorte provável de cada onda.",
+      "original_hash": "e625de79047a28e84a0b302061522e4bbad82a3c0362cf3be015ee4c65c114a5",
+      "current_text": "- `solution-options.md`: cinco formatos de motor comparados, com a Opção A\n  recomendada e o mapa de objetos dela.\n- `expansion-scout.md`: mapa de possibilidades, mapa da superfície de gestão de\n  cada objeto (agenda, execução, fila, worker, automação, job de servidor, canal,\n  aprovação, cota) e o recorte provável de cada onda.",
+      "status": "unchanged",
+      "comments_count": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "section_id": "proposed-solution",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "A promessa PROM-07 (\"usar o cron do próprio Linux para manter todo o sistema do Play vivo\") foi lida pelo briefing como marca-passo: uma batida por minuto que acorda o Play, com a lista do que deve rodar no banco. O próprio briefing registra que essa leitura não foi confirmada (pergunta aberta 5). A Onda 1 inteira depende dela: com marca-passo, o modelo de dados é tabela de agendas e execuções; com uma linha de crontab por agenda, o painel passa a editar o crontab e o histórico vira leitura de log.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "Lembro que usei o horizon no laravel, daí apontei um cron para o schedule:run e isso fez com que pudesse colocar inteligencia no laravel daí por endiante a criatividade é que conta é basicamente isso e o horizon quem mantinha aberto era o supervisor agora imagine isso tudo funcionando no play online?",
+      "question": "O que você quis dizer com usar o cron do Linux para manter o Play vivo?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "marca-passo",
+          "label": "Marca-passo (uma batida por minuto)",
+          "description": "O cron do sistema chama o Play uma vez por minuto. A batida confere se ele está vivo, religa o que caiu e executa o que venceu. O que precisa rodar fica guardado no banco do Play.",
+          "impact": "Ganha retentativa, histórico, limites e funciona igual com milhares de agendas de clientes. O crontab tem uma linha só, e quem olha com crontab -l não vê cada agenda.",
+          "recommended": true,
+          "evidence_refs": [
+            "researchs/agent-scheduling-2026/summary.md",
+            "apps/core/src/audit/retention-cron.ts",
+            ".aioson/briefings/play-vivo/solution-options.md"
+          ]
+        },
+        {
+          "id": "crontab-por-agenda",
+          "label": "Uma linha de crontab por agenda",
+          "description": "Cada agenda criada no painel vira uma linha no crontab do servidor, que chama a rota do app ou o comando no horário.",
+          "impact": "Fica visível no crontab e sobrevive à queda do Play, mas não tem retentativa, histórico, limite nem proteção contra execução dupla; o contêiner da hospedagem e o desktop (Windows e macOS) não têm crontab.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/briefings/play-vivo/solution-options.md"
+          ]
+        }
+      ],
+      "selected_option_ids": [
+        "marca-passo"
+      ],
+      "rationale": "Lembro que usei o horizon no laravel, daí apontei um cron para o schedule:run e isso fez com que pudesse colocar inteligencia no laravel daí por endiante a criatividade é que conta é basicamente isso e o horizon quem mantinha aberto era o supervisor agora imagine isso tudo funcionando no play online?",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/briefings.md",
+        "researchs/agent-scheduling-2026/summary.md"
+      ]
+    },
+    {
+      "id": "F2",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "O briefing é um guarda-chuva de sete ondas, e o caminho seguinte é um PRD do @product. Sem dizer qual onda o primeiro PRD cobre, o @product ou escreve um PRD gigante com capacidades de ondas que ainda dependem de perguntas abertas, ou escolhe o recorte sozinho. O valor visível da Onda 1 sozinha é pequeno (conserta dívida interna); a prova de valor real é o atendimento rodando /api/cron/process-queue numa VPS, que é Onda 2.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O que o primeiro PRD deve cobrir?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "ondas-1-2",
+          "label": "Ondas 1 e 2 juntas",
+          "description": "Marca-passo, fila e histórico mais agendas, filas e workers declarados pelo app, provados com o atendimento numa VPS.",
+          "impact": "Entrega algo que um app real usa no primeiro ciclo. PRD médio; depende de decidir como o manifest declara agendas (D-eco-4).",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/docs/integrations/ecossistema-play-online.md"
+          ]
+        },
+        {
+          "id": "onda-1",
+          "label": "Só a Onda 1",
+          "description": "Só a fundação: batida, fila durável, histórico e migração das tarefas internas do Play.",
+          "impact": "PRD menor e sem dependência do manifest, mas nenhum app ganha agenda nesse ciclo.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "programa",
+          "label": "PRD do programa inteiro",
+          "description": "Um PRD com o roteiro das sete ondas e o detalhe só da primeira.",
+          "impact": "Dá visão única, mas fixa capacidades de ondas que ainda dependem de perguntas abertas e de um protótipo que não existe.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "ondas-1-2"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/briefings.md",
+        ".aioson/briefings/play-vivo/expansion-scout.md"
+      ]
+    },
+    {
+      "id": "F3",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": false,
+      "text": "A decisão D2 colocou jobs genéricos de servidor no escopo. A refundação tem a invariante RULE-refound-04 (\"o painel não embute IDE/terminal de desenvolvimento\", .aioson/context/prd-play-online-refoundation.md:134). Um job de servidor não é terminal interativo, mas executa comando no host; sem uma emenda escrita, o PRD da Onda 4 viola uma regra aprovada ou derruba a promessa. Não bloqueia o primeiro PRD se ele cobrir só as Ondas 1 e 2.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "Se inspire nos jobs e queue do laravel",
+      "question": "Como os jobs de servidor convivem com a regra de que o painel não tem terminal?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "comandos-permitidos",
+          "label": "Comandos de uma lista permitida",
+          "description": "Só comandos não interativos que o dono cadastra numa lista, rodando como usuário Linux sem privilégio, com limite de tempo e memória e 2FA ao criar ou editar. A regra passa a dizer \"sem terminal interativo\".",
+          "impact": "Mantém o espírito da refundação e reduz o estrago de uma sessão roubada; tira a liberdade de rodar qualquer coisa.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/context/prd-play-online-refoundation.md",
+            "researchs/play-online-gap-audit-2026/summary.md"
+          ]
+        },
+        {
+          "id": "comandos-livres",
+          "label": "Qualquer comando, com 2FA e auditoria",
+          "description": "O dono escreve qualquer comando ou script; cada criação ou edição pede 2FA e fica auditada.",
+          "impact": "Liberdade total, emenda maior na regra e superfície de execução remota de código se o painel for invadido.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "decidir-na-onda-4",
+          "label": "Decidir no PRD da Onda 4",
+          "description": "Nada muda agora; a decisão volta quando a Onda 4 for planejada.",
+          "impact": "Não atrasa nada antes da Onda 4, mas a promessa fica em aberto até lá.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "comandos-permitidos"
+      ],
+      "rationale": "Se inspire nos jobs e queue do laravel",
+      "evidence_refs": [
+        ".aioson/context/prd-play-online-refoundation.md"
+      ]
+    },
+    {
+      "id": "F4",
+      "section_id": "themes",
+      "category": "ambiguity",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A Onda 6 promete que o mesmo app no desktop e na VPS \"nunca executa a mesma agenda duas vezes\". Mas cada instalação tem banco próprio (SQLite no desktop; banco por app no Online, feature banco-do-app) e a sincronização desktop↔online está fora de escopo (.aioson/context/prd-aioson-play-online.md:55). Duas instâncias rodando process-queue cada uma contra a própria fila não é duplicação. Executor único só importa quando as duas compartilham estado ou uma conta externa (o mesmo número de WhatsApp, a mesma lista de pacientes).",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Quando o app está no desktop e na VPS, cada um roda as próprias agendas?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "cada-instancia",
+          "label": "Cada instalação roda as suas",
+          "description": "Cada instalação executa as próprias agendas contra os próprios dados. Executor único vale só para apps que declararem que compartilham estado ou conta externa.",
+          "impact": "Remove uma regra complexa do caso comum; a pergunta aberta 3 encolhe para apps com estado compartilhado.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/context/done/MANIFEST.md",
+            ".aioson/context/prd-aioson-play-online.md"
+          ]
+        },
+        {
+          "id": "executor-unico",
+          "label": "Uma agenda roda num lugar só",
+          "description": "Mantém o texto atual: toda agenda tem um executor único, escolhido entre desktop e VPS.",
+          "impact": "Exige trava entre máquinas para todo app, mesmo quando as instâncias não compartilham nada.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "cada-instancia"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/briefings.md"
+      ]
+    },
+    {
+      "id": "F5",
+      "section_id": "problem",
+      "category": "ambiguity",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O briefing trata o cliente da hospedagem como um público da Onda 5, ao lado do usuário final de app. Mas no modo hospedagem cada conta recebe um Play inteiro com o painel sem modificação (.aioson/context/done/play-online-cloud/prd-play-online-cloud.md); esse cliente é o dono de um Play hospedado. Ele usaria as mesmas telas de automação e aviso do dono (Onda 4), com cota pelo plano, e não o SDK de agendas do usuário final.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "O cliente da hospedagem é tratado como dono de um Play hospedado?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "dono-hospedado",
+          "label": "Sim, é um dono hospedado",
+          "description": "Usa Automações e Avisos como qualquer dono, com limites definidos pelo plano. A Onda 5 fica só para o usuário final de um app.",
+          "impact": "Uma superfície a menos; as cotas do plano viram trabalho do operador e do aioson.com.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/context/done/play-online-cloud/prd-play-online-cloud.md"
+          ]
+        },
+        {
+          "id": "publico-separado",
+          "label": "Não, tem uma tela própria",
+          "description": "Quem não administra servidor ganha uma tela simplificada de agendas, separada do painel completo do dono.",
+          "impact": "Mais simples para leigos, mas duplica telas e regras.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "dono-hospedado"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/briefings.md"
+      ]
+    },
+    {
+      "id": "F6",
+      "section_id": "risks",
+      "category": "risk",
+      "severity": "high",
+      "blocking": false,
+      "text": "Os riscos não cobrem requisição forjada a partir da VPS (SSRF). Automações do dono (Onda 4) e agendas de cliente final (Onda 5) com alvo HTTP rodam na própria VPS, onde a API de administração do Caddy escuta em http://127.0.0.1:2019 (apps/core/src/caddy/admin-client.ts:80) e o core em 127.0.0.1:5181 (apps/core/src/api/server.ts:12-14). Uma agenda que aponte para o Caddy pode reconfigurar o proxy de todos os apps.",
+      "recommendation": "Acrescentar aos riscos e levar ao PRD como restrição: alvos HTTP bloqueiam loopback, faixas privadas e endereços de metadados de nuvem, exceto a porta do próprio app; o cliente final nunca informa URL livre, só aciona rotas que o app expõe pelo SDK.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/core/src/caddy/admin-client.ts",
+        "apps/core/src/api/server.ts"
+      ]
+    },
+    {
+      "id": "F7",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A Onda 2 diz que o cron do Canvas do desktop passa a honrar a mesma declaração do manifest. Esse código mora em outro repositório (C:\\dev\\aioson-play, src-tauri/src/integrations.rs, que hoje só entende interval: e fixed:). Um PRD deste repositório não entrega código do desktop, e RULE-refound-01 exige o mesmo contrato nos dois lados.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Como a paridade no desktop entra na Onda 2?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "irmao-no-desktop",
+          "label": "Feature irmã no repositório do desktop",
+          "description": "A Onda 2 entrega o Online e publica o contrato; o desktop ganha uma feature própria no repositório dele, com o mesmo contrato.",
+          "impact": "Cada repositório fecha no próprio ritmo; até o desktop chegar, o app no desktop roda sem as agendas declaradas e o dev testa chamando a rota à mão.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/context/prd-play-online-refoundation.md"
+          ]
+        },
+        {
+          "id": "coordenado",
+          "label": "Onda 2 só fecha com o desktop pronto",
+          "description": "O mesmo PRD coordena os dois repositórios e a onda só é aprovada quando o desktop honra a declaração.",
+          "impact": "Contrato idêntico desde o primeiro dia, ao custo de amarrar a entrega a dois repositórios.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "irmao-no-desktop"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/briefings.md"
+      ]
+    },
+    {
+      "id": "F8",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "No modo hospedagem, cada conta roda a imagem de release sem modificação num contêiner sem cron. A Onda 1 só cita o reconciliador do operador (apps/hosting/src/reconciler.ts:60) como \"ponto natural\" da batida; não diz o que acontece com tenant suspenso nem com a batida quando o reconciliador cai.",
+      "recommendation": "Registrar na Onda 1 como restrição para o @architect: a batida dos tenants vem do operador (por exemplo, o reconciliador chamando o tick de cada contêiner) ou de um laço interno do core; tenant suspenso não bate e suas agendas ficam pausadas com motivo visível; a queda do reconciliador gera aviso ao operador.",
+      "status": "accepted",
+      "note": "O agente @architect do AIOSON?",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "O agente @architect do AIOSON?",
+      "evidence_refs": [
+        "apps/hosting/src/reconciler.ts"
+      ]
+    },
+    {
+      "id": "F9",
+      "section_id": "identified-gaps",
+      "category": "gap",
+      "severity": "low",
+      "blocking": false,
+      "text": "O expansion-scout aponta que o histórico de execuções é imutável e cresce sem fim, mas o briefing não tem lacuna nem pergunta sobre retenção. Agendas de cliente final rodando a cada minuto geram centenas de milhares de linhas por mês numa VPS pequena.",
+      "recommendation": "Acrescentar uma lacuna de retenção para o @product decidir no primeiro PRD; padrão sugerido de 90 dias, como a auditoria, com possibilidade de prazo menor para execuções de cliente final.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/expansion-scout.md"
+      ]
+    },
+    {
+      "id": "F10",
+      "section_id": "identified-gaps",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A aprovação do briefing exige um protótipo das telas (G7). Há identidade de projeto (.aioson/context/identity.md, Tinta & Ouro) e oito peles, então não é preciso criar sistema visual. Falta decidir quanto prototipar agora: as sete ondas somam mais de dez telas, e várias dependem de perguntas abertas.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Quais telas entram no protótipo antes da aprovação?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "primeiro-prd-mais-celular",
+          "label": "Telas do primeiro PRD + celular",
+          "description": "Execuções, Agendas e Workers do app e a saúde do marca-passo, mais a tela \"Precisa de você\" no celular como âncora da visão.",
+          "impact": "Protótipo focado no que vai ser construído primeiro, sem perder a visão do celular.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/briefings/play-vivo/expansion-scout.md",
+            ".aioson/context/identity.md"
+          ]
+        },
+        {
+          "id": "so-primeiro-prd",
+          "label": "Só as telas do primeiro PRD",
+          "description": "Execuções, Agendas e Workers do app e a saúde do marca-passo, sem celular.",
+          "impact": "Mais rápido; a visão do celular fica para o protótipo da Onda 3.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "todas-as-ondas",
+          "label": "Todas as superfícies das Ondas 1 a 5",
+          "description": "Inclui Automações, Jobs de servidor, Avisos, Aprovações e agendas de cliente final.",
+          "impact": "Visão completa, com mais tempo e tokens e telas que podem mudar quando as perguntas abertas forem respondidas.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "primeiro-prd-mais-celular"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/briefings.md"
+      ]
+    },
+    {
+      "id": "F11",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A pergunta 17 pergunta se a Onda 1 começa já ou depois de fechar o que está aberto: play-online-refoundation com QA reprovado, project-deploy-channel qa_failed e gateway-ia-central na fase 1 de 4 (.aioson/context/features.md). Escrever o PRD não carrega a fila de implementação; implementar em paralelo sim.",
+      "recommendation": "",
+      "status": "accepted",
+      "note": "",
+      "question": "Quando o play-vivo entra na fila?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "planejar-ja",
+          "label": "Planejar já, implementar depois dos QAs",
+          "description": "PRD e plano do primeiro recorte saem agora; a implementação começa quando a refundação e o canal de deploy fecharem o QA.",
+          "impact": "O plano fica pronto sem disputar a atenção da implementação que está aberta.",
+          "recommended": true,
+          "evidence_refs": [
+            ".aioson/context/features.md"
+          ]
+        },
+        {
+          "id": "tudo-em-paralelo",
+          "label": "Planejar e implementar em paralelo",
+          "description": "A Onda 1 é implementada junto com o que está aberto, porque não depende das features reprovadas.",
+          "impact": "Destrava o atendimento mais cedo, com quatro features abertas ao mesmo tempo.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "esperar",
+          "label": "Esperar os QAs para planejar",
+          "description": "Nada do play-vivo começa antes de a refundação e o canal de deploy fecharem.",
+          "impact": "Foco total, ao custo de adiar até o planejamento.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [
+        "planejar-ja"
+      ],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/play-vivo/briefings.md"
+      ]
+    },
+    {
+      "id": "F12",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "low",
+      "blocking": false,
+      "text": "A Onda 3 lista os canais (push, Telegram, WhatsApp) mas não diz onde ficam as credenciais deles (chaves VAPID do push, token do bot, credencial do provedor de WhatsApp) nem quem é dono do bot no modo hospedagem. O Play já guarda segredos de provedor cifrados na Conexão LLM (apps/hosting/prisma/schema.prisma, modelo LlmConnection).",
+      "recommendation": "Registrar na Onda 3: credenciais de canal ficam cifradas por instalação, no molde da Conexão LLM; no modo hospedagem o operador decide se oferece um bot compartilhado ou se cada conta conecta o seu.",
+      "status": "accepted",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/hosting/prisma/schema.prisma"
+      ]
+    }
+  ],
+  "comments": [],
+  "decisions": [],
+  "blocking_items": []
+}

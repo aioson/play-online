@@ -1,0 +1,211 @@
+{
+  "name": "app-workers",
+  "feature": "play-vivo",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Roda no vps com o bg-probe declarando `workers: [probe-worker]` já instalado e rodando, sem o arquivo `crash` no diretório de dados dele. O passo do crash-loop pede criar esse arquivo fora do roteiro."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "goto",
+      "url": "/apps/bg-probe/workers",
+      "note": "Apps › bg-probe › Workers"
+    },
+    { "do": "expect", "url": "/apps/bg-probe/workers" },
+    { "do": "snapshot", "max_lines": 60 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-background-tabs\"] a[data-tab=\"workers\"][aria-current=\"page\"]",
+      "min": 1,
+      "ac": "AC-pv-39",
+      "note": "faixa de abas com Workers atual"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-worker\"][data-name=\"probe-worker\"][data-state=\"running\"]",
+      "min": 1,
+      "ac": "AC-pv-39",
+      "note": "worker rodando com comando, memória, reinícios e estado"
+    },
+    {
+      "do": "eval",
+      "expression": "['command','memory','restarts','state'].every((f) => document.querySelector('[data-name=\"probe-worker\"] [data-field=\"' + f + '\"]')?.textContent?.trim())",
+      "equals": true,
+      "ac": "AC-pv-39"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-worker\"][data-name=\"probe-worker\"] [data-act=\"logs-worker\"]",
+      "ac": "AC-pv-39",
+      "note": "Logs abre as últimas linhas do worker"
+    },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] #worker-logs-title",
+      "min": 1,
+      "ac": "AC-pv-39"
+    },
+    { "do": "snapshot", "max_lines": 30 },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"logs-close\"]" },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-worker\"][data-name=\"probe-worker\"] [data-act=\"stop-worker\"]",
+      "ac": "AC-pv-39",
+      "note": "Parar pede confirmação destrutiva"
+    },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"]",
+      "min": 1,
+      "ac": "AC-pv-39"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-cancel\"]",
+      "ac": "AC-pv-39",
+      "note": "cancelar fecha sem chamar o core; o worker segue rodando"
+    },
+    { "do": "wait", "ms": 1000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-worker\"][data-name=\"probe-worker\"][data-state=\"running\"]",
+      "min": 1,
+      "ac": "AC-pv-39"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-worker\"][data-name=\"probe-worker\"] [data-act=\"restart-worker\"]",
+      "ac": "AC-pv-39",
+      "note": "Reiniciar pede confirmação"
+    },
+    { "do": "wait", "ms": 1200, "note": "o botão de confirmar arma depois de um instante" },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]", "ac": "AC-pv-39" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"worker-result\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-39"
+    },
+    {
+      "do": "wait",
+      "ms": 55000,
+      "note": "FORA DO ROTEIRO, agora: criar o arquivo `crash` no diretório de dados do bg-probe (`docker compose exec vps touch <data-dir>/crash`). Cinco quedas em 60 s param o worker (AC-pv-38)."
+    },
+    { "do": "wait", "ms": 30000 },
+    { "do": "goto", "url": "/apps/bg-probe/workers" },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-worker\"][data-name=\"probe-worker\"][data-state=\"crash_loop\"]",
+      "min": 1,
+      "ac": "AC-pv-39",
+      "note": "parado por crash-loop, com Religar no lugar de Reiniciar e Parar desabilitado"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"crash-loop-note\"]",
+      "min": 1,
+      "ac": "AC-pv-39"
+    },
+    { "do": "snapshot", "max_lines": 60 },
+    {
+      "do": "goto",
+      "url": "/runs",
+      "note": "Trabalho de fundo › Execuções: \"Precisa de você\" ganha o item do worker"
+    },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"attention-block\"] [data-att=\"worker_crash_loop:probe-worker\"]",
+      "min": 1,
+      "ac": "AC-pv-21"
+    },
+    { "do": "snapshot", "max_lines": 40 },
+    {
+      "do": "click",
+      "target": "css=[data-att=\"worker_crash_loop:probe-worker\"] [data-act=\"att-view_logs\"]",
+      "ac": "AC-pv-21",
+      "note": "Ver logs abre as últimas linhas do worker parado"
+    },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] #worker-logs-title",
+      "min": 1,
+      "ac": "AC-pv-21"
+    },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"logs-close\"]" },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "click",
+      "target": "css=[data-att=\"worker_crash_loop:probe-worker\"] [data-act=\"att-restart\"]",
+      "ac": "AC-pv-21",
+      "note": "Religar pede confirmação que avisa que o Play para de novo"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('dialog[data-open=\"true\"] [data-testid=\"background-confirm\"]')?.textContent?.includes('5 vezes em 60 s') ?? false",
+      "equals": true,
+      "ac": "AC-pv-21"
+    },
+    { "do": "wait", "ms": 1200 },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]", "ac": "AC-pv-21" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"worker-decision\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-21",
+      "note": "religado; com o arquivo `crash` ainda lá, ele cai de novo e o Play para outra vez"
+    },
+    { "do": "wait", "ms": 55000 },
+    { "do": "wait", "ms": 30000 },
+    { "do": "goto", "url": "/runs" },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "expect",
+      "target": "[data-att=\"worker_crash_loop:probe-worker\"]",
+      "min": 1,
+      "ac": "AC-pv-21",
+      "note": "o item volta, um só"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-att=\"worker_crash_loop:probe-worker\"]').length",
+      "equals": 1,
+      "ac": "AC-pv-21"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-att=\"worker_crash_loop:probe-worker\"] [data-act=\"att-keep_stopped\"]",
+      "ac": "AC-pv-21",
+      "note": "Manter parado tira o item (BR-pv-16)"
+    },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"worker-decision\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-21"
+    },
+    { "do": "goto", "url": "/runs" },
+    { "do": "wait", "ms": 2000 },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-att=\"worker_crash_loop:probe-worker\"]').length",
+      "equals": 0,
+      "ac": "AC-pv-21",
+      "note": "o item sumiu depois de Manter parado"
+    },
+    { "do": "snapshot", "max_lines": 40 }
+  ]
+}

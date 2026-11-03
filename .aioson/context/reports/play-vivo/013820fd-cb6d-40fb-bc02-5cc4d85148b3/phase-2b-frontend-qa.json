@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "706dfd04-f383-477e-b953-5a215b0521eb",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-10-02T00:51:46Z",
+  "finished_at": "2026-10-02T01:14:27Z",
+  "verdict": "PASS",
+  "summary": "The local phase-2b frontend Done when passes. Three medium code-health findings remain. Real backend and browser-path checks are deferred to integration; this lane PASS does not approve the capabilities.",
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-runs-screen",
+      "ac": "AC-pv-19",
+      "path": "apps/panel/app/(panel)/runs/page.tsx",
+      "summary": "RunsPage has 157 logic lines against the 60-line project limit. It combines polling, list/filter/pagination state, attention actions, notices, and page composition, making changes to read and recovery behavior difficult to isolate. Confirmed by aioson rules:check; local tests pass. This is a structural follow-up, not a simple local defect."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-attention",
+      "ac": "AC-pv-21",
+      "path": "apps/panel/components/features/background/AttentionBlock.tsx",
+      "summary": "AttentionRow has 63 logic lines against the 60-line project limit while combining action selection, pending state, and button/link rendering. Confirmed by aioson rules:check; local tests pass. This is a small structural follow-up."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-runs-screen",
+      "ac": "AC-pv-20",
+      "path": "apps/panel/components/features/background/RunsSummaryBlocks.tsx",
+      "summary": "RunsSummaryBlocks has 73 logic lines against the 60-line project limit while combining loading/error handling, summary formatting, and block composition. Confirmed by aioson rules:check; local tests pass. This is a structural follow-up."
+    }
+  ],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "After backend wave 2a registers IF-pv-05/06, verify the real panel path: this screen's tests mock Server Actions and apps/core/src/api/routers/background-runs.ts was absent at review time. Run the planned runs-screen walkthrough for the assigned clock, detail, four blocks, attention causes, and run-screen error/retry states; also verify AC-pv-42 on heartbeat/app tabs and the deferred desktop/360 px path. The /runs page currently handles retry and view_output; worker restart, keep_stopped, and view_logs fall back to /apps/<slug> until Phase 4 controls are integrated. Treat this unit PASS as local evidence only.",
+      "paths": [
+        "apps/panel/app/(panel)/runs/page.tsx",
+        "apps/panel/components/features/background/AttentionBlock.tsx",
+        "apps/core/src/api/routers/background-runs.ts",
+        ".aioson/qa/walkthroughs/play-vivo/runs-screen.json"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/attention-block.test.ts tests/lib/background-runs-screen.test.ts tests/lib/two-channel-curation.test.ts tests/lib/nav-active-state.test.ts",
+      "result": "PASS: 4 files, 51 tests, exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-qa/focused-panel-tests.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-qa/focused-panel-tests.exit-code",
+      "exit_code": 0
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 57 files, 835 tests, exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-qa/panel-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-qa/panel-test.exit-code",
+      "exit_code": 0
+    },
+    {
+      "kind": "check",
+      "command": "aioson rules:check . --changed --json",
+      "result": "Process exit 0, root ok=true, 250 changed files scanned. Three medium function-size diagnostics match unit paths; 33 other findings are outside this unit.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-qa/rules-check.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-qa/rules-check.exit-code",
+      "exit_code": 0
+    },
+    {
+      "kind": "inspection",
+      "path": "apps/core/src/api/routers/background-runs.ts",
+      "result": "The router file was absent at review time; real backend registration remains deferred to integration."
+    },
+    {
+      "kind": "inspection",
+      "paths": [
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ],
+      "result": "Both locale JSON files parsed; runs, attention, and shell.nav.runs namespaces are present in both."
+    },
+    {
+      "kind": "process",
+      "command": "aioson review:prepare . --agent=qa --feature=play-vivo --artifact=.aioson/context/implementation-plan-play-vivo.md --json",
+      "result": "Returned a nonterminal packet and created packet/draft files under .aioson/context/features/play-vivo/reviews; recorded in the checkpoint notes and left unchanged."
+    }
+  ]
+}

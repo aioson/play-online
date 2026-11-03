@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "89700a25-557d-4606-9158-46b122f10137",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T04:41:19Z",
+  "finished_at": "2026-10-02T04:56:54Z",
+  "verdict": "PASS",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-manifest-declarations",
+      "ac": "AC-pv-24",
+      "path": "apps/core/src/lifecycle/install.ts:279",
+      "summary": "Install calls DeclarationSync.sync only when schedules.length > 0. A 2.0 runtime.worker manifest or a 2.1 workers-only manifest therefore skips worker persistence on fresh install; this caller is outside the unit and needs integration follow-up."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-app-workers",
+      "ac": "AC-pv-26",
+      "path": "apps/core/tests/background/declarations.test.ts",
+      "summary": "The full core suite has no assertions referencing planWorkerSync, syncWorkers, or applyWorkers. Worker create/change/remove behavior and desiredState preservation are not behavior-tested in the current declaration-sync tests."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Before closing manifest-declaration/app-worker integration, update apps/core/src/lifecycle/install.ts so declaration sync also runs when workers are declared. The current schedules.length-only guard skips a fresh install whose 2.0 runtime.worker or 2.1 workers list is the only background declaration.",
+      "paths": [
+        "apps/core/src/lifecycle/install.ts",
+        "apps/core/src/lifecycle/update.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Add focused behavior tests for worker declaration sync (create, command/memory change, remove, and preserved desiredState). The current core declarations test file covers schedules only; symbol search found no tests for planWorkerSync/syncWorkers/applyWorkers.",
+      "paths": [
+        "apps/core/src/background/declarations.ts",
+        "apps/core/tests/background/declarations.test.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0029_background_workers && pnpm --filter @aioson-play-online/shared test && pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4a-backend-qa/done-when-final.log",
+      "summary": "Fresh MariaDB 11 and Postgres 16 migrations applied through 0029_background_workers; shared 75/75 passed; core 1263 passed and 14 skipped (123 files passed, 5 skipped)."
+    }
+  ]
+}

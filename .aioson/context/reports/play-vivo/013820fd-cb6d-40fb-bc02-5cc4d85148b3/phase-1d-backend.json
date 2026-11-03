@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "db51feb2-041f-4732-98d8-ba56ddae0377",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-1d-backend",
+  "started_at": "2026-10-01T23:35:00Z",
+  "finished_at": "2026-10-02T00:21:41Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/api/routers/background.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/api/server-boot.ts",
+    "apps/core/src/cli/commands/heartbeat.ts",
+    "apps/core/tests/api/background-router.test.ts",
+    "apps/core/tests/cli/heartbeat-command.test.ts",
+    "apps/core/tests/e2e/background-restart.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "F-1d-01",
+      "severity": "info",
+      "summary": "E2E_DATABASE_URL was not set on the host. The e2e was run against a throwaway local MariaDB 11 container (127.0.0.1:13307, fresh `prisma:migrate:deploy:mysql`, all migrations applied) that was removed afterwards. CI must still wire the test into the MariaDB job (ci.yml is outside this unit's allowed files)."
+    },
+    {
+      "id": "F-1d-02",
+      "severity": "info",
+      "summary": "server-boot no longer starts RetentionCron or PendingAiRevocationWorker. Audit retention, AI revocation and the certificate tasks now run only when beats arrive (`background.beat`), so a VPS without the heartbeat timer (another unit's install.sh work) runs no system tasks."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "exit=0; 107 test files passed, 5 skipped (env-gated e2e); 1043 tests passed, 14 skipped. Includes tests/api/background-router.test.ts (15 tests: AC-pv-05, AC-pv-17, AC-pv-45) and tests/cli/heartbeat-command.test.ts (5 tests: AC-pv-01 header-not-argv, AC-pv-05 core_unreachable)."
+    },
+    {
+      "kind": "test",
+      "command": "E2E_DB=1 DATABASE_URL=mysql://play:playpw@127.0.0.1:13307/play_online_e2e pnpm --filter @aioson-play-online/core exec vitest run tests/e2e/background-restart.test.ts",
+      "result": "PASS",
+      "detail": "exit=0; 2/2 tests ran (not skipped) against real MariaDB 11. AC-pv-09: a running run left behind by a dead engine closes as retrying/interrupted with next attempt at +1 min and succeeds on attempt 2; catch_up_once over the gap gives 2 missed + 1 recovery + on-time runs, and overlap skip on the interrupted schedule. AC-pv-14: two engines beating together produce exactly one row and one execution per minute."
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/core typecheck",
+      "result": "PASS",
+      "detail": "exit=0"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "AppServices gains a required `background: { engine, runStore, heartbeat, staff, certificates }` field, built in buildServices via buildBackgroundServices(). The engine has only the `system` executor and system-task probes; app schedules need their executor from a later phase. CaddyServices gains `certJobMaintenance` (the same PrismaCertJobStore instance). BuildServicesOptions gains optional `heartbeat { source, rootDir, srcDir, user }` and `now`. Defaults: PLAY_HEARTBEAT_SOURCE and AIOSON_PLAY_ONLINE_ROOT from the environment.",
+      "paths": ["apps/core/src/api/services.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "server-boot runs ensureSystemSchedules({certificates: services.caddy != null}), then engine.recoverInterrupted(), then heartbeat.recordBootMarker() before listening. It no longer starts retentionCron or aiRevocationWorker. On shutdown it calls fastify.close(), then engine.waitForIdle(), then audit.flush().",
+      "paths": ["apps/core/src/api/server-boot.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "IF-pv-04 as implemented: systemTasks.list returns `{ key, label, cron, timezone, state: 'active'|'paused', nextRunAt, lastRun: {id,status,at}|null }`, where `key` is the task name (cert_retry, cert_watch, audit_retention, ai_revocation, runs_retention). pause, resume and runNow accept that key (or `system:<name>`) plus `actorUserId`. A missing actor gives BAD_REQUEST; an unknown task, or a certificate task without Caddy, gives NOT_FOUND. runNow returns `{ ok: true, runId }`. Staff notes also carry `name`, `origin` and `appSlug`. heartbeatStatus also returns `installationState`. These are additive fields only.",
+      "paths": ["apps/core/src/api/routers/background.ts", "apps/panel/lib/background-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Owner actions on system tasks are audited as `background_owner_action` with appSlug `__background__` and metadata `{ object: 'system_task', objectKey, scheduleId, action: 'pause'|'resume'|'run_now', runId? }` plus actor_kind/actor_transport.",
+      "paths": ["apps/core/src/api/routers/background.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "`play-online heartbeat` (IF-pv-01) posts to http://127.0.0.1:<INTERNAL_API_PORT>/trpc/background.beat with x-internal-auth from .env and a 40 s timeout (under TimeoutStartSec=50s). With no response it writes heartbeat_beats ok=false reason=core_unreachable through a one-off PrismaClient and exits 1. A non-2xx answer (for example a wrong secret) exits 1 and is not recorded as unreachable. The flags are --source system|operator (default system) and --json. The systemd unit's ExecStart must call `.../apps/core/dist/cli/index.js heartbeat --source system`.",
+      "paths": ["apps/core/src/cli/commands/heartbeat.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still owed at integration (not this unit): add tests/e2e/background-restart.test.ts to the MariaDB job in .github/workflows/ci.yml next to caddy-fallback, and run the bench smoke for AC-pv-01..05, AC-pv-15..17 and AC-pv-48 (timer, walkthrough heartbeat.json, core restart with a slow run).",
+      "paths": [".github/workflows/ci.yml", "apps/core/tests/e2e/background-restart.test.ts"]
+    }
+  ]
+}

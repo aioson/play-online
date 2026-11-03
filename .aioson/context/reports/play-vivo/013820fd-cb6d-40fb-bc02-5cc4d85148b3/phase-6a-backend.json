@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "aa7563ad-4706-46f1-a387-1241c16ace61",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-6a-backend",
+  "started_at": "2026-10-02T05:45:20Z",
+  "finished_at": "2026-10-02T05:53:40Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/hosting/prisma/schema.prisma",
+    "apps/hosting/prisma/migrations/202610010001_tenant_heartbeat/migration.sql",
+    "apps/hosting/src/tenant-directory.ts",
+    "apps/hosting/src/provisioner.ts",
+    "apps/hosting/src/reconciler.ts",
+    "apps/hosting/src/cli/commands/tenant-list.ts",
+    "apps/hosting/tests/reconciler.test.ts",
+    "apps/hosting/tests/provisioner.test.ts",
+    "apps/hosting/tests/tenant-list.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "Tenant.lastHeartbeatAt (last_heartbeat_at DATETIME(3) NULL) added with an additive migration; the reverse is in the header. TenantDirectoryLike gained recordHeartbeat(id, at).",
+      "paths": ["apps/hosting/prisma/schema.prisma", "apps/hosting/prisma/migrations/202610010001_tenant_heartbeat/migration.sql", "apps/hosting/src/tenant-directory.ts"]
+    },
+    {
+      "severity": "info",
+      "summary": "TenantProbeLike gained an optional beat(); HttpTenantProbe.beat POSTs http://<container>:3003/api/heartbeat with Bearer PLAY_PROBE_TOKEN and {installationState:'active'|'suspended'}, with a 5 s timeout. TenantProvisioner.beat(tenant, state) never throws. suspend() sends 'suspended' after the idle gate and before docker stop, and a tenant that does not answer does not block it.",
+      "paths": ["apps/hosting/src/provisioner.ts"]
+    },
+    {
+      "severity": "info",
+      "summary": "In the same pass, the reconciler sends an 'active' beat to every active running tenant, reusing the probe token it already reads for health, and stamps recordHeartbeat only when the panel accepts. Suspended tenants get no beat. ReconcileReport gained beaten[] and missedBeats[].",
+      "paths": ["apps/hosting/src/reconciler.ts"]
+    },
+    {
+      "severity": "info",
+      "summary": "tenant-list now has a LAST BEAT column (UTC, to the second). An active tenant whose last beat is more than 5 min old is marked '(stale)'; one that was never beaten counts from createdAt. --json carries lastHeartbeatAt and heartbeatStale. The pure helpers isHeartbeatStale, toTenantListRow and renderTenantTable are exported for tests.",
+      "paths": ["apps/hosting/src/cli/commands/tenant-list.ts"]
+    },
+    {
+      "severity": "low",
+      "summary": "apps/hosting/tests/api-server.test.ts FakeDirectory (outside this unit) does not implement the new recordHeartbeat. Tests still pass because vitest does not typecheck tests and the api-server suite does not run the reconciler, but the fake is now structurally incomplete.",
+      "paths": ["apps/hosting/tests/api-server.test.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "command": "pnpm --filter @aioson-play-online/hosting test",
+      "result": "exit 0 — 17 test files, 370 tests passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-backend-dev/hosting-test.log"
+    },
+    {
+      "command": "npx vitest run tests/reconciler.test.ts (apps/hosting)",
+      "result": "exit 0 — 24 tests, including 'the operator heartbeat rides the pass (play-vivo, AC-pv-06)': an active tenant is beaten and recorded, a suspended one is not, a missed beat keeps the old time without an error, a mismatched token gets no beat",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-backend-dev/reconciler.log"
+    },
+    {
+      "command": "npx vitest run tests/provisioner.test.ts (apps/hosting)",
+      "result": "exit 0 — 63 tests. AC-pv-06: suspend beats 'suspended' while the container is still running and stops it afterwards; an unreachable tenant and a throwing beat both still suspend; HttpTenantProbe.beat sends POST with the right URL, auth and body and maps 401 and unreachable",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-backend-dev/provisioner.log"
+    },
+    {
+      "command": "npx vitest run tests/tenant-list.test.ts (apps/hosting)",
+      "result": "exit 0 — 6 tests citing AC-pv-07 (5-minute boundary, suspended never marked, never-beaten counts from creation, LAST BEAT column with (stale), JSON fields)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-backend-dev/tenant-list.log"
+    },
+    {
+      "command": "npx prisma generate && npx tsc --noEmit (apps/hosting)",
+      "result": "exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-backend-dev/typecheck.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Hosting now calls POST http://<tenant-container>:3003/api/heartbeat with 'authorization: Bearer <PLAY_PROBE_TOKEN>', 'content-type: application/json' and body {\"installationState\":\"active\"|\"suspended\"}. Any 2xx counts as accepted; 401 means unauthorized; anything else counts as unavailable. Only an accepted beat stamps tenants.last_heartbeat_at. The panel route (apps/panel/app/api/heartbeat/route.ts) must accept exactly this shape.",
+      "paths": ["apps/hosting/src/provisioner.ts", "apps/panel/app/api/heartbeat/route.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Resume does not send an immediate 'active' beat. The next reconcile pass (every 60 s) delivers it, so the core's missed-run policy on resume is triggered by the first 'active' beat after a 'suspended' one. The bench still owes these deferred checks: migration deploy on the hosting DB (prisma migrate deploy), the docker/hosting smoke, tenant-list against a live tenant, suspend/resume, and AC-pv-47 in the browser.",
+      "paths": ["apps/hosting/src/reconciler.ts", "apps/hosting/src/provisioner.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "apps/hosting/tests/api-server.test.ts FakeDirectory is outside this unit's files and lacks recordHeartbeat(id, at). Add a no-op there to keep the fake complete against TenantDirectoryLike.",
+      "paths": ["apps/hosting/tests/api-server.test.ts"]
+    }
+  ]
+}

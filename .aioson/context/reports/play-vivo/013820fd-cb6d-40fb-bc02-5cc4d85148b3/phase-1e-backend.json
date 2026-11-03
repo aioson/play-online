@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "099b5af0-4268-4eb1-81d2-8343d944ffa2",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**","packages/shared/**","apps/hosting/**","scripts/**","docker/**","docs/installation.md",".github/workflows/ci.yml","pnpm-lock.yaml",".aioson/docs/integrations/play-online-vps-catalog.md",".aioson/docs/integrations/ecossistema-play-online.md",".aioson/plans/play-vivo/harness-contract.json","apps/panel/app/api/heartbeat/route.ts","apps/panel/app/api/health/route.ts","apps/panel/lib/probe-auth.ts","apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-1e-backend",
+  "started_at": "2026-10-02T00:15:00Z",
+  "finished_at": "2026-10-02T00:27:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "scripts/systemd/aioson-play-online-heartbeat.timer",
+    "scripts/systemd/aioson-play-online-heartbeat.service",
+    "scripts/install.sh",
+    "scripts/uninstall.sh",
+    "apps/core/tests/background/heartbeat-units.test.ts",
+    "scripts/systemd/README.md",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "docker/dev-vps/simulate.sh",
+    "docker/dev-vps/README.md"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "text": "install.sh: new heartbeat_repair_command + install_heartbeat_timer (copy both units, rewrite paths/user, daemon-reload, enable --now timer, is-active check; each failure calls fail with the repair command). Runs in the main sequence right after `smoke`. New flag --repair-heartbeat runs only install_heartbeat_timer right after need_root and exits 0. Repair command string matches repairCommand() in apps/core/src/background/heartbeat.ts for default paths (asserted in the test)."
+    },
+    {
+      "severity": "info",
+      "text": "uninstall.sh: new step 0 disables --now and removes the heartbeat timer and service before every other unit, then daemon-reload; confirmation text lists both units."
+    },
+    {
+      "severity": "info",
+      "text": "heartbeat-units test is static (unit directives, install/uninstall structure and ordering). A behavioral run on real systemd (list-timers once before/after re-provision, uninstall leaves it empty) is bench smoke owned by integration."
+    }
+  ],
+  "evidence": [
+    {
+      "command": "bash -n scripts/install.sh scripts/uninstall.sh",
+      "result": "exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1e-backend-dev/bashn.exit"
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0 — 108 files passed / 5 skipped; 1053 tests passed / 14 skipped; tests/background/heartbeat-units.test.ts 10/10 (AC-pv-01, AC-pv-02, AC-pv-48)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1e-backend-dev/core-test.log"
+    },
+    {
+      "command": "bash -n docker/dev-vps/simulate.sh; local run of the new CI grep checks",
+      "result": "exit 0"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "CI mariadb E2E job now runs `pnpm vitest run tests/e2e/background-restart.test.ts` after caddy-fallback (file exists from a sibling unit). The shellcheck job also runs advisory systemd-analyze verify on both heartbeat units plus strict grep checks of their directives, of `install_heartbeat_timer` in install.sh and of the uninstall loop.",
+      "paths": [".github/workflows/ci.yml"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred bench evidence for AC-pv-01/02/48: rebuild the bench, `MSYS_NO_PATHCONV=1 docker exec aioson-vps systemctl list-timers aioson-play-online-heartbeat.timer` shows one line before and after re-running vps-provision; `uninstall.sh --yes` then shows it empty. The heartbeat.service runs the CLI `heartbeat --source system` as User=aioson with EnvironmentFile=$ROOT/.env, so the CLI must read INTERNAL_API_SECRET/DATABASE_URL from env or that file.",
+      "paths": ["scripts/systemd/aioson-play-online-heartbeat.service", "apps/core/src/cli/commands/heartbeat.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "install.sh --repair-heartbeat accepts --root/--src/--user like the rest of the installer; the printed repair command adds them only when they differ from defaults, unquoted (heartbeat.ts repairCommand shell-quotes them — same output for ordinary paths).",
+      "paths": ["scripts/install.sh"]
+    }
+  ]
+}

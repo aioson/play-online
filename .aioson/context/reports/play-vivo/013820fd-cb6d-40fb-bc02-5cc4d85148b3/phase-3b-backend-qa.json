@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "52f38459-a9e9-4246-8082-1256a7bf48e5",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-10-02T01:49:13Z",
+  "finished_at": "2026-10-02T02:02:30Z",
+  "verdict": "PASS",
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-app-limits",
+      "ac": "AC-pv-40",
+      "path": "apps/core/src/background/limits.ts",
+      "summary": "AppLimitsService.set() commits saveLimits() before applyPauses() runs its separate schedule-update transaction (lines 231-237). If that transaction fails, the call rejects after the new limits persist while schedules retain their old pause state; over-limit schedules can remain active until a later recalculation or retry. Consider making the limit and pause writes atomic and covering the failure path."
+    }
+  ],
+  "corrections": [
+    {
+      "path": "apps/core/src/background/engine.ts",
+      "summary": "When the per-app cap lookup returns a missing/invalid value or rejects, fail closed to concurrency 1; the previous default fallback of 2 could exceed an app's valid saved cap of 1."
+    },
+    {
+      "path": "apps/core/tests/background/engine.test.ts",
+      "summary": "Removed the custom fallback of 1 from the lookup-failure test so it verifies the default fallback cannot exceed the minimum valid app cap."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Wire loadMaxConcurrentRuns: createConcurrencyLimitLoader(new PrismaAppLimitsStore(opts.prisma)) into BackgroundEngine construction in apps/core/src/api/services.ts. Read-only inspection of services.ts:469-473 confirms the current constructor omits it; until wired, production dispatch uses the default fallback and ignores persisted per-app caps.",
+      "paths": [
+        "apps/core/src/api/services.ts",
+        "apps/core/src/background/limits.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The service contract at limits.ts:216-252 exposes get(slug) with maxSchedules, minIntervalMinutes, maxConcurrentRuns, inUse and pausedByLimit; set(slug, input) returns previous, limits and changes; AppLimitsError exposes field/errors. Router mapping and declaration/owner-action recalculation belong to the owning integration slice."
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The app-schedules router tests, panel app-limits-drawer test, and VPS Limites drawer smoke were deferred to their owning integration phases."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/background/engine.test.ts",
+      "result": "PASS — 1 file, 15 tests.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-qa/focused-engine.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-qa/focused-engine.exit",
+      "exit_code": 0
+    },
+    {
+      "kind": "command",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0028_app_background_limits && pnpm --filter @aioson-play-online/core run prisma:gen-postgres && pnpm --filter @aioson-play-online/core test",
+      "result": "PASS — MySQL and PostgreSQL migrations applied; PostgreSQL Prisma generation completed; 118 files passed, 5 skipped; 1,182 tests passed, 14 skipped.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-qa/full-verification.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-qa/full-verification.exit",
+      "exit_code": 0,
+      "runner_session_id": 77581
+    },
+    {
+      "kind": "inspection",
+      "path": "apps/core/prisma/schema.prisma:461-463; apps/core/prisma/schema.postgresql.prisma:465-467",
+      "result": "Both provider schemas declare limits 10/1/2, and each 0028 migration adds the matching columns/defaults."
+    },
+    {
+      "kind": "inspection",
+      "path": "apps/core/src/background/limits.ts:69-115,168-190,216-252",
+      "result": "Validation enforces the AC-pv-40 ranges and declared schedule count; pause recalculation uses declared order and preserves owner pauses; tests cover get/set/recalculation."
+    },
+    {
+      "kind": "inspection",
+      "path": "apps/core/src/background/engine.ts:288-329; apps/core/tests/background/engine.test.ts:613-629",
+      "result": "Dispatch loads per-app limits and queues excess runs. The corrected loader-failure test uses the default fallback configuration and passes with peak concurrency one."
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "617bf7bc-43f2-452f-86af-9a7f0ff51907",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-3b-frontend",
+  "capabilities": ["CAP-pv-app-limits", "CAP-pv-app-schedules"],
+  "acceptance_criteria": ["AC-pv-40", "AC-pv-42"],
+  "started_at": "2026-10-02T01:45:34Z",
+  "finished_at": "2026-10-02T01:54:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/components/features/background/AppLimitsDrawer.tsx",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+    "apps/panel/app/(panel)/apps/[slug]/schedules/page.tsx",
+    "apps/panel/app/(panel)/apps/[slug]/runs/page.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "kind": "scope_gap",
+      "text": "getAppLimitsAction/setAppLimitsAction do not exist in apps/panel/lib/background-actions.ts, and that file is not in this unit's allowed files. The limits Server Actions are therefore defined inline ('use server') in apps/panel/app/(panel)/apps/[slug]/schedules/page.tsx, with the same owner gate (getSession + PrismaOwnerSessionStore, redirect to /login). The drawer takes them through the AppLimitsActions prop, so moving them into background-actions.ts later only changes the page.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/schedules/page.tsx", "apps/panel/lib/background-actions.ts"]
+    },
+    {
+      "severity": "medium",
+      "kind": "dependency",
+      "text": "The core router apps/core/src/api/routers/app-schedules.ts did not exist when this unit ran. The panel calls 'appSchedules.limits.get' {slug} -> {maxSchedules,minIntervalMinutes,maxConcurrentRuns,inUse,pausedByLimit} (AppLimitsView from apps/core/src/background/limits.ts) and 'appSchedules.limits.set' {slug,maxSchedules,minIntervalMinutes,maxConcurrentRuns,actorUserId} -> AppLimitsView. These paths are assumptions.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/schedules/page.tsx"]
+    },
+    {
+      "severity": "low",
+      "kind": "note",
+      "text": "The walkthrough app-schedules.json is written but was not run. It needs the vps bench with bg-probe installed and the core router. Integration evidence for AC-pv-27 to AC-pv-32 and AC-pv-40 in the browser is still pending.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/app-limits-drawer.test.ts (apps/panel)",
+      "result": "exit 0; 15 tests passed (AC-pv-40: current values with 'Em uso: N', options 1/5/15, a specific error per field with aria-invalid and aria-describedby, no core call while invalid, sends the right slug and numbers, a core refusal lands under the named field)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-dev/focused.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "exit 0; 61 files, 876 tests passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-dev/panel-test.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm typecheck",
+      "result": "exit 0 (shared, core, panel, portal, hosting)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-dev/typecheck.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "The Limits drawer calls the core at 'appSchedules.limits.get' {slug} and 'appSchedules.limits.set' {slug, maxSchedules, minIntervalMinutes, maxConcurrentRuns, actorUserId}, and expects AppLimitsView {maxSchedules, minIntervalMinutes, maxConcurrentRuns, inUse, pausedByLimit} back from both. Register the router with these paths, or change the two inline actions in schedules/page.tsx. On a refusal, put the field name (maxSchedules|minIntervalMinutes|maxConcurrentRuns) in the error message: the panel's internal-api keeps only message and code, and limitsFieldFromError matches the field name in that message.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/schedules/page.tsx", "apps/panel/components/features/background/AppLimitsDrawer.tsx", "apps/core/src/api/routers/app-schedules.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Optional cleanup: move the inline getAppLimits/setAppLimits Server Actions from schedules/page.tsx into lib/background-actions.ts as getAppLimitsAction/setAppLimitsAction (plan row CAP-pv-app-limits). The drawer receives them through the AppLimitsActions prop of AppBackgroundSection.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/panel/app/(panel)/apps/[slug]/schedules/page.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "AppLimitsDrawer.tsx exports AppBackgroundSection {slug, appName, active, counts?, limitsActions?, limitsOpen?, children}. It renders AppBackgroundTabs plus the Limits drawer. Without limitsActions, the 'Limites' button goes to /apps/<slug>/schedules?limits=open (appLimitsHref), and the drawer opens there. It is mounted on the app detail (Schedules tab embedded), on /apps/[slug]/schedules and on /apps/[slug]/runs. Queues and workers sub-routes in later phases can wrap their tab with the same component. New i18n: background.limits.* and background.tabs.section.",
+      "paths": ["apps/panel/components/features/background/AppLimitsDrawer.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred evidence: run .aioson/qa/walkthroughs/play-vivo/app-schedules.json on the vps bench with bg-probe (2.1) installed and flow-deck (2.0) as the app without schedules, plus curl /api/calls on bg-probe for AC-pv-27. AC-pv-41 (concurrency) is backend-only.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    }
+  ]
+}

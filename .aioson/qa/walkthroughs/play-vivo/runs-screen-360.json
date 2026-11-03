@@ -1,0 +1,206 @@
+{
+  "name": "runs-screen-360",
+  "feature": "play-vivo",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "viewport": { "width": 360, "height": 800 },
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Roda na bancada dev-vps reconstruída com execuções reais das tarefas do sistema (cert_retry forçada a falhar com o Caddy sem resposta). Sem viewport este arquivo roda em desktop; para a passada de 360 px (AC-pv-43) rode uma cópia com \"viewport\": {\"width\": 360, \"height\": 800} — as checagens de 44 px só valem abaixo de 900 px e retornam 0 em desktop."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "goto",
+      "url": "/runs",
+      "note": "Trabalho de fundo › Execuções"
+    },
+    { "do": "expect", "url": "/runs" },
+    { "do": "snapshot", "max_lines": 80 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"clock-staff\"]",
+      "min": 1,
+      "ac": "AC-pv-19",
+      "note": "a pauta dos últimos 60 minutos, com a linha que a explica e os totais da última hora"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"clock-staff-kpis\"]",
+      "min": 1,
+      "ac": "AC-pv-19"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"runs-summary-blocks\"]",
+      "min": 1,
+      "ac": "AC-pv-20",
+      "note": "Precisa de você dominante, Marca-passo, Agendas dos apps e Filas"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"attention-block\"]",
+      "min": 1,
+      "ac": "AC-pv-20"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"runs-list\"] [data-testid=\"run-row\"]",
+      "min": 1,
+      "ac": "AC-pv-22"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"runs-showing\"]",
+      "min": 1,
+      "ac": "AC-pv-22",
+      "note": "Mostrando N de M"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-part=\"note\"][data-tone=\"failed\"] >> nth=0",
+      "ac": "AC-pv-19",
+      "note": "tocar numa nota que falhou abre o detalhe daquela execução com saída; uma nota pulada ou perdida não tem saída para copiar"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"run-detail\"]",
+      "min": 1,
+      "ac": "AC-pv-19"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"run-start\"]",
+      "min": 1,
+      "ac": "AC-pv-23",
+      "note": "início no fuso de exibição e em UTC (RULE-pv-03)"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"run-policies\"]",
+      "min": 1,
+      "ac": "AC-pv-23"
+    },
+    {
+      "do": "expect",
+      "target": "[data-act=\"copy-output\"]",
+      "min": 1,
+      "ac": "AC-pv-23"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const d=document.querySelector('dialog[open]');return d?'dialog-open':'none'})()",
+      "equals": "dialog-open",
+      "ac": "AC-pv-44",
+      "note": "o detalhe é um <dialog> aberto com showModal"
+    },
+    {
+      "do": "press",
+      "key": "Escape",
+      "ac": "AC-pv-44",
+      "note": "Esc fecha a gaveta"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('dialog[open]').length",
+      "equals": 0,
+      "ac": "AC-pv-44"
+    },
+    {
+      "do": "select",
+      "target": "css=[data-testid=\"run-filters\"] select[name=\"status\"]",
+      "value": "failed",
+      "ac": "AC-pv-22",
+      "note": "filtra por estado; a cert_retry forçada a falhar continua na lista"
+    },
+    { "do": "wait", "ms": 1500 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"run-row\"]",
+      "min": 1,
+      "ac": "AC-pv-22"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-act=\"open-run\"] >> nth=0",
+      "ac": "AC-pv-23"
+    },
+    {
+      "do": "expect",
+      "target": "[data-act=\"retry-run\"]",
+      "min": 1,
+      "ac": "AC-pv-23",
+      "note": "Retentar agora só em falha"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-act=\"retry-run\"]",
+      "ac": "AC-pv-23",
+      "note": "a auditoria recebe background_owner_action de retentar"
+    },
+    { "do": "wait", "ms": 1500 },
+    { "do": "press", "key": "Escape" },
+    {
+      "do": "fill",
+      "target": "css=[data-testid=\"run-filters\"] input[name=\"q\"]",
+      "value": "nenhuma-execucao-tem-este-texto",
+      "ac": "AC-pv-42",
+      "note": "sem resultado de filtro, com texto que diz o que fazer e limpar filtros"
+    },
+    { "do": "wait", "ms": 1500 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"background-state\"]",
+      "min": 1,
+      "ac": "AC-pv-42"
+    },
+    {
+      "do": "expect",
+      "target": "[data-act=\"state-clear-filters\"]",
+      "min": 1,
+      "ac": "AC-pv-42"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-act=\"state-clear-filters\"]",
+      "ac": "AC-pv-42"
+    },
+    { "do": "wait", "ms": 1500 },
+    {
+      "do": "eval",
+      "expression": "document.documentElement.scrollWidth - document.documentElement.clientWidth",
+      "equals": 0,
+      "ac": "AC-pv-43",
+      "note": "nenhuma rolagem horizontal, em desktop e a 360 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{if(window.innerWidth>=900)return 'desktop';const n=document.querySelector('nav[aria-label=\"Primary\"]');const r=n.getBoundingClientRect();return r.width>=document.documentElement.clientWidth-1&&getComputedStyle(n.querySelector('ul')).flexWrap==='wrap'?'strip':'column w='+Math.round(r.width)})()",
+      "ac": "AC-pv-43",
+      "note": "abaixo de 900 px a navegação vira faixa com quebra (retorna strip); em desktop retorna desktop"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{if(window.innerWidth>=900)return 0;const sel='nav[aria-label=\"Primary\"] a, main button, main a, main select, main input';return [...document.querySelectorAll(sel)].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.height<44}).length})()",
+      "equals": 0,
+      "ac": "AC-pv-43",
+      "note": "abaixo de 900 px todo alvo de toque visível mede ao menos 44 px"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-act=\"open-run\"] >> nth=0",
+      "ac": "AC-pv-43"
+    },
+    {
+      "do": "eval",
+      "expression": "(()=>{const d=document.querySelector('dialog[open]');if(!d)return 'no-dialog';if(window.innerWidth>=900)return 'desktop';return Math.round(d.getBoundingClientRect().width)>=document.documentElement.clientWidth-1?'fullscreen':'w='+Math.round(d.getBoundingClientRect().width)})()",
+      "ac": "AC-pv-43",
+      "note": "abaixo de 900 px a gaveta ocupa a tela inteira (retorna fullscreen)"
+    },
+    { "do": "screenshot" }
+  ]
+}

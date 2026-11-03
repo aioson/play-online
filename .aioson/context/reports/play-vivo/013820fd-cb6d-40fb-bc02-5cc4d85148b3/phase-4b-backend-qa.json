@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "72d6e1ac-dfd5-48d7-bcd8-51fa9031cc4c",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-10-02T04:59:14.714Z",
+  "finished_at": "2026-10-02T05:35:42.915Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [
+    {
+      "path": "apps/core/src/lifecycle/restart.ts",
+      "summary": "stopWorkers now falls back to declared workers in state running when PM2 omits process-list entries, and only marks successful stops stopped."
+    },
+    {
+      "path": "apps/core/tests/lifecycle/restart.test.ts",
+      "summary": "Adds a regression proving a PM2 list rejection still attempts to stop a declared running worker."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Local Phase 4b verification passes. The implementer reports AC-pv-37 service/install/update worker-start wiring and the Phase 4 VPS smoke remain to be verified at integration; these checks are outside this unit.",
+      "paths": [
+        "apps/core/src/api/services.ts",
+        "apps/core/src/lifecycle/install.ts",
+        "apps/core/src/lifecycle/update.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "validation",
+      "command": "aioson context:validate . --json",
+      "exit_code": 0,
+      "result": "ok=true, valid=true"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm exec vitest run tests/lifecycle/restart.test.ts",
+      "cwd": "apps/core",
+      "exit_code": 0,
+      "result": "1 file passed; 12 tests passed",
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\focused-lifecycle-rerun.log",
+      "exit_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\focused-lifecycle-rerun.exitcode"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm exec vitest run tests/pm2-wrapper/ecosystem-builder.test.ts tests/pm2-wrapper/wrapper.test.ts tests/lifecycle/restart.test.ts tests/api/log-reader.test.ts",
+      "cwd": "apps/core",
+      "exit_code": 0,
+      "result": "4 files passed; 67 tests passed",
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\focused-unit.log",
+      "exit_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\focused-unit.exitcode"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "result": "124 files passed, 5 skipped; 1,292 tests passed, 14 skipped",
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\core-suite.log",
+      "exit_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\core-suite.exitcode"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm exec vitest run tests/lifecycle/restart.test.ts (initial correction iteration)",
+      "cwd": "apps/core",
+      "exit_code": 1,
+      "result": "Intermediate fallback included a crash-loop row in stop audit metadata; corrected to running declarations only and rerun passed.",
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\focused-lifecycle.log",
+      "exit_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-4b-backend-qa\\focused-lifecycle.exitcode"
+    },
+    {
+      "kind": "diff-check",
+      "command": "git diff --check -- apps/core/src/lifecycle/restart.ts apps/core/tests/lifecycle/restart.test.ts",
+      "exit_code": 0,
+      "result": "No whitespace errors; Git emitted LF-to-CRLF informational warnings."
+    }
+  ]
+}

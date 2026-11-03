@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "5af725b5-e1d9-4163-bf57-c9071ad39a1f",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-01T23:32:35.3698771Z",
+  "finished_at": "2026-10-01T23:43:56.9681163Z",
+  "verdict": "PASS",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "phase": "phase-1a-backend",
+  "capabilities": ["CAP-pv-run-engine"],
+  "acceptance_criteria": ["AC-pv-10", "AC-pv-11", "AC-pv-23"],
+  "findings": [],
+  "corrections": [],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm install --frozen-lockfile && pnpm --filter @aioson-play-online/shared test && pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "summary": "shared: 3 files / 46 tests passed; core: 99 files passed, 4 skipped / 969 tests passed, 12 skipped; focused cron 26, schedule-plan 21, output 10 passed",
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-1a-backend-qa\\unit-verification.log",
+      "exit_code_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-1a-backend-qa\\unit-verification.exitcode"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "This PASS covers the phase-1a-backend local slices AC-pv-10, AC-pv-11, and AC-pv-23 output truncation only; capability-wide AC-pv-08, AC-pv-09, AC-pv-12, AC-pv-13, AC-pv-14, and AC-pv-45 remain for their owning units/integration.",
+      "paths": ["apps/core/src/background/schedule-plan.ts", "apps/core/src/background/output.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Core tests passed in this workspace with pre-existing untracked packages/shared/dist/index.js. packages/shared exports dist and apps/core has no pretest build, so ensure shared is built before core tests in a clean checkout/CI; this run did not clear or recreate generated output.",
+      "paths": ["packages/shared/package.json", "apps/core/package.json", ".github/workflows/ci.yml"]
+    }
+  ]
+}
+

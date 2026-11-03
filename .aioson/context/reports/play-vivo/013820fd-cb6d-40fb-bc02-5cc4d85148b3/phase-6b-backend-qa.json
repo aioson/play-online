@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "b1a077f3-dbe4-4541-962d-251ef67b68ba",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T06:22:41Z",
+  "finished_at": "2026-10-02T06:40:46Z",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "phase": "6b-backend",
+  "unit": "play-vivo/phase-6b-backend",
+  "verdict": "FAIL",
+  "corrections": [
+    {
+      "path": "apps/core/src/background/heartbeat.ts",
+      "summary": "HeartbeatService.beat now honors and persists installationState only for operator-sourced beats, preventing system/manual inputs from suspending the core."
+    },
+    {
+      "path": "apps/core/tests/background/heartbeat.test.ts",
+      "summary": "Added a regression proving a system beat with installationState=suspended leaves the engine active and stores no suspension state."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-hosted-heartbeat",
+      "ac": "AC-pv-06",
+      "path": "apps/core/tests/background/queue-service.test.ts",
+      "summary": "The required core package test command exits 1 with five lease-expiration/CAS failures in this out-of-unit test file. The heartbeat test file passes all 19 tests, but the mandated core verification is not green in the current workspace; no out-of-unit files were changed."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Suspension schedule presentation is not wired into the production list yet: presentSchedulesForInstallation is only exported from engine.ts, while ScheduleService.list returns persisted schedule state without applying it. Wire the helper into ScheduleService.list and verify pausedReason before capability-level PASS; this unit did not modify that out-of-scope file.",
+      "paths": [
+        "apps/core/src/background/engine.ts",
+        "apps/core/src/background/schedule-service.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The Phase 6 docker/hosting bench smoke was not run in this unit because it depends on the hosting reconciler/provisioner beat and a rebuilt image. Run the documented active-beat, hosting outage, suspend/resume walkthrough after those sibling artifacts are ready.",
+      "paths": [
+        "docker/hosting/README.md",
+        "apps/hosting/src/reconciler.ts",
+        "apps/hosting/src/provisioner.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Confirm whether suspension must also hold pre-existing queued/retry runs. The current suspended tick skips planning/materialization but still releases retries and dispatches queued runs; this unit's empty-queue test does not exercise that case. Existing engine tests outside this unit use suspended ticks to exercise dispatch.",
+      "paths": [
+        "apps/core/src/background/engine.ts",
+        "apps/core/tests/background/engine.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The supplemental global rules check failed on out-of-unit identifiers and warnings; no path in this unit was flagged. Its ignored generated rules-check.json output was removed after verification.",
+      "paths": [
+        "apps/core/tests/background/declarations.test.ts",
+        "apps/core/tests/lifecycle/update-background.test.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 1,
+      "summary": "Required core gate failed: tests/background/queue-service.test.ts had 5 failures; 126 other files passed and 5 were skipped; 1319 tests passed and 14 skipped. The unit-owned tests/background/heartbeat.test.ts passed all 19 tests, including the new regression.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/core-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/core-test.exit"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "exit_code": 0,
+      "summary": "64 files and 944 tests passed; heartbeat-route.test.ts passed all 8 tests.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/panel-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/panel-test.exit"
+    },
+    {
+      "kind": "command",
+      "command": "npx tsc --noEmit -p apps/panel",
+      "exit_code": 0,
+      "summary": "Panel TypeScript check passed.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/panel-tsc.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/panel-tsc.exit"
+    },
+    {
+      "kind": "command",
+      "command": "bash -n docker/release/entrypoint.sh",
+      "exit_code": 0,
+      "summary": "Release entrypoint syntax is valid.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/bash-n.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/bash-n.exit"
+    },
+    {
+      "kind": "command",
+      "command": "aioson rules:check . --changed",
+      "exit_code": 1,
+      "summary": "Global check covered 342 changed files and reported 54 findings, including translated identifiers in two out-of-unit tests; no unit-owned path was flagged.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/rules-check.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/rules-check.exit"
+    },
+    {
+      "kind": "command",
+      "command": "aioson context:validate . --json",
+      "exit_code": 0,
+      "summary": "Project context validation returned ok=true and valid=true."
+    }
+  ]
+}

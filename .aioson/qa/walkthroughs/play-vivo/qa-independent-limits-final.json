@@ -1,0 +1,27 @@
+{
+  "name": "qa-independent-limits-final",
+  "feature": "play-vivo",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {"do":"goto","url":"/apps/bg-probe/schedules"},
+    {"do":"expect","url":"/apps/bg-probe/schedules"},
+    {"do":"click","target":"role=button[name=\"Limites\"][exact]","boundary":"POST /apps/bg-probe/schedules -> 200","ac":"AC-pv-40"},
+    {"do":"expect","visible":"testid=app-limits","ac":"AC-pv-40"},
+    {"do":"snapshot","max_lines":80},
+    {"do":"eval","expression":"['maxSchedules','minIntervalMinutes','maxConcurrentRuns'].map(name=>document.querySelector('[data-testid=\"app-limits\"] [name=\"'+name+'\"]')?.value).join('|')","equals":"10|1|2","ac":"AC-pv-40"},
+    {"do":"click","target":"css=[data-act=\"save-limits\"]","boundary":"POST /apps/bg-probe/schedules -> 200","ac":"AC-pv-40"},
+    {"do":"wait","target":"css=dialog[open]","state":"hidden"},
+    {"do":"eval","expression":"document.querySelectorAll('dialog[open]').length","equals":0,"ac":"AC-pv-40"},
+    {"do":"reload"},
+    {"do":"expect","url":"/apps/bg-probe/schedules"},
+    {"do":"click","target":"role=button[name=\"Limites\"][exact]","boundary":"POST /apps/bg-probe/schedules -> 200","ac":"AC-pv-40"},
+    {"do":"expect","visible":"testid=app-limits","ac":"AC-pv-40"},
+    {"do":"eval","expression":"['maxSchedules','minIntervalMinutes','maxConcurrentRuns'].map(name=>document.querySelector('[data-testid=\"app-limits\"] [name=\"'+name+'\"]')?.value).join('|')","equals":"10|1|2","ac":"AC-pv-40","note":"Reload and reopen cross the real persisted limits.get boundary after normal limits.set."},
+    {"do":"screenshot","name":"qa-independent-limits-reopened"},
+    {"do":"press","key":"Escape","ac":"AC-pv-44"},
+    {"do":"eval","expression":"document.querySelectorAll('dialog[open]').length","equals":0,"ac":"AC-pv-44"},
+    {"do":"wait","target":"css=[data-testid=\"clock-staff\"] svg","state":"visible"},
+    {"do":"screenshot","name":"qa-independent-schedules-rendered","full_page":true}
+  ]
+}

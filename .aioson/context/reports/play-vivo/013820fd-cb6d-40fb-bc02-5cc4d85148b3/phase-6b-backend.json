@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "e0bef118-d70f-43c9-be05-0c42cb1e3172",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**","packages/shared/**","apps/hosting/**","scripts/**","docker/**","docs/installation.md",".github/workflows/ci.yml","pnpm-lock.yaml",".aioson/docs/integrations/play-online-vps-catalog.md",".aioson/docs/integrations/ecossistema-play-online.md",".aioson/plans/play-vivo/harness-contract.json","apps/panel/app/api/heartbeat/route.ts","apps/panel/app/api/health/route.ts","apps/panel/lib/probe-auth.ts","apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-6b-backend",
+  "started_at": "2026-10-02T05:54:43Z",
+  "finished_at": "2026-10-02T06:10:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts",
+    "apps/core/src/background/heartbeat.ts",
+    "apps/core/src/background/engine.ts",
+    "apps/core/tests/background/heartbeat.test.ts",
+    "docker/release/entrypoint.sh",
+    "docker/hosting/README.md"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "kind": "integration_gap",
+      "text": "engine.ts exports presentSchedulesForInstallation() and INSTALLATION_SUSPENDED_REASON ('installation_suspended') so suspended installations show schedules as paused with 'instalação suspensa', but ScheduleService.list (apps/core/src/background/schedule-service.ts) is outside this unit's allowed files and does not call it yet.",
+      "paths": ["apps/core/src/background/engine.ts", "apps/core/src/background/schedule-service.ts"]
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "kind": "deferred_verification",
+      "text": "The Phase 6 smoke on the docker/hosting bench did not run in this unit. It needs the hosting reconciler and provisioner beat from the sibling unit, plus a rebuilt image. The local test gates passed.",
+      "paths": ["docker/hosting/README.md"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "summary": "127 files passed / 5 skipped; 1317 tests passed / 14 skipped; tests/background/heartbeat.test.ts 18 tests (AC-pv-06, AC-pv-47)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-dev/core-test-final.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "exit_code": 0,
+      "summary": "64 files / 944 tests passed; tests/lib/heartbeat-route.test.ts 8 tests (401 no token, 401 wrong token, forwards source operator + installationState, 503 core down)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-dev/panel-test-final.log"
+    },
+    {
+      "kind": "command",
+      "command": "npx tsc --noEmit -p apps/panel",
+      "exit_code": 0,
+      "summary": "Fixed TS2559 in probe-auth.ts (env param typed Readonly<Record<string,string|undefined>>)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-dev/panel-tsc3.log"
+    },
+    {
+      "kind": "command",
+      "command": "bash -n docker/release/entrypoint.sh",
+      "exit_code": 0,
+      "summary": "PLAY_HEARTBEAT_SOURCE upserted in write_env: explicit env, then existing .env, then default 'operator'"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "New panel route POST /api/heartbeat requires 'Authorization: Bearer PLAY_PROBE_TOKEN' and accepts an optional body { installationState: 'active' | 'suspended' }. It calls background.beat with source 'operator' and returns 401 for a missing or wrong token, 400 for an invalid installationState and 503 when the core is unreachable. The hosting provisioner beat(tenant, state) should POST to it. /api/health now uses the same constant-time check in apps/panel/lib/probe-auth.ts (bearerMatches, probeAuthorized).",
+      "paths": ["apps/panel/app/api/heartbeat/route.ts", "apps/panel/lib/probe-auth.ts", "apps/hosting/src/provisioner.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Core: installationState 'suspended' is honored only from operator beats. While suspended, BackgroundEngine skips planning (no new runs), exposes the installationSuspended getter, and runNow/retry throw RunStateError. A resume beat goes back to normal planning, which applies the missed-run policy (RULE-pv-10). To show schedules as paused with 'instalação suspensa', wire presentSchedulesForInstallation(rows, engine.installationSuspended) into ScheduleService.list. The panel should map pausedReason 'installation_suspended' to that text.",
+      "paths": ["apps/core/src/background/engine.ts", "apps/core/src/background/schedule-service.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still to verify at integration: the Phase 6 bench smoke (rebuilt image, tenant beating, stop hosting-api for 6 min, hosted-heartbeat.json walkthrough, tenant-suspend/resume) and AC-pv-07 (tenant-list), which the hosting unit owns.",
+      "paths": ["docker/hosting/README.md"]
+    }
+  ]
+}

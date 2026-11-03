@@ -1,0 +1,155 @@
+{
+  "name": "heartbeat",
+  "feature": "play-vivo",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Roda na bancada dev-vps reconstruída, com o timer do marca-passo parado há pelo menos 6 min (systemctl stop aioson-play-online-heartbeat.timer). Login pelo caminho de produção; o marketplace simulado aceita qualquer credencial, e o e-mail se repete porque é dele que o dono é derivado."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "goto",
+      "url": "/heartbeat",
+      "note": "Trabalho de fundo › Marca-passo"
+    },
+    { "do": "expect", "url": "/heartbeat" },
+    { "do": "snapshot", "max_lines": 80 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"heartbeat-status\"][data-state=\"stopped\"]",
+      "min": 1,
+      "ac": "AC-pv-03",
+      "note": "timer parado há mais de 5 min: Parado há N min, com as execuções esperando"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"repair-command\"]",
+      "min": 1,
+      "ac": "AC-pv-04",
+      "note": "na VPS fora de Batendo aparece o comando de reparo com copiar"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-act=\"test-beat\"]",
+      "ac": "AC-pv-05"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"test-beat-result\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-05",
+      "note": "hora da batida e tempo de resposta"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"system-tasks\"] [data-testid=\"system-task\"]",
+      "min": 3,
+      "ac": "AC-pv-16",
+      "note": "as tarefas do sistema aparecem por id persistido; sem Caddy configurado as de certificado não existem, por isso o mínimo é 3"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-testid=\"system-tasks\"] [data-act^=\"create\"], [data-testid=\"system-tasks\"] [data-act^=\"delete\"]').length",
+      "equals": 0,
+      "ac": "AC-pv-17",
+      "note": "nenhuma tarefa do sistema pode ser criada ou excluída pelo painel"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "ac": "AC-pv-17",
+      "note": "pausar abre o modal; nada é chamado ainda"
+    },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"]",
+      "min": 1,
+      "ac": "AC-pv-17"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-cancel\"]",
+      "ac": "AC-pv-17",
+      "note": "cancelar fecha o modal e a tarefa continua ativa"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"]",
+      "min": 1,
+      "ac": "AC-pv-17"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 800,
+      "note": "o botão de confirmar só arma 400 ms depois de o modal abrir"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]",
+      "ac": "AC-pv-17",
+      "note": "confirmar pausa pelo router background.systemTasks.pause"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"paused\"]",
+      "min": 1,
+      "timeout": 15000,
+      "ac": "AC-pv-17"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"run-task\"][disabled]",
+      "min": 1,
+      "ac": "AC-pv-17",
+      "note": "pausada, a tarefa não gera execuções: rodar agora fica desligado"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "note": "retomar também pede confirmação"
+    },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"false\"]",
+      "min": 1,
+      "ac": "AC-pv-17"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]",
+      "ac": "AC-pv-17"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"]",
+      "min": 1,
+      "timeout": 15000,
+      "ac": "AC-pv-17"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"system-task\"][data-key=\"runs_retention\"] [data-act=\"run-task\"]",
+      "ac": "AC-pv-17",
+      "note": "rodar agora vai direto, sem modal, e gera uma execução imediata"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"system-task-result\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "timeout": 15000,
+      "ac": "AC-pv-17"
+    },
+    { "do": "snapshot", "max_lines": 80 }
+  ]
+}

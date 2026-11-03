@@ -1,0 +1,84 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "05fdb137-f25a-46c1-abf5-ffc4ae0a717d",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "lane": "backend",
+  "write_paths": ["apps/core/**","packages/shared/**","apps/hosting/**","scripts/**","docker/**","docs/installation.md",".github/workflows/ci.yml","pnpm-lock.yaml",".aioson/docs/integrations/play-online-vps-catalog.md",".aioson/docs/integrations/ecossistema-play-online.md",".aioson/plans/play-vivo/harness-contract.json","apps/panel/app/api/heartbeat/route.ts","apps/panel/app/api/health/route.ts","apps/panel/lib/probe-auth.ts","apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "writable_roots": [],
+  "started_at": "2026-10-02T01:25:00Z",
+  "finished_at": "2026-10-02T01:34:30Z",
+  "verdict": "PASS",
+  "summary": "Recovery of the missing report for phase-3a-backend. Existing work verified from run-scoped logs: manifest 2.1 with schedules/workers/queues declarations in packages/shared (background-declarations.ts, schema-v2 manifestV21Schema, types, validator returning declarations in ValidationSuccess, manifest index exports) and apps/core lifecycle/manifest.ts delegating to validateManifest to return declarations. No source files changed in this recovery attempt.",
+  "files_changed": [
+    "packages/shared/src/manifest/background-declarations.ts",
+    "packages/shared/tests/manifest/background-declarations.test.ts",
+    "packages/shared/src/manifest/schema-v2.ts",
+    "packages/shared/src/manifest/validator.ts",
+    "packages/shared/src/manifest/types.ts",
+    "packages/shared/src/manifest/index.ts",
+    "packages/shared/src/index.ts",
+    "packages/shared/tests/manifest/validator.test.ts",
+    "apps/core/src/lifecycle/manifest.ts",
+    "apps/core/tests/lifecycle/manifest.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "F-3a-01",
+      "severity": "info",
+      "status": "resolved",
+      "summary": "packages/shared/src/index.ts gained a 3-line root re-export of the background declarations so apps/core (which imports shared via the dist root) can reach them. Outside the unit file list but inside write_paths packages/shared/**."
+    },
+    {
+      "id": "F-3a-02",
+      "severity": "info",
+      "status": "resolved",
+      "summary": "Version gate: manifest 2.1 gets strict validation of schedules/workers/queues; 1.0/2.0 manifests are refused only when they carry declaration fields, otherwise they install with empty declarations (keeps lax 2.0 installs working)."
+    },
+    {
+      "id": "F-3a-03",
+      "severity": "info",
+      "status": "open",
+      "summary": "Typecheck (shared + core tsc --noEmit) log shows no errors, but no separate .exit marker was saved for it; its result is covered by the clean log only."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/shared test && pnpm --filter @aioson-play-online/core test",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-backend-dev/done-when.log",
+      "exit_code": 0,
+      "result": "shared: 4 files / 75 tests passed (validator.test.ts 27, background-declarations.test.ts 21); core: 111 files passed, 5 skipped; 1094 tests passed, 14 skipped (tests/lifecycle/manifest.test.ts 13 passed)"
+    },
+    {
+      "kind": "test",
+      "command": "core vitest tests/lifecycle/manifest.test.ts",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-backend-dev/core-manifest-1.log",
+      "exit_code": 0,
+      "result": "1 file / 13 tests passed"
+    },
+    {
+      "kind": "build",
+      "command": "pnpm --filter @aioson-play-online/shared build",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-backend-dev/shared-build.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/shared typecheck && pnpm --filter @aioson-play-online/core typecheck",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-backend-dev/typecheck.log",
+      "result": "tsc --noEmit produced no errors for shared and core"
+    },
+    {
+      "kind": "git",
+      "result": "git status shows unit files present: background-declarations.ts and its test untracked (new); schema-v2.ts, validator.ts, types.ts, manifest/index.ts, src/index.ts, validator.test.ts, core lifecycle/manifest.ts and its test modified"
+    }
+  ]
+}

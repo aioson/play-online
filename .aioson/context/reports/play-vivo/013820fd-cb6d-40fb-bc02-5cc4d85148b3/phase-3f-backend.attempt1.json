@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "40eecfb7-b576-4a76-bcd7-6021ba6580be",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "started_at": "2026-10-01T00:00:00Z",
+  "finished_at": "2026-10-01T00:10:00Z",
+  "verdict": "BLOCKED",
+  "findings": [
+    {
+      "id": "F-3f-01",
+      "severity": "blocking",
+      "kind": "verification_not_run",
+      "text": "The vps part of Done when is still not run. On this attempt the bench is up (aioson-vps, aioson-marketplace, CDP on 127.0.0.1:9222), `curl http://localhost:15080/__repack` packs bg-probe, and the panel answers through [::1] (/api/health 401). But bg-probe is not installed (`No app is bound to this subdomain`), and `docker exec aioson-vps` is still denied by the host permission policy. Without exec this unit cannot provision the integrated Phase 3 core on the bench or inspect pm2. The app-schedules.json walkthrough assumes bg-probe was already installed from the Catalog on a Phase 3 core. The 0.1.1 refusal, the 0.2.0 diff and the uninstall-keeps-runs checks depend on the same provisioning. They belong to the integration owner, who must have exec permission on the bench.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/manifest.json", ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    },
+    {
+      "id": "F-3f-02",
+      "severity": "warning",
+      "kind": "side_effect_outside_workspace",
+      "text": "From the previous attempt: `pnpm vitest` in C:/dev/aioson-com (an npm repo) converted node_modules to the pnpm layout. pnpm-lock.yaml and pnpm-workspace.yaml were removed. The owner can restore node_modules with `npm ci`. The plan's command for that repo should be `npx vitest run tests/vps-catalog-provider-ingest.test.ts`.",
+      "paths": ["C:/dev/aioson-com/node_modules"]
+    }
+  ],
+  "evidence": [
+    {"kind": "command", "text": "pnpm typecheck exit 0; pnpm build exit 0 (previous attempt, logs under .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-dev/)"},
+    {"kind": "command", "text": "shared validator: bg-probe base and @0.2.0 accepted as 2.1; @0.1.1 refused naming schedules[0].route; local server.mjs smoke 9/9 PASS (probe.log, exit 0)"},
+    {"kind": "command", "text": "aioson-com: npx vitest run tests/vps-catalog-provider-ingest.test.ts 11/11 PASS"},
+    {"kind": "command", "text": "curl http://localhost:15080/__repack -> {\"packed\":[\"db-probe\",\"flow-deck\",\"free-deck\",\"paid-deck\",\"bg-probe\"]} (this attempt)"},
+    {"kind": "doc", "text": ".aioson/docs/integrations/play-online-vps-catalog.md §3.3 Manifest 2.1 + aioson.com item 6"}
+  ],
+  "messages": [
+    {"to": "integration", "kind": "note", "text": "Run the vps smoke after Phase 3 is integrated on the bench (needs docker exec/cp). Steps: __repack; install bg-probe from the Catalog; run browser:run app-schedules.json, routing Chromium to [::1] because Apache holds :443; curl /api/calls through --resolve [::1]; __publish/bg-probe/0.1.1 then Update is refused with 0.1.0 still answering; __publish/bg-probe/0.2.0 applies the diff (resumo added, redireciona removed, lenta cron changed); uninstall keeps runs with app_id NULL.", "paths": ["docker/dev-vps/marketplace/apps/bg-probe/manifest.json", "docker/dev-vps/marketplace/apps/bg-probe@0.1.1/manifest.json", "docker/dev-vps/marketplace/apps/bg-probe@0.2.0/manifest.json"]}
+  ]
+}

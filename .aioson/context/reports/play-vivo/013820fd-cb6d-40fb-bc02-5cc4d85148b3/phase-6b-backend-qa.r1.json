@@ -1,0 +1,140 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "c817a5a7-04dc-4d79-a7d8-04c7d3014526",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "started_at": "2026-10-02T06:52:21Z",
+  "finished_at": "2026-10-02T07:07:18.318Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "review_summary": [
+    {
+      "pass": 1,
+      "summary": "Verified AC-pv-06/47 operator beat flow, operator-only suspension state, probe authorization/routes, and named prior queue failures against current source and focused/full package tests."
+    },
+    {
+      "pass": 2,
+      "summary": "Directly exercised pre-existing queued and due-retry work during suspension; confirmed zero new rows but existing work starts. Schedule-list presentation and hosting bench smoke remain integration follow-ups."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/background/queue-service.test.ts -t 'QA r1'",
+      "exit_code": 0,
+      "summary": "Resolves the prior failed QA finding in apps/core/tests/background/queue-service.test.ts: all five formerly failing cases now pass — expired holder after re-lease; late ack/fail before release; worker lease pause in read/CAS; route lease consumer-kind/pause in both steps; settlement lease generation/expired lease. 23 other tests skipped by the filter.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/queue-prior-five-r1.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/queue-prior-five-r1.exit",
+      "prior_report": ".aioson/context/reports/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa.json"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "summary": "Required core gate passed: 127 files passed, 5 skipped; 1324 tests passed, 14 skipped. This independently resolves the prior package-gate failure.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/core-test-r1.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/core-test-r1.exit"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "exit_code": 0,
+      "summary": "Required panel gate passed: 64 files and 944 tests, including heartbeat-route.test.ts 8/8 and health-route.test.ts 6/6.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/panel-test-r1.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/panel-test-r1.exit"
+    },
+    {
+      "kind": "probe",
+      "command": "pnpm --filter @aioson-play-online/core exec tsx C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-6b-backend-qa\\suspension-queue-probe.mts",
+      "exit_code": 0,
+      "summary": "With tick({suspended:true}), no new run rows materialized; an already-queued run started, and a due retry was released, started, and completed. Current behavior is intentional per engine.ts:100,232-234; the AC boundary for existing work remains an integration question.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/suspension-queue-probe.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend-qa/suspension-queue-probe.exit"
+    },
+    {
+      "kind": "source_review",
+      "path": "apps/core/src/background/heartbeat.ts:255-268; apps/panel/lib/probe-auth.ts; apps/panel/app/api/heartbeat/route.ts; apps/panel/app/api/health/route.ts; docker/release/entrypoint.sh:134-140",
+      "summary": "Operator-only installation state is persisted and forwarded; heartbeat route authorizes before parsing and reports 401/400/503; health shares the timing-safe check; release entrypoint keeps operator source by default."
+    },
+    {
+      "kind": "previous_finding_status",
+      "prior_report": ".aioson/context/reports/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend.json",
+      "finding": "F1: presentSchedulesForInstallation is not wired into ScheduleService.list.",
+      "status": "remains_open_for_integration",
+      "summary": "Current search under apps/core/src still finds only the helper export in engine.ts; ScheduleService.list does not present installation suspension.",
+      "paths": [
+        "apps/core/src/background/engine.ts",
+        "apps/core/src/background/schedule-service.ts"
+      ]
+    },
+    {
+      "kind": "previous_finding_status",
+      "prior_report": ".aioson/context/reports/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6b-backend.json",
+      "finding": "F2: Phase 6 docker/hosting bench smoke was not run.",
+      "status": "still_deferred_to_integration",
+      "summary": "Not run in this unit; the integration owner must complete the documented hosted active-beat, outage, suspension/resume walkthrough with the hosting beat and rebuilt image.",
+      "paths": [
+        "docker/hosting/README.md",
+        "apps/hosting/src/reconciler.ts",
+        "apps/hosting/src/provisioner.ts"
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Previous F1 remains: presentSchedulesForInstallation exists in engine.ts but has no production caller under apps/core/src, so ScheduleService.list still does not expose pausedReason=installation_suspended. Wire the helper and verify the panel presentation before capability-wide PASS.",
+      "paths": [
+        "apps/core/src/background/engine.ts",
+        "apps/core/src/background/schedule-service.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "Confirm whether suspension must hold pre-existing queued and due-retry runs. Direct probe showed tick({suspended:true}) materializes no new rows but releases and dispatches existing work; engine.ts documents that behavior as intentional. AC-pv-06 says no new execution appears, which does not clearly decide whether existing work may start.",
+      "paths": [
+        "apps/core/src/background/engine.ts",
+        "apps/core/tests/background/engine.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Previous F2 remains deferred: run the Phase 6 docker/hosting active-beat, hosting-api outage, and suspend/resume bench walkthrough after the hosting reconciler/provisioner beat and rebuilt image are ready.",
+      "paths": [
+        "docker/hosting/README.md",
+        "apps/hosting/src/reconciler.ts",
+        "apps/hosting/src/provisioner.ts"
+      ]
+    }
+  ]
+}

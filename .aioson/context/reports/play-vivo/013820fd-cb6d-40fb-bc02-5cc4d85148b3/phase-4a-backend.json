@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "2aac1d07-6cd4-45b4-831c-7e2c75c2bff9",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-4a-backend",
+  "started_at": "2026-10-02T02:30:00Z",
+  "finished_at": "2026-10-02T03:04:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0029_background_workers/migration.sql",
+    "apps/core/prisma/migrations-mysql/0029_background_workers/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0029_background_workers/migration.sql",
+    "apps/core/tests/migrations/play-vivo-migrations-contract.test.ts",
+    "apps/core/src/background/declarations.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "text": "packages/shared/src/manifest/background-declarations.ts already carried the workers schema and the runtime.worker (2.0) mapping from phase 3a; no change was needed there (AC-pv-24 for runtime.worker is covered by the shared tests, 75/75)."
+    },
+    {
+      "severity": "medium",
+      "text": "apps/core/src/lifecycle/install.ts:279 only calls declarations.sync when schedules.length > 0, so a manifest that declares only workers would not register them. Integration must also sync when workers are declared. install.ts is outside this unit's files."
+    },
+    {
+      "severity": "medium",
+      "text": "Unit tests for planWorkerSync and the worker branch of DeclarationSync.sync (AC-pv-26 for workers) belong in apps/core/tests/background/declarations.test.ts, which this unit does not own. The worker diff is covered by typecheck and the migration contract only, not by a behavior test."
+    }
+  ],
+  "evidence": [
+    {
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0029_background_workers && pnpm --filter @aioson-play-online/shared test && pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4a-backend-dev/done-when.log",
+      "summary": "0029_background_workers applied on fresh MariaDB 11 and Postgres 16; shared 75/75 passed; core 1207 passed / 14 skipped (120 files passed, 5 skipped), including the new 0029 contract tests"
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/core prisma:generate && pnpm --filter @aioson-play-online/core typecheck",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4a-backend-dev/typecheck.log",
+      "summary": "Prisma client generated with BackgroundWorker; tsc --noEmit had 0 errors"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "New Prisma model BackgroundWorker (table background_workers, migration 0029): id, appId (Cascade with apps), name, command, memory (default '256M'), source ('workers'|'runtime.worker'), declaredOrder, desiredState (default 'running'), state (default 'stopped'), stateReason (e.g. 'crash_loop'), stateChangedAt, createdAt, updatedAt. Unique on (appId, name). App.backgroundWorkers is the relation. Restart count and memory are not stored; read them live from PM2.",
+      "paths": ["apps/core/prisma/schema.prisma", "apps/core/prisma/schema.postgresql.prisma"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "DeclarationSync.sync(app, declarations, opts) now accepts an optional declarations.workers. When it is present and the store implements the optional listAppWorkers/applyWorkers methods (PrismaDeclarationStore does), it returns result.workers = {created, changed, removed} as worker names. 'changed' means the command or memory changed, so the PM2 process must be rebuilt. 'removed' workers' PM2 processes must be deleted by the caller or the supervisor. A sync never touches desiredState or state, so 'keep stopped' and crash_loop survive updates. New rows start desiredState='running', state='stopped'. planWorkerSync is exported as a pure function.",
+      "paths": ["apps/core/src/background/declarations.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "install.ts:279 guards the sync with schedules.length > 0. Change it to also run when workers.length > 0, or the workers of a workers-only manifest are never registered. update.ts:283 already passes the full manifest.declarations, so workers sync there.",
+      "paths": ["apps/core/src/lifecycle/install.ts", "apps/core/src/lifecycle/update.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Behavior tests for the worker sync still need writing in apps/core/tests/background/declarations.test.ts: create, remove, a command or memory change reported as changed, and the owner's desiredState preserved (AC-pv-26). Also deferred to integration: AC-pv-25, AC-pv-37, AC-pv-38, AC-pv-39 (wrapper, supervisor, router, panel, bench smoke).",
+      "paths": ["apps/core/tests/background/declarations.test.ts"]
+    }
+  ]
+}

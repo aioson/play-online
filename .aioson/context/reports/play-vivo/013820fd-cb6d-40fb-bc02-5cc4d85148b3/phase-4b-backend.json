@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "a11cc277-f6a2-48d9-b1be-d2a3398c61cf",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-4b-backend",
+  "capabilities": ["CAP-pv-app-workers"],
+  "acceptance_criteria": ["AC-pv-37"],
+  "started_at": "2026-10-02T03:05:09Z",
+  "finished_at": "2026-10-02T03:15:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/pm2-wrapper/client.ts",
+    "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+    "apps/core/src/pm2-wrapper/wrapper.ts",
+    "apps/core/src/lifecycle/restart.ts",
+    "apps/core/src/api/log-reader.ts",
+    "apps/core/tests/pm2-wrapper/ecosystem-builder.test.ts",
+    "apps/core/tests/pm2-wrapper/wrapper.test.ts",
+    "apps/core/tests/lifecycle/restart.test.ts",
+    "apps/core/tests/api/log-reader.test.ts"
+  ],
+  "summary": "Each declared worker is now its own PM2 process named <slug>.worker.<name>. It is written into the app's ecosystem without PORT, with max_memory_restart taken from the declaration and its own logs at logs/<slug>/workers/<name>/. The env rewrite reaches every process. Pm2StartOptions.only starts a subset of the ecosystem, so a worker the owner keeps stopped, or one in crash-loop, stays down. The wrapper waits only for the main app's port. stop and remove also stop and delete the app's workers. New wrapper methods: workerProcesses, startWorkers, startWorker, stopWorker and onProcessEvent. The PM2 client gains launchBus events (onProcessEvent) and memoryBytes read from monit.memory. LifecycleRestart stops the workers before the app (as a requested stop) and, on start or restart, brings up only workers with desiredState=running that are not in crash_loop. A worker that fails to start leaves the app running and the audit result 'partial'. The log reader takes an optional process (the worker name), and the name is format-checked before it becomes part of the path.",
+  "findings": [
+    {
+      "id": "F-4b-1",
+      "severity": "medium",
+      "kind": "integration_gap",
+      "text": "The worker wiring outside this unit's files is still missing. (1) services.ts:387 builds LifecycleRestart without `installRoot` or `workers`, so until it passes one of them, start/restart bring up only the main app (stop still stops the workers). (2) install.ts:472 and update.ts:254 call pm2.start without `workers`/`runWorkers`; LifecycleRestart.start backfills the ecosystem from background_workers, but a fresh install brings workers up only once install passes them (or calls startWorkers after the declaration sync). (3) pm2-wrapper/index.ts does not re-export the new symbols; import them from the module files directly.",
+      "paths": ["apps/core/src/api/services.ts", "apps/core/src/lifecycle/install.ts", "apps/core/src/lifecycle/update.ts", "apps/core/src/pm2-wrapper/index.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0 — Test Files 120 passed | 5 skipped (125); Tests 1241 passed | 14 skipped (1255)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4b-backend-dev/donewhen.log"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/pm2-wrapper/ (apps/core)",
+      "result": "exit 0 — 51 passed (ecosystem-builder AC-pv-37: worker without PORT, own memory and logs, env rewrite reaches every process; wrapper: readiness waits only for the main port, only = main + desired workers, stop/remove take the workers, Pm2Client only/memoryBytes/launchBus)"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lifecycle/restart.test.ts (apps/core)",
+      "result": "exit 0 — 11 passed (AC-pv-37: stopping the app stops its workers; starting brings up the desired workers and never one kept stopped or in crash_loop; injected control replaces the default)"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/api/log-reader.test.ts (apps/core)",
+      "result": "exit 0 — 12 passed (worker log, missing file, rejection of path-traversal names)"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/core",
+      "result": "exit 0"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Worker PM2 contract: the process name is workerProcessName(slug, name) = '<slug>.worker.<name>' (inverse: workerNameFromProcess), and logs live at workerLogDir(root, slug, name)/{stdout,stderr}.log, all in pm2-wrapper/ecosystem-builder.ts. Pm2AppWrapper adds workerProcesses(slug) -> [{name, process: Pm2Process (status, restartTime, memoryBytes?)}], startWorkers({rootDir, slug, workers:[{name,command,memory}], run:string[]}) -> started names (rewrites the ecosystem's workers and deletes undeclared worker processes), startWorker(rootDir, slug, name) (start, or restart if already online), stopWorker(slug, name) and onProcessEvent(listener) -> Promise<unsubscribe>. Each event is {name, event:'exit'|'restart'|'stop'|..., manually:boolean, at}. Pm2AppWrapper.stop(slug) and remove(slug) now also act on the app's workers.",
+      "paths": ["apps/core/src/pm2-wrapper/wrapper.ts", "apps/core/src/pm2-wrapper/client.ts", "apps/core/src/pm2-wrapper/ecosystem-builder.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "LifecycleRestart (restart.ts) accepts deps.workers?: AppWorkerControl {startWorkers(slug): Promise<string[]>; stopWorkers(slug): Promise<string[]>} and deps.installRoot?. When `workers` is absent but `installRoot` is set, createPm2WorkerControl reads background_workers: it starts rows with desiredState='running' whose state and stateReason are not 'crash_loop', sets state to 'running'; on stop it sets state 'stopped' with stateReason 'app_stopped', and leaves crash_loop rows untouched. The worker supervisor can implement AppWorkerControl and be injected here; services.ts must pass either the supervisor or installRoot. Audit metadata now carries workers_started, workers_stopped or workers_error, and a worker error makes the result 'partial'.",
+      "paths": ["apps/core/src/lifecycle/restart.ts", "apps/core/src/api/services.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Supervisor (crash-loop, AC-pv-38): Pm2ProcessEvent.manually comes from PM2's bus packet `manually` flag. Stops requested through the wrapper (stopWorker, stop, applyEnv) arrive as manually=true or event='stop'; count only exit events with manually=false. The app-workers router can serve worker logs with readAppLogs({slug, process: workerName, streams, installRoot}); it throws 'invalid worker name' for names outside /^[a-z0-9][a-z0-9-]{0,62}$/.",
+      "paths": ["apps/core/src/api/log-reader.ts", "apps/core/src/pm2-wrapper/client.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still owed elsewhere for AC-pv-37: install.ts (pm2.start with workers + runWorkers, or startWorkers after the declaration sync, which 4a says only runs when schedules.length>0) and update.ts. The vps smoke (pm2 list showing bg-probe.worker.probe-worker without a port; stopping the app stops the worker) is not done yet and needs the integration wiring first.",
+      "paths": ["apps/core/src/lifecycle/install.ts", "apps/core/src/lifecycle/update.ts"]
+    }
+  ]
+}

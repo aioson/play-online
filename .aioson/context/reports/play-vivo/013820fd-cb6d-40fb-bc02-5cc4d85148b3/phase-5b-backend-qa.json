@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "7304d90f-5efe-4b7b-a819-23148b1a66ae",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "started_at": "2026-10-02T07:11:06.25Z",
+  "finished_at": "2026-10-02T07:21:18.1513617Z",
+  "verdict": "PASS",
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-34",
+      "path": "apps/core/src/api/routers/app-queues.ts",
+      "summary": "Implementer report message misspells the missing-resource status as NOT_FOUN; source mapping and focused tests confirm NOT_FOUND. This is a report-level typo, not a code behavior gap."
+    }
+  ],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Confirmed route consumer body uses `id` in {id, queue, attempt, payload}; the integration consumer should read id (or x-play-queue-item-id), while IF-pv-08 names itemId. Production mounts appApiRoutes at /background/v1 on the internal API (127.0.0.1:5181). The phase-5c VPS app-queues walkthrough/curl evidence and AC-pv-35/AC-pv-36 panel smoke remain deferred to integration; they are outside this unit verdict.",
+      "paths": [
+        "apps/core/src/background/queue-service.ts",
+        "apps/core/src/api/server.ts",
+        "apps/core/tests/background/app-queue-integration.test.ts",
+        ".aioson/qa/walkthroughs/play-vivo/app-queues.json"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "exit_code": 0,
+      "summary": "127 files passed, 5 skipped; 1324 tests passed, 14 skipped. Focused: app-api-routes 8/8, app-queues-router 6/6, app-queue-integration 6/6.",
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-5b-backend-qa\\core-test.log",
+      "exit_code_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-5b-backend-qa\\core-test.exit-code.txt"
+    },
+    {
+      "kind": "acceptance",
+      "ac": "AC-pv-33",
+      "result": "PASS",
+      "detail": "Route and worker consumers receive queue items; route failure retries four total attempts (initial plus 3 retries) then records definitive failure; pause/resume and engine lease delivery covered by integration test.",
+      "paths": [
+        "apps/core/src/background/app-api-routes.ts",
+        "apps/core/src/api/services.ts",
+        "apps/core/src/background/engine.ts",
+        "apps/core/tests/background/app-queue-integration.test.ts"
+      ]
+    },
+    {
+      "kind": "acceptance",
+      "ac": "AC-pv-34",
+      "result": "PASS",
+      "detail": "Queue listing returns consumer, waiting, active/paused/worker_down state, and dead-item time/preview/error; authenticated owner actions are audited with transport actor and counts.",
+      "paths": [
+        "apps/core/src/api/routers/app-queues.ts",
+        "apps/core/tests/api/app-queues-router.test.ts"
+      ]
+    },
+    {
+      "kind": "acceptance",
+      "ac": "AC-pv-46",
+      "result": "PASS",
+      "detail": "App secret is checked before request body handling; wrong-app secrets, undeclared queues, and cross-app item settlement are rejected without writes; same-name route queues deliver only to the owning app port.",
+      "paths": [
+        "apps/core/src/background/app-api-routes.ts",
+        "apps/core/tests/background/app-api-routes.test.ts",
+        "apps/core/tests/background/app-queue-integration.test.ts"
+      ]
+    },
+    {
+      "kind": "integration-review",
+      "result": "PASS",
+      "detail": "Production server mounts appApiRoutes at BACKGROUND_API_PATH with background.queueService/appSecrets; buildServices wires RouteQueueDeliverer and queueService into BackgroundEngine; appQueuesRouter is registered on appRouter.",
+      "paths": [
+        "apps/core/src/api/server.ts",
+        "apps/core/src/api/services.ts",
+        "apps/core/src/api/routers/_root.ts",
+        "apps/core/src/background/engine.ts"
+      ]
+    }
+  ]
+}

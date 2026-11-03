@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "428ac2ad-8e47-4fd2-ac84-ea27ca5e289c",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "started_at": "2026-10-02T02:05:00Z",
+  "finished_at": "2026-10-02T02:19:30Z",
+  "verdict": "PASS",
+  "summary": "Fixed the open round-1 QA failure: AC-pv-42 loading and retry on the app Schedules tab. Reproduced it first with two regression tests. The unit's local checks (panel tests and typecheck) pass. The vps findings F-3f-01 and F-3f-02 could not be repaired from this process; they are forwarded to integration.",
+  "changed_files": [
+    "apps/panel/components/features/background/AppSchedulesTab.tsx",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "F-3b-r2-01",
+      "severity": "info",
+      "kind": "fixed",
+      "ac": "AC-pv-42",
+      "text": "Round-1 QA finding fixed. Before the first read, AppSchedulesTab now renders the shared BackgroundState as loading (role=status, aria-busy). When the first read fails, it renders the error state with the message and a 'Tentar de novo' button (data-act=state-retry) that calls schedules.refresh(). When a later poll fails over rows already on screen, the inline alert stays. This file is in the lane write paths but is owned by phase-3a-frontend.",
+      "paths": ["apps/panel/components/features/background/AppSchedulesTab.tsx", "apps/panel/tests/lib/app-schedules-tab.test.ts"]
+    },
+    {
+      "id": "F-3f-01",
+      "severity": "blocking",
+      "kind": "verification_not_run",
+      "text": "Still not runnable from this lane. The bench containers are up (docker ps lists aioson-vps, aioson-marketplace, ...) and http://localhost:15080 answers 200, but `docker exec aioson-vps` was denied again by the host permission policy. The bench core must also first run the integrated Phase 3 build. The app-schedules.json walkthrough and the bg-probe publish, update and uninstall checks are integration-owned vps evidence, not part of this unit's local Done when.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json", "docker/dev-vps/marketplace/apps/bg-probe/manifest.json"]
+    },
+    {
+      "id": "F-3f-02",
+      "severity": "warning",
+      "kind": "side_effect_outside_workspace",
+      "text": "Not repairable here: C:/dev/aioson-com is outside this workspace and outside the lane write paths. The owner should run `npm ci` in aioson-com to restore its npm node_modules layout. The plan's aioson-com check should use `npx vitest run tests/vps-catalog-provider-ingest.test.ts`, not pnpm.",
+      "paths": ["C:/dev/aioson-com/node_modules"]
+    }
+  ],
+  "evidence": [
+    {"kind": "repro", "command": "npx vitest run tests/lib/app-schedules-tab.test.ts (apps/panel)", "result": "exit=1 before fix: 2 failed (the new AC-pv-42 loading and error+retry tests), 18 passed", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-dev/repro.log"},
+    {"kind": "focused_test", "command": "npx vitest run tests/lib/app-schedules-tab.test.ts tests/lib/app-limits-drawer.test.ts (apps/panel)", "result": "exit=0, 2 files, 36 tests passed (includes AC-pv-40 limits drawer regressions)", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-dev/focused-r2.log"},
+    {"kind": "test", "command": "pnpm --filter @aioson-play-online/panel test", "result": "exit=0, 61 files, 880 tests passed", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-dev/panel-test-r2.log"},
+    {"kind": "typecheck", "command": "pnpm typecheck", "result": "exit=0", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-frontend-dev/typecheck-r2.log"}
+  ],
+  "messages": [
+    {"to": "unit:phase-3a-frontend", "kind": "contract_change", "text": "AppSchedulesTab.tsx was edited in rework round 2 for AC-pv-42. With no rows it now renders BackgroundState as loading, or as error with a retry that calls schedules.refresh(). The data-testid='app-schedules' wrapper and the row markup are unchanged. app-schedules-tab.test.ts gained two AC-pv-42 tests.", "paths": ["apps/panel/components/features/background/AppSchedulesTab.tsx", "apps/panel/tests/lib/app-schedules-tab.test.ts"]},
+    {"to": "integration", "kind": "note", "text": "Still to run on the vps once the integrated Phase 3 build is deployed to the bench. docker exec was denied in this lane. Steps: curl __repack; aioson browser:run with .aioson/qa/walkthroughs/play-vivo/app-schedules.json; curl -sk https://bg-probe.127-0-0-1.sslip.io/api/calls (one tick per minute, with the Bearer); __publish bg-probe/0.1.1 then Atualizar refused while 0.1.0 still answers; __publish bg-probe/0.2.0 diff applied; uninstall keeps runs with the app unlinked; Limites drawer with an error and with a success. Also run 'npm ci' in C:/dev/aioson-com (F-3f-02).", "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]}
+  ]
+}

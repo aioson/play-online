@@ -1,0 +1,17 @@
+{
+  "name":"qa-independent-mobile-targets",
+  "feature":"play-vivo",
+  "url":"https://play.127-0-0-1.sslip.io",
+  "timeout":20000,
+  "viewport":{"width":360,"height":800},
+  "steps":[
+    {"do":"goto","url":"/apps/bg-probe/schedules"},
+    {"do":"expect","url":"/apps/bg-probe/schedules"},
+    {"do":"wait","target":"css=[data-testid=\"clock-staff\"] svg","state":"visible"},
+    {"do":"snapshot","max_lines":100},
+    {"do":"eval","expression":"JSON.stringify([...document.querySelectorAll('main button,main a,header button,header select')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(r.width<44||r.height<44)}).map(el=>{const r=el.getBoundingClientRect();return {tag:el.tagName,action:el.getAttribute('data-act'),label:el.getAttribute('aria-label')||el.textContent.trim(),width:r.width,height:r.height}}))"},
+    {"do":"screenshot","name":"qa-360-small-targets","full_page":true},
+    {"do":"eval","expression":"document.documentElement.scrollWidth<=innerWidth","equals":true,"ac":"AC-pv-43"},
+    {"do":"eval","expression":"[...document.querySelectorAll('main button,main a,header button,header select')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&(r.width<44||r.height<44)}).length","equals":0,"ac":"AC-pv-43","note":"AC requires every touch target at least 44px; includes app tabs, limits, schedule actions and shared header."}
+  ]
+}

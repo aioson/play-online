@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "lane": "backend",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "079fddfb-a19a-4ccd-aa64-75a71f9f6312",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "started_at": "2026-10-02T02:25:09Z",
+  "finished_at": "2026-10-02T02:42:32Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [
+    {
+      "path": "apps/core/src/lifecycle/update.ts",
+      "summary": "Redact PLAY_BACKGROUND_SECRET from update failure responses, audit errors, and rollback error details."
+    },
+    {
+      "path": "apps/core/src/lifecycle/install.ts",
+      "summary": "Redact collected secrets from install rollback error audit details."
+    },
+    {
+      "path": "apps/core/tests/lifecycle/update-background.test.ts",
+      "summary": "Add a PM2 start error redaction regression test and serialize BigInt audit IDs safely."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "context_validation",
+      "command": "aioson context:validate . --json",
+      "result": "ok=true; valid=true; reason=valid"
+    },
+    {
+      "kind": "code_review",
+      "result": "Inspected all eight unit files against AC-pv-24..27 and the local phase-3d Done when. No unresolved local finding after corrections.",
+      "acceptance_criteria": [
+        "AC-pv-24",
+        "AC-pv-25",
+        "AC-pv-26",
+        "AC-pv-27"
+      ]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0; 120 files passed, 5 skipped; 1203 tests passed, 14 skipped",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3d-backend-qa/core-test-2.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3d-backend-qa/core-test-2.exit",
+      "acceptance_criteria": [
+        "AC-pv-24",
+        "AC-pv-25",
+        "AC-pv-26",
+        "AC-pv-27"
+      ],
+      "required_suites": [
+        {
+          "file": "apps/core/tests/lifecycle/install-background.test.ts",
+          "result": "11 tests passed"
+        },
+        {
+          "file": "apps/core/tests/lifecycle/update-background.test.ts",
+          "result": "8 tests passed"
+        },
+        {
+          "file": "apps/core/tests/lifecycle/uninstall.test.ts",
+          "result": "28 tests passed"
+        },
+        {
+          "file": "apps/core/tests/api/apps-env-background-secret.test.ts",
+          "result": "4 tests passed"
+        }
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Wire LifecycleBackgroundDeps into both LifecycleInstall and LifecycleUpdate in buildServices, then verify the real production path and VPS bench schedule call/secret behavior. This unit confirms the optional dependency contract but did not inspect services.ts.",
+      "paths": [
+        "apps/core/src/lifecycle/install.ts",
+        "apps/core/src/lifecycle/update.ts",
+        "apps/core/src/api/services.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Defer queue/worker declaration cleanup and worker supervision reflection to their later phases; this unit verifies schedule deletion and run detachment only. readDeclaredWorker remains supervised:false pending Phase 4.",
+      "paths": [
+        "apps/core/src/lifecycle/uninstall.ts",
+        "apps/core/src/api/routers/apps.ts"
+      ]
+    }
+  ]
+}

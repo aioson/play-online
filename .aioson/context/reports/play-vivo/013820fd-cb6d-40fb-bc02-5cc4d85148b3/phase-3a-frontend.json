@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "3c4658c0-f6e7-4145-baae-594130f260d9",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-3a-frontend",
+  "started_at": "2026-10-02T01:23:24Z",
+  "finished_at": "2026-10-02T01:29:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/components/features/background/AppBackgroundTabs.tsx",
+    "apps/panel/components/features/background/AppSchedulesTab.tsx",
+    "apps/panel/components/features/background/ScheduleAdjustDrawer.tsx",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "The core router appSchedules (IF-pv-11) is not in the worktree yet. The panel builds against the contract, and the tests mock the Server Actions. The browser smoke for AC-pv-29, AC-pv-30 and AC-pv-32 has to wait for integration.",
+      "paths": ["apps/core/src/api/routers/app-schedules.ts"]
+    },
+    {
+      "severity": "info",
+      "summary": "The components are not mounted on any page yet. Mounting them in apps/[slug]/page.tsx and in the schedules/ and runs/ sub-routes belongs to unit 3b-frontend.",
+      "paths": ["apps/panel/app/(panel)/apps/[slug]/page.tsx"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/app-schedules-tab.test.ts (apps/panel)",
+      "result": "PASS: 18 of 18 tests (AC-pv-29, AC-pv-30, AC-pv-32, including the adjust of one specific row, which sends only that row's name with timezone, missed and overlap)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-frontend-dev/focused.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 59 of 59 files, 860 of 860 tests",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-frontend-dev/full.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/panel",
+      "result": "0 errors",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-frontend-dev/tsc.log",
+      "exit_code": 0
+    }
+  ],
+  "messages": [
+    {
+      "to": "lane:backend",
+      "kind": "question",
+      "text": "The panel calls appSchedules.list with { slug }. It calls runNow, pause and resume with { slug, name, actorUserId }, and adjust with { slug, name, timezone, missed, overlap, actorUserId }, where missed is 'skip', 'catch_up_once' or 'run_all' and overlap is 'skip' or 'queue'. The panel reads these row fields: id, name, route, cron, text?, timezone, nextRunAt, lastRun { id, status, at } | null, state 'active' | 'paused', and pausedReason. It also reads two optional fields that IF-pv-11 does not list: missed and overlap. The adjust drawer starts from them. If they are missing, it falls back to catch_up_once and skip, so a missing policy could overwrite the real one on save. Assumption: list will return both.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/core/src/api/routers/app-schedules.ts"]
+    },
+    {
+      "to": "unit:phase-3b-frontend",
+      "kind": "contract_change",
+      "text": "Ready to mount:\n- AppBackgroundTabs: { slug, active: 'schedules' | 'queues' | 'workers' | 'runs', counts?: { schedules?, queues?, workers? }, onOpenLimits? }. Tab links go to /apps/<slug>/<tab>. The Limits button only renders when onOpenLimits is passed.\n- AppSchedulesTab: { slug, appName, manifestVersion?, initialSchedules?, initialError?, timeZone?, onOpenRun? }. It polls listAppSchedulesAction(slug) and getStaffAction(slug), and holds its own pause/resume modal and adjust drawer.\nThe i18n keys background.tabs.* (label, schedules, queues, workers, runs, limits) and background.schedules.* exist in both bundles.",
+      "paths": ["apps/panel/components/features/background/AppBackgroundTabs.tsx", "apps/panel/components/features/background/AppSchedulesTab.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred integration checks: the browser smoke of AC-pv-29, AC-pv-30 and AC-pv-32 with the real core router (walkthrough app-schedules.json, owned by 3b-frontend); one check that runNow on a paused schedule gives CONFLICT from the core (the panel also blocks it on its side); and pnpm typecheck across the whole workspace.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    }
+  ]
+}

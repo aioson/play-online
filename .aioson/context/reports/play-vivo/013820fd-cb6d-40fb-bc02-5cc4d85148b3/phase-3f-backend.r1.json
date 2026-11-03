@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "43dc25ca-e044-473e-9898-333487a3386b",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "started_at": "2026-10-02T03:58:00Z",
+  "finished_at": "2026-10-02T04:08:30Z",
+  "verdict": "PASS",
+  "files_changed": [],
+  "findings": [
+    {
+      "id": "F-3f-r1-01",
+      "severity": "info",
+      "kind": "rework_resolved",
+      "cap": "CAP-pv-manifest-declarations",
+      "ac": "AC-pv-25, AC-pv-26",
+      "text": "The round-1 QA finding is resolved. The 0.2.0 update, diff and uninstall smoke was not run before because the CDP endpoint was down. It now ran on the vps through the real panel over CDP http://127.0.0.1:9222 (Chrome 153). No source change was needed: the fixtures behaved as specified. The 0.1.1 update was refused, naming schedules[0].route, and the previous version kept running. The 0.2.0 update applied the diff. The uninstall removed the app and kept its runs in the history.",
+      "paths": [
+        "docker/dev-vps/marketplace/apps/bg-probe@0.1.1/manifest.json",
+        "docker/dev-vps/marketplace/apps/bg-probe@0.2.0/manifest.json"
+      ]
+    },
+    {
+      "id": "F-3f-r1-02",
+      "severity": "info",
+      "kind": "bench_state",
+      "text": "The bench was left as found. After the uninstall smoke I ran /__repack, so the Catalog is back to base 0.1.0, and reinstalled bg-probe 0.1.0 through the Catalog wizard ('App instalado'). /api/calls answers version 0.1.0. The reinstall creates new schedule rows and an empty /api/calls log. The earlier bg-probe runs (the 20 on the first /runs page, newest #57) stay in /runs with the copied app_slug."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "app-schedules.json step index 53 (AC-pv-31, failed redireciona run) depends on wall-clock timing, because only tick is run manually before it. This was reported by QA round 1. The walkthrough is outside this unit's files and must be fixed or re-run in integration. The bench has bg-probe 0.1.0 freshly installed, so redireciona fires every 15 minutes from now.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "After an uninstall, runs keep the copied app_slug, so /runs still labels them 'bg-probe'. app_id becomes NULL through onDelete SetNull (apps/core/prisma/schema.prisma:1258,1280). The DB row was not inspected because docker exec on aioson-vps is denied by host policy. If integration wants direct proof of app_id IS NULL, it must run that query.",
+      "paths": ["apps/core/prisma/schema.prisma"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "For the aioson.com check use `npx vitest run tests/vps-catalog-provider-ingest.test.ts` (an npm repo). `pnpm vitest` converts its node_modules to the pnpm layout; see F-3f-02 from attempt 1, where the owner may need to run `npm ci` in C:/dev/aioson-com. The attempt-1 run was 11/11 PASS and was not repeated this round.",
+      "paths": [".aioson/docs/integrations/play-online-vps-catalog.md"]
+    }
+  ],
+  "evidence": [
+    { "kind": "command", "text": "curl http://localhost:15080/__publish/bg-probe/0.1.1 -> 200 {published: bg-probe@0.1.1}" },
+    { "kind": "browser", "text": "aioson browser:run --script=<run-temp>/update-011.json --cdp=http://127.0.0.1:9222 -> exit 0, all steps ok. The Atualizar alert read: 'update failed at validate_manifest: Manifest validation failed: schedules[0].route: must start with \"/\" (versão anterior continua rodando)' (AC-pv-25). Log: .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-dev/update-011.log" },
+    { "kind": "command", "text": "curl -sk --resolve bg-probe...:443:[::1] https://bg-probe.127-0-0-1.sslip.io/api/calls after the refusal -> version 0.1.0, tick at 04:01:01Z with auth ok, so the previous version kept running (AC-pv-25). File: calls-after-011.json" },
+    { "kind": "browser", "text": "__publish/bg-probe/0.2.0 -> 200; update-020.json exit 0. Agendas before the update: falha,lenta,redireciona,tick, with lenta at '*/10 * * * *'. After 'Atualizar agora': falha,lenta,resumo,tick, with lenta at '*/20 * * * *' and resumo at '0 * * * *'. No failure alert (AC-pv-26). /api/calls -> version 0.2.0, tick at 04:03:01Z with auth ok. Log: update-020.log" },
+    { "kind": "browser", "text": "uninstall.json exit 0. Typed-slug confirmation, then redirect to /apps with no bg-probe link left. /runs showed 20 bg-probe runs before and kept all 20 after ({\"before\":20,\"kept\":20}) (AC-pv-26, RULE-pv-06). Log: uninstall.log" },
+    { "kind": "browser", "text": "Bench restore: curl /__repack -> packed [db-probe,flow-deck,free-deck,paid-deck,bg-probe]. Reinstall through Catalog: reinstall.json, reinstall2.json and reinstall3.json, ending with 'App instalado'. /api/calls -> version 0.1.0" },
+    { "kind": "command", "text": "Regressions: node <run-temp>/probe.mjs -> ALL PASS, exit 0 (shared validator accepts base and 0.2.0 and refuses 0.1.1 naming schedules[0].route; local server smoke). node --check bg-probe/server.mjs -> 0. Logs: probe-r1.log/.exit" },
+    { "kind": "command", "text": "pnpm typecheck -> exit 0 (typecheck-r1.log/.exit); pnpm build -> exit 0 (build-r1.log/.exit)" },
+    { "kind": "command", "text": "aioson.com: attempt 1 `npx vitest run tests/vps-catalog-provider-ingest.test.ts` -> 11/11 PASS (aioson-com2.log/.exit 0). Not repeated this round." }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:70dc241a349f821c75a12e57cf28f9ef3b8d430fd10d00abad0ffdaedfe9a83c",
+  "feature_slug": "play-vivo",
+  "agent": "product",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/prd-play-vivo.md",
+    "sha256": "87888ccc813cadcd4538003d18af1e54d9cf9c63d1b9b74ce2b169c0defb538f"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Product self-review of PRD 1 of the play-vivo programme (Waves 1 and 2, VPS and hosted). Pass 1 confirmed the problem is evidenced in code, every PROM is covered once (sources check clean), each required CAP has a repository-backed fit row, and the prototype binding covers 21/21 interactions. Pass 2 walked install, upgrade, first app, failure, restart, crash-loop, queue failures, uninstall and hosted suspension; one gap was repaired in the PRD (owner actions were not audited: RULE-pv-12 and AC-pv-45). Remaining items are technical choices routed to the Planner and one value uncertainty, none blocking.",
+  "findings": [
+    {
+      "id": "REVIEW-PRD-001",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "State-changing and destructive owner actions on schedules, queues, workers, system tasks and limits were not required to reach the installation audit log, although the panel already audits owner actions.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/audit-emit.ts",
+          "detail": "PanelAuditAction and PrismaPanelAuditEmitter already record panel actions."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "RULE-pv-12 and AC-pv-45 added."
+        }
+      ],
+      "impact": "Emptying a queue or stopping a worker would leave no trace.",
+      "recommendation": "Repaired in the PRD.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Audit action names are an implementation detail for the Planner."
+    },
+    {
+      "id": "REVIEW-PRD-002",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The local interface and credential an app uses to publish queue items, the cron versus systemd timer choice, the effect of rotate-secret on scheduled calls, and whether aioson.com publication validation must accept manifest 2.1 are technical choices the PRD leaves open.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-vivo.md",
+          "detail": "Open questions 1 to 3; AC-pv-27 and AC-pv-33 fix the observable behavior."
+        }
+      ],
+      "impact": "None on product behavior; affects the implementation plan and a possible cross-repo change.",
+      "recommendation": "The Planner resolves them with repository evidence and records the aioson.com dependency if publication validation is strict.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "A strict marketplace validator would block publishing manifest 2.1 apps until updated."
+    },
+    {
+      "id": "REVIEW-PRD-003",
+      "lens": "user-value",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Play-hosted queues (CAP-pv-app-queues) rest on the approved prototype and PROM-05; no ecosystem app consumes a Play-hosted queue today, since the atendimento keeps its queue in its own database.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/ecossistema-play-online.md",
+          "detail": "Section 7: atendimento drains its own queue through /api/cron/process-queue."
+        }
+      ],
+      "impact": "The queue capability could ship before any app uses it.",
+      "recommendation": "Sheldon challenges whether the queue slice should follow the schedules and workers slices in the plan; validate by migrating one atendimento queue during QA.",
+      "alternatives": [
+        "Keep queues in this PRD but plan them as the last phase"
+      ],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Engine work spent on a capability with unproven demand."
+    }
+  ],
+  "completed_at": "2026-10-01T20:40:00.000Z"
+}

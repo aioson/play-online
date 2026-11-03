@@ -1,0 +1,67 @@
+{
+  "name": "hosted-heartbeat",
+  "feature": "play-vivo",
+  "url": "https://tenant.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Roda contra o painel de um tenant ativo da bancada docker/hosting (passe --url=<painel do tenant>), com o bg-probe instalado e o hosting-api parado há pelo menos 6 min (docker stop do hosting-api). Antes de parar, conferir à mão que o mesmo card mostrava Batendo com a batida do operador. Suspender e retomar ficam fora deste roteiro: o tenant suspenso para o painel; a prova é play-hosting tenant-suspend/tenant-resume e o histórico de execuções depois da retomada."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "goto",
+      "url": "/heartbeat",
+      "note": "Trabalho de fundo › Marca-passo"
+    },
+    { "do": "expect", "url": "/heartbeat" },
+    { "do": "snapshot", "max_lines": 80 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"heartbeat-status\"][data-mode=\"hosted\"]",
+      "min": 1,
+      "ac": "AC-pv-47",
+      "note": "o Play hospedado se identifica no card"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"heartbeat-status\"] [data-testid=\"hosted-source\"]",
+      "min": 1,
+      "ac": "AC-pv-47",
+      "note": "a batida vem do operador da hospedagem"
+    },
+    {
+      "do": "eval",
+      "expression": "['late','stopped'].includes(document.querySelector('[data-testid=\"heartbeat-status\"]')?.getAttribute('data-state') ?? '')",
+      "equals": true,
+      "ac": "AC-pv-47",
+      "note": "com o hosting-api parado há mais de 5 min o card mostra Atrasado ou Parado"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"heartbeat-status\"] [data-testid=\"hosted-hint\"]",
+      "min": 1,
+      "ac": "AC-pv-47",
+      "note": "orienta falar com o operador da hospedagem"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-testid=\"repair-command\"], [data-act=\"copy-repair\"]').length",
+      "equals": 0,
+      "ac": "AC-pv-47",
+      "note": "sem o comando de reparo de linha de comando"
+    },
+    {
+      "do": "eval",
+      "expression": "/VPS/.test(document.querySelector('[data-testid=\"heartbeat-status\"]')?.textContent ?? '')",
+      "equals": false,
+      "ac": "AC-pv-47",
+      "note": "o card não fala de VPS num Play hospedado"
+    },
+    { "do": "snapshot", "max_lines": 80 }
+  ]
+}

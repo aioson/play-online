@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "7f556891-1aef-4571-82b0-7a3de3ce5e5e",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-4c-backend",
+  "capabilities": ["CAP-pv-app-workers"],
+  "acceptance_criteria": ["AC-pv-38", "AC-pv-39", "AC-pv-45"],
+  "started_at": "2026-10-02T04:40:55Z",
+  "finished_at": "2026-10-02T04:49:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/background/worker-supervisor.ts",
+    "apps/core/tests/background/worker-supervisor.test.ts",
+    "apps/core/src/api/routers/app-workers.ts",
+    "apps/core/tests/api/app-workers-router.test.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/api/server-boot.ts",
+    "docker/dev-vps/marketplace/apps/bg-probe/worker.mjs",
+    "docker/dev-vps/marketplace/apps/bg-probe/manifest.json"
+  ],
+  "summary": "WorkerSupervisor (background/worker-supervisor.ts) implements AppWorkerControl. watch() subscribes to the PM2 bus through Pm2AppWrapper.onProcessEvent. Only exits nobody asked for feed the unchanged CrashPolicy, keyed by the process name <slug>.worker.<name>. Exits that arrive with manually=true, 'stop' events, and exits within 30 s of a stop the Play itself requested (owner stop, keep stopped, lifecycle stop, crash-loop stop) never count. On the fifth exit within 60 s the worker is stopped and its row goes to state/stateReason 'crash_loop'; desiredState stays 'running'. The transition is audited as crash_loop_triggered with actor 'system'. Owner actions: restart and start (religar) reset the count, rewrite the ecosystem and start the worker, then set it running. stop sets desired and actual state to stopped with reason 'owner_stopped'. keepStopped does the same with reason 'kept_stopped'. Each owner action is audited as background_owner_action with object 'worker'. list returns the rows plus live PM2 data: command, declared memory, memoryBytes, restarts and state (running, stopped or crash_loop). logs tails the worker's stdout followed by its stderr, with stderr lines marked '[stderr]'; lines is 1-500, default 200. crashLoopItems() derives the 'worker_crash_loop' attention items from the rows. The appWorkers router exposes list and logs as queries and restart, start, stop and keepStopped as mutations, matching the panel's calls. The actor comes from the transport. Unauthenticated calls get UNAUTHORIZED; an unknown app or worker gets NOT_FOUND. services.ts adds AppServices.workerSupervisor and injects it as LifecycleRestart.workers. server-boot.ts calls watch() before listening and close() on shutdown. bg-probe now declares the probe-worker worker ('node worker.mjs', 128M). worker.mjs opens no port and logs a tick every 10 s. While a 'crash' file exists in BG_PROBE_DATA_DIR (default: data/ next to the script), it exits with code 1.",
+  "findings": [
+    {
+      "id": "F-4c-1",
+      "severity": "medium",
+      "kind": "integration_gap",
+      "text": "'Precisa de você' does not show the worker item yet. AttentionService.items() in background/attention.ts (not this unit's file) still reads only runs and domains. Integration must merge services.workerSupervisor.crashLoopItems() into it, for example as an optional worker source passed in buildBackgroundServices, so that AC-pv-38 and the worker item of AC-pv-21 show 'probe-worker parou' in the summary.",
+      "paths": ["apps/core/src/background/attention.ts", "apps/core/src/api/services.ts"]
+    },
+    {
+      "id": "F-4c-2",
+      "severity": "medium",
+      "kind": "deferred_verification",
+      "text": "This unit did not run the Phase 4 vps smoke (the app-workers.json walkthrough). The walkthrough file belongs to another unit, and the smoke needs wiring this unit does not own: (1) install.ts:279 syncs declarations only when schedules.length>0 (reported by 4a); (2) install.ts and update.ts do not start the workers after install (reported by 4b); (3) the attention item from F-4c-1. Verified locally: the core suite passes, and worker.mjs exits with code 1 when the crash file is present.",
+      "paths": ["apps/core/src/lifecycle/install.ts", "apps/core/src/lifecycle/update.ts", ".aioson/qa/walkthroughs/play-vivo/app-workers.json"]
+    },
+    {
+      "id": "F-4c-3",
+      "severity": "low",
+      "kind": "note",
+      "text": "The queue state 'worker fora' (AC-pv-38, Phase 5) is not implemented here. The queue service can derive it from background_workers.state in ('stopped','crash_loop') for the consuming worker. worker.mjs does not consume a queue yet because the Phase 5 queue protocol does not exist.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/worker.mjs"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0 — Test Files 123 passed | 5 skipped (128); Tests 1263 passed | 14 skipped (1277)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-4c-backend-dev/donewhen.log"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/background/worker-supervisor.test.ts (apps/core)",
+      "result": "exit 0 — 12 passed. AC-pv-38: 5 unrequested exits in 60 s stop the worker, set crash_loop and audit crash_loop_triggered; exits spread out do not trip; manual, stop and Play-requested stops never count; religar resets and a new loop trips again; manter parado clears the attention item; close unsubscribes; boot survives a client without events. AC-pv-39: list, restart, logs."
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/api/app-workers-router.test.ts (apps/core)",
+      "result": "exit 0 — 5 passed. AC-pv-39: list, actions, and logs read from real files. AC-pv-45: background_owner_action recorded with the transport actor; a forged body actor is ignored; UNAUTHORIZED without auth; BAD_REQUEST without an actor; NOT_FOUND is not audited."
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/core",
+      "result": "exit 0"
+    },
+    {
+      "kind": "smoke",
+      "command": "BG_PROBE_DATA_DIR=<tmp with crash file> node docker/dev-vps/marketplace/apps/bg-probe/worker.mjs",
+      "result": "exit=1 with '[probe-worker] ... crash present — exiting with code 1'; manifest.json passes shared validateManifest (2.1)"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "AppServices.workerSupervisor (WorkerSupervisor, background/worker-supervisor.ts) is new and is also LifecycleRestart.workers. API: list(slug) -> [{name, command, memory, memoryBytes|null, restarts, state:'running'|'stopped'|'crash_loop', stateReason, desiredState, stateChangedAt}]; logs(slug,name,lines) -> {name, lines:string[], missing}; restart/start/stop/keepStopped({slug,name,actorUserId,auditMetadata?}); crashLoopItems() -> AttentionItem[] (kind 'worker_crash_loop', target = worker name, appSlug, actions restart/keep_stopped/view_logs); watch()/close(); startWorkers/stopWorkers(slug). stateReason values: 'crash_loop', 'owner_stopped', 'kept_stopped', and 'app_stopped' (from restart.ts).",
+      "paths": ["apps/core/src/background/worker-supervisor.ts", "apps/core/src/api/services.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still needed before the Phase 4 vps smoke: merge workerSupervisor.crashLoopItems() into AttentionService.items(); make install.ts sync declarations when workers are declared, then start them (workerSupervisor.startWorkers(slug) after the sync); make update.ts start or rebuild the changed and created workers. Then run the app-workers.json walkthrough. To trigger the crash loop on the bench, create <installDir>/data/crash or point BG_PROBE_DATA_DIR at a directory that contains a file named crash.",
+      "paths": ["apps/core/src/background/attention.ts", "apps/core/src/lifecycle/install.ts", "apps/core/src/lifecycle/update.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "appWorkers.logs returns {name, lines: string[], missing}; stderr lines are prefixed '[stderr] '. Beyond the fields the panel reads, list rows also carry memory (declared, e.g. '128M'), stateReason, desiredState and stateChangedAt.",
+      "paths": ["apps/core/src/api/routers/app-workers.ts"]
+    }
+  ]
+}

@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "6341a777-6750-4517-b548-bf56aa0d3a30",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T02:44:18.0447661Z",
+  "finished_at": "2026-10-02T03:09:01.2832525Z",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "verdict": "PASS",
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-pv-app-schedules",
+      "ac": "AC-pv-27",
+      "path": "apps/core/src/cli/services-factory.ts",
+      "summary": "Production CLI composition omits config.internalApiPort when calling buildServices. loadCliConfig accepts INTERNAL_API_PORT from merged .env, while services.ts falls back to process.env then 5181. If the override exists only in .env, declaration sync can inject PLAY_BACKGROUND_URL with 5181 and AppRouteCaller reserves the wrong core port; integration should pass config.internalApiPort."
+    }
+  ],
+  "corrections": [],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/api/app-schedules-router.test.ts tests/background/app-schedule-integration.test.ts",
+      "result": "exit 0; 2 test files passed, 20 tests passed",
+      "exit_code": 0,
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3e-backend-qa\\focused.log",
+      "exit_code_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3e-backend-qa\\focused.exit-code"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0; 120 test files passed, 5 skipped; 1,203 tests passed, 14 skipped",
+      "exit_code": 0,
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3e-backend-qa\\coretest.log",
+      "exit_code_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3e-backend-qa\\coretest.exit-code"
+    },
+    {
+      "kind": "quality_check",
+      "command": "aioson rules:check . --changed",
+      "result": "exit 1; 45 repo-wide violations. Two HIGH language findings are outside this unit (apps/core/tests/background/declarations.test.ts:157 and apps/core/tests/lifecycle/update-background.test.ts:260); no language findings in the five declared unit files. One MED buildServices size warning at apps/core/src/api/services.ts:292.",
+      "exit_code": 1,
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3e-backend-qa\\rules-check.log",
+      "exit_code_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3e-backend-qa\\rules-check.exit-code"
+    },
+    {
+      "kind": "review",
+      "command": "Independent two-pass inspection of PRD AC-pv-27/29/30/40/45, plan phase 3e-backend, five unit files, and focused test assertions",
+      "result": "Router is mounted; actor comes from authenticated context; schedule/limit calls and audit payloads are exercised; production app executor built by buildServices reaches a real HTTP sample app with Bearer secret and redaction checks. Panel/bench evidence remains deferred to integration.",
+      "paths": [
+        "apps/core/src/api/routers/app-schedules.ts",
+        "apps/core/src/api/routers/_root.ts",
+        "apps/core/src/api/services.ts",
+        "apps/core/tests/api/app-schedules-router.test.ts",
+        "apps/core/tests/background/app-schedule-integration.test.ts"
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Pass config.internalApiPort from buildCliServices into buildServices. loadCliConfig merges the install .env and process.env, but services-factory.ts omits corePort; an .env-only INTERNAL_API_PORT override therefore falls back to 5181 in services.ts for PLAY_BACKGROUND_URL and reserved-port checks.",
+      "paths": [
+        "apps/core/src/cli/services-factory.ts",
+        "apps/core/src/cli/config.ts",
+        "apps/core/src/api/services.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Complete deferred capability checks after panel/backend integration: run app-schedules.json browser walkthrough for AC-pv-29/30/32/40, verify bg-probe makes one Bearer call per minute, perform AC-pv-27 VPS/harness smoke, and run workspace-wide typecheck. These were outside this unit Done when; its backend suite passes.",
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/app-schedules.json",
+        "apps/core/src/api/services.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The optional repo-wide aioson rules:check . --changed returned exit 1 with two HIGH translated identifiers in earlier-unit tests (declarations.test.ts:157 and update-background.test.ts:260); neither is among this unit's five files. Carry these to the appropriate prior-unit/integration review rather than attributing them to phase 3e.",
+      "paths": [
+        "apps/core/tests/background/declarations.test.ts",
+        "apps/core/tests/lifecycle/update-background.test.ts"
+      ]
+    }
+  ]
+}

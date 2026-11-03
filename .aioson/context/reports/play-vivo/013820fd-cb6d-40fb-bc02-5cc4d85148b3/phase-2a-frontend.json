@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "e31a32c4-4e4d-4c1b-b259-0dd16e608c63",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "unit": "phase-2a-frontend",
+  "started_at": "2026-10-02T00:24:29Z",
+  "finished_at": "2026-10-02T00:35:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/background/RunDetailDrawer.tsx",
+    "apps/panel/components/features/background/BackgroundStates.tsx",
+    "apps/panel/components/features/background/RunsList.tsx",
+    "apps/panel/components/features/background/RunFilters.tsx",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/app/globals.css",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "kind": "scope_gap",
+      "text": "The i18n bundles are not in this unit's allowed files, so the components read background.runs.* and background.states.* keys that the bundles do not carry yet. The focused test falls back to a proposed pt-BR copy (PROPOSED_COPY in apps/panel/tests/lib/run-detail-drawer.test.ts). In the real app, next-intl will show missing-message fallbacks until unit 2b-frontend adds the keys.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json", "apps/panel/tests/lib/run-detail-drawer.test.ts"]
+    },
+    {
+      "severity": "low",
+      "kind": "constraint",
+      "text": "The skin contract test (appearance-actions.test.ts, AC-pp-24) forbids any '@keyframes' text and 'animation: none' in globals.css. So the drawer has no entry animation, and reduced motion relies on the existing global rule, which stops animations on a visible frame (AC-pv-44).",
+      "paths": ["apps/panel/app/globals.css"]
+    },
+    {
+      "severity": "low",
+      "kind": "assumption",
+      "text": "The core backgroundRuns router (IF-pv-05/06) does not exist yet. The actions were built against the plan's Interface Contract and assume string ids, the RunDetail fields (target, timezone, output, outputTruncated, policies{missed,overlap}, attempt, maxAttempts) and limit 20. Retry is offered for failed and timed_out; cancel for running, queued and retrying.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/panel/lib/background-view.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/run-detail-drawer.test.ts",
+      "result": "exit 0 - 20 tests passed (AC-pv-22, AC-pv-23, AC-pv-42, AC-pv-44)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-frontend-dev/focused.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "exit 0 - 55 files, 811 tests passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-frontend-dev/panel-test.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel typecheck",
+      "result": "exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-frontend-dev/typecheck.log"
+    },
+    {
+      "kind": "rules",
+      "command": "aioson rules:check . --changed",
+      "result": "no findings on this unit's files after splitting the large functions"
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:phase-2b-frontend",
+      "kind": "contract_change",
+      "text": "Add the i18n keys used by this unit to pt-BR.json and en.json: background.states.{loading,empty,error,noResults}.{title,hint} plus error.retry and noResults.clear; background.runs.status.<RunStatus>; background.runs.filters.{label,status,origin,app,text,any,anyApp,textPlaceholder,origins.app,origins.system}; background.runs.list.{title,showing{shown,total},newer{count},loadMore{count},loadingMore,attempt{attempt,max},origins.system}; background.runs.detail.{title,close,context{id,origin},origin,origins.app,origins.system,app,target,start,duration,notFinished,attempt,attemptOf{attempt,max},policies,policyLine{missed,overlap},missed.{catch_up_once,skip,run_all},overlap.{skip,queue},output,truncated,noOutput,retry,cancel,copy,copied,copyFailed,retried{id},cancelled{id},commandFailed{message},confirmCancel.{title{name},consequence,confirm}}. The proposed pt-BR copy is in PROPOSED_COPY in the test file. Once the bundle has a key, it wins over the fallback.",
+      "paths": ["apps/panel/tests/lib/run-detail-drawer.test.ts", "apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "unit:phase-2b-frontend",
+      "kind": "note",
+      "text": "Components for the /runs page: RunsList({runs,total,newerCount,selectedId,loadingMore,locale,timeZone,onOpenRun,onShowNewer,onLoadMore}), RunFilters({value,apps:[{slug,name}],onChange}) with a 350 ms text debounce, RunDetailDrawer({runId|null,onClose,onChanged,locale,timeZone}) which fetches through getRunAction and owns retry, cancel-with-confirm and copy, BackgroundState({kind:'loading'|'empty'|'error'|'no_results',title?,hint?,detail?,onRetry?,onClearFilters?}), and RunStatusBadge. In lib/background-view.ts: mergeNewerRuns (for 'N new runs · show'), appendRunPage, newestRunId (the countNewer anchor), normalizeRunFilters, hasActiveFilters, RUNS_PAGE_SIZE=20, RUN_FILTER_TEXT_MAX=200. The page owns polling countNewerRunsAction(afterId, filters) and only merges when the owner clicks.",
+      "paths": ["apps/panel/components/features/background/RunsList.tsx", "apps/panel/components/features/background/RunFilters.tsx", "apps/panel/components/features/background/RunDetailDrawer.tsx", "apps/panel/components/features/background/BackgroundStates.tsx", "apps/panel/lib/background-view.ts"]
+    },
+    {
+      "to": "lane:backend",
+      "kind": "contract_change",
+      "text": "The panel actions call backgroundRuns.list {status?,origin?,appSlug?,q?,cursor?,limit:20} -> {items,total,nextCursor}; countNewer {afterId,...filters} -> {count}; get {id} -> RunDetail with id as a string, origin, name, appSlug, status, trigger, scheduledFor, startedAt, finishedAt, durationMs, attempt, maxAttempts, target (route or task key), timezone, output, outputTruncated, policies {missed,overlap}|null; retry/cancel {id,actorUserId} -> {ok:true,runId}; summary -> {attention:[{kind,target,actions,runId?,appSlug?}],heartbeat,schedules,queues}. Please serialize BigInt ids as strings.",
+      "paths": ["apps/panel/lib/background-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still owed outside this unit: wiring on /runs (2b), the i18n keys, the browser smoke for AC-pv-22/23/42/44 on the vps bench (runs-screen.json), and a check that Escape in the nested cancel-confirm dialog closes only the confirm and leaves the drawer open."
+    }
+  ]
+}

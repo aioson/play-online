@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "9dda69eb-3f3e-4bea-8327-1f1f672b7072",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-3f-backend",
+  "started_at": "2026-10-02T01:55:00Z",
+  "finished_at": "2026-10-02T02:16:30Z",
+  "verdict": "BLOCKED",
+  "files_changed": [
+    "docker/dev-vps/marketplace/apps/bg-probe/manifest.json",
+    "docker/dev-vps/marketplace/apps/bg-probe/package.json",
+    "docker/dev-vps/marketplace/apps/bg-probe/package-lock.json",
+    "docker/dev-vps/marketplace/apps/bg-probe/server.mjs",
+    "docker/dev-vps/marketplace/apps/bg-probe@0.2.0/manifest.json",
+    "docker/dev-vps/marketplace/apps/bg-probe@0.1.1/manifest.json",
+    ".aioson/docs/integrations/play-online-vps-catalog.md"
+  ],
+  "findings": [
+    {
+      "id": "F-3f-01",
+      "severity": "blocking",
+      "kind": "verification_not_run",
+      "text": "The vps part of Done when (app-schedules.json walkthrough, install of bg-probe from the Catalog, __publish bg-probe/0.1.1 refused with previous version running, __publish bg-probe/0.2.0 diff applied, uninstall keeping runs) was not run: `docker exec aioson-vps` was denied by the host permission policy, and the bench core must first run the integrated Phase 3 build (services-factory corePort wiring from phase-3e is still an integration item). Every other local check passed.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/manifest.json", ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    },
+    {
+      "id": "F-3f-02",
+      "severity": "warning",
+      "kind": "side_effect_outside_workspace",
+      "text": "Running `pnpm vitest run tests/vps-catalog-provider-ingest.test.ts` in C:/dev/aioson-com (an npm-installed repo) made pnpm run its dependency install: 21 npm-installed packages were moved to node_modules/.ignored and node_modules was converted to the pnpm layout; pnpm-lock.yaml and pnpm-workspace.yaml were created there. I deleted those two files (created at 23:14:52 by this run). node_modules stays in pnpm layout; the owner can restore it with `npm ci` in aioson-com. The plan's command should be `npx vitest run ...` for that repo. The pre-existing next-env.d.ts diff there was not touched (mtime 2026-09-30).",
+      "paths": ["C:/dev/aioson-com/node_modules"]
+    }
+  ],
+  "evidence": [
+    { "check": "pnpm typecheck", "result": "PASS", "exit_code": 0, "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-dev/typecheck.log" },
+    { "check": "pnpm build", "result": "PASS", "exit_code": 0, "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-dev/build.log" },
+    { "check": "probe.mjs: shared validateManifest + parseBackgroundDeclarations on bg-probe, bg-probe@0.2.0 (accepted) and bg-probe@0.1.1 (refused with `schedules[0].route: must start with \"/\"`); local bg-probe server smoke: tick 200 with Bearer / 401 without, falha 500, lenta delayed 200, redireciona 302 to core origin, resumo GET 200, /api/calls without the secret, version read from manifest, pauta HTML", "ac": ["AC-pv-24", "AC-pv-25"], "result": "PASS (12/12)", "exit_code": 0, "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-dev/probe.log" },
+    { "check": "curl http://localhost:15080/__repack", "result": "PASS: packed [db-probe, flow-deck, free-deck, paid-deck, bg-probe]", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-dev/repack.log" },
+    { "check": "aioson-com: npx vitest run tests/vps-catalog-provider-ingest.test.ts", "result": "PASS (11/11)", "exit_code": 0, "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3f-backend-dev/aioson-com2.log" },
+    { "check": "vps smoke (walkthrough app-schedules.json, 0.1.1 refusal, 0.2.0 diff, uninstall history)", "result": "NOT RUN (BLOCKED, see F-3f-01)" }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "bg-probe bench app is ready. Base 0.1.0 (manifest 2.1) declares tick (cron * * * * *, /jobs/tick), falha (every 5m, America/Sao_Paulo, answers 500), lenta (every 10m, timeout 5 s, answers after BG_PROBE_SLOW_MS=20000) and redireciona (every 15m, 302 to <PLAY_BACKGROUND_URL origin>/background/v1/redirect-probe). @0.1.1 has schedules[0].route \"jobs/tick\" (refusal). @0.2.0 adds resumo (cron 0 * * * *, GET /jobs/resumo), removes redireciona and changes lenta to every 20m. server.mjs reads PLAY_BACKGROUND_SECRET from .env, answers 401 on a missing/wrong Bearer, records every call (name, method, at, auth ok|missing|wrong|unset, x-play-run-id, x-play-scheduled-for, x-play-attempt) at GET /api/calls and on the pauta page `/`; POST /queue/<name> is the Phase 5 queue consumer route. It binds 127.0.0.1 like db-probe.",
+      "paths": ["docker/dev-vps/marketplace/apps/bg-probe/server.mjs", "docker/dev-vps/marketplace/apps/bg-probe/manifest.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still to run on the vps after the Phase 3 integration is deployed to the bench: curl __repack; aioson browser:run with app-schedules.json; curl -sk https://bg-probe.127-0-0-1.sslip.io/api/calls (one tick per minute, auth ok); curl __publish/bg-probe/0.1.1 + Atualizar refused naming schedules[0].route with 0.1.0 still answering; __publish/bg-probe/0.2.0 + Atualizar (resumo appears, redireciona gone, lenta */20); uninstall keeps runs with app unlinked. docker exec into aioson-vps was denied for this lane.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "aioson-com is an npm repo: run its test with `npx vitest run tests/vps-catalog-provider-ingest.test.ts`, not `pnpm vitest` (pnpm converts its node_modules; see F-3f-02). The test already passes 11/11 against the current aioson-com tree.",
+      "paths": ["C:/dev/aioson-com/tests/vps-catalog-provider-ingest.test.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "play-online-vps-catalog.md gained §3.3 (2.1 contract: fields and rules, refusal, update/uninstall, how the Play calls the route, secret, local API, aioson.com dependency, bench) and item 6 in the aioson-com list. ecossistema-play-online.md was left for Phase 7 as the plan says.",
+      "paths": [".aioson/docs/integrations/play-online-vps-catalog.md"]
+    }
+  ]
+}

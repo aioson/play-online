@@ -1,0 +1,113 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "a9faf8bb-4977-476c-897e-10d55245d7aa",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-3b-backend",
+  "started_at": "2026-10-02T01:34:40Z",
+  "finished_at": "2026-10-02T01:42:40Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0028_app_background_limits/migration.sql",
+    "apps/core/prisma/migrations-mysql/0028_app_background_limits/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0028_app_background_limits/migration.sql",
+    "apps/core/tests/migrations/play-vivo-migrations-contract.test.ts",
+    "apps/core/src/background/limits.ts",
+    "apps/core/tests/background/limits.test.ts",
+    "apps/core/src/background/engine.ts",
+    "apps/core/tests/background/engine.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "F-3b-01",
+      "severity": "info",
+      "title": "The production engine does not read bg_max_concurrent_runs until services.ts passes the loader",
+      "detail": "BackgroundEngine has a new option `loadMaxConcurrentRuns(appIds) => Promise<Map<appId, limit>>`, which dispatch() reads on every dispatch. Apps it leaves out, invalid values and a failed read (reported through onError as 'background concurrency limits') all fall back to `maxConcurrentForApp`, which defaults to 2. The engine is built in apps/core/src/api/services.ts:469, outside this unit. Until integration adds `loadMaxConcurrentRuns: createConcurrencyLimitLoader(new PrismaAppLimitsStore(opts.prisma))`, production uses the fallback of 2 and ignores the column.",
+      "paths": ["apps/core/src/background/engine.ts", "apps/core/src/background/limits.ts", "apps/core/src/api/services.ts"]
+    },
+    {
+      "id": "F-3b-02",
+      "severity": "info",
+      "title": "Two limit pause reasons; an owner pause is never undone by a recalculation",
+      "detail": "computeLimitPauses walks the schedules in declared order. A schedule whose shortest gap (shared minIntervalMinutes) is below the minimum pauses with pausedReason 'limit_min_interval' and does not take a slot. Schedules after maxSchedules active ones pause with 'limit_max_schedules'. Raising the limits resumes these schedules. A schedule paused with any other reason (for example 'owner') is left alone but still takes its slot, so after the owner resumes a schedule the router should call AppLimitsService.recalculate(slug).",
+      "paths": ["apps/core/src/background/limits.ts"]
+    },
+    {
+      "id": "F-3b-03",
+      "severity": "info",
+      "title": "No new audit value",
+      "detail": "Migration 0028 adds only the three columns: bg_max_schedules (default 10), bg_min_interval_minutes (default 1) and bg_max_concurrent_runs (default 2). The audit for limits.set uses the existing 'background_owner_action' with metadata.object='limits' (RULE-pv-12). The contract test checks that 0028 touches no audit enum.",
+      "paths": ["apps/core/prisma/migrations/0028_app_background_limits/migration.sql"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0028_app_background_limits",
+      "result": "PASS — exit 0; mysql and postgres: 0028_app_background_limits applied ('OK — migrations aplicam nos dois providers')",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-dev/migrate.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core run prisma:gen-postgres",
+      "result": "PASS — exit 0; regenerated schema.postgresql.prisma is byte-identical to the hand edit",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-dev/gen.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS — exit 0; 112 files passed, 5 skipped (117); 1115 tests passed, 14 skipped",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-dev/coretest.log"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/background/limits.test.ts tests/background/engine.test.ts tests/migrations/play-vivo-migrations-contract.test.ts (apps/core)",
+      "result": "PASS — exit 0; 41 tests, including the AC-pv-40 limits tests and the AC-pv-41 concurrency tests (the excess stays queued and runs later, an edit applies on the next dispatch, the fallback cap holds when the read fails)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-dev/focused.log"
+    },
+    {
+      "kind": "command",
+      "command": "npx prisma generate && npx tsc --noEmit (apps/core)",
+      "result": "PASS — exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3b-backend-dev/typecheck.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Wire the per-app cap in apps/core/src/api/services.ts. Construct the engine with `new BackgroundEngine({ ..., loadMaxConcurrentRuns: createConcurrencyLimitLoader(new PrismaAppLimitsStore(opts.prisma)) })`, importing both from '../background/limits.js'. Without this, production stays on the fallback of 2 (AC-pv-41).",
+      "paths": ["apps/core/src/api/services.ts", "apps/core/src/background/limits.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "For the appSchedules router (IF-pv-11), use AppLimitsService over PrismaAppLimitsStore. limits.get: `service.get(slug)` returns { maxSchedules, minIntervalMinutes, maxConcurrentRuns, inUse, pausedByLimit }. limits.set: `service.set(slug, { maxSchedules, minIntervalMinutes, maxConcurrentRuns })` returns { previous, limits, changes[] }. On invalid input it throws AppLimitsError with `.field` (the first failing field), `.errors[]` ({ field, code, message }, pt-BR messages) and `.message`; map it to BAD_REQUEST naming the field. AppNotFoundError maps to NOT_FOUND. Audit with background_owner_action and metadata { object: 'limits', action: 'set', previous, next }. After the declaration sync (install/update) and after an owner resume, call `service.recalculate(slug)` to re-apply 'pausada pelo limite' in declared order (BR-pv-13).",
+      "paths": ["apps/core/src/api/routers/app-schedules.ts", "apps/core/src/background/limits.ts"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "pausedReason values for a schedule paused by a limit are 'limit_max_schedules' (past the maximum) and 'limit_min_interval' (more frequent than the minimum interval). An owner pause stays 'owner'. The Limites drawer fields map to maxSchedules (1-50, never below inUse), minIntervalMinutes (1|5|15) and maxConcurrentRuns (1-10). The core error carries `field` with those same names.",
+      "paths": ["apps/core/src/background/limits.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred phase evidence not run here: the app-schedules router tests, the panel app-limits-drawer test and the Limites drawer smoke on the vps (error and success).",
+      "paths": []
+    }
+  ]
+}

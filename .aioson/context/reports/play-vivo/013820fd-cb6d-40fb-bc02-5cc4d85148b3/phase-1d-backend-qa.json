@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "3ad575ab-4f70-4cf7-b44d-56ce48d8b682",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T00:22:45.043Z",
+  "finished_at": "2026-10-02T00:42:11.677Z",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "verdict": "PASS",
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-pv-run-engine",
+      "ac": "AC-pv-09, AC-pv-14",
+      "path": ".github/workflows/ci.yml",
+      "summary": "The implementer reported that wiring background-restart.test.ts into the MariaDB CI job remained owed. The current workflow already applies MySQL migrations and runs this test with E2E_DB=1, so that status note is stale; no CI source correction was needed."
+    }
+  ],
+  "corrections": [
+    {
+      "path": "apps/core/src/api/routers/background.ts",
+      "summary": "System task audit attribution now uses ctx.actor.userId from the trusted transport context; body actorUserId cannot spoof the author, and missing transport attribution is rejected."
+    },
+    {
+      "path": "apps/core/tests/api/background-router.test.ts",
+      "summary": "Added coverage for forged body actor IDs and for rejecting a body-only actor when transport attribution is missing."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/api/background-router.test.ts",
+      "result": "PASS",
+      "detail": "exit=0; 1 test file and 15 tests passed. Full log: .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1d-backend-qa/background-router-focused.log; exit marker: background-router-focused.exit."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "exit=0; 108 test files passed, 5 skipped; 1,053 tests passed, 14 skipped. The env-gated background restart test was skipped in this run and was executed separately. Full log: .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1d-backend-qa/core-suite.log; exit marker: core-suite.exit."
+    },
+    {
+      "kind": "setup",
+      "command": "pnpm --filter @aioson-play-online/core run prisma:migrate:deploy:mysql",
+      "result": "PASS",
+      "detail": "exit=0; all 27 MySQL migrations through 0027_background_engine applied to an isolated MariaDB 11 database. Full log: .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1d-backend-qa/mariadb-migrate.log; exit marker: mariadb-migrate.exit."
+    },
+    {
+      "kind": "test",
+      "command": "E2E_DB=1 DATABASE_URL=<throwaway MariaDB 11 at 127.0.0.1:13307> pnpm --filter @aioson-play-online/core exec vitest run tests/e2e/background-restart.test.ts",
+      "result": "PASS",
+      "detail": "exit=0; 1 test file and 2 tests passed against MariaDB after migration. Full log: .aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1d-backend-qa/background-restart-e2e.log; exit marker: background-restart-e2e.exit. Temporary container was removed and port 13307 has no listener."
+    },
+    {
+      "kind": "inspection",
+      "command": "rg -n -C 2 'background-restart|E2E_DB|DATABASE_URL' .github/workflows/ci.yml",
+      "result": "CONFIRMED",
+      "detail": "The MariaDB job migrates the E2E database and runs tests/e2e/background-restart.test.ts with E2E_DB=1 at lines 204-211."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "server-boot.main ensures database schedules and records boot recovery, but no longer starts the old in-memory retention/revocation loops. System tasks execute only when background.beat arrives; verify the installed/repaired systemd heartbeat timer and the VPS install/restart/uninstall smoke before closing integration.",
+      "paths": [
+        "apps/core/src/api/server-boot.ts",
+        "apps/core/src/api/routers/background.ts",
+        "scripts/install.sh",
+        "scripts/uninstall.sh"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Backend evidence covers the tRPC heartbeat/status and system-task boundaries. The real panel walkthrough for immediate heartbeat feedback/history and the pause/resume confirmation plus run-now interaction remains integration evidence for AC-pv-05 and AC-pv-17.",
+      "paths": [
+        "apps/core/tests/api/background-router.test.ts",
+        "apps/panel/lib/background-actions.ts",
+        "apps/panel/components/features/background/SystemTasksList.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "AppServices now requires background engine/runStore/heartbeat/staff/certificates. The current background executor is system-only; app schedules need their executor from a later phase. Boot orders ensureSystemSchedules → recoverInterrupted → recordBootMarker before listen and drains engine/audit at shutdown.",
+      "paths": [
+        "apps/core/src/api/services.ts",
+        "apps/core/src/api/server-boot.ts"
+      ]
+    }
+  ]
+}

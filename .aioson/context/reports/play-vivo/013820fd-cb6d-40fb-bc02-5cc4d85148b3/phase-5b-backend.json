@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "9c82bd8d-9fd3-4e42-9b96-af65e15d48ec",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-5b-backend",
+  "started_at": "2026-10-02T05:30:56Z",
+  "finished_at": "2026-10-02T05:41:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/background/app-api-routes.ts",
+    "apps/core/src/api/server.ts",
+    "apps/core/src/api/routers/app-queues.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/src/background/engine.ts",
+    "apps/core/tests/background/app-api-routes.test.ts",
+    "apps/core/tests/api/app-queues-router.test.ts",
+    "apps/core/tests/background/app-queue-integration.test.ts"
+  ],
+  "summary": "CAP-pv-app-queues backend wiring: Fastify plugin /background/v1 (IF-pv-10) authenticated by the app's PLAY_BACKGROUND_SECRET on onRequest (401 before the body is parsed), publish 202 {id} + immediate route delivery kick, claim 200 {items}, ack/fail 204, 404 for undeclared/other-app queue or item, 409 claim on a route queue, 413 above 256 KiB (service cap and parser bodyLimit), 400 for invalid bodies; registered in server.ts. tRPC appQueues router (list/pause/resume/reprocessDead/discard/purge) with transport actor + audit metadata, mounted in _root. services.ts builds one QueueService (PrismaQueueStore + RouteQueueDeliverer sharing the AppSecretReader of the schedule caller) and exposes background.queueService and background.appSecrets. engine.ts takes optional `queues` and, on every tick after dispatch, releases expired worker leases inside the lock and runs route deliveries outside it (tracked, so waitForIdle covers them).",
+  "findings": [],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "exit 0; 127 files passed, 5 skipped; 1312 tests passed, 14 skipped. app-api-routes 8/8, app-queues-router 6/6, app-queue-integration 6/6, engine 15/15, services-composition 6/6.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5b-backend-dev/core-test.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/core (src) + strict tsc over the three new test files",
+      "result": "PASS",
+      "detail": "both exit 0"
+    },
+    {
+      "kind": "acceptance",
+      "ac": "AC-pv-46",
+      "detail": "app-api-routes.test.ts: other app's secret into a queue it did not declare -> 404, bg-probe into other app's queue -> 404, undeclared queue -> 404, forged/missing/malformed secret -> 401, all with zero items written; payload just above 256 KiB and a 512 KiB body -> 413 with zero items; other app cannot claim from or ack/fail bg-probe's leased item. app-queue-integration.test.ts: two real sample apps declaring the same queue name/route — the item reaches only the owning app's port."
+    },
+    {
+      "kind": "acceptance",
+      "ac": "AC-pv-33",
+      "detail": "app-queue-integration.test.ts over buildServices composition and real HTTP apps: published item delivered once to the route with Bearer secret and {id, queue, attempt, payload}; failing route called for attempts 1-4 (3 retries) then listed as a definitive failure with time, preview and 'HTTP 500: consumidor falhou'; paused queue accepts and does not deliver until resumed; worker claims and acks via the HTTP API; engine tick releases an expired lease (back to waiting, attempt counted) and delivers route items."
+    },
+    {
+      "kind": "acceptance",
+      "ac": "AC-pv-34",
+      "detail": "app-queues-router.test.ts: list returns {name, consumer 'route:/queues/outbox'|'worker:probe-worker', waiting, state, dead:[{id, at ISO, payloadPreview, error}]}; crash_loop or stopped consumer worker -> 'worker_down'; actions audited as background_owner_action with transport actor, object 'queue', counts for reprocess/purge; unauthenticated refused, missing actor BAD_REQUEST."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "appQueues router (IF-pv-12) as implemented: list {slug} -> [{name, consumer:'route:<path>'|'worker:<name>', waiting, state:'active'|'paused'|'worker_down', dead:[{id, at, payloadPreview, error}]}] (error normalized to '' when null); pause/resume {slug,name,actorUserId?} -> {ok:true}; reprocessDead -> {ok:true, count}; discard {slug,name,itemId,actorUserId?} -> {ok:true} (NOT_FOUND for an item outside that queue or currently leased); purge -> {ok:true, deleted}. Unknown app/queue/item -> NOT_FOUND. Matches the panel's background-actions.ts calls from phase-5a-frontend.",
+      "paths": ["apps/core/src/api/routers/app-queues.ts", "apps/panel/lib/background-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Route consumers receive POST body {id, queue, attempt, payload} with headers x-play-queue, x-play-queue-item-id, x-play-attempt (RouteQueueDeliverer from phase-5a-backend); IF-pv-08 in the plan names the id field 'itemId'. The bg-probe server.mjs consumer route should read `id` (or the x-play-queue-item-id header).",
+      "paths": ["apps/core/src/background/queue-service.ts", "docker/dev-vps/marketplace/apps/bg-probe/server.mjs"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Remaining integration evidence not covered by this unit: bg-probe manifest/server/worker queue routes, the app-queues.json walkthrough and the in-container curl checks on the vps (202 with bg-probe's secret, refusals with another app's secret and an undeclared queue), AC-pv-35/AC-pv-36 panel smoke. The /background/v1 plugin is mounted on the core's internal API (127.0.0.1:5181), so PLAY_BACKGROUND_URL already points at it.",
+      "paths": ["apps/core/src/api/server.ts", ".aioson/qa/walkthroughs/play-vivo/app-queues.json"]
+    }
+  ]
+}

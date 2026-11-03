@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "2c8db48c-a878-4182-807c-10a726a057c8",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**","packages/shared/**","apps/hosting/**","scripts/**","docker/**","docs/installation.md",".github/workflows/ci.yml","pnpm-lock.yaml",".aioson/docs/integrations/play-online-vps-catalog.md",".aioson/docs/integrations/ecossistema-play-online.md",".aioson/plans/play-vivo/harness-contract.json","apps/panel/app/api/heartbeat/route.ts","apps/panel/app/api/health/route.ts","apps/panel/lib/probe-auth.ts","apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-5a-backend",
+  "started_at": "2026-10-02T05:18:00Z",
+  "finished_at": "2026-10-02T05:29:50Z",
+  "verdict": "PASS",
+  "summary": "Report repair only; no source changes in this attempt. Phase 5a queue persistence and service were already implemented: BackgroundQueue/BackgroundQueueItem in both Prisma schemas, three 0030_background_queues migrations, queue sync in declarations.ts, and queue-service.ts (publish/claim/ack/fail/releaseExpiredLeases/deliverDue plus owner actions pause/resume/reprocessDead/discard/purge with audit) with tests. All three parts of the Done-when command are green.",
+  "files_changed": [
+    "apps/core/prisma/schema.prisma",
+    "apps/core/prisma/schema.postgresql.prisma",
+    "apps/core/prisma/migrations/0030_background_queues/migration.sql",
+    "apps/core/prisma/migrations-mysql/0030_background_queues/migration.sql",
+    "apps/core/prisma/migrations-postgresql/0030_background_queues/migration.sql",
+    "apps/core/tests/migrations/play-vivo-migrations-contract.test.ts",
+    "apps/core/src/background/declarations.ts",
+    "apps/core/src/background/queue-service.ts",
+    "apps/core/tests/background/queue-service.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "packages/shared/src/manifest/background-declarations.ts needed no edit: the queues schema (consumer route|worker) already existed at lines 116-143."
+    },
+    {
+      "severity": "info",
+      "summary": "The Done-when rerun (dw2.mjs) was killed when the previous session ended. Its log shows harness-migrate-fresh OK on both providers with 0030_background_queues applied, and shared tests 75/75, but it wrote no exit marker. The core suite was then run in the foreground in this attempt."
+    },
+    {
+      "severity": "low",
+      "summary": "The first foreground core run (core-test.log, exit 1) failed one test, tests/lifecycle/restart.test.ts AC-pv-37. That file is outside this unit and another session was editing apps/core/src/lifecycle/restart.ts at the same time (mtimes 02:27-02:28 local). Once those edits settled, restart plus background tests passed 219/219 and the full core rerun exited 0. The restart.ts edits belong to another unit and may need their own QA."
+    },
+    {
+      "severity": "info",
+      "summary": "Route delivery uses its own RouteQueueDeliverer in queue-service.ts (POST {id,queue,attempt,payload}, Bearer secret, no redirects). It does not use app-route-caller.ts, which sends no body and is outside this unit."
+    }
+  ],
+  "evidence": [
+    {"kind": "command", "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0030_background_queues", "result": "OK: migrations apply on both providers, 0030_background_queues applied (mysql + postgres)", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/done-when2.log"},
+    {"kind": "command", "command": "pnpm --filter @aioson-play-online/shared test", "result": "4 files / 75 tests passed", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/done-when2.log"},
+    {"kind": "command", "command": "pnpm --filter @aioson-play-online/core test", "exit_code": 0, "result": "124 files passed, 5 skipped; 1292 tests passed, 14 skipped", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/core-test2.log"},
+    {"kind": "command", "command": "pnpm --filter @aioson-play-online/core test (first run, during concurrent restart.ts edit)", "exit_code": 1, "result": "1 failed (restart.test.ts AC-pv-37), 1291 passed", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/core-test.log"},
+    {"kind": "command", "command": "npx vitest run tests/lifecycle/restart.test.ts tests/background (apps/core)", "exit_code": 0, "result": "18 files / 219 tests passed", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/restart-rerun2.log"},
+    {"kind": "command", "command": "migration contract test (0030 block)", "exit_code": 0, "result": "20/20", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/contract.log"},
+    {"kind": "command", "command": "queue-service + declarations tests", "exit_code": 0, "result": "32/32", "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/queue-test.log"},
+    {"kind": "command", "command": "core tsc --noEmit", "exit_code": 0, "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-dev/typecheck.log"}
+  ]
+}

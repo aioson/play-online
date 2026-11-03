@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "9bee7f4e-ac67-43d1-b9c6-051700e8dad0",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-2c-frontend",
+  "started_at": "2026-10-02T01:19:03Z",
+  "finished_at": "2026-10-02T01:22:40Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/runs-screen.json"
+  ],
+  "findings": [
+    {
+      "severity": "low",
+      "kind": "residual_risk",
+      "text": "AC-pv-43 at 360 px is proven here only at class level (vitest). The real 360 px browser smoke (no horizontal scroll, 44 px targets, strip nav, full-screen drawer) still needs runs-screen.json on the vps bench with a 360x800 viewport.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/runs-screen.json"]
+    },
+    {
+      "severity": "low",
+      "kind": "out_of_scope",
+      "text": "Topbar.tsx (not owned by this unit) has no min-w-0/truncate on the hostname. A long VPS hostname could still force horizontal scroll at 360 px, and the 44 px check in the walkthrough only covers the nav and main, not the topbar avatar/menu.",
+      "paths": ["apps/panel/components/features/Topbar.tsx", "apps/panel/components/features/UserMenu.tsx"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "exit 0 — 58 test files, 842 tests passed (includes shell-responsive-nav.test.ts, 7 tests citing AC-pv-43)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2c-frontend-dev/panel-test.log"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/shell-responsive-nav.test.ts tests/lib/nav-active-state.test.ts tests/lib/two-channel-curation.test.ts (apps/panel)",
+      "result": "exit 0 — 3 files, 36 tests passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2c-frontend-dev/focused.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p . (apps/panel)",
+      "result": "exit 0, no output"
+    },
+    {
+      "kind": "implementation",
+      "text": "Sidebar.tsx exports SIDEBAR_NAV/LIST/GROUP_TITLE/LINK/CURRENT_CLASS. Below 900 px (max-[899px]:) the nav becomes a wrapping row with a bottom border, the group title is hidden, every link has min-h-11 (44 px), and the current-section marker turns into an underline. ShellLayout stacks with max-[899px]:flex-col; main gets min-w-0 and max-[899px]:p-4 (16 px). The 899 px cut matches the drawer and run-row rules in globals.css and the prototype's @media (max-width:900px).",
+      "ac": "AC-pv-43"
+    },
+    {
+      "kind": "walkthrough",
+      "text": "runs-screen.json covers login, /runs, staff + KPIs, summary blocks, attention, list + 'Mostrando', a staff note opening the detail <dialog>, Esc closing it, the status filter (failed), retry-run, the no-result state + clear filters, and 360 px checks (scrollWidth diff 0, strip nav, no visible target under 44 px below 900 px, full-screen drawer). JSON validated; it has not been run on the bench.",
+      "ac": ["AC-pv-19","AC-pv-20","AC-pv-22","AC-pv-23","AC-pv-42","AC-pv-43","AC-pv-44"]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "runs-screen.json has no viewport, so it runs at desktop size. For the 360 px pass (AC-pv-43), run a copy with \"viewport\": {\"width\":360,\"height\":800}; browser:run only takes the viewport at script level. The 44 px and full-screen evals return 'desktop' or 0 when the viewport is at least 900 px wide. The walkthrough also does not cover cancel-run (it needs a running or queued run) or load-more (it needs more than 20 runs).",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/runs-screen.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Topbar.tsx is outside the frontend lane write paths, and its hostname span has no truncate/min-w-0. If the 360 px smoke shows horizontal scroll from the topbar, the fix belongs there.",
+      "paths": ["apps/panel/components/features/Topbar.tsx"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "Sidebar.tsx now exports SIDEBAR_NAV_CLASS, SIDEBAR_LIST_CLASS, SIDEBAR_GROUP_TITLE_CLASS, SIDEBAR_LINK_CLASS and SIDEBAR_CURRENT_CLASS, and shell-responsive-nav.test.ts asserts on them. Change the nav styling through these constants. The focus ring comes from the global :focus-visible rule in globals.css.",
+      "paths": ["apps/panel/components/features/Sidebar.tsx", "apps/panel/tests/lib/shell-responsive-nav.test.ts"]
+    }
+  ]
+}

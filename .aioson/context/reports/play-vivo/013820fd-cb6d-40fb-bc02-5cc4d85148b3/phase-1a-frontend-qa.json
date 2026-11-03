@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "9c016f63-fa62-4fc7-93c5-4b662a3c5c04",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "unit": "phase-1a-frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "started_at": "2026-10-01T23:30:43Z",
+  "finished_at": "2026-10-01T23:43:54Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "unit:phase-1b-frontend",
+      "kind": "contract_change",
+      "text": "Verified both locale bundles currently lack shell.nav.heartbeat and shell.nav.groups.background, which Sidebar references. Add both keys to pt-BR and en. The /heartbeat page is also absent and remains phase-1b delivery work.",
+      "paths": [
+        "apps/panel/components/features/Sidebar.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/app/(panel)/heartbeat/page.tsx"
+      ]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "NAV_ITEMS keeps the background group contiguous at the end, and the curation test enforces it. When adding /runs, place it in the background group before /heartbeat and update the current count from 8 to 9.",
+      "paths": [
+        "apps/panel/lib/nav-items.ts",
+        "apps/panel/tests/lib/two-channel-curation.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "This unit did not verify the frontend SystemTask assumption against the core router. Confirm IF-pv-04 returns lastRun as {id, status, at} or null and nextRunAt as string or null.",
+      "paths": [
+        "apps/panel/lib/background-actions.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Capability-wide evidence remains deferred: these action tests mock the internal API/session boundary. Integration still needs core-router, installer, delivered /heartbeat page/components, and heartbeat.json walkthrough checks. This PASS covers only the local phase-1a verification.",
+      "paths": [
+        "apps/panel/tests/lib/background-actions.test.ts",
+        "apps/panel/tests/lib/background-format.test.ts",
+        "apps/panel/tests/lib/two-channel-curation.test.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 51 test files, 752 tests; exit code 0.",
+      "exit_code": 0,
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-1a-frontend-qa\\panel-test.log",
+      "exit_code_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-1a-frontend-qa\\exit-code.txt"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/two-channel-curation.test.ts tests/lib/background-format.test.ts tests/lib/background-actions.test.ts",
+      "result": "PASS: 3 files, 50 tests (two-channel-curation 20, background-actions 20, background-format 10); exit code 0.",
+      "exit_code": 0,
+      "log": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-1a-frontend-qa\\focused.log",
+      "exit_code_file": "C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-1a-frontend-qa\\focused-exit-code.txt"
+    }
+  ]
+}

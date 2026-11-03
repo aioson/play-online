@@ -1,0 +1,908 @@
+{
+  "schema": 1,
+  "name": "heartbeat",
+  "feature": "play-vivo",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-10-03T05:46:16.234Z",
+  "finished_at": "2026-10-03T05:46:31.439Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 2,
+    "bytes": 8095
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "Roda na bancada dev-vps reconstruída, com o timer do marca-passo parado há pelo menos 6 min (systemctl stop aioson-play-online-heartbeat.timer). Login pelo caminho de produção; o marketplace simulado …",
+      "ok": true,
+      "ms": 235,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/login",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 96,
+      "detail": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 20,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 74,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8011,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "goto",
+      "ids": [],
+      "note": "Trabalho de fundo › Marca-passo",
+      "ok": true,
+      "ms": 1025,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/heartbeat",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "url is https://play.127-0-0-1.sslip.io/heartbeat",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "url contains \"/heartbeat\""
+    },
+    {
+      "index": 7,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 146,
+      "detail": "aria snapshot: 109 lines (preview 80)",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [
+        ".aioson/context/features/play-vivo/browser/heartbeat/heartbeat-step-07-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 109,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n    - listitem:\n      - paragraph: Trabalho de fundo\n      - link \"Execuções\":\n        - /url: /runs\n    - listitem:\n      - link \"Marca-passo\":\n        - /url: /heartbeat\n- main:\n  - heading \"Marca-passo\" [level=1]\n  - paragraph: Uma vez por minuto, o agendador do sistema chama o Play, como o schedule:run do Laravel. É isso que mantém as agendas vivas.\n  - button \"Testar batida agora\"\n  - region \"Pauta do relógio · últimos 60 min\":\n    - paragraph: Pauta do relógio · últimos 60 min\n    - paragraph: 78 execuções 56 ok 3 falharam 15 puladas ou perdidas\n    - paragraph: Cada risco é uma batida do marca-passo, o agendador do sistema chamando o Play a cada minuto. Cada bolinha é algo que rodou nesta VPS.\n    - 'img \"Pauta do relógio, últimos 60 minutos: 52 batidas, 8 minutos sem batida, 78 execuções.\"': 01:47 02:46 agora\n    - list \"Pauta do relógio · últimos 60 min\":\n      - listitem: ok\n      - listitem: falhou\n      - listitem: retentando\n      - listitem: pulada ou perdida\n      - listitem: batida não chegou\n  - region \"Estado do marca-passo\":\n    - paragraph: Parado há 7 min\n    - paragraph: Última batida às 02:39:18 (05:39 UTC) · há 7 min\n    - paragraph: Nenhuma batida desde as 02:39. Nada roda sozinho até o marca-passo voltar.\n    - paragraph: \"Execuções esperando: 19\"\n    - text: Reparar pela linha de comando da VPS\n    - code: sudo bash /opt/aioson/play-online-src/scripts/install.sh --repair-heartbeat\n    - button \"Copiar\"\n    - paragraph: O comando reinstala a entrada do agendador do sistema e confere se o core responde.\n    - term: Modo\n    - definition: VPS · timer do systemd\n    - term: Origem da última batida\n    - definition: agendador do sistema\n    - term: Fuso\n    - definition: banco em UTC; telas em horário de Brasília\n    - term: Perdidas em 24 h\n    - definition: 477 min sem batida\n  - region \"Batidas perdidas · últimas 24 h\":\n    - paragraph: Batidas perdidas · últimas 24 h\n    - list:\n      - listitem: 03/10 02:40 – 02:46 O agendador do sistema não chamou o Play. 6 min sem batida\n      - listitem: 03/10 02:17 – 02:18 O core estava reiniciando. 1 min sem batida\n      - listitem: 03/10 00:59 – 01:00 O agendador do sistema não chamou o Play. 1 min sem batida\n      - listitem: 02/10 19:29 – 19:30 O agendador do sistema não chamou o Play. 1 min sem batida",
+        "truncated": true
+      }
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-PV-03"
+      ],
+      "note": "timer parado há mais de 5 min: Parado há N min, com as execuções esperando",
+      "target": "[data-testid=\"heartbeat-status\"][data-state=\"stopped\"]",
+      "ok": true,
+      "ms": 6,
+      "detail": "[data-testid=\"heartbeat-status\"][data-state=\"stopped\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"heartbeat-status\"][data-state=\"stopped\"] >= 1"
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [
+        "AC-PV-04"
+      ],
+      "note": "na VPS fora de Batendo aparece o comando de reparo com copiar",
+      "target": "[data-testid=\"repair-command\"]",
+      "ok": true,
+      "ms": 6,
+      "detail": "[data-testid=\"repair-command\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"repair-command\"] >= 1"
+    },
+    {
+      "index": 10,
+      "do": "click",
+      "ids": [
+        "AC-PV-05"
+      ],
+      "target": "css=[data-act=\"test-beat\"]",
+      "ok": true,
+      "ms": 54,
+      "detail": "click css=[data-act=\"test-beat\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [
+        "AC-PV-05"
+      ],
+      "note": "hora da batida e tempo de resposta",
+      "target": "[data-testid=\"test-beat-result\"][data-outcome=\"ok\"]",
+      "ok": true,
+      "ms": 2061,
+      "detail": "[data-testid=\"test-beat-result\"][data-outcome=\"ok\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"test-beat-result\"][data-outcome=\"ok\"] >= 1"
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-PV-16"
+      ],
+      "note": "as tarefas do sistema aparecem por id persistido; sem Caddy configurado as de certificado não existem, por isso o mínimo é 3",
+      "target": "[data-testid=\"system-tasks\"] [data-testid=\"system-task\"]",
+      "ok": true,
+      "ms": 8,
+      "detail": "[data-testid=\"system-tasks\"] [data-testid=\"system-task\"] count = 5",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"system-tasks\"] [data-testid=\"system-task\"] >= 3"
+    },
+    {
+      "index": 13,
+      "do": "eval",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "note": "nenhuma tarefa do sistema pode ser criada ou excluída pelo painel",
+      "ok": true,
+      "ms": 25,
+      "detail": "eval → 0",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "value": "0"
+    },
+    {
+      "index": 14,
+      "do": "click",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "note": "pausar abre o modal; nada é chamado ainda",
+      "target": "css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "ok": true,
+      "ms": 126,
+      "detail": "click css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 15,
+      "do": "expect",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"]",
+      "ok": true,
+      "ms": 9,
+      "detail": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"] >= 1"
+    },
+    {
+      "index": 16,
+      "do": "click",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "note": "cancelar fecha o modal e a tarefa continua ativa",
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-cancel\"]",
+      "ok": true,
+      "ms": 103,
+      "detail": "click css=dialog[data-open=\"true\"] [data-act=\"confirm-cancel\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 17,
+      "do": "expect",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"]",
+      "ok": true,
+      "ms": 3,
+      "detail": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] >= 1"
+    },
+    {
+      "index": 18,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "ok": true,
+      "ms": 96,
+      "detail": "click css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 19,
+      "do": "wait",
+      "ids": [],
+      "note": "o botão de confirmar só arma 400 ms depois de o modal abrir",
+      "ok": true,
+      "ms": 811,
+      "detail": "waited 800ms",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 20,
+      "do": "click",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "note": "confirmar pausa pelo router background.systemTasks.pause",
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]",
+      "ok": true,
+      "ms": 65,
+      "detail": "click css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"paused\"]",
+      "ok": true,
+      "ms": 330,
+      "detail": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"paused\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"paused\"] >= 1"
+    },
+    {
+      "index": 22,
+      "do": "expect",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "note": "pausada, a tarefa não gera execuções: rodar agora fica desligado",
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"run-task\"][disabled]",
+      "ok": true,
+      "ms": 7,
+      "detail": "[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"run-task\"][disabled] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"run-task\"][disabled] >= 1"
+    },
+    {
+      "index": 23,
+      "do": "click",
+      "ids": [],
+      "note": "retomar também pede confirmação",
+      "target": "css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "ok": true,
+      "ms": 56,
+      "detail": "click css=[data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"toggle-task\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 24,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 807,
+      "detail": "waited 800ms",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 25,
+      "do": "expect",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"false\"]",
+      "ok": true,
+      "ms": 4,
+      "detail": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"false\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"false\"] >= 1"
+    },
+    {
+      "index": 26,
+      "do": "click",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]",
+      "ok": true,
+      "ms": 49,
+      "detail": "click css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 27,
+      "do": "expect",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "target": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"]",
+      "ok": true,
+      "ms": 232,
+      "detail": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] >= 1"
+    },
+    {
+      "index": 28,
+      "do": "click",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "note": "rodar agora vai direto, sem modal, e gera uma execução imediata",
+      "target": "css=[data-testid=\"system-task\"][data-key=\"runs_retention\"] [data-act=\"run-task\"]",
+      "ok": true,
+      "ms": 63,
+      "detail": "click css=[data-testid=\"system-task\"][data-key=\"runs_retention\"] [data-act=\"run-task\"]",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": []
+    },
+    {
+      "index": 29,
+      "do": "expect",
+      "ids": [
+        "AC-PV-17"
+      ],
+      "target": "[data-testid=\"system-task-result\"][data-outcome=\"ok\"]",
+      "ok": true,
+      "ms": 3,
+      "detail": "[data-testid=\"system-task-result\"][data-outcome=\"ok\"] count = 1",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [],
+      "expected": "[data-testid=\"system-task-result\"][data-outcome=\"ok\"] >= 1"
+    },
+    {
+      "index": 30,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 31,
+      "detail": "aria snapshot: 111 lines (preview 80)",
+      "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+      "artifacts": [
+        ".aioson/context/features/play-vivo/browser/heartbeat/heartbeat-step-30-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 111,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n    - listitem:\n      - paragraph: Trabalho de fundo\n      - link \"Execuções\":\n        - /url: /runs\n    - listitem:\n      - link \"Marca-passo\":\n        - /url: /heartbeat\n- main:\n  - heading \"Marca-passo\" [level=1]\n  - paragraph: Uma vez por minuto, o agendador do sistema chama o Play, como o schedule:run do Laravel. É isso que mantém as agendas vivas.\n  - button \"Testar batida agora\"\n  - status: Batida registrada às 02:46:25. O core respondeu em 2,1 s; ida e volta pelo painel em 2,2 s.\n  - region \"Pauta do relógio · últimos 60 min\":\n    - paragraph: Pauta do relógio · últimos 60 min\n    - paragraph: 89 execuções 59 ok 3 falharam 23 puladas ou perdidas\n    - paragraph: Cada risco é uma batida do marca-passo, o agendador do sistema chamando o Play a cada minuto. Cada bolinha é algo que rodou nesta VPS.\n    - 'img \"Pauta do relógio, últimos 60 minutos: 53 batidas, 7 minutos sem batida, 89 execuções.\"': 01:47 02:46 agora\n    - list \"Pauta do relógio · últimos 60 min\":\n      - listitem: ok\n      - listitem: falhou\n      - listitem: retentando\n      - listitem: pulada ou perdida\n      - listitem: batida não chegou\n  - region \"Estado do marca-passo\":\n    - paragraph: Parado há 7 min\n    - paragraph: Última batida às 02:39:18 (05:39 UTC) · há 7 min\n    - paragraph: Nenhuma batida desde as 02:39. Nada roda sozinho até o marca-passo voltar.\n    - paragraph: \"Execuções esperando: 1\"\n    - text: Reparar pela linha de comando da VPS\n    - code: sudo bash /opt/aioson/play-online-src/scripts/install.sh --repair-heartbeat\n    - button \"Copiar\"\n    - paragraph: O comando reinstala a entrada do agendador do sistema e confere se o core responde.\n    - term: Modo\n    - definition: VPS · timer do systemd\n    - term: Origem da última batida\n    - definition: agendador do sistema\n    - term: Fuso\n    - definition: banco em UTC; telas em horário de Brasília\n    - term: Perdidas em 24 h\n    - definition: 477 min sem batida\n  - region \"Batidas perdidas · últimas 24 h\":\n    - paragraph: Batidas perdidas · últimas 24 h\n    - list:\n      - listitem: 03/10 02:40 – 02:46 O agendador do sistema não chamou o Play. 6 min sem batida\n      - listitem: 03/10 02:17 – 02:18 O core estava reiniciando. 1 min sem batida\n      - listitem: 03/10 00:59 – 01:00 O agendador do sistema não chamou o Play. 1 min sem batida",
+        "truncated": true
+      }
+    }
+  ],
+  "ids": {
+    "AC-PV-03": {
+      "status": "pass",
+      "steps": [
+        8
+      ],
+      "error": null
+    },
+    "AC-PV-04": {
+      "status": "pass",
+      "steps": [
+        9
+      ],
+      "error": null
+    },
+    "AC-PV-05": {
+      "status": "pass",
+      "steps": [
+        10,
+        11
+      ],
+      "error": null
+    },
+    "AC-PV-16": {
+      "status": "pass",
+      "steps": [
+        12
+      ],
+      "error": null
+    },
+    "AC-PV-17": {
+      "status": "pass",
+      "steps": [
+        13,
+        14,
+        15,
+        16,
+        17,
+        20,
+        21,
+        22,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/login",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+    "boundary": "",
+    "state": "url is https://play.127-0-0-1.sslip.io/heartbeat; [data-testid=\"heartbeat-status\"][data-state=\"stopped\"] count = 1; [data-testid=\"repair-command\"] count = 1; [data-testid=\"test-beat-result\"][data-outcome=\"ok\"] count = 1; [data-testid=\"system-tasks\"] [data-testid=\"system-task\"] count = 5; eval → 0; dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"] count = 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] count = 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"paused\"] count = 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"run-task\"][disabled] count = 1; dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"false\"] count = 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] count = 1; [data-testid=\"system-task-result\"][data-outcome=\"ok\"] count = 1",
+    "visible": "url contains \"/heartbeat\"; [data-testid=\"heartbeat-status\"][data-state=\"stopped\"] >= 1; [data-testid=\"repair-command\"] >= 1; [data-testid=\"test-beat-result\"][data-outcome=\"ok\"] >= 1; [data-testid=\"system-tasks\"] [data-testid=\"system-task\"] >= 3; dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"] >= 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] >= 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"paused\"] >= 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"] [data-act=\"run-task\"][disabled] >= 1; dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"false\"] >= 1; [data-testid=\"system-task\"][data-key=\"audit_retention\"][data-state=\"active\"] >= 1; [data-testid=\"system-task-result\"][data-outcome=\"ok\"] >= 1"
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 65,
+    "failed": 21,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/070f9a801b2ff46d.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-77a7face6277430d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/317-9b2e8e3fdaf88b8b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-4b4208f0e0f4ce39.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-4eeff324a8348d7e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-8e27a47133e1a163.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/bg-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/070f9a801b2ff46d.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-77a7face6277430d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/317-9b2e8e3fdaf88b8b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-4b4208f0e0f4ce39.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6349-b2abef37c555412a.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/heartbeat/page-73d3ff52b38301be.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": null,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/play-vivo/heartbeat.json",
+    "sha256": "2455039b8868db244ff455813ad8ca4ae228620b5938bca89fdc45c760f5c53c"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/heartbeat.json --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --cdp=http://127.0.0.1:9443",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

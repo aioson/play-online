@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "a7f4d57f-3668-42be-a361-65f560cbbab3",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T00:00:00Z",
+  "finished_at": "2026-10-02T00:15:48Z",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [
+    {
+      "path": "apps/panel/i18n/messages/en.json",
+      "summary": "Removed the staff explainer's tap-to-see-results claim until the run-detail handler is wired."
+    },
+    {
+      "path": "apps/panel/i18n/messages/pt-BR.json",
+      "summary": "Removed the staff explainer's touch-to-see-results claim until the run-detail handler is wired."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS; process exit code 0; 53/53 test files and 779/779 tests. background-heartbeat: 18/18; clock-staff: 9/9.",
+      "log": "C:/dev/aioson-play-online/.aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-qa/panel-test-final.log",
+      "exit_code_file": "C:/dev/aioson-play-online/.aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-qa/panel-test-final.exit-code.txt"
+    },
+    {
+      "kind": "rules",
+      "command": "aioson rules:check . --changed",
+      "result": "CLI exit code 0; no reported finding names a unit file. The global changed-path scan reported a source-code-language-convention failure at apps/hosting/tests/app-contract-both-modes.test.ts:22, outside this unit.",
+      "log": "C:/dev/aioson-play-online/.aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-qa/rules-check.log",
+      "exit_code_file": "C:/dev/aioson-play-online/.aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-qa/rules-check.exit-code.txt"
+    },
+    {
+      "kind": "review",
+      "result": "Reviewed the heartbeat route, state/recovery/test-beat rendering, missed-beat reasons, staff geometry/interactions, focused tests, and locale parity against AC-pv-03/04/05 and phase 1b's planned file set. Current unit tests pass after the copy correction.",
+      "paths": [
+        "apps/panel/app/(panel)/heartbeat/page.tsx",
+        "apps/panel/components/features/background/HeartbeatStatus.tsx",
+        "apps/panel/components/features/background/MissedBeatsList.tsx",
+        "apps/panel/components/features/background/ClockStaff.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/tests/lib/background-heartbeat.test.ts",
+        "apps/panel/tests/lib/clock-staff.test.ts"
+      ]
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "This PASS covers the local phase 1b panel contract. Before CAP-pv-heartbeat signoff, verify AC-pv-03/04/05 through the real panel/core path: actual 2/5-minute thresholds, repair and recovery counts, manual beat persistence/latency, and the last-24-hour missed reasons. These browser/core checks are deferred by the unit boundary.",
+      "paths": [
+        "apps/panel/app/(panel)/heartbeat/page.tsx",
+        "apps/panel/components/features/background/HeartbeatStatus.tsx",
+        "apps/panel/components/features/background/MissedBeatsList.tsx"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "ClockStaff supports an onOpenRun callback, but the current heartbeat page does not supply it because run-detail UI is phase 2a. Add the handler and test keyboard activation when that UI lands; restore tap/touch copy only once the action works.",
+      "paths": [
+        "apps/panel/components/features/background/ClockStaff.tsx",
+        "apps/panel/components/features/background/HeartbeatStatus.tsx",
+        "apps/panel/app/(panel)/heartbeat/page.tsx",
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The global changed-path rule scan reports a source-code-language-convention failure at apps/hosting/tests/app-contract-both-modes.test.ts:22. It is outside this unit and was not changed or further reviewed; route it to its owning lane.",
+      "paths": [
+        "apps/hosting/tests/app-contract-both-modes.test.ts"
+      ]
+    }
+  ]
+}

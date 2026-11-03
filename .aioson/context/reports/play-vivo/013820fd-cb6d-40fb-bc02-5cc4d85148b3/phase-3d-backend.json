@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "22bf375b-8304-4546-9077-f7b4b26c8bf8",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-3d-backend",
+  "started_at": "2026-10-02T01:52:14Z",
+  "finished_at": "2026-10-02T02:00:40Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/lifecycle/install.ts",
+    "apps/core/src/lifecycle/update.ts",
+    "apps/core/src/lifecycle/uninstall.ts",
+    "apps/core/src/api/routers/apps.ts",
+    "apps/core/tests/lifecycle/install-background.test.ts",
+    "apps/core/tests/lifecycle/update-background.test.ts",
+    "apps/core/tests/lifecycle/uninstall.test.ts",
+    "apps/core/tests/api/apps-env-background-secret.test.ts"
+  ],
+  "findings": [
+    {
+      "id": "F-3d-01",
+      "severity": "info",
+      "summary": "install.ts and update.ts take a new optional dependency `background: LifecycleBackgroundDeps { declarations: Pick<DeclarationSync,'sync'>, corePort }` (exported from install.ts). Absent, both behave exactly as before; production composition (apps/core/src/api/services.ts, not in this unit) must wire it, otherwise no schedule is registered and no PLAY_BACKGROUND_SECRET is injected.",
+      "paths": ["apps/core/src/lifecycle/install.ts", "apps/core/src/lifecycle/update.ts", "apps/core/src/api/services.ts"]
+    },
+    {
+      "id": "F-3d-02",
+      "severity": "info",
+      "summary": "Worker processes (Phase 4) do not exist yet; the uninstall removes the app's single PM2 process as before and relies on the DB cascade for schedules (CASCADE) and runs (SET NULL). It now records `background_schedules_removed` in the uninstall audit. readDeclaredWorker in apps.ts was left unchanged (still supervised:false) — the supervised worker reflection belongs to Phase 4.",
+      "paths": ["apps/core/src/lifecycle/uninstall.ts", "apps/core/src/api/routers/apps.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/api/apps-env-background-secret.test.ts tests/lifecycle/install-background.test.ts",
+      "result": "exit 0, 15 passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3d-backend-dev/focused1.log",
+      "ac": ["AC-pv-24", "AC-pv-25", "AC-pv-27"]
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lifecycle/update-background.test.ts",
+      "result": "exit 0, 7 passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3d-backend-dev/update-bg.log",
+      "ac": ["AC-pv-25", "AC-pv-26", "AC-pv-27"]
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lifecycle/uninstall.test.ts",
+      "result": "exit 0, 28 passed (4 new for AC-pv-26)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3d-backend-dev/uninstall.log",
+      "ac": ["AC-pv-26"]
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/core",
+      "result": "exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3d-backend-dev/typecheck2.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0 — 118 files passed, 5 skipped; 1182 tests passed, 14 skipped",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3d-backend-dev/coretest.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Wire `background: { declarations: new DeclarationSync({ store: new PrismaDeclarationStore(prisma), recalculateLimits: (slug) => appLimitsService.recalculate(slug) }), corePort: <core API port> }` into both LifecycleInstall and LifecycleUpdate deps in buildServices. Without it install/update skip schedule sync and secret injection (back-compat path). PLAY_BACKGROUND_URL = http://127.0.0.1:<corePort>/background/v1.",
+      "paths": ["apps/core/src/api/services.ts", "apps/core/src/lifecycle/install.ts", "apps/core/src/lifecycle/update.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Install syncs schedules right after create_app_row (rolled back by the app-row CASCADE); update syncs in finalize BEFORE apps.update (a sync failure restores the backup and keeps the old schedules). Update recovers PLAY_BACKGROUND_SECRET from the input env, else from <installDir>.backup/.env, else generates one; the AppSecretReader mtime cache picks up the rewritten .env on its own. Refused manifests (validate_manifest) are now audited result='fail' and the router message ends with '(versão anterior continua rodando)' via exported updateFailureMessage().",
+      "paths": ["apps/core/src/lifecycle/update.ts", "apps/core/src/api/routers/apps.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "apps.env.get omits PLAY_BACKGROUND_SECRET; apps.env.set drops any form value under that name, re-adds the secret from the current file, passes the merged values to pm2.applyEnv, and audits/counts only the owner's keys. Remaining capability evidence not covered by this unit: bench smoke on `vps` (bg-probe@0.1.1 refused with old version running, bg-probe@0.2.0 diff applied, uninstall with runs kept) and the Phase 4 worker process removal.",
+      "paths": ["apps/core/src/api/routers/apps.ts"]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "0278b2c3-62ee-44cd-86b0-200911e159df",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "phase": "phase-1e-backend",
+  "unit": "phase-1e-backend",
+  "capabilities": [
+    "CAP-pv-heartbeat"
+  ],
+  "acceptance_criteria": [
+    "AC-pv-01",
+    "AC-pv-02",
+    "AC-pv-48"
+  ],
+  "started_at": "2026-10-02T00:27:41Z",
+  "finished_at": "2026-10-02T00:54:27Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [
+    {
+      "path": "scripts/install.sh",
+      "summary": "Scope systemd path rewrites to their directives, quote generated path arguments for systemd, and shell-quote custom repair command values."
+    },
+    {
+      "path": "apps/core/tests/background/heartbeat-units.test.ts",
+      "summary": "Add regression assertions for directive-specific custom path rewriting and quoted repair flags."
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "summary": "Remove the duplicated malformed job block, complete the heartbeat installer/uninstaller checks, and retain the background-restart E2E step in the single E2E job."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Installer repair commands now shell-quote non-default --root/--src/--user values; custom paths in generated systemd directives are quoted. The default repair command remains unchanged.",
+      "paths": [
+        "scripts/install.sh",
+        "apps/core/tests/background/heartbeat-units.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Capability-wide VPS evidence remains deferred: show one heartbeat timer after first provision and after rerunning provision, then none after uninstall. Verify the installed service's real CLI invocation and environment-file behavior on the bench.",
+      "paths": [
+        "scripts/systemd/aioson-play-online-heartbeat.service",
+        "scripts/install.sh",
+        "scripts/uninstall.sh"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "type": "context_validation",
+      "command": "aioson context:validate . --json",
+      "result": "PASS: ok=true, valid=true, no issues."
+    },
+    {
+      "type": "verification",
+      "command": "bash -n scripts/install.sh scripts/uninstall.sh && pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "result": "PASS: 108 test files passed / 5 skipped; 1,053 tests passed / 14 skipped; heartbeat-units.test.ts 10/10.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1e-backend-qa/verification-final-3.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1e-backend-qa/verification-final-3.exit"
+    },
+    {
+      "type": "source_review",
+      "result": "Independently inspected all ten unit files, the phase contract, and the AC text. Installer failures stop with a repair command; repeated installation overwrites fixed unit paths and enables the same timer; uninstall disables/removes both heartbeat units first. VPS systemd smoke is deferred to integration.",
+      "paths": [
+        "scripts/systemd/aioson-play-online-heartbeat.timer",
+        "scripts/systemd/aioson-play-online-heartbeat.service",
+        "scripts/install.sh",
+        "scripts/uninstall.sh",
+        "apps/core/tests/background/heartbeat-units.test.ts",
+        "scripts/systemd/README.md",
+        "docs/installation.md",
+        ".github/workflows/ci.yml",
+        "docker/dev-vps/simulate.sh",
+        "docker/dev-vps/README.md"
+      ]
+    }
+  ]
+}

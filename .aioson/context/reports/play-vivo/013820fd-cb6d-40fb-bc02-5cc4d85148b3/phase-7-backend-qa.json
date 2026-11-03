@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "689bcd30-e23d-42b8-999b-8a38add5d9af",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T07:19:31Z",
+  "finished_at": "2026-10-02T07:35:28Z",
+  "verdict": "PASS",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "corrections": [],
+  "findings": [],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm typecheck",
+      "exit_code": 0,
+      "summary": "Typecheck passou nos cinco workspaces.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-qa/typecheck.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm build",
+      "exit_code": 0,
+      "summary": "Build de todos os workspaces passou.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-qa/build.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm test",
+      "exit_code": 0,
+      "summary": "Shared 75, panel 944, core 1324 (14 skipped), hosting 371 testes passaram.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-qa/test.log"
+    },
+    {
+      "kind": "command",
+      "command": "aioson harness:check . --slug=play-vivo",
+      "exit_code": 0,
+      "summary": "7/7 passaram: C1-C3, RG-build, RG-migrate, RG-boot e RG-smoke.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-qa/harness-check.log"
+    },
+    {
+      "kind": "measurement",
+      "ac": "AC-pv-49",
+      "command": "node apps/core/scripts/seed-background-runs.mjs",
+      "exit_code": 0,
+      "summary": "129600 execucoes; todas as paginas e filtros, cursor e countNewer passaram; pior de 3 rodadas foi 156 ms de 2000 ms. A semente foi removida.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-qa/ac-pv-49-measurement.log"
+    },
+    {
+      "kind": "command",
+      "command": "aioson rules:check . --changed",
+      "exit_code": 1,
+      "summary": "Dois HIGH de identificadores nao ingleses foram apontados apenas em testes fora dos quatro arquivos desta unidade; encaminhados a integration.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-qa/rules-check.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "F-p7b-01 nao se reproduz no estado atual: schema.prisma e schema.postgresql.prisma usam @db.Text para BackgroundQueueItem.payload, a simulacao somente-leitura do gerador produziu os mesmos bytes do arquivo atual e RG-migrate passou. A logica do gerador continua sem conversao generica caso MediumText volte a ser usado.",
+      "paths": [
+        "apps/core/scripts/gen-postgres-schema.mjs",
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/schema.postgresql.prisma"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Fora do Done when local desta unidade e nao executados aqui: app-schedules (incluindo o passo 53 dependente de tempo), app-workers, app-queues, heartbeat, hosted-heartbeat, metricas bg-probe por 24h e reinicio do core durante uma execucao. Deixar essas evidencias para a integracao/owners correspondentes.",
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/",
+        "apps/core/scripts/harness-smoke-play-vivo.mjs",
+        "docker/dev-vps/sync.sh"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "aioson rules:check --changed retornou exit 1 com HIGH em apps/core/tests/background/declarations.test.ts:157 (falhaId) e apps/core/tests/lifecycle/update-background.test.ts:260 (falha). Nenhum dos dois caminhos faz parte dos arquivos desta unidade; verificar com os owners dessas fases.",
+      "paths": [
+        "apps/core/tests/background/declarations.test.ts",
+        "apps/core/tests/lifecycle/update-background.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "A execucao obrigatoria de aioson harness:check gerou .aioson/plans/play-vivo/last-check-output.json; a QA nao editou esse artefato manualmente.",
+      "paths": [
+        ".aioson/plans/play-vivo/last-check-output.json"
+      ]
+    }
+  ]
+}

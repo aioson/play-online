@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "3c65edab-8f7e-4a55-af26-0387225f8976",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T01:30:35Z",
+  "finished_at": "2026-10-02T01:43:56Z",
+  "verdict": "PASS",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-app-schedules",
+      "ac": "AC-pv-30",
+      "path": "apps/panel/components/features/background/ScheduleAdjustDrawer.tsx",
+      "summary": "IF-pv-11 omits current missed/overlap values from list rows. The panel treats them as optional and defaults absent values to catch_up_once/skip before every save. After a non-default policy is stored, a timezone-only edit can silently reset it. Integration must return both current values or define an omission-preserving adjustment contract; this cannot be fixed in the frontend unit alone."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "Reconcile IF-pv-11: appSchedules.list should return the current missed and overlap policy values (or appSchedules.adjust must preserve omitted values). ScheduleAdjustDrawer defaults absent values to catch_up_once/skip and always sends both, so a later edit can overwrite a stored non-default policy.",
+      "paths": [
+        "apps/panel/lib/background-actions.ts",
+        "apps/panel/components/features/background/ScheduleAdjustDrawer.tsx",
+        ".aioson/context/implementation-plan-play-vivo.md"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Capability-level real-core/browser checks remain deferred from this unit: run the app-schedules walkthrough for AC-pv-29/30/32 after the app route mount and appSchedules router are ready, and verify paused runNow returns CONFLICT.",
+      "paths": [
+        "apps/core/src/api/routers/app-schedules.ts",
+        "apps/panel/app/(panel)/apps/[slug]/page.tsx",
+        "apps/panel/app/(panel)/apps/[slug]/schedules/page.tsx",
+        ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 59 of 59 files and 860 of 860 tests; process exit code 0.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-frontend-qa/panel-test.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/app-schedules-tab.test.ts",
+      "result": "PASS: 1 of 1 file and 18 of 18 tests, including the specific-row adjustment; process exit code 0.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-frontend-qa/app-schedules-focused.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "check",
+      "command": "aioson rules:check . --changed",
+      "result": "Process exit code 0. Output includes advisory size/coupling diagnostics across the broader changed set and a source-language diagnostic in apps/hosting/tests/app-contract-both-modes.test.ts:22; no unit source-language diagnostic was listed.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3a-frontend-qa/rules-check.log",
+      "exit_code": 0
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "dc9dfd19-cd79-4767-89c3-f7f8b8147b63",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "started_at": "2026-10-02T06:40:30.389Z",
+  "finished_at": "2026-10-02T07:08:28.926Z",
+  "verdict": "PASS",
+  "scope_note": "PASS is for the phase-5a local Done when only. It does not approve the full CAP-pv-app-queues integration; the phase-5b caller contract remains due.",
+  "corrections": [],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-33 / IF-pv-10",
+      "path": "apps/core/prisma/schema.prisma:1277-1285",
+      "summary": "The MySQL source schema models BackgroundQueueItem.payload as @db.Text, and Prisma 5.22.0 generates TEXT from it, while migration 0030 uses MEDIUMTEXT to support the 256 KiB payload cap. This is schema-to-migration drift; a later schema diff can propose reducing the column capacity. The durable provider-specific generator mapping is outside this unit's correction boundary."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-33",
+      "path": "apps/core/src/background/app-api-routes.ts:117-127",
+      "summary": "QueueService now guards stale settlements when the claim attempt is supplied, but the current phase-5b ack/fail handlers still omit it. An independent reproduction showed a generation-1 caller can ack/delete or fail the live generation-2 lease through that route contract. Phase 5b is not due in this unit; keep capability approval open until the route accepts and passes the attempt."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:5b-backend",
+      "kind": "contract_change",
+      "text": "QueueService.ack(slug, itemId, lease) and fail(slug, itemId, error, lease) accept the attempt returned by claim. Update the ack/fail body contract in app-api-routes.ts and pass the claimed integer attempt; update worker.mjs to echo it. The current omitted-attempt reproduction lets a stale holder settle a re-leased item. Treat a 404 as lease lost.",
+      "paths": [
+        "apps/core/src/background/app-api-routes.ts",
+        "apps/core/tests/background/app-api-routes.test.ts",
+        "docker/dev-vps/marketplace/apps/bg-probe/worker.mjs",
+        "apps/core/src/background/queue-service.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Phase-5a local verification passed. Before capability approval, rerun the stale-holder scenario through the updated phase-5b API and resolve the Prisma MySQL schema/migration mismatch: schema diff emits TEXT while migration 0030 uses MEDIUMTEXT. Phase-5c smoke remains a separate deferred check.",
+      "paths": [
+        "apps/core/prisma/schema.prisma",
+        "apps/core/prisma/migrations/0030_background_queues/migration.sql",
+        "apps/core/src/background/app-api-routes.ts"
+      ]
+    }
+  ],
+  "review_passes_completed": 2,
+  "evidence": [
+    {
+      "kind": "contract_review",
+      "command": "aioson context:validate . --json; plan row 492 and AC-pv-26/33/35/45 reviewed",
+      "result": "Context valid=true. Plan assigns the exact harness, shared, and core commands to this unit; phase-5b/5c are deferred.",
+      "exit_code": 0
+    },
+    {
+      "kind": "prior_finding_reproduction",
+      "prior_finding": "1 — generated PostgreSQL schema used unsupported @db.MediumText after the migration harness",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0030_background_queues",
+      "result": "Resolved: harness regenerated schema.postgresql.prisma with @db.Text; both providers applied 0030; direct PostgreSQL validation passed.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/migration-harness.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "schema_drift_check",
+      "prior_finding": "1 — follow-up check for provider-specific persistence drift",
+      "command": "prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script",
+      "result": "Prisma generated TEXT for background_queue_items.payload at DDL line 730; migration 0030 declares MEDIUMTEXT. Recorded as a medium schema drift finding.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/mysql-schema-ddl.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "schema_validation",
+      "result": "PostgreSQL and MySQL Prisma schemas both valid after harness regeneration.",
+      "logs": [
+        ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/postgres-schema-validate.log",
+        ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/mysql-schema-validate.log"
+      ],
+      "exit_code": 0,
+      "commands": [
+        "prisma validate --schema=prisma/schema.postgresql.prisma",
+        "prisma validate --schema=prisma/schema.prisma"
+      ]
+    },
+    {
+      "kind": "prior_finding_reproduction",
+      "prior_finding": "2 — stale worker holder ack/fail after a later lease generation",
+      "command": "& '.\\node_modules\\.bin\\tsx.cmd' 'C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-5a-backend-qa\\prior-findings-probe.ts'",
+      "result": "Reproduced: with no attempt argument, attempt-1 ack deleted the attempt-2 item and attempt-1 fail changed the attempt-2 lease. The in-scope service guard works when the attempt is supplied; current phase-5b handlers omit it.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/prior-findings-probe-r2.log",
+      "exit_code": 1
+    },
+    {
+      "kind": "prior_finding_reproduction",
+      "prior_finding": "3 — a pause racing a Prisma queue lease",
+      "command": "& '.\\node_modules\\.bin\\tsx.cmd' 'C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-5a-backend-qa\\prior-findings-probe.ts'",
+      "result": "Resolved in PrismaQueueStore: probe changed persisted paused state between candidate read and update CAS; CAS saw queue.paused=false no longer held and returned count 0, leasedCount 0. Combined probe exit was 1 only because finding 2 was reproduced.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/prior-findings-probe-r2.log",
+      "exit_code": 1
+    },
+    {
+      "kind": "done_when",
+      "command": "pnpm --filter @aioson-play-online/shared test",
+      "result": "PASS: 4 files, 75 tests, including 21 manifest background-declaration tests.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/shared-tests.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "done_when_first_attempt",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "First full run failed only tests/caddy/hostname-lock.test.ts:107 (335 ms observed vs 150 ms threshold); 126 files passed, 5 skipped; 1,323 tests passed, 14 skipped.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/core-tests.log",
+      "exit_code": 1
+    },
+    {
+      "kind": "diagnostic_test",
+      "command": "& '.\\node_modules\\.bin\\vitest.cmd' run tests/caddy/hostname-lock.test.ts",
+      "result": "PASS: 6 tests passed in isolation.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/hostname-lock-focused.log",
+      "exit_code": 0
+    },
+    {
+      "kind": "done_when",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS on the second complete run: 127 files passed, 5 skipped; 1,324 tests passed, 14 skipped. queue-service.test.ts passed 28 tests; play-vivo-migrations-contract.test.ts passed 20 tests.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/core-tests-r2.log",
+      "exit_code": 0
+    }
+  ]
+}

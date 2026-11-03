@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "unit": "phase-3c-backend",
+  "phase": "3c-backend",
+  "wave": 9,
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "019e8cb4-2133-482a-8183-8821080d2eeb",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T02:06:51Z",
+  "finished_at": "2026-10-02T02:21:57Z",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "scope": {
+    "capabilities": ["CAP-pv-app-schedules", "CAP-pv-manifest-declarations"],
+    "acceptance_criteria": ["AC-pv-26", "AC-pv-28", "AC-pv-31", "AC-pv-46"],
+    "done_when": "pnpm --filter @aioson-play-online/core test"
+  },
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "This PASS is scoped to phase-3c-backend local Done when/Verification. The full core suite passed and included app-schedule-integration, app-schedules-router, apps-env-background-secret, and lifecycle install/update/uninstall tests. Keep the planned VPS app-schedules walkthrough and capability-level production-path synthesis in integration; declarations.test.ts exercises DeclarationSync through MemoryDeclarationStore, so retain the production lifecycle/database evidence there.",
+      "paths": [
+        "apps/core/tests/background/declarations.test.ts",
+        "apps/core/tests/background/app-schedule-integration.test.ts",
+        "apps/core/tests/api/app-schedules-router.test.ts",
+        "apps/core/tests/api/apps-env-background-secret.test.ts",
+        "apps/core/tests/lifecycle/install-background.test.ts",
+        "apps/core/tests/lifecycle/update-background.test.ts",
+        "apps/core/tests/lifecycle/uninstall.test.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "context_validation",
+      "command": "aioson context:validate . --json",
+      "exit_code": 0,
+      "result": "ok=true; valid=true; issues=[]"
+    },
+    {
+      "kind": "source_review",
+      "paths": [
+        "apps/core/src/background/app-secret.ts",
+        "apps/core/tests/background/app-secret.test.ts",
+        "apps/core/src/background/app-route-caller.ts",
+        "apps/core/tests/background/app-route-caller.test.ts",
+        "apps/core/src/background/schedule-service.ts",
+        "apps/core/src/background/declarations.ts",
+        "apps/core/tests/background/declarations.test.ts"
+      ],
+      "result": "Reviewed current implementations and tests against AC-pv-26/28/31/46. No local correction or finding was needed."
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "result": "120 files passed, 5 skipped; 1202 tests passed, 14 skipped. Focused files passed: app-secret 12/12, app-route-caller 19/19, declarations 10/10.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3c-backend-qa/core-test.log",
+      "exit_code_file": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3c-backend-qa/core-test.exit-code.txt"
+    }
+  ]
+}

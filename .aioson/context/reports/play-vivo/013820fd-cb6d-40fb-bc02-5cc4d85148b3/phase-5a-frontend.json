@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "b3e3f13d-9b71-41ce-99d8-dcd76f5ccc1c",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-5a-frontend",
+  "capabilities": ["CAP-pv-app-queues"],
+  "acceptance_criteria": ["AC-pv-34", "AC-pv-35", "AC-pv-36"],
+  "started_at": "2026-10-02T03:20:00Z",
+  "finished_at": "2026-10-02T03:28:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/components/features/background/AppQueuesTab.tsx",
+    "apps/panel/app/(panel)/apps/[slug]/queues/page.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/app-queues.json"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "apps/core/src/api/routers/app-queues.ts does not exist yet (phase 5b-backend); the panel is built against IF-pv-12 and the listed assumptions. Until it lands, /apps/<slug>/queues shows the read-error state with retry.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/panel/app/(panel)/apps/[slug]/queues/page.tsx"]
+    },
+    {
+      "severity": "info",
+      "summary": "The i18n bundles were rewritten through JSON.parse/stringify (2-space, same key order) to add background.queues; content of other keys is unchanged.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm vitest run tests/lib/app-queues-tab.test.ts (apps/panel)",
+      "result": "PASS — 23/23 tests, exit 0 (AC-pv-34 columns and dead items, AC-pv-35 pause/resume/discard/purge modals with confirm and cancel, purge destructive with deleted count, reprocess without modal, AC-pv-36 empty, AC-pv-42 loading/error, i18n parity)"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 63 test files, 929 tests, exit 0"
+    },
+    {
+      "kind": "typecheck",
+      "command": "pnpm --filter @aioson-play-online/panel run typecheck (tsc --noEmit)",
+      "result": "PASS — exit 0, 0 errors"
+    },
+    {
+      "kind": "artifact",
+      "command": "JSON.parse .aioson/qa/walkthroughs/play-vivo/app-queues.json",
+      "result": "valid JSON; browser walkthrough not executed (needs the vps bench and the backend phases 5a/5b/5c)"
+    }
+  ],
+  "messages": [
+    {
+      "to": "lane:backend",
+      "kind": "contract_change",
+      "text": "Panel calls appQueues.list {slug} expecting rows {name, consumer, waiting, state, dead:[{id, at (ISO), payloadPreview, error}]}. consumer is read as 'route:<path>' or 'worker:<name>' (anything else shown verbatim). state values recognized: 'active' (consumindo), 'paused' (pausada), 'worker_down' (worker fora, when the consuming worker is stopped or crash_loop); other strings are shown raw. Mutations: pause/resume/reprocessDead/purge {slug, name, actorUserId}; discard {slug, name, itemId, actorUserId} — the panel sends name too, please accept it (or ignore it) alongside itemId. purge must return {deleted:number}; the others any ok payload.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/core/src/api/routers/app-queues.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Remaining capability evidence not covered by this unit: AC-pv-33 and AC-pv-46 (backend tests), and the browser smoke .aioson/qa/walkthroughs/play-vivo/app-queues.json on the vps. The walkthrough needs out-of-band preparation (dead items in outbox via the failing consumer route, publishing to a paused queue by curl) described in its notes, and flow-deck as the app without queues. Two eval steps record the dead-item count before/after discard without an 'equals' — compare them by hand or tighten once the bench data is fixed.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-queues.json"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "AppQueuesTab exports runQueueCommand, queueConfirmCopy, parseQueueConsumer, CONFIRMED_QUEUE_COMMANDS and formatDeadAt; the queue actions are read lazily inside the handler, so tests mocking background-actions without them do not break. AppBackgroundSection gets counts.queues on the queues page.",
+      "paths": ["apps/panel/components/features/background/AppQueuesTab.tsx"]
+    }
+  ]
+}

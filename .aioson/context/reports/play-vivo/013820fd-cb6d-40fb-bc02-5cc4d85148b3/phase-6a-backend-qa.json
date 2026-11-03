@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "75663c7b-84a0-448a-856a-8296390ac160",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T05:59:48.8478841Z",
+  "finished_at": "2026-10-02T06:21:34Z",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "verdict": "PASS",
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-pv-hosted-heartbeat",
+      "ac": "AC-pv-06",
+      "path": "apps/hosting/tests/api-server.test.ts",
+      "summary": "FakeDirectory implements TenantDirectoryLike but omits the newly required recordHeartbeat(id, at). The hosting tsconfig excludes tests, so this does not affect the required Vitest suite; update the fake before test typechecking or reuse with the reconciler."
+    }
+  ],
+  "corrections": [
+    {
+      "path": "apps/hosting/src/provisioner.ts",
+      "summary": "When Docker stop fails after the suspended beat, best-effort send an active beat before rolling routes back."
+    },
+    {
+      "path": "apps/hosting/tests/provisioner.test.ts",
+      "summary": "Add an AC-pv-06 regression test asserting failed stop restores active installation state while tenant and container remain active."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Please add a no-op recordHeartbeat(id, at) to the FakeDirectory in apps/hosting/tests/api-server.test.ts; the required interface method is currently missing there.",
+      "paths": [
+        "apps/hosting/tests/api-server.test.ts"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred integration checks remain: deploy the hosting migration, run Docker/hosting smoke, verify tenant-list against a live tenant, exercise suspend/resume, and complete AC-pv-47 in the browser. Confirm the sibling panel route accepts POST /api/heartbeat with Bearer PLAY_PROBE_TOKEN and {installationState: active|suspended}. This local PASS does not approve the whole capability.",
+      "paths": [
+        "apps/hosting/prisma/migrations/202610010001_tenant_heartbeat/migration.sql",
+        "apps/panel/app/api/heartbeat/route.ts",
+        "apps/hosting/src/cli/commands/tenant-list.ts"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "command": "pnpm --filter @aioson-play-online/hosting test",
+      "result": "exit 0 — 17 test files passed, 371 tests passed after correction",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-backend-qa/hosting-test-final.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-6a-backend-qa/hosting-test-final.exit-code"
+    }
+  ]
+}

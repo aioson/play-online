@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "9650da20-308a-4781-91c8-c8dc1f05d04f",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "writable_roots": [],
+  "started_at": "2026-10-02T06:03:40.1617369Z",
+  "finished_at": "2026-10-02T06:26:36Z",
+  "verdict": "FAIL",
+  "corrections": [
+    {
+      "path": "apps/core/tests/migrations/play-vivo-migrations-contract.test.ts",
+      "summary": "Added provider-specific payload type assertions; the required core suite now exposes the regenerated PostgreSQL schema mismatch."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "high",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-33",
+      "path": "apps/core/prisma/schema.postgresql.prisma",
+      "summary": "After the required migration harness regenerates this schema, `BackgroundQueueItem.payload` is `String @db.MediumText`, which Prisma 5.22 rejects for PostgreSQL (P1012). The PostgreSQL migration uses `TEXT`; the generator at `apps/core/scripts/gen-postgres-schema.mjs` only swaps the datasource provider, so a direct edit to the generated schema is overwritten by the required harness. Core tests fail on the provider-specific schema assertion. The durable generator fix is outside this unit's correction boundary."
+    },
+    {
+      "severity": "high",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-33",
+      "path": "apps/core/src/background/queue-service.ts",
+      "summary": "Worker `claim` returns an item ID and attempt, but `ack`/`fail` settle by app and item ID without checking the lease generation. After an expired item is re-leased, the old holder can acknowledge it and delete the active lease, bypassing the promised retry. IF-pv-10 and the 5b route currently carry no lease token/attempt on ack/fail, so correction requires a coordinated contract and caller change outside this unit."
+    },
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-app-queues",
+      "ac": "AC-pv-35",
+      "path": "apps/core/src/background/queue-service.ts",
+      "summary": "Worker `claim` checks `queue.paused` before calling `PrismaQueueStore.leaseDue`, but the persisted worker lease query and its status compare-and-set do not recheck pause state. A concurrent pause can therefore complete while a worker claim still leases an item."
+    }
+  ],
+  "messages": [
+    {
+      "to": "unit:5b-backend",
+      "kind": "contract_change",
+      "text": "Bind worker ack/fail to the lease generation (attempt or opaque token): claim currently returns `{id,payload,attempt}`, while ack/fail use only item ID and can settle a later lease from a stale holder. Coordinate the IF-pv-10 contract, route body/path, and integration tests.",
+      "paths": [
+        "apps/core/src/background/queue-service.ts",
+        "apps/core/src/background/app-api-routes.ts",
+        ".aioson/context/implementation-plan-play-vivo.md"
+      ]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The fresh-migration harness regenerates the PostgreSQL Prisma schema and restores the unsupported `@db.MediumText`; fix the generator before accepting provider support, then rerun harness, PostgreSQL schema validation, and core tests. Phase 5a frontend owns AC-pv-35 UI evidence; 5b/5c own app API integration and bench smoke. PRD maps AC-pv-45 to CAP-pv-run-engine while plan row 492 includes it in 5a, so confirm the audit proof at integration.",
+      "paths": [
+        "apps/core/scripts/gen-postgres-schema.mjs",
+        "apps/core/prisma/schema.postgresql.prisma",
+        ".aioson/context/prd-play-vivo.md",
+        ".aioson/context/implementation-plan-play-vivo.md"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0030_background_queues",
+      "exit_code": 0,
+      "result": "MySQL and PostgreSQL applied 0030_background_queues; expected 0024 state was retained.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/harness-migrate-fresh.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/harness-migrate-fresh.exit"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/shared test",
+      "exit_code": 0,
+      "result": "4 files and 75 tests passed, including 21 background declaration tests.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/shared-tests.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/shared-tests.exit"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 1,
+      "result": "126 files passed, 1 failed, 5 skipped; 1,316 tests passed, 1 failed, 14 skipped. The failure is the provider-specific PostgreSQL schema assertion at play-vivo-migrations-contract.test.ts:279 after harness regeneration.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/core-tests.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/core-tests.exit"
+    },
+    {
+      "kind": "command",
+      "command": "prisma.cmd validate --schema=apps/core/prisma/schema.postgresql.prisma (before migration harness regeneration)",
+      "exit_code": 1,
+      "result": "Prisma 5.22.0 P1012: MediumText is not supported for PostgreSQL at schema.postgresql.prisma:1285.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/postgres-schema-validate-direct-before.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/postgres-schema-validate-direct-before.exit"
+    },
+    {
+      "kind": "command",
+      "command": "prisma.cmd validate --schema=apps/core/prisma/schema.postgresql.prisma (after temporary @db.Text edit)",
+      "exit_code": 0,
+      "result": "PostgreSQL Prisma schema was valid before the required harness regenerated it.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/postgres-schema-validate-after.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/postgres-schema-validate-after.exit"
+    },
+    {
+      "kind": "command",
+      "command": "prisma.cmd validate --schema=apps/core/prisma/schema.postgresql.prisma (after migration harness regeneration)",
+      "exit_code": 1,
+      "result": "Prisma 5.22.0 P1012 again rejects generated MediumText at schema.postgresql.prisma:1285.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/postgres-schema-validate-after-harness.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-backend-qa/postgres-schema-validate-after-harness.exit"
+    }
+  ]
+}

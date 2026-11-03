@@ -1,0 +1,132 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "82580174-9fcf-47d6-8b58-0d13fc6cf8e4",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "unit": "phase-1a-backend",
+  "started_at": "2026-10-01T23:24:02Z",
+  "finished_at": "2026-10-01T23:31:30Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "packages/shared/package.json",
+    "pnpm-lock.yaml",
+    "packages/shared/src/background/cron.ts",
+    "packages/shared/src/index.ts",
+    "packages/shared/tests/background/cron.test.ts",
+    "apps/core/src/background/types.ts",
+    "apps/core/src/background/schedule-plan.ts",
+    "apps/core/tests/background/schedule-plan.test.ts",
+    "apps/core/src/background/output.ts",
+    "apps/core/tests/background/output.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "kind": "lockfile_drift",
+      "text": "pnpm add croner@10.0.1 also resolved pg@^8.13.1 and @types/pg@^8.11.10, which were already declared (uncommitted, not by this unit) in apps/core/package.json but missing from pnpm-lock.yaml. The lockfile now matches both package.json files; `pnpm install --frozen-lockfile` passes.",
+      "paths": ["pnpm-lock.yaml", "apps/core/package.json"]
+    },
+    {
+      "severity": "info",
+      "kind": "build_order",
+      "text": "apps/core resolves @aioson-play-online/shared through packages/shared/dist; schedule-plan.ts imports the new cron helpers, so shared must be built (`pnpm --filter @aioson-play-online/shared build`) before core tests/typecheck in a clean checkout. Built locally for this verification.",
+      "paths": ["packages/shared/package.json", "apps/core/src/background/schedule-plan.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm install --frozen-lockfile",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1a-backend-dev/install.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/shared test",
+      "exit_code": 0,
+      "summary": "3 files, 46 tests passed (cron.test.ts: 26)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1a-backend-dev/shared-test.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "exit_code": 0,
+      "summary": "99 files passed, 4 skipped; 969 tests passed, 12 skipped; schedule-plan.test.ts 21 (AC-pv-10, AC-pv-11), output.test.ts 10 (AC-pv-23)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1a-backend-dev/core-test.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm --filter @aioson-play-online/shared typecheck && pnpm --filter @aioson-play-online/core typecheck",
+      "exit_code": 0
+    }
+  ],
+  "acceptance": {
+    "AC-pv-10": "schedule-plan.test.ts 'missed policies with beats missing' — skip (BR-pv-01), catch_up_once (BR-pv-02), run_all (BR-pv-03) on the pure planner",
+    "AC-pv-11": "schedule-plan.test.ts 'overlap policies' — skip records skipped (BR-pv-04); queue keeps queued and selectDispatchable starts it only once the previous run finished (BR-pv-05)",
+    "AC-pv-23": "output.test.ts — 32 KiB tail kept, UTF-8-safe cut, truncated flag, per-attempt append (cut only; detail UI is another unit)"
+  },
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "packages/shared exports (via index): DEFAULT_SCHEDULE_TIMEZONE='America/Sao_Paulo', MAX_OCCURRENCES_PER_QUERY=1440, parseSchedule({cron?,every?,timezone?}) -> {cron (5-field, every rewritten), timezone, source:'cron'|'every'} throwing ScheduleError{code: schedule_missing|schedule_ambiguous|invalid_cron|invalid_every|invalid_timezone, field}, safeParseSchedule, everyToCron, isValidTimeZone, nextOccurrences(schedule,count,after) (strictly after), occurrencesBetween(schedule,from,to,limit?) over (from,to] keeping the most recent when limited, minIntervalMinutes(schedule).",
+      "paths": ["packages/shared/src/background/cron.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "apps/core/src/background/types.ts: RUN_STATUSES (queued,running,succeeded,retrying,failed,timed_out,skipped,missed,cancelled), ACTIVE_RUN_STATUSES (queued,running,retrying), MISSED_POLICIES (catch_up_once default, skip, run_all), OVERLAP_POLICIES (skip default, queue), RUN_ORIGINS (system, app), RUN_TRIGGERS (schedule, recovery, manual, retry), RUN_FAILURE_REASONS, RETRY_BACKOFF_MS [60000,300000,1800000], MAX_RUN_ATTEMPTS=4 (original + 3 retries), retryDelayMs(failedAttempt) -> ms|null, DEFAULT/MAX timeout 60/900 s + clampTimeoutSeconds, RUN_OUTPUT_LIMIT_BYTES=32768, ON_TIME_WINDOW_MS=120000, MISSED_HORIZON_MS=24h, scheduleDedupKey(id,date) = 's:<id>:YYYY-MM-DDTHH:MMZ'. Store these as strings in the 0027 columns (unit 1b-backend).",
+      "paths": ["apps/core/src/background/types.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "apps/core/src/background/schedule-plan.ts for engine/run-store: planTick({now, schedules: PlanSchedule[], activeScheduleIds}) -> {plans, runs: PlannedRun[] {scheduleId, appId, scheduledFor, dedupKey, status: queued|skipped|missed, trigger: schedule|recovery}, totals {due, recovered, missed, skipped}, errors}; each plan carries the new lastScheduledFor cursor and nextRunAt to persist. selectDispatchable({queued, running, maxConcurrentForApp}) -> run ids to start (one per schedule, oldest first, per-app limit). totals.recovered/missed map to IF-pv-02 `recovered`/`skipped` of background.beat.",
+      "paths": ["apps/core/src/background/schedule-plan.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Policy semantics chosen (pure planner): occurrences older than 2 min at tick time are 'missed'. catch_up_once turns the MOST RECENT missed occurrence into the single recovery run (same minute key, so it never doubles with an on-time run — RULE-pv-11) and records the older ones as missed. run_all recovery runs are exempt from overlap skip (BR-pv-03 'each runs'). Overlap is judged only against runs active before the tick; runs created in the same tick queue and selectDispatchable serializes them. Paused schedules produce nothing but advance the cursor so resume does not replay the pause as missed. Missed occurrences older than 24 h are not enumerated.",
+      "paths": ["apps/core/src/background/schedule-plan.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "apps/core/src/background/output.ts: truncateOutputTail(text, limit?) -> {output, truncated}; appendAttemptOutput(previous|null, attempt, chunk) adds '\\n--- tentativa N ---\\n' for attempt>1 and keeps truncated sticky; OutputTail streaming collector (push(string|Uint8Array), result()) for HTTP bodies / child stdout. `truncated` feeds the output_truncated column.",
+      "paths": ["apps/core/src/background/output.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred to integration/sibling units (not claimed here): AC-pv-08, AC-pv-09, AC-pv-12, AC-pv-13, AC-pv-14, AC-pv-45 (run-store, engine, migrations 0027, boot, router, e2e restart). Ensure CI builds packages/shared before core tests (see findings).",
+      "paths": []
+    }
+  ]
+}

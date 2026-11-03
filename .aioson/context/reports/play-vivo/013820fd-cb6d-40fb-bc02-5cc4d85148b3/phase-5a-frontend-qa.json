@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "63915b46-d51b-4cbc-bf92-5016c145961b",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "started_at": "2026-10-02T03:31:45.273Z",
+  "finished_at": "2026-10-02T03:46:36Z",
+  "verdict": "PASS",
+  "findings": [],
+  "corrections": [
+    {
+      "path": "apps/panel/components/features/background/AppQueuesTab.tsx",
+      "summary": "Format dead-item timestamps and same-day comparison in the shared America/Sao_Paulo default timezone, matching PRD RULE-pv-03 instead of depending on the browser host timezone."
+    },
+    {
+      "path": "apps/panel/tests/lib/app-queues-tab.test.ts",
+      "summary": "Use fixed UTC test instants and cover a failure timestamp crossing the Brasília calendar-day boundary."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/app-queues-tab.test.ts",
+      "result": "PASS — 1 file, 24 tests, exit 0.",
+      "log_path": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-frontend-qa/focused-app-queues.test.log",
+      "exit_code_path": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-frontend-qa/focused-app-queues.test.log.exit"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS — 63 test files, 930 tests, exit 0.",
+      "log_path": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-frontend-qa/panel-full-test.log",
+      "exit_code_path": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-5a-frontend-qa/panel-full-test.log.exit"
+    },
+    {
+      "kind": "artifact",
+      "command": "Parse .aioson/qa/walkthroughs/play-vivo/app-queues.json as JSON",
+      "result": "Valid JSON. The browser walkthrough was not run in this unit; it requires the VPS bench and backend phases."
+    },
+    {
+      "kind": "review",
+      "command": "Compare AppQueuesTab.tsx, background-actions.ts, queues/page.tsx, and app-queues-tab.test.ts against AC-pv-34/35/36 and IF-pv-12",
+      "result": "Queue list and mutation inputs match the panel contract; confirmation, destructive purge count, empty/loading/error states, and retry behavior are covered by the local implementation and tests."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "This frontend unit passes its local Done when. Capability-wide integration still needs backend evidence for AC-pv-33, AC-pv-45 (purge audit count), and AC-pv-46, plus the AC-pv-34/35/36 browser walkthrough on the VPS bench after the backend phases. The walkthrough records before/after dead-item counts as separate eval results without an exact comparison, so compare them during the run or tighten that assertion.",
+      "paths": [
+        "apps/core/tests/background/queue-service.test.ts",
+        "apps/core/tests/api/app-queues-router.test.ts",
+        ".aioson/qa/walkthroughs/play-vivo/app-queues.json"
+      ]
+    }
+  ]
+}

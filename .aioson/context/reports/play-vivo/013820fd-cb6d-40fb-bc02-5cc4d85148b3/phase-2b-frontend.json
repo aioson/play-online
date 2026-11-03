@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "6f157883-2f67-4a64-8f18-161130c3e6ee",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "started_at": "2026-10-02T00:40:00Z",
+  "finished_at": "2026-10-02T00:50:00Z",
+  "verdict": "PASS",
+  "unit": "phase-2b-frontend",
+  "files_changed": [
+    "apps/panel/app/(panel)/runs/page.tsx",
+    "apps/panel/components/features/background/RunsSummaryBlocks.tsx",
+    "apps/panel/components/features/background/AttentionBlock.tsx",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "id": "F1",
+      "summary": "The core router backgroundRuns (summary/list/countNewer/retry) and attention.ts do not exist in apps/core yet. The /runs page is built against IF-pv-06 with mocked Server Actions only; the real-panel smoke for AC-pv-19/20/21/42 is deferred to integration once the backend unit lands.",
+      "paths": ["apps/core/src/api/routers/background-runs.ts", "apps/core/src/background/attention.ts"]
+    },
+    {
+      "severity": "low",
+      "id": "F2",
+      "summary": "The app filter options on /runs come from apps seen in loaded runs and attention items, because the page is a client component and a server-side apps list needs a file outside this unit (e.g. a colocated runs/RunsScreen.tsx or a listAppsAction). Filtering still works, but an app without loaded runs is not offered until one appears.",
+      "paths": ["apps/panel/app/(panel)/runs/page.tsx"]
+    },
+    {
+      "severity": "low",
+      "id": "F3",
+      "summary": "The /runs nav entry reuses icon 'logs' (ScrollText), because Sidebar.tsx's ICONS map is outside this unit's allowed files. A dedicated 'runs' icon needs NavIconName plus a Sidebar map entry.",
+      "paths": ["apps/panel/lib/nav-items.ts", "apps/panel/components/features/Sidebar.tsx"]
+    },
+    {
+      "severity": "low",
+      "id": "F4",
+      "summary": "Worker attention actions (Restart, Keep stopped, View logs) have no Server Action yet (Phase 4). Without a handler they render as links to /apps/<slug>, where Phase 4 adds the worker controls. The page wires only retry and view_output as handlers.",
+      "paths": ["apps/panel/components/features/background/AttentionBlock.tsx", "apps/panel/app/(panel)/runs/page.tsx"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS: 57 files, 835 tests, exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-dev/panel-test.log"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/attention-block.test.ts tests/lib/background-runs-screen.test.ts",
+      "result": "PASS: 22 tests. attention-block (AC-pv-21): each kind with its actions, unknown actions dropped, defaults, order, one row per cause, empty, pending. background-runs-screen (AC-pv-19, AC-pv-20, AC-pv-42): four blocks with Needs-you dominant and links, summary parts with 'no reading', loading/error states, list-state selection, page initial render, staff notes open the detail"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/panel",
+      "result": "exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2b-frontend-dev/panel-tsc.log"
+    },
+    {
+      "kind": "i18n",
+      "result": "Merged shell.nav.runs, background.states.*, background.runs.{page,blocks,status,filters,list,detail}, background.attention.* into both bundles (pt-BR copy taken from the 2a test's PROPOSED_COPY). The change is additive only: git numstat deletions vs HEAD stayed at 26 before and after the merge. The duplicate-key and nav-parity tests pass."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "IF-pv-06 summary parts as the panel reads them (RunsSummaryBlocks.summaryBlocks): heartbeat {state:'beating'|'late'|'stopped', missedLast24h:number}; schedules {schedules:number, apps:number, nextHourRuns:number}; queues {queues:number, waiting:number, stopped:number}. A missing field shows 'no reading', not zero. Attention actions vocabulary: retry, view_output (need runId), view_task, restart, keep_stopped, view_logs (need appSlug); unknown strings are dropped and the kind's defaults are used. Please make backgroundRuns.summary emit these names.",
+      "paths": ["apps/panel/components/features/background/RunsSummaryBlocks.tsx", "apps/panel/components/features/background/AttentionBlock.tsx", "apps/core/src/api/routers/background-runs.ts", "apps/core/src/background/attention.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred capability checks not claimed here: the real-panel smoke of AC-pv-19/20/21/22/23/42 (runs-screen.json walkthrough, desktop + 360 px), AC-pv-43/44 (responsive nav, shell-responsive-nav test), and the vps check that a final failure shows within one beat and disappears after the next success. The /runs page needs the core backgroundRuns router to be registered first.",
+      "paths": ["apps/panel/app/(panel)/runs/page.tsx", ".aioson/qa/walkthroughs/play-vivo/runs-screen.json"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "note",
+      "text": "NAV_ITEMS now has 9 entries: /runs {labelKey 'runs', icon 'logs', group 'background'} placed before /heartbeat. If Sidebar gains a dedicated icon, update NavIconName and the curation test that expects icon 'logs'. AttentionBlock accepts handlers per action; Phase 4 can pass restart/keep_stopped handlers from the /runs page to replace the fallback links to /apps/<slug>. RunsSummaryBlocks also exports runsListState(load,total,filters).",
+      "paths": ["apps/panel/lib/nav-items.ts", "apps/panel/tests/lib/two-channel-curation.test.ts", "apps/panel/components/features/background/AttentionBlock.tsx", "apps/panel/components/features/background/RunsSummaryBlocks.tsx"]
+    },
+    {
+      "to": "integration",
+      "kind": "question",
+      "text": "The app filter on /runs needs a server-side app list (slug+name). Should integration add a colocated client RunsScreen with a server page.tsx reading apps via prisma, or a listAppsAction? Assumption for now: options come from apps seen in runs and attention items.",
+      "paths": ["apps/panel/app/(panel)/runs/page.tsx"]
+    }
+  ]
+}

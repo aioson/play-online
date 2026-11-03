@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "0ae7c5c2-7069-47b8-a810-047cf8051f40",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T03:10:40.389Z",
+  "finished_at": "2026-10-02T03:56:46Z",
+  "verdict": "BLOCKED",
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "medium",
+      "cap": "CAP-pv-manifest-declarations",
+      "ac": "AC-pv-26",
+      "path": "docker/dev-vps/marketplace/apps/bg-probe@0.2.0/manifest.json",
+      "summary": "The 0.2.0 fixture was published (HTTP 200) and shown as available, but its update/diff/uninstall verification remains unrun. The existing CDP endpoint disappeared; browser-run reported cdp_unreachable, while managed browsers could not reach the bench through its ::1 host mapping. Integration needs an authorized live CDP session to verify that resumo is added, redireciona is removed, lenta changes to 20m, and uninstall preserves runs."
+    }
+  ],
+  "corrections": [
+    {
+      "path": "docker/dev-vps/marketplace/apps/bg-probe/server.mjs",
+      "summary": "Translated explanatory comments to technical English per the project source-language rule; no runtime behavior changed."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [
+        ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"
+      ],
+      "text": "The required walkthrough passed steps 0–52, then stopped at step index 53 (AC-pv-31): it expects a failed redireciona run, but steps 9–52 manually run only tick; at observed local time 00:34, redireciona next runs at 00:45. Rerun or correct this sibling check in integration; it is outside phase-3f ownership."
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [
+        ".aioson/docs/integrations/play-online-vps-catalog.md"
+      ],
+      "text": "The aioson.com test tests/vps-catalog-provider-ingest.test.ts was not run because its repository is outside the authorized workspace. Integration should run that test in its owned repository."
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "paths": [
+        "docker/dev-vps/marketplace/apps/bg-probe@0.2.0/manifest.json"
+      ],
+      "text": "Complete the 0.2.0 update/diff/uninstall smoke with an authorized CDP browser attached to the bench; this run published 0.2.0 but could not exercise the update path."
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "text": "aioson context:validate . --json -> valid=true, exit=0."
+    },
+    {
+      "kind": "command",
+      "text": "pnpm typecheck && pnpm build -> typecheck=0, build=0; async session 54565. Full log C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3f-backend-qa\\typecheck-build.log; markers in .log.exit."
+    },
+    {
+      "kind": "command",
+      "text": "node --check docker/dev-vps/marketplace/apps/bg-probe/server.mjs -> exit=0; log C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3f-backend-qa\\server-syntax.log."
+    },
+    {
+      "kind": "command",
+      "text": "aioson rules:check . --changed -> exit=1, 48 changed-tree findings; no bg-probe paths, logged HIGH identifiers are under apps/core/tests. Full log C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3f-backend-qa\\rules-check.log."
+    },
+    {
+      "kind": "command",
+      "text": "VPS repack returned HTTP 200 and included bg-probe; /api/health and /api/calls returned HTTP 200, with observed tick calls showing auth=ok. Logs bench-preflight.log and app-endpoints.log under C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3f-backend-qa\\."
+    },
+    {
+      "kind": "command",
+      "text": "app-schedules.json browser run -> exit=1 at step 53 / AC-pv-31 after earlier steps passed; session 52395. Full log C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3f-backend-qa\\app-schedules-smoke.log."
+    },
+    {
+      "kind": "command",
+      "text": "Published bg-probe 0.1.1 and 0.2.0; both __publish calls returned HTTP 200. 0.1.1 update UI refusal named schedules[0].route and prior v0.1.0 remained running; follow-up /api/health returned v0.1.0 HTTP 200. Logs publish-011.log, update-011-full.log, health-after-011.log, publish-020.log under C:\\dev\\aioson-play-online\\.aioson\\runtime\\execution-temp\\play-vivo\\013820fd-cb6d-40fb-bc02-5cc4d85148b3\\phase-3f-backend-qa\\."
+    },
+    {
+      "kind": "command",
+      "text": "0.2.0 browser update attempt -> no steps executed; runner reported cdp_unreachable and exit=1. Managed Chrome/Chromium attempts were blocked by host mapping/certificate behavior. Hidden Chrome relaunch via Start-Process was rejected by host policy before execution."
+    },
+    {
+      "kind": "command",
+      "text": "aioson.com tests/vps-catalog-provider-ingest.test.ts not run; source repository lies outside the authorized workspace."
+    }
+  ]
+}

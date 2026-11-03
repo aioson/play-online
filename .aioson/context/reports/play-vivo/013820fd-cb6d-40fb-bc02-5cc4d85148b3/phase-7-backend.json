@@ -1,0 +1,154 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "df167a9f-c82f-46bf-a24f-6e0880b009b3",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": [
+    "apps/core/**",
+    "packages/shared/**",
+    "apps/hosting/**",
+    "scripts/**",
+    "docker/**",
+    "docs/installation.md",
+    ".github/workflows/ci.yml",
+    "pnpm-lock.yaml",
+    ".aioson/docs/integrations/play-online-vps-catalog.md",
+    ".aioson/docs/integrations/ecossistema-play-online.md",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    "apps/panel/app/api/heartbeat/route.ts",
+    "apps/panel/app/api/health/route.ts",
+    "apps/panel/lib/probe-auth.ts",
+    "apps/panel/tests/lib/heartbeat-route.test.ts"
+  ],
+  "unit": "phase-7-backend",
+  "started_at": "2026-10-02T06:00:00Z",
+  "finished_at": "2026-10-02T06:33:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/scripts/seed-background-runs.mjs",
+    "apps/core/scripts/harness-smoke-play-vivo.mjs",
+    ".aioson/plans/play-vivo/harness-contract.json",
+    ".aioson/docs/integrations/ecossistema-play-online.md"
+  ],
+  "findings": [
+    {
+      "id": "F-p7b-01",
+      "severity": "high",
+      "status": "open",
+      "owner": "integration",
+      "title": "gen-postgres-schema.mjs overwrites the hand-edited Postgres type of BackgroundQueueItem.payload",
+      "detail": "apps/core/scripts/gen-postgres-schema.mjs only swaps the provider, so it copies `payload String @db.MediumText` into apps/core/prisma/schema.postgresql.prisma (Postgres has no MediumText). Every run of harness-migrate-fresh.mjs (RG-migrate) or prisma:migrate:deploy:postgres regenerates the file. That breaks apps/core/tests/migrations/play-vivo-migrations-contract.test.ts:279, which expects `@db.Text`. My standalone RG-migrate run made a first harness:check fail on C2. After each of my runs I restored the single line (line 1285, `@db.Text`). The file now differs from schema.prisma only in provider and that line. Fix: map `@db.MediumText` to `@db.Text` in the generator. The generator is outside my unit's allowed files. Within harness:check, C2 runs before RG-migrate, so the check passes, but it leaves the file regenerated afterwards.",
+      "paths": ["apps/core/scripts/gen-postgres-schema.mjs", "apps/core/prisma/schema.postgresql.prisma"]
+    },
+    {
+      "id": "F-p7b-02",
+      "severity": "medium",
+      "status": "open",
+      "owner": "integration",
+      "title": "harness-boot-probe.mjs probes the panel over IPv4 only and fails on this host",
+      "detail": "A local Windows Apache answers 127.0.0.1:443 (404), while the bench Caddy is reachable on [::1]:443 (200). harness-boot-probe.mjs therefore reports `painel=morto` with the bench healthy. RG-boot in the play-vivo contract runs `harness-smoke-play-vivo.mjs --part=boot` instead. It makes the same container, core /health and panel /login checks, falling back to [::1]. If the boot probe gains that fallback, RG-boot can return to the plan's literal command.",
+      "paths": ["apps/core/scripts/harness-boot-probe.mjs", ".aioson/plans/play-vivo/harness-contract.json"]
+    },
+    {
+      "id": "F-p7b-03",
+      "severity": "medium",
+      "status": "open",
+      "owner": "integration",
+      "title": "The bench core is stale: workers and queues are not deployed",
+      "detail": "On aioson-vps, /opt/aioson/play-online-src/apps/core/dist (built 01:45) has the app-schedules router but not app-workers or app-queues (`appWorkers.start` returns 404 NOT_FOUND). The bench DB stops at 0029_background_workers. `harness-smoke-play-vivo.mjs --part=workers` and `--part=queues` cannot pass until the bench gets `vps-sync` plus migrate deploy to 0030. I did not mutate the bench.",
+      "paths": ["apps/core/scripts/harness-smoke-play-vivo.mjs", "docker/dev-vps/sync.sh"]
+    },
+    {
+      "id": "F-p7b-04",
+      "severity": "low",
+      "status": "open",
+      "owner": "integration",
+      "title": "app-schedules.json step 53 (AC-pv-31) depends on timing",
+      "detail": "`--part=schedules` ran in 38 s with 53/54 steps passing. Step 53 expects a `redireciona` row with status `failed` on the first page of /apps/bg-probe/runs. That run only becomes `failed` 36 min after its 15-min occurrence (retries at 1, 5 and 30 min), while `tick` adds a row every minute. The row is therefore usually off the first page. The walkthrough could filter app runs by status or name before asserting.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    },
+    {
+      "id": "F-p7b-05",
+      "severity": "info",
+      "status": "open",
+      "owner": "integration",
+      "title": "Tool side files outside the allowed list",
+      "detail": "The mandated `aioson harness:init . --slug=play-vivo` also wrote .aioson/plans/play-vivo/progress.json, and harness:check writes .aioson/plans/play-vivo/last-check-output.json. browser:run writes its reports under .aioson/context/features/play-vivo/browser/. I did not author or edit these by hand.",
+      "paths": [".aioson/plans/play-vivo/progress.json", ".aioson/plans/play-vivo/last-check-output.json", ".aioson/context/features/play-vivo/browser/"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "command",
+      "command": "pnpm typecheck",
+      "exit_code": 0,
+      "summary": "all workspaces pass in 16 s",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-dev/typecheck.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm build",
+      "exit_code": 0,
+      "summary": "all workspaces build in 71 s",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-dev/build.log"
+    },
+    {
+      "kind": "command",
+      "command": "pnpm test",
+      "exit_code": 0,
+      "summary": "shared 75 passed; panel 944 passed; core 1317 passed and 14 skipped; hosting 371 passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-dev/test.log"
+    },
+    {
+      "kind": "measurement",
+      "ac": "AC-pv-49",
+      "command": "node apps/core/scripts/seed-background-runs.mjs",
+      "exit_code": 0,
+      "summary": "Seeded 129,600 runs (one per minute over 90 days) into the aioson-vps MariaDB in 3.5 s; background_runs held 129,829 rows. Measured RunQueries.listRuns from the deployed core dist with the core's .env, worst of 3 rounds: first page 14 ms, failed 3 ms, timed_out 3 ms, origin app 23 ms, origin system 73 ms, app 42 ms, text schedule 73 ms, route 84 ms, output 135 ms, no-match 171 ms, combined 14 ms, load more 19 ms, countNewer 2 ms. Worst 171 ms against a 2000 ms budget. Seed removed afterwards.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-dev/seed.log"
+    },
+    {
+      "kind": "command",
+      "command": "node apps/core/scripts/harness-smoke-play-vivo.mjs --part=runs",
+      "exit_code": 0,
+      "summary": "runs-screen.json 42/42 and runs-screen-360.json 42/42 (AC-pv-19, 20, 22, 23, 42, 43, 44) in an owned headless Chromium; the retry was audited as background_owner_action run:retry; secret canary journal=0 audit=0 outputs=0 logs=0 ps=0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-dev/smoke-runs.log"
+    },
+    {
+      "kind": "command",
+      "command": "aioson harness:check . --slug=play-vivo",
+      "exit_code": 0,
+      "summary": "7/7 passed: C1, C2, C3, RG-build, RG-migrate, RG-boot, RG-smoke (193 s total)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-7-backend-dev/harness-check-2.log"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Fix gen-postgres-schema.mjs to map @db.MediumText to @db.Text (F-p7b-01). Until then, every RG-migrate or postgres deploy rewrites schema.postgresql.prisma:1285 and breaks play-vivo-migrations-contract.test.ts. I restored the line after my runs.",
+      "paths": ["apps/core/scripts/gen-postgres-schema.mjs", "apps/core/prisma/schema.postgresql.prisma"]
+    },
+    {
+      "to": "integration",
+      "kind": "contract_change",
+      "text": "RG-boot runs `node apps/core/scripts/harness-smoke-play-vivo.mjs --part=boot` instead of harness-boot-probe.mjs, because the probe is IPv4-only and a local Apache owns 127.0.0.1:443 on this host. RG-smoke is `--part=runs`. The other parts (schedules, workers, queues-prepare, then queues 37+ min later, heartbeat at about 7 min) are integration evidence outside the contract. Run them after `vps-sync` and migrate deploy to 0030 on aioson-vps (F-p7b-03).",
+      "paths": [".aioson/plans/play-vivo/harness-contract.json", "apps/core/scripts/harness-smoke-play-vivo.mjs"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Still to do for integration: replay app-schedules (step 53 depends on timing, F-p7b-04), app-workers, app-queues, heartbeat, and hosted-heartbeat (docker/hosting tenant, manual). Also the 24 h bg-probe metrics (start within 60 s, failure reaching the owner within one beat) and the core restart during a run. None were run by this unit.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/"]
+    }
+  ]
+}

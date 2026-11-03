@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "253b3980-1eaf-433a-85a4-e308c6bf6004",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-1c-frontend",
+  "started_at": "2026-10-02T00:17:03Z",
+  "finished_at": "2026-10-02T00:23:41Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/app/(panel)/heartbeat/page.tsx",
+    "apps/panel/components/features/background/SystemTasksList.tsx",
+    "apps/panel/components/features/background/BackgroundConfirmDialog.tsx",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    ".aioson/qa/walkthroughs/play-vivo/heartbeat.json"
+  ],
+  "findings": [
+    {
+      "severity": "low",
+      "text": "The core's systemTasks.list returns a `label` field and runNow returns `runId`, but the panel type SystemTask (apps/panel/lib/background-actions.ts) does not declare them. This unit did not edit that file (outside its allowed list); task names come from i18n background.systemTasks.names.<key>, with the raw key as fallback.",
+      "paths": ["apps/panel/lib/background-actions.ts", "apps/core/src/api/routers/background.ts"]
+    },
+    {
+      "severity": "info",
+      "text": "The walkthrough .aioson/qa/walkthroughs/play-vivo/heartbeat.json is valid JSON but was not executed: it needs the rebuilt dev-vps bench with the heartbeat timer stopped for 6 min. The browser smoke for AC-pv-17 still has to be run during integration/QA.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/heartbeat.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/background-system-tasks.test.ts (apps/panel)",
+      "result": "exit 0; 12/12 passed — AC-pv-17: cancel never calls pause/resume, confirm calls once with the persisted key, resume path, unarmed/pending guard, modal copy names action+object+consequence+verb with cancel and a disarmed confirm on first render, run now calls runSystemTaskNowAction directly, error outcomes, row fields (key, cron · UTC, next, last, state), paused row disables run now, no create/delete, pt-BR/en key parity"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "exit 0; 54 test files, 791 tests passed",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1c-frontend-dev/panel-test.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "tsc --noEmit (apps/panel)",
+      "result": "exit 0, 0 errors"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "AC-pv-17 browser smoke is ready but not run: .aioson/qa/walkthroughs/play-vivo/heartbeat.json (login, /heartbeat stopped state + repair command + test beat, then audit_retention pause cancel/confirm/resume through the modal and runs_retention run now). Selectors: [data-testid=system-task][data-key][data-state], [data-act=toggle-task|run-task], dialog[data-open=true] [data-act=confirm-ok|confirm-cancel]. Confirm arms 400 ms after the modal opens (CONFIRM_ARM_DELAY_MS).",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/heartbeat.json"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "New reusable BackgroundConfirmDialog (components/features/background/BackgroundConfirmDialog.tsx): props open,title,consequence,confirmLabel,destructive?,pending?,onCancel,onConfirm; pure guards confirmBackgroundAction/confirmDialogActions for tests. Shared i18n background.confirm.{cancel,working}. Later units (pause schedule, cancel run, queues, workers) can reuse it.",
+      "paths": ["apps/panel/components/features/background/BackgroundConfirmDialog.tsx", "apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Optional: add `label: string` and runNow `{ ok: true; runId: string }` to the panel SystemTask types in lib/background-actions.ts to match the core router; the UI currently does not need them.",
+      "paths": ["apps/panel/lib/background-actions.ts"]
+    }
+  ]
+}

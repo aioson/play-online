@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "e2dccc26-b81d-4548-9f28-b98e391e9c30",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "frontend",
+  "write_paths": ["apps/panel/app/?panel?/**","apps/panel/app/globals.css","apps/panel/components/features/background/**","apps/panel/components/ui/drawer.tsx","apps/panel/components/features/Sidebar.tsx","apps/panel/components/features/ShellLayout.tsx","apps/panel/lib/background-actions.ts","apps/panel/lib/background-format.ts","apps/panel/lib/background-view.ts","apps/panel/lib/nav-items.ts","apps/panel/i18n/messages/pt-BR.json","apps/panel/i18n/messages/en.json","apps/panel/tests/lib/two-channel-curation.test.ts","apps/panel/tests/lib/nav-active-state.test.ts","apps/panel/tests/lib/background-heartbeat.test.ts","apps/panel/tests/lib/clock-staff.test.ts","apps/panel/tests/lib/background-actions.test.ts","apps/panel/tests/lib/background-format.test.ts","apps/panel/tests/lib/background-system-tasks.test.ts","apps/panel/tests/lib/background-runs-screen.test.ts","apps/panel/tests/lib/run-detail-drawer.test.ts","apps/panel/tests/lib/shell-responsive-nav.test.ts","apps/panel/tests/lib/attention-block.test.ts","apps/panel/tests/lib/app-schedules-tab.test.ts","apps/panel/tests/lib/app-limits-drawer.test.ts","apps/panel/tests/lib/app-workers-tab.test.ts","apps/panel/tests/lib/app-queues-tab.test.ts",".aioson/qa/walkthroughs/play-vivo/**"],
+  "unit": "phase-1b-frontend",
+  "started_at": "2026-10-01T23:46:54Z",
+  "finished_at": "2026-10-01T23:55:34Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/panel/app/(panel)/heartbeat/page.tsx",
+    "apps/panel/components/features/background/HeartbeatStatus.tsx",
+    "apps/panel/components/features/background/MissedBeatsList.tsx",
+    "apps/panel/components/features/background/ClockStaff.tsx",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "The /heartbeat page renders staff, state card (beating/late/stopped with waiting count, repair command + copy, hosted hint), recovery banner, missed beats with reasons and 'Testar batida agora', polling every 10 s via useBackgroundPoll. The system tasks list is not on the page: it is phase 1c-frontend scope (SystemTasksList.tsx).",
+      "paths": ["apps/panel/app/(panel)/heartbeat/page.tsx", "apps/panel/components/features/background/HeartbeatStatus.tsx"]
+    },
+    {
+      "severity": "info",
+      "summary": "ClockStaff notes open the run detail only when an onOpenRun handler is passed; HeartbeatPanel accepts onOpenRun but the server page does not pass one yet because the run detail drawer (2a) and /runs (2b) do not exist. Integration should wire it once the drawer lands.",
+      "paths": ["apps/panel/components/features/background/ClockStaff.tsx", "apps/panel/components/features/background/HeartbeatStatus.tsx"]
+    },
+    {
+      "severity": "info",
+      "summary": "Browser smoke on the real panel (AC-pv-03/04/05 evidence column) and the heartbeat.json walkthrough were not run here; the walkthrough file is assigned to phase 1c-frontend and the smoke needs the backend router (1d) and the bench.",
+      "paths": [".aioson/qa/walkthroughs/play-vivo/heartbeat.json"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/clock-staff.test.ts (apps/panel)",
+      "result": "PASS 9/9",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-dev/clock-staff.log"
+    },
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/lib/background-heartbeat.test.ts (apps/panel)",
+      "result": "PASS 18/18 (AC-pv-03 three states + repair copy, AC-pv-04 recovered/skipped, AC-pv-05 test beat time/response + missed reasons)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-dev/bg-heartbeat.log"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "PASS exit 0 — 53 files, 779 tests (includes two-channel-curation with the new shell.nav keys)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-dev/panel-test.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit (apps/panel)",
+      "result": "PASS exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-1b-frontend-dev/typecheck.log"
+    },
+    {
+      "kind": "rules",
+      "command": "aioson rules:check . --changed",
+      "result": "No findings for the unit's files after splitting ClockStaff/HeartbeatStatusCard and translating comments to English"
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "HeartbeatPanel (components/features/background/HeartbeatStatus.tsx) accepts onOpenRun(runId) and forwards it to ClockStaff; notes are role=button only when it is set. Wire it to the run detail drawer (phase 2a) — the server page cannot pass a function, so wrap it in a client component or have HeartbeatPanel open the drawer itself.",
+      "paths": ["apps/panel/components/features/background/HeartbeatStatus.tsx", "apps/panel/components/features/background/ClockStaff.tsx", "apps/panel/app/(panel)/heartbeat/page.tsx"]
+    },
+    {
+      "to": "unit:phase-1c-frontend",
+      "kind": "note",
+      "text": "app/(panel)/heartbeat/page.tsx is a server page: header (background.heartbeat.title/subtitle) + <HeartbeatPanel initialStatus initialStaff initialError />. Add the system tasks section after HeartbeatPanel. i18n lives under background.heartbeat.* (state, test, details, sources, missed.reasons, staff.status); add background.systemTasks.* as a sibling, keeping key parity (background-heartbeat.test.ts checks pt-BR/en parity of background.heartbeat).",
+      "paths": ["apps/panel/app/(panel)/heartbeat/page.tsx", "apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "Added shell.nav.heartbeat ('Marca-passo'/'Heartbeat') and shell.nav.groups.background ('Trabalho de fundo'/'Background work') to both bundles, as requested by phase-1a-frontend. A later /runs nav item needs shell.nav.runs in both bundles.",
+      "paths": ["apps/panel/i18n/messages/pt-BR.json", "apps/panel/i18n/messages/en.json"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "UI assumes IF-pv-03 missed reasons core_unreachable | core_restart | no_beat (anything else renders 'Motivo desconhecido') and run statuses from apps/core/src/background/types.ts. Deferred capability evidence: browser smoke of AC-pv-03/04/05 on the real panel and AC-pv-01/02/48 installer checks are not covered by this unit.",
+      "paths": ["apps/panel/components/features/background/MissedBeatsList.tsx", "apps/panel/components/features/background/ClockStaff.tsx"]
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "feature": "play-vivo",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Os artefatos das sete fases existem (motor, tela, marca-passo, agendas, workers, filas, migrations 0027 a 0030 nos três conjuntos, bg-probe e scripts da bancada) e os roteiros de navegador são JSON válido",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs');const files=['packages/shared/src/background/cron.ts','packages/shared/src/manifest/background-declarations.ts','apps/core/src/background/engine.ts','apps/core/src/background/run-store.ts','apps/core/src/background/run-queries.ts','apps/core/src/background/heartbeat.ts','apps/core/src/background/declarations.ts','apps/core/src/background/worker-supervisor.ts','apps/core/src/background/queue-service.ts','apps/core/src/api/routers/background-runs.ts','apps/core/src/api/routers/app-schedules.ts','apps/core/src/api/routers/app-workers.ts','apps/core/src/api/routers/app-queues.ts','apps/panel/app/(panel)/runs/page.tsx','apps/panel/app/api/heartbeat/route.ts','docker/dev-vps/marketplace/apps/bg-probe/manifest.json','docker/dev-vps/marketplace/apps/bg-probe@0.1.1/manifest.json','docker/dev-vps/marketplace/apps/bg-probe@0.2.0/manifest.json','apps/core/scripts/seed-background-runs.mjs','apps/core/scripts/harness-smoke-play-vivo.mjs'];for(const set of ['migrations','migrations-mysql','migrations-postgresql'])for(const m of ['0027_background_engine','0028_app_background_limits','0029_background_workers','0030_background_queues'])files.push('apps/core/prisma/'+set+'/'+m+'/migration.sql');const missing=files.filter((f)=>!fs.existsSync(f));if(missing.length)throw new Error('missing: '+missing.join(', '));const dir='.aioson/qa/walkthroughs/play-vivo';const scripts=fs.readdirSync(dir).filter((f)=>f.endsWith('.json'));if(scripts.length<7)throw new Error('expected seven walkthroughs, got '+scripts.length);for(const f of scripts)JSON.parse(fs.readFileSync(dir+'/'+f,'utf8'));console.log('files ok:',files.length,'walkthroughs:',scripts.length)\""
+    },
+    {
+      "id": "C2",
+      "description": "Suítes do shared, do core, do painel e do hosting verdes (cron, declarações, motor, plano por política, saída, consultas da tela, marca-passo, agendas, limites, workers, filas, ciclo de vida e telas)",
+      "assertion": "unit and integration suites pass",
+      "binary": true,
+      "verification": "pnpm test"
+    },
+    {
+      "id": "C3",
+      "description": "AC-pv-49: com 129.600 execuções de uma agenda de um minuto em 90 dias semeadas no MariaDB do docker/dev-vps, a primeira página de Execuções, cada filtro (estado, origem, app, texto), o carregar mais e o aviso de novas respondem em até 2 s pela consulta do core implantado",
+      "assertion": "every measured list query <= 2000 ms",
+      "binary": true,
+      "verification": "node apps/core/scripts/seed-background-runs.mjs"
+    },
+    {
+      "id": "RG-build",
+      "description": "Tipos e build de produção dos workspaces passam",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "pnpm typecheck && pnpm build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "Migrations do core aplicam do zero até 0030_background_queues em MariaDB e Postgres descartáveis",
+      "assertion": "migrations apply cleanly",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0030_background_queues"
+    },
+    {
+      "id": "RG-boot",
+      "description": "O core do Play em VPS responde em 127.0.0.1:5181/health de dentro do container e o painel responde 200 em /login pelo Caddy em HTTPS (IPv4, ou [::1] quando um servidor local ocupa o :443 do host)",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-play-vivo.mjs --part=boot"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "No docker/dev-vps com o bg-probe 0.1.0 rodando, num Chromium de CDP aberto pela bancada: a tela Execuções em desktop e a 360 px (pauta, quatro blocos, filtros, detalhe com Retentar agora, estados), a retentativa auditada como background_owner_action e o canário do segredo do app ausente de logs, auditoria, saídas e processos",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-play-vivo.mjs --part=runs"
+    }
+  ]
+}

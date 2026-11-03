@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "e9ccde3e-715a-4648-81e1-d1a170329b71",
+  "agent": "qa",
+  "host": "codex",
+  "model_requested": "gpt-6-luna",
+  "model_resolved": "gpt-6-luna",
+  "model_resolution_strategy": "exact_slug",
+  "reasoning_effort": "max",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "started_at": "2026-10-02T00:35:38Z",
+  "finished_at": "2026-10-02T00:55:46Z",
+  "verdict": "PASS",
+  "lane": "frontend",
+  "write_paths": [
+    "apps/panel/app/?panel?/**",
+    "apps/panel/app/globals.css",
+    "apps/panel/components/features/background/**",
+    "apps/panel/components/ui/drawer.tsx",
+    "apps/panel/components/features/Sidebar.tsx",
+    "apps/panel/components/features/ShellLayout.tsx",
+    "apps/panel/lib/background-actions.ts",
+    "apps/panel/lib/background-format.ts",
+    "apps/panel/lib/background-view.ts",
+    "apps/panel/lib/nav-items.ts",
+    "apps/panel/i18n/messages/pt-BR.json",
+    "apps/panel/i18n/messages/en.json",
+    "apps/panel/tests/lib/two-channel-curation.test.ts",
+    "apps/panel/tests/lib/nav-active-state.test.ts",
+    "apps/panel/tests/lib/background-heartbeat.test.ts",
+    "apps/panel/tests/lib/clock-staff.test.ts",
+    "apps/panel/tests/lib/background-actions.test.ts",
+    "apps/panel/tests/lib/background-format.test.ts",
+    "apps/panel/tests/lib/background-system-tasks.test.ts",
+    "apps/panel/tests/lib/background-runs-screen.test.ts",
+    "apps/panel/tests/lib/run-detail-drawer.test.ts",
+    "apps/panel/tests/lib/shell-responsive-nav.test.ts",
+    "apps/panel/tests/lib/attention-block.test.ts",
+    "apps/panel/tests/lib/app-schedules-tab.test.ts",
+    "apps/panel/tests/lib/app-limits-drawer.test.ts",
+    "apps/panel/tests/lib/app-workers-tab.test.ts",
+    "apps/panel/tests/lib/app-queues-tab.test.ts",
+    ".aioson/qa/walkthroughs/play-vivo/**"
+  ],
+  "corrections": [
+    {
+      "path": "apps/panel/components/features/background/RunDetailDrawer.tsx",
+      "summary": "Tag loaded detail to the selected run ID, ignore superseded fetch responses, and keep previous detail/actions hidden while the selected run loads."
+    },
+    {
+      "path": "apps/panel/tests/lib/run-detail-drawer.test.ts",
+      "summary": "Add an AC-pv-23 regression assertion for ready/error results belonging to a different selected run ID."
+    }
+  ],
+  "findings": [
+    {
+      "severity": "low",
+      "cap": "CAP-pv-runs-screen",
+      "ac": "AC-pv-22, AC-pv-23, AC-pv-42",
+      "path": "apps/panel/i18n/messages/pt-BR.json, apps/panel/i18n/messages/en.json",
+      "summary": "The implementer report says the run/state locale keys are absent and requests phase-2b additions. Current bundles contain all 70 checked nonempty keys used by this unit in both locales, so that reported gap is stale in the current worktree and does not reproduce."
+    }
+  ],
+  "messages": [
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Both locale bundles currently contain the run/state keys checked for this unit; reconcile the implementer request for duplicate phase-2b additions. The AC-pv-22/23/42/44 browser smoke and nested cancel-confirm Escape check (Escape closes confirmation while leaving the drawer open) remain integration checks; this local suite does not exercise that browser sequence.",
+      "paths": [
+        "apps/panel/i18n/messages/pt-BR.json",
+        "apps/panel/i18n/messages/en.json",
+        "apps/panel/components/features/background/RunDetailDrawer.tsx",
+        ".aioson/qa/walkthroughs/play-vivo/runs-screen.json"
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run tests/lib/run-detail-drawer.test.ts",
+      "result": "exit 0; 1 file and 21 tests passed after correction",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-frontend-qa/focused.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-frontend-qa/focused.exit"
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/panel test",
+      "result": "exit 0; 56 files and 823 tests passed",
+      "exit_code": 0,
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-frontend-qa/panel-test.log",
+      "exit_marker": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-frontend-qa/panel-test.exit"
+    },
+    {
+      "kind": "inspection",
+      "path": "apps/panel/i18n/messages/pt-BR.json, apps/panel/i18n/messages/en.json",
+      "result": "Read-only key audit found all 70 nonempty state, status, filter, list, and detail keys used by this unit in both bundles."
+    },
+    {
+      "kind": "inspection",
+      "path": "apps/panel/components/features/background/RunDetailDrawer.tsx",
+      "result": "Current rendered load is matched to selected runId; requestVersion prevents late responses from replacing a newer request."
+    }
+  ]
+}

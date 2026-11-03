@@ -1,0 +1,200 @@
+{
+  "name": "app-queues",
+  "feature": "play-vivo",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 20000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Roda no vps com o bg-probe declarando `queues: [outbox (route), jobs (worker)]` instalado e rodando, e o flow-deck sem filas. Antes do roteiro, publicar itens na outbox com a rota consumidora mandada falhar (rota do bg-probe que publica e o comando de falha da 5c-backend): ao menos 1 item precisa ter passado das 3 retentativas e estar nas falhas definitivas, e a fila precisa ter itens esperando (pausar a outbox fora do roteiro, publicar, e o roteiro retoma)."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "goto",
+      "url": "/apps/bg-probe/queues",
+      "note": "Apps › bg-probe › Filas"
+    },
+    { "do": "expect", "url": "/apps/bg-probe/queues" },
+    { "do": "snapshot", "max_lines": 60 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-background-tabs\"] a[data-tab=\"queues\"][aria-current=\"page\"]",
+      "min": 1,
+      "ac": "AC-pv-34",
+      "note": "faixa de abas com Filas atual"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-queue\"][data-name=\"outbox\"]",
+      "min": 1,
+      "ac": "AC-pv-34"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-queue\"][data-name=\"jobs\"]",
+      "min": 1,
+      "ac": "AC-pv-34",
+      "note": "a fila consumida pelo worker"
+    },
+    {
+      "do": "eval",
+      "expression": "['consumer','waiting','state'].every((f) => document.querySelector('[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-field=\"' + f + '\"]')?.textContent?.trim())",
+      "equals": true,
+      "ac": "AC-pv-34",
+      "note": "consumidor, itens esperando e estado"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-name=\"outbox\"] [data-testid=\"queue-dead-item\"]')].some((li) => /\\d{2}:\\d{2} · .+ · .+/.test(li.textContent || ''))",
+      "equals": true,
+      "ac": "AC-pv-34",
+      "note": "falha definitiva com horário, item e erro"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-act=\"pause-queue\"], [data-testid=\"app-queue\"][data-name=\"outbox\"] [data-act=\"resume-queue\"]",
+      "ac": "AC-pv-35",
+      "note": "Pausar ou Retomar pede confirmação no modal do design system"
+    },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"]",
+      "min": 1,
+      "ac": "AC-pv-35"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-cancel\"]",
+      "ac": "AC-pv-35",
+      "note": "cancelar fecha sem mudar o estado"
+    },
+    { "do": "wait", "ms": 1000 },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-act=\"pause-queue\"], [data-testid=\"app-queue\"][data-name=\"outbox\"] [data-act=\"resume-queue\"]",
+      "ac": "AC-pv-35"
+    },
+    { "do": "wait", "ms": 1200, "note": "o botão de confirmar arma depois de um instante" },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]", "ac": "AC-pv-35" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"queue-result\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-35"
+    },
+    { "do": "snapshot", "max_lines": 40 },
+    {
+      "do": "eval",
+      "expression": "(() => { const items = [...document.querySelectorAll('[data-name=\"outbox\"] [data-testid=\"queue-dead-item\"]')]; window.__pvQueueDeadBefore = items.length; window.__pvDiscardedDeadId = items[0]?.querySelector('[data-act=\"discard-dead\"]')?.dataset.id; return items.length; })()",
+      "note": "contagem de falhas antes de descartar (comparar com o próximo eval)"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-testid=\"queue-dead-item\"]:first-child [data-act=\"discard-dead\"]",
+      "ac": "AC-pv-35",
+      "note": "Descartar pede confirmação destrutiva e remove só aquele item"
+    },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"]",
+      "min": 1,
+      "ac": "AC-pv-35"
+    },
+    { "do": "wait", "ms": 1200 },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]", "ac": "AC-pv-35" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-name=\"outbox\"] [data-testid=\"queue-dead-item\"]').length === window.__pvQueueDeadBefore - 1 && !document.querySelector('[data-name=\"outbox\"] [data-act=\"discard-dead\"][data-id=\"' + window.__pvDiscardedDeadId + '\"]')",
+      "equals": true,
+      "ac": "AC-pv-35",
+      "note": "uma falha a menos que a contagem anterior"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-act=\"reprocess-queue\"]",
+      "ac": "AC-pv-35",
+      "note": "Reprocessar falhas devolve as falhas restantes para a fila (exige ao menos 2 falhas no preparo)"
+    },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"queue-result\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-35"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-act=\"pause-queue\"]",
+      "ac": "AC-pv-35",
+      "note": "pausa de novo para segurar itens esperando antes de esvaziar"
+    },
+    { "do": "wait", "ms": 1200 },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]", "ac": "AC-pv-35" },
+    {
+      "do": "wait",
+      "ms": 20000,
+      "note": "FORA DO ROTEIRO, agora: publicar 3 itens na outbox pausada com o segredo do bg-probe (curl -X POST http://127.0.0.1:5181/background/v1/queues/outbox/items dentro do vps). Pausada aceita e não entrega."
+    },
+    { "do": "goto", "url": "/apps/bg-probe/queues" },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-queue\"][data-name=\"outbox\"][data-state=\"paused\"]",
+      "min": 1,
+      "ac": "AC-pv-35",
+      "note": "pausada, com itens esperando"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-act=\"purge-queue\"]",
+      "ac": "AC-pv-35",
+      "note": "Esvaziar pede confirmação destrutiva"
+    },
+    {
+      "do": "expect",
+      "target": "dialog[data-open=\"true\"] [data-testid=\"background-confirm\"][data-destructive=\"true\"]",
+      "min": 1,
+      "ac": "AC-pv-35"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('dialog[data-open=\"true\"] [data-testid=\"background-confirm\"]')?.textContent?.includes('não podem ser recuperados') ?? false",
+      "equals": true,
+      "ac": "AC-pv-35"
+    },
+    { "do": "wait", "ms": 1200 },
+    { "do": "click", "target": "css=dialog[data-open=\"true\"] [data-act=\"confirm-ok\"]", "ac": "AC-pv-35" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"queue-result\"][data-outcome=\"ok\"]",
+      "min": 1,
+      "ac": "AC-pv-35",
+      "note": "a mensagem diz quantos itens saíram; a auditoria registra a mesma contagem"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-testid=\"app-queue\"][data-name=\"outbox\"] [data-field=\"waiting\"]')?.textContent?.includes('0') ?? false",
+      "equals": true,
+      "ac": "AC-pv-35"
+    },
+    { "do": "snapshot", "max_lines": 40 },
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck/queues",
+      "note": "app 2.0 sem filas declaradas"
+    },
+    {
+      "do": "expect",
+      "target": "[data-testid=\"app-queues-empty\"][data-state=\"empty\"]",
+      "min": 1,
+      "ac": "AC-pv-36"
+    },
+    { "do": "snapshot", "max_lines": 30 }
+  ]
+}

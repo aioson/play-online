@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "cc979828-5d3b-4bed-b340-29e7b4015077",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-2a-backend",
+  "started_at": "2026-10-02T01:18:00Z",
+  "finished_at": "2026-10-02T01:27:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/background/run-queries.ts",
+    "apps/core/tests/background/run-queries.test.ts",
+    "apps/core/src/background/attention.ts",
+    "apps/core/tests/background/attention.test.ts",
+    "apps/core/src/api/routers/background-runs.ts",
+    "apps/core/tests/api/background-runs-router.test.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "title": "worker_crash_loop attention item deferred to Phase 4",
+      "detail": "attention.ts declares the worker_crash_loop kind and its actions (restart, keep_stopped, view_logs) but only produces run_failed and domain_http_only items, as the Phase 2 plan section excludes the worker item (Phase 4).",
+      "paths": ["apps/core/src/background/attention.ts"]
+    },
+    {
+      "severity": "info",
+      "title": "summary.queues is an empty record",
+      "detail": "backgroundRuns.summary fills heartbeat {state, missedLast24h} and schedules {schedules, apps, nextHourRuns}; queues is {} until the queues phase. The panel already treats these parts as open records.",
+      "paths": ["apps/core/src/api/routers/background-runs.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "PASS",
+      "detail": "exit 0; 111 files passed, 5 skipped; 1088 tests passed, 14 skipped. run-queries.test.ts 14, attention.test.ts 10, background-runs-router.test.ts 11.",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-2a-backend-dev/core-test.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p apps/core",
+      "result": "PASS",
+      "detail": "exit 0"
+    },
+    {
+      "kind": "ac",
+      "ac": ["AC-pv-22"],
+      "detail": "run-queries.test.ts: status/origin/app/text filters (name, schedule route, failure reason, output), q>200 refused, total, 20-per-page id cursor stable under new arrivals, countNewer under filters."
+    },
+    {
+      "kind": "ac",
+      "ac": ["AC-pv-23", "AC-pv-45"],
+      "detail": "background-runs-router.test.ts: retry only on failed via the real BackgroundEngine (new run trigger=retry), cancel queued and running (aborted, 'Cancelada pelo dono.'), CONFLICT/NOT_FOUND paths, background_owner_action audit with session actor (body actorUserId ignored), UNAUTHORIZED without X-Internal-Auth on all six procedures."
+    },
+    {
+      "kind": "ac",
+      "ac": ["AC-pv-21"],
+      "detail": "attention.test.ts: final failure (failed/timed_out) listed with retry+view_output, cleared by the next success, a new failure reopens a single item, retrying/running ignored, domain http_only_fallback listed with view_task until issued or removed, empty when nothing is wrong."
+    }
+  ],
+  "messages": [
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "backgroundRuns router registered at appRouter.backgroundRuns as consumed by apps/panel/lib/background-actions.ts. list {status?,origin?,appSlug?,q? (max 200),cursor?,limit default 20, max 100} -> {items,total,nextCursor}; countNewer {afterId,...filters} -> {count}; get {id} -> RunDetail (dates ISO, target, timezone, timeoutSeconds, failureReason, httpStatus, output, outputTruncated, policies|null), NOT_FOUND when unknown; retry/cancel {id,actorUserId?} -> {ok:true,runId} (retry returns the NEW run id; CONFLICT when the state does not allow it; author taken from the x-actor-user session header). summary -> {attention:[{kind,target,actions,runId?,appSlug?,origin?,status?,since}], heartbeat:{state,missedLast24h}, schedules:{schedules,apps,nextHourRuns}, queues:{}}.",
+      "paths": ["apps/core/src/api/routers/background-runs.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Deferred integration evidence not covered by this unit: AC-pv-19/20/21/22/23/42/43/44 browser smoke on the vps bench (runs-screen.json walkthrough, forced cert_retry failure appearing in 'Precisa de você'), audit rows of background_owner_action for retry/cancel against MariaDB, AC-pv-49 performance (Phase 7). The text filter uses Prisma contains (LIKE) on MariaDB, case-insensitive under the default collation; on Postgres it is case-sensitive. worker_crash_loop items arrive in Phase 4; summary.queues is filled by the queues phase.",
+      "paths": ["apps/core/src/background/attention.ts", "apps/core/src/background/run-queries.ts"]
+    }
+  ]
+}

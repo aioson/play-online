@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "feature": "play-vivo",
+  "run_id": "013820fd-cb6d-40fb-bc02-5cc4d85148b3",
+  "attempt_id": "0e4784de-8eac-49ab-b677-191663f88527",
+  "agent": "dev",
+  "host": "claude",
+  "model_requested": "claude-opus-5-5",
+  "model_resolved": "claude-opus-5-5",
+  "model_resolution_strategy": "unverified_literal",
+  "reasoning_effort": "medium",
+  "manifest_digest": "7de33ac93ee9c2155b28331116af68f1e066f265e9ba6c11844b33b6571828b1",
+  "writable_roots": [],
+  "lane": "backend",
+  "write_paths": ["apps/core/**", "packages/shared/**", "apps/hosting/**", "scripts/**", "docker/**", "docs/installation.md", ".github/workflows/ci.yml", "pnpm-lock.yaml", ".aioson/docs/integrations/play-online-vps-catalog.md", ".aioson/docs/integrations/ecossistema-play-online.md", ".aioson/plans/play-vivo/harness-contract.json", "apps/panel/app/api/heartbeat/route.ts", "apps/panel/app/api/health/route.ts", "apps/panel/lib/probe-auth.ts", "apps/panel/tests/lib/heartbeat-route.test.ts"],
+  "unit": "phase-3e-backend",
+  "started_at": "2026-10-02T01:58:00Z",
+  "finished_at": "2026-10-02T02:09:00Z",
+  "verdict": "PASS",
+  "files_changed": [
+    "apps/core/src/api/routers/app-schedules.ts",
+    "apps/core/src/api/routers/_root.ts",
+    "apps/core/src/api/services.ts",
+    "apps/core/tests/api/app-schedules-router.test.ts",
+    "apps/core/tests/background/app-schedule-integration.test.ts"
+  ],
+  "findings": [
+    {
+      "severity": "info",
+      "summary": "New router appSchedules (list, runNow, pause, resume, adjust, limits.get, limits.set), mounted in _root.ts. Errors are mapped as follows: unknown app or schedule → NOT_FOUND; runNow on a paused schedule, or resume on a schedule paused by a limit → CONFLICT; ScheduleAdjustError and AppLimitsError → BAD_REQUEST with one line per field in the form '<field>: <message>'. The actor comes from ctx.actor through requireActorUserId; a body actorUserId is accepted but ignored.",
+      "paths": ["apps/core/src/api/routers/app-schedules.ts", "apps/core/src/api/routers/_root.ts"]
+    },
+    {
+      "severity": "info",
+      "summary": "buildServices now wires the background pieces. The engine gets executors.app = AppRouteCaller.executor(), which reads the app port from app_ports and the secret from the app's .env (AppSecretReader), with reservedPorts [corePort, 2019]. The engine also gets loadMaxConcurrentRuns = createConcurrencyLimitLoader(PrismaAppLimitsStore). BackgroundServices gains scheduleService (ScheduleService) and limits (AppLimitsService). LifecycleInstall and LifecycleUpdate both receive background: { declarations: DeclarationSync(PrismaDeclarationStore, recalculateLimits → appLimits.recalculate), corePort }. New BuildServicesOptions: corePort (defaults to INTERNAL_API_PORT, then 5181) and appRouteFetch (a test seam).",
+      "paths": ["apps/core/src/api/services.ts"]
+    },
+    {
+      "severity": "low",
+      "summary": "services-factory.ts is outside this unit, so it does not pass corePort yet. buildServices falls back to process.env.INTERNAL_API_PORT, then 5181. That matches cli/config.ts unless the port was set only in the .env file that loadCliConfig merges. In that case PLAY_BACKGROUND_URL and the reserved port could point at 5181 instead of the real port.",
+      "paths": ["apps/core/src/cli/services-factory.ts"]
+    }
+  ],
+  "evidence": [
+    {
+      "kind": "test",
+      "command": "npx vitest run tests/api/app-schedules-router.test.ts tests/background/app-schedule-integration.test.ts (apps/core)",
+      "result": "exit 0; 2 files, 19 tests passed (before adding the wiring test)",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3e-backend-dev/focused.log",
+      "ac": ["AC-pv-27", "AC-pv-29", "AC-pv-30", "AC-pv-40", "AC-pv-45"]
+    },
+    {
+      "kind": "test",
+      "command": "pnpm --filter @aioson-play-online/core test",
+      "result": "exit 0; 120 files passed, 5 skipped; 1202 tests passed, 14 skipped. app-schedules-router: 15 tests; app-schedule-integration: 5 tests",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3e-backend-dev/coretest.log"
+    },
+    {
+      "kind": "typecheck",
+      "command": "npx tsc --noEmit -p . (apps/core)",
+      "result": "exit 0",
+      "log": ".aioson/runtime/execution-temp/play-vivo/013820fd-cb6d-40fb-bc02-5cc4d85148b3/phase-3e-backend-dev/typecheck2.log"
+    },
+    {
+      "kind": "note",
+      "summary": "AC-pv-27 integration test setup: the app executor comes from the real buildServices composition. It runs inside a real BackgroundEngine over an in-memory run store, and the target is a real HTTP app bound to a marketplace-pool port that refuses calls without the Bearer secret. The tests prove four things: tick calls POST /api/cron/tick at its minute with Bearer <secret>; a missing secret, or another app's secret, produces no request and a failed run; the secret never appears in the run output or the audit, even when the app echoes it; and runNow lands in the current minute."
+    }
+  ],
+  "messages": [
+    {
+      "to": "lane:frontend",
+      "kind": "contract_change",
+      "text": "appSchedules is live with these shapes. list {slug} → rows {id, name, route, method, cron, every, timezone, missed, overlap, timeoutSeconds, nextRunAt, lastRun, state, pausedReason}; missed and overlap are always present, which answers the 3a question. runNow → {ok:true, runId}. pause, resume and adjust → {ok:true}. limits.get {slug} → {maxSchedules, minIntervalMinutes, maxConcurrentRuns, inUse, pausedByLimit}. limits.set {slug, maxSchedules, minIntervalMinutes, maxConcurrentRuns, actorUserId?} → {ok:true, limits: <same view>}. Validation errors are BAD_REQUEST whose message has one line per field, '<field>: <pt-BR message>', with field one of maxSchedules, minIntervalMinutes or maxConcurrentRuns (adjust uses timezone, missed or overlap); split on newline and ': ' to place each message on its field. runNow on a paused schedule, and resume on a schedule paused by a limit, return CONFLICT.",
+      "paths": ["apps/core/src/api/routers/app-schedules.ts", "apps/panel/lib/background-actions.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "Pass corePort: config.internalApiPort into buildServices from apps/core/src/cli/services-factory.ts; that file was outside this unit. Until it is passed, buildServices falls back to process.env.INTERNAL_API_PORT, then 5181.",
+      "paths": ["apps/core/src/cli/services-factory.ts", "apps/core/src/api/services.ts"]
+    },
+    {
+      "to": "integration",
+      "kind": "note",
+      "text": "The 3c and 3d wiring requests are now done in services.ts: app executor, ScheduleService, AppLimitsService, DeclarationSync, and install/update background deps. Still deferred for the capability: the browser smoke for AC-pv-29, AC-pv-30, AC-pv-32 and AC-pv-40 on the vps bench (walkthrough app-schedules.json), the curl check of bg-probe /api/calls showing one Bearer call per minute, and pnpm typecheck across the whole workspace (only apps/core tsc was run here).",
+      "paths": ["apps/core/src/api/services.ts", ".aioson/qa/walkthroughs/play-vivo/app-schedules.json"]
+    }
+  ]
+}

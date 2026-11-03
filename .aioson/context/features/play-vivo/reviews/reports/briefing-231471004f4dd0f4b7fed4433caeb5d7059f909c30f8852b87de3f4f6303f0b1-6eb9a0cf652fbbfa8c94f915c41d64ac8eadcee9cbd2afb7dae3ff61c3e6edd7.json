@@ -1,0 +1,191 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:231471004f4dd0f4b7fed4433caeb5d7059f909c30f8852b87de3f4f6303f0b1",
+  "feature_slug": "play-vivo",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/play-vivo/briefings.md",
+    "sha256": "f1dab6b7c6e4e9fe3beb95fe51a9fd6332b47f648574fd709872b140694cc937"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Two passes over the play-vivo umbrella briefing. Three gaps were repaired in the artifact (upgrade path for existing VPS installs, app-uninstall effect on schedules and run history, missing value test for end-customer schedules). Two owner decisions remain material before Product: how the generic server-jobs layer reconciles with RULE-refound-04 and the PaaS freeze, and whether Wave 1 starts before the failing refoundation and deploy-channel QA close. Visual authority for the new surfaces and second-voice feasibility are routed to their downstream owners.",
+  "findings": [
+    {
+      "id": "REVIEW-PV-001",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Owner decision D2 puts generic server jobs in scope, which contradicts the 2026-09-03 audit exclusion (R1-C-2) and needs reconciliation with RULE-refound-04 (no IDE/terminal in the panel) and the refoundation PaaS freeze.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Context, decision D2; Open question 1; Risks, business viability and security."
+        },
+        {
+          "type": "artifact",
+          "path": "researchs/play-online-gap-audit-2026/summary.md",
+          "detail": "Section 5 lists 'cron para o usuário' as Risk 2 of the refoundation (R1-C-2)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "RULE-refound-04 at line 134: the panel does not embed a development IDE or terminal."
+        },
+        {
+          "type": "decision",
+          "detail": "Owner answered 'Todas as opções' to the frontier question on 2026-10-01."
+        }
+      ],
+      "impact": "Without a written amendment, the Wave 4 PRD would violate an approved invariant, or the server-jobs promise would be silently dropped.",
+      "recommendation": "Owner confirms through @product whether server jobs fit RULE-refound-04 as non-interactive commands, or amends the rule, before the Wave 4 PRD.",
+      "alternatives": [
+        "Keep server jobs limited to an allow-list of commands",
+        "Defer server jobs and ship app-declared schedules and owner automations first"
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Remote code execution surface if a panel session is stolen; mitigations listed in Risks need @pentester review."
+    },
+    {
+      "id": "REVIEW-PV-002",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Sequencing against open work is undecided: refoundation and project-deploy-channel are qa_failed and gateway-ia-central is at phase 1 of 4, while the briefing opens seven waves.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/features.md",
+          "detail": "play-online-refoundation in_progress, project-deploy-channel qa_failed, gateway-ia-central in_progress."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Open question 17; Risks, focus."
+        }
+      ],
+      "impact": "Starting Wave 1 in parallel dilutes delivery and can stack a third QA failure; waiting delays the atendimento and Business Kit unblock.",
+      "recommendation": "Wave 1 does not depend on the failing features and also fixes existing debt; recommend starting it after the owner explicitly accepts the parallel load.",
+      "alternatives": [
+        "Close refoundation QA first, then Wave 1",
+        "Run Wave 1 in parallel with gateway phases"
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Context switching across four open features."
+    },
+    {
+      "id": "REVIEW-PV-003",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Wave 1 only mentioned install.sh, leaving existing VPS installations without the heartbeat after upgrade.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Theme Onda 1 now includes installing the heartbeat through the panel update path."
+        }
+      ],
+      "impact": "Every Play installed before the feature would silently lack scheduling.",
+      "recommendation": "Repaired in the artifact; Product turns it into an acceptance row.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "briefing",
+      "residual_risk": "Upgrade mechanics belong to @architect."
+    },
+    {
+      "id": "REVIEW-PV-004",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "The briefing did not say what happens to schedules, queues, workers and run history when an app is uninstalled.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Theme Onda 2 now applies the pre-made hard-delete rule with app_id = NULL to run history."
+        }
+      ],
+      "impact": "Orphan schedules could keep firing against a removed app.",
+      "recommendation": "Repaired in the artifact, aligned with the pre-made audit decision.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "briefing",
+      "residual_risk": "Product may choose a different retention for runs."
+    },
+    {
+      "id": "REVIEW-PV-005",
+      "lens": "assumptions",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "End-customer smart schedules (Wave 5) rested only on the owner's intuition with no assumption test.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Open question 19 adds a testable interview with 3 to 5 customers before the Wave 5 PRD."
+        }
+      ],
+      "impact": "Wave 5 could be built for demand that does not exist.",
+      "recommendation": "Repaired by adding a classified testable question with owner and path.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "briefing",
+      "residual_risk": "The test has not run yet."
+    },
+    {
+      "id": "REVIEW-PV-006",
+      "lens": "user-value",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "New visible surfaces (executions, automations, approvals, notifications, mobile shell) have an identity record but no owned prototype; CAP-pp-mobile-shell was deferred without an owner.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-painel-peles.md",
+          "detail": "CAP-pp-mobile-shell deferred at line 70."
+        },
+        {
+          "type": "command",
+          "command": "aioson verify:artifact . --kind=briefing --slug=play-vivo --advisory",
+          "status": "recorded",
+          "detail": "Warns that briefing:approve refuses until @refiner builds prototype.html."
+        }
+      ],
+      "impact": "Product would write acceptance rows for screens nobody has seen.",
+      "recommendation": "@refiner runs the visual exploration or prototype from identity.md before approval, as gap G7 records.",
+      "alternatives": [
+        "Record prototype: not_applicable for Waves 1 and 2 only and prototype Waves 3 and 4 later"
+      ],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Mobile usability of approvals remains untested until the prototype exists."
+    },
+    {
+      "id": "REVIEW-PV-007",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Single-voice briefing: feasibility claims for the database-backed queue (row locking, hosted heartbeat, workers without ports) have no engineering second voice yet.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-vivo/briefings.md",
+          "detail": "Risks, value and technical feasibility; solution-options.md Option A risk."
+        }
+      ],
+      "impact": "Effort for Waves 1 and 2 may be underestimated.",
+      "recommendation": "@product consults @sheldon during PRD enrichment on the engine and quota model.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "MariaDB minimum version for SKIP LOCKED not yet confirmed against install.sh."
+    }
+  ],
+  "completed_at": "2026-10-01T18:40:00.000Z"
+}
