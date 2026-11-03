@@ -17,10 +17,17 @@ import {
   blockedRouteId,
   buildBlockedRoute,
   buildNotFoundRoute,
+  buildPublicAiHttpDenyRoute,
+  buildPublicAiRoute,
   buildTenantRoutes,
   EdgeRouter,
+  HOSTING_AI_PUBLIC_HOST,
+  HOSTING_AI_PUBLIC_PORT,
   isHostAllowed,
   NOT_FOUND_ROUTE_ID,
+  PUBLIC_AI_HTTP_DENY_ROUTE_ID,
+  PUBLIC_AI_PATHS,
+  PUBLIC_AI_ROUTE_ID,
   tenantContainerName,
   tenantPanelHost,
   tenantPanelRouteId,
@@ -337,6 +344,78 @@ describe('isHostAllowed — a certificate follows a registration (RULE-cloud-13)
     expect(tenantSlugForHost(`${SLUG}.${BASE}`, BASE)).toBe(SLUG);
     expect(tenantSlugForHost('loja.cliente.com', BASE)).toBeNull();
     expect(tenantSlugForHost(BASE, BASE)).toBeNull();
+  });
+});
+
+// ---- Public AI gateway (gateway-ia-central Phase 3) ------------------------------
+
+describe('o gateway de IA público na borda (AC-gic-02, RULE-gic-19)', () => {
+  const AI_HOST = 'ia.aioson.com';
+
+  it('AC-gic-02: só os caminhos de app vão para o hosting-ai; o resto do host é 404 sem proxy', () => {
+    const route = buildPublicAiRoute({ hostname: 'IA.aioson.com.' });
+    expect(route['@id']).toBe(PUBLIC_AI_ROUTE_ID);
+    expect(hostsOf(route)).toEqual([AI_HOST]);
+
+    const subroute = handlerNamed(route, 'subroute') as {
+      routes: Array<{ match?: Array<{ path?: string[] }>; handle: Array<{ handler: string; status_code?: number; upstreams?: { dial: string }[] }> }>;
+    };
+    const [allowed, fallback] = subroute.routes;
+    expect(allowed!.match![0]!.path).toEqual([...PUBLIC_AI_PATHS]);
+    expect(allowed!.handle[0]!.upstreams).toEqual([{ dial: `${HOSTING_AI_PUBLIC_HOST}:${HOSTING_AI_PUBLIC_PORT}` }]);
+    expect(fallback!.match).toBeUndefined();
+    expect(fallback!.handle).toEqual([{ handler: 'static_response', status_code: 404 }]);
+
+    // Nada de admin, de emissão por pts1 ou de tenant na lista — nem por prefixo.
+    for (const path of PUBLIC_AI_PATHS) {
+      expect(path.startsWith('/admin')).toBe(false);
+      expect(path).not.toBe('/ai/credentials');
+      expect(path.includes('*')).toBe(false);
+    }
+    // E o hosting-api nunca é o destino.
+    expect(JSON.stringify(route)).not.toContain('hosting-api');
+  });
+
+  it('AC-gic-02: HTTP simples no host do gateway é 403 sem corpo e sem proxy', () => {
+    const deny = buildPublicAiHttpDenyRoute(AI_HOST);
+    expect(deny['@id']).toBe(PUBLIC_AI_HTTP_DENY_ROUTE_ID);
+    expect(deny.match).toEqual([{ host: [AI_HOST], protocol: 'http' }]);
+    expect(deny.handle).toEqual([{ handler: 'static_response', status_code: 403 }]);
+    expect(deny.terminal).toBe(true);
+  });
+
+  it('a recusa de HTTP sobe depois da rota — e fica, portanto, à frente dela', async () => {
+    const admin = new FakeEdgeAdmin();
+    const router = new EdgeRouter({ admin, baseDomain: BASE });
+
+    expect(await router.ensurePublicAi(AI_HOST)).toBe(true);
+    const posts = admin.calls.filter((call) => call.startsWith('post'));
+    expect(posts).toEqual([`post ${PUBLIC_AI_ROUTE_ID}`, `post ${PUBLIC_AI_HTTP_DENY_ROUTE_ID}`]);
+  });
+
+  it('idempotente: com as duas rotas no lugar, não publica de novo; hostname trocado republica', async () => {
+    const admin = new FakeEdgeAdmin();
+    const router = new EdgeRouter({ admin, baseDomain: BASE });
+    await router.ensurePublicAi(AI_HOST);
+    admin.calls.length = 0;
+
+    expect(await router.ensurePublicAi(AI_HOST)).toBe(false);
+    expect(admin.calls).toEqual([]);
+
+    expect(await router.ensurePublicAi('ia2.aioson.com')).toBe(true);
+    expect(hostsOf(admin.routes.get(PUBLIC_AI_ROUTE_ID)!)).toEqual(['ia2.aioson.com']);
+
+    await router.removePublicAi();
+    expect(admin.routes.size).toBe(0);
+  });
+
+  it('ask: 200 para o hostname do gateway configurado; ai.<base> sem configuração é 404', async () => {
+    const directory = directoryOf([{ slug: SLUG, hosts: [{ hostname: `${SLUG}.${BASE}`, kind: 'subdomain' }] }]);
+    expect(await isHostAllowed(directory, AI_HOST, BASE, { publicAiHostname: AI_HOST })).toBe(true);
+    expect(await isHostAllowed(directory, 'IA.aioson.com:443', BASE, { publicAiHostname: AI_HOST })).toBe(true);
+    // Sem hostname configurado, `ai.<base>` não é de ninguém — `ai` é slug reservado.
+    expect(await isHostAllowed(directory, `ai.${BASE}`, BASE)).toBe(false);
+    expect(await isHostAllowed(directory, `ai.${BASE}`, BASE, { publicAiHostname: null })).toBe(false);
   });
 });
 

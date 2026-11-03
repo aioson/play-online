@@ -95,6 +95,9 @@ model Tenant {
   lastError String? @map("last_error") @db.Text
 
   lastReconciledAt DateTime? @map("last_reconciled_at")
+  /// play-vivo (AC-pv-07) — when the reconciler last delivered a heartbeat the
+  /// instance's panel accepted. Null until the first one lands.
+  lastHeartbeatAt  DateTime? @map("last_heartbeat_at")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
@@ -118,4 +121,150 @@ model TenantHost {
 
   @@index([tenantId])
   @@map("tenant_hosts")
+}
+
+// ---- Oferta central de IA -------------------------------------------------
+// play-online-service Phase 3/4 (CAP-04, CAP-05). Aditivo: nada aqui muda o
+// diretório de tenants, e uma instalação que não usa IA do operador continua
+// com as tabelas vazias.
+
+/// Conexão LLM do operador. A chave do provedor fica cifrada em repouso com
+/// AES-256-GCM, e a chave de cifra vem do ambiente do serviço administrativo
+/// (`HOSTING_LLM_ENCRYPTION_KEY`), nunca do banco: um dump não é um vazamento.
+model LlmConnection {
+  id               String   @id @db.VarChar(64)
+  provider         String   @db.VarChar(40)
+  label            String   @db.VarChar(120)
+  model            String   @db.VarChar(120)
+  baseUrl          String?  @map("base_url") @db.VarChar(255)
+  apiKeyCiphertext String   @map("api_key_ciphertext") @db.Text
+  apiKeyIv         String   @map("api_key_iv") @db.VarChar(64)
+  apiKeyAuthTag    String   @map("api_key_auth_tag") @db.VarChar(64)
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@index([enabled])
+  @@map("llm_connections")
+}
+
+/// Credencial restrita que uma instância apresenta ao gateway. O registro
+/// existe para dar revogação por app — o HMAC sozinho não sabe ser revogado.
+model AppAiCredential {
+  id                BigInt    @id @default(autoincrement())
+  accountId         String    @map("account_id") @db.VarChar(64)
+  /// Slug do tenant hospedado; nulo numa credencial de VPS (gateway-ia-central).
+  tenantSlug        String?   @map("tenant_slug") @db.VarChar(64)
+  appSlug           String    @map("app_slug") @db.VarChar(64)
+  installationId    String    @map("installation_id") @db.VarChar(64)
+  /// `hosted` (`pac1`, rede privada) ou `vps` (`pac2`, emitida por prova de posse).
+  installationKind  String    @default("hosted") @map("installation_kind") @db.VarChar(16)
+  /// E-mail da conta, só quando a prova o trouxe — o operador vende o app (D9).
+  accountEmail      String?   @map("account_email") @db.VarChar(191)
+  /// SHA-256 da credencial emitida. A credencial em si nunca é guardada.
+  credentialHash    String    @unique @map("credential_hash") @db.VarChar(64)
+  revokedAt         DateTime? @map("revoked_at")
+  /// `ownership_lost` quando a revalidação revogou; nulo na revogação comum.
+  revokedReason     String?   @map("revoked_reason") @db.VarChar(32)
+  issuedAt          DateTime  @default(now()) @map("issued_at")
+  lastUsedAt        DateTime? @map("last_used_at")
+  lastRevalidatedAt DateTime? @map("last_revalidated_at")
+
+  @@unique([installationId, appSlug])
+  @@index([accountId])
+  @@index([installationKind, revokedAt, lastRevalidatedAt], map: "app_ai_credentials_revalidation_idx")
+  @@map("app_ai_credentials")
+}
+
+/// gateway-ia-central Phase 3 (CAP-gic-ownership-proof) — provas de posse já
+/// usadas. O `jti` como chave primária torna a prova de uso único mesmo com
+/// duas emissões simultâneas; a linha pode sair depois de `expiresAt`.
+model AiUsedProof {
+  jti            String   @id @db.VarChar(64)
+  installationId String   @map("installation_id") @db.VarChar(64)
+  expiresAt      DateTime @map("expires_at")
+  usedAt         DateTime @default(now()) @map("used_at")
+
+  @@index([expiresAt])
+  @@map("ai_used_proofs")
+}
+
+/// Saldo de respostas de IA por conta/app. Franquia do ciclo e extras vivem em
+/// colunas separadas de propósito: a renovação repõe a franquia e **não** toca
+/// os extras (AC-15, AC-20).
+model AiAccountApp {
+  id                 BigInt    @id @default(autoincrement())
+  accountId          String    @map("account_id") @db.VarChar(64)
+  appSlug            String    @map("app_slug") @db.VarChar(64)
+  cycleStart         DateTime? @map("cycle_start")
+  cycleEnd           DateTime? @map("cycle_end")
+  allowanceTotal     Int       @default(0) @map("allowance_total")
+  allowanceUsed      Int       @default(0) @map("allowance_used")
+  extraRemaining     Int       @default(0) @map("extra_remaining")
+  subscriptionActive Boolean   @default(false) @map("subscription_active")
+  /// gateway-ia-central (CAP-gic-revocation, D5): pausa do operador por
+  /// (conta, app), a mesma unidade do saldo e da assinatura. Pausar não mexe
+  /// em franquia nem extras; só recusa novas operações de IA e reservas.
+  operatorSuspendedAt DateTime? @map("operator_suspended_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+
+  @@unique([accountId, appSlug])
+  @@map("ai_account_apps")
+}
+
+/// Todo evento externo que mexe em saldo passa por aqui primeiro. `eventId` é
+/// UNIQUE: reprocessar a mesma renovação ou o mesmo pagamento não concede
+/// nada de novo (AC-10, AC-18).
+model AiLedgerEvent {
+  id         BigInt   @id @default(autoincrement())
+  eventId    String   @unique @map("event_id") @db.VarChar(128)
+  kind       String   @db.VarChar(40)
+  accountId  String   @map("account_id") @db.VarChar(64)
+  appSlug    String   @map("app_slug") @db.VarChar(64)
+  amount     Int      @default(0)
+  receivedAt DateTime @default(now()) @map("received_at")
+
+  @@index([accountId, appSlug])
+  @@map("ai_ledger_events")
+}
+
+/// Uma reserva por resposta em trânsito. Reserva não é cobrança: só a entrega
+/// comprovada liquida (AC-17), e a origem do saldo fica gravada para que uma
+/// entrega tardia liquide no ciclo em que reservou (AC-18).
+model AiReservation {
+  id            BigInt    @id @default(autoincrement())
+  reservationId String    @unique @map("reservation_id") @db.VarChar(128)
+  accountId     String    @map("account_id") @db.VarChar(64)
+  appSlug       String    @map("app_slug") @db.VarChar(64)
+  /// 'allowance' | 'extra' — de onde a unidade saiu.
+  source        String    @db.VarChar(16)
+  cycleStart    DateTime? @map("cycle_start")
+  /// 'reserved' | 'settled' | 'released'
+  state         String    @db.VarChar(16)
+  /// Id da mensagem no conector. UNIQUE por conta/app: recibo repetido não
+  /// debita duas vezes (AC-17, AC-24).
+  messageRef    String?   @map("message_ref") @db.VarChar(191)
+  createdAt     DateTime  @default(now()) @map("created_at")
+  settledAt     DateTime? @map("settled_at")
+  /// gateway-ia-central (CAP-gic-enforced-metering, OQ-4): quando esta reserva
+  /// passou a cobrir uma geração concedida. Uma reserva cobre no máximo uma.
+  generationBoundAt DateTime? @map("generation_bound_at")
+  /// A unidade foi segurada pelo próprio gateway, porque o app gerou sem ter
+  /// uma reserva viva para cobrir a geração.
+  autoHeld      Boolean   @default(false) @map("auto_held")
+
+  @@unique([accountId, appSlug, messageRef])
+  @@index([accountId, appSlug, state])
+  @@map("ai_reservations")
+}
+
+/// Cursor do feed de concessoes do aioson.com. Uma linha por origem: o
+/// consumo avanca o cursor depois de aplicar a pagina, e reprocessar e seguro
+/// porque cada evento tem id unico (AC-10, AC-18).
+model AiBillingCursor {
+  id        String   @id @db.VarChar(64)
+  cursor    String?  @db.VarChar(255)
+  syncedAt  DateTime @updatedAt @map("synced_at")
+
+  @@map("ai_billing_cursors")
 }

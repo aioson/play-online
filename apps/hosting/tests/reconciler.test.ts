@@ -20,7 +20,15 @@ import {
   tenantPanelRouteId,
   tenantRouteId,
 } from '../src/edge/routes.js';
-import { sha256, type TenantHealth, type TenantProbeLike, type TenantProbeResult } from '../src/provisioner.js';
+import {
+  sha256,
+  tenantNetworkName,
+  type TenantBeatInput,
+  type TenantBeatResult,
+  type TenantHealth,
+  type TenantProbeLike,
+  type TenantProbeResult,
+} from '../src/provisioner.js';
 import { TenantReconciler } from '../src/reconciler.js';
 import type {
   TenantDirectoryLike,
@@ -64,6 +72,7 @@ function tenantRecord(overrides: Partial<TenantRecord> & { slug: string }): Tena
     probeTokenHash: sha256(PROBE_TOKEN),
     lastError: null,
     lastReconciledAt: null,
+    lastHeartbeatAt: null,
     createdAt: new Date('2026-09-01T00:00:00Z'),
     updatedAt: new Date('2026-09-01T00:00:00Z'),
     hosts: [{ hostname: `${slug}.${BASE}`, kind: 'subdomain' }],
@@ -118,6 +127,10 @@ class FakeDirectory implements TenantDirectoryLike {
     return this.patch(id, { hosts, lastReconciledAt: new Date('2026-09-07T12:00:00Z') });
   }
 
+  async recordHeartbeat(id: bigint, at: Date): Promise<void> {
+    this.patch(id, { lastHeartbeatAt: at });
+  }
+
   async remove(id: bigint): Promise<void> {
     this.rows = this.rows.filter((row) => row.id !== id);
   }
@@ -144,10 +157,23 @@ interface FakeContainer {
 class FakeDocker {
   containers: FakeContainer[] = [];
   psError: string | null = null;
+  /** The operator's own containers (edge, API) and the networks each is on. */
+  readonly memberNetworks = new Map<string, Set<string>>();
   readonly calls: string[][] = [];
 
   async run(args: string[]): Promise<{ stdout: string; stderr: string }> {
     this.calls.push([...args]);
+
+    if (args[0] === 'inspect' && args.includes('{{json .NetworkSettings.Networks}}')) {
+      const networks = this.memberNetworks.get(args[args.length - 1]!);
+      if (!networks) throw new Error(`Error: No such object: ${args[args.length - 1]}`);
+      return { stdout: JSON.stringify(Object.fromEntries([...networks].map((name) => [name, {}]))), stderr: '' };
+    }
+
+    if (args[0] === 'network' && args[1] === 'connect') {
+      this.memberNetworks.get(args[3]!)?.add(args[2]!);
+      return { stdout: '', stderr: '' };
+    }
 
     if (args[0] === 'ps') {
       if (this.psError) throw new Error(this.psError);
@@ -190,8 +216,8 @@ class FakeEdgeAdmin {
     this.routes.delete(routeId);
   }
 
-  async getRoute(): Promise<null> {
-    return null;
+  async getRoute(routeId: string) {
+    return this.routes.get(routeId) ?? null;
   }
 
   hostsOf(routeId: string): string[] {
@@ -207,15 +233,23 @@ class FakeProbe implements TenantProbeLike {
     this.calls.push({ host: input.host, token: input.token });
     return this.result;
   }
+
+  readonly beats: TenantBeatInput[] = [];
+  beatResult: TenantBeatResult = { ok: true };
+
+  async beat(input: TenantBeatInput): Promise<TenantBeatResult> {
+    this.beats.push(input);
+    return this.beatResult;
+  }
 }
 
-function harness() {
+function harness(config: HostingConfig = CONFIG) {
   const directory = new FakeDirectory();
   const docker = new FakeDocker();
   const admin = new FakeEdgeAdmin();
   const probe = new FakeProbe();
   const reconciler = new TenantReconciler({
-    config: CONFIG,
+    config,
     directory,
     docker,
     edge: new EdgeRouter({ admin, baseDomain: BASE }),
@@ -467,6 +501,163 @@ describe('the hostnames an instance reports about itself (AC-cloud-11)', () => {
 });
 
 // ---- The timer -------------------------------------------------------------
+
+// gateway-ia-central (AC-gic-05) — a new image of the API or of the edge is a
+// new container, and a new container is on none of the tenant networks the
+// provisioner attached the old one to. Without the attachment the tenant is not
+// routable and its apps stop reaching the AI gateway at `hosting-api:5191`.
+describe('the edge and the API come back to every tenant network (AC-gic-05)', () => {
+  const WITH_API = { ...CONFIG, apiContainer: 'hosting-api' };
+
+  it('AC-gic-05: a recreated API and edge are attached back to each running tenant, once', async () => {
+    const h = harness(WITH_API);
+    seedActive(h, 'cliente');
+    seedActive(h, 'outro');
+    h.docker.memberNetworks.set('hosting-edge', new Set(['aioson-hosting', tenantNetworkName('cliente')]));
+    // The API was just recreated from a new image: only the control network.
+    h.docker.memberNetworks.set('hosting-api', new Set(['aioson-hosting']));
+
+    const report = await h.reconciler.reconcileOnce();
+
+    expect(report.reattached.sort()).toEqual(['hosting-api → cliente', 'hosting-api → outro', 'hosting-edge → outro']);
+    expect(report.errors).toEqual([]);
+    expect(h.docker.memberNetworks.get('hosting-api')).toEqual(
+      new Set(['aioson-hosting', tenantNetworkName('cliente'), tenantNetworkName('outro')]),
+    );
+
+    const again = await h.reconciler.reconcileOnce();
+    expect(again.reattached).toEqual([]);
+  });
+
+  it('leaves the network of a tenant whose container is not running alone', async () => {
+    const h = harness(WITH_API);
+    seedActive(h, 'parado');
+    h.docker.containers[0]!.state = 'exited';
+    h.docker.memberNetworks.set('hosting-edge', new Set(['aioson-hosting']));
+    h.docker.memberNetworks.set('hosting-api', new Set(['aioson-hosting']));
+
+    const report = await h.reconciler.reconcileOnce();
+
+    expect(report.reattached).toEqual([]);
+    expect(h.docker.calls.some((args) => args[0] === 'network')).toBe(false);
+  });
+
+  it('a member Docker cannot describe does not fail the pass', async () => {
+    const h = harness(WITH_API);
+    seedActive(h);
+
+    const report = await h.reconciler.reconcileOnce();
+
+    expect(report.reattached).toEqual([]);
+    expect(report.routesPublished).toEqual([SLUG]);
+    expect(report.errors).toEqual([]);
+  });
+});
+
+describe('the public AI gateway comes back after an edge restart (gateway-ia-central, RULE-gic-19)', () => {
+  const WITH_GATEWAY = { ...CONFIG, ai: { ...CONFIG.ai, publicHostname: 'ia.aioson.com' } };
+
+  it('republishes a missing gateway route, and leaves it alone once it is there', async () => {
+    const h = harness(WITH_GATEWAY);
+
+    const first = await h.reconciler.reconcileOnce();
+    expect(first.publicAiPublished).toBe(true);
+    expect(h.admin.hostsOf('hosting-public-ai')).toEqual(['ia.aioson.com']);
+    expect(h.admin.routes.has('hosting-public-ai-http-deny')).toBe(true);
+
+    h.admin.calls.length = 0;
+    const second = await h.reconciler.reconcileOnce();
+    expect(second.publicAiPublished).toBe(false);
+    expect(h.admin.calls.filter((call) => call.includes('public-ai'))).toEqual([]);
+
+    // The edge restarted empty: the next pass puts the gateway back.
+    h.admin.routes.clear();
+    expect((await h.reconciler.reconcileOnce()).publicAiPublished).toBe(true);
+  });
+
+  it('publishes the gateway even when Docker cannot be read', async () => {
+    const h = harness(WITH_GATEWAY);
+    h.docker.psError = 'Cannot connect to the Docker daemon';
+
+    const report = await h.reconciler.reconcileOnce();
+    expect(report.publicAiPublished).toBe(true);
+  });
+
+  it('without HOSTING_AI_PUBLIC_HOSTNAME nothing of the gateway is published', async () => {
+    const h = harness();
+    seedActive(h);
+
+    const report = await h.reconciler.reconcileOnce();
+    expect(report.publicAiPublished).toBe(false);
+    expect([...h.admin.routes.keys()].some((id) => id.includes('public-ai'))).toBe(false);
+  });
+});
+
+describe('the operator heartbeat rides the pass (play-vivo, AC-pv-06)', () => {
+  it('AC-pv-06: an active tenant receives an `active` beat and its time is recorded', async () => {
+    const h = harness();
+    const tenant = seedActive(h);
+
+    const before = Date.now();
+    const report = await h.reconciler.reconcileOnce();
+
+    expect(h.probe.beats).toEqual([
+      expect.objectContaining({
+        host: tenantContainerName(SLUG),
+        token: PROBE_TOKEN,
+        installationState: 'active',
+      }),
+    ]);
+    expect(report.beaten).toEqual([SLUG]);
+    expect(report.missedBeats).toEqual([]);
+    expect(tenant.lastHeartbeatAt).toBeInstanceOf(Date);
+    expect(tenant.lastHeartbeatAt!.getTime()).toBeGreaterThanOrEqual(before);
+  });
+
+  it('AC-pv-06: a suspended tenant receives no beat', async () => {
+    const h = harness();
+    const tenant = tenantRecord({ slug: SLUG, status: 'suspended', lastError: 'pagamento' });
+    h.directory.rows.push(tenant);
+    h.docker.containers.push({
+      name: tenantContainerName(SLUG),
+      slug: SLUG,
+      state: 'exited',
+      env: { PLAY_PROBE_TOKEN: PROBE_TOKEN },
+    });
+
+    const report = await h.reconciler.reconcileOnce();
+
+    expect(h.probe.beats).toEqual([]);
+    expect(report.beaten).toEqual([]);
+    expect(tenant.lastHeartbeatAt).toBeNull();
+  });
+
+  it('AC-pv-06: a beat that does not land keeps the old time and does not fail the pass', async () => {
+    const h = harness();
+    const earlier = new Date('2026-10-01T10:00:00Z');
+    const tenant = seedActive(h);
+    tenant.lastHeartbeatAt = earlier;
+    h.probe.beatResult = { ok: false, reason: 'unreachable', errorMessage: 'connect ECONNREFUSED' };
+
+    const report = await h.reconciler.reconcileOnce();
+
+    expect(report.missedBeats).toEqual([SLUG]);
+    expect(report.errors).toEqual([]);
+    expect(tenant.lastHeartbeatAt).toBe(earlier);
+    // The health read still happens in the same pass.
+    expect(h.probe.calls).toHaveLength(1);
+  });
+
+  it('never beats with a token the container does not carry', async () => {
+    const h = harness();
+    seedActive(h);
+    h.docker.containers[0]!.env.PLAY_PROBE_TOKEN = 'outro-token';
+
+    await h.reconciler.reconcileOnce();
+
+    expect(h.probe.beats).toEqual([]);
+  });
+});
 
 describe('the periodic pass', () => {
   it('starts once, stops cleanly, and never keeps the process alive', () => {

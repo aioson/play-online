@@ -32,7 +32,7 @@
 // read its content, or keep a copy of anything that lives inside it. The
 // directory holds references; the instance holds the customer.
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 import {
   ensureDockerNetwork,
@@ -43,6 +43,7 @@ import {
 import type { HostingConfig } from './config.js';
 import {
   EdgeRouter,
+  HOSTING_API_PORT,
   tenantContainerName,
   tenantSlugForHost,
   tenantSubdomainHost,
@@ -111,12 +112,35 @@ export const TENANT_DB_IMAGE = 'mariadb:11';
 const TENANT_DB_NAME = 'play_online';
 const TENANT_DB_USER = 'play';
 
+/**
+ * banco-do-app (owner decision 6, AC-bda-13) — what lets the Play's own
+ * database connection create each app's database: its user administers the
+ * tenant's database server, which serves that tenant only.
+ */
+const TENANT_DB_ADMIN_GRANT = `GRANT ALL PRIVILEGES ON *.* TO \`${TENANT_DB_USER}\`@\`%\` WITH GRANT OPTION`;
+
+/**
+ * The grant runs inside the database container, as its own root. The root
+ * password is expanded there, from that container's environment, and reaches
+ * the client through `MYSQL_PWD`: it is on no command line — neither the
+ * `docker exec` this API runs nor the client's inside the container.
+ */
+export function tenantDbAdminGrantArgs(dbContainer: string): string[] {
+  return [
+    'exec', dbContainer,
+    'sh', '-c', `MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e '${TENANT_DB_ADMIN_GRANT}'`,
+  ];
+}
+
 /** Only the catalog channel: a hosted Play has no Git deploy (RULE-cloud-04). */
 const HOSTED_CHANNELS = 'catalog';
 
 /** Names under the base domain that belong to the operator, not to a customer. */
 const RESERVED_SLUGS = [
   'admin',
+  // gateway-ia-central (OQ-3): `ai.<base>` é o endereço natural do gateway de
+  // IA do operador; nenhum cliente pode ficar com ele.
+  'ai',
   'api',
   'edge',
   'hosting',
@@ -156,9 +180,28 @@ export interface TenantProbeInput {
   timeoutMs?: number;
 }
 
+/** play-vivo (CAP-pv-hosted-heartbeat) — what the operator tells the instance. */
+export type TenantInstallationState = 'active' | 'suspended';
+
+export interface TenantBeatInput extends TenantProbeInput {
+  installationState: TenantInstallationState;
+}
+
+export type TenantBeatResult =
+  | { ok: true }
+  | { ok: false; reason: 'unreachable' | 'unauthorized' | 'unavailable'; errorMessage: string };
+
 export interface TenantProbeLike {
   health(input: TenantProbeInput): Promise<TenantProbeResult>;
+  /**
+   * `POST /api/heartbeat` on the instance's panel (AC-pv-06). Optional so a
+   * probe that predates the hosted heartbeat still reads health.
+   */
+  beat?(input: TenantBeatInput): Promise<TenantBeatResult>;
 }
+
+/** A beat must never hold a reconcile pass or a suspension for long. */
+export const TENANT_BEAT_TIMEOUT_MS = 5_000;
 
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
@@ -219,6 +262,43 @@ export class HttpTenantProbe implements TenantProbeLike {
     return health
       ? { ok: true, health }
       : { ok: false, reason: 'unavailable', errorMessage: 'the health probe answered a body this version cannot read' };
+  }
+
+  /**
+   * play-vivo (AC-pv-06) — the operator's heartbeat. The same panel port and the
+   * same probe token as `health`; the body carries whether the installation is
+   * live or suspended, which is what lets the instance pause its schedules.
+   */
+  async beat(input: TenantBeatInput): Promise<TenantBeatResult> {
+    const url = `http://${input.host}:${input.port ?? TENANT_PANEL_PORT}/api/heartbeat`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), input.timeoutMs ?? TENANT_BEAT_TIMEOUT_MS);
+
+    let response: Response;
+    try {
+      response = await this.doFetch(url, {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${input.token}`,
+          'content-type': 'application/json',
+          accept: 'application/json',
+        },
+        body: JSON.stringify({ installationState: input.installationState }),
+        signal: controller.signal,
+      });
+    } catch (error) {
+      return { ok: false, reason: 'unreachable', errorMessage: describe(error) };
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (response.status === 401) {
+      return { ok: false, reason: 'unauthorized', errorMessage: 'the instance rejected the probe token' };
+    }
+    if (!response.ok) {
+      return { ok: false, reason: 'unavailable', errorMessage: `the heartbeat answered HTTP ${response.status}` };
+    }
+    return { ok: true };
   }
 }
 
@@ -564,7 +644,20 @@ export class TenantProvisioner {
         }
       }
 
-      await this.stopContainer(tenant.containerRef ?? tenantContainerName(tenant.slug));
+      // play-vivo (AC-pv-06) — the instance learns it is suspended before it
+      // stops, so its schedules come back paused rather than as missed runs
+      // of a live Play. A tenant that does not answer does not hold this up.
+      await this.beat(tenant, 'suspended');
+
+      try {
+        await this.stopContainer(tenant.containerRef ?? tenantContainerName(tenant.slug));
+      } catch (error) {
+        // Docker failed, so rollback will make this tenant active again.
+        // Restore that state in the instance too; if it stopped before
+        // reporting failure, the compensation is best-effort.
+        await this.beat(tenant, 'active');
+        throw error;
+      }
       stack.commit();
 
       const suspended = await this.directory.markSuspended(tenant.id, reason);
@@ -648,6 +741,53 @@ export class TenantProvisioner {
     }
   }
 
+  /**
+   * `play-hosting tenant-db-grant` (banco-do-app, AC-bda-13) — the grant of
+   * the create pipeline, for a Play created before it. A running instance is
+   * restarted afterwards: MariaDB keeps a global grant away from connections
+   * that were already open, and the core holds a pool of them. Like a
+   * suspension, the restart waits for the instance to report itself idle
+   * unless forced; a suspended Play opens fresh connections when resumed.
+   * Running it twice is harmless.
+   */
+  async grantDatabaseAdmin(input: { slug: string; force?: boolean }): Promise<LifecycleResult> {
+    const tenant = await this.directory.findBySlug(input.slug);
+    if (!tenant) return notFound(input.slug);
+    if (tenant.status !== 'active' && tenant.status !== 'suspended') {
+      return {
+        ok: false,
+        reason: 'invalid_state',
+        message: `tenant ${tenant.slug} is '${tenant.status}' — only an active or suspended Play gets the grant`,
+        tenant,
+      };
+    }
+
+    try {
+      await this.grantDatabaseAdminIn(tenant.dbContainerRef ?? tenantDbContainerName(tenant.slug));
+    } catch (error) {
+      return { ok: false, reason: 'docker', message: describe(error), tenant };
+    }
+    if (tenant.status === 'suspended') {
+      this.logger.info(`tenant ${tenant.slug}: database grant in place; it applies when the Play is resumed`);
+      return { ok: true, tenant };
+    }
+
+    if (!input.force) {
+      const idle = await this.waitUntilIdle(tenant, {
+        consequence: `the grant is in place, but ${tenant.slug} was not restarted, so it still cannot create app databases — run this again when it is idle`,
+        forceHint: 'restart it anyway',
+      });
+      if (!idle.ok) return { ok: false, reason: 'busy', message: idle.message, tenant };
+    }
+    try {
+      await this.runDocker(['restart', tenant.containerRef ?? tenantContainerName(tenant.slug)]);
+    } catch (error) {
+      return { ok: false, reason: 'docker', message: describe(error), tenant };
+    }
+    this.logger.info(`tenant ${tenant.slug}: its Play administers its own database server now`);
+    return { ok: true, tenant };
+  }
+
   // ---- Pipeline ------------------------------------------------------------
 
   private async runCreatePipeline(args: {
@@ -706,6 +846,13 @@ export class TenantProvisioner {
     ]);
     stack.push(`remove container ${dbContainer}`, () => this.removeContainer(dbContainer));
 
+    // 3b. banco-do-app (owner decision 6, AC-bda-13): the instance's `play`
+    //     user administers its own database server — the tenant's alone — so
+    //     the Play creates each app's database there. Granted before the
+    //     instance opens a single connection: MariaDB keeps a global grant away
+    //     from sessions that were already open.
+    await this.grantDatabaseAdminIn(dbContainer);
+
     // 4. The instance: the two volumes that hold everything a customer owns,
     //    then the release image itself.
     await this.createVolume(dataVolume);
@@ -721,6 +868,7 @@ export class TenantProvisioner {
       '--label', `${TENANT_LABEL}=${slug}`,
       ...this.instanceEnvArgs({
         slug,
+        accountId: args.input.accountId,
         dbContainer,
         dbPassword: args.dbPassword,
         internalSecret: args.internalSecret,
@@ -781,6 +929,7 @@ export class TenantProvisioner {
    */
   private instanceEnvArgs(args: {
     slug: string;
+    accountId: string;
     dbContainer: string;
     dbPassword: string;
     internalSecret: string;
@@ -812,7 +961,73 @@ export class TenantProvisioner {
     if (this.config.tenantAuthInternalUrl) {
       env.AIOSON_AUTH_INTERNAL_URL = this.config.tenantAuthInternalUrl;
     }
+    // play-online-service Phase 3 (CAP-04) — onde a instancia encontra o
+    // gateway de IA. A API de hosting entra na rede privada de cada tenant
+    // para sondar a instancia, entao o nome do container e alcancavel de
+    // dentro; a rede do operador, onde vive o admin do edge, nao e.
+    if (this.config.apiContainer) {
+      env.PLAY_AI_GATEWAY_URL = `http://${this.config.apiContainer}:${HOSTING_API_PORT}`;
+    }
+    // play-online-service Phase 1 (CAP-01) — a credencial restrita da
+    // instalação. Derivada da chave da API de hosting, nunca ela própria: um
+    // tenant que recebesse a chave poderia operar o ciclo de vida dos outros.
+    // É o que os serviços centrais das fases seguintes vão exigir para
+    // atribuir consumo à conta certa.
+    env.PLAY_TENANT_SERVICE_TOKEN = mintTenantServiceToken(
+      { accountId: args.accountId, slug: args.slug },
+      this.config.apiKey,
+      this.now(),
+    );
+    this.assertNoPrivilegedSecrets(env);
     return Object.entries(env).flatMap(([key, value]) => ['-e', `${key}=${value}`]);
+  }
+
+  /**
+   * Nenhum segredo do operador entra no ambiente de um tenant (RULE-cloud-05).
+   * A conferência é por valor, não por nome: renomear a variável não é uma
+   * forma de contornar a regra, e a chave de provedor de LLM da fase 3 fica
+   * fora daqui pelo mesmo motivo.
+   */
+  private assertNoPrivilegedSecrets(env: Record<string, string>): void {
+    const forbidden = new Map<string, string>([
+      [this.config.apiKey, 'hosting API key'],
+      [this.config.operatorBearer, 'operator bearer'],
+    ]);
+    for (const [key, value] of Object.entries(env)) {
+      const what = forbidden.get(value);
+      if (what) {
+        throw new Error(
+          `refusing to provision: tenant env ${key} would carry the ${what}`,
+        );
+      }
+      if (FORBIDDEN_TENANT_ENV_KEYS.has(key)) {
+        throw new Error(`refusing to provision: ${key} must never reach a tenant instance`);
+      }
+    }
+  }
+
+  /**
+   * The database-admin grant inside the tenant's database container, retried
+   * while the container finishes its first boot: until the server answers and
+   * the `play` user exists, MariaDB refuses the grant.
+   */
+  private async grantDatabaseAdminIn(dbContainer: string): Promise<void> {
+    const deadline = this.now() + this.healthTimeoutMs;
+    let last = 'the database container never answered';
+    for (;;) {
+      try {
+        await this.docker.run(tenantDbAdminGrantArgs(dbContainer), { timeoutMs: DOCKER_TIMEOUT_MS });
+        return;
+      } catch (error) {
+        last = dockerMessage(error);
+      }
+      if (this.now() >= deadline) break;
+      await this.sleep(this.pollIntervalMs);
+    }
+    throw new ProvisionStepError(
+      'docker',
+      `could not grant the Play the administration of its database server in ${dbContainer}: ${last}`,
+    );
   }
 
   private async waitForHealth(container: string, token: string): Promise<TenantHealth> {
@@ -843,12 +1058,16 @@ export class TenantProvisioner {
 
   private async waitUntilIdle(
     tenant: TenantRecord,
+    wording: { consequence: string; forceHint: string } = {
+      consequence: 'the suspension was not applied and the Play is still serving',
+      forceHint: 'stop it anyway',
+    },
   ): Promise<{ ok: true } | { ok: false; message: string }> {
     const token = await this.readProbeToken(tenant);
     if (!token) {
       return {
         ok: false,
-        message: `cannot read ${tenant.slug}'s health probe token from its container, so an install in flight cannot be ruled out — use --force to stop it anyway`,
+        message: `cannot read ${tenant.slug}'s health probe token from its container, so an install in flight cannot be ruled out — use --force to ${wording.forceHint}`,
       };
     }
 
@@ -867,7 +1086,7 @@ export class TenantProvisioner {
 
     return {
       ok: false,
-      message: `${last} — the suspension was not applied and the Play is still serving`,
+      message: `${last} — ${wording.consequence}`,
     };
   }
 
@@ -878,6 +1097,31 @@ export class TenantProvisioner {
    * endpoint. The hash is still what decides — a container whose token does not
    * match the row is not the container the row describes.
    */
+  /**
+   * play-vivo (AC-pv-06) — one heartbeat to the tenant's panel. Never throws and
+   * never waits past `TENANT_BEAT_TIMEOUT_MS`: an instance that does not answer
+   * is logged, and the caller carries on. True only when the panel accepted it.
+   */
+  async beat(tenant: TenantRecord, state: TenantInstallationState): Promise<boolean> {
+    if (!this.probe.beat) return false;
+    try {
+      const token = await this.readProbeToken(tenant);
+      if (!token) return false;
+      const result = await this.probe.beat({
+        host: tenant.containerRef ?? tenantContainerName(tenant.slug),
+        token,
+        installationState: state,
+        timeoutMs: TENANT_BEAT_TIMEOUT_MS,
+      });
+      if (result.ok) return true;
+      this.logger.warn(`tenant ${tenant.slug}: the '${state}' heartbeat did not land (${result.errorMessage})`);
+      return false;
+    } catch (error) {
+      this.logger.warn(`tenant ${tenant.slug}: the '${state}' heartbeat failed: ${describe(error)}`);
+      return false;
+    }
+  }
+
   private async readProbeToken(tenant: TenantRecord): Promise<string | null> {
     const container = tenant.containerRef ?? tenantContainerName(tenant.slug);
     let env: Record<string, string>;
@@ -930,6 +1174,10 @@ export class TenantProvisioner {
     const reserved = new Set(RESERVED_SLUGS);
     const edgeLabel = tenantSlugForHost(this.config.edgeTarget, this.config.baseDomain);
     if (edgeLabel) reserved.add(edgeLabel);
+    // O hostname público do gateway de IA, quando mora sob o domínio base.
+    const aiHostname = this.config.ai.publicHostname;
+    const aiLabel = aiHostname ? tenantSlugForHost(aiHostname, this.config.baseDomain) : null;
+    if (aiLabel) reserved.add(aiLabel);
     return reserved;
   }
 
@@ -1119,6 +1367,92 @@ export function slugifyEmail(accountEmail: string): string {
   // A leading digit is a legal DNS label; a leading hyphen is not, and neither
   // is the empty string.
   return slug.length > 0 ? slug : 'play';
+}
+
+/**
+ * play-online-service Phase 1 (CAP-01, IF-01) — a credencial restrita que uma
+ * instalação hospedada apresenta aos serviços centrais da plataforma.
+ *
+ * Derivada da chave da API de hosting por HMAC: o tenant recebe o resultado,
+ * nunca a chave. Ela declara conta e instância e não abre mais nada — não é
+ * chave de provedor de LLM nem credencial administrativa de hosting, e um
+ * tenant que a vazasse não ganharia acesso ao ciclo de vida de outro.
+ */
+export const TENANT_SERVICE_TOKEN_PREFIX = 'pts1';
+
+/** Variáveis que nunca podem existir no ambiente de um tenant. */
+const FORBIDDEN_TENANT_ENV_KEYS = new Set([
+  'PLAY_HOSTING_API_KEY',
+  'HOSTING_API_KEY',
+  'OPERATOR_BEARER',
+  'AIOSON_OPERATOR_BEARER',
+  // gateway-ia-central (RULE-gic-19): os segredos do gateway de IA — a raiz
+  // das credenciais de VPS, a cifra das chaves de provedor e o bearer do
+  // operador no aioson.com — ficam no host, nunca num tenant.
+  'HOSTING_AI_CREDENTIAL_KEY',
+  'HOSTING_LLM_ENCRYPTION_KEY',
+  'AIOSON_COM_OPERATOR_BEARER',
+  'OPENAI_API_KEY',
+  'ANTHROPIC_API_KEY',
+  'OPENROUTER_API_KEY',
+]);
+
+export function mintTenantServiceToken(
+  claims: { accountId: string; slug: string },
+  rootSecret: string,
+  nowMs: number,
+): string {
+  if (!rootSecret) {
+    throw new Error('hosting API key is required to mint a tenant service token');
+  }
+  const payload = Buffer.from(
+    JSON.stringify({ acc: claims.accountId, slug: claims.slug, iat: Math.floor(nowMs / 1000) }),
+  ).toString('base64url');
+  const key = createHmac('sha256', rootSecret).update('aioson-play-tenant-service-v1').digest();
+  const mac = createHmac('sha256', key).update(payload).digest('base64url');
+  return `${TENANT_SERVICE_TOKEN_PREFIX}.${payload}.${mac}`;
+}
+
+export interface TenantServiceClaims {
+  accountId: string;
+  slug: string;
+  iat: number;
+}
+
+/**
+ * Confere a credencial restrita de um tenant. Quem a apresenta prova que
+ * nasceu deste hosting; nao prova que continua ativo - isso e uma consulta ao
+ * diretorio, feita por quem chama.
+ */
+export function verifyTenantServiceToken(
+  token: string | undefined,
+  rootSecret: string,
+): TenantServiceClaims | null {
+  if (!token || !rootSecret) return null;
+  const parts = token.split('.');
+  if (parts.length !== 3 || parts[0] !== TENANT_SERVICE_TOKEN_PREFIX) return null;
+
+  const key = createHmac('sha256', rootSecret).update('aioson-play-tenant-service-v1').digest();
+  const expected = createHmac('sha256', key).update(parts[1]!).digest();
+  let presented: Buffer;
+  try {
+    presented = Buffer.from(parts[2]!, 'base64url');
+  } catch {
+    return null;
+  }
+  if (presented.length !== expected.length || !timingSafeEqual(presented, expected)) return null;
+
+  try {
+    const claims = JSON.parse(Buffer.from(parts[1]!, 'base64url').toString('utf8'));
+    if (typeof claims?.acc !== 'string' || typeof claims?.slug !== 'string') return null;
+    return {
+      accountId: claims.acc,
+      slug: claims.slug,
+      iat: typeof claims.iat === 'number' ? claims.iat : 0,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export function sha256(value: string): string {

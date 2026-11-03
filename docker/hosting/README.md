@@ -89,12 +89,68 @@ rodarem a API sobe e serve as páginas da borda, mas cada passada do
 reconciliador registra um erro de tabela ausente — é o sintoma de ter pulado o
 passo.
 
+**Atualizando para a versão com o gateway de IA central** (`gateway-ia-central`):
+a ordem importa para quem já tem tenants usando a IA do operador.
+
+1. Preencha `HOSTING_AI_SERVED_APPS` no `.env` (por exemplo
+   `atendimento-pwa`). O gateway passa a atender só os apps dessa lista; com
+   ela vazia, o atendimento dos tenants recebe `credential_revoked` e o boot
+   registra um aviso.
+2. Rode `prisma:migrate:deploy` de novo: as migrations
+   `202609100001_ai_metering_control` e `202609100002_ai_public_claims` são
+   aditivas (colunas novas, uma tabela nova, o índice único das credenciais
+   passa de (tenant, app) para (instalação, app) sem apagar linha).
+3. Suba a imagem nova. A partir daí toda geração concedida segura uma unidade
+   do saldo, com ou sem a reserva do app, e a seção Consumo aparece em
+   `Configurações › Conexões LLM` do painel do operador.
+
 Confira:
 
 ```bash
 docker compose exec hosting-api curl -fsS http://127.0.0.1:5191/health
 curl -sI http://<qualquer-nome>.play.aioson.com   # → 404 "Play não encontrado"
 ```
+
+### Servir IA a Plays em VPS próprio (opcional)
+
+Um Play instalado num VPS do cliente fala com um processo separado, o
+`hosting-ai`: mesma imagem, sem o socket do Docker, sem `HOSTING_API_KEY` e sem
+o bearer do operador. A borda publica para ele só as rotas de app
+(`/ai/gateway`, `/ai/usage/*`, `/ai/credentials/claim`, `/ai/credentials/revoke`)
+e só em HTTPS; `/admin/*`, a emissão por token de tenant e as rotas de tenant
+não existem por esse caminho. O Play prova ao gateway que a instalação é do
+dono com uma prova de uso único do aioson.com — o token de conta do dono nunca
+sai do Play.
+
+1. Aponte o DNS do hostname do gateway (ex.: `ia.aioson.com`) para esta borda.
+2. Gere a raiz das credenciais de VPS: `openssl rand -hex 32` →
+   `HOSTING_AI_CREDENTIAL_KEY`.
+3. Copie a chave pública das provas do aioson.com (a par de
+   `AI_GATEWAY_PROOF_SIGNING_PRIVATE_KEY`/`_KID` de lá) para
+   `HOSTING_AI_PROOF_PUBLIC_KEYS_JSON`, no formato por `kid`.
+4. Preencha `HOSTING_AI_PUBLIC_HOSTNAME` e `HOSTING_AI_PUBLIC_ORIGIN`
+   (`https://<hostname>`), e peça ao aioson.com para cadastrar essa origem em
+   `AI_GATEWAY_OPERATORS` com a conta de `AIOSON_COM_OPERATOR_BEARER` — é com
+   ela que o `hosting-api` revalida a posse a cada
+   `HOSTING_AI_REVALIDATE_MINUTES`.
+5. `docker compose --profile public-ai up -d`. O `hosting-api` publica as rotas
+   do gateway na borda na primeira passada do reconciliador (e as republica se
+   a borda reiniciar vazia).
+
+Confira de fora da máquina:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST https://ia.aioson.com/ai/usage/balance \
+  -H 'content-type: application/json' -d '{}'          # → 400 (a rota existe)
+curl -s -o /dev/null -w '%{http_code}\n' https://ia.aioson.com/admin/ai/usage  # → 404
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://ia.aioson.com/ai/gateway  # → 403 (HTTP simples)
+docker inspect hosting-ai --format '{{json .Mounts}}'   # → [] (sem socket do Docker)
+```
+
+Faltando qualquer variável, o `hosting-ai` não sobe e o log diz qual
+(`docker compose logs hosting-ai`). Para tirar o gateway da internet sem tocar
+em tenant nenhum, esvazie `HOSTING_AI_PUBLIC_HOSTNAME`, pare o `hosting-ai` e
+apague as rotas `hosting-public-ai` e `hosting-public-ai-http-deny` da borda.
 
 ## Criar, suspender, retomar e remover
 
@@ -110,6 +166,7 @@ play-hosting tenant-list
 play-hosting tenant-suspend cliente --reason="pagamento em atraso"
 play-hosting tenant-resume cliente
 play-hosting tenant-remove cliente --confirm=cliente
+play-hosting tenant-db-grant cliente
 play-hosting reconcile
 ```
 
@@ -118,7 +175,18 @@ O que cada uma promete:
 - **`tenant-create`** é idempotente por conta: chamar de novo para o mesmo
   cliente devolve o Play que já existe, não um segundo (RULE-cloud-12). Se um
   passo falhar, o rollback desfaz tudo o que tinha subido e a linha fica em
-  `failed` com o motivo — nunca uma instância fantasma.
+  `failed` com o motivo — nunca uma instância fantasma. Logo depois de subir o
+  banco do tenant, e antes da instância, concede ao usuário `play` a
+  administração daquele servidor — que é só do tenant —, para o Catálogo criar o
+  banco de cada app nele (banco-do-app, AC-bda-13). A concessão roda dentro do
+  container do banco, com o root dele: a senha não aparece em linha de comando
+  nenhuma, e a instância nunca a recebe.
+- **`tenant-db-grant`** faz a mesma concessão num Play criado antes disso. Uma
+  instância ativa reinicia em seguida — o MariaDB não estende uma permissão
+  global a conexões que já estavam abertas, e o core mantém as dele — e, como na
+  suspensão, o reinício espera a instância dizer que não está no meio de uma
+  instalação (`--force` não espera). Um Play suspenso só recebe a concessão; ela
+  vale quando ele for retomado. Rodar duas vezes não muda nada.
 - **`tenant-suspend`** troca as rotas pela página de bloqueio **antes** de
   esperar, e só então aguarda a instância dizer que não está no meio de uma
   instalação (até 10 min, BR-cloud-17). Se o prazo estourar, as rotas voltam e a
@@ -147,6 +215,51 @@ curl -sX DELETE http://hosting-api:5191/tenants/cliente \
   -H "x-hosting-api-key: $HOSTING_API_KEY" -H 'content-type: application/json' \
   -d '{"confirm":"cliente"}'                     # 409 se o confirm não bater
 ```
+
+## A batida do operador (Marca-passo)
+
+Num Play hospedado não há timer do sistema: quem bate o Marca-passo é o
+operador (play-vivo, CAP-pv-hosted-heartbeat). A imagem grava
+`PLAY_HEARTBEAT_SOURCE=operator` no `.env` da instância, e o painel do cliente
+mostra "a batida vem do operador" — sem o comando de reparo do VPS, que ali não
+teria o que consertar.
+
+A cada passe (um por minuto), o reconciliador do `hosting-api` chama, para cada
+tenant ativo, `POST http://<container-do-tenant>:3003/api/heartbeat` com
+`Authorization: Bearer <PLAY_PROBE_TOKEN do tenant>` e
+`{"installationState":"active"}`. O painel repassa ao core como uma batida de
+origem `operator`, que roda as agendas que venceram; só uma resposta 2xx grava
+a hora em `tenants.last_heartbeat_at`.
+
+Para conferir:
+
+```bash
+play-hosting tenant-list            # coluna LAST BEAT; "(stale)" = ativo sem batida há mais de 5 min
+play-hosting tenant-list --json     # lastHeartbeatAt e heartbeatStale por tenant
+```
+
+Se o `hosting-api` parar, o painel de cada cliente passa a "Atrasado" depois de
+2 min e a "Parado" depois de 5, com a orientação de falar com o operador. Nada
+se perde: quando o reconciliador volta, a primeira batida aplica a política de
+execução perdida de cada agenda.
+
+Batida à mão, de dentro da rede (útil para isolar o problema):
+
+```bash
+curl -sX POST http://<container-do-tenant>:3003/api/heartbeat \
+  -H "authorization: Bearer $PLAY_PROBE_TOKEN" -H 'content-type: application/json' \
+  -d '{"installationState":"active"}'
+# 200 = batida entregue; 401 = token errado; 503 = o core do tenant não respondeu
+```
+
+O que a suspensão faz com as agendas: `tenant-suspend` manda uma última batida
+com `{"installationState":"suspended"}` antes de parar o container. O core para
+de planejar — nenhuma execução nova surge, "rodar agora" é recusado e as agendas
+aparecem pausadas com "instalação suspensa". Um tenant que não responde a essa
+batida não trava a suspensão. `tenant-resume` não bate na hora: a próxima
+passada do reconciliador (até 1 min) manda `active`, e essa batida aplica a
+política de execução perdida sobre todo o tempo suspenso — as execuções
+recuperadas e as perdidas aparecem no histórico do cliente.
 
 ## O domínio próprio do cliente
 

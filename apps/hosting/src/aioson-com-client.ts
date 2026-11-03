@@ -67,8 +67,40 @@ export interface HttpAiosonComClientOptions {
   fetch?: FetchLike;
 }
 
+/**
+ * gateway-ia-central Phase 3 (CAP-gic-revocation, IF-gic-07) — one instalação
+ * the operator's gateway asks about, and aioson.com's answer for it.
+ */
+export interface OwnershipQuery {
+  aiosonPlayId: string;
+  accountId: string;
+}
+
+/**
+ * `active` — still active under the same account. `lost` — gone, not active,
+ * or owned by someone else. `unknown` — this operator never got a proof for it.
+ */
+export type OwnershipStatus = 'active' | 'lost' | 'unknown';
+
+export type RevalidateInstallationsResult =
+  | { ok: true; items: Array<OwnershipQuery & { status: OwnershipStatus }> }
+  | {
+      ok: false;
+      /**
+       * `credential_rejected` — the operator bearer was refused (401).
+       * `not_an_operator` — the account is not in aioson.com's operator list (403).
+       * `unavailable` — network, timeout, 5xx or an answer we cannot read.
+       */
+      reason: 'credential_rejected' | 'not_an_operator' | 'unavailable';
+      errorMessage: string;
+    };
+
 const DEFAULT_TIMEOUT_MS = 30_000;
 const TOKENS_PATH = '/api/aioson-play/provisioning-tokens';
+const REVALIDATE_PATH = '/api/aioson-play/ai-gateway/revalidate';
+/** The same 10 s budget every AI-gateway call gets (Engineering Controls). */
+const REVALIDATE_TIMEOUT_MS = 10_000;
+const OWNERSHIP_STATUSES = new Set<OwnershipStatus>(['active', 'lost', 'unknown']);
 
 export class HttpAiosonComClient implements AiosonComClientLike {
   private readonly baseURL: string;
@@ -177,6 +209,63 @@ export class HttpAiosonComClient implements AiosonComClientLike {
     const expiresAt = parseDate(parsed.expires_at) ?? new Date(Date.now() + 60 * 60_000);
     return { ok: true, token, expiresAt };
   }
+
+  /**
+   * gateway-ia-central (IF-gic-07, RULE-gic-13) — are these installations
+   * still active under the same account? Up to 200 per call. A failure is a
+   * value: the revalidator keeps every credential when aioson.com cannot
+   * answer (AC-gic-27), so "down" must never look like "lost".
+   */
+  async revalidateInstallations(
+    operatorBearer: string,
+    items: OwnershipQuery[],
+  ): Promise<RevalidateInstallationsResult> {
+    let response: Response;
+    try {
+      response = await this.doFetch(`${this.baseURL}${REVALIDATE_PATH}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/json',
+          authorization: `Bearer ${operatorBearer}`,
+        },
+        body: JSON.stringify({
+          items: items.map((item) => ({ aioson_play_id: item.aiosonPlayId, account_id: item.accountId })),
+        }),
+        signal: AbortSignal.timeout(REVALIDATE_TIMEOUT_MS),
+      });
+    } catch (error) {
+      return {
+        ok: false,
+        reason: 'unavailable',
+        errorMessage: redact(`aioson.com ${isAbort(error) ? 'timeout' : 'network'}: ${describe(error)}`, operatorBearer),
+      };
+    }
+
+    if (response.status === 401) {
+      return { ok: false, reason: 'credential_rejected', errorMessage: 'aioson.com refused the operator credential (HTTP 401)' };
+    }
+    if (response.status === 403) {
+      return {
+        ok: false,
+        reason: 'not_an_operator',
+        errorMessage: 'aioson.com does not list this account as an AI gateway operator (HTTP 403)',
+      };
+    }
+    const parsed = response.ok ? await readJson(response) : null;
+    if (!parsed || !Array.isArray(parsed.items)) {
+      return { ok: false, reason: 'unavailable', errorMessage: `aioson.com answered the revalidation with HTTP ${response.status}` };
+    }
+    return { ok: true, items: parsed.items.flatMap(toOwnershipAnswer) };
+  }
+}
+
+function toOwnershipAnswer(raw: unknown): Array<OwnershipQuery & { status: OwnershipStatus }> {
+  const item = raw as { aioson_play_id?: unknown; account_id?: unknown; status?: unknown } | null;
+  if (typeof item?.aioson_play_id !== 'string' || typeof item.account_id !== 'string') return [];
+  // Anything aioson.com says that is not one of the three is not a "lost".
+  const status = OWNERSHIP_STATUSES.has(item.status as OwnershipStatus) ? (item.status as OwnershipStatus) : 'unknown';
+  return [{ aiosonPlayId: item.aioson_play_id, accountId: item.account_id, status }];
 }
 
 /**
@@ -196,12 +285,9 @@ function redact(text: string, secret: string): string {
 }
 
 function isAbort(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'name' in error &&
-    (error as { name?: unknown }).name === 'AbortError'
-  );
+  const name = typeof error === 'object' && error !== null && 'name' in error ? (error as { name?: unknown }).name : null;
+  // `AbortSignal.timeout` rejects with a `TimeoutError`; a manual abort with `AbortError`.
+  return name === 'AbortError' || name === 'TimeoutError';
 }
 
 function describe(error: unknown): string {

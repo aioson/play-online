@@ -16,8 +16,10 @@ import {
   HostingConfigError,
   loadHostingConfig,
   loadHostingConfigFromFile,
+  loadPublicAiConfig,
   type HostingEnv,
 } from '../src/config.js';
+import { makeProofKeys } from './helpers/proof-keys.js';
 
 /** AIOSON's own edition. */
 const AIOSON_OPERATOR: HostingEnv = {
@@ -249,6 +251,132 @@ describe('loadHostingConfig — a mistake names the variable (AC-cloud-12)', () 
     expect(expectIssue({ ...AIOSON_OPERATOR, HOSTING_API_KEY: 'changeme' }, 'HOSTING_API_KEY')).toContain(
       '16 characters',
     );
+  });
+});
+
+// gateway-ia-central Phase 1 (CAP-gic-remote-access, RULE-gic-17, OQ-2).
+describe('loadHostingConfig — a IA que o operador serve', () => {
+  it('sem declarar nada: nenhum app servido e os limites padrão do plano', () => {
+    const config = loadHostingConfig(AIOSON_OPERATOR);
+
+    expect(config.ai).toEqual({
+      servedApps: [],
+      pairRatePerMinute: 120,
+      ipRatePerMinute: 300,
+      issueRatePerHour: 10,
+      // Fase 3: sem hostname público, só o caminho hospedado; revalidação de hora em hora.
+      publicHostname: null,
+      revalidateMinutes: 60,
+    });
+  });
+
+  it('Fase 3: o hostname público do gateway é normalizado; a janela passa de 1.440 é recusada', () => {
+    const config = loadHostingConfig({
+      ...AIOSON_OPERATOR,
+      HOSTING_AI_PUBLIC_HOSTNAME: 'IA.aioson.com.',
+      HOSTING_AI_REVALIDATE_MINUTES: '30',
+    });
+    expect(config.ai).toMatchObject({ publicHostname: 'ia.aioson.com', revalidateMinutes: 30 });
+
+    expect(expectIssue({ ...AIOSON_OPERATOR, HOSTING_AI_PUBLIC_HOSTNAME: 'não é host' }, 'HOSTING_AI_PUBLIC_HOSTNAME')).toMatch(
+      /hostname/,
+    );
+    expect(expectIssue({ ...AIOSON_OPERATOR, HOSTING_AI_REVALIDATE_MINUTES: '2880' }, 'HOSTING_AI_REVALIDATE_MINUTES')).toMatch(
+      /at most 1440/,
+    );
+  });
+
+  it('lê a lista de apps servidos, sem espaços nem repetição, e os limites ajustados', () => {
+    const config = loadHostingConfig({
+      ...AIOSON_OPERATOR,
+      HOSTING_AI_SERVED_APPS: ' atendimento-pwa, agenda-pwa ,atendimento-pwa',
+      HOSTING_AI_PAIR_RATE_PER_MINUTE: '60',
+      HOSTING_AI_IP_RATE_PER_MINUTE: '600',
+      HOSTING_AI_ISSUE_RATE_PER_HOUR: '5',
+    });
+
+    expect(config.ai.servedApps).toEqual(['atendimento-pwa', 'agenda-pwa']);
+    expect(config.ai).toMatchObject({ pairRatePerMinute: 60, ipRatePerMinute: 600, issueRatePerHour: 5 });
+  });
+
+  it('recusa um slug de app inválido na lista, pelo nome da variável', () => {
+    expect(
+      expectIssue({ ...AIOSON_OPERATOR, HOSTING_AI_SERVED_APPS: 'atendimento-pwa,Agenda PWA' }, 'HOSTING_AI_SERVED_APPS'),
+    ).toMatch(/app slugs/);
+  });
+
+  it.each(['HOSTING_AI_PAIR_RATE_PER_MINUTE', 'HOSTING_AI_IP_RATE_PER_MINUTE', 'HOSTING_AI_ISSUE_RATE_PER_HOUR'])(
+    'recusa %s zerado ou que não seja inteiro',
+    (variable) => {
+      expect(expectIssue({ ...AIOSON_OPERATOR, [variable]: '0' }, variable)).toMatch(/positive integer/);
+      expect(expectIssue({ ...AIOSON_OPERATOR, [variable]: '1.5' }, variable)).toMatch(/positive integer/);
+    },
+  );
+});
+
+describe('loadPublicAiConfig — a superfície pública inteira ou nada (AC-gic-33, RULE-gic-19)', () => {
+  const keys = makeProofKeys('prod-2026-09-1');
+  const PUBLIC_AI: HostingEnv = {
+    DATABASE_URL: 'mysql://hosting:secret@hosting-db:3306/hosting',
+    HOSTING_AI_PUBLIC_ORIGIN: 'https://IA.aioson.com/',
+    HOSTING_AI_CREDENTIAL_KEY: 'vps-credential-key-0123456789abcdef-0123',
+    HOSTING_AI_PROOF_PUBLIC_KEYS_JSON: keys.keysetJson,
+    HOSTING_AI_TRUSTED_PROXY: 'uniquelocal',
+    HOSTING_LLM_ENCRYPTION_KEY: 'llm-encryption-key-0123456789',
+    HOSTING_AI_SERVED_APPS: 'atendimento-pwa',
+  };
+
+  const publicIssue = (env: HostingEnv, variable: string): string => {
+    try {
+      loadPublicAiConfig(env);
+    } catch (error) {
+      const issue = (error as HostingConfigError).issues.find((candidate) => candidate.variable === variable);
+      expect(issue, `no issue named ${variable}`).toBeDefined();
+      return issue!.message;
+    }
+    throw new Error(`expected loadPublicAiConfig to reject because of ${variable}`);
+  };
+
+  it('completa: a audiência vira a origem HTTPS, o keyset é lido, os limites têm padrão', () => {
+    const config = loadPublicAiConfig(PUBLIC_AI);
+    expect(config).toMatchObject({
+      audience: 'https://ia.aioson.com',
+      trustedProxy: ['uniquelocal'],
+      servedApps: ['atendimento-pwa'],
+      pairRatePerMinute: 120,
+      ipRatePerMinute: 300,
+      issueRatePerHour: 10,
+    });
+    expect([...config.proofKeyset.keys()]).toEqual(['prod-2026-09-1']);
+  });
+
+  it('não pede nem lê HOSTING_API_KEY, o bearer do operador ou a borda', () => {
+    expect(() => loadPublicAiConfig(PUBLIC_AI)).not.toThrow();
+    const config = loadPublicAiConfig({ ...PUBLIC_AI, HOSTING_API_KEY: 'segredo-do-operador-0001' });
+    expect(JSON.stringify(config)).not.toContain('segredo-do-operador-0001');
+  });
+
+  it.each([
+    'HOSTING_AI_PUBLIC_ORIGIN',
+    'HOSTING_AI_CREDENTIAL_KEY',
+    'HOSTING_AI_PROOF_PUBLIC_KEYS_JSON',
+    'HOSTING_AI_TRUSTED_PROXY',
+    'HOSTING_LLM_ENCRYPTION_KEY',
+    'DATABASE_URL',
+  ])('AC-gic-33: sem %s a superfície pública não sobe, e diz qual variável falta', (variable) => {
+    expect(publicIssue(withoutVariable(PUBLIC_AI, variable), variable)).toMatch(/required/);
+  });
+
+  it('recusa origem http, com caminho, chave curta, keyset quebrado e proxy que não é endereço', () => {
+    expect(publicIssue({ ...PUBLIC_AI, HOSTING_AI_PUBLIC_ORIGIN: 'http://ia.aioson.com' }, 'HOSTING_AI_PUBLIC_ORIGIN')).toMatch(/https/);
+    expect(publicIssue({ ...PUBLIC_AI, HOSTING_AI_PUBLIC_ORIGIN: 'https://ia.aioson.com/v1' }, 'HOSTING_AI_PUBLIC_ORIGIN')).toMatch(
+      /without a path/,
+    );
+    expect(publicIssue({ ...PUBLIC_AI, HOSTING_AI_CREDENTIAL_KEY: 'curta' }, 'HOSTING_AI_CREDENTIAL_KEY')).toMatch(/32 characters/);
+    expect(
+      publicIssue({ ...PUBLIC_AI, HOSTING_AI_PROOF_PUBLIC_KEYS_JSON: '{"keys":[]}' }, 'HOSTING_AI_PROOF_PUBLIC_KEYS_JSON'),
+    ).toMatch(/at least one key/);
+    expect(publicIssue({ ...PUBLIC_AI, HOSTING_AI_TRUSTED_PROXY: 'edge.local' }, 'HOSTING_AI_TRUSTED_PROXY')).toMatch(/IPs, CIDRs/);
   });
 });
 

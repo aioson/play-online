@@ -132,6 +132,30 @@ services:
       # instância auto-hospedada nunca cria containers irmãos.
       HOSTING_DOCKER_BIN: /opt/docker-cli/docker
 
+      # ---- IA do operador (gateway-ia-central) -----------------------------
+      # A seção Consumo e as Conexões LLM só existem com a superfície
+      # administrativa ligada; a chave de cifra guarda a chave do provedor em
+      # repouso; o bearer de operador puxa o feed de concessões do aioson.com.
+      # Nenhuma das três chega a uma instância de cliente: o provisionador monta
+      # o ambiente do tenant peça por peça e nunca as copia daqui.
+      HOSTING_ADMIN_SURFACE: ${HOSTING_ADMIN_SURFACE:-}
+      HOSTING_LLM_ENCRYPTION_KEY: ${HOSTING_LLM_ENCRYPTION_KEY:-}
+      AIOSON_COM_OPERATOR_BEARER: ${AIOSON_COM_OPERATOR_BEARER:-}
+      # Os apps que este operador serve (RULE-gic-17). Vazia = nenhum app recebe
+      # IA — liste-os ANTES de subir esta versão, senão o atendimento dos
+      # tenants passa a receber `credential_revoked`.
+      HOSTING_AI_SERVED_APPS: ${HOSTING_AI_SERVED_APPS:-}
+      HOSTING_AI_PAIR_RATE_PER_MINUTE: ${HOSTING_AI_PAIR_RATE_PER_MINUTE:-120}
+      HOSTING_AI_IP_RATE_PER_MINUTE: ${HOSTING_AI_IP_RATE_PER_MINUTE:-300}
+      HOSTING_AI_ISSUE_RATE_PER_HOUR: ${HOSTING_AI_ISSUE_RATE_PER_HOUR:-10}
+      # Fase 3 — o hostname público do gateway (o `hosting-ai` abaixo). Com ele,
+      # a borda publica as rotas de app para lá e o `ask` emite o certificado
+      # dele; vazio, só existe o caminho hospedado. A revalidação da posse das
+      # instalações de VPS roda AQUI (ela usa o bearer do operador) a cada
+      # `HOSTING_AI_REVALIDATE_MINUTES` (padrão 60, no máximo 1440).
+      HOSTING_AI_PUBLIC_HOSTNAME: ${HOSTING_AI_PUBLIC_HOSTNAME:-}
+      HOSTING_AI_REVALIDATE_MINUTES: ${HOSTING_AI_REVALIDATE_MINUTES:-60}
+
       LOG_LEVEL: ${HOSTING_LOG_LEVEL:-info}
     volumes:
       # O daemon do host. É com ele que a API cria a instância de cada cliente,
@@ -140,6 +164,49 @@ services:
       - hosting_docker_cli:/opt/docker-cli:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:5191/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  # gateway-ia-central Fase 3 (RULE-gic-19) — o gateway de IA que um Play num
+  # VPS alcança pela internet. Mesma imagem, outro processo, outro container, e
+  # de propósito sem nada do que o `hosting-api` tem de perigoso: sem o socket
+  # do Docker, sem `HOSTING_API_KEY`, sem o bearer do operador no aioson.com.
+  # Só o banco (saldo e credenciais), a cifra da chave do provedor e as
+  # variáveis `HOSTING_AI_*` da superfície pública. A borda fala com ele em
+  # `hosting-ai:5192`, só pelas rotas de app e só em HTTPS.
+  #
+  # Perfil `public-ai`: um operador que só hospeda não sobe este container.
+  #   docker compose --profile public-ai up -d
+  # Faltando qualquer variável obrigatória ele NÃO sobe e diz qual (AC-gic-33).
+  hosting-ai:
+    image: ${PLAY_IMAGE:-play-online:dev}
+    container_name: hosting-ai
+    profiles: ["public-ai"]
+    restart: unless-stopped
+    working_dir: /opt/aioson/play-online-src
+    entrypoint: ["node"]
+    command: ["apps/hosting/dist/api/public-ai-boot.js"]
+    depends_on:
+      hosting-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: mysql://${HOSTING_DB_USER:-hosting}:${HOSTING_DB_PASSWORD:-}@hosting-db:3306/${HOSTING_DB_NAME:-hosting_directory}
+      HOSTING_LLM_ENCRYPTION_KEY: ${HOSTING_LLM_ENCRYPTION_KEY:-}
+      HOSTING_AI_PUBLIC_ORIGIN: ${HOSTING_AI_PUBLIC_ORIGIN:-}
+      HOSTING_AI_CREDENTIAL_KEY: ${HOSTING_AI_CREDENTIAL_KEY:-}
+      HOSTING_AI_PROOF_PUBLIC_KEYS_JSON: ${HOSTING_AI_PROOF_PUBLIC_KEYS_JSON:-}
+      # Quem pode dizer o IP do cliente: a borda, nesta rede de controle.
+      HOSTING_AI_TRUSTED_PROXY: ${HOSTING_AI_TRUSTED_PROXY:-uniquelocal}
+      HOSTING_AI_SERVED_APPS: ${HOSTING_AI_SERVED_APPS:-}
+      HOSTING_AI_PAIR_RATE_PER_MINUTE: ${HOSTING_AI_PAIR_RATE_PER_MINUTE:-120}
+      HOSTING_AI_IP_RATE_PER_MINUTE: ${HOSTING_AI_IP_RATE_PER_MINUTE:-300}
+      HOSTING_AI_ISSUE_RATE_PER_HOUR: ${HOSTING_AI_ISSUE_RATE_PER_HOUR:-10}
+      LOG_LEVEL: ${HOSTING_LOG_LEVEL:-info}
+    healthcheck:
+      # Sem rota de saúde pública (AC-gic-02): basta a porta aceitar conexão.
+      test: ["CMD", "node", "-e", "require('net').connect(5192,'127.0.0.1').on('connect',()=>process.exit(0)).on('error',()=>process.exit(1))"]
       interval: 15s
       timeout: 5s
       retries: 5

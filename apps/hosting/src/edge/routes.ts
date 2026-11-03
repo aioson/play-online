@@ -84,6 +84,38 @@ export function blockedRouteId(slug: string): string {
 /** `@id` of the terminal fallback. One per edge, not per tenant. */
 export const NOT_FOUND_ROUTE_ID = 'hosting-not-found';
 
+/**
+ * gateway-ia-central Phase 3 (RULE-gic-19) — the public AI gateway: its own
+ * process (`hosting-ai`) on the edge's network, with no Docker socket and no
+ * operator secret. Two routes, one per edge:
+ *
+ *   4. `hosting-public-ai`           — the app routes of the gateway, by host
+ *                                      and by an explicit path allowlist.
+ *   5. `hosting-public-ai-http-deny` — the same host over plain HTTP: 403, no
+ *                                      body, no proxy. A credential must never
+ *                                      cross the internet in clear text.
+ */
+export const HOSTING_AI_PUBLIC_HOST = 'hosting-ai';
+export const HOSTING_AI_PUBLIC_PORT = 5192;
+export const PUBLIC_AI_ROUTE_ID = 'hosting-public-ai';
+export const PUBLIC_AI_HTTP_DENY_ROUTE_ID = 'hosting-public-ai-http-deny';
+
+/**
+ * Everything the internet may reach on the gateway (AC-gic-02). Exact paths,
+ * not prefixes: `/ai/credentials` (the `pts1` issuance), `/admin/*` and the
+ * tenant lifecycle live on `hosting-api`, and a prefix would be one typo away
+ * from publishing them.
+ */
+export const PUBLIC_AI_PATHS = [
+  '/ai/gateway',
+  '/ai/usage/balance',
+  '/ai/usage/reserve',
+  '/ai/usage/settle',
+  '/ai/usage/release',
+  '/ai/credentials/claim',
+  '/ai/credentials/revoke',
+] as const;
+
 // ---- Hostnames -------------------------------------------------------------
 
 /** `<slug>.<base>` — the address the customer is given (AC-cloud-10). */
@@ -238,6 +270,56 @@ export function buildNotFoundRoute(input: NotFoundRouteInput = {}): CaddyRoute {
   };
 }
 
+export interface PublicAiRouteInput {
+  hostname: string;
+  upstreamHost?: string;
+  upstreamPort?: number;
+}
+
+/**
+ * The gateway's app routes. The host matcher takes the gateway's hostname; a
+ * subroute sends the allowlisted paths to `hosting-ai` and answers everything
+ * else on that host with a bare 404 — never the tenant fallback page, and never
+ * `hosting-api`.
+ */
+export function buildPublicAiRoute(input: PublicAiRouteInput): CaddyRoute {
+  const upstream = `${input.upstreamHost ?? HOSTING_AI_PUBLIC_HOST}:${input.upstreamPort ?? HOSTING_AI_PUBLIC_PORT}`;
+  return {
+    '@id': PUBLIC_AI_ROUTE_ID,
+    match: [{ host: [normalizeHostname(input.hostname)] }],
+    handle: [
+      caddy.buildSecurityHeaders(),
+      {
+        handler: 'subroute',
+        routes: [
+          {
+            match: [{ path: [...PUBLIC_AI_PATHS] }],
+            handle: [{ handler: 'reverse_proxy', upstreams: [{ dial: upstream }] }],
+            terminal: true,
+          },
+          { handle: [{ handler: 'static_response', status_code: 404 }], terminal: true },
+        ],
+      },
+    ],
+    terminal: true,
+  };
+}
+
+/**
+ * Plain HTTP to the gateway's host: 403 with no body and no proxy. The edge
+ * listens on `:80` without redirecting (`docker/hosting/edge.json`), so without
+ * this a client that typed `http://` would send its credential in clear text
+ * and get an answer. Published after `buildPublicAiRoute`, so it lands ahead.
+ */
+export function buildPublicAiHttpDenyRoute(hostname: string): CaddyRoute {
+  return {
+    '@id': PUBLIC_AI_HTTP_DENY_ROUTE_ID,
+    match: [{ host: [normalizeHostname(hostname)], protocol: 'http' }],
+    handle: [{ handler: 'static_response', status_code: 403 }],
+    terminal: true,
+  };
+}
+
 // ---- On-demand TLS ---------------------------------------------------------
 
 /**
@@ -260,14 +342,19 @@ export function buildNotFoundRoute(input: NotFoundRouteInput = {}): CaddyRoute {
  * A directory that cannot be read answers no. Refusing to issue while the
  * directory is down is the safe failure: existing certificates keep serving
  * (RULE-cloud-07) and only a brand-new hostname waits.
+ *
+ * gateway-ia-central: the operator's own AI gateway hostname
+ * (`HOSTING_AI_PUBLIC_HOSTNAME`) is the one registration that is not a tenant's.
  */
 export async function isHostAllowed(
   directory: TenantDirectoryLike,
   hostname: string,
   baseDomain: string,
+  options: { publicAiHostname?: string | null } = {},
 ): Promise<boolean> {
   const host = normalizeAskHost(hostname);
   if (!host) return false;
+  if (options.publicAiHostname && host === normalizeHostname(options.publicAiHostname)) return true;
 
   const registered = await directory.findByHostname(host);
   if (registered) return true;
@@ -411,6 +498,34 @@ export class EdgeRouter {
     await this.admin.deleteRoute(blockedRouteId(slug));
   }
 
+  /**
+   * gateway-ia-central (RULE-gic-19) — the public gateway's two routes, for
+   * `hostname`. Idempotent on purpose: the reconciler calls this every pass and
+   * `postRoute` inserts without replacing, so this only publishes what is
+   * missing or still points at another hostname. The HTTP refusal goes up
+   * second and therefore sits ahead of the proxy route. `true` when it
+   * published.
+   */
+  async ensurePublicAi(hostname: string): Promise<boolean> {
+    const host = normalizeHostname(hostname);
+    const [route, deny] = await Promise.all([
+      this.admin.getRoute(PUBLIC_AI_ROUTE_ID),
+      this.admin.getRoute(PUBLIC_AI_HTTP_DENY_ROUTE_ID),
+    ]);
+    if (route && deny && routeMatchesHost(route, host) && routeMatchesHost(deny, host)) return false;
+
+    await this.removePublicAi();
+    await this.post(buildPublicAiRoute({ hostname: host }));
+    await this.post(buildPublicAiHttpDenyRoute(host));
+    return true;
+  }
+
+  /** Takes the gateway off the internet without touching any tenant. */
+  async removePublicAi(): Promise<void> {
+    await this.admin.deleteRoute(PUBLIC_AI_HTTP_DENY_ROUTE_ID);
+    await this.admin.deleteRoute(PUBLIC_AI_ROUTE_ID);
+  }
+
   private async post(route: CaddyRoute): Promise<void> {
     await this.admin.postRoute(route, this.server ? { server: this.server } : undefined);
   }
@@ -463,6 +578,10 @@ function apiProxyHandler(apiHost = HOSTING_API_HOST, apiPort = HOSTING_API_PORT)
     handler: 'reverse_proxy',
     upstreams: [{ dial: `${apiHost}:${apiPort}` }],
   };
+}
+
+function routeMatchesHost(route: CaddyRoute, host: string): boolean {
+  return (route.match ?? []).some((match) => (match.host ?? []).includes(host));
 }
 
 /** Lowercases, drops the root label and de-duplicates, preserving order. */

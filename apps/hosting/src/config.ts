@@ -16,6 +16,9 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
+import { MIN_VPS_CREDENTIAL_KEY_LENGTH } from './llm/ai-credential.js';
+import { normalizeProofAudience, parseProofKeyset, type ProofKeyset } from './llm/proof-verifier.js';
+
 export interface HostingConfig {
   /** Operator credential at aioson.com; provisioning tokens are issued with it. */
   operatorBearer: string;
@@ -73,6 +76,36 @@ export interface HostingConfig {
    */
   tenantAuthUrl: string | null;
   tenantAuthInternalUrl: string | null;
+  /** gateway-ia-central — a oferta central de IA deste operador. */
+  ai: HostingAiConfig;
+}
+
+/**
+ * gateway-ia-central Phase 1 (CAP-gic-remote-access, RULE-gic-17, OQ-2) — o que
+ * o operador declara sobre a IA que serve. Tudo tem padrão: um operador que não
+ * vende IA não precisa declarar nada, e a lista vazia não serve app nenhum.
+ */
+export interface HostingAiConfig {
+  /**
+   * Apps que o operador serve (`HOSTING_AI_SERVED_APPS`). Só eles recebem
+   * credencial e são atendidos; tirar um app da lista recusa as chamadas dele
+   * como revogadas.
+   */
+  servedApps: string[];
+  /** Chamadas de IA e reservas por minuto, por (instalação, app). */
+  pairRatePerMinute: number;
+  /** Chamadas por minuto por IP em qualquer rota pública. */
+  ipRatePerMinute: number;
+  /** Emissões de credencial por hora, por instalação. */
+  issueRatePerHour: number;
+  /**
+   * Fase 3 — hostname público do gateway de IA (`HOSTING_AI_PUBLIC_HOSTNAME`).
+   * Definido, a borda publica as rotas de app para o `hosting-ai` e o `ask`
+   * autoriza o certificado dele; ausente, só existe o caminho hospedado.
+   */
+  publicHostname: string | null;
+  /** Janela da revalidação da posse das instalações de VPS, em minutos (≤ 1.440). */
+  revalidateMinutes: number;
 }
 
 export interface HostingConfigIssue {
@@ -99,6 +132,27 @@ export class HostingConfigError extends Error {
 export const DEFAULT_FREE_APP_QUOTA = '3';
 export const DEFAULT_DOCKER_NETWORK = 'aioson-play-online';
 export const DEFAULT_EDGE_CONTAINER = 'hosting-edge';
+
+/** Padrões de OQ-2, decididos no plano e ajustáveis pelo operador. */
+export const DEFAULT_AI_PAIR_RATE_PER_MINUTE = '120';
+export const DEFAULT_AI_IP_RATE_PER_MINUTE = '300';
+export const DEFAULT_AI_ISSUE_RATE_PER_HOUR = '10';
+/** OQ-1: revalidação de hora em hora, nunca mais espaçada que um dia (RULE-gic-13). */
+export const DEFAULT_AI_REVALIDATE_MINUTES = '60';
+export const MAX_AI_REVALIDATE_MINUTES = 1_440;
+
+/** O mesmo formato de slug do manifest (`packages/shared`, schema v2). */
+const APP_SLUG_PATTERN = /^[a-z][a-z0-9-]{0,62}[a-z0-9]$/;
+
+const positiveInteger = (fallback: string) =>
+  z
+    .string()
+    .trim()
+    .default(fallback)
+    .refine((value) => /^\d+$/.test(value) && Number(value) > 0, {
+      message: 'must be a positive integer',
+    })
+    .transform((value) => Number(value));
 
 /**
  * A hostname with at least one dot, in the shape DNS actually accepts: labels of
@@ -216,6 +270,22 @@ const hostingEnvSchema = z.object({
     .refine((names) => names.every((name) => DOCKER_NAME_PATTERN.test(name)), {
       message: 'must be a comma-separated list of Docker network names',
     }),
+  HOSTING_AI_SERVED_APPS: z
+    .string()
+    .trim()
+    .default('')
+    .transform((value) => [...new Set(value.split(',').map((slug) => slug.trim()).filter(Boolean))])
+    .refine((slugs) => slugs.every((slug) => APP_SLUG_PATTERN.test(slug)), {
+      message: 'must be a comma-separated list of app slugs, e.g. atendimento-pwa',
+    }),
+  HOSTING_AI_PAIR_RATE_PER_MINUTE: positiveInteger(DEFAULT_AI_PAIR_RATE_PER_MINUTE),
+  HOSTING_AI_IP_RATE_PER_MINUTE: positiveInteger(DEFAULT_AI_IP_RATE_PER_MINUTE),
+  HOSTING_AI_ISSUE_RATE_PER_HOUR: positiveInteger(DEFAULT_AI_ISSUE_RATE_PER_HOUR),
+  HOSTING_AI_PUBLIC_HOSTNAME: dnsName('ia.aioson.com').optional(),
+  HOSTING_AI_REVALIDATE_MINUTES: positiveInteger(DEFAULT_AI_REVALIDATE_MINUTES).refine(
+    (minutes) => minutes <= MAX_AI_REVALIDATE_MINUTES,
+    { message: `must be at most ${MAX_AI_REVALIDATE_MINUTES} minutes (24 hours)` },
+  ),
 });
 
 export type HostingEnv = Record<string, string | undefined>;
@@ -230,21 +300,7 @@ export type HostingEnv = Record<string, string | undefined>;
  * @throws HostingConfigError with one issue per offending variable.
  */
 export function loadHostingConfig(env: HostingEnv): HostingConfig {
-  const parsed = hostingEnvSchema.safeParse(withoutBlanks(env));
-
-  if (!parsed.success) {
-    throw new HostingConfigError(
-      parsed.error.issues.map((issue) => ({
-        variable: String(issue.path[0] ?? 'unknown'),
-        message:
-          issue.code === 'invalid_type' && issue.received === 'undefined'
-            ? 'is required but missing'
-            : issue.message,
-      })),
-    );
-  }
-
-  const values = parsed.data;
+  const values = parseOrThrow(hostingEnvSchema, env);
   return {
     operatorBearer: values.HOSTING_OPERATOR_BEARER,
     baseDomain: values.HOSTING_BASE_DOMAIN,
@@ -262,6 +318,110 @@ export function loadHostingConfig(env: HostingEnv): HostingConfig {
     edgeContainer: values.HOSTING_EDGE_CONTAINER,
     apiContainer: values.HOSTING_API_CONTAINER ?? null,
     tenantNetworks: values.HOSTING_TENANT_NETWORKS,
+    ai: {
+      servedApps: values.HOSTING_AI_SERVED_APPS,
+      pairRatePerMinute: values.HOSTING_AI_PAIR_RATE_PER_MINUTE,
+      ipRatePerMinute: values.HOSTING_AI_IP_RATE_PER_MINUTE,
+      issueRatePerHour: values.HOSTING_AI_ISSUE_RATE_PER_HOUR,
+      publicHostname: values.HOSTING_AI_PUBLIC_HOSTNAME ?? null,
+      revalidateMinutes: values.HOSTING_AI_REVALIDATE_MINUTES,
+    },
+  };
+}
+
+/** Zod issues → one `HostingConfigIssue` per variable, named as the operator wrote it. */
+function parseOrThrow<Schema extends z.ZodTypeAny>(schema: Schema, env: HostingEnv): z.output<Schema> {
+  const parsed = schema.safeParse(withoutBlanks(env));
+  if (parsed.success) return parsed.data;
+  throw new HostingConfigError(
+    parsed.error.issues.map((issue) => ({
+      variable: String(issue.path[0] ?? 'unknown'),
+      message:
+        issue.code === 'invalid_type' && issue.received === 'undefined'
+          ? 'is required but missing'
+          : issue.message,
+    })),
+  );
+}
+
+// ---- Superfície pública do gateway de IA (gateway-ia-central Phase 3) -----------
+
+/**
+ * O que o processo `hosting-ai` precisa — e nada além disso (RULE-gic-19). Não
+ * lê `HOSTING_API_KEY`, o bearer do operador nem o endereço da borda: um
+ * processo exposto à internet que não tem esses segredos não pode vazá-los.
+ * Tudo aqui é obrigatório; ligar a superfície pública pela metade é recusado
+ * pelo nome da variável (AC-gic-33).
+ */
+export interface PublicAiConfig {
+  databaseUrl: string;
+  /** Origem HTTPS do gateway — a audiência que o aioson.com põe na prova. */
+  audience: string;
+  /** Raiz das credenciais `pac2` (`HOSTING_AI_CREDENTIAL_KEY`, ≥ 32). */
+  credentialKey: string;
+  /** Chaves públicas das provas, por `kid`. */
+  proofKeyset: ProofKeyset;
+  /** Quem pode dizer o IP do cliente: a borda (`HOSTING_AI_TRUSTED_PROXY`). */
+  trustedProxy: string[];
+  /** Cifra das chaves de provedor; o gateway precisa abri-las para chamar. */
+  llmEncryptionKey: string;
+  servedApps: string[];
+  pairRatePerMinute: number;
+  ipRatePerMinute: number;
+  issueRatePerHour: number;
+}
+
+/** IPs, CIDRs ou os nomes que o Fastify entende (`loopback`, `linklocal`, `uniquelocal`). */
+const TRUSTED_PROXY_ENTRY = /^(loopback|linklocal|uniquelocal|[0-9a-fA-F.:]+(\/\d{1,3})?)$/;
+
+const publicAiEnvSchema = z.object({
+  DATABASE_URL: hostingEnvSchema.shape.DATABASE_URL,
+  HOSTING_AI_PUBLIC_ORIGIN: z
+    .string()
+    .trim()
+    .transform((value) => normalizeProofAudience(value) ?? '')
+    .refine((value) => value !== '', {
+      message: 'must be the https:// origin of the gateway, without a path — e.g. https://ia.aioson.com',
+    }),
+  HOSTING_AI_CREDENTIAL_KEY: z.string().trim().min(MIN_VPS_CREDENTIAL_KEY_LENGTH, {
+    message: `must be at least ${MIN_VPS_CREDENTIAL_KEY_LENGTH} characters — it signs every VPS credential`,
+  }),
+  HOSTING_AI_PROOF_PUBLIC_KEYS_JSON: z.string().transform((value, context) => {
+    try {
+      return parseProofKeyset(value);
+    } catch (error) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: (error as Error).message });
+      return z.NEVER;
+    }
+  }),
+  HOSTING_AI_TRUSTED_PROXY: z
+    .string()
+    .trim()
+    .transform((value) => value.split(',').map((entry) => entry.trim()).filter(Boolean))
+    .refine((entries) => entries.length > 0 && entries.every((entry) => TRUSTED_PROXY_ENTRY.test(entry)), {
+      message: 'must list the edge as IPs, CIDRs or uniquelocal — without it every client shares one IP limit',
+    }),
+  HOSTING_LLM_ENCRYPTION_KEY: nonEmpty('is required — the gateway cannot open the provider key without it'),
+  HOSTING_AI_SERVED_APPS: hostingEnvSchema.shape.HOSTING_AI_SERVED_APPS,
+  HOSTING_AI_PAIR_RATE_PER_MINUTE: hostingEnvSchema.shape.HOSTING_AI_PAIR_RATE_PER_MINUTE,
+  HOSTING_AI_IP_RATE_PER_MINUTE: hostingEnvSchema.shape.HOSTING_AI_IP_RATE_PER_MINUTE,
+  HOSTING_AI_ISSUE_RATE_PER_HOUR: hostingEnvSchema.shape.HOSTING_AI_ISSUE_RATE_PER_HOUR,
+});
+
+/** @throws HostingConfigError with one issue per offending variable. */
+export function loadPublicAiConfig(env: HostingEnv): PublicAiConfig {
+  const values = parseOrThrow(publicAiEnvSchema, env);
+  return {
+    databaseUrl: values.DATABASE_URL,
+    audience: values.HOSTING_AI_PUBLIC_ORIGIN,
+    credentialKey: values.HOSTING_AI_CREDENTIAL_KEY,
+    proofKeyset: values.HOSTING_AI_PROOF_PUBLIC_KEYS_JSON,
+    trustedProxy: values.HOSTING_AI_TRUSTED_PROXY,
+    llmEncryptionKey: values.HOSTING_LLM_ENCRYPTION_KEY,
+    servedApps: values.HOSTING_AI_SERVED_APPS,
+    pairRatePerMinute: values.HOSTING_AI_PAIR_RATE_PER_MINUTE,
+    ipRatePerMinute: values.HOSTING_AI_IP_RATE_PER_MINUTE,
+    issueRatePerHour: values.HOSTING_AI_ISSUE_RATE_PER_HOUR,
   };
 }
 

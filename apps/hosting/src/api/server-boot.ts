@@ -37,6 +37,22 @@ import {
   type HostingConfig,
 } from '../config.js';
 import { EdgeRouter } from '../edge/routes.js';
+import {
+  LlmConnectionService,
+  PrismaLlmConnectionStore,
+  isAdminSurfaceEnabled,
+} from '../llm/connections.js';
+import { AiGateway, HttpProviderClient, PrismaAiAccessPolicy, hostedCredentialSeal } from '../llm/gateway.js';
+import {
+  BillingEventConsumer,
+  HttpBillingFeed,
+  PrismaBillingCursorStore,
+} from '../llm/billing-events.js';
+import { OwnershipRevalidator, PrismaRevalidationStore } from '../llm/ownership-revalidator.js';
+import { AiRateLimiter } from '../llm/rate-limiter.js';
+import { AiUsageDirectory } from '../llm/usage-directory.js';
+import { UsageLedger } from '../llm/usage-ledger.js';
+import { PrismaLedgerStore } from '../llm/usage-ledger-prisma.js';
 import { HttpTenantProbe, TenantProvisioner, type HostingLogger } from '../provisioner.js';
 import { TenantReconciler } from '../reconciler.js';
 import { PrismaTenantDirectory } from '../tenant-directory.js';
@@ -103,14 +119,68 @@ async function main(): Promise<void> {
 
   const reconciler = new TenantReconciler({ config, directory, docker, edge, probe, logger });
 
+  // play-online-service Phase 3 (CAP-04) - a oferta de IA do operador.
+  // O armazenamento e o Prisma do diretorio: as tabelas da oferta central
+  // moram no mesmo banco do hosting, que ja e o banco do operador e nunca o de
+  // um cliente. O gateway recebe a mesma chave de API como raiz de assinatura,
+  // e nenhuma instancia a ve - so a credencial derivada dela.
+  const connections = new LlmConnectionService({ store: new PrismaLlmConnectionStore(prisma) });
+  // gateway-ia-central Phase 1 (RULE-gic-04): o gateway recebe o proprio
+  // ledger e segura uma unidade para toda geracao que concede, com ou sem a
+  // reserva do app. A reserva do app continua valendo - ela so deixa de ser a
+  // unica coisa entre o app e a IA sem fim.
+  const ledger = new UsageLedger({ store: new PrismaLedgerStore(prisma) });
+  const servedApps = new Set(config.ai.servedApps);
+  if (servedApps.size === 0) {
+    // Nao e erro: um operador que nao vende IA sobe sem lista. Mas um que vende
+    // e esqueceu a variavel veria todo app recusado sem saber por que.
+    logger.warn(
+      'HOSTING_AI_SERVED_APPS esta vazio: nenhum app recebe credencial nem e atendido pelo gateway de IA. ' +
+        'Liste os apps que este operador serve, por exemplo HOSTING_AI_SERVED_APPS=atendimento-pwa.',
+    );
+  }
+  const limiter = new AiRateLimiter({
+    pairPerMinute: config.ai.pairRatePerMinute,
+    ipPerMinute: config.ai.ipRatePerMinute,
+    issuePerHour: config.ai.issueRatePerHour,
+  });
+  const gateway = new AiGateway({
+    seal: hostedCredentialSeal(config.apiKey),
+    connections,
+    provider: new HttpProviderClient(),
+    policy: new PrismaAiAccessPolicy(prisma, { servedApps }),
+    usage: ledger,
+    limiter,
+    logger: { warn: (message) => logger.warn(message) },
+  });
+
   const fastify = await startHostingApi({
     apiKey: config.apiKey,
     baseDomain: config.baseDomain,
+    publicAiHostname: config.ai.publicHostname,
     provisioner,
     directory,
     edge,
     version: createTenantVersionLookup({ docker, probe }),
+    ai: {
+      gateway,
+      connections,
+      registry: prisma,
+      adminSurface: isAdminSurfaceEnabled(process.env),
+      ledger,
+      servedApps,
+      usageDirectory: new AiUsageDirectory({ prisma, ledger, servedApps }),
+    },
   });
+
+  // Os jobs com a credencial do operador no aioson.com: o feed de concessoes e
+  // a revalidacao da posse das instalacoes de VPS. Sem a credencial nao ha o
+  // que sincronizar, e a ausencia nao e erro: uma instalacao que nao vende IA
+  // simplesmente nao liga os dois.
+  const operatorBearer = process.env.AIOSON_COM_OPERATOR_BEARER?.trim();
+  const stopOperatorJobs = operatorBearer
+    ? startOperatorJobs({ config, prisma, ledger, bearer: operatorBearer, log: fastify.log })
+    : () => undefined;
   fastify.log.info(
     { baseDomain: config.baseDomain, releaseImage: config.releaseImage },
     'hosting API listening',
@@ -126,6 +196,8 @@ async function main(): Promise<void> {
         missing: report.missing,
         orphans: report.orphans,
         routesPublished: report.routesPublished,
+        reattached: report.reattached,
+        publicAiPublished: report.publicAiPublished,
       },
       'boot reconciliation finished',
     );
@@ -140,12 +212,71 @@ async function main(): Promise<void> {
     closing = true;
     fastify.log.info({ signal }, 'shutting down the hosting API');
     reconciler.stop();
+    stopOperatorJobs();
     await fastify.close();
     await prisma.$disconnect();
     process.exit(0);
   };
   process.once('SIGINT', () => void close('SIGINT'));
   process.once('SIGTERM', () => void close('SIGTERM'));
+}
+
+interface OperatorJobsInput {
+  config: HostingConfig;
+  prisma: PrismaClient;
+  ledger: UsageLedger;
+  bearer: string;
+  log: { info(object: object, message: string): void; warn(message: string): void; error(object: object, message: string): void };
+}
+
+/** Liga o feed de concessoes e a revalidacao da posse; devolve o que os desliga. */
+function startOperatorJobs(input: OperatorJobsInput): () => void {
+  const stopBilling = startBillingSync(input);
+  // gateway-ia-central (RULE-gic-13): credenciais de VPS cuja instalacao foi
+  // removida ou mudou de dono no aioson.com caem na passada seguinte.
+  const aiosonCom = new HttpAiosonComClient({ baseURL: input.config.aiosonComUrl });
+  const revalidator = new OwnershipRevalidator({
+    store: new PrismaRevalidationStore(input.prisma),
+    check: { revalidate: (items) => aiosonCom.revalidateInstallations(input.bearer, items) },
+    intervalMinutes: input.config.ai.revalidateMinutes,
+    logger: {
+      info: (message) => input.log.info({}, message),
+      warn: (message) => input.log.warn(message),
+    },
+  });
+  revalidator.start();
+  return () => {
+    stopBilling();
+    revalidator.stop();
+  };
+}
+
+function startBillingSync(input: OperatorJobsInput): () => void {
+  const consumer = new BillingEventConsumer({
+    ledger: input.ledger,
+    feed: new HttpBillingFeed({ baseUrl: input.config.aiosonComUrl, bearer: input.bearer }),
+    cursors: new PrismaBillingCursorStore(input.prisma),
+    logger: { warn: (message) => input.log.warn(message) },
+  });
+  const sync = async () => {
+    try {
+      const report = await consumer.syncOnce();
+      if (report.applied > 0 || report.invalid > 0) {
+        input.log.info(
+          { applied: report.applied, skipped: report.skipped, invalid: report.invalid },
+          'billing sync finished',
+        );
+      }
+    } catch (error) {
+      // Falha de sincronizacao nao credita antecipadamente: a proxima
+      // passada reprocessa a mesma pagina.
+      input.log.error({ err: error }, 'billing sync failed');
+    }
+  };
+  void sync();
+  const timer = setInterval(() => void sync(), 60_000);
+  timer.unref();
+  return () => clearInterval(timer);
 }
 
 main().catch((error: unknown) => {

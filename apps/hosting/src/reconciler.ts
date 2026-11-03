@@ -21,7 +21,12 @@
 //     makes an edge that came up empty fill itself back in;
 //   - the hostnames each instance reports about itself become its `TenantHost`
 //     rows, which is how a domain a customer connected inside their own panel
-//     ends up routed and certificated by the edge (RULE-cloud-13).
+//     ends up routed and certificated by the edge (RULE-cloud-13);
+//   - the edge and this API are attached back to the private network of every
+//     running tenant (gateway-ia-central). A recreated container — a new image
+//     of the API or of the edge — comes back with none of the attachments the
+//     provisioner made, and without them the tenant stops being routable and
+//     its apps stop reaching the AI gateway.
 //
 // Nothing here reads a tenant's database or content. Every fact it acts on comes
 // from Docker or from the instance's own health probe.
@@ -31,6 +36,7 @@ import type { DockerCommandRunner } from '@aioson-play-online/core';
 import type { HostingConfig } from './config.js';
 import {
   EdgeRouter,
+  PUBLIC_AI_ROUTE_ID,
   tenantContainerName,
   tenantSlugForHost,
   tenantSubdomainHost,
@@ -39,7 +45,10 @@ import {
   customHostsOf,
   readContainerEnv,
   sha256,
+  TENANT_BEAT_TIMEOUT_MS,
   TENANT_LABEL,
+  type TenantBeatResult,
+  tenantNetworkName,
   type HostingLogger,
   type TenantProbeLike,
 } from './provisioner.js';
@@ -78,6 +87,14 @@ export interface ReconcileReport {
   routesPublished: string[];
   /** Live tenants whose health probe did not answer. Not an error state. */
   unreachable: string[];
+  /** `<container> → <slug>` attachments put back this pass. */
+  reattached: string[];
+  /** gateway-ia-central — the public AI gateway's routes were (re)published this pass. */
+  publicAiPublished: boolean;
+  /** play-vivo (AC-pv-06) — active tenants whose panel accepted this pass's heartbeat. */
+  beaten: string[];
+  /** Active tenants whose heartbeat did not land. Not an error state. */
+  missedBeats: string[];
   errors: { slug: string; message: string }[];
 }
 
@@ -123,8 +140,17 @@ export class TenantReconciler {
       hostsUpdated: [],
       routesPublished: [],
       unreachable: [],
+      reattached: [],
+      publicAiPublished: false,
+      beaten: [],
+      missedBeats: [],
       errors: [],
     };
+
+    // Before Docker: the gateway's routes depend on nothing but the edge, and a
+    // daemon hiccup must not keep VPS installations off the AI after an edge
+    // restart.
+    await this.reconcilePublicAi(report);
 
     let containers: Map<string, TenantContainerFacts>;
     try {
@@ -140,8 +166,16 @@ export class TenantReconciler {
     }
 
     const seen = new Set<string>();
+    const active = await this.directory.listActive();
 
-    for (const tenant of await this.directory.listActive()) {
+    // Before the probes: a recreated API is not on any tenant network yet, and
+    // the probe of this very pass would otherwise report every tenant down.
+    await this.reattachMembers(
+      active.filter((tenant) => containers.get(tenant.slug)?.state === 'running').map((tenant) => tenant.slug),
+      report,
+    );
+
+    for (const tenant of active) {
       seen.add(tenant.slug);
       report.checked += 1;
       try {
@@ -229,7 +263,18 @@ export class TenantReconciler {
     await this.edge.publishTenant({ slug: tenant.slug, customHosts: customHostsOf(tenant) });
     report.routesPublished.push(tenant.slug);
 
-    const health = await this.readHealth(tenant, facts.name);
+    const token = await this.readProbeToken(tenant, facts.name);
+    if (!token) {
+      report.unreachable.push(tenant.slug);
+      return;
+    }
+
+    // play-vivo (AC-pv-06) — the operator's heartbeat rides this same pass:
+    // a hosted Play has no cron of its own, and the time a beat landed is what
+    // `tenant-list` shows (AC-pv-07). A beat that misses is not an error state.
+    await this.beat(tenant, facts.name, token, report);
+
+    const health = await this.readHealth(tenant, facts.name, token);
     if (!health) {
       report.unreachable.push(tenant.slug);
       return;
@@ -253,6 +298,62 @@ export class TenantReconciler {
       slug: tenant.slug,
       customHosts: customHostsOf(updated),
     });
+  }
+
+  /**
+   * gateway-ia-central (RULE-gic-19) — puts the public AI gateway's routes back
+   * after an edge restart. Without `HOSTING_AI_PUBLIC_HOSTNAME` nothing is
+   * published: that is the hosted-only operator.
+   */
+  private async reconcilePublicAi(report: ReconcileReport): Promise<void> {
+    const hostname = this.config.ai.publicHostname;
+    if (!hostname) return;
+    try {
+      report.publicAiPublished = await this.edge.ensurePublicAi(hostname);
+      if (report.publicAiPublished) this.logger.info(`public AI gateway routes published for ${hostname}`);
+    } catch (error) {
+      const message = describe(error);
+      this.logger.warn(`publishing the public AI gateway routes failed: ${message}`);
+      report.errors.push({ slug: PUBLIC_AI_ROUTE_ID, message });
+    }
+  }
+
+  /**
+   * gateway-ia-central (AC-gic-05) — the edge and this API back on the network
+   * of every running tenant. One `inspect` per member per pass; a `connect`
+   * only for what is missing. A member Docker cannot describe is skipped, not
+   * fatal: the pass still republishes routes and reads the rest.
+   */
+  private async reattachMembers(slugs: string[], report: ReconcileReport): Promise<void> {
+    if (slugs.length === 0) return;
+    const members = [this.config.edgeContainer, ...(this.config.apiContainer ? [this.config.apiContainer] : [])];
+
+    for (const member of members) {
+      let networks: Set<string>;
+      try {
+        networks = await containerNetworks(this.docker, member);
+      } catch (error) {
+        this.logger.warn(`could not read the networks of ${member}: ${describe(error)}`);
+        continue;
+      }
+
+      for (const slug of slugs) {
+        const network = tenantNetworkName(slug);
+        if (networks.has(network)) continue;
+        try {
+          await this.docker.run(['network', 'connect', network, member], { timeoutMs: DOCKER_TIMEOUT_MS });
+        } catch (error) {
+          const message = describe(error);
+          if (!/already exists in network|already connected/i.test(message)) {
+            this.logger.warn(`could not reattach ${member} to ${network}: ${message}`);
+            report.errors.push({ slug, message });
+            continue;
+          }
+        }
+        this.logger.info(`reattached ${member} to ${network}`);
+        report.reattached.push(`${member} → ${slug}`);
+      }
+    }
   }
 
   /**
@@ -285,10 +386,34 @@ export class TenantReconciler {
     // now; `failed` belongs to the operator. None of them is drift.
   }
 
-  private async readHealth(tenant: TenantRecord, container: string) {
-    const token = await this.readProbeToken(tenant, container);
-    if (!token) return null;
+  private async beat(
+    tenant: TenantRecord,
+    container: string,
+    token: string,
+    report: ReconcileReport,
+  ): Promise<void> {
+    if (!this.probe.beat) return;
+    let result: TenantBeatResult;
+    try {
+      result = await this.probe.beat({
+        host: container,
+        token,
+        installationState: 'active',
+        timeoutMs: TENANT_BEAT_TIMEOUT_MS,
+      });
+    } catch (error) {
+      result = { ok: false, reason: 'unreachable', errorMessage: describe(error) };
+    }
+    if (!result.ok) {
+      this.logger.warn(`tenant ${tenant.slug}: heartbeat did not land (${result.errorMessage})`);
+      report.missedBeats.push(tenant.slug);
+      return;
+    }
+    await this.directory.recordHeartbeat(tenant.id, new Date());
+    report.beaten.push(tenant.slug);
+  }
 
+  private async readHealth(tenant: TenantRecord, container: string, token: string) {
     const result = await this.probe.health({ host: container, token });
     if (result.ok) return result.health;
 
@@ -376,6 +501,19 @@ export async function listTenantContainers(
     containers.set(slug, { name, slug, state: state.toLowerCase() });
   }
   return containers;
+}
+
+/** The networks a container is attached to, by name. */
+export async function containerNetworks(docker: DockerCommandRunner, container: string): Promise<Set<string>> {
+  const { stdout } = await docker.run(
+    ['inspect', '--format', '{{json .NetworkSettings.Networks}}', container],
+    { timeoutMs: DOCKER_TIMEOUT_MS },
+  );
+  const parsed = JSON.parse(stdout.trim() || '{}') as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`docker inspect did not describe the networks of ${container}`);
+  }
+  return new Set(Object.keys(parsed));
 }
 
 /** The container name a tenant's row points at, or the one its slug implies. */

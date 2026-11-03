@@ -37,6 +37,14 @@ import Fastify, {
 import { z } from 'zod';
 
 import { EDGE_PAGE_CONTENT_TYPE, renderNotFoundPage, renderSuspendedPage } from '../edge/pages.js';
+import {
+  LlmConnectionError,
+  isAdminSurfaceEnabled,
+  type LlmConnectionService,
+} from '../llm/connections.js';
+import type { AiAccessClient, AiGateway } from '../llm/gateway.js';
+import type { AiUsageDirectory } from '../llm/usage-directory.js';
+import type { UsageLedger } from '../llm/usage-ledger.js';
 import { HOSTING_API_PORT, isHostAllowed, tenantContainerName } from '../edge/routes.js';
 import {
   readContainerEnv,
@@ -50,6 +58,8 @@ import {
   type TenantProbeLike,
 } from '../provisioner.js';
 import type { TenantDirectoryLike, TenantHostRecord, TenantRecord } from '../tenant-directory.js';
+import { AI_BODY_LIMIT_BYTES, registerInstanceAiRoutes } from './ai-routes.js';
+import { badRequest } from './replies.js';
 
 /** The operator's key. Absent or wrong on a lifecycle endpoint means 401. */
 export const HOSTING_API_KEY_HEADER = 'x-hosting-api-key';
@@ -95,12 +105,39 @@ export interface HostingApiDeps {
   apiKey: string;
   /** The operator's base domain — the second half of the `ask` answer. */
   baseDomain: string;
+  /** gateway-ia-central — the AI gateway's public hostname, also allowed by `ask`. */
+  publicAiHostname?: string | null;
   provisioner: TenantProvisionerLike;
   directory: TenantDirectoryLike;
   edge: TenantUrlBuilder;
   version?: TenantVersionLookup;
+  /**
+   * play-online-service Phase 3 (CAP-04) - a oferta de IA do operador.
+   * Ausente, as rotas `/ai/*` e `/admin/llm/*` nao sao registradas: uma
+   * instalacao que nao vende IA nao ganha superficie para ela.
+   */
+  ai?: HostingAiDeps;
   /** Passed straight to Fastify; tests use `false`. */
   logger?: FastifyServerOptions['logger'];
+}
+
+export interface HostingAiDeps {
+  gateway: AiGateway;
+  connections: LlmConnectionService;
+  /** Registro das credenciais emitidas; o `AiAccessClient` do gateway serve. */
+  registry: Pick<AiAccessClient, 'appAiCredential'>;
+  /** `false` fora do deployment administrativo (AC-11). */
+  adminSurface?: boolean;
+  /** play-online-service Phase 4 (CAP-05) - o ledger de respostas. */
+  ledger?: UsageLedger;
+  /**
+   * gateway-ia-central (RULE-gic-17) — os apps que o operador serve. Sem o
+   * app aqui, nada é emitido; lista vazia não serve app nenhum.
+   */
+  servedApps: ReadonlySet<string>;
+  /** gateway-ia-central (CAP-gic-operator-usage) — a seção Consumo. */
+  usageDirectory?: AiUsageDirectory;
+  env?: NodeJS.ProcessEnv;
 }
 
 export interface StartHostingApiOptions extends HostingApiDeps {
@@ -131,6 +168,21 @@ const suspendTenantBody = z.object({
 
 const removeTenantBody = z.object({
   confirm: z.string().optional(),
+});
+
+// gateway-ia-central (IF-gic-05) — pausa e retomada pelo operador.
+const usagePairBody = z.object({
+  accountId: z.string().trim().min(1).max(64),
+  appSlug: z.string().trim().min(2).max(64),
+});
+
+const llmConnectionBody = z.object({
+  provider: z.string().trim().min(2).max(40),
+  label: z.string().trim().min(1).max(120),
+  model: z.string().trim().min(1).max(120),
+  baseUrl: z.string().trim().max(255).nullable().optional(),
+  apiKey: z.string().min(1).max(2048).optional(),
+  enabled: z.boolean().optional(),
 });
 
 // ---- Responses -------------------------------------------------------------
@@ -167,6 +219,10 @@ const LIFECYCLE_STATUS: Record<LifecycleFailureReason, number> = {
 export function buildHostingApi(deps: HostingApiDeps): FastifyInstance {
   const fastify = Fastify({
     logger: deps.logger ?? { level: process.env.LOG_LEVEL ?? 'info' },
+    // gateway-ia-central (RULE-gic-16): o teto é declarado, não herdado do
+    // padrão do Fastify. Corpo maior é 413 antes de qualquer handler — antes,
+    // portanto, de autenticar e de chegar ao provedor.
+    bodyLimit: AI_BODY_LIMIT_BYTES,
   });
 
   // `POST /tenants/:slug/resume` carries no body, and an HTTP client that sends
@@ -313,7 +369,9 @@ export function buildHostingApi(deps: HostingApiDeps): FastifyInstance {
 
     let allowed = false;
     try {
-      allowed = await isHostAllowed(deps.directory, domain, deps.baseDomain);
+      allowed = await isHostAllowed(deps.directory, domain, deps.baseDomain, {
+        publicAiHostname: deps.publicAiHostname ?? null,
+      });
     } catch (error) {
       // Refusing while the directory is unreadable is the safe failure: issued
       // certificates keep serving (RULE-cloud-07) and only a brand-new hostname
@@ -360,6 +418,8 @@ export function buildHostingApi(deps: HostingApiDeps): FastifyInstance {
    * because MariaDB is slow would help nobody — the tenants are not in this
    * process's serving path (RULE-cloud-07).
    */
+  registerAiRoutes(fastify, deps);
+
   fastify.get('/health', async () => ({ ok: true, service: 'hosting-api' }));
 
   return fastify;
@@ -413,6 +473,145 @@ export function createTenantVersionLookup(deps: {
   };
 }
 
+/**
+ * play-online-service Phase 3 (CAP-04, AC-04, AC-08, AC-11) - as duas
+ * superficies da oferta de IA, deliberadamente separadas do ciclo de
+ * provisionamento acima.
+ *
+ *   - `/ai/*` e chamada por uma instancia, que autentica com a credencial
+ *     restrita que recebeu. Nao aceita a chave de operador: um app que
+ *     precisasse dela teria o PaaS inteiro.
+ *   - `/admin/llm/*` e do operador, e so existe quando este deployment e o
+ *     administrativo. O papel vem do ambiente do servico - nao de query, nao
+ *     de cookie, nao de configuracao de tenant.
+ */
+function registerAiRoutes(fastify: FastifyInstance, deps: HostingApiDeps): void {
+  const ai = deps.ai;
+  if (!ai) return;
+
+  const env = ai.env ?? process.env;
+  const adminSurface = ai.adminSurface ?? isAdminSurfaceEnabled(env);
+  const requireApiKey = makeApiKeyGuard(deps.apiKey);
+
+  // ---- Superficie da instancia --------------------------------------------
+  // gateway-ia-central: as rotas de instancia moram em `ai-routes.ts`, porque
+  // a superficie publica (Fase 3) registra as mesmas. Aqui e a privada, a
+  // unica que aceita o token de tenant.
+  registerInstanceAiRoutes(
+    fastify,
+    {
+      gateway: ai.gateway,
+      ledger: ai.ledger ?? null,
+      registry: ai.registry,
+      servedApps: ai.servedApps,
+      tenantIssuance: { apiKey: deps.apiKey, directory: deps.directory },
+    },
+    { surface: 'private' },
+  );
+
+  // ---- Superficie do operador ---------------------------------------------
+
+  const requireAdmin = (request: FastifyRequest, reply: FastifyReply): boolean => {
+    if (!adminSurface) {
+      // 404 e nao 403: fora do deployment administrativo a rota simplesmente
+      // nao existe, e dizer "proibido" ja contaria que ela existe em algum
+      // lugar.
+      reply.code(404).send({ error: 'not_found' });
+      return false;
+    }
+    return requireApiKey(request, reply);
+  };
+
+  fastify.get('/admin/llm/connections', async (request, reply) => {
+    if (!requireAdmin(request, reply)) return reply;
+    return reply.code(200).send({ connections: await ai.connections.list() });
+  });
+
+  fastify.post('/admin/llm/connections', async (request, reply) => {
+    if (!requireAdmin(request, reply)) return reply;
+    const body = llmConnectionBody.safeParse(request.body ?? {});
+    if (!body.success) return badRequest(reply, body.error);
+    try {
+      return reply.code(201).send({ connection: await ai.connections.create(body.data) });
+    } catch (error) {
+      return sendConnectionError(reply, error);
+    }
+  });
+
+  fastify.patch<{ Params: { id: string } }>(
+    '/admin/llm/connections/:id',
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) return reply;
+      const body = llmConnectionBody.partial().safeParse(request.body ?? {});
+      if (!body.success) return badRequest(reply, body.error);
+      try {
+        return reply
+          .code(200)
+          .send({ connection: await ai.connections.update(request.params.id, body.data) });
+      } catch (error) {
+        return sendConnectionError(reply, error);
+      }
+    },
+  );
+
+  fastify.delete<{ Params: { id: string } }>(
+    '/admin/llm/connections/:id',
+    async (request, reply) => {
+      if (!requireAdmin(request, reply)) return reply;
+      try {
+        await ai.connections.remove(request.params.id);
+        return reply.code(200).send({ ok: true });
+      } catch (error) {
+        return sendConnectionError(reply, error);
+      }
+    },
+  );
+
+  // ---- Consumo (gateway-ia-central, IF-gic-05) ----------------------------
+  // Uma linha por (conta, app), e a alavanca do operador sobre ela. Mesmo
+  // `requireAdmin` das Conexoes LLM: fora do deployment administrativo as
+  // rotas nao existem (RULE-gic-11).
+
+  const directory = ai.usageDirectory;
+  if (!directory) return;
+
+  fastify.get('/admin/ai/usage', async (request, reply) => {
+    if (!requireAdmin(request, reply)) return reply;
+    return reply.code(200).send({ rows: await directory.listAccountAppUsage() });
+  });
+
+  const setPaused = (paused: boolean) => async (request: FastifyRequest, reply: FastifyReply) => {
+    if (!requireAdmin(request, reply)) return reply;
+    const body = usagePairBody.safeParse(request.body ?? {});
+    if (!body.success) return badRequest(reply, body.error);
+
+    const row = await directory.setPaused(body.data.accountId, body.data.appSlug, paused);
+    if (!row) {
+      return reply.code(404).send({ error: 'not_found', message: 'nenhum consumo registrado para esta conta e app' });
+    }
+    request.log.info(
+      { accountId: body.data.accountId, appSlug: body.data.appSlug, paused },
+      paused ? 'operator paused AI for account/app' : 'operator resumed AI for account/app',
+    );
+    return reply.code(200).send({ row });
+  };
+
+  fastify.post('/admin/ai/usage/pause', setPaused(true));
+  fastify.post('/admin/ai/usage/resume', setPaused(false));
+}
+
+/**
+ * A mensagem de `no_encryption_key` nomeia a variavel de ambiente do operador;
+ * ela e util no log dele e inutil - ou pior - para qualquer outro leitor.
+ */
+function sendConnectionError(reply: FastifyReply, error: unknown): FastifyReply {
+  if (error instanceof LlmConnectionError) {
+    const status = error.code === 'not_found' ? 404 : error.code === 'invalid_input' ? 400 : 503;
+    return reply.code(status).send({ error: error.code, message: error.message });
+  }
+  return reply.code(500).send({ error: 'internal_error' });
+}
+
 // ---- Internals -------------------------------------------------------------
 
 /**
@@ -461,15 +660,6 @@ async function readVersion(
     request.log.warn({ err: error, slug: tenant.slug }, 'could not read the instance version');
     return null;
   }
-}
-
-function badRequest(reply: FastifyReply, error: z.ZodError): FastifyReply {
-  return reply.code(400).send({
-    error: 'invalid_request',
-    message: error.issues
-      .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
-      .join('; '),
-  });
 }
 
 function notFound(reply: FastifyReply, slug: string): FastifyReply {

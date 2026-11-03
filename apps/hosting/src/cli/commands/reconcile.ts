@@ -34,6 +34,8 @@ export default class Reconcile extends BaseCommand {
     push(lines, 'hostnames updated', report.hostsUpdated);
     push(lines, 'edge routes republished', report.routesPublished);
     push(lines, 'unreachable (health probe did not answer)', report.unreachable);
+    push(lines, 'reattached to tenant networks', report.reattached);
+    if (report.publicAiPublished) lines.push('  public AI gateway routes republished');
     // A labelled container with no row is never touched: it may be a Play from
     // an operator's other stack, and guessing would mean deleting a customer.
     push(lines, 'orphan containers (logged, not touched)', report.orphans);

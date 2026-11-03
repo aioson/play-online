@@ -51,6 +51,8 @@ export interface TenantRecord {
    */
   lastError: string | null;
   lastReconciledAt: Date | null;
+  /** play-vivo (AC-pv-07) — the last heartbeat the instance's panel accepted. */
+  lastHeartbeatAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   hosts: TenantHostRecord[];
@@ -116,6 +118,8 @@ export interface TenantDirectoryLike {
   remove(id: bigint): Promise<void>;
   /** Replaces the host set with what the instance reports, and stamps the probe. */
   replaceHosts(id: bigint, hosts: TenantHostRecord[]): Promise<TenantRecord>;
+  /** play-vivo (AC-pv-07) — stamps the time a heartbeat reached the instance. */
+  recordHeartbeat(id: bigint, at: Date): Promise<void>;
   listActive(): Promise<TenantRecord[]>;
 }
 
@@ -159,6 +163,7 @@ type TenantWriteData = Partial<{
   probeTokenHash: string | null;
   lastError: string | null;
   lastReconciledAt: Date | null;
+  lastHeartbeatAt: Date | null;
 }>;
 
 /** The columns a tenant row cannot be created without. */
@@ -221,6 +226,7 @@ interface TenantRow {
   probeTokenHash: string | null;
   lastError: string | null;
   lastReconciledAt: Date | null;
+  lastHeartbeatAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
   hosts?: TenantHostRow[];
@@ -375,6 +381,10 @@ export class PrismaTenantDirectory implements TenantDirectoryLike {
     });
   }
 
+  async recordHeartbeat(id: bigint, at: Date): Promise<void> {
+    await this.prisma.tenant.update({ where: { id }, data: { lastHeartbeatAt: at } });
+  }
+
   async listActive(): Promise<TenantRecord[]> {
     const rows = await this.prisma.tenant.findMany({
       where: { status: 'active' },
@@ -414,6 +424,7 @@ function toRecord(row: TenantRow): TenantRecord {
     probeTokenHash: row.probeTokenHash,
     lastError: row.lastError,
     lastReconciledAt: row.lastReconciledAt,
+    lastHeartbeatAt: row.lastHeartbeatAt ?? null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     hosts: (row.hosts ?? []).map((host) => ({

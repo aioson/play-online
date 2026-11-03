@@ -26,11 +26,14 @@ import {
   TenantProvisioner,
   tenantCaddyVolumeName,
   tenantDataVolumeName,
+  tenantDbAdminGrantArgs,
   tenantDbContainerName,
   tenantDbVolumeName,
   tenantNetworkName,
   type AiosonComClientLike,
   type TenantHealth,
+  type TenantBeatInput,
+  type TenantBeatResult,
   type TenantProbeLike,
   type TenantProbeResult,
 } from '../src/provisioner.js';
@@ -456,6 +459,15 @@ class FakeProbe implements TenantProbeLike {
     this.calls.push({ host: input.host, token: input.token });
     return this.queue.length > 1 ? this.queue.shift()! : this.queue[0]!;
   }
+
+  readonly beats: TenantBeatInput[] = [];
+  /** play-vivo — replaced by a test that needs to see the moment of the beat. */
+  onBeat: (input: TenantBeatInput) => Promise<TenantBeatResult> = async () => ({ ok: true });
+
+  async beat(input: TenantBeatInput): Promise<TenantBeatResult> {
+    this.beats.push(input);
+    return this.onBeat(input);
+  }
 }
 
 // ---- Harness ---------------------------------------------------------------
@@ -714,6 +726,29 @@ describe('one Play per account (RULE-cloud-12, BR-cloud-16)', () => {
     expect((await h.directory.findByAccount('acc-www'))!.slug).toBe('www-2');
   });
 
+  it('gateway-ia-central (OQ-3): `ai` e o rótulo do gateway de IA sob o domínio base não são de cliente', async () => {
+    const h = harness({ config: loadHostingConfig({ ...OPERATOR_ENV, HOSTING_AI_PUBLIC_HOSTNAME: 'ia.play.aioson.com' }) });
+
+    await h.provisioner.create({ accountId: 'acc-ai', accountEmail: 'ai@exemplo.com' });
+    await h.provisioner.create({ accountId: 'acc-ia', accountEmail: 'ia@exemplo.com' });
+
+    expect((await h.directory.findByAccount('acc-ai'))!.slug).toBe('ai-2');
+    expect((await h.directory.findByAccount('acc-ia'))!.slug).toBe('ia-2');
+  });
+
+  it('gateway-ia-central (RULE-gic-19): o env do tenant não carrega nenhum segredo do gateway de IA', async () => {
+    const h = harness();
+    await provisionOk(h);
+
+    const env = h.docker.envOf(tenantContainerName(SLUG));
+    for (const key of ['HOSTING_AI_CREDENTIAL_KEY', 'HOSTING_LLM_ENCRYPTION_KEY', 'AIOSON_COM_OPERATOR_BEARER', 'HOSTING_API_KEY']) {
+      expect(env, key).not.toHaveProperty(key);
+    }
+    // O gateway que o tenant enxerga é o privado, com a credencial de tenant.
+    expect(env.PLAY_AI_GATEWAY_URL).toBe('http://hosting-api:5191');
+    expect(env.PLAY_TENANT_SERVICE_TOKEN?.startsWith('pts1.')).toBe(true);
+  });
+
   it('turns an e-mail into a DNS label, never into an invalid host', () => {
     expect(slugifyEmail('Cliente.Final+play@exemplo.com')).toBe('cliente-final-play');
     expect(slugifyEmail('___@exemplo.com')).toBe('play');
@@ -785,6 +820,18 @@ describe('a failure at any step leaves no phantom instance (AC-cloud-09, BR-clou
         h.docker.failWhen = (args) =>
           args[0] === 'volume' && args[1] === 'create' && args[2] === tenantCaddyVolumeName(SLUG)
             ? 'Error response from daemon: no space left on device'
+            : null;
+      },
+    },
+    {
+      // banco-do-app (AC-bda-13): a database that never takes the admin grant
+      // would give a Play whose Catálogo cannot create any app's database.
+      name: 'the database never accepts the admin grant',
+      reason: 'docker',
+      break: (h) => {
+        h.docker.failWhen = (args) =>
+          args[0] === 'exec' && args[1] === tenantDbContainerName(SLUG)
+            ? "ERROR 1045 (28000): Access denied for user 'root'@'localhost'"
             : null;
       },
     },
@@ -1024,6 +1071,68 @@ describe('the operator lifecycle of one Play (AC-cloud-15)', () => {
     expect(h.probe.calls.length).toBe(probesBefore);
   });
 
+  it('AC-pv-06: suspending tells the instance `suspended` before its container stops', async () => {
+    const h = await activeHarness();
+    const container = tenantContainerName(SLUG);
+    const stateAtBeat: string[] = [];
+    h.probe.onBeat = async () => {
+      stateAtBeat.push(h.docker.containers.get(container)!.state);
+      return { ok: true };
+    };
+
+    const result = await h.provisioner.suspend({ slug: SLUG, reason: 'Pagamento em atraso' });
+
+    expect(result.ok).toBe(true);
+    expect(h.probe.beats).toEqual([
+      expect.objectContaining({ host: container, installationState: 'suspended' }),
+    ]);
+    expect(h.probe.beats[0]!.token).toBeTruthy();
+    // The beat landed on a live instance; the stop came after it.
+    expect(stateAtBeat).toEqual(['running']);
+    expect(h.docker.containers.get(container)!.state).toBe('exited');
+  });
+
+  it('AC-pv-06: a failed container stop restores the live installation state', async () => {
+    const h = await activeHarness();
+    const container = tenantContainerName(SLUG);
+    h.docker.failWhen = (args) => (args[0] === 'stop' ? 'permission denied' : null);
+
+    const result = await h.provisioner.suspend({ slug: SLUG, reason: 'Pagamento em atraso' });
+
+    expect(result).toMatchObject({ ok: false, reason: 'docker' });
+    expect(h.probe.beats.map((beat) => beat.installationState)).toEqual(['suspended', 'active']);
+    expect(h.docker.containers.get(container)!.state).toBe('running');
+    expect((await h.directory.findBySlug(SLUG))!.status).toBe('active');
+  });
+
+  it('AC-pv-06: a tenant that does not answer the beat is still suspended', async () => {
+    const h = await activeHarness();
+    h.probe.onBeat = async () => ({
+      ok: false,
+      reason: 'unreachable',
+      errorMessage: 'connect ECONNREFUSED',
+    });
+
+    const result = await h.provisioner.suspend({ slug: SLUG, reason: 'abuso', force: true });
+
+    expect(result.ok).toBe(true);
+    expect(h.probe.beats).toHaveLength(1);
+    expect(h.docker.containers.get(tenantContainerName(SLUG))!.state).toBe('exited');
+    expect((await h.directory.findBySlug(SLUG))!.status).toBe('suspended');
+  });
+
+  it('AC-pv-06: a beat that throws does not hold the suspension either', async () => {
+    const h = await activeHarness();
+    h.probe.onBeat = async () => {
+      throw new Error('socket hang up');
+    };
+
+    const result = await h.provisioner.suspend({ slug: SLUG, reason: 'abuso', force: true });
+
+    expect(result.ok).toBe(true);
+    expect((await h.directory.findBySlug(SLUG))!.status).toBe('suspended');
+  });
+
   it('AC-cloud-15: resuming puts the instance back before the routes', async () => {
     const h = await activeHarness();
     await h.provisioner.suspend({ slug: SLUG, reason: 'pagamento', force: true });
@@ -1104,6 +1213,149 @@ describe('the operator lifecycle of one Play (AC-cloud-15)', () => {
     const tenant = (await h.directory.findBySlug(SLUG))!;
     expect(tenant.status).toBe('failed');
     expect(tenant.containerRef).toBe(tenantContainerName(SLUG));
+  });
+});
+
+// ---- The Play administers its own database server (banco-do-app) ------------
+
+// banco-do-app (CAP-bda-provision, AC-bda-13, owner decision 6) — so the
+// Catálogo of a hosted Play creates each app's database on the tenant's own
+// server, the instance's `play` user gets that server's administration: in the
+// create pipeline for a new Play, and by `play-hosting tenant-db-grant` for one
+// created before. The grant runs inside the database container as its root,
+// with the root password on no command line.
+describe('the Play administers its own database server (AC-bda-13)', () => {
+  const GRANT = tenantDbAdminGrantArgs(tenantDbContainerName(SLUG));
+
+  function execCalls(h: Harness): string[][] {
+    return h.docker.calls.filter((args) => args[0] === 'exec');
+  }
+
+  it('AC-bda-13: the create pipeline grants it inside the database container, before the instance opens any connection', async () => {
+    const h = harness();
+
+    await provisionOk(h);
+
+    expect(GRANT).toEqual([
+      'exec',
+      tenantDbContainerName(SLUG),
+      'sh',
+      '-c',
+      'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot -e \'GRANT ALL PRIVILEGES ON *.* TO `play`@`%` WITH GRANT OPTION\'',
+    ]);
+    expect(execCalls(h)).toEqual([GRANT]);
+    const grantAt = h.docker.calls.findIndex((args) => args[0] === 'exec');
+    const dbAt = h.docker.calls.findIndex((args) => args[0] === 'run' && args.includes(tenantDbContainerName(SLUG)));
+    const instanceAt = h.docker.calls.findIndex((args) => args[0] === 'run' && args.includes(tenantContainerName(SLUG)));
+    expect(dbAt).toBeLessThan(grantAt);
+    expect(grantAt).toBeLessThan(instanceAt);
+  });
+
+  it('AC-bda-13: the root password is on no command line of the grant, and the instance never receives it', async () => {
+    const h = harness();
+
+    await provisionOk(h);
+
+    const rootPassword = h.docker.envOf(tenantDbContainerName(SLUG)).MARIADB_ROOT_PASSWORD!;
+    expect(rootPassword).toBeTruthy();
+    expect(dump(execCalls(h))).not.toContain(rootPassword);
+    expect(dump(h.docker.envOf(tenantContainerName(SLUG)))).not.toContain(rootPassword);
+  });
+
+  it('retries the grant while the database finishes its first boot', async () => {
+    const h = harness();
+    let refusals = 2;
+    h.docker.failWhen = (args) =>
+      args[0] === 'exec' && refusals-- > 0 ? "ERROR 1133 (28000) at line 1: Can't find any matching row in the user table" : null;
+
+    await provisionOk(h);
+
+    expect(execCalls(h)).toHaveLength(3);
+  });
+
+  describe('play-hosting tenant-db-grant — a Play created before', () => {
+    async function activeHarness() {
+      const h = harness();
+      await provisionOk(h);
+      h.docker.calls.length = 0;
+      return h;
+    }
+
+    it('AC-bda-13: grants, then restarts the idle instance so its core connects with the privilege', async () => {
+      const h = await activeHarness();
+
+      const result = await h.provisioner.grantDatabaseAdmin({ slug: SLUG });
+
+      expect(result).toMatchObject({ ok: true });
+      const commands = h.docker.calls.filter((args) => args[0] === 'exec' || args[0] === 'restart');
+      expect(commands).toEqual([GRANT, ['restart', tenantContainerName(SLUG)]]);
+    });
+
+    it('is harmless to run twice', async () => {
+      const h = await activeHarness();
+
+      expect(await h.provisioner.grantDatabaseAdmin({ slug: SLUG })).toMatchObject({ ok: true });
+      expect(await h.provisioner.grantDatabaseAdmin({ slug: SLUG })).toMatchObject({ ok: true });
+      expect(execCalls(h)).toEqual([GRANT, GRANT]);
+    });
+
+    it('never restarts in the middle of an app install: busy leaves the grant in place and the Play serving', async () => {
+      const h = await activeHarness();
+      h.probe.queue = [{ ok: true, health: { ...HEALTHY, busy: true } }];
+
+      const result = await h.provisioner.grantDatabaseAdmin({ slug: SLUG });
+
+      expect(result).toMatchObject({ ok: false, reason: 'busy' });
+      if (!result.ok) expect(result.message).toContain('the grant is in place');
+      expect(execCalls(h)).toEqual([GRANT]);
+      expect(h.docker.calls.some((args) => args[0] === 'restart')).toBe(false);
+      expect(h.docker.containers.get(tenantContainerName(SLUG))!.state).toBe('running');
+    });
+
+    it('--force restarts without consulting the probe', async () => {
+      const h = await activeHarness();
+      h.probe.queue = [{ ok: false, reason: 'unreachable', errorMessage: 'connect ECONNREFUSED' }];
+      const probesBefore = h.probe.calls.length;
+
+      const result = await h.provisioner.grantDatabaseAdmin({ slug: SLUG, force: true });
+
+      expect(result).toMatchObject({ ok: true });
+      expect(h.probe.calls.length).toBe(probesBefore);
+      expect(h.docker.calls).toContainEqual(['restart', tenantContainerName(SLUG)]);
+    });
+
+    it('a suspended Play gets the grant and stays stopped — it applies when resumed', async () => {
+      const h = await activeHarness();
+      await h.provisioner.suspend({ slug: SLUG, reason: 'pagamento', force: true });
+      h.docker.calls.length = 0;
+
+      const result = await h.provisioner.grantDatabaseAdmin({ slug: SLUG });
+
+      expect(result).toMatchObject({ ok: true });
+      expect(execCalls(h)).toEqual([GRANT]);
+      expect(h.docker.calls.some((args) => args[0] === 'restart')).toBe(false);
+      expect(h.docker.containers.get(tenantContainerName(SLUG))!.state).toBe('exited');
+    });
+
+    it('refuses an unknown Play and one that is not active or suspended', async () => {
+      const h = await activeHarness();
+
+      expect(await h.provisioner.grantDatabaseAdmin({ slug: 'ninguem' })).toMatchObject({ ok: false, reason: 'not_found' });
+      await h.directory.markFailed((await h.directory.findBySlug(SLUG))!.id, 'quebrou');
+      expect(await h.provisioner.grantDatabaseAdmin({ slug: SLUG })).toMatchObject({ ok: false, reason: 'invalid_state' });
+      expect(execCalls(h)).toEqual([]);
+    });
+
+    it('a grant the database refuses is a docker failure with its message, and nothing restarts', async () => {
+      const h = await activeHarness();
+      h.docker.failWhen = (args) => (args[0] === 'exec' ? "ERROR 1045 (28000): Access denied for user 'root'@'localhost'" : null);
+
+      const result = await h.provisioner.grantDatabaseAdmin({ slug: SLUG });
+
+      expect(result).toMatchObject({ ok: false, reason: 'docker' });
+      if (!result.ok) expect(result.message).toContain('Access denied');
+      expect(h.docker.calls.some((args) => args[0] === 'restart')).toBe(false);
+    });
   });
 });
 
@@ -1274,6 +1526,34 @@ describe('HttpTenantProbe — reading an instance without trusting it (IF-cloud-
       token: 'probe-token',
     });
     expect(notJson).toMatchObject({ ok: false, reason: 'unavailable' });
+  });
+
+  it('AC-pv-06: posts the heartbeat with the probe token and the installation state', async () => {
+    let seen: { url: string; init?: RequestInit } | null = null;
+    const result = await probe((url, init) => {
+      seen = { url, init };
+      return new Response('{"ok":true}', { status: 200 });
+    }).beat({ host: 'aioson-tenant-cliente', token: 'probe-token', installationState: 'suspended' });
+
+    expect(result).toEqual({ ok: true });
+    expect(seen!.url).toBe('http://aioson-tenant-cliente:3003/api/heartbeat');
+    expect(seen!.init!.method).toBe('POST');
+    expect((seen!.init!.headers as Record<string, string>).authorization).toBe('Bearer probe-token');
+    expect(JSON.parse(String(seen!.init!.body))).toEqual({ installationState: 'suspended' });
+
+    const refused = await probe(() => new Response('{}', { status: 401 })).beat({
+      host: 'aioson-tenant-cliente',
+      token: 'errado',
+      installationState: 'active',
+    });
+    expect(refused).toMatchObject({ ok: false, reason: 'unauthorized' });
+
+    const down = await new HttpTenantProbe({
+      fetch: async () => {
+        throw new Error('connect ECONNREFUSED');
+      },
+    }).beat({ host: 'aioson-tenant-cliente', token: 'probe-token', installationState: 'active' });
+    expect(down).toMatchObject({ ok: false, reason: 'unreachable' });
   });
 });
 
