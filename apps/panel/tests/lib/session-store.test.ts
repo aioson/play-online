@@ -93,6 +93,31 @@ function makeFake() {
       }
       return { count };
     },
+    // licenca-por-workspace (AC-lpw-14) — `listActive` pede um `select`
+    // explícito; o fake respeita a projeção para o teste poder provar que o
+    // Bearer nem sai do banco.
+    findMany: async ({
+      where,
+      select,
+      orderBy,
+    }: {
+      where: { revokedAt: null; expiresAt: { gt: Date } };
+      select: Record<string, boolean>;
+      orderBy?: { createdAt?: 'asc' | 'desc' };
+    }) => {
+      const matched = [...rows.values()].filter(
+        (row) =>
+          row.revokedAt === null && row.expiresAt.getTime() > where.expiresAt.gt.getTime(),
+      );
+      if (orderBy?.createdAt === 'desc') {
+        matched.sort((a, b) => Number(b.id - a.id));
+      }
+      return matched.map((row) =>
+        Object.fromEntries(
+          Object.keys(select).map((key) => [key, row[key as keyof Row]]),
+        ),
+      );
+    },
     deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
       let count = 0;
       const revokedFilter = where.revokedAt as { lt?: Date } | null | undefined;
@@ -285,5 +310,85 @@ describe('PrismaOwnerSessionStore', () => {
     expect(result.expiredDeleted).toBe(1);
     expect(rows.has(old.id)).toBe(false);
     expect(rows.has(recent.id)).toBe(true);
+  });
+
+  // licenca-por-workspace (AC-lpw-14) — a lista que o dono da instalação lê
+  // para cortar a sessão de um co-administrador rebaixado.
+  describe('listActive', () => {
+    const NOW = new Date('2026-05-23T00:00:00Z');
+
+    async function seed(store: PrismaOwnerSessionStore) {
+      const live = await store.create({
+        sessionId: 'sess-live',
+        ownerUserId: 'usr_owner',
+        ...SECRET_FIELDS,
+        expiresAt: new Date('2026-06-01T00:00:00Z'),
+        userAgent: 'Mozilla/5.0',
+        ipAddress: '192.0.2.1',
+      });
+      const coadmin = await store.create({
+        sessionId: 'sess-coadmin',
+        ownerUserId: 'usr_admin',
+        ...SECRET_FIELDS,
+        expiresAt: new Date('2026-06-02T00:00:00Z'),
+      });
+      const expired = await store.create({
+        sessionId: 'sess-expired',
+        ownerUserId: 'usr_old',
+        ...SECRET_FIELDS,
+        expiresAt: new Date('2026-05-01T00:00:00Z'),
+      });
+      return { live, coadmin, expired };
+    }
+
+    it('returns only live sessions — revoked and expired are out', async () => {
+      const { prisma } = makeFake();
+      const store = new PrismaOwnerSessionStore(prisma);
+      const { live, coadmin } = await seed(store);
+
+      expect((await store.listActive(NOW)).map((s) => s.sessionId).sort()).toEqual([
+        'sess-coadmin',
+        'sess-live',
+      ]);
+
+      await store.revoke(coadmin.id);
+
+      expect((await store.listActive(NOW)).map((s) => s.sessionId)).toEqual(['sess-live']);
+      expect((await store.listActive(NOW))[0]!.id).toBe(live.id);
+    });
+
+    it('never carries a bearer field out of the store', async () => {
+      const { prisma } = makeFake();
+      const store = new PrismaOwnerSessionStore(prisma);
+      await seed(store);
+
+      const listed = await store.listActive(NOW);
+
+      expect(listed.length).toBeGreaterThan(0);
+      for (const session of listed) {
+        for (const field of ['bearerEncrypted', 'bearerIv', 'bearerAuthTag']) {
+          expect(session, field).not.toHaveProperty(field);
+        }
+      }
+      const flat = listed.flatMap((session) => Object.values(session).map(String));
+      expect(flat).not.toContain('ct');
+    });
+
+    it('carries what the panel shows: user, timestamps, agent and IP', async () => {
+      const { prisma } = makeFake();
+      const store = new PrismaOwnerSessionStore(prisma);
+      await seed(store);
+
+      const owner = (await store.listActive(NOW)).find((s) => s.sessionId === 'sess-live');
+
+      expect(owner).toMatchObject({
+        ownerUserId: 'usr_owner',
+        userAgent: 'Mozilla/5.0',
+        ipAddress: '192.0.2.1',
+        lastSeen: null,
+      });
+      expect(owner?.createdAt).toBeInstanceOf(Date);
+      expect(owner?.expiresAt).toBeInstanceOf(Date);
+    });
   });
 });

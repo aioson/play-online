@@ -34,6 +34,16 @@ const mocks = vi.hoisted(() => {
     firstRunResult: null | { ok: true; installation: { aiosonPlayId: string } };
     /** Opções com que o factory do login construiu o cliente do aioson.com. */
     loginClientOptions: Array<{ baseURL?: string } | undefined>;
+    /** licenca-por-workspace: a sessão viva que `resolveOwnerBearer` encontra. */
+    activeSession: null | {
+      id: bigint;
+      ownerUserId: string;
+      bearerEncrypted: string;
+      bearerIv: string;
+      bearerAuthTag: string;
+    };
+    /** Resposta do aioson.com ao PATCH de vínculo. */
+    linkAccepted: boolean;
   } = {
     installation: null,
     exchange: {
@@ -62,6 +72,8 @@ const mocks = vi.hoisted(() => {
     recoveryConsumeCount: 1,
     firstRunResult: null,
     loginClientOptions: [],
+    activeSession: null,
+    linkAccepted: true,
   };
 
   return {
@@ -81,6 +93,8 @@ const mocks = vi.hoisted(() => {
     cookies: vi.fn(async () => ({ get: vi.fn() })),
     exchangeCredentials: vi.fn(async () => state.exchange),
     fetch: vi.fn(async () => state.fetchResponse),
+    linkPlayToWorkspace: vi.fn(async () => state.linkAccepted),
+    linkWorkspace: vi.fn(async (_projectId: string) => undefined),
   };
 });
 
@@ -134,7 +148,12 @@ vi.mock('../../lib/rate-limit.js', async (importOriginal) => {
   };
 });
 
-vi.mock('../../lib/aioson-com-client.js', () => ({
+// `fetchLinkedWorkspace` fica o REAL de propósito: é ele que traduz a resposta
+// HTTP de `/members` no papel do usuário, e é isso que os casos de dono/membro/
+// estranho exercitam através de `mocks.state.fetchResponse`. Só o cliente de
+// credenciais e as duas chamadas de escrita são trocados.
+vi.mock('../../lib/aioson-com-client.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/aioson-com-client.js')>()),
   HttpAiosonComClient: class {
     constructor(opts?: { baseURL?: string }) {
       mocks.state.loginClientOptions.push(opts);
@@ -143,7 +162,7 @@ vi.mock('../../lib/aioson-com-client.js', () => ({
     exchangeCredentials = mocks.exchangeCredentials;
   },
   registerPlayInstallation: vi.fn(),
-  linkPlayToWorkspace: vi.fn(),
+  linkPlayToWorkspace: mocks.linkPlayToWorkspace,
 }));
 
 vi.mock('../../lib/installation-store.js', () => ({
@@ -158,6 +177,8 @@ vi.mock('../../lib/installation-store.js', () => ({
       }
       return mocks.state.firstRunResult;
     }
+
+    linkWorkspace = mocks.linkWorkspace;
   },
 }));
 
@@ -174,7 +195,7 @@ vi.mock('../../lib/session-store.js', () => ({
     }
 
     async findActiveBySessionId() {
-      return null;
+      return mocks.state.activeSession;
     }
 
     async revoke() {
@@ -193,7 +214,8 @@ vi.mock('../../lib/audit-emit.js', () => ({
 
 import { authenticator } from 'otplib';
 
-import { firstRunAction, loginAction } from '../../lib/auth-actions.js';
+import { firstRunAction, linkWorkspaceAction, loginAction } from '../../lib/auth-actions.js';
+import { encryptBearer } from '../../lib/crypto.js';
 import {
   encryptTotpSecret,
   generateRecoveryCodes,
@@ -242,6 +264,8 @@ describe('loginAction ownership flow', () => {
     mocks.state.recoveryCodeHashes = [];
     mocks.state.recoveryConsumeCount = 1;
     mocks.state.firstRunResult = null;
+    mocks.state.activeSession = null;
+    mocks.state.linkAccepted = true;
     mocks.state.fetchResponse = new Response(JSON.stringify({ members: [] }), {
       status: 200,
       headers: { 'content-type': 'application/json' },
@@ -353,8 +377,15 @@ describe('loginAction ownership flow', () => {
         email: 'admin@example.com',
       },
     };
+    // O co-administrador só existe quando há workspace vinculado: a rota
+    // `/members` do aioson.com devolve `project_id` junto com os membros, e uma
+    // instalação sem vínculo devolve `project_id: null` com lista vazia.
     mocks.state.fetchResponse = new Response(
-      JSON.stringify({ members: [{ user_id: 'usr_admin', role: 'ADMIN' }] }),
+      JSON.stringify({
+        project_id: 'proj_42',
+        project_name: 'Acme',
+        members: [{ user_id: 'usr_admin', email: 'admin@example.com', role: 'ADMIN' }],
+      }),
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
 
@@ -496,6 +527,223 @@ describe('loginAction ownership flow', () => {
 
     expect(result).toMatchObject({ ok: false, reason: 'totp_invalid' });
     expect(mocks.state.createdSessions).toEqual([]);
+  });
+
+  // licenca-por-workspace (AC-lpw-14) — o co-administrador rebaixado no
+  // aioson.com não abre sessão nova. A resposta de `/members` é lida no
+  // momento do login, então basta o papel ter mudado lá.
+  it('AC-lpw-14: um co-administrador rebaixado a MEMBER é recusado no login seguinte', async () => {
+    mocks.state.exchange = {
+      ok: true,
+      bearer: 'jwt-admin',
+      payload: { exp: 1_800_000_000, user_id: 'usr_admin', email: 'admin@example.com' },
+    };
+    mocks.state.fetchResponse = new Response(
+      JSON.stringify({
+        project_id: 'proj_42',
+        members: [{ user_id: 'usr_admin', email: 'admin@example.com', role: 'MEMBER' }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+
+    await expect(loginAction(null, credentialsForm())).rejects.toMatchObject({
+      path: '/login/ownership-rejection',
+    });
+
+    expect(mocks.state.createdSessions).toEqual([]);
+    expect(mocks.state.auditEvents).toContainEqual(
+      expect.objectContaining({
+        action: 'panel_login_rejected',
+        actorUserId: 'usr_admin',
+        metadata: expect.objectContaining({ reason: 'ownership_mismatch' }),
+      }),
+    );
+  });
+
+  it('AC-lpw-10: instalação sem workspace vinculado não produz co-administrador', async () => {
+    mocks.state.exchange = {
+      ok: true,
+      bearer: 'jwt-admin',
+      payload: { exp: 1_800_000_000, user_id: 'usr_admin', email: 'admin@example.com' },
+    };
+    // É o que a rota devolve quando `project_id` está NULL na instalação.
+    mocks.state.fetchResponse = new Response(
+      JSON.stringify({ members: [], project_id: null }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+
+    await expect(loginAction(null, credentialsForm())).rejects.toMatchObject({
+      path: '/login/ownership-rejection',
+    });
+    expect(mocks.state.createdSessions).toEqual([]);
+  });
+});
+
+// licenca-por-workspace Phase 1 (CAP-lpw-workspace-binding, AC-lpw-09,
+// AC-lpw-11). O defeito que esta fase conserta: a action importava
+// `linkPlayToWorkspace`, nunca o chamava, gravava `ws:<projectId>` por cima do
+// hostname e redirecionava para `/apps` — vínculo nenhum, sucesso na tela.
+describe('linkWorkspaceAction', () => {
+  const SESSION_ID = 'sess_owner';
+
+  function encryptedSession(bearer: string) {
+    const enc = encryptBearer(bearer, STRONG_SECRET);
+    return {
+      id: 1n,
+      ownerUserId: 'usr_owner',
+      bearerEncrypted: enc.ciphertext,
+      bearerIv: enc.iv,
+      bearerAuthTag: enc.authTag,
+    };
+  }
+
+  function linkForm(projectId = 'proj_42'): FormData {
+    const form = new FormData();
+    form.set('projectId', projectId);
+    return form;
+  }
+
+  beforeEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+    vi.stubEnv('INTERNAL_API_SECRET', STRONG_SECRET);
+    vi.stubEnv('AIOSON_COM_URL', 'http://marketplace:8080');
+    vi.stubGlobal('fetch', mocks.fetch);
+    mocks.state.installation = {
+      aiosonPlayId: 'play_1',
+      ownerUserId: 'usr_owner',
+      ownerEmail: 'owner@example.com',
+    };
+    mocks.state.session = {
+      sessionId: SESSION_ID,
+      save: vi.fn(async () => undefined),
+      destroy: vi.fn(),
+    };
+    mocks.state.activeSession = encryptedSession('jwt-owner');
+    mocks.state.auditEvents = [];
+    mocks.state.linkAccepted = true;
+    mocks.state.firstRunResult = null;
+  });
+
+  it('AC-lpw-09: o vínculo aceito pelo aioson.com é o que fica gravado', async () => {
+    await expect(linkWorkspaceAction(null, linkForm())).rejects.toMatchObject({
+      path: '/apps',
+    });
+
+    // O painel não decide o vínculo: manda o project_id com o Bearer da sessão
+    // viva e espera a confirmação.
+    expect(mocks.linkPlayToWorkspace).toHaveBeenCalledWith(
+      'jwt-owner',
+      'play_1',
+      'proj_42',
+      'http://marketplace:8080',
+    );
+    expect(mocks.linkWorkspace).toHaveBeenCalledWith('proj_42');
+    expect(mocks.state.auditEvents).toContainEqual(
+      expect.objectContaining({
+        action: 'panel_workspace_linked',
+        actorUserId: 'usr_owner',
+        result: 'success',
+        metadata: expect.objectContaining({ project_id: 'proj_42' }),
+      }),
+    );
+  });
+
+  it('AC-lpw-09: provedor recusa → erro na tela, nenhuma escrita, sem redirect', async () => {
+    mocks.state.linkAccepted = false;
+
+    const result = await linkWorkspaceAction(null, linkForm());
+
+    expect(result).toMatchObject({ ok: false, reason: 'link_rejected' });
+    expect(mocks.linkWorkspace).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.state.auditEvents).toContainEqual(
+      expect.objectContaining({
+        action: 'panel_workspace_link_failed',
+        result: 'fail',
+        metadata: expect.objectContaining({ project_id: 'proj_42', reason: 'link_rejected' }),
+      }),
+    );
+  });
+
+  it('AC-lpw-09: rede fora é indistinguível de recusa — e também não grava nada', async () => {
+    // `linkPlayToWorkspace` fecha por padrão: devolve `false` tanto em 4xx
+    // quanto em timeout ou DNS fora.
+    mocks.linkPlayToWorkspace.mockRejectedValueOnce(new Error('network down'));
+
+    await expect(linkWorkspaceAction(null, linkForm())).rejects.toThrow(/network down/);
+    expect(mocks.linkWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('Bearer ilegível (segredo rotacionado) falha explicitamente, sem tocar o aioson.com', async () => {
+    // O texto cifrado veio de outro INTERNAL_API_SECRET: a tag GCM não confere
+    // e o Bearer não abre. Falhar em silêncio aqui repetiria o defeito.
+    const stale = encryptBearer('jwt-owner', '99999999999999999999999999999999');
+    mocks.state.activeSession = {
+      id: 1n,
+      ownerUserId: 'usr_owner',
+      bearerEncrypted: stale.ciphertext,
+      bearerIv: stale.iv,
+      bearerAuthTag: stale.authTag,
+    };
+
+    const result = await linkWorkspaceAction(null, linkForm());
+
+    expect(result).toMatchObject({ ok: false, reason: 'misconfigured' });
+    expect(mocks.linkPlayToWorkspace).not.toHaveBeenCalled();
+    expect(mocks.linkWorkspace).not.toHaveBeenCalled();
+    expect(mocks.state.auditEvents).toContainEqual(
+      expect.objectContaining({ action: 'panel_workspace_link_failed' }),
+    );
+  });
+
+  it('sem workspace escolhido não há chamada nem escrita', async () => {
+    const result = await linkWorkspaceAction(null, new FormData());
+
+    expect(result).toMatchObject({ ok: false, reason: 'invalid_input' });
+    expect(mocks.linkPlayToWorkspace).not.toHaveBeenCalled();
+    expect(mocks.linkWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('sessão morta manda reautenticar em vez de vincular', async () => {
+    mocks.state.activeSession = null;
+
+    await expect(linkWorkspaceAction(null, linkForm())).rejects.toMatchObject({
+      path: '/login',
+    });
+    expect(mocks.linkPlayToWorkspace).not.toHaveBeenCalled();
+  });
+
+  it('egress de credencial: nenhum ramo deixa o Bearer na auditoria nem no estado', async () => {
+    mocks.state.linkAccepted = false;
+    const rejected = await linkWorkspaceAction(null, linkForm());
+    mocks.state.linkAccepted = true;
+    await expect(linkWorkspaceAction(null, linkForm())).rejects.toMatchObject({
+      path: '/apps',
+    });
+
+    const trail = JSON.stringify(mocks.state.auditEvents);
+    expect(trail).not.toContain('jwt-owner');
+    expect(JSON.stringify(rejected)).not.toContain('jwt-owner');
+  });
+
+  // A contraparte na tela: recusa fica visível com a causa, sucesso nunca passa
+  // por aqui porque a action redireciona (AC-lpw-09).
+  describe('WorkspaceSelector feedback', () => {
+    it('renders each refusal with its own reason, and nothing on success', async () => {
+      const { linkFeedback } = await import(
+        '../../components/features/WorkspaceSelector.js'
+      );
+
+      expect(
+        linkFeedback({ ok: false, reason: 'link_rejected', errorMessage: 'recusado' }),
+      ).toEqual({ reason: 'link_rejected', message: 'recusado' });
+      expect(
+        linkFeedback({ ok: false, reason: 'misconfigured', errorMessage: 'indisponível' }),
+      ).toEqual({ reason: 'misconfigured', message: 'indisponível' });
+      expect(linkFeedback(null)).toBeNull();
+      expect(linkFeedback({ ok: true })).toBeNull();
+    });
   });
 });
 
@@ -687,6 +935,8 @@ describe('AC-plc-01: base do aioson.com no cliente do login', () => {
     mocks.state.recordedAttempts = [];
     mocks.state.clearedIdentifiers = [];
     mocks.state.firstRunResult = null;
+    mocks.state.activeSession = null;
+    mocks.state.linkAccepted = true;
   });
 
   afterEach(() => {

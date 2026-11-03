@@ -4,6 +4,7 @@ import { ShellLayout } from '../../components/features/ShellLayout.js';
 import { NavItemsProvider } from '../../components/features/Sidebar.js';
 import { resolveChannelConfig } from '../../lib/channel-config.js';
 import { navItemsFor } from '../../lib/nav-items.js';
+import { isLlmAdminEnabled } from '../../lib/llm-actions.js';
 import { prisma } from '../../lib/db.js';
 import { PrismaInstallationStore } from '../../lib/installation-store.js';
 import { getSession } from '../../lib/session.js';
@@ -40,9 +41,12 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   // layout resolve os canais da instalação e entrega à Sidebar só os itens
   // que ela expõe. Com a config default, a nav é a mesma de sempre.
   const channelConfig = resolveChannelConfig(process.env);
+  // play-online-service Phase 3 (AC-11): a entrada administrativa depende do
+  // ambiente deste servico, nunca de algo que o navegador possa mandar.
+  const llmAdmin = await isLlmAdminEnabled();
 
   return (
-    <NavItemsProvider items={navItemsFor(channelConfig)}>
+    <NavItemsProvider items={navItemsFor(channelConfig, { llmAdmin })}>
       <ShellLayout
         topbar={{
           hostname: installation.vpsHostname,

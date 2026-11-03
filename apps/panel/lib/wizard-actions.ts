@@ -9,6 +9,7 @@ import {
   isValidPublicOrigin,
 } from './auth-service-client.js';
 import { prisma } from './db.js';
+import { aiProofFieldsFor, type AiProofFields } from './ai-gateway-proof.js';
 import {
   fetchMarketplaceCatalog,
   redactBearer,
@@ -17,6 +18,7 @@ import {
 import { aiosonComBaseUrl, resolveOwnerBearer } from './owner-bearer.js';
 import { PrismaPanelAuditEmitter } from './audit-emit.js';
 import { resolveFreeAppQuota } from './free-app-quota.js';
+import type { JobViewModel } from './db-server-actions.js';
 import { mutationCall, queryCall } from './internal-api.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
@@ -82,9 +84,10 @@ export async function advanceWizardStep(
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
 
+  const proof = action === 'start_install' || action === 'retry' ? await installAiProof(sessionId) : {};
   const result = await mutationCall<{ sessionId: string; step: string }>(
     'installWizard.advance',
-    { sessionId, action, ...(data ? { data } : {}) },
+    { sessionId, action, ...(data ? { data } : {}), ...proof },
   );
 
   if (!result.ok) {
@@ -96,6 +99,22 @@ export async function advanceWizardStep(
   }
 
   return { ok: true, step: result.data.step };
+}
+
+/**
+ * gateway-ia-central Phase 3 (AC-gic-01) — num VPS, a prova de posse que o
+ * passo que dispara a instalação leva ao core, sem nenhum campo novo no
+ * wizard. Sem sessão legível, sem prova: a instalação segue e o cartão do app
+ * mostra "Sem credencial".
+ */
+async function installAiProof(sessionId: string): Promise<AiProofFields> {
+  try {
+    const session = await queryCall<{ appSlug: string }>('installWizard.get', { sessionId });
+    if (!session.ok) return {};
+    return await aiProofFieldsFor(session.data.appSlug);
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -227,8 +246,56 @@ export interface WizardPrepareResult {
     vpsPartial: boolean;
     vpsPartialNotes: string | null;
     requiresAuthEmbedded: boolean;
+    /** banco-do-app (IF-bda-01) — what the "Banco de dados" step shows. */
+    database: WizardDatabasePlan;
+    /** bancos-gerenciados (IF-bgr-10) — the Redis block of the same step; absent from an older core. */
+    redis?: WizardRedisPlan;
   };
 }
+
+/** bancos-gerenciados (IF-bgr-10, AC-bgr-30, AC-bgr-45): the app's Redis and where it comes from. */
+export interface WizardRedisPlan {
+  needed: boolean;
+  /** `managed` — the user on the Play's servers; `install` — a server is missing; `external` — a URL the owner gives. */
+  plan: WizardRedisPlanKind | null;
+  username?: string;
+  prefix?: string;
+  missing?: WizardRedisServerKey[];
+  reason?: 'image' | 'helper_missing';
+  /** How full the queue server is, 0–100 (BR-bgr-08: the step warns at 85). */
+  queueUsage?: number;
+  /** `install`: the install of a missing server already running — a reload follows it again (QA-BGR-F2). */
+  installJob?: JobViewModel;
+}
+
+export type WizardRedisPlanKind = 'managed' | 'install' | 'external';
+export type WizardRedisServerKey = 'redis-cache' | 'redis-queue';
+
+/** banco-do-app (IF-bda-01): the database a build needs and where it will come from. */
+export interface WizardDatabasePlan {
+  needed: boolean;
+  engine: 'mysql' | 'postgresql' | 'unknown';
+  /**
+   * bancos-gerenciados (IF-bgr-10): `managed_server` — a server the Play
+   * installed; `install_server` — the server is missing and the step offers
+   * to install it first.
+   */
+  plan: WizardDatabasePlanKind | null;
+  reason?: WizardDatabaseReason;
+  /** The engine of the Play's own database server. */
+  serverEngine: 'mariadb' | 'mysql' | 'postgresql' | null;
+  /** The engine of the database the app gets — what the step names. */
+  databaseEngine?: string | null;
+  /** The server the plan uses or installs. */
+  serverKey?: 'postgresql' | 'mysql';
+  /** The database the app gets — what the Review names. */
+  databaseName?: string;
+  /** `install_server`: the server's install already running — a reload follows it again (AC-bgr-21, QA-BGR-F2). */
+  installJob?: JobViewModel;
+}
+
+export type WizardDatabasePlanKind = 'play_server' | 'managed_server' | 'install_server' | 'external';
+export type WizardDatabaseReason = 'no_privilege' | 'legacy_postgres_role' | 'image' | 'helper_missing' | 'chosen' | 'install_failed';
 
 /** Recusa tipada do core (IF-cloud-01) — nunca carrega o Bearer. */
 interface MarketplaceDenial {
@@ -319,7 +386,86 @@ export async function getWizardSession(sessionId: string) {
     requiresAuthEmbedded: boolean;
     errorMessage: string | null;
     errorStep: string | null;
+    /** banco-do-app: `play_server`, `external` or `null` (no database step). */
+    databasePlan: string | null;
+    /** The engine of the database the app will get — for the Revisão. */
+    databaseEngine: string | null;
+    /** The host of a tested external connection — never the URL. */
+    databaseHost: string | null;
+    /** bancos-gerenciados: `managed`, `install`, `external` or `null` (no Redis). */
+    redisPlan?: string | null;
+    /** The host of the external Redis — never the URL. */
+    redisHost?: string | null;
   }>('installWizard.get', { sessionId });
+}
+
+/** banco-do-app (IF-bda-03): the categories "Testar conexão" answers with. */
+export type DatabaseConnectionFailure =
+  | 'invalid_format'
+  | 'unreachable'
+  | 'auth_failed'
+  | 'database_missing'
+  | 'engine_mismatch'
+  | 'forbidden_target'
+  | 'rate_limited';
+
+export type DatabaseConnectionTestResult =
+  | { ok: true; engine: 'mysql' | 'mariadb' | 'postgresql'; host: string; version: string | null }
+  | { ok: false; reason: DatabaseConnectionFailure | 'failed' };
+
+/**
+ * banco-do-app (CAP-bda-external, AC-bda-06, AC-bda-17) — "Testar conexão" of
+ * the external database, run by the core from the server. Without an owner
+ * session nothing is dialed. The answer is a category; the URL is never
+ * echoed back.
+ */
+export async function testWizardDatabaseConnection(
+  sessionId: string,
+  url: string,
+): Promise<DatabaseConnectionTestResult> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+
+  const result = await mutationCall<DatabaseConnectionTestResult>('installWizard.testDatabaseConnection', {
+    sessionId,
+    url,
+  });
+  return result.ok ? result.data : { ok: false, reason: 'failed' };
+}
+
+/**
+ * bancos-gerenciados (IF-bgr-10, AC-bgr-26, BR-bgr-25) — "Instalar <motor> e
+ * continuar": asks the core's helper for the server the session needs, or
+ * follows the install already running. The answer is the job, which the step
+ * follows with `dbServerJobAction`; a refusal comes back as its token.
+ */
+export async function installWizardServerAction(
+  sessionId: string,
+  serverKey?: WizardRedisServerKey,
+): Promise<{ ok: true; job: JobViewModel } | { ok: false; token: string }> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  // bancos-gerenciados (AC-bgr-30): a Redis server the step's Redis block is missing.
+  const result = await mutationCall<JobViewModel>('installWizard.installServer', { sessionId, ...(serverKey ? { serverKey } : {}) });
+  return result.ok ? { ok: true, job: result.data } : { ok: false, token: result.errorMessage ?? 'failed' };
+}
+
+/**
+ * bancos-gerenciados (AC-bgr-27): "Usar uma conexão externa" / "Prefiro
+ * informar um banco externo" (`external`) and "Voltar para instalar no Play"
+ * (`server`) — the plan the step shows next.
+ */
+export async function chooseWizardDatabaseAction(
+  sessionId: string,
+  choice: 'external' | 'server',
+): Promise<{ ok: true; plan: WizardDatabasePlanKind; databaseEngine: string | null; serverKey?: 'postgresql' | 'mysql'; databaseName?: string; installJob?: JobViewModel } | { ok: false }> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  const result = await mutationCall<{ plan: WizardDatabasePlanKind; databaseEngine: string | null; serverKey?: 'postgresql' | 'mysql'; databaseName?: string; installJob?: JobViewModel }>(
+    'installWizard.chooseDatabase',
+    { sessionId, choice },
+  );
+  return result.ok ? { ok: true, ...result.data } : { ok: false };
 }
 
 /** As cinco causas tipadas do cliente do Auth — o step traduz cada uma. */

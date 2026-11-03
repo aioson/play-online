@@ -15,8 +15,11 @@ import { AppsAutoRefresh } from '../../../../components/features/AppsAutoRefresh
 import { DeploySection } from '../../../../components/features/DeploySection.js';
 import { UpdateAppButton } from '../../../../components/features/UpdateAppButton.js';
 import { ManagedDatabaseCard } from '../../../../components/features/ManagedDatabaseCard.js';
+import { AppRedisCard } from '../../../../components/features/AppRedisCard.js';
 import { DeployChannelCard } from '../../../../components/features/DeployChannelCard.js';
 import { AuthBindingCard } from '../../../../components/features/AuthBindingCard.js';
+import { AiPlatformCard } from '../../../../components/features/AiPlatformCard.js';
+import { getAiPlatformStatus } from '../../../../lib/ai-platform-actions.js';
 import type { AuthBindingStatus } from '../../../../lib/install-actions.js';
 // From `lib/`, never from the card: the card is a `'use client'` module, and
 // calling one of its exports during this server render throws at runtime
@@ -41,7 +44,11 @@ import {
   type PublishedVersionLookup,
   type UpdateAvailability,
 } from '../../../../lib/update-availability.js';
-import { listDatabasesForAppAction } from '../../../../lib/database-actions.js';
+import { getAppDatabaseStatusAction } from '../../../../lib/database-actions.js';
+import { getAppRedisStatusAction } from '../../../../lib/app-redis-actions.js';
+import { AppBackgroundSection } from '../../../../components/features/background/AppLimitsDrawer.js';
+import { AppSchedulesTab } from '../../../../components/features/background/AppSchedulesTab.js';
+import { DEFAULT_TIMEZONE } from '../../../../lib/background-format.js';
 
 // Phase 3 (panel-ui-core, slice 32) — App detail page.
 // AC-PUC-07: per-app actions visible (start/stop/restart/logs/env/uninstall).
@@ -67,6 +74,7 @@ export default async function AppDetailPage({
     }),
     getTranslations('apps.detail'),
   ]);
+  const tBackground = await getTranslations('background.tabs');
 
   if (!app) notFound();
 
@@ -109,10 +117,22 @@ export default async function AppDetailPage({
     updateAvailability = resolveUpdateAvailability(app.version, lookup, catalogEntry?.entitlement);
   }
 
-  // Banco gerenciado (AC-refound-06) — serve apps dos dois canais. A API
-  // interna fora do ar não pode derrubar o detalhe do app.
-  const databases = await listDatabasesForAppAction(app.slug);
-  const managedDatabases = databases.ok ? (databases.databases ?? []) : [];
+  // banco-do-app (AC-bda-09) — o banco do app, de qualquer origem: o que o
+  // Play criou no próprio servidor, um container de antes desta feature ou uma
+  // conexão que o Play não criou. A API interna fora do ar não pode derrubar o
+  // detalhe do app: o card diz que não conseguiu ler.
+  // bancos-gerenciados (AC-bgr-44): o Redis do app, com a mesma regra — a API
+  // fora do ar vira "não foi possível ler", nunca um detalhe que não abre.
+  const [database, aiPlatform, redis] = await Promise.all([
+    getAppDatabaseStatusAction(app.slug),
+    // gateway-ia-central (AC-gic-23): o estado da IA da plataforma. O core e o
+    // gateway têm prazo; uma falha vira "Indisponível", nunca um detalhe que
+    // não abre.
+    getAiPlatformStatus(app.slug),
+    getAppRedisStatusAction(app.slug),
+  ]);
+  const databaseStatus = database.ok ? database.status : null;
+  const redisStatus = redis.ok ? redis.status : null;
 
   // Canal Projetos (CAP-pdc-project-surface). O papel decide se a superfície
   // existe (AC-pdc-11) e quem publica (RULE-pdc-06); ele é resolvido no
@@ -135,7 +155,7 @@ export default async function AppDetailPage({
           host: app.domains[0]?.hostname ?? app.slug,
           // The backup confirmation names the database when there is one to
           // name; with none, the gate keeps its generic wording.
-          databaseName: managedDatabases[0]?.databaseName ?? null,
+          databaseName: databaseStatus && databaseStatus.kind !== 'none' ? (databaseStatus.name ?? null) : null,
           status: {
             enabled: status.enabled,
             enabledAt: status.enabledAt,
@@ -182,6 +202,20 @@ export default async function AppDetailPage({
             <AppActionsMenu slug={app.slug} status={app.status} />
           </CardContent>
         </Card>
+
+        {/* play-vivo (CAP-pv-app-schedules, CAP-pv-app-limits): the app's
+            background work — tabs with "Limits", the Schedules tab first. */}
+        <section aria-label={tBackground('section')} className="space-y-3">
+          <h2 className="text-base font-semibold">{tBackground('section')}</h2>
+          <AppBackgroundSection slug={app.slug} appName={app.slug} active="schedules">
+            <AppSchedulesTab
+              slug={app.slug}
+              appName={app.slug}
+              manifestVersion={app.manifestSchemaVersion}
+              timeZone={DEFAULT_TIMEZONE}
+            />
+          </AppBackgroundSection>
+        </section>
 
         {updateAvailability && (
           <Card>
@@ -245,7 +279,9 @@ export default async function AppDetailPage({
           restartCount={app.runtime?.restartCount60s ?? 0}
         />
 
-        <ManagedDatabaseCard appSlug={app.slug} databases={managedDatabases} />
+        <ManagedDatabaseCard appSlug={app.slug} status={databaseStatus} />
+
+        <AppRedisCard status={redisStatus} />
 
         {/* auth-servico-embarcado (AC-ase-10, AC-ase-13): the binding state the
             install persisted — active, failed with its cause, origin pending —
@@ -257,6 +293,10 @@ export default async function AppDetailPage({
           bindingId={app.authBindingId}
           status={(app.authBindingStatus as AuthBindingStatus | null) ?? null}
         />
+
+        {/* gateway-ia-central (AC-gic-23, AC-gic-29): some quando o operador
+            não serve o app ou este Play não tem IA da plataforma. */}
+        {aiPlatform.state !== 'hidden' && <AiPlatformCard slug={app.slug} initial={aiPlatform} />}
 
         <PortsCard ports={app.ports.map((p) => ({ processName: p.processName, port: p.port, kind: p.kind }))} />
 
@@ -275,7 +315,7 @@ export default async function AppDetailPage({
             <CardTitle className="text-base text-danger">{t('danger.title')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <UninstallConfirm slug={app.slug} />
+            <UninstallConfirm slug={app.slug} database={databaseStatus} redis={redisStatus} />
           </CardContent>
         </Card>
       </div>

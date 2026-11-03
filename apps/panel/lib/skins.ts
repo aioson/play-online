@@ -129,6 +129,9 @@ export const COLOR_UTILITY_SLOTS = {
   'bridge-connecting': 'aviso',
   'bridge-connected': 'produto',
   'sidecar-active': 'produto',
+  // bancos-gerenciados (AC-bgr-07): o lacre de escrita fica em prata enquanto
+  // o banco está protegido — o papel que a identidade dá ao --neutro.
+  protected: 'neutro',
 } as const satisfies Record<string, string>;
 
 export type ColorUtility = keyof typeof COLOR_UTILITY_SLOTS;

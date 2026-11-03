@@ -1,21 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { AlertTriangle, Eye, EyeOff } from 'lucide-react';
 
 import { Button } from '../../ui/button.js';
+import { WizardDatabaseStep, engineKey, envFieldsForForm, type DatabaseStepPlan, type DatabaseStepPlanChange } from './DatabaseStep.js';
 import { WizardStepper, type WizardStepId } from './WizardStepper.js';
-import {
-  advanceWizardAuthStep,
-  advanceWizardStep,
-  cancelWizardSession,
-  prepareWizardSession,
-  type EntitlementDeniedState,
-  type WizardAuthBindingFailure,
-  type WizardPrepareResult,
-} from '../../../lib/wizard-actions.js';
+import { useWizardSession, type PreparedBuild } from './useWizardSession.js';
+import type { EntitlementDeniedState, WizardAuthBindingFailure } from '../../../lib/wizard-actions.js';
 
 // Refoundation Phase 1 (AC-refound-02, AC-refound-07) — os steps do wizard do
 // Catálogo sobre as actions e o state machine já existentes:
@@ -29,8 +22,12 @@ import {
 // passa por ele (cria o vínculo e injeta os VITE_* nos envs); app embedded
 // pula o step e mantém o contrato da Phase 6 (RULE-ase-06). A falha do
 // vínculo aparece com a causa e um "Tentar de novo" que refaz só o vínculo.
+//
+// banco-do-app (CAP-bda-wizard-step, AC-bda-01) — um build que precisa de
+// banco ganha o step "Banco de dados" entre Envs e Auth; o `DATABASE_URL` sai
+// do formulário de Envs porque quem o escreve é o Play, e a Revisão diz de
+// onde o banco vem.
 
-type PreparedBuild = NonNullable<WizardPrepareResult['data']>;
 type EnvField = PreparedBuild['envFields'][number];
 
 export interface InstallWizardFlowProps {
@@ -40,120 +37,14 @@ export interface InstallWizardFlowProps {
   initialStep: WizardStepId;
   requiresAuthEmbedded: boolean;
   initialHostname: string | null;
-}
-
-/**
- * Estado da sessão do wizard: prepara o build ao entrar no step de envs,
- * avança pelo state machine do core e leva ao stream quando o install começa.
- */
-function useWizardSession(sessionId: string, initialStep: WizardStepId, initialHostname: string | null) {
-  const t = useTranslations('wizard');
-  const router = useRouter();
-
-  const [step, setStep] = useState<WizardStepId>(initialStep);
-  const [hostname, setHostname] = useState(initialHostname ?? '');
-  const [values, setValues] = useState<Record<string, string>>({});
-  const [prepared, setPrepared] = useState<PreparedBuild | null>(null);
-  const [preparing, setPreparing] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [entitlementDenied, setEntitlementDenied] = useState<EntitlementDeniedState | null>(null);
-  const [bindingFailure, setBindingFailure] = useState<WizardAuthBindingFailure | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  const prepare = useCallback(async () => {
-    setPreparing(true);
-    setError(null);
-    setEntitlementDenied(null);
-    const result = await prepareWizardSession(sessionId);
-    setPreparing(false);
-    if (!result.ok || !result.data) {
-      // AC-cloud-02 (RULE-cloud-09): a recusa tipada tem tela própria com a
-      // saída dela; só o resto cai na mensagem genérica.
-      if (!result.ok && result.entitlement) setEntitlementDenied(result.entitlement);
-      else setError(result.errorMessage ?? t('prepareFailed'));
-      return;
-    }
-    const build = result.data;
-    setPrepared(build);
-    setValues((current) => {
-      const next = { ...current };
-      for (const field of build.envFields) {
-        if (!(field.key in next)) next[field.key] = field.defaultValue;
-      }
-      return next;
-    });
-  }, [sessionId, t]);
-
-  // `!error && !entitlementDenied` segura o refetch: sem isso a falha do
-  // prepare re-dispararia o download sozinha em loop — e um estado de direito
-  // recusado só pode tentar de novo pela saída explícita da própria tela.
-  useEffect(() => {
-    if (step === 'envs' && !prepared && !preparing && !error && !entitlementDenied) void prepare();
-  }, [step, prepared, preparing, error, entitlementDenied, prepare]);
-
-  const advance = (
-    action: 'advance' | 'skip_auth' | 'start_install',
-    data?: Record<string, unknown>,
-  ) => {
-    setError(null);
-    startTransition(async () => {
-      const result = await advanceWizardStep(sessionId, action, data);
-      if (!result.ok || !result.step) {
-        setError(result.errorMessage ?? t('advanceFailed'));
-        return;
-      }
-      if (result.step === 'installing') {
-        router.push(`/install/stream?sessionId=${sessionId}`);
-        return;
-      }
-      setStep(result.step as WizardStepId);
-    });
-  };
-
-  // AC-ase-10/AC-ase-11: o avanço do step de auth cria o vínculo server-side.
-  // `values` só é autoritativo quando o prepare rodou neste mount — depois de
-  // um reload os envs coletados vivem cifrados core-side e não são reenviados.
-  const advanceAuth = () => {
-    setError(null);
-    setBindingFailure(null);
-    startTransition(async () => {
-      const result = await advanceWizardAuthStep(sessionId, prepared ? values : null);
-      if (!result.ok) {
-        if (result.reason) setBindingFailure(result.reason);
-        else setError(result.errorMessage ?? t('advanceFailed'));
-        return;
-      }
-      if (result.step === 'installing') {
-        router.push(`/install/stream?sessionId=${sessionId}`);
-        return;
-      }
-      if (result.step) setStep(result.step as WizardStepId);
-    });
-  };
-
-  const cancel = () => {
-    startTransition(async () => {
-      await cancelWizardSession(sessionId);
-      router.push('/install');
-    });
-  };
-
-  return {
-    step,
-    hostname,
-    setHostname,
-    values,
-    setValue: (key: string, value: string) => setValues((v) => ({ ...v, [key]: value })),
-    prepared,
-    preparing,
-    error,
-    entitlementDenied,
-    retryPrepare: () => void prepare(),
-    bindingFailure,
-    advance,
-    advanceAuth,
-    nav: { isPending, onCancel: cancel },
-  };
+  /** banco-do-app: the plan the session already holds (a reload past Envs). */
+  initialDatabasePlan?: string | null;
+  initialDatabaseEngine?: string | null;
+  /** The host of the external connection the session already tested. */
+  initialDatabaseHost?: string | null;
+  /** bancos-gerenciados: the Redis plan the session holds, and the external Redis host. */
+  initialRedisPlan?: string | null;
+  initialRedisHost?: string | null;
 }
 
 export function InstallWizardFlow({
@@ -163,7 +54,14 @@ export function InstallWizardFlow({
   initialStep,
   requiresAuthEmbedded,
   initialHostname,
+  initialDatabasePlan = null,
+  initialDatabaseEngine = null,
+  initialDatabaseHost = null,
+  initialRedisPlan = null,
+  initialRedisHost = null,
 }: InstallWizardFlowProps) {
+  const [externalHost, setExternalHost] = useState<string | null>(initialDatabaseHost);
+  const [redisHost, setRedisHost] = useState<string | null>(initialRedisHost);
   const {
     step,
     hostname,
@@ -181,6 +79,23 @@ export function InstallWizardFlow({
     nav,
   } = useWizardSession(sessionId, initialStep, initialHostname);
 
+  // banco-do-app: o plano do prepare deste mount; recarregada a página depois
+  // de Envs, o que a sessão guardou. bancos-gerenciados: a etapa de banco pode
+  // mudá-lo (instalou o servidor, escolheu a conexão externa) — a Revisão lê a
+  // mudança.
+  const [planChange, setPlanChange] = useState<DatabaseStepPlanChange | null>(null);
+  const databasePlan = planChange?.plan ?? prepared?.database?.plan ?? (isDatabasePlan(initialDatabasePlan) ? initialDatabasePlan : null);
+  const databaseServerEngine = prepared?.database?.serverEngine ?? initialDatabaseEngine;
+  const databaseEngine = planChange?.databaseEngine ?? prepared?.database?.databaseEngine ?? initialDatabaseEngine;
+  const databaseName = planChange?.databaseName ?? prepared?.database?.databaseName;
+  // bancos-gerenciados (AC-bgr-30): the app's Redis also opens the step.
+  const redisPlan = prepared?.redis?.plan ?? (isRedisPlan(initialRedisPlan) ? initialRedisPlan : null);
+  const hasDatabaseStep = Boolean(databasePlan || redisPlan);
+  // QA-BGR-F2: reloaded with a server to install, the step waits for the
+  // prepare of this mount — it brings the install already running, and until
+  // then the session's plan alone would offer "Instalar" again.
+  const awaitingInstallState = !prepared && !error && (databasePlan === 'install_server' || redisPlan === 'install');
+
   // AC-cloud-02: a recusa de direito substitui o step inteiro — nada foi
   // baixado, então não há formulário a mostrar; só a saída do estado.
   if (entitlementDenied) {
@@ -191,6 +106,7 @@ export function InstallWizardFlow({
           version={version}
           step={step}
           skipAuth={requiresAuthEmbedded}
+          hasDatabaseStep={hasDatabaseStep}
         />
         <EntitlementDeniedNotice
           state={entitlementDenied}
@@ -210,6 +126,7 @@ export function InstallWizardFlow({
         version={version}
         step={step}
         skipAuth={requiresAuthEmbedded}
+        hasDatabaseStep={hasDatabaseStep}
       />
 
       <StepError message={error} />
@@ -228,12 +145,40 @@ export function InstallWizardFlow({
           {...nav}
           preparing={preparing}
           prepared={prepared}
-          fields={prepared?.envFields ?? []}
+          fields={envFieldsForForm(prepared?.envFields ?? [], databasePlan, redisPlan)}
           values={values}
           onValueChange={setValue}
           onNext={() => advance(requiresAuthEmbedded ? 'skip_auth' : 'advance', { env: values })}
         />
       )}
+
+      {step === 'database' &&
+        (hasDatabaseStep && !awaitingInstallState ? (
+          <WizardDatabaseStep
+            {...nav}
+            // The Redis block keeps its own state: it starts again once the
+            // prepare of this mount brings the Redis plan.
+            key={prepared ? 'prepared' : 'session'}
+            sessionId={sessionId}
+            plan={databasePlan}
+            redis={prepared?.redis ?? null}
+            serverEngine={databaseServerEngine}
+            databaseEngine={databaseEngine}
+            {...(databaseName ? { databaseName } : {})}
+            appEngine={prepared?.database?.engine ?? initialDatabaseEngine}
+            installJob={prepared?.database?.installJob ?? null}
+            {...(prepared?.database?.reason ? { reason: prepared.database.reason } : {})}
+            onPlanChange={setPlanChange}
+            onNext={(external, redis) => {
+              if (external) setExternalHost(external.host);
+              if (redis) setRedisHost(redis.host);
+              const data = { ...(external ? { databaseUrl: external.url } : {}), ...(redis ? { redisUrl: redis.url } : {}) };
+              advance(requiresAuthEmbedded ? 'skip_auth' : 'advance', Object.keys(data).length > 0 ? data : undefined);
+            }}
+          />
+        ) : (
+          <DatabaseStepPending />
+        ))}
 
       {step === 'auth' && (
         <AuthStep
@@ -252,10 +197,46 @@ export function InstallWizardFlow({
           hostname={hostname}
           values={values}
           checksum={prepared?.checksum ?? null}
+          database={
+            databasePlan === 'play_server'
+              ? { plan: databasePlan, engine: databaseServerEngine }
+              : databasePlan === 'managed_server' || databasePlan === 'install_server'
+                ? { plan: 'managed_server', engine: databaseEngine, database: databaseName ?? null }
+                : databasePlan === 'external'
+                  ? { plan: databasePlan, host: externalHost }
+                  : null
+          }
+          redis={
+            redisPlan === 'external'
+              ? { plan: 'external', host: redisHost }
+              : redisPlan
+                ? { plan: 'managed', prefix: prepared?.redis?.prefix ?? `${appSlug}:` }
+                : null
+          }
           onStartInstall={() => advance('start_install')}
         />
       )}
     </div>
+  );
+}
+
+/** A Redis plan the session may hold (bancos-gerenciados). */
+function isRedisPlan(plan: string | null | undefined): plan is 'managed' | 'install' | 'external' {
+  return plan === 'managed' || plan === 'install' || plan === 'external';
+}
+
+/** A plan the session may hold (banco-do-app, bancos-gerenciados). */
+function isDatabasePlan(plan: string | null | undefined): plan is DatabaseStepPlan {
+  return plan === 'play_server' || plan === 'managed_server' || plan === 'install_server' || plan === 'external';
+}
+
+/** O step de banco recarregado espera o prepare dizer o motor e o motivo. */
+function DatabaseStepPending() {
+  const t = useTranslations('wizard');
+  return (
+    <p className="text-sm text-muted" role="status">
+      {t('envs.preparing')}
+    </p>
   );
 }
 
@@ -335,11 +316,13 @@ function WizardHeader({
   version,
   step,
   skipAuth,
+  hasDatabaseStep,
 }: {
   appSlug: string;
   version: string;
   step: WizardStepId;
   skipAuth: boolean;
+  hasDatabaseStep: boolean;
 }) {
   const t = useTranslations('wizard');
   return (
@@ -348,7 +331,7 @@ function WizardHeader({
         <h1 className="text-xl font-semibold">{t('installTitle', { app: appSlug })}</h1>
         <p className="mt-0.5 font-mono text-xs text-muted">v{version}</p>
       </div>
-      <WizardStepper current={step} skipAuth={skipAuth} />
+      <WizardStepper current={step} skipAuth={skipAuth} hasDatabaseStep={hasDatabaseStep} />
     </header>
   );
 }
@@ -422,7 +405,7 @@ function UrlStep({
   );
 }
 
-function EnvsStep({
+export function EnvsStep({
   preparing,
   prepared,
   fields,
@@ -575,12 +558,25 @@ function AuthStep({
   );
 }
 
-function ReviewStep({
+/** banco-do-app — the database line of the Revisão (AC-bda-01). */
+export type ReviewDatabase =
+  | { plan: 'play_server'; engine: string | null }
+  /** bancos-gerenciados (AC-bgr-26): "novo, no PostgreSQL deste Play (<banco>)". */
+  | { plan: 'managed_server'; engine: string | null; database: string | null }
+  /** AC-bda-06: the host only — the password never reaches the Revisão. */
+  | { plan: 'external'; host: string | null };
+
+/** bancos-gerenciados (AC-bgr-30, AC-bgr-45) — the Redis line of the Revisão: the prefix, or the external host. */
+export type ReviewRedis = { plan: 'managed'; prefix: string } | { plan: 'external'; host: string | null };
+
+export function ReviewStep({
   appSlug,
   version,
   hostname,
   values,
   checksum,
+  database,
+  redis = null,
   onStartInstall,
   ...nav
 }: StepNavProps & {
@@ -589,6 +585,8 @@ function ReviewStep({
   hostname: string;
   values: Record<string, string>;
   checksum: string | null;
+  database: ReviewDatabase | null;
+  redis?: ReviewRedis | null;
   onStartInstall: () => void;
 }) {
   const t = useTranslations('wizard');
@@ -601,6 +599,24 @@ function ReviewStep({
         <ReviewRow label={t('review.app')} value={`${appSlug} v${version}`} />
         <ReviewRow label={t('review.hostname')} value={hostname || t('review.noHostname')} />
         <ReviewRow label={t('review.envCount')} value={String(filledCount)} />
+        {database && (
+          <ReviewRow
+            label={t('review.database')}
+            value={
+              database.plan === 'play_server'
+                ? t('review.databasePlayServer', { engine: t(`database.engines.${engineKey(database.engine)}`) })
+                : database.plan === 'managed_server'
+                  ? t('review.databaseManaged', { engine: t(`database.engines.${engineKey(database.engine)}`), database: database.database ?? '—' })
+                  : t('review.databaseExternal', { host: database.host ?? '?' })
+            }
+          />
+        )}
+        {redis && (
+          <ReviewRow
+            label={t('review.redis')}
+            value={redis.plan === 'managed' ? t('review.redisManaged', { prefix: redis.prefix }) : t('review.redisExternal', { host: redis.host ?? '?' })}
+          />
+        )}
         {checksum && <ReviewRow label={t('review.checksum')} value={`${checksum.slice(0, 16)}…`} />}
       </dl>
       <StepFooter

@@ -3,7 +3,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { resolveChannelConfig } from '../../lib/channel-config.js';
-import { NAV_ITEMS, PUBLISH_CHANNELS, navItemsFor } from '../../lib/nav-items.js';
+import {
+  NAV_ITEMS,
+  PUBLISH_CHANNELS,
+  navGroupLabelKey,
+  navItemsFor,
+} from '../../lib/nav-items.js';
 
 // AC-refound-01 — o painel apresenta exatamente duas entradas de publicação
 // ("Instalar do Catálogo" e "Conectar Repositório") e nenhuma superfície PaaS
@@ -49,12 +54,104 @@ describe('two-channel curation', () => {
     }
   });
 
-  it('AC-ase-01: exposes Serviços as its own curated entry, exactly once, among seven', () => {
-    expect(NAV_ITEMS).toHaveLength(7);
+  it('AC-ase-01: exposes Serviços as its own curated entry, exactly once, among twelve', () => {
+    // play-vivo Phase 1 (CAP-pv-heartbeat): o Marca-passo é a oitava entrada;
+    // Phase 2 (CAP-pv-runs-screen): Execuções, a nona; bancos-gerenciados
+    // Phase 1 (CAP-bgr-bancada-sql): a Bancada, a décima; Phase 3
+    // (CAP-bgr-visao-servidor): a Visão do servidor, a décima primeira; Phase 7
+    // (CAP-bgr-bancada-redis): o Redis, a décima segunda.
+    expect(NAV_ITEMS).toHaveLength(12);
 
     const services = NAV_ITEMS.filter((item) => item.href === '/services');
     expect(services).toHaveLength(1);
     expect(services[0]).toEqual({ href: '/services', labelKey: 'services', icon: 'services' });
+  });
+
+  it('CAP-pv-heartbeat: groups Marca-passo under "Trabalho de fundo", once and last', () => {
+    const heartbeat = NAV_ITEMS.filter((item) => item.href === '/heartbeat');
+    expect(heartbeat).toEqual([
+      { href: '/heartbeat', labelKey: 'heartbeat', icon: 'heartbeat', group: 'background' },
+    ]);
+    expect(navGroupLabelKey('background')).toBe('groups.background');
+
+    // O título do grupo aparece uma vez só: os itens agrupados ficam contíguos
+    // no fim, e nenhum item sem grupo vem depois deles. O "Trabalho de fundo"
+    // é o último grupo.
+    const firstGrouped = NAV_ITEMS.findIndex((item) => item.group !== undefined);
+    expect(firstGrouped).toBeGreaterThan(-1);
+    expect(NAV_ITEMS.slice(firstGrouped).every((item) => item.group !== undefined)).toBe(true);
+    expect(NAV_ITEMS.at(-1)?.group).toBe('background');
+    const groups = NAV_ITEMS.slice(firstGrouped).map((item) => item.group);
+    expect(groups.filter((group, i) => group !== groups[i - 1])).toEqual(['data', 'background']);
+  });
+
+  it('CAP-pv-runs-screen: opens the background group with Execuções, before Marca-passo', () => {
+    const runs = NAV_ITEMS.findIndex((item) => item.href === '/runs');
+    const heartbeat = NAV_ITEMS.findIndex((item) => item.href === '/heartbeat');
+    expect(NAV_ITEMS[runs]).toEqual({ href: '/runs', labelKey: 'runs', icon: 'logs', group: 'background' });
+    expect(runs).toBe(NAV_ITEMS.findIndex((item) => item.group === 'background'));
+    expect(runs).toBeLessThan(heartbeat);
+    for (const locale of ['pt-BR', 'en'] as const) {
+      expect(lookup(messages(locale), 'shell.nav.runs')).toBeTruthy();
+    }
+  });
+
+  it('AC-bgr-41: opens the "Dados" group with the Bancada, before the background group, in both languages', () => {
+    const workbench = NAV_ITEMS.findIndex((item) => item.href === '/workbench');
+    const runs = NAV_ITEMS.findIndex((item) => item.href === '/runs');
+    expect(NAV_ITEMS[workbench]).toEqual({ href: '/workbench', labelKey: 'workbench', icon: 'database', group: 'data' });
+    expect(workbench).toBe(NAV_ITEMS.findIndex((item) => item.group !== undefined));
+    expect(workbench).toBeLessThan(runs);
+    expect(navGroupLabelKey('data')).toBe('groups.data');
+    for (const locale of ['pt-BR', 'en'] as const) {
+      expect(lookup(messages(locale), 'shell.nav.workbench')).toBeTruthy();
+      expect(lookup(messages(locale), 'shell.nav.groups.data')).toBeTruthy();
+    }
+    const sidebar = readFileSync(join(PANEL_ROOT, 'components', 'features', 'Sidebar.tsx'), 'utf8');
+    expect(sidebar).toContain('database: Database');
+  });
+
+  it('AC-bgr-41: the server view follows the Bancada in the "Dados" group, in both languages', () => {
+    const workbench = NAV_ITEMS.findIndex((item) => item.href === '/workbench');
+    const server = NAV_ITEMS.findIndex((item) => item.href === '/workbench/server');
+    expect(NAV_ITEMS[server]).toEqual({ href: '/workbench/server', labelKey: 'serverView', icon: 'serverView', group: 'data' });
+    expect(server).toBe(workbench + 1);
+    for (const locale of ['pt-BR', 'en'] as const) {
+      expect(lookup(messages(locale), 'shell.nav.serverView')).toBeTruthy();
+    }
+    const sidebar = readFileSync(join(PANEL_ROOT, 'components', 'features', 'Sidebar.tsx'), 'utf8');
+    expect(sidebar).toContain('serverView: DatabaseZap');
+  });
+
+  it('AC-bgr-41: Redis follows the server view in the "Dados" group, in both languages', () => {
+    const server = NAV_ITEMS.findIndex((item) => item.href === '/workbench/server');
+    const redis = NAV_ITEMS.findIndex((item) => item.href === '/workbench/redis');
+    expect(NAV_ITEMS[redis]).toEqual({ href: '/workbench/redis', labelKey: 'redis', icon: 'redis', group: 'data' });
+    expect(redis).toBe(server + 1);
+    for (const locale of ['pt-BR', 'en'] as const) {
+      expect(lookup(messages(locale), 'shell.nav.redis')).toBeTruthy();
+    }
+    const sidebar = readFileSync(join(PANEL_ROOT, 'components', 'features', 'Sidebar.tsx'), 'utf8');
+    expect(sidebar).toContain('redis: Layers');
+  });
+
+  it('CAP-pv-heartbeat: keeps the operator LLM entry above the background group', () => {
+    const items = navItemsFor(resolveChannelConfig({}), { llmAdmin: true });
+    const llm = items.findIndex((item) => item.href === '/settings/llm');
+    const firstGrouped = items.findIndex((item) => item.group !== undefined);
+
+    expect(llm).toBeGreaterThan(-1);
+    expect(llm).toBeLessThan(firstGrouped);
+    expect(items.slice(firstGrouped).every((item) => item.group !== undefined)).toBe(true);
+  });
+
+  it('CAP-pv-heartbeat: the sidebar draws the group title and the heartbeat icon', () => {
+    const sidebar = readFileSync(
+      join(PANEL_ROOT, 'components', 'features', 'Sidebar.tsx'),
+      'utf8',
+    );
+    expect(sidebar).toContain('heartbeat: Activity');
+    expect(sidebar).toContain('t(navGroupLabelKey(item.group))');
   });
 
   it('AC-refound-01: serves no generic PaaS route in the panel route group', () => {

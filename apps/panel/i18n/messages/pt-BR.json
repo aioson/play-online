@@ -17,7 +17,17 @@
       "domains": "Domínios",
       "services": "Serviços",
       "settings": "Configurações",
-      "logs": "Logs"
+      "logs": "Logs",
+      "llm": "Conexões LLM",
+      "heartbeat": "Marca-passo",
+      "runs": "Execuções",
+      "groups": {
+        "data": "Dados",
+        "background": "Trabalho de fundo"
+      },
+      "workbench": "Bancada",
+      "serverView": "Visão do servidor",
+      "redis": "Redis"
     },
     "user": {
       "menu": "Menu do usuário",
@@ -102,6 +112,8 @@
       "succeeded": "Atualizado para v{version}.",
       "failed": "falha na atualização",
       "restoredNote": "A versão anterior foi restaurada e segue rodando na mesma porta.",
+      "databaseRequired": "Esta versão precisa de banco. Crie o banco do app primeiro.",
+      "databaseRequiredLink": "Ir para o banco do app",
       "confirm": {
         "title": "Atualizar {slug} para v{version}?",
         "consequence": "O app para durante a troca do build e as migrations rodam. Em caso de falha, a versão anterior é restaurada automaticamente.",
@@ -183,27 +195,75 @@
         }
       },
       "database": {
-        "title": "Banco gerenciado",
-        "description": "Um banco de dados dedicado a este app, acessível apenas de dentro do VPS. Sem porta pública.",
-        "empty": "Este app ainda não tem banco gerenciado.",
-        "engineLabel": "Motor",
-        "createCta": "Criar banco gerenciado",
-        "creating": "Criando…",
+        "title": "Banco do app",
+        "description": "O banco de dados deste app: onde ele fica e as migrations dele. A senha fica só no .env do app.",
+        "empty": "Este app ainda não tem banco.",
+        "unavailable": "Não foi possível ler o banco deste app agora. Recarregue a página para tentar de novo.",
+        "fileDatabase": "Este app guarda os dados num arquivo (SQLite) e não usa banco de servidor.",
+        "fields": {
+          "name": "Banco",
+          "engine": "Motor",
+          "location": "Onde fica",
+          "migrations": "Migrations"
+        },
+        "location": {
+          "play_server": "servidor do Play",
+          "container": "container gerenciado",
+          "external": "conexão que o Play não criou, em {host}",
+          "installed_server": "{engine} deste Play"
+        },
+        "createCta": "Criar banco",
+        "applyCta": "Aplicar migrations",
+        "connectCta": "Conectar banco",
         "removeCta": "Remover",
-        "removed": "Banco removido.",
-        "injected": "Connection string gravada em {key} e o app foi reiniciado.",
-        "reachableLoopback": "127.0.0.1:{port} · sem porta pública",
-        "reachableInternal": "{host} · apenas rede interna",
-        "credentials": {
-          "title": "Credenciais do banco",
-          "onceWarning": "A senha aparece só agora. Copie a connection string ou injete no .env do app antes de fechar.",
-          "database": "Banco",
-          "username": "Usuário",
-          "password": "Senha",
-          "connectionString": "Connection string",
-          "copy": "Copiar",
-          "injectCta": "Injetar em {key} e reiniciar",
-          "dismiss": "Já copiei"
+        "progress": {
+          "create": "Criando o banco no servidor do Play, aplicando as migrations e reiniciando o app…",
+          "apply": "Aplicando as migrations no banco do app…",
+          "connect": "Conectando o banco, aplicando as migrations e reiniciando o app…",
+          "remove": "Removendo o container e o volume…",
+          "dump": "Gerando o dump do banco…",
+          "register": "Testando a conexão e registrando o banco…",
+          "install": "Instalando o {engine} antes de criar o banco…"
+        },
+        "result": {
+          "created": "Banco criado e migrations aplicadas",
+          "connected": "Banco conectado e migrations aplicadas",
+          "applied": "{count, plural, one {# migration aplicada} other {# migrations aplicadas}}",
+          "nonePending": "Nenhuma migration pendente",
+          "notRestarted": "O app não está rodando e usa o banco no próximo início.",
+          "removed": "Banco removido.",
+          "dumped": "Dump gerado: {file}. O download começa agora; o arquivo fica 7 dias no Play.",
+          "registered": "Banco registrado. Ele já abre na bancada."
+        },
+        "failure": {
+          "already_exists": "Este app já tem banco.",
+          "play_server_unavailable": "O Play não pode criar o banco deste app no servidor.",
+          "play_server_available": "O servidor do Play atende este app: crie o banco em vez de conectar um externo.",
+          "name_conflict": "Já existe no servidor um banco ou usuário com o nome que o Play daria a este app. Nada foi criado nem apagado.",
+          "create_failed": "Não foi possível criar o banco. Nada ficou para trás.",
+          "no_database": "Este app não tem DATABASE_URL.",
+          "no_migrations": "O build deste app não traz schema Prisma.",
+          "targets_play_database": "O DATABASE_URL deste app aponta para o banco do próprio Play. As migrations não foram aplicadas.",
+          "migration_failed": "Uma migration falhou.",
+          "migration_failed_named": "A migration {name} falhou.",
+          "failed": "A ação falhou. Tente de novo.",
+          "server_install_failed": "A instalação do servidor falhou e nenhum banco foi criado. O motivo está abaixo."
+        },
+        "create": {
+          "title": "Criar banco para {app}?",
+          "consequence": "Um banco novo é criado no servidor do Play, as migrations do app são aplicadas e o app reinicia.",
+          "confirm": "Criar banco",
+          "consequenceInstall": "O Play instala o {engine} (pacote da distribuição, escutando só em 127.0.0.1), cria nele um banco e um usuário só deste app, aplica as migrations e reinicia o app."
+        },
+        "apply": {
+          "title": "Aplicar migrations em {app}?",
+          "consequence": "As migrations alteram o banco do app e não são desfeitas automaticamente. O app reinicia se alguma migration for aplicada.",
+          "confirm": "Aplicar migrations"
+        },
+        "connect": {
+          "title": "Conectar o banco em {host} a {app}?",
+          "consequence": "As migrations do app são aplicadas nesse banco e não são desfeitas automaticamente. O app reinicia.",
+          "confirm": "Conectar banco"
         },
         "remove": {
           "title": "Remover o banco {name}?",
@@ -214,10 +274,26 @@
           "removing": "Removendo…"
         },
         "errors": {
-          "createFailed": "não foi possível criar o banco",
-          "removeFailed": "não foi possível remover o banco",
-          "injectFailed": "não foi possível gravar a connection string no .env"
-        }
+          "removeFailed": "não foi possível remover o banco"
+        },
+        "openWorkbench": "Abrir na bancada",
+        "migrations": {
+          "summary": "{applied, plural, one {# aplicada} other {# aplicadas}} · {pending, plural, =0 {nenhuma pendente} one {# pendente} other {# pendentes}}",
+          "unknown": "não foi possível ler agora",
+          "pendingTitle": "{count, plural, one {Pendente:} other {Pendentes:}}",
+          "nonePending": "Nenhuma migration pendente"
+        },
+        "dumpCta": "Baixar dump",
+        "registerCta": "Registrar para abrir na bancada",
+        "dumpFailure": {
+          "disk_full": "O dump falhou: o disco do Play está cheio. Nada foi apagado. Libere espaço e tente de novo.",
+          "server_unreachable": "O dump falhou: o servidor de banco não respondeu. Nada foi apagado. Confira o servidor em Serviços e tente de novo.",
+          "client_version": "O dump falhou: a ferramenta de dump do Play é mais antiga que o servidor. Nada foi apagado. Atualize o mariadb-client ou o postgresql-client.",
+          "client_missing": "O dump falhou: a ferramenta de dump não está instalada no Play. Nada foi apagado. Rode o instalador de novo.",
+          "failed": "O dump falhou, então nada foi apagado. Tente de novo."
+        },
+        "emptyInstall": "Este app usa {engine}, e o {engine} ainda não está instalado neste Play. \"Criar banco\" instala antes.",
+        "emptyManaged": "Este app ainda não tem banco. O Play cria no {engine} que ele instalou."
       },
       "runtime": {
         "title": "Runtime",
@@ -242,6 +318,28 @@
       },
       "danger": {
         "title": "Zona de perigo"
+      },
+      "redis": {
+        "title": "Redis do app",
+        "description": "O usuário e o prefixo que o Play criou para este app nos servidores Redis.",
+        "origin": {
+          "managed": "criado pelo Play",
+          "external": "externo"
+        },
+        "unavailable": "Não foi possível ler o Redis deste app agora.",
+        "emptyTitle": "Este app não usa Redis",
+        "emptyBody": "O Play cria o Redis de um app quando o .env.example dele declara REDIS_URL.",
+        "fields": {
+          "prefix": "Prefixo",
+          "user": "Usuário",
+          "keys": "Chaves",
+          "server": "Servidor",
+          "variables": "Variáveis"
+        },
+        "userValue": "{user} (ACL, só o prefixo)",
+        "keysSummary": "{cache} no cache · {queue} na fila",
+        "external": "Redis externo em {host}",
+        "openWorkbench": "Abrir no Redis"
       }
     },
     "actions": {
@@ -255,14 +353,42 @@
     "uninstall": {
       "openButton": "Desinstalar",
       "title": "Desinstalar {slug}",
-      "warning": "Esta operação é destrutiva. Arquivos do app, dados de runtime e linhas do DB serão removidos. O histórico de auditoria é preservado.",
+      "warning": "Esta operação é destrutiva. Os arquivos do app, os dados de runtime e o registro do app no Play serão removidos. O histórico de auditoria é preservado.",
       "typePrompt": "Digite",
       "typePromptSuffix": "para confirmar:",
       "ariaLabel": "Digite {slug} para confirmar a desinstalação",
       "confirmButton": "Desinstalar permanentemente",
       "uninstalling": "Desinstalando…",
       "failed": "falha na desinstalação",
-      "mismatch": "Confirmação inválida — digite o slug \"{slug}\" exatamente"
+      "mismatch": "Confirmação inválida — digite o slug \"{slug}\" exatamente",
+      "database": {
+        "playServer": "O banco {name} e o usuário dele serão apagados do servidor do Play, com todos os dados.",
+        "playServerRepository": "O banco {name} será apagado do servidor do Play, com todos os dados.",
+        "installedServer": "O banco {name} e o usuário dele serão apagados do {engine} deste Play, com todos os dados.",
+        "container": "O banco {name} (container gerenciado) será apagado junto com o volume de dados.",
+        "external": "O banco externo em {host} não será apagado; o Play só deixa de usá-lo.",
+        "unknown": "Não foi possível ler o banco deste app agora. Se o Play criou um banco para ele, esse banco também será apagado."
+      },
+      "databaseFailed": "Não foi possível apagar o banco do app, então nada mais foi removido. O app ficou parado; tente desinstalar de novo.",
+      "dumpFailed": "{cause}",
+      "dumpCause": {
+        "disk_full": "O dump falhou: o disco do Play está cheio. Nada foi apagado. Libere espaço e tente de novo.",
+        "server_unreachable": "O dump falhou: o servidor de banco não respondeu. Nada foi apagado. Confira o servidor em Serviços e tente de novo.",
+        "client_version": "O dump falhou: a ferramenta de dump do Play é mais antiga que o servidor. Nada foi apagado. Atualize o mariadb-client ou o postgresql-client.",
+        "client_missing": "O dump falhou: a ferramenta de dump não está instalada no Play. Nada foi apagado. Rode o instalador de novo.",
+        "failed": "O dump falhou, então nada foi apagado. Tente de novo."
+      },
+      "redis": {
+        "managed": "O Redis do app, prefixo {prefix}, vai para um dump; depois as chaves e o usuário {user} são apagados dos servidores de cache e fila.",
+        "external": "O Redis externo em {host} não será tocado; o Play só deixa de entregar a URL.",
+        "unknown": "Não foi possível ler o Redis deste app agora. Se o Play criou um Redis para ele, as chaves vão para um dump e são apagadas."
+      },
+      "redisFailed": "Não foi possível apagar o Redis do app, então nada mais foi removido. O app ficou parado; tente desinstalar de novo.",
+      "redisDumpCause": {
+        "disk_full": "O dump do Redis falhou: o disco do Play está cheio. Nada foi apagado. Libere espaço e tente de novo.",
+        "server_unreachable": "O dump do Redis falhou: o servidor Redis não respondeu. Nada foi apagado. Confira o servidor em Serviços e tente de novo.",
+        "failed": "O dump do Redis falhou, então nada foi apagado. Tente de novo."
+      }
     },
     "logs": {
       "title": "Logs",
@@ -308,6 +434,54 @@
       "savedNoRestart": ".env salvo",
       "restartErrorSuffix": "(erro no restart: {error})"
     },
+    "aiPlatform": {
+      "title": "IA da plataforma",
+      "description": "A IA que o fornecedor do app oferece a ele, sem nenhuma chave de provedor no seu Play.",
+      "states": {
+        "active": {
+          "label": "Ativa",
+          "cause": "A IA responde, e cada resposta entregue conta na franquia do app."
+        },
+        "no_subscription": {
+          "label": "Sem assinatura do app",
+          "cause": "O app está instalado, mas a assinatura dele não está ativa. O atendimento manual continua; a IA volta sozinha quando a assinatura chegar."
+        },
+        "exhausted": {
+          "label": "Franquia e extras esgotados",
+          "cause": "As respostas de IA deste ciclo acabaram. A compra de extras é feita dentro do próprio app."
+        },
+        "paused": {
+          "label": "Pausada pelo fornecedor",
+          "cause": "O fornecedor da IA pausou este app. O atendimento manual continua normalmente."
+        },
+        "not_linked": {
+          "label": "Instalação não vinculada",
+          "cause": "O aioson.com não confirmou esta instalação como sua. A IA fica desligada até o vínculo voltar."
+        },
+        "no_credential": {
+          "label": "Sem credencial",
+          "cause": "Este app ainda não tem a credencial da IA da plataforma: foi instalado antes dela, ou o fornecedor não respondeu a tempo na instalação."
+        },
+        "unavailable": {
+          "label": "Indisponível",
+          "cause": "A credencial existe, mas o fornecedor da IA não está respondendo agora ou está sem conexão de IA configurada."
+        }
+      },
+      "subscribe": "Assine",
+      "reconnect": "Reconectar IA",
+      "reconnecting": "Reconectando…",
+      "verify": "Verificar de novo",
+      "verifying": "Verificando…",
+      "confirmTitle": "Reconectar IA — {app}",
+      "confirmConsequence": "O Play pede uma credencial nova ao fornecedor da IA e reinicia o app com ela. Nada é reinstalado e nenhum dado se perde; se não der certo, o app segue exatamente como está.",
+      "reconnected": "IA reconectada. O app foi reiniciado com a credencial nova.",
+      "reconnectedNotRunning": "IA reconectada. O app está parado e usa a credencial nova quando for iniciado.",
+      "failure": {
+        "refused": "O fornecedor da IA recusou o pedido: {detail}",
+        "unavailable": "O fornecedor da IA não respondeu. Tente de novo em instantes.",
+        "proof_required": "Para reconectar, entre de novo no painel com a sua conta aioson.com."
+      }
+    },
     "authBinding": {
       "title": "Vínculo com o Auth",
       "description": "Quem entra neste app autentica no serviço de auth do VPS. O vínculo registra o app e as origens em que o login é aceito.",
@@ -329,7 +503,8 @@
         "unavailable": "O Auth não respondeu. Confira o serviço em Serviços e tente de novo.",
         "rejected": "O Auth recusou o pedido. Confira se o dono desta instalação é quem está conectado."
       }
-    }
+    },
+    "uninstallNotice": "{slug} desinstalado. Dumps salvos antes de apagar (banco e Redis do app): {files} (7 dias, em /opt/aioson/play-online/dumps)."
   },
   "domains": {
     "title": "Domínios",
@@ -508,6 +683,194 @@
         "unavailable": "O serviço Auth não respondeu. Tente de novo em instantes.",
         "rejected": "O Auth recusou a solicitação. Abra de novo pelo painel."
       }
+    },
+    "servers": {
+      "loading": "Lendo os servidores de banco…",
+      "loadFailed": "Não foi possível ler os servidores de banco agora.",
+      "title": "Servidores de banco",
+      "subtitle": "instalados pelo pacote da distribuição, geridos pelo systemd, escutando só em 127.0.0.1",
+      "form": {
+        "image": "Esta instalação roda na imagem do Play (ou na instância hospedada): instalar servidores de banco só existe no VPS instalado pelo install.sh. Os apps usam o banco do Play ou uma conexão externa.",
+        "legacy": "Este VPS foi instalado antes dos servidores de banco: rode o install.sh de novo para instalar servidores pelo painel. Nada dos apps muda."
+      },
+      "columns": {
+        "server": "Servidor",
+        "state": "Estado",
+        "version": "Versão",
+        "usage": "Uso",
+        "actions": "Ações"
+      },
+      "names": {
+        "panel": "{engine} · servidor do Play",
+        "redisCache": "Redis · cache",
+        "redisQueue": "Redis · fila",
+        "mysqlAsMariadb": "MySQL (MariaDB desta distribuição)"
+      },
+      "state": {
+        "installing": "instalando",
+        "stopped": "fora",
+        "nearCap": "perto do teto",
+        "running": "ativo",
+        "removed": "desinstalado · dados guardados",
+        "notApplicable": "não se aplica",
+        "notInstalled": "não instalado"
+      },
+      "detail": {
+        "panel": "{listen} · guarda também o painel e o Auth",
+        "notApplicable": "não se aplica a este Play",
+        "redisCache": "{listen} · LRU, sem persistência",
+        "redisQueue": "{listen} · nunca despeja, AOF a cada segundo",
+        "package": {
+          "postgresql": "pacote postgresql da distribuição",
+          "mysql": "pacote mysql-server da distribuição",
+          "mariadb": "pacote mariadb-server (o MySQL desta distribuição)",
+          "redis-cache": "pacote redis-server, instância cache (6379)",
+          "redis-queue": "pacote redis-server, instância fila (6380)"
+        }
+      },
+      "usage": {
+        "isPanel": "É o servidor do painel; os apps PostgreSQL ganham banco nele.",
+        "mysqlBesidePanel": "O servidor do Play é MariaDB e atende os apps MySQL. O MySQL só aparece para instalar quando o banco do próprio painel é PostgreSQL (instalação com --db postgres).",
+        "postgresqlMissing": "Apps PostgreSQL usam conexão externa enquanto ele não existir",
+        "dataKept": "Os dados ficaram no disco; instalar de novo volta a usá-los.",
+        "appsWithout": "{count, plural, one {# app sem banco} other {# apps sem banco}}",
+        "databases": "{count, plural, =0 {nenhum banco de app} one {# banco de app} other {# bancos de app}} · {size} de dados",
+        "memory": "{used} de {max} MB",
+        "memoryLabel": "Memória usada"
+      },
+      "actions": {
+        "install": "Instalar",
+        "restart": "Reiniciar",
+        "detail": "Detalhes",
+        "detailNamed": "Detalhes de {name}",
+        "logs": "Ver log",
+        "queueKeys": "Ver as chaves da fila",
+        "serverDetail": "Detalhes do servidor",
+        "changePassword": "Trocar senha de admin",
+        "uninstall": "Desinstalar",
+        "setMaxmemory": "Ajustar teto"
+      },
+      "progress": {
+        "requested": "Pedido ao auxiliar de instalação",
+        "aptWait": "Aguardando o apt: outra instalação está em andamento. O auxiliar tenta de novo por até 5 minutos.",
+        "package": "Instalando o pacote {detail} da distribuição",
+        "packageRemove": "Removendo o pacote {detail}",
+        "starting": "Inicializando {detail}, escutando só em 127.0.0.1",
+        "securing": "Gerando a credencial de administrador e guardando cifrada no banco do Play",
+        "proof": "Login de prova com a credencial nova",
+        "installed": "{engine} {version} instalado e no ar",
+        "done": {
+          "restart": "Reiniciado.",
+          "remove": "Desinstalado. Os dados ficaram no disco.",
+          "purge": "Desinstalado com os dados apagados (o dump ficou guardado)."
+        },
+        "interrupted": "A operação foi interrompida por um reinício do Play.",
+        "failed": "Falhou: {reason}",
+        "retry": "Tentar de novo",
+        "packageStays": "Instância parada; o pacote fica para a outra instância do Redis"
+      },
+      "attention": {
+        "label": "Indicadores de atenção",
+        "title": "Pede atenção",
+        "count": "{count, plural, one {# sinal} other {# sinais}}",
+        "downTitle": "{name} está fora",
+        "downApps": "{count, plural, one {# app sem banco} other {# apps sem banco}}: {apps}",
+        "downNoApps": "Nenhum app usa este servidor agora.",
+        "nearCapTitle": "{name} em {percent}% do teto",
+        "nearCapQueue": "Este servidor nunca despeja chaves: no teto, novas escritas falham e os apps param de enfileirar.",
+        "nearCapCache": "No teto, o cache apaga as chaves menos usadas.",
+        "diskTitle": "Disco dos dados de {name} em {percent}%",
+        "diskText": "Quando o disco enche, o servidor para de gravar. Libere espaço no VPS."
+      },
+      "install": {
+        "title": "Instalar {name}?",
+        "text": "O auxiliar root instala o pacote da distribuição, sobe o servidor e gera a credencial de administrador, que fica cifrada no banco do Play. A instalação segue mesmo se você fechar esta página.",
+        "package": "Pacote",
+        "listen": "Escuta",
+        "listenValue": "só em 127.0.0.1 (nada de fora do VPS chega a ele)",
+        "memory": "Em repouso",
+        "memoryValue": "cerca de {mb} MB de memória"
+      },
+      "restart": {
+        "title": "Reiniciar {name}?",
+        "text": "Os apps conectados reconectam sozinhos em alguns segundos. Os usuários e o teto continuam como estão.",
+        "cacheEmpty": "O Redis de cache volta vazio: ele não grava no disco.",
+        "started": "Reiniciando {name}…"
+      },
+      "uninstall": {
+        "title": "Desinstalar {name}?",
+        "text": "O pacote sai do VPS. Por padrão os dados ficam no disco, e instalar de novo volta a usá-los.",
+        "dataLegend": "O que fazer com os dados",
+        "keep": "Manter os dados",
+        "keepText": "recomendado: reinstalar volta a usar tudo",
+        "purge": "Apagar os dados",
+        "purgeText": "antes, o Play gera um dump de tudo e guarda por 7 dias em /opt/aioson/play-online/dumps",
+        "typeToConfirm": "Digite {key} para confirmar",
+        "typedMismatch": "O nome não confere. Digite {key}.",
+        "confirmKeep": "Desinstalar",
+        "confirmPurge": "Gerar dump e apagar",
+        "appsTitle": "{name} ainda atende apps",
+        "appsText": "{count, plural, one {Este app usa o servidor. Desinstale o app ou troque o banco dele antes.} other {Estes apps usam o servidor. Desinstale os apps ou troque o banco deles antes.}}",
+        "startedKeep": "Desinstalando {name}; os dados ficam no disco.",
+        "startedPurge": "Dump gerado; desinstalando {name} e apagando os dados."
+      },
+      "maxmemory": {
+        "title": "Ajustar o teto de {name}",
+        "text": "O teto fica gravado na configuração do {engine} e vale também depois de reiniciar.",
+        "label": "Teto em MB",
+        "help": "Um número inteiro de MB, maior que a memória já em uso ({used} MB) e menor que a memória do VPS.",
+        "integer": "Use um número inteiro de MB.",
+        "range": "Use um teto entre {min} e {max} MB.",
+        "save": "Salvar teto",
+        "saved": "Teto de {name} agora em {mb} MB."
+      },
+      "password": {
+        "title": "Trocar a senha de admin do {name}?",
+        "text": "O Play gera uma senha nova, troca no servidor e guarda cifrada no banco do Play. Os apps não mudam: cada um entra com o usuário dele.",
+        "submit": "Trocar senha",
+        "changed": "Senha de admin do {name} trocada."
+      },
+      "drawer": {
+        "context": "servidor de banco · {listen}",
+        "contextNone": "servidor de banco",
+        "package": "Pacote",
+        "listen": "Escuta",
+        "listenLocal": "{listen} (só local)",
+        "data": "Dados",
+        "admin": "Admin",
+        "adminEncrypted": "credencial cifrada no banco do Play",
+        "adminNone": "sem credencial de admin registrada",
+        "cap": "Teto de memória",
+        "apps": "Apps",
+        "noApps": "nenhum",
+        "panelTitle": "O painel não para nem desinstala este servidor",
+        "panelText": "Ele guarda o próprio painel e o Auth. Reiniciar derruba o painel por alguns segundos, por isso fica no SSH.",
+        "log": "Log recente",
+        "logReload": "Ler de novo",
+        "logEmpty": "O log está vazio.",
+        "logLoading": "Lendo o log…"
+      },
+      "errors": {
+        "appsLinked": "Estes apps ainda usam o servidor: {apps}.",
+        "installForm": {
+          "image": "Instalar servidores só existe no VPS instalado pelo install.sh.",
+          "legacy": "Rode o install.sh de novo para instalar servidores pelo painel."
+        },
+        "panel_server": "É o servidor do painel; ele não é instalado nem desinstalado daqui.",
+        "not_applicable": "Não se aplica a este Play.",
+        "not_installed": "Este servidor não está instalado.",
+        "helper_unavailable": "O auxiliar de instalação não respondeu. Rode o install.sh de novo.",
+        "failed": "Não foi possível concluir agora. Tente de novo."
+      },
+      "dumpCause": {
+        "disk_full": "O dump falhou: o disco do Play está cheio. Nada foi apagado. Libere espaço e tente de novo.",
+        "server_unreachable": "O dump falhou: o servidor não respondeu. Nada foi apagado.",
+        "client_version": "O dump falhou: a ferramenta de dump é mais antiga que o servidor. Nada foi apagado.",
+        "client_missing": "O dump falhou: a ferramenta de dump não está instalada. Nada foi apagado.",
+        "failed": "O dump falhou, então nada foi apagado. Tente de novo."
+      },
+      "cancel": "Cancelar",
+      "close": "Fechar"
     }
   },
   "catalog": {
@@ -610,6 +973,65 @@
       "reveal": "Revelar valor",
       "hide": "Esconder valor"
     },
+    "database": {
+      "title": "Banco de dados",
+      "playServerBody": "Um banco novo será criado para este app no servidor do Play ({engine}).",
+      "playServerDetail": "O Play cria o banco e um usuário que só acessa esse banco, grava o DATABASE_URL no .env do app e aplica as migrations durante a instalação. Nada é criado antes de você clicar em Instalar agora.",
+      "externalTitle": "Banco de dados externo",
+      "reason": {
+        "no_privilege": "Este Play não tem permissão para criar bancos no servidor. Informe um banco externo.",
+        "legacy_postgres_role": "O PostgreSQL deste Play foi instalado antes desta versão: rode o install.sh de novo para o Play criar bancos nele. Enquanto isso, informe um banco externo.",
+        "image": "Esta instância não instala servidores de banco, e este app usa {engine}. Informe um banco {engine} externo; ele só avança depois de um teste de conexão bem-sucedido.",
+        "helper_missing": "Este VPS foi instalado antes dos servidores de banco: rode o install.sh de novo para o Play instalar o {engine}. Enquanto isso, informe um banco externo.",
+        "chosen": "Conexão externa: o Play não cria nem apaga este banco; ele só entrega a URL ao app.",
+        "install_failed": "A instalação do {engine} falhou. Informe um banco externo: o Play não cria nem apaga esse banco, só entrega a URL ao app."
+      },
+      "external": {
+        "label": "Conexão com o banco",
+        "help": "Formato: mysql://usuário:senha@host:porta/banco ou postgresql://usuário:senha@host:porta/banco. A conexão fica cifrada até a instalação.",
+        "test": "Testar conexão",
+        "testing": "Testando conexão…",
+        "success": "Conectado: {engine} em {host}",
+        "needsTest": "Teste a conexão para continuar.",
+        "failure": {
+          "invalid_format": "Formato inválido. Use mysql://usuário:senha@host:porta/banco ou postgresql://usuário:senha@host:porta/banco.",
+          "unreachable": "O servidor de banco não respondeu nesse endereço.",
+          "auth_failed": "O servidor recusou o usuário ou a senha.",
+          "database_missing": "Esse banco não existe no servidor, ou o usuário não tem acesso a ele.",
+          "engine_mismatch": "Essa conexão é de outro motor. Este app usa {engine}.",
+          "forbidden_target": "Esse endereço não pode ser usado: é o banco do próprio Play ou um endereço reservado da rede.",
+          "rate_limited": "Muitos testes seguidos. Espere um minuto e teste de novo.",
+          "failed": "O teste de conexão falhou. Tente de novo."
+        }
+      },
+      "engines": {
+        "mariadb": "MariaDB",
+        "mysql": "MySQL",
+        "postgresql": "PostgreSQL",
+        "unknown": "motor não informado"
+      },
+      "managed": {
+        "title": "Um banco novo será criado no {engine} deste Play",
+        "body": "Banco {database} e usuário só dele, sem acesso a outros bancos. As migrations do app rodam na instalação.",
+        "bodyUnnamed": "Um banco e um usuário só dele, sem acesso a outros bancos. As migrations do app rodam na instalação."
+      },
+      "install": {
+        "missingTitle": "Este app usa {engine}, e o {engine} ainda não está instalado neste Play",
+        "missingBody": "O Play instala o pacote da distribuição, deixa o servidor escutando só em 127.0.0.1 e segue para criar o banco do app. Leva cerca de um minuto.",
+        "cta": "Instalar {engine} e continuar",
+        "preferExternal": "Prefiro informar um banco externo",
+        "keeps": "O servidor fica no Play mesmo se você cancelar esta instalação. Outros apps {engine} passam a usá-lo.",
+        "runningTitle": "Instalando o {engine} neste Play",
+        "runningBody": "Pode continuar nesta tela. Se você cancelar a instalação do app, o servidor fica; só o banco do app seria desfeito.",
+        "failedTitle": "A instalação do {engine} falhou",
+        "failedBody": "O motivo está abaixo. Nenhum banco foi criado.",
+        "useExternal": "Usar uma conexão externa",
+        "backToPlay": "Voltar para instalar no Play",
+        "needsInstall": "Instale o {engine} para continuar.",
+        "refused": "O Play não conseguiu fazer isso agora. Tente de novo.",
+        "missingTitleDistro": "Este app usa MySQL, e o MySQL desta distribuição ({engine}) ainda não está instalado neste Play"
+      }
+    },
     "auth": {
       "title": "Autenticação embutida",
       "body": "Este app usa o modo embedded do AIOSON Auth: o schema e o segredo JWT são criados automaticamente durante a instalação.",
@@ -633,12 +1055,20 @@
       "noHostname": "— (configurar depois)",
       "envCount": "Variáveis preenchidas",
       "checksum": "Checksum SHA-256",
+      "database": "Banco",
+      "databasePlayServer": "novo, no servidor do Play ({engine})",
+      "databaseExternal": "conexão externa em {host}",
       "startInstall": "Instalar agora",
-      "starting": "Iniciando…"
+      "starting": "Iniciando…",
+      "databaseManaged": "novo, no {engine} deste Play ({database})",
+      "redis": "Redis",
+      "redisManaged": "usuário próprio nos servidores de cache e fila, prefixo {prefix}",
+      "redisExternal": "Redis externo em {host}"
     },
     "steps": {
       "url": "URL",
       "envs": "Envs",
+      "database": "Banco de dados",
       "auth": "Auth",
       "review": "Revisão"
     },
@@ -673,6 +1103,38 @@
       "retryCounter": "Tentativa {current}/{max}.",
       "retryForced": "Limite atingido — use rollback ou SSH.",
       "retriesExhausted": "Limite de tentativas atingido"
+    },
+    "redis": {
+      "title": "Redis",
+      "declared": "REDIS_URL no .env.example",
+      "managedBody": "O Play cria o usuário <code>{user}</code> nos servidores de cache e fila, restrito às chaves <code>{prefix}*</code>. O app recebe:",
+      "variablesLabel": "Variáveis que o app recebe",
+      "queueWarningTitle": "O servidor de fila está em {percent}% do teto",
+      "queueWarningBody": "Este app também vai enfileirar lá. A instalação segue, mas veja a fila na página Serviços: no teto, novas escritas falham.",
+      "seeServices": "Ver Serviços",
+      "servers": {
+        "redis-cache": "Redis cache",
+        "redis-queue": "Redis fila"
+      },
+      "and": " e ",
+      "missingTitle": "Este app usa Redis, e o {servers} ainda não está instalado neste Play",
+      "missingBody": "O Play instala o pacote da distribuição, deixa o servidor escutando só em 127.0.0.1 e segue para criar o usuário {user}, restrito às chaves {prefix}*. Leva cerca de um minuto.",
+      "installCta": "Instalar Redis e continuar",
+      "runningTitle": "Instalando o {server} neste Play",
+      "runningBody": "Pode continuar nesta tela. Se você cancelar a instalação do app, o servidor fica; só o usuário do app seria desfeito.",
+      "failedTitle": "A instalação do {server} falhou",
+      "failedBody": "O motivo está abaixo. Tente de novo; enquanto o Redis não estiver no ar, este app não instala.",
+      "reason": {
+        "image": "Esta instância não instala o Redis",
+        "helper_missing": "Este VPS foi instalado antes dos servidores Redis: rode o install.sh de novo para o Play instalá-los"
+      },
+      "externalBody": "Informe um Redis externo. O Play entrega a URL nas quatro variáveis que o app espera, com o prefixo {prefix}.",
+      "urlLabel": "URL do Redis",
+      "urlHelp": "Formato: redis://usuário:senha@host:porta",
+      "urlInvalid": "A URL não está no formato redis://usuário:senha@host:porta.",
+      "refused": "O Play não conseguiu pedir a instalação do Redis agora. Tente de novo.",
+      "needsInstall": "O Redis precisa estar instalado para continuar",
+      "needsUrl": "Informe a URL do Redis externo para continuar"
     }
   },
   "settings": {
@@ -812,6 +1274,68 @@
       "releaseVersionLabel": "Versão da release",
       "releaseVersionUnknown": "desconhecida"
     },
+    "workspace": {
+      "title": "Workspace",
+      "description": "Workspace do aioson.com vinculado a esta instalação. Membros com papel OWNER ou ADMIN entram neste painel como co-administradores.",
+      "linkedLabel": "Workspace vinculado",
+      "membersLabel": "Membros",
+      "empty": "Nenhum workspace vinculado.",
+      "emptyHint": "Enquanto não houver vínculo, só o dono da instalação entra no painel.",
+      "linkCta": "Vincular um workspace",
+      "unavailable": "Não foi possível confirmar o vínculo com o aioson.com agora. O workspace continua vinculado; só esta leitura falhou.",
+      "manageHint": "Gerencie membros e convites em aioson.com/dashboard/workspaces."
+    },
+    "sessions": {
+      "title": "Sessões do painel",
+      "description": "Sessões vivas deste painel. Revogar corta o acesso na requisição seguinte — é como um co-administrador rebaixado perde o painel antes de a sessão vencer sozinha.",
+      "empty": "Nenhuma sessão ativa.",
+      "current": "Esta sessão",
+      "createdAt": "Iniciada em",
+      "lastSeen": "Último acesso",
+      "expiresAt": "Expira em",
+      "neverSeen": "sem acesso registrado",
+      "unknownAgent": "navegador não identificado",
+      "revoke": "Revogar",
+      "revokeAriaLabel": "Revogar a sessão de {user}",
+      "revokeConsequence": "O acesso desta sessão cai na próxima requisição, e quem a estava usando precisa entrar de novo. Não dá para desfazer — a sessão não volta.",
+      "revoking": "Revogando…",
+      "logoutHint": "Para encerrar a sua própria sessão, use Sair."
+    },
+    "aiUsage": {
+      "title": "Consumo",
+      "description": "A IA da plataforma por cliente e app: franquia, extras, entregas pendentes e último uso. Pausar corta a IA daquele cliente naquele app; o atendimento manual dele continua.",
+      "empty": "Nenhum app pediu IA ainda. Quando um cliente instalar um app que você serve, ele aparece aqui.",
+      "unavailable": "Não foi possível ler o consumo agora. Nada mudou para os clientes; só esta leitura falhou.",
+      "installations": "Instalações",
+      "noInstallations": "nenhuma instalação",
+      "installationHosted": "hospedada · {label}",
+      "installationVps": "VPS · {label}",
+      "installationRevoked": "revogada",
+      "allowance": "Franquia",
+      "allowanceValue": "{used} de {total} usadas",
+      "extras": "Extras",
+      "pending": "Entregas pendentes",
+      "lastUsed": "Último uso",
+      "neverUsed": "nunca",
+      "states": {
+        "active": "Ativa",
+        "paused": "Pausada",
+        "subscription_inactive": "Assinatura inativa",
+        "exhausted": "Esgotada",
+        "revoked": "Revogada"
+      },
+      "pause": "Pausar IA",
+      "resume": "Retomar IA",
+      "pauseAriaLabel": "Pausar IA de {client} em {app}",
+      "resumeAriaLabel": "Retomar IA de {client} em {app}",
+      "pauseTitle": "Pausar IA — {client} · {app}",
+      "resumeTitle": "Retomar IA — {client} · {app}",
+      "pauseConsequence": "A IA deste cliente neste app para na próxima chamada, e o app segue no atendimento manual. É reversível: Retomar IA volta a atender sem mexer na franquia nem nos extras.",
+      "resumeConsequence": "A IA volta a responder para este cliente neste app, com a franquia e os extras que ele já tinha. É reversível: você pode pausar de novo quando quiser.",
+      "pausing": "Pausando…",
+      "resuming": "Retomando…",
+      "failed": "Não foi possível concluir: {reason}"
+    },
     "counts": {
       "title": "Contagens",
       "description": "Agregados live do DB interno.",
@@ -841,6 +1365,1117 @@
       "resurrectNote": "Serviço de boot já faz isso; manual override apenas.",
       "uninstall": "Desinstalar Play Online",
       "uninstallNote": "Destrutivo — veja scripts/uninstall.sh para flags --keep-db / --keep-caddy."
+    }
+  },
+  "background": {
+    "heartbeat": {
+      "title": "Marca-passo",
+      "subtitle": "Uma vez por minuto, o agendador do sistema chama o Play, como o schedule:run do Laravel. É isso que mantém as agendas vivas.",
+      "loadError": "Não foi possível ler o marca-passo: {message}",
+      "statusLabel": "Estado do marca-passo",
+      "state": {
+        "beating": "Batendo",
+        "late": "Atrasado",
+        "stopped": "Parado há {minutes} min",
+        "never": "Sem batidas ainda"
+      },
+      "lastBeat": "Última batida às {time} ({utc}) · {relative}",
+      "lateHint": "A última batida foi {relative}. Pode ser carga alta na VPS ou o agendador reiniciando; as agendas esperam a próxima batida.",
+      "stoppedHint": "Nenhuma batida desde as {time}. Nada roda sozinho até o marca-passo voltar.",
+      "neverHint": "Nenhuma batida registrada ainda. Confira se o timer do marca-passo está ligado.",
+      "waiting": "Execuções esperando: {count}",
+      "recovery": "O marca-passo voltou às {time}. Execuções atrasadas: {recovered} recuperadas, {skipped} puladas.",
+      "repairLabel": "Reparar pela linha de comando da VPS",
+      "repairHelp": "O comando reinstala a entrada do agendador do sistema e confere se o core responde.",
+      "hosted": {
+        "source": "A batida vem do operador da hospedagem, uma vez por minuto.",
+        "lateHint": "A última batida do operador foi {relative}. As agendas esperam a próxima batida.",
+        "stoppedHint": "Nenhuma batida do operador desde as {time}. Nada roda sozinho até a batida voltar.",
+        "neverHint": "O operador da hospedagem ainda não entregou nenhuma batida.",
+        "contact": "Fale com o operador da hospedagem: é ele quem entrega a batida deste Play. Não há comando para rodar aqui.",
+        "suspended": "Instalação suspensa pelo operador: as agendas ficam pausadas e nenhuma execução nova começa até a retomada."
+      },
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "copyFailed": "Não deu para copiar; selecione o comando à mão.",
+      "test": {
+        "action": "Testar batida agora",
+        "running": "Testando…",
+        "result": "Batida registrada às {time}. O core respondeu em {coreMs}; ida e volta pelo painel em {roundTrip}.",
+        "failed": "A batida de teste falhou: {message}"
+      },
+      "details": {
+        "mode": "Modo",
+        "modeVps": "VPS · timer do systemd",
+        "modeHosted": "Hospedado · batida da hospedagem",
+        "source": "Origem da última batida",
+        "timezone": "Fuso",
+        "timezoneValue": "banco em UTC; telas em horário de Brasília",
+        "missed24h": "Perdidas em 24 h",
+        "missedCount": "{count} min sem batida"
+      },
+      "sources": {
+        "system": "agendador do sistema",
+        "operator": "operador da hospedagem",
+        "manual": "teste manual"
+      },
+      "missed": {
+        "title": "Batidas perdidas · últimas 24 h",
+        "empty": "Nenhuma batida perdida nas últimas 24 h.",
+        "range": "{from} – {to}",
+        "count": "{count} min sem batida",
+        "reasons": {
+          "core_unreachable": "O core não respondeu à batida.",
+          "core_restart": "O core estava reiniciando.",
+          "no_beat": "O agendador do sistema não chamou o Play.",
+          "unknown": "Motivo desconhecido."
+        }
+      },
+      "staff": {
+        "eyebrow": "Pauta do relógio · últimos 60 min",
+        "explain": "Cada risco é uma batida do marca-passo, o agendador do sistema chamando o Play a cada minuto. Cada bolinha é algo que rodou nesta VPS.",
+        "aria": "Pauta do relógio, últimos 60 minutos: {beats} batidas, {gaps} minutos sem batida, {runs} execuções.",
+        "now": "{time} agora",
+        "gap": "{time} · batida não chegou",
+        "note": "{time} · {status}",
+        "empty": "A pauta aparece quando o core responder.",
+        "kpis": {
+          "runs": "execuções",
+          "ok": "ok",
+          "failed": "falharam",
+          "skipped": "puladas ou perdidas"
+        },
+        "legend": {
+          "ok": "ok",
+          "failed": "falhou",
+          "retrying": "retentando",
+          "skipped": "pulada ou perdida",
+          "gap": "batida não chegou"
+        },
+        "status": {
+          "queued": "na fila",
+          "running": "rodando",
+          "succeeded": "ok",
+          "retrying": "retentando",
+          "failed": "falhou",
+          "timed_out": "tempo esgotado",
+          "skipped": "pulada",
+          "missed": "perdida",
+          "cancelled": "cancelada",
+          "unknown": "estado desconhecido"
+        }
+      }
+    },
+    "systemTasks": {
+      "title": "Tarefas do sistema",
+      "subtitle": "o que o próprio Play roda; não se cria nem se exclui",
+      "loadError": "Não foi possível ler as tarefas do sistema: {message}",
+      "empty": "Nenhuma tarefa do sistema ainda. O core registra as tarefas quando sobe.",
+      "names": {
+        "cert_retry": "Retentativa de certificado",
+        "cert_watch": "Vigia de vencimento de certificados",
+        "audit_retention": "Retenção da auditoria",
+        "ai_revocation": "Revogação de credencial de IA",
+        "runs_retention": "Retenção das execuções",
+        "dumps_retention": "Retenção dos dumps"
+      },
+      "state": {
+        "active": "ativa",
+        "paused": "pausada"
+      },
+      "lastRun": "última: {status} às {time}",
+      "neverRan": "ainda não rodou",
+      "runNow": "Rodar agora",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "done": {
+        "runNow": "{name} foi para a fila.",
+        "pause": "{name} está pausada.",
+        "resume": "{name} voltou a rodar."
+      },
+      "failed": "Não foi possível concluir em {name}: {message}",
+      "confirm": {
+        "pause": {
+          "title": "Pausar {name}?",
+          "consequence": "Esta tarefa do próprio Play para de rodar até você retomar; pausada, ela não gera execuções.",
+          "certRetry": "O domínio em só-HTTP não recebe novas tentativas de certificado.",
+          "confirm": "Pausar tarefa"
+        },
+        "resume": {
+          "title": "Retomar {name}?",
+          "consequence": "A tarefa volta a rodar na próxima batida em que vencer.",
+          "confirm": "Retomar tarefa"
+        }
+      }
+    },
+    "tabs": {
+      "label": "Seções do app",
+      "schedules": "Agendas",
+      "queues": "Filas",
+      "workers": "Workers",
+      "runs": "Execuções",
+      "limits": "Limites",
+      "section": "Trabalho de fundo"
+    },
+    "schedules": {
+      "title": "Agendas declaradas",
+      "loadError": "Não foi possível ler as agendas do app: {message}",
+      "columns": {
+        "schedule": "Agenda",
+        "when": "Quando",
+        "next": "Próxima",
+        "last": "Última",
+        "state": "Estado"
+      },
+      "state": {
+        "active": "ativa",
+        "paused": "pausada"
+      },
+      "pausedReason": "motivo: {reason}",
+      "installationSuspended": "instalação suspensa",
+      "neverRan": "nunca rodou",
+      "lastRun": "{status} às {time}",
+      "runNow": "Rodar agora",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "adjust": "Ajustar {name}",
+      "noDelete": "Agendas declaradas não se excluem pelo painel: somem quando o app remove a declaração e é atualizado. Aqui você pausa, roda na hora e ajusta fuso e políticas.",
+      "done": {
+        "runNow": "{name} foi para a fila e começa em instantes.",
+        "pause": "{name} está pausada.",
+        "resume": "{name} voltou a rodar.",
+        "adjust": "Ajustes de {name} salvos."
+      },
+      "failed": "Não foi possível concluir em {name}: {message}",
+      "confirm": {
+        "pause": {
+          "title": "Pausar {name}?",
+          "consequence": "O Play para de chamar {route} até você retomar; pausada, a agenda não gera execuções.",
+          "confirm": "Pausar agenda"
+        },
+        "resume": {
+          "title": "Retomar {name}?",
+          "consequence": "O Play volta a chamar {route} na próxima batida, pela política de execução perdida.",
+          "confirm": "Retomar agenda"
+        }
+      },
+      "empty": {
+        "title": "{app} não declarou agendas",
+        "hint": "Para pedir trabalho de fundo, o app declara as agendas no manifest. O Play passa a chamar cada rota no horário, com segredo próprio, histórico e limites.",
+        "example": "Exemplo de declaração",
+        "exampleHint": "trecho do manifest 2.1"
+      },
+      "manifest": {
+        "title": "Como o app declarou",
+        "hint": "trecho do manifest do app"
+      },
+      "adjustDrawer": {
+        "title": "Ajustar {name}",
+        "context": "{app} · agenda do manifest",
+        "close": "Fechar",
+        "expression": "O horário {cron} vem do manifest. Mudar o horário é trabalho do dev do app; aqui você ajusta como o Play cumpre a agenda nesta VPS.",
+        "timezone": "Fuso da agenda",
+        "timezoneHint": "O banco guarda tudo em UTC; o fuso só decide quando \"todo dia às 03:30\" acontece.",
+        "missed": {
+          "legend": "Quando uma batida falta",
+          "skip": "Pular",
+          "skipHint": "ignora o que deveria ter rodado enquanto o Play esteve fora",
+          "catch_up_once": "Recuperar uma vez",
+          "catch_up_onceHint": "roda uma vez quando o Play volta, não importa quantas faltaram",
+          "run_all": "Rodar todas",
+          "run_allHint": "roda cada execução perdida, em ordem"
+        },
+        "overlap": {
+          "legend": "Quando a anterior ainda está rodando",
+          "skip": "Pular",
+          "skipHint": "não começa outra; registra a execução como pulada",
+          "queue": "Enfileirar",
+          "queueHint": "espera a anterior terminar e roda em seguida"
+        },
+        "cancel": "Cancelar",
+        "save": "Salvar ajustes",
+        "saving": "Salvando…"
+      }
+    },
+    "confirm": {
+      "cancel": "Cancelar",
+      "working": "Aguarde…"
+    },
+    "states": {
+      "loading": {
+        "title": "Carregando…",
+        "hint": "Buscando os dados mais recentes no core."
+      },
+      "empty": {
+        "title": "Nada por aqui ainda",
+        "hint": "Quando uma tarefa do sistema ou uma agenda de app rodar, a execução aparece aqui."
+      },
+      "error": {
+        "title": "Não deu para ler os dados",
+        "hint": "O core não respondeu. Tente de novo; se continuar, confira se o serviço está no ar.",
+        "retry": "Tentar de novo"
+      },
+      "noResults": {
+        "title": "Nenhuma execução com esses filtros",
+        "hint": "Afrouxe um filtro ou limpe todos para ver a lista inteira.",
+        "clear": "Limpar filtros"
+      }
+    },
+    "runs": {
+      "page": {
+        "title": "Execuções",
+        "subtitle": "Tudo que o Play rodou sozinho nesta VPS, com o resultado de cada vez.",
+        "heartbeatLink": "Marca-passo"
+      },
+      "blocks": {
+        "label": "Resumo do trabalho de fundo",
+        "unavailable": "sem leitura do core",
+        "heartbeat": {
+          "eyebrow": "Marca-passo",
+          "state": {
+            "beating": "Batendo",
+            "late": "Atrasado",
+            "stopped": "Parado",
+            "unknown": "Sem leitura"
+          },
+          "missed": "{count} batidas perdidas nas últimas 24 h"
+        },
+        "schedules": {
+          "eyebrow": "Agendas dos apps",
+          "count": "agendas em {apps} apps",
+          "nextHour": "{count} execuções previstas na próxima hora",
+          "none": "Nenhum app declarou agenda ainda."
+        },
+        "queues": {
+          "eyebrow": "Filas",
+          "waiting": "itens esperando",
+          "none": "Nenhum app declarou fila ainda.",
+          "stopped": "{count} filas sem worker rodando",
+          "declared": "{count} filas declaradas pelos apps"
+        }
+      },
+      "status": {
+        "queued": "na fila",
+        "running": "rodando",
+        "succeeded": "ok",
+        "retrying": "retentando",
+        "failed": "falhou",
+        "timed_out": "tempo esgotado",
+        "skipped": "pulada",
+        "missed": "perdida",
+        "cancelled": "cancelada"
+      },
+      "filters": {
+        "label": "Filtrar execuções",
+        "status": "Estado",
+        "origin": "Origem",
+        "app": "App",
+        "text": "Texto",
+        "any": "Todos",
+        "anyApp": "Todos os apps",
+        "textPlaceholder": "agenda, rota ou saída",
+        "origins": {
+          "app": "agenda de app",
+          "system": "tarefa do sistema"
+        }
+      },
+      "list": {
+        "title": "Execuções",
+        "showing": "Mostrando {shown} de {total}",
+        "newer": "{count} execuções novas · mostrar",
+        "loadMore": "Carregar mais {count}",
+        "loadingMore": "Carregando…",
+        "attempt": "tentativa {attempt} de {max}",
+        "origins": {
+          "system": "tarefa do sistema"
+        }
+      },
+      "detail": {
+        "title": "Execução",
+        "close": "Fechar",
+        "context": "execução {id} · {origin}",
+        "origin": "Origem",
+        "origins": {
+          "app": "agenda declarada no manifest",
+          "system": "tarefa do sistema"
+        },
+        "app": "App",
+        "target": "Alvo",
+        "start": "Início",
+        "duration": "Duração",
+        "notFinished": "ainda não terminou",
+        "attempt": "Tentativa",
+        "attemptOf": "{attempt} de {max}",
+        "policies": "Políticas",
+        "policyLine": "perdida: {missed} · sobreposição: {overlap}",
+        "missed": {
+          "catch_up_once": "recuperar uma vez",
+          "skip": "pular",
+          "run_all": "rodar todas"
+        },
+        "overlap": {
+          "skip": "pular",
+          "queue": "enfileirar"
+        },
+        "output": "Saída",
+        "truncated": "A saída passou do limite desta execução; o trecho final foi mantido.",
+        "noOutput": "Esta execução não deixou saída.",
+        "retry": "Retentar agora",
+        "cancel": "Cancelar execução",
+        "copy": "Copiar saída",
+        "copied": "Saída copiada.",
+        "copyFailed": "Não deu para copiar; selecione o texto da saída e copie à mão.",
+        "retried": "Retentativa na fila: execução {id}.",
+        "cancelled": "Execução {id} cancelada.",
+        "commandFailed": "O core recusou: {message}",
+        "confirmCancel": {
+          "title": "Cancelar {name}?",
+          "consequence": "A execução para agora e fica registrada como cancelada. A próxima ocorrência da agenda segue normal.",
+          "confirm": "Cancelar execução"
+        }
+      }
+    },
+    "attention": {
+      "eyebrow": "Precisa de você",
+      "countOne": "item",
+      "countOther": "itens",
+      "empty": "Nada precisa de você agora. Falhas definitivas, workers parados e domínios só em HTTP aparecem aqui.",
+      "kinds": {
+        "run_failed": {
+          "title": "{target} falhou até o fim",
+          "metaApp": "{app} · agenda do app",
+          "metaSystem": "tarefa do sistema"
+        },
+        "worker_crash_loop": {
+          "title": "{target} parou: reinícios em sequência",
+          "meta": "{app} · worker"
+        },
+        "domain_http_only": {
+          "title": "{target} segue só em HTTP",
+          "meta": "certificado · o Play segue tentando emitir"
+        }
+      },
+      "actions": {
+        "retry": "Retentar",
+        "view_output": "Ver saída",
+        "view_task": "Ver tarefa",
+        "restart": "Religar",
+        "keep_stopped": "Manter parado",
+        "view_logs": "Ver logs"
+      },
+      "retried": "Retentativa na fila: execução {id}.",
+      "commandFailed": "O core recusou: {message}",
+      "workerDecided": {
+        "restart": "{name} está rodando de novo. Se cair 5 vezes em 60 s, o Play para outra vez.",
+        "keep_stopped": "{name} fica parado. A fila dele espera até você religar."
+      }
+    },
+    "limits": {
+      "title": "Limites de {app}",
+      "context": "trabalho de fundo · limites do app",
+      "intro": "Limites protegem a VPS de um app que declara agendas demais ou dispara execuções em paralelo. Valem para as agendas do manifest e, mais tarde, para as agendas criadas pelos clientes do app.",
+      "maxSchedules": "Máximo de agendas",
+      "maxSchedulesHint": "Em uso: {inUse}. De 1 a 50.",
+      "minInterval": "Intervalo mínimo entre execuções",
+      "minIntervalOption": "{minutes} minutos",
+      "minIntervalBeat": "1 minuto (o ritmo da batida)",
+      "minIntervalHint": "Agendas mais frequentes que isso ficam pausadas pelo limite.",
+      "maxConcurrentRuns": "Execuções simultâneas",
+      "maxConcurrentRunsHint": "Cada execução usa memória do limite de 512 MB do app. De 1 a 10.",
+      "pausedByLimit": "{count, plural, one {# agenda está pausada pelo limite.} other {# agendas estão pausadas pelo limite.}}",
+      "loading": "Lendo os limites do app…",
+      "loadError": "Não foi possível ler os limites do app: {message}",
+      "saveError": "Não foi possível salvar os limites: {message}",
+      "saved": "Limites salvos.",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "save": "Salvar limites",
+      "saving": "Salvando…",
+      "errors": {
+        "notInteger": "Use um número inteiro de 1 a {max}.",
+        "outOfRange": "Use um número de 1 a {max}.",
+        "belowDeclared": "O app já declarou {inUse} agendas; o máximo não pode ficar abaixo disso.",
+        "notAllowed": "Escolha 1, 5 ou 15 minutos."
+      }
+    },
+    "workers": {
+      "title": "Workers do app",
+      "commandLine": "{command} · supervisionado pelo PM2",
+      "columns": {
+        "worker": "Worker",
+        "memory": "Memória",
+        "restarts": "Reinícios",
+        "state": "Estado"
+      },
+      "state": {
+        "running": "rodando",
+        "stopped": "parado",
+        "crash_loop": "parado por crash-loop"
+      },
+      "restart": "Reiniciar",
+      "start": "Religar",
+      "stop": "Parar",
+      "confirm": {
+        "restart": {
+          "title": "Reiniciar {name}?",
+          "consequence": "O PM2 encerra o processo e sobe de novo. Se cair 5 vezes em 60 s, o Play para o worker e avisa você.",
+          "confirm": "Reiniciar worker"
+        },
+        "start": {
+          "title": "Religar {name}?",
+          "consequence": "Ele volta a rodar e a consumir a fila dele. Se cair 5 vezes em 60 s de novo, o Play para o worker outra vez e avisa você.",
+          "confirm": "Religar worker"
+        },
+        "stop": {
+          "title": "Parar {name}?",
+          "consequence": "O PM2 encerra o processo. A fila consumida por ele espera até você religar.",
+          "confirm": "Parar worker"
+        }
+      },
+      "done": {
+        "restart": "{name} reiniciado.",
+        "start": "{name} está rodando de novo.",
+        "stop": "{name} parado. Ele fica assim até você religar."
+      },
+      "failed": "Não deu para mudar {name}: {message}",
+      "loadError": "Não deu para ler os workers: {message}",
+      "crashLoopNote": "O Play parou um worker depois de 5 reinícios em 60 s, a regra de crash-loop. A fila dele fica parada até você religar.",
+      "noDelete": "Workers vêm do manifest do app: para criar ou remover, publique uma nova versão.",
+      "empty": {
+        "title": "Nenhum worker declarado",
+        "hint": "Workers são processos de fundo sem porta, como o que mantém o WhatsApp por QR conectado. {app} não declarou nenhum."
+      },
+      "logs": {
+        "open": "Logs",
+        "subtitle": "logs do worker · últimas linhas",
+        "loading": "Lendo as últimas linhas…",
+        "empty": "O worker ainda não escreveu nada.",
+        "error": "Não deu para ler os logs: {message}",
+        "refresh": "Atualizar",
+        "close": "Fechar"
+      }
+    },
+    "queues": {
+      "title": "Filas do app",
+      "consumer": {
+        "route": "consumida pela rota {target}",
+        "worker": "consumida pelo worker {target}",
+        "other": "consumida por {target}"
+      },
+      "columns": {
+        "queue": "Fila",
+        "waiting": "Esperando",
+        "state": "Estado"
+      },
+      "waiting": "{count} itens",
+      "state": {
+        "active": "consumindo",
+        "paused": "pausada",
+        "worker_down": "worker fora"
+      },
+      "pause": "Pausar consumo",
+      "resume": "Retomar consumo",
+      "reprocess": "Reprocessar falhas",
+      "purge": "Esvaziar",
+      "discard": "Descartar",
+      "deadTitle": "{count} falhas definitivas",
+      "deadTitleOne": "1 falha definitiva",
+      "deadLine": "{at} · {item} · {error}",
+      "confirm": {
+        "pause": {
+          "title": "Pausar o consumo de {name}?",
+          "consequence": "Novos itens continuam entrando na fila, mas ninguém os consome até você retomar.",
+          "confirm": "Pausar consumo"
+        },
+        "resume": {
+          "title": "Retomar o consumo de {name}?",
+          "consequence": "Os {count} itens esperando voltam a ser entregues ao consumidor declarado.",
+          "confirm": "Retomar consumo"
+        },
+        "discard": {
+          "title": "Descartar este item?",
+          "consequence": "{item} sai da fila {name} para sempre. Só este item sai; as outras falhas ficam.",
+          "confirm": "Descartar item"
+        },
+        "purge": {
+          "title": "Esvaziar {name}?",
+          "consequence": "Os {count} itens esperando são apagados e não podem ser recuperados. Use quando a fila encheu de itens que não fazem mais sentido.",
+          "confirm": "Esvaziar fila"
+        }
+      },
+      "done": {
+        "pause": "Fila {name} pausada.",
+        "resume": "Fila {name} consumindo de novo.",
+        "reprocess": "As falhas voltaram para a fila {name}.",
+        "discard": "Item descartado de {name}.",
+        "purge": "Fila {name} esvaziada: {count} itens apagados."
+      },
+      "failed": "Não deu para mudar {name}: {message}",
+      "loadError": "Não deu para ler as filas: {message}",
+      "workerDownNote": "Uma fila está parada porque o worker que a consome está fora. Religue o worker na aba Workers.",
+      "noDelete": "Filas vêm do manifest do app: para criar ou remover, publique uma nova versão.",
+      "empty": {
+        "title": "Nenhuma fila declarada",
+        "hint": "{app} não usa filas do Play. Quando um app declara uma fila, ela aparece aqui com os itens esperando e as falhas."
+      }
+    }
+  },
+  "workbench": {
+    "title": "Bancada",
+    "subtitle": "Veja e corrija os dados dos apps deste Play. Todo banco abre protegido; escrever pede o nome do banco e a confirmação de quem está no painel.",
+    "engines": {
+      "mariadb": "MariaDB",
+      "mysql": "MySQL",
+      "postgresql": "PostgreSQL"
+    },
+    "tree": {
+      "label": "Bancos que o Play conhece",
+      "origins": "Origens",
+      "origin": {
+        "play_server": "Servidor do Play · {engine} {version}",
+        "play_server_unversioned": "Servidor do Play · {engine}",
+        "managed_server": "{engine} · instalado pelo Play",
+        "container": "Container · criado antes dos servidores",
+        "external": "Conexão externa"
+      },
+      "standalone": "avulso, sem app",
+      "app": "app {slug}",
+      "protected": "Protegido",
+      "unlocked": "Escrita liberada",
+      "hidden": "Ocultos: {names}. A bancada não abre bancos do sistema.",
+      "hiddenShort": "Ocultos: os bancos do painel e do Auth.",
+      "select": "Banco",
+      "noDatabases": "Nenhum app deste Play tem banco ainda.",
+      "tablesLoading": "Lendo as tabelas…",
+      "noTables": "Nenhuma tabela neste banco.",
+      "tablesError": "Não foi possível ler as tabelas: {message}",
+      "rowsEstimate": "~{count}",
+      "view": "view",
+      "openTable": "Abrir {table} numa aba",
+      "showDetail": "Colunas, chaves e índices de {table}",
+      "detailLoading": "Lendo a estrutura…",
+      "columns": "Colunas",
+      "primaryKey": "Chave primária",
+      "foreignKeys": "Chaves estrangeiras",
+      "indexes": "Índices",
+      "notNull": "não nulo",
+      "nullable": "nulo",
+      "defaultValue": "padrão {value}",
+      "unique": "único",
+      "none": "nenhuma"
+    },
+    "seal": {
+      "protected": "Protegido · só leitura",
+      "protectedText": "Cada consulta roda numa transação só de leitura, desfeita no fim.",
+      "origin": {
+        "play_server": "servidor do Play ({engine})",
+        "managed_server": "{engine} instalado pelo Play",
+        "container": "container gerenciado ({engine}, legado)",
+        "external": "conexão externa em {host} ({engine})"
+      },
+      "unlock": "Liberar escrita",
+      "unlocked": "Escrita liberada",
+      "unlockedText": "Comandos que escrevem rodam em {database}, e as células da grade ficam editáveis. Tudo vai para a auditoria.",
+      "remaining": "Tempo restante da escrita liberada",
+      "lock": "Voltar ao protegido",
+      "expired": "O prazo de escrita acabou: {database} voltou ao protegido. As alterações pendentes foram descartadas.",
+      "unlockedToast": "Escrita liberada em {database} por 10 minutos.",
+      "lockedToast": "De volta ao modo protegido."
+    },
+    "tabs": {
+      "label": "Abas de consulta",
+      "add": "Nova aba de consulta",
+      "close": "Fechar aba {name}",
+      "untitled": "Consulta {n}"
+    },
+    "editor": {
+      "label": "SQL para {database}"
+    },
+    "run": "Executar",
+    "cancel": "Cancelar",
+    "shortcut": "Ctrl + Enter",
+    "limits": "limite: 500 linhas · 1 MB · 30 s por comando",
+    "running": "Executando em {database}…",
+    "result": {
+      "summary": "{rows, plural, =1 {# linha} other {# linhas}} · {ms} ms",
+      "cutRows": "cortado no limite de 500 linhas",
+      "cutBytes": "cortado no limite de 1 MB",
+      "oversized": "{count, plural, =1 {# célula acima de 64 KB} other {# células acima de 64 KB}} mostra só o tamanho",
+      "readOnlyCells": "células só leitura",
+      "csv": "Exportar CSV",
+      "csvDone": "CSV baixado e registrado na auditoria.",
+      "empty": "A consulta não trouxe linhas",
+      "emptyText": "O comando rodou sem erro, mas nenhuma linha atende ao filtro.",
+      "nothingYet": "Nada executado ainda nesta aba",
+      "nothingYetText": "Escreva um SELECT e execute. Uma tabela da árvore também abre aqui com as primeiras linhas.",
+      "cancelled": "Consulta cancelada",
+      "cancelledText": "O servidor interrompeu o comando. Nada foi alterado.",
+      "timeout": "O comando passou de 30 s e foi interrompido; nada foi alterado",
+      "timeoutText": "Restrinja a consulta com WHERE ou LIMIT e execute de novo.",
+      "error": "O servidor recusou o comando",
+      "oversizedCell": "{size} · grande demais para mostrar",
+      "null": "NULL",
+      "cardsNote": "Numa tela estreita, a grade vira fichas só de leitura.",
+      "unavailable": "Não foi possível abrir este banco",
+      "failed": "O painel não conseguiu falar com o core: {message}",
+      "written": "{count, plural, =1 {# linha alterada} other {# linhas alteradas}} em {table}",
+      "writtenDdl": "{statement} executado",
+      "writtenText": "Executado em {ms} ms em {database}. A auditoria registrou o comando, quem rodou e quando, sem o conteúdo das linhas."
+    },
+    "refused": {
+      "protectedTitle": "{word} recusado: o banco está protegido",
+      "protectedText": "Em modo protegido, só leituras chegam ao servidor. Comandos que alteram {database} pedem a escrita liberada.",
+      "systemTitle": "Banco do sistema",
+      "systemText": "A bancada não abre os bancos do painel e do Auth ({names}) nem as tabelas de usuários e esquemas do servidor. O comando não foi enviado.",
+      "classTitle": "{word} recusado",
+      "classes": {
+        "database": "criar ou apagar banco não roda na bancada",
+        "user": "criar, alterar ou apagar usuário não roda na bancada",
+        "privilege": "GRANT e REVOKE não rodam na bancada",
+        "server": "comandos do servidor não rodam na bancada",
+        "file": "ler ou gravar arquivo do servidor não roda na bancada",
+        "procedure": "chamar procedimento ou função não roda na bancada",
+        "extension": "criar extensão não roda na bancada",
+        "transaction": "cada comando confirma a própria transação; BEGIN, COMMIT e LOCK não rodam na bancada",
+        "multiple": "a aba roda um comando por vez",
+        "empty": "não há comando para enviar",
+        "unknown": "a bancada não reconhece este comando e não o envia"
+      },
+      "serverView": "Bancos e usuários se administram pela Visão do servidor.",
+      "notSent": "O comando não foi enviado."
+    },
+    "unavailable": {
+      "credential_missing": "O app não tem DATABASE_URL no .env; sem a credencial dele, a bancada não abre este banco.",
+      "credential_mismatch": "O DATABASE_URL do app não aponta mais para este banco com o usuário dele, e a bancada não abre com outra credencial.",
+      "system_credential": "A credencial deste banco é a do próprio painel; a bancada nunca a usa.",
+      "container_unpublished": "O container deste banco não publica porta local; a bancada não o alcança.",
+      "needs_install_rerun": "O papel do Play no PostgreSQL não cria usuários. Rode o install.sh de novo para abrir este banco."
+    },
+    "states": {
+      "connecting": "Conectando ao servidor do Play…",
+      "emptyTitle": "Nenhum banco para abrir ainda",
+      "emptyText": "A bancada mostra os bancos que o Play criou ou conhece: os dos apps, os de container e as conexões externas registradas. Instale um app que use banco e ele aparece aqui.",
+      "installFromCatalog": "Instalar do Catálogo",
+      "viewServers": "Ver servidores",
+      "unreachableTitle": "O servidor do banco não respondeu",
+      "unreachableText": "O servidor em {host}:{port} recusou a conexão às {time}. Os apps que usam esse servidor também estão sem banco agora. A página Serviços mostra o estado dele.",
+      "retry": "Tentar de novo",
+      "viewServer": "Ver o servidor",
+      "catalogErrorTitle": "Não foi possível ler os bancos",
+      "catalogErrorText": "O core não respondeu à bancada: {message}"
+    },
+    "reauth": {
+      "unlockTitle": "Liberar escrita em {database}?",
+      "unlockText": "Por 10 minutos, UPDATE, INSERT, DELETE e mudanças de estrutura rodam neste banco, só nesta sessão, e as células da grade ficam editáveis. Cada comando que escreve vai para a auditoria. Depois do prazo, o banco volta ao protegido sozinho.",
+      "unlockSubmit": "Liberar por 10 minutos",
+      "nameLabel": "Digite o nome do banco para confirmar",
+      "nameMismatch": "O nome não confere. Digite {name}.",
+      "codeLabel": "Código do app autenticador",
+      "codeHelp": "O 2FA desta instalação está ativo: o código de 6 dígitos (ou um código de recuperação) basta.",
+      "codeRequired": "Digite o código do app autenticador.",
+      "codeInvalid": "Código inválido. Tente de novo ou use um código de recuperação.",
+      "passwordLabel": "Sua senha da conta aioson.com",
+      "passwordHelp": "Sem 2FA, a senha é conferida no aioson.com, como no login.",
+      "passwordRequired": "Digite sua senha.",
+      "passwordInvalid": "Senha incorreta. Na quinta tentativa errada em 15 minutos, novas tentativas pausam por 15 minutos.",
+      "limited": "Muitas tentativas. Novas tentativas pausam até {time}. O login continua funcionando.",
+      "unavailable": "Não foi possível conferir sua senha agora: o aioson.com não respondeu. Nada foi liberado. Ative o 2FA em Configurações para liberar sem depender do aioson.com.",
+      "failed": "Não foi possível liberar agora. Nada foi liberado.",
+      "failedWith": "Não foi possível liberar agora: {message}",
+      "cancel": "Cancelar",
+      "checking": "Conferindo…",
+      "showPassword": "Mostrar senha",
+      "hidePassword": "Esconder senha"
+    },
+    "confirm": {
+      "allRowsTitle": "{statement} sem WHERE em {table}?",
+      "allRowsText": "O {statement} atinge as {count} linhas de {table}. A bancada não desfaz isso depois de confirmado.",
+      "writeTitle": "Executar {statement} em {table}?",
+      "writeText": "O comando roda numa transação própria em {database}, confirmada ao terminar.",
+      "dropTitle": "Apagar a tabela {table}?",
+      "dropText": "A tabela e as {count} linhas dela saem de {database}. A bancada não desfaz isso, e o app pode quebrar se ainda usar a tabela.",
+      "truncateTitle": "Esvaziar a tabela {table}?",
+      "truncateText": "As {count} linhas saem de {database}. A bancada não desfaz isso.",
+      "removedUnknown": "As linhas saem de {database}. A bancada não desfaz isso.",
+      "dropAction": "Apagar tabela",
+      "truncateAction": "Esvaziar tabela",
+      "ddlTitle": "Executar {statement}?",
+      "ddlText": "A mudança de estrutura roda em {database} e confirma na hora.",
+      "run": "Executar",
+      "audit": "A auditoria registra quem rodou, quando e a tabela, sem o texto do SQL nem os valores.",
+      "cancel": "Cancelar",
+      "notSent": "Nada foi enviado ao banco."
+    },
+    "edit": {
+      "needsUnlock": "Para editar células, libere a escrita",
+      "needsUnlockText": "Com o banco protegido, a grade é só leitura.",
+      "conflictTitle": "Linhas mudaram desde a leitura",
+      "conflictText": "As linhas {keys} mudaram ou sumiram desde que a grade as leu. Nada foi aplicado. Recarregue e edite de novo.",
+      "reload": "Recarregar",
+      "pending": "{count, plural, =1 {# alteração pendente} other {# alterações pendentes}}",
+      "pendingIn": "em {table}. Nada mudou no banco ainda.",
+      "discard": "Descartar",
+      "apply": "Aplicar alterações",
+      "howTo": "Dois cliques numa célula (ou Enter) para editar. As mudanças só vão ao banco quando você aplica.",
+      "applyTitle": "Aplicar {count, plural, =1 {# alteração} other {# alterações}} em {table}?",
+      "applyText": "As linhas mudam agora em {database}, numa transação só. Se alguma mudou desde a leitura, nada é aplicado. A auditoria registra quem mudou, quando e quais colunas, sem os valores.",
+      "applyFailed": "As alterações não foram aplicadas: {message}",
+      "applied": "{count, plural, =1 {# linha atualizada} other {# linhas atualizadas}} em {table}. Registrado na auditoria."
+    },
+    "saved": {
+      "saveCta": "Salvar consulta",
+      "drawerTitle": "Consultas salvas",
+      "drawerContext": "{count, plural, =0 {nenhuma consulta} =1 {# consulta} other {# consultas}} · guardadas no banco do Play",
+      "close": "Fechar",
+      "loading": "Lendo a biblioteca…",
+      "loadFailed": "Não foi possível ler as consultas: {message}",
+      "emptyTitle": "Nenhuma consulta salva",
+      "emptyText": "Use \"Salvar consulta\" no editor para guardar um SELECT que você roda sempre.",
+      "databaseGone": "banco que o Play não conhece mais",
+      "open": "Abrir",
+      "renameNamed": "Renomear {name}",
+      "removeNamed": "Apagar {name}",
+      "saveTitle": "Salvar consulta",
+      "saveText": "Fica na biblioteca de consultas, guardada no banco do Play, para abrir de novo em qualquer aba.",
+      "renameTitle": "Renomear \"{name}\"",
+      "nameLabel": "Nome",
+      "nameHelp": "Obrigatório, até {max} caracteres, sem repetir outro nome.",
+      "database": "Banco: {database}.",
+      "nameRequired": "Dê um nome à consulta.",
+      "nameTooLong": "Use até {max} caracteres.",
+      "nameTaken": "Já existe uma consulta com esse nome.",
+      "failed": "Não foi possível salvar agora.",
+      "cancel": "Cancelar",
+      "update": "Atualizar {name}",
+      "saveAsNew": "Salvar como nova",
+      "save": "Salvar",
+      "rename": "Renomear",
+      "savedToast": "Consulta \"{name}\" salva.",
+      "renamedToast": "Consulta renomeada para \"{name}\".",
+      "updatedToast": "Consulta \"{name}\" atualizada.",
+      "removedToast": "Consulta \"{name}\" apagada.",
+      "removeFailed": "Não foi possível apagar a consulta.",
+      "removeTitle": "Apagar a consulta \"{name}\"?",
+      "removeText": "Ela sai da biblioteca. Abas já abertas com ela continuam como estão.",
+      "remove": "Apagar consulta"
+    },
+    "serverView": "Visão do servidor",
+    "redis": {
+      "breadcrumb": "Bancada",
+      "title": "Redis",
+      "subtitle": "Chaves dos apps nos servidores de cache e fila. Cada app só enxerga o próprio prefixo.",
+      "services": "Serviços",
+      "serversLabel": "Servidor Redis",
+      "servers": {
+        "cache": "Cache",
+        "queue": "Fila"
+      },
+      "serverNames": {
+        "cache": "cache",
+        "queue": "fila"
+      },
+      "prefixLabel": "Prefixo do app",
+      "empty": {
+        "vpsTitle": "Este Play ainda não tem Redis",
+        "vpsBody": "Os servidores Redis de cache e fila se instalam na página Serviços. Depois, o Play cria o Redis de cada app que declara REDIS_URL.",
+        "vpsCta": "Ir para Serviços",
+        "legacyTitle": "Este VPS foi instalado antes dos servidores Redis",
+        "legacyBody": "Rode o install.sh de novo para o Play poder instalar o Redis; depois, ele aparece em Serviços.",
+        "imageTitle": "Esta instância não tem Redis",
+        "imageBody": "Aqui, os apps usam um Redis externo, que a bancada não abre.",
+        "noAppsTitle": "Nenhum app usa Redis ainda",
+        "noAppsBody": "O Play cria o Redis de um app quando o .env.example dele declara REDIS_URL.",
+        "serverTitle": "O Redis {server} não está instalado",
+        "serverBody": "Instale-o na página Serviços para ver as chaves dos apps nele."
+      },
+      "metrics": {
+        "label": "Métricas do servidor",
+        "keys": "Chaves no servidor",
+        "keysPrefix": "{count} com o prefixo {prefix}",
+        "keysPrefixCapped": "mais de {count} com o prefixo {prefix}",
+        "memory": "Memória",
+        "memoryValue": "{used} de {max}",
+        "memoryNoCap": "{used}, sem teto",
+        "memoryMeter": "Memória usada",
+        "hits": "Acertos no cache",
+        "hitsNone": "sem leituras ainda",
+        "hitsSince": "desde o último reinício do servidor",
+        "jobs": "Jobs BullMQ",
+        "jobsWaiting": "{count} esperando",
+        "jobsFailed": "{count} falharam",
+        "cap": "Ao bater no teto",
+        "policy": {
+          "evicts_lru": "apaga as menos usadas",
+          "never_evicts": "nunca apaga sozinho",
+          "other": "segue a política configurada"
+        },
+        "persistence": {
+          "aof": "grava no disco a cada segundo (AOF)",
+          "none": "não grava no disco"
+        },
+        "unavailable": "Não foi possível ler as métricas agora.",
+        "queueWarningTitle": "A fila está em {percent}% do teto",
+        "queueWarningBody": "Este servidor nunca apaga chaves sozinho: no teto, novas escritas falham e os apps param de enfileirar. Reprocesse ou descarte os jobs falhos, ou aumente o teto em Serviços."
+      },
+      "seal": {
+        "protected": "Protegido",
+        "protectedText": "Leitura liberada. Para mudar TTL, apagar ou esvaziar, libere a escrita em",
+        "onServer": "no servidor de {server}",
+        "unlock": "Liberar escrita",
+        "unlocked": "Escrita liberada",
+        "unlockedText": "Você pode mudar TTL, apagar e esvaziar {prefix} no servidor de {server}. Tudo vai para a auditoria.",
+        "remaining": "Tempo restante da escrita liberada",
+        "lock": "Voltar ao protegido",
+        "dialogTitle": "Liberar escrita em {prefix} no servidor de {server}?",
+        "dialogText": "Por 10 minutos, você pode apagar chaves, mudar TTL, esvaziar o prefixo e rodar comandos de escrita no console. Tudo vai para a auditoria.",
+        "submit": "Liberar por 10 minutos",
+        "closed": "A escrita em {prefix} voltou ao protegido.",
+        "opened": "Escrita liberada em {prefix} por 10 minutos."
+      },
+      "keys": {
+        "search": "Buscar chave",
+        "searchPlaceholder": "sessao:",
+        "type": "Tipo",
+        "allTypes": "todos",
+        "listLabel": "Chaves do prefixo",
+        "noTtl": "sem TTL",
+        "emptyTitle": "Nenhuma chave com o prefixo {prefix}",
+        "emptyBody": "O app ainda não gravou nada neste servidor, ou o prefixo foi esvaziado. As chaves aparecem aqui assim que o app escrever.",
+        "noMatch": "Nenhuma chave com esse filtro.",
+        "count": "{count, plural, one {# chave} other {# chaves}} · lidas por SCAN, 200 por vez",
+        "more": "Carregar mais",
+        "loading": "Lendo as chaves…",
+        "failed": "Não foi possível ler as chaves agora."
+      },
+      "value": {
+        "chooseTitle": "Escolha uma chave",
+        "chooseBody": "O valor aparece aqui, de acordo com o tipo: texto, hash, lista, conjunto ou conjunto ordenado.",
+        "ttl": "TTL",
+        "noExpiry": "sem expiração",
+        "server": "Servidor",
+        "size": "Tamanho",
+        "truncated": "Mostrando os primeiros 256 KB de {size}.",
+        "items": "Mostrando {shown} de {total} itens.",
+        "missing": "A chave não existe mais.",
+        "loading": "Lendo o valor…",
+        "failed": "Não foi possível ler o valor agora.",
+        "editTtl": "Editar TTL",
+        "delete": "Apagar chave",
+        "needsSeal": "Apagar e mudar o TTL pedem a escrita liberada no topo.",
+        "field": "Campo",
+        "valueColumn": "Valor",
+        "member": "Membro",
+        "score": "Pontuação"
+      },
+      "ttl": {
+        "title": "TTL de {key}",
+        "label": "Segundos até expirar",
+        "help": "De 1 segundo a 30 dias (2592000 segundos).",
+        "none": "Sem expiração",
+        "invalid": "Use um número inteiro de 1 a 2592000 segundos.",
+        "save": "Salvar TTL",
+        "saving": "Salvando…",
+        "saved": "TTL de {key} atualizado."
+      },
+      "delete": {
+        "title": "Apagar {key}?",
+        "text": "A chave some na hora. O valor fica guardado por 10 segundos para você desfazer; depois disso, não volta.",
+        "confirm": "Apagar chave",
+        "deleting": "Apagando…",
+        "done": "Chave {key} apagada. O valor fica guardado por 10 s para desfazer.",
+        "undo": "Desfazer",
+        "undone": "Chave {key} de volta."
+      },
+      "flush": {
+        "bar": "ações de administrador; o Play gera um dump antes de esvaziar",
+        "prefixCta": "Esvaziar {prefix} neste servidor",
+        "serverCta": "Esvaziar o servidor inteiro (todos os apps)",
+        "prefixTitle": "Esvaziar {prefix} no servidor de {server}?",
+        "prefixText": "Apaga as {count} chaves do prefixo neste servidor. Antes, o Play gera um dump do prefixo e guarda por 7 dias. Os outros apps não são tocados.",
+        "prefixTextQueue": "Apaga as {count} chaves do prefixo neste servidor, inclusive {waiting} jobs esperando e {failed} falhos. Antes, o Play gera um dump do prefixo e guarda por 7 dias. Os outros apps não são tocados.",
+        "serverTitle": "Esvaziar o servidor de {server} inteiro?",
+        "serverTextCache": "Apaga as chaves de todos os apps neste servidor, não só de {prefix}. Os apps reconstroem o cache aos poucos, mais lentos por um tempo. Antes, o Play gera um dump do servidor e guarda por 7 dias.",
+        "serverTextQueue": "Apaga as chaves de todos os apps neste servidor, não só de {prefix}. Jobs esperando e falhos de todos os apps se perdem. Antes, o Play gera um dump do servidor e guarda por 7 dias.",
+        "typePrompt": "Digite",
+        "mismatch": "O nome não confere. Digite {name}.",
+        "confirmPrefix": "Gerar dump e esvaziar",
+        "confirmServer": "Gerar dump e esvaziar tudo",
+        "running": "Gerando o dump…",
+        "donePrefix": "Dump salvo em /opt/aioson/play-online/dumps/{file} (7 dias). {count} chaves apagadas.",
+        "doneServer": "Dump salvo em /opt/aioson/play-online/dumps/{file} (7 dias). Servidor de {server} esvaziado.",
+        "needsSeal": "Libere a escrita antes de esvaziar o servidor.",
+        "typePromptSuffix": "para confirmar"
+      },
+      "console": {
+        "label": "Console · comandos de leitura, e de escrita com a escrita liberada",
+        "input": "Comando Redis",
+        "placeholder": "TTL sessao:8f2c1a",
+        "send": "Enviar",
+        "intro": "Os comandos rodam com o usuário do app e só alcançam {prefix}*. CONFIG, ACL, SHUTDOWN, AUTH, HELLO, KEYS, MONITOR e assinaturas são recusados. FLUSHDB não roda como o app: abre a confirmação de esvaziar o servidor inteiro, uma ação de administrador.",
+        "refused": {
+          "reserved": "(recusado) {command} não roda pela bancada.",
+          "keys": "(recusado) KEYS não roda pela bancada. Use SCAN.",
+          "not_allowed": "(recusado) {command} está fora da lista permitida do console.",
+          "outside_prefix": "(recusado) a chave está fora do prefixo {prefix}",
+          "write_locked": "(recusado) {command} escreve. Libere a escrita no topo para rodar.",
+          "arguments": "(erro) faltam argumentos para {command}",
+          "unbalanced_quotes": "(erro) aspas sem fechar",
+          "too_long": "(erro) o comando passa de 500 caracteres",
+          "empty": "(erro) comando vazio"
+        },
+        "confirmFlush": "Abrindo a confirmação de esvaziar o servidor."
+      },
+      "errors": {
+        "write_locked": "A escrita voltou ao protegido. Libere de novo para continuar.",
+        "key_missing": "A chave não existe mais.",
+        "key_outside_prefix": "A chave está fora do prefixo deste app.",
+        "undo_expired": "Os 10 segundos para desfazer acabaram.",
+        "key_exists": "Uma chave nova com o mesmo nome já existe; ela nunca é sobrescrita.",
+        "key_expired": "A chave teria expirado nesse meio-tempo; ela não volta.",
+        "credential_unavailable": "O .env do app não traz o usuário Redis dele neste servidor; o console não abre.",
+        "server_unreachable": "O servidor Redis não respondeu. Confira o servidor em Serviços.",
+        "not_found": "Este prefixo ou servidor não existe mais. Recarregue a página.",
+        "typed_name_mismatch": "O nome digitado não confere.",
+        "ttl_invalid": "Use um número inteiro de 1 a 2592000 segundos.",
+        "failed": "Não deu certo. Tente de novo.",
+        "dumpFailed": {
+          "disk_full": "O dump falhou: o disco do Play está cheio. Nada foi apagado. Libere espaço e tente de novo.",
+          "server_unreachable": "O dump falhou: o servidor Redis não respondeu. Nada foi apagado.",
+          "failed": "O dump falhou, então nada foi apagado. Tente de novo."
+        }
+      },
+      "unavailable": "Não foi possível ler os servidores Redis agora. Recarregue a página em instantes."
+    }
+  },
+  "serverView": {
+    "title": "Visão do servidor",
+    "subtitle": "Bancos e usuários do servidor, com as permissões de cada um. Os bancos do painel e do Auth não aparecem aqui, e comandos que os citem são recusados.",
+    "breadcrumb": "Caminho",
+    "workbench": "Bancada",
+    "services": "Serviços",
+    "loading": "Lendo o servidor…",
+    "loadFailed": "Não foi possível ler o servidor: {message}",
+    "serversLabel": "Servidor",
+    "sectionsLabel": "Seção",
+    "playServer": "{engine} do Play",
+    "installedServer": "{engine} {version}",
+    "deniedTitle": "Confirme quem é você para abrir a visão do servidor",
+    "deniedText": "Aqui se criam e se apagam bancos e usuários: {databases, plural, one {# banco} other {# bancos}} e {users, plural, one {# usuário} other {# usuários}} neste servidor. Por isso o painel pede a confirmação de novo. Ela vale 10 minutos nesta tela.",
+    "confirmAndOpen": "Confirmar e abrir",
+    "reauthTitle": "Abrir a visão do servidor",
+    "reauthText": "Aqui se criam e se apagam bancos e usuários. A confirmação vale 10 minutos nesta tela, só nesta sessão.",
+    "unlockedToast": "Senha confirmada por 10 minutos.",
+    "unlockedToastTotp": "Identidade confirmada por 10 minutos.",
+    "expired": "A confirmação expirou. Confirme de novo para continuar.",
+    "remaining": "Tempo restante da confirmação",
+    "sections": {
+      "databases": "Bancos",
+      "users": "Usuários"
+    },
+    "hidden": "Ocultos e recusados: os bancos {databases} e os usuários {users}.",
+    "actions": "Ações",
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "failed": "Não foi possível concluir agora. Tente de novo.",
+    "dumpCause": {
+      "disk_full": "O dump falhou: o disco do Play está cheio. Nada foi apagado. Libere espaço e tente de novo.",
+      "server_unreachable": "O dump falhou: o servidor de banco não respondeu. Nada foi apagado. Confira o servidor em Serviços e tente de novo.",
+      "client_version": "O dump falhou: a ferramenta de dump do Play é mais antiga que o servidor. Nada foi apagado. Atualize o mariadb-client ou o postgresql-client.",
+      "client_missing": "O dump falhou: a ferramenta de dump não está instalada no Play. Nada foi apagado. Rode o instalador de novo.",
+      "failed": "O dump falhou, então nada foi apagado. Tente de novo."
+    },
+    "databases": {
+      "intro": "Bancos de app saem quando o app é desinstalado. Daqui se apagam só os bancos avulsos, e o Play gera um dump antes.",
+      "create": "Criar banco",
+      "tableLabel": "Bancos",
+      "columns": {
+        "name": "Banco",
+        "app": "App",
+        "size": "Tamanho",
+        "tables": "Tabelas"
+      },
+      "noApp": "sem app",
+      "openWorkbench": "Abrir na bancada",
+      "drop": "Apagar",
+      "dropNamed": "Apagar o banco {name}",
+      "dumping": "gerando dump",
+      "emptyTitle": "Nenhum banco neste servidor",
+      "emptyText": "Crie um banco avulso ou instale um app que use este servidor.",
+      "createTitle": "Criar banco no {server}",
+      "createText": "Um banco avulso, sem app. Para um usuário entrar nele, crie o usuário na aba Usuários.",
+      "nameLabel": "Nome do banco",
+      "nameHelp": "Letras minúsculas, números e _; começa com letra; até 64 caracteres.",
+      "nameRequired": "Dê um nome ao banco.",
+      "namePattern": "Use só minúsculas, números e _, começando com letra.",
+      "nameTooLong": "Use até {max} caracteres.",
+      "nameReserved": "Esse nome é reservado ao sistema.",
+      "nameTaken": "Já existe um banco com esse nome.",
+      "created": "Banco {name} criado.",
+      "appTitle": "{name} é o banco do app {app}",
+      "appText": "Bancos de app saem quando o app é desinstalado, para o app nunca ficar sem banco no meio do caminho. Para apagar este banco, desinstale o {app} pela página dele; a confirmação de lá nomeia o banco.",
+      "goToApp": "Ir para o {app}",
+      "dropTitle": "Apagar o banco {name}?",
+      "dropText": "O banco e as {tables, plural, one {# tabela} other {# tabelas}} dele saem do servidor. Antes, o Play gera um dump e guarda por 7 dias em /opt/aioson/play-online/dumps.",
+      "typeToConfirm": "Digite o nome do banco para confirmar",
+      "typedMismatch": "O nome não confere. Digite {name}.",
+      "dropConfirm": "Gerar dump e apagar",
+      "dropped": "Dump salvo: {file} (7 dias). Banco apagado."
+    },
+    "users": {
+      "intro": "Todo usuário criado aqui entra só por {hosts}. Usuários de app pertencem ao app e saem com ele.",
+      "create": "Criar usuário",
+      "tableLabel": "Usuários",
+      "columns": {
+        "name": "Usuário",
+        "access": "Acesso",
+        "database": "Banco"
+      },
+      "appUser": "usuário do app {app}",
+      "noDatabase": "(nenhum banco)",
+      "accessFull": "total",
+      "accessRead": "leitura",
+      "accessOther": "outro",
+      "rotate": "Trocar senha",
+      "rotateNamed": "Trocar a senha de {name}",
+      "changeAccess": "Alterar acesso",
+      "accessNamed": "Alterar o acesso de {name}",
+      "drop": "Apagar usuário",
+      "dropNamed": "Apagar o usuário {name}",
+      "emptyTitle": "Nenhum usuário além dos ocultos",
+      "emptyText": "Crie um usuário de leitura para relatórios ou ferramentas externas.",
+      "createTitle": "Criar usuário",
+      "accessTitle": "Alterar acesso de {name}",
+      "drawerContext": "{server} · usuário de banco",
+      "nameLabel": "Nome do usuário",
+      "nameHelp": "Minúsculas, números e _; de {min} a {max} caracteres, começando com letra.",
+      "nameRequired": "Dê um nome ao usuário.",
+      "namePattern": "Use de 3 a 32 caracteres: minúsculas, números e _, começando com letra.",
+      "nameReserved": "Esse nome é reservado ao sistema.",
+      "nameTaken": "Já existe um usuário com esse nome.",
+      "databaseGone": "Esse banco não existe mais neste servidor.",
+      "databaseLabel": "Banco",
+      "accessLabel": "Acesso",
+      "accessReadText": "só SELECT; bom para relatórios e ferramentas externas",
+      "accessFullText": "lê e escreve neste banco, sem poder dar permissão a outros",
+      "saveAccess": "Salvar acesso",
+      "accessChanged": "Acesso de {name} alterado para {access}.",
+      "appUserAccess": "O usuário do app {app} precisa de acesso total ao banco do app; o app escreve nele.",
+      "createdTitle": "Usuário {name} criado",
+      "rotatedTitle": "Nova senha de {name}",
+      "passwordOnce": "Copie a senha agora. Ela não aparece de novo; se perder, troque a senha pelo painel.",
+      "passwordLabel": "Senha gerada",
+      "showPassword": "Mostrar senha",
+      "hidePassword": "Esconder senha",
+      "copyPassword": "Copiar senha",
+      "copied": "Senha copiada.",
+      "passwordDone": "Pronto, copiei",
+      "rotateTitle": "Trocar a senha de {name}?",
+      "rotateText": "Quem usa a senha atual perde o acesso na hora. A nova aparece uma vez.",
+      "appTitle": "{name} é o usuário do app {app}",
+      "appText": "O app entra no banco com este usuário. Ele sai junto com o app, na desinstalação.",
+      "dropTitle": "Apagar o usuário {name}?",
+      "dropText": "Quem usa este usuário perde o acesso na hora. O banco {database} não muda.",
+      "dropped": "Usuário {name} apagado."
     }
   }
 }

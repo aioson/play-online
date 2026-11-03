@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
+import { installStreamUrl } from '../../../lib/install-stream.js';
+
 interface LogEvent {
   seq: number;
   step: string;
@@ -13,6 +15,11 @@ interface LogEvent {
 
 interface Props {
   sessionId: string;
+  /**
+   * Bumped once a retry has started (AC-bda-07): the core closed the stream
+   * when the attempt failed, so a new one opens after the last line shown.
+   */
+  attempt?: number;
   onComplete?: (finalStep: string) => void;
   onError?: (step: string, message: string) => void;
 }
@@ -24,17 +31,19 @@ const STATUS_COLORS: Record<string, string> = {
   warning: 'text-warning',
 };
 
-export function InstallTerminal({ sessionId, onComplete, onError }: Props) {
-  const t = useTranslations('wizard.terminal');
+/**
+ * The install log of a session as the core streams it. A new `attempt` opens
+ * a new stream after the last line received (AC-bda-07).
+ */
+function useInstallLogStream({ sessionId, attempt = 0, onComplete, onError }: Props) {
   const [events, setEvents] = useState<LogEvent[]>([]);
   const [connected, setConnected] = useState(false);
   const [ended, setEnded] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const lastSeqRef = useRef(0);
 
   useEffect(() => {
-    const url = `/api/install/stream?sessionId=${encodeURIComponent(sessionId)}`;
-    const es = new EventSource(url);
+    setEnded(false);
+    const es = new EventSource(installStreamUrl(sessionId, lastSeqRef.current));
 
     es.onopen = () => setConnected(true);
 
@@ -74,7 +83,15 @@ export function InstallTerminal({ sessionId, onComplete, onError }: Props) {
     es.onerror = () => setConnected(false);
 
     return () => es.close();
-  }, [sessionId, onComplete, onError]);
+  }, [sessionId, attempt, onComplete, onError]);
+
+  return { events, connected, ended };
+}
+
+export function InstallTerminal(props: Props) {
+  const t = useTranslations('wizard.terminal');
+  const { events, connected, ended } = useInstallLogStream(props);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (containerRef.current) {

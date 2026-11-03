@@ -15,11 +15,11 @@ export function UserMenu({ ownerEmail }: UserMenuProps) {
 
   return (
     <div
-      className="flex items-center gap-3"
+      className="flex min-w-0 flex-wrap items-center gap-3"
       role="region"
       aria-label={t('menu')}
     >
-      {ownerEmail && <span className="text-sm text-muted">{ownerEmail}</span>}
+      {ownerEmail && <span className="min-w-0 max-w-[14rem] truncate text-sm text-muted" title={ownerEmail}>{ownerEmail}</span>}
       <LocaleSwitcher />
       <ThemeToggle />
       {ownerEmail && <LogoutButton />}

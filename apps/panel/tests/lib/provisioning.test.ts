@@ -57,6 +57,9 @@ function makeHarness(options: {
         }
       );
     },
+    linkWorkspace: async () => {
+      throw new Error('provisioning never links a workspace after the INSERT');
+    },
   };
 
   return {
@@ -137,8 +140,11 @@ describe('claimWithProvisioningToken (AC-cloud-05)', () => {
     const result = await claimWithProvisioningToken(TOKEN, h.deps);
 
     expect(result).toMatchObject({ ok: true, projectId: 'proj_42' });
-    // O atalho de workspace entra no INSERT da linha, junto com o id.
-    expect(h.firstRunCalls[0]).toMatchObject({ vpsHostname: 'ws:proj_42' });
+    // licenca-por-workspace (AC-lpw-09, AC-lpw-11): o workspace entra no INSERT
+    // pela coluna `project_id`, junto com o id. O `vps_hostname` não é passado
+    // — antes ele levava o atalho `ws:proj_42` e a máquina sumia da tela.
+    expect(h.firstRunCalls[0]).toMatchObject({ projectId: 'proj_42' });
+    expect(h.firstRunCalls[0]).not.toHaveProperty('vpsHostname');
     expect(h.auditEvents[0]!.metadata).toMatchObject({ project_id: 'proj_42' });
   });
 
@@ -464,7 +470,8 @@ describe('POST /api/provision (AC-cloud-05)', () => {
     expect(response.headers.get('set-cookie')).toBeNull();
   });
 
-  it('token com workspace grava o vínculo ws:<projectId> na linha', async () => {
+  // licenca-por-workspace (AC-lpw-09, AC-lpw-11, RULE-lpw-07).
+  it('token com workspace grava project_id e preserva o hostname da máquina', async () => {
     fetchMock.mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -479,7 +486,11 @@ describe('POST /api/provision (AC-cloud-05)', () => {
     const response = await POST(provisionRequest({ auth: SECRET }));
 
     expect(response.status).toBe(201);
-    expect(db.state.installation).toMatchObject({ vpsHostname: 'ws:proj_42' });
+    expect(db.state.installation).toMatchObject({ projectId: 'proj_42' });
+    const hostname = (db.state.installation as { vpsHostname?: string }).vpsHostname;
+    expect(hostname).toBeTruthy();
+    expect(hostname).not.toMatch(/^ws:/);
+    expect(hostname).not.toContain('proj_42');
   });
 
   it('token repetido (410 do provedor): 410, auditoria de recusa e nenhuma linha', async () => {

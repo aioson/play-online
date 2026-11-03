@@ -34,7 +34,13 @@ function makeFake() {
         totpSecretIv: null,
         totpSecretAuthTag: null,
         totpEnabledAt: null,
+        projectId: data.projectId ?? null,
       };
+      return row;
+    },
+    update: async ({ data }: { data: Partial<InstallationRow> }) => {
+      if (!row) throw new Error('no installation row');
+      row = { ...row, ...data };
       return row;
     },
   };
@@ -73,7 +79,46 @@ describe('PrismaInstallationStore', () => {
     );
     expect(typeof result.installation.vpsHostname).toBe('string');
     expect(result.installation.vpsHostname.length).toBeGreaterThan(0);
+    expect(result.installation.projectId).toBeNull();
     expect(getRow()).not.toBeNull();
+  });
+
+  // licenca-por-workspace (AC-lpw-09, AC-lpw-11, RULE-lpw-07).
+  it('AC-lpw-09: firstRun stores the workspace the provisioning token carried', async () => {
+    const { prisma, getRow } = makeFake();
+    const store = new PrismaInstallationStore(prisma);
+
+    const result = await store.firstRun({
+      ownerUserId: 'usr_owner',
+      ownerEmail: 'owner@example.com',
+      version: '0.1.0',
+      projectId: 'proj_42',
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.installation.projectId).toBe('proj_42');
+    // O hostname continua sendo o da máquina — o workspace não entra por cima
+    // dele, como o atalho `ws:<projectId>` fazia antes.
+    expect(result.installation.vpsHostname).not.toMatch(/^ws:/);
+    expect(result.installation.vpsHostname).not.toContain('proj_42');
+    expect(getRow()?.vpsHostname).toBe(result.installation.vpsHostname);
+  });
+
+  it('AC-lpw-11: linkWorkspace writes project_id and never touches vps_hostname', async () => {
+    const { prisma, getRow } = makeFake();
+    const store = new PrismaInstallationStore(prisma);
+    await store.firstRun({
+      ownerUserId: 'usr_owner',
+      ownerEmail: 'owner@example.com',
+      version: '0.1.0',
+    });
+    const hostnameBefore = getRow()!.vpsHostname;
+
+    await store.linkWorkspace('proj_7');
+
+    expect(getRow()?.projectId).toBe('proj_7');
+    expect(getRow()?.vpsHostname).toBe(hostnameBefore);
   });
 
   it('firstRun returns already_claimed when pre-check finds an installation', async () => {
@@ -91,6 +136,7 @@ describe('PrismaInstallationStore', () => {
       totpSecretIv: null,
       totpSecretAuthTag: null,
       totpEnabledAt: null,
+      projectId: null,
     });
     const store = new PrismaInstallationStore(prisma);
     const result = await store.firstRun({

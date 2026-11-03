@@ -6,6 +6,7 @@ import { AppLauncherTile } from '../../../components/features/AppLauncherTile.js
 import { AppsAutoRefresh } from '../../../components/features/AppsAutoRefresh.js';
 import { PUBLISH_CHANNELS } from '../../../lib/nav-items.js';
 import { resolveChannelConfig } from '../../../lib/channel-config.js';
+import { uninstallNotice } from '../../../lib/uninstall-notice.js';
 
 // Refoundation Phase 1 (AC-refound-01) — o dashboard apresenta exatamente
 // duas entradas de publicação: "Instalar do Catálogo" (build publicado no
@@ -20,8 +21,9 @@ import { resolveChannelConfig } from '../../../lib/channel-config.js';
 // o estado vazio mostram só "Instalar do Catálogo"; com a config default nada
 // muda (AC-refound-01 intacto).
 
-export default async function AppsPage() {
+export default async function AppsPage({ searchParams }: { searchParams?: Promise<{ uninstalled?: string; dump?: string }> }) {
   const t = await getTranslations('apps');
+  const notice = uninstallNotice((await searchParams) ?? {});
   const channelConfig = resolveChannelConfig(process.env);
   const apps = await prisma.app.findMany({
     orderBy: { updatedAt: 'desc' },
@@ -63,6 +65,12 @@ export default async function AppsPage() {
             )}
           </div>
         </header>
+
+        {notice && (
+          <p className="rounded-sm border border-border bg-card px-4 py-3 text-sm" role="status" data-uninstall-notice>
+            {t('uninstallNotice', { slug: notice.slug, files: notice.files.join(', ') })}
+          </p>
+        )}
 
         {apps.length === 0 ? (
           <ChannelPicker repositoryEnabled={channelConfig.repositoryEnabled} />

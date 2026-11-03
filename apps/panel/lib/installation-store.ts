@@ -23,6 +23,11 @@ export interface InstallationRow {
   totpSecretIv: string | null;
   totpSecretAuthTag: string | null;
   totpEnabledAt: Date | null;
+  // licenca-por-workspace Phase 1 (CAP-lpw-workspace-binding, AC-lpw-09) — o
+  // workspace do aioson.com a que esta instalação está vinculada, ou `null`
+  // quando não há vínculo. Mora ao lado de `vpsHostname`, nunca por cima dele
+  // (RULE-lpw-07).
+  projectId: string | null;
 }
 
 export interface FirstRunInput {
@@ -36,8 +41,15 @@ export interface FirstRunInput {
    * the store generates one, as before.
    */
   aiosonPlayId?: string;
-  /** Same shortcut `linkWorkspaceAction` uses (`ws:<projectId>`); absent = host name. */
-  vpsHostname?: string;
+  /**
+   * licenca-por-workspace (AC-lpw-09, RULE-lpw-07): the workspace the
+   * provisioning token already carried, written in the same INSERT. It
+   * replaces the `vpsHostname: 'ws:<projectId>'` shortcut this input used to
+   * accept — that one wrote the workspace *over* the machine name, so a
+   * provisioned VPS never showed the host it runs on. `vps_hostname` is now
+   * always the machine.
+   */
+  projectId?: string;
 }
 
 export type FirstRunResult =
@@ -47,6 +59,13 @@ export type FirstRunResult =
 export interface InstallationStoreLike {
   get(): Promise<InstallationRow | null>;
   firstRun(input: FirstRunInput): Promise<FirstRunResult>;
+  /**
+   * licenca-por-workspace (AC-lpw-09, AC-lpw-11) — grava o vínculo **já
+   * aceito** pelo aioson.com. Escreve só `project_id`: o `vps_hostname` não é
+   * tocado, então vincular um workspace nunca apaga a identificação da máquina
+   * (RULE-lpw-07).
+   */
+  linkWorkspace(projectId: string): Promise<void>;
 }
 
 export class PrismaInstallationStore implements InstallationStoreLike {
@@ -70,8 +89,9 @@ export class PrismaInstallationStore implements InstallationStoreLike {
           aiosonPlayId: input.aiosonPlayId ?? uuidv7(),
           ownerUserId: input.ownerUserId,
           ownerEmail: input.ownerEmail,
-          vpsHostname: input.vpsHostname ?? hostname(),
+          vpsHostname: hostname(),
           version: input.version,
+          ...(input.projectId ? { projectId: input.projectId } : {}),
         },
       });
       return { ok: true, installation: row as InstallationRow };
@@ -82,6 +102,13 @@ export class PrismaInstallationStore implements InstallationStoreLike {
       }
       throw err;
     }
+  }
+
+  async linkWorkspace(projectId: string): Promise<void> {
+    await this.prisma.installation.update({
+      where: { id: 1n },
+      data: { projectId },
+    });
   }
 }
 

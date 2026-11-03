@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { redactBearer } from './aioson-com-client.js';
 import { prisma } from './db.js';
 import { mutationCall } from './internal-api.js';
+import { afterUninstallHref } from './uninstall-notice.js';
 import { resolveOwnerBearer } from './owner-bearer.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
@@ -34,7 +35,7 @@ async function getOwnerUserId(): Promise<string | null> {
 
 async function invoke(
   slug: string,
-  procedure: 'apps.start' | 'apps.stop' | 'apps.restart' | 'apps.uninstall',
+  procedure: 'apps.start' | 'apps.stop' | 'apps.restart',
 ): Promise<AppActionState> {
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
@@ -57,6 +58,11 @@ export interface UpdateAppState extends AppActionState {
   restored?: boolean;
   /** Presente só quando a recusa é de direito/identidade (AC-cloud-02). */
   entitlement?: EntitlementDeniedState;
+  /**
+   * banco-do-app (BR-bda-12, AC-bda-14) — a versão traz migrations e o app
+   * não tem banco: nada foi trocado, e o dono cria o banco no card primeiro.
+   */
+  databaseRequired?: true;
 }
 
 /**
@@ -71,7 +77,14 @@ interface MarketplaceDenial {
   message: string;
 }
 
-type UpdateOutcome = { ok: true; slug: string } | MarketplaceDenial;
+/** banco-do-app (BR-bda-12) — a recusa que vem antes de trocar a versão. */
+interface DatabaseRequiredDenial {
+  ok: false;
+  reason: 'database_required';
+  message: string;
+}
+
+type UpdateOutcome = { ok: true; slug: string } | MarketplaceDenial | DatabaseRequiredDenial;
 
 function mapMarketplaceDenial(denial: MarketplaceDenial): EntitlementDeniedState | null {
   switch (denial.reason) {
@@ -135,6 +148,9 @@ export async function updateAppAction(
   }
 
   const outcome = result.data;
+  if (outcome.ok === false && outcome.reason === 'database_required') {
+    return { ok: false, databaseRequired: true, errorMessage: outcome.message };
+  }
   if (outcome.ok === false) {
     const entitlement = mapMarketplaceDenial(outcome);
     return {
@@ -157,15 +173,52 @@ export async function restartAppAction(slug: string): Promise<AppActionState> {
   return invoke(slug, 'apps.restart');
 }
 
+export interface UninstallAppState extends AppActionState {
+  /**
+   * banco-do-app (AC-bda-12) — o banco do app não pôde ser apagado, então
+   * nada mais foi removido: o app segue instalado, parado, e desinstalar de
+   * novo tenta outra vez.
+   */
+  databaseNotRemoved?: true;
+  /**
+   * bancos-gerenciados (BR-bgr-27): o dump antes de apagar o banco falhou, então
+   * nada foi removido; a causa diz o que fazer (disco cheio, servidor fora…).
+   */
+  dumpFailed?: 'disk_full' | 'server_unreachable' | 'client_version' | 'client_missing' | 'failed';
+  /**
+   * bancos-gerenciados (AC-bgr-31, RULE-bgr-08): the app's Redis — its dump
+   * failed, or its keys and user could not be removed. Nothing else was.
+   */
+  redisDumpFailed?: 'disk_full' | 'server_unreachable' | 'failed';
+  redisNotRemoved?: true;
+}
+
+/** O resultado de `apps.uninstall`: a falha que parou antes de apagar, ou os dumps escritos antes. */
+interface UninstallOutcome {
+  ok: boolean;
+  reason?: string;
+  errorMessage?: string;
+  dumpCause?: UninstallAppState['dumpFailed'];
+  dumpFiles?: string[];
+}
+
+
 /**
  * Uninstall — typed-confirm pattern (AC-PUC-07): caller must pass the
  * slug as `typedConfirmation` matching the app's actual slug. Mismatch
  * returns an error WITHOUT touching the backend.
+ *
+ * banco-do-app (RULE-bda-07, RULE-bda-09, AC-bda-12, AC-bda-17): the panel
+ * deletes no database. The core's uninstall — the same one the CLI runs —
+ * removes the database the confirmation named, by the core's own record: the
+ * one it created for the app, a container, or the `app_<slug>` the Repository
+ * channel created (`install-actions.ts`); a connection it did not create is
+ * never dropped.
  */
 export async function uninstallAppAction(
   slug: string,
   typedConfirmation: string,
-): Promise<AppActionState> {
+): Promise<UninstallAppState> {
   if (typedConfirmation !== slug) {
     return {
       ok: false,
@@ -173,27 +226,33 @@ export async function uninstallAppAction(
     };
   }
 
-  // Drop the app's dedicated database before uninstalling
-  await dropAppDatabase(slug);
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
 
-  const state = await invoke(slug, 'apps.uninstall');
-  if (state.ok) {
-    redirect('/apps');
+  const result = await mutationCall<UninstallOutcome>('apps.uninstall', { slug, actorUserId: actor });
+  if (!result.ok) {
+    return { ok: false, errorMessage: result.errorMessage };
   }
-  return state;
-}
+  if (result.data?.ok === false && result.data.reason === 'database_remove_failed') {
+    // The app is still there, now stopped: its page shows the new status.
+    revalidatePath(`/apps/${slug}`);
+    return { ok: false, databaseNotRemoved: true, errorMessage: result.data.errorMessage ?? '' };
+  }
+  if (result.data?.ok === false && result.data.reason === 'database_dump_failed') {
+    revalidatePath(`/apps/${slug}`);
+    return { ok: false, dumpFailed: result.data.dumpCause ?? 'failed', errorMessage: result.data.errorMessage ?? '' };
+  }
+  if (result.data?.ok === false && result.data.reason === 'redis_dump_failed') {
+    revalidatePath(`/apps/${slug}`);
+    const cause = result.data.dumpCause;
+    return { ok: false, redisDumpFailed: cause === 'disk_full' || cause === 'server_unreachable' ? cause : 'failed', errorMessage: result.data.errorMessage ?? '' };
+  }
+  if (result.data?.ok === false && result.data.reason === 'redis_remove_failed') {
+    revalidatePath(`/apps/${slug}`);
+    return { ok: false, redisNotRemoved: true, errorMessage: result.data.errorMessage ?? '' };
+  }
 
-async function dropAppDatabase(slug: string): Promise<void> {
-  const dbName = `app_${slug.replace(/[^a-z0-9_]/g, '_').slice(0, 48)}`;
-  try {
-    const playDbUrl = process.env.DATABASE_URL;
-    if (!playDbUrl) return;
-    if (playDbUrl.startsWith('mysql')) {
-      await prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS \`${dbName}\``);
-    } else if (playDbUrl.startsWith('postgres')) {
-      await prisma.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${dbName}"`);
-    }
-  } catch {
-    // Best-effort — don't fail uninstall if DB drop fails
-  }
+  revalidatePath('/apps');
+  revalidatePath(`/apps/${slug}`);
+  redirect(afterUninstallHref(slug, result.data?.dumpFiles));
 }

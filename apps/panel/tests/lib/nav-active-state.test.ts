@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { isCurrent } from '../../components/features/Sidebar.js';
+import { currentHref, isCurrent } from '../../components/features/Sidebar.js';
 import { NAV_ITEMS } from '../../lib/nav-items.js';
 
 // CAP-pp-nav-active-state — AC-pp-17, e CAP-pp-portal-skin — AC-pp-23, com
@@ -16,6 +16,14 @@ const PANEL_ROOT = join(import.meta.dirname, '..', '..');
 const PORTAL_ROOT = join(PANEL_ROOT, '..', 'portal');
 
 describe('the navigation says where the person is (AC-pp-17)', () => {
+  it('bancos-gerenciados: the deepest matching item is the current one — the server view, not the Bancada too', () => {
+    expect(currentHref('/workbench/server', NAV_ITEMS)).toBe('/workbench/server');
+    expect(currentHref('/workbench/redis', NAV_ITEMS)).toBe('/workbench/redis');
+    expect(currentHref('/workbench', NAV_ITEMS)).toBe('/workbench');
+    expect(currentHref('/apps/flow-deck/logs', NAV_ITEMS)).toBe('/apps');
+    expect(currentHref('/nowhere', NAV_ITEMS)).toBeNull();
+  });
+
   it('marks the section that owns the current route, not only its exact path', () => {
     expect(isCurrent('/apps', '/apps')).toBe(true);
     // Uma rota mais funda continua dentro da seção.
@@ -25,10 +33,15 @@ describe('the navigation says where the person is (AC-pp-17)', () => {
     // AC-ase-01 (auth-servico-embarcado): Serviços é seção própria e se marca
     // como atual quando aberta.
     expect(isCurrent('/services', '/services')).toBe(true);
+    // play-vivo (CAP-pv-runs-screen): Execuções e Marca-passo são seções do
+    // grupo "Trabalho de fundo" e se marcam sozinhas.
+    expect(isCurrent('/runs', '/runs')).toBe(true);
+    expect(isCurrent('/heartbeat', '/heartbeat')).toBe(true);
+    expect(isCurrent('/runs', '/heartbeat')).toBe(false);
   });
 
   it('never marks two sections at once', () => {
-    for (const pathname of ['/apps', '/apps/flow-deck', '/install', '/install/wizard', '/domains', '/services', '/settings', '/repository']) {
+    for (const pathname of ['/apps', '/apps/flow-deck', '/install', '/install/wizard', '/domains', '/services', '/settings', '/repository', '/runs', '/heartbeat']) {
       const marked = NAV_ITEMS.filter((item) => isCurrent(pathname, item.href));
       expect(marked.length, `${pathname} marks ${marked.map((i) => i.href).join(', ')}`).toBe(1);
     }

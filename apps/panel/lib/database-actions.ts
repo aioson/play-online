@@ -5,14 +5,21 @@ import { redirect } from 'next/navigation';
 
 import { prisma } from './db.js';
 import { expectedDeleteConfirmation } from './database-confirmation.js';
+import type { JobViewModel } from './db-server-actions.js';
 import { mutationCall, queryCall } from './internal-api.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
 
-// Refoundation Phase 4 (AC-refound-06) — banco gerenciado no detalhe do app.
-// A credencial volta UMA única vez, na criação; depois disso o painel só
-// mostra os metadados. Toda action exige sessão de owner antes de tocar a API
-// interna, que segue atrás do shared-secret.
+// banco-do-app (CAP-bda-settings, RULE-bda-09, AC-bda-17) — the card "Banco do
+// app" on the app page. Every action needs an active panel session (owner or
+// co-administrator) before it touches the internal API, which stays behind the
+// shared secret; without one, the owner goes to the login and nothing runs.
+//
+// Refoundation Phase 4 (AC-refound-06) created databases in containers, with an
+// engine to pick and a credential shown once to paste into the `.env`. That
+// creation is gone (decision 4 of the owner): the Play creates the database on
+// its own server and writes `DATABASE_URL` itself. Containers created before
+// stay listed, usable and removable.
 
 async function getOwnerUserId(): Promise<string | null> {
   const session = await getSession();
@@ -22,101 +29,120 @@ async function getOwnerUserId(): Promise<string | null> {
   return active?.ownerUserId ?? null;
 }
 
-export type DatabaseEngine = 'postgres' | 'mysql' | 'mariadb';
-
-export interface AppDatabaseSummary {
-  id: string;
-  engine: DatabaseEngine;
-  databaseName: string;
-  username: string;
-  internalHostname: string;
-  publicPort: number | null;
-  createdAt: string;
+/** IF-bda-04 — what the card shows. Never a password, never a URL. */
+export interface AppDatabaseStatusView {
+  /** bancos-gerenciados: `installed_server` — on a server the Play installed (PostgreSQL, or MySQL beside a PostgreSQL panel). */
+  kind: 'play_server' | 'installed_server' | 'container' | 'external' | 'none';
+  name?: string;
+  engine?: string;
+  hostLabel?: string;
+  containerId?: string;
+  /** The Repository channel created it with the Play's own credential: no user of its own. */
+  channel?: 'repository';
+  /** bancos-gerenciados (AC-bgr-06, RULE-bgr-02): the key in the workbench — only for a database the Play knows. */
+  workbenchKey?: string;
+  canCreate: boolean;
+  canConnectExternal: boolean;
+  playServer: {
+    available: boolean;
+    reason?: 'no_privilege' | 'legacy_postgres_role' | 'image' | 'helper_missing' | 'file_database';
+    /** The engine of the database "Criar banco" would create. */
+    engine?: 'mariadb' | 'mysql' | 'postgresql';
+  };
+  /** bancos-gerenciados (AC-bgr-28): `install_server` — "Criar banco" installs the server first. */
+  plan?: 'play_server' | 'managed_server' | 'install_server' | 'external';
+  serverKey?: 'postgresql' | 'mysql';
+  /** `install_server`: the server's install already running — the card follows it after a reload (QA-BGR-F2). */
+  serverJob?: JobViewModel;
+  hasMigrations: boolean;
+  /** bancos-gerenciados (AC-bgr-19): migrations already applied and the pending ones; absent when the database did not answer. */
+  appliedCount?: number;
+  pendingMigrations?: string[];
 }
 
-export interface ListDatabasesState {
-  ok: boolean;
-  databases?: AppDatabaseSummary[];
-  errorMessage?: string;
-}
+export type AppDatabaseStatusState = { ok: true; status: AppDatabaseStatusView } | { ok: false; errorMessage: string };
 
-export async function listDatabasesForAppAction(appSlug: string): Promise<ListDatabasesState> {
+export async function getAppDatabaseStatusAction(appSlug: string): Promise<AppDatabaseStatusState> {
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
 
-  const result = await queryCall<
-    Array<{
-      id: string;
-      engine: DatabaseEngine;
-      databaseName: string;
-      username: string;
-      internalHostname: string;
-      publicPort: number | null;
-      createdAt: string;
-    }>
-  >('databases.listByApp', { appSlug });
-
-  if (!result.ok) {
-    return { ok: false, errorMessage: result.errorMessage };
-  }
-  return {
-    ok: true,
-    databases: result.data.map((row) => ({
-      id: row.id,
-      engine: row.engine,
-      databaseName: row.databaseName,
-      username: row.username,
-      internalHostname: row.internalHostname,
-      publicPort: row.publicPort,
-      createdAt: row.createdAt,
-    })),
-  };
+  const result = await queryCall<AppDatabaseStatusView>('appDatabases.status', { slug: appSlug });
+  return result.ok ? { ok: true, status: result.data } : { ok: false, errorMessage: result.errorMessage };
 }
 
-export interface CreateDatabaseState {
-  ok: boolean;
-  errorMessage?: string;
-  /** Exibidos uma única vez logo após a criação. */
-  credentials?: {
-    databaseName: string;
-    username: string;
-    password: string;
-    connectionString: string;
-    envVarName: string;
-  };
+/** IF-bda-05 / IF-bda-06 — the outcome the card turns into text. */
+export type AppDatabaseChangeState =
+  | { ok: true; applied: number; restarted: boolean }
+  /** AC-bgr-28: the server is being installed first; the card follows the job and creates again. */
+  | { ok: false; reason: 'server_installing'; job: JobViewModel; message?: string }
+  | { ok: false; reason: string; failedMigration?: string; message?: string };
+
+async function change(procedure: string, input: Record<string, unknown>, appSlug: string): Promise<AppDatabaseChangeState> {
+  const result = await mutationCall<AppDatabaseChangeState>(procedure, input);
+  if (!result.ok) return { ok: false, reason: 'failed', message: result.errorMessage };
+  revalidatePath(`/apps/${appSlug}`);
+  revalidatePath(`/apps/${appSlug}/env`);
+  return result.data;
 }
 
-export async function createDatabaseForAppAction(input: {
-  appSlug: string;
-  engine: DatabaseEngine;
-  databaseName: string;
-  username: string;
-}): Promise<CreateDatabaseState> {
+/**
+ * "Criar banco" (AC-bda-10): on the Play's server, migrations applied, app
+ * restarted. bancos-gerenciados (AC-bgr-28): on the server of the app's
+ * engine — and when that server is missing, the answer is the install's job.
+ */
+export async function createAppDatabaseAction(appSlug: string): Promise<AppDatabaseChangeState> {
   const actor = await getOwnerUserId();
   if (!actor) redirect('/login');
+  return change('appDatabases.create', { slug: appSlug, actorUserId: actor }, appSlug);
+}
 
-  const result = await mutationCall<{
-    database: { databaseName: string; username: string };
-    password: string;
-    connectionString: string;
-    envVarName: string;
-  }>('databases.createForApp', input);
+/** "Aplicar migrations" (AC-bda-11): the pending ones, against the app's database. */
+export async function applyAppMigrationsAction(appSlug: string): Promise<AppDatabaseChangeState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  return change('appDatabases.applyMigrations', { slug: appSlug, actorUserId: actor }, appSlug);
+}
 
-  if (!result.ok) {
-    return { ok: false, errorMessage: result.errorMessage };
-  }
+/** The external connection on the card, only when the Play cannot serve the app (RULE-bda-08). */
+export async function connectExternalDatabaseAction(appSlug: string, url: string): Promise<AppDatabaseChangeState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  return change('appDatabases.connectExternal', { slug: appSlug, actorUserId: actor, url }, appSlug);
+}
 
-  revalidatePath(`/apps/${input.appSlug}`);
-  return {
-    ok: true,
-    credentials: {
-      databaseName: result.data.database.databaseName,
-      username: result.data.database.username,
-      password: result.data.password,
-      connectionString: result.data.connectionString,
-      envVarName: result.data.envVarName,
-    },
-  };
+/** bancos-gerenciados (RULE-bgr-02, AC-bgr-19): "Registrar para abrir na bancada" — the connection test, then the record. */
+export async function registerExternalDatabaseAction(appSlug: string): Promise<AppDatabaseChangeState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  return change('appDatabases.registerExternal', { slug: appSlug, actorUserId: actor }, appSlug);
+}
+
+/** IF-bgr-07 — the dump the card then downloads through `/api/dumps/download?id=`. */
+export type AppDumpState =
+  | { ok: true; dumpId: string; file: string }
+  | { ok: false; reason: 'dump_failed' | 'no_database' | 'failed'; cause?: 'disk_full' | 'server_unreachable' | 'client_version' | 'client_missing' | 'failed'; message?: string };
+
+/** bancos-gerenciados (CAP-bgr-dump, AC-bgr-18): "Baixar dump" — audited as an export. */
+export async function createAppDumpAction(appSlug: string): Promise<AppDumpState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  const result = await mutationCall<AppDumpState>('appDatabases.dump', { slug: appSlug, actorUserId: actor });
+  return result.ok ? result.data : { ok: false, reason: 'failed', message: result.errorMessage };
+}
+
+export type AppConnectionTestState =
+  | { ok: true; engine: 'mysql' | 'mariadb' | 'postgresql'; host: string; version: string | null }
+  | {
+      ok: false;
+      reason: 'invalid_format' | 'unreachable' | 'auth_failed' | 'database_missing' | 'engine_mismatch' | 'forbidden_target' | 'rate_limited' | 'failed';
+    };
+
+/** "Testar conexão" on the card — the core tests from the server and answers a category. */
+export async function testAppDatabaseConnectionAction(appSlug: string, url: string): Promise<AppConnectionTestState> {
+  const actor = await getOwnerUserId();
+  if (!actor) redirect('/login');
+  const result = await mutationCall<AppConnectionTestState>('appDatabases.testConnection', { slug: appSlug, url });
+  return result.ok ? result.data : { ok: false, reason: 'failed' };
 }
 
 export interface RemoveDatabaseState {
@@ -125,9 +151,9 @@ export interface RemoveDatabaseState {
 }
 
 /**
- * Remoção destrutiva: o core exige a confirmação digitada; o painel a
- * recusa localmente antes de chamar (defense in depth, mesmo padrão do
- * UninstallConfirm).
+ * The removal of a container database created before this feature: the core
+ * demands the typed confirmation; the panel refuses a mismatch before calling
+ * (defense in depth, the same pattern as the uninstall).
  */
 export async function removeDatabaseForAppAction(input: {
   appSlug: string;
@@ -138,7 +164,7 @@ export async function removeDatabaseForAppAction(input: {
   if (input.typedConfirmation.trim() !== expected) {
     return {
       ok: false,
-      errorMessage: `confirmation mismatch — type "${expected}" exactly`,
+      errorMessage: `confirmation mismatch: type "${expected}" exactly`,
     };
   }
 
@@ -157,49 +183,4 @@ export async function removeDatabaseForAppAction(input: {
 
   revalidatePath(`/apps/${input.appSlug}`);
   return { ok: true };
-}
-
-export interface InjectEnvState {
-  ok: boolean;
-  errorMessage?: string;
-  restarted?: string;
-}
-
-/**
- * Injeta a connection string no `.env` do app pela mesma boundary do editor
- * de envs, preservando as demais chaves.
- */
-export async function injectDatabaseEnvAction(input: {
-  appSlug: string;
-  envVarName: string;
-  connectionString: string;
-  restart: boolean;
-}): Promise<InjectEnvState> {
-  const actor = await getOwnerUserId();
-  if (!actor) redirect('/login');
-
-  const current = await queryCall<{ fields: Array<{ key: string; value: string }> }>(
-    'apps.env.get',
-    { slug: input.appSlug },
-  );
-  const values: Record<string, string> = {};
-  if (current.ok) {
-    for (const field of current.data.fields) values[field.key] = field.value;
-  }
-  values[input.envVarName] = input.connectionString;
-
-  const result = await mutationCall<{ restarted: string }>('apps.env.set', {
-    slug: input.appSlug,
-    actorUserId: actor,
-    values,
-    restart: input.restart,
-  });
-
-  if (!result.ok) {
-    return { ok: false, errorMessage: result.errorMessage };
-  }
-
-  revalidatePath(`/apps/${input.appSlug}`);
-  revalidatePath(`/apps/${input.appSlug}/env`);
-  return { ok: true, restarted: result.data.restarted };
 }

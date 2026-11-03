@@ -11,6 +11,11 @@ import {
 } from '../../../components/ui/card.js';
 import { TwoFactorCard } from '../../../components/features/TwoFactorCard.js';
 import { AppearanceCard } from '../../../components/features/AppearanceCard.js';
+import { PanelSessionsCard } from '../../../components/features/PanelSessionsCard.js';
+import { listPanelSessionsForOwner } from '../../../lib/session-actions.js';
+import { buildSessionDirectory } from '../../../lib/session-directory.js';
+import { fetchLinkedWorkspace, type LinkedWorkspace } from '../../../lib/aioson-com-client.js';
+import { aiosonComBaseUrl, resolveOwnerBearer } from '../../../lib/owner-bearer.js';
 import { getAppearance } from '../../../lib/theme.js';
 import { resolveChannelConfig } from '../../../lib/channel-config.js';
 
@@ -42,6 +47,25 @@ export default async function SettingsPage() {
     getAppearance(),
     getTranslations('settings'),
   ]);
+
+  // licenca-por-workspace (QA-LPW-01) — a página é de quem entra no painel; o
+  // card de sessões é do dono da instalação. `null` aqui é um card a menos,
+  // não uma rota perdida: até esta correção a leitura redirecionava do corpo
+  // da página e levava o co-administrador inteiro embora.
+  const panelSessions = await listPanelSessionsForOwner();
+
+  // Uma leitura só de `/members` para os dois cards abaixo: o de Workspace
+  // mostra os membros, e o de sessões usa o mesmo mapa para dizer de quem é
+  // cada sessão em vez de um id opaco (QA-LPW-02).
+  const linkedWorkspace = installation?.projectId
+    ? await loadLinkedWorkspace(installation.aiosonPlayId)
+    : null;
+  const sessionDirectory = buildSessionDirectory({
+    owner: installation
+      ? { userId: installation.ownerUserId, email: installation.ownerEmail }
+      : null,
+    members: linkedWorkspace?.members ?? [],
+  });
 
   const installRoot = process.env.AIOSON_PLAY_ONLINE_ROOT ?? '/opt/aioson/play-online';
   const caddyAdminUrl = process.env.CADDY_ADMIN_URL ?? '';
@@ -118,7 +142,14 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
 
-      <WorkspaceCard />
+      <WorkspaceCard
+        projectId={installation?.projectId ?? null}
+        workspace={linkedWorkspace}
+      />
+
+      {panelSessions && (
+        <PanelSessionsCard sessions={panelSessions} directory={sessionDirectory} />
+      )}
 
       <Card>
         <CardHeader>
@@ -326,102 +357,116 @@ const ROLE_ICONS: Record<string, typeof Crown> = {
   ADMIN: Shield,
 };
 
-function WorkspaceCard() {
+// licenca-por-workspace Phase 1 (CAP-lpw-workspace-binding, AC-lpw-10,
+// AC-lpw-11) — o card do workspace **vinculado**.
+//
+// Antes desta feature ele listava os workspaces *da conta* que estava olhando a
+// tela e chamava a lista vazia de "Nenhum workspace vinculado": mentia nos dois
+// sentidos, porque uma conta com três workspaces via três linhas sem que
+// nenhuma delas estivesse vinculada, e o vínculo de verdade nunca existia
+// (`linkWorkspaceAction` não chamava o aioson.com). Agora a fonte é
+// `installations.project_id` e a rota `/members`, que é quem sabe quem entra
+// como co-administrador.
+
+/**
+ * A leitura do `/members`, feita uma vez pela página. Devolve `null` tanto
+ * quando não há vínculo quanto quando o aioson.com não responde — quem chama
+ * distingue os dois pelo `project_id` gravado aqui, que não depende da rede.
+ */
+async function loadLinkedWorkspace(aiosonPlayId: string): Promise<LinkedWorkspace | null> {
+  const owner = await resolveOwnerBearer();
+  if (!owner.ok) return null;
+  return fetchLinkedWorkspace(owner.bearer, aiosonPlayId, aiosonComBaseUrl());
+}
+
+async function WorkspaceCard({
+  projectId,
+  workspace,
+}: {
+  projectId: string | null;
+  workspace: LinkedWorkspace | null;
+}) {
+  const t = await getTranslations('settings.workspace');
+
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Building2 className="h-4 w-4" aria-hidden="true" />
-          Workspace
+          {t('title')}
         </CardTitle>
-        <CardDescription>
-          Workspace do aioson.com vinculado a esta instalação. Membros com role ADMIN podem acessar o painel.
-        </CardDescription>
+        <CardDescription>{t('description')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
-        <WorkspaceMembers />
+        <LinkedWorkspace projectId={projectId} workspace={workspace} />
       </CardContent>
     </Card>
   );
 }
 
-async function WorkspaceMembers() {
-  // Fetch workspace data server-side
-  const { getSession } = await import('../../../lib/session.js');
-  const { PrismaOwnerSessionStore } = await import('../../../lib/session-store.js');
-  const { decryptBearer } = await import('../../../lib/crypto.js');
-  const { fetchWorkspaces } = await import('../../../lib/aioson-com-client.js');
+async function LinkedWorkspace({
+  projectId,
+  workspace,
+}: {
+  projectId: string | null;
+  workspace: LinkedWorkspace | null;
+}) {
+  const t = await getTranslations('settings.workspace');
 
-  const session = await getSession();
-  if (!session.sessionId) {
-    return <p className="text-muted">Sessão não encontrada.</p>;
-  }
-
-  const store = new PrismaOwnerSessionStore(prisma);
-  const active = await store.findActiveBySessionId(session.sessionId, new Date());
-  if (!active) {
-    return <p className="text-muted">Sessão expirada.</p>;
-  }
-
-  const secret = process.env.INTERNAL_API_SECRET;
-  if (!secret) {
-    return <p className="text-muted">Configuração incompleta.</p>;
-  }
-
-  let workspaces: Array<{ id: string; name: string; slug: string }> = [];
-  try {
-    const bearer = decryptBearer(
-      { ciphertext: active.bearerEncrypted, iv: active.bearerIv, authTag: active.bearerAuthTag },
-      secret,
-    );
-    const baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com';
-    workspaces = await fetchWorkspaces(bearer, baseUrl);
-  } catch {
-    return (
-      <p className="text-muted">
-        Não foi possível carregar workspaces do aioson.com.
-      </p>
-    );
-  }
-
-  if (workspaces.length === 0) {
+  if (!projectId) {
     return (
       <div className="space-y-2">
-        <p className="text-muted">Nenhum workspace vinculado.</p>
+        <p className="text-muted">{t('empty')}</p>
+        <p className="text-xs text-muted">{t('emptyHint')}</p>
         <a
-          href="https://aioson.com/dashboard/workspaces"
-          target="_blank"
-          rel="noopener noreferrer"
+          href="/firstrun/workspace"
           className="inline-flex items-center gap-1 text-sm text-primary-ink hover:underline"
         >
-          Criar workspace no aioson.com
+          {t('linkCta')}
         </a>
+      </div>
+    );
+  }
+
+  // O vínculo existe mesmo quando a leitura falha: `project_id` está gravado
+  // aqui. Dizer "nenhum workspace vinculado" numa queda de rede seria a mesma
+  // mentira que esta tela contava antes.
+  if (!workspace) {
+    return (
+      <div className="space-y-2">
+        <Row label={t('linkedLabel')} value={projectId} mono />
+        <p className="text-muted">{t('unavailable')}</p>
       </div>
     );
   }
 
   return (
     <div className="space-y-2">
-      {workspaces.map((ws) => (
-        <div key={ws.id} className="flex items-center gap-3 rounded-sm border border-border p-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10 text-sm font-bold text-primary-ink">
-            {ws.name.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <div className="font-medium">{ws.name}</div>
-            <div className="flex items-center gap-1 text-xs text-muted">
-              <Users className="h-3 w-3" />
-              {ws.slug}
+      <Row label={t('linkedLabel')} value={workspace.projectName ?? workspace.projectId} />
+      <Row label="project_id" value={workspace.projectId} mono />
+      <div className="space-y-1 pt-1">
+        <p className="text-xs text-muted">{t('membersLabel')}</p>
+        {workspace.members.map((member) => {
+          const RoleIcon = ROLE_ICONS[member.role] ?? Users;
+          return (
+            <div
+              key={member.userId}
+              className="flex items-center gap-3 rounded-sm border border-border p-3"
+            >
+              <RoleIcon className="h-4 w-4 text-secondary" aria-hidden="true" />
+              <div className="min-w-0">
+                <div className="truncate font-medium">
+                  {member.displayName ?? member.email}
+                </div>
+                <div className="truncate text-xs text-muted">
+                  {member.email} · {member.role}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      ))}
-      <p className="text-xs text-muted">
-        Gerencie membros e convites em{' '}
-        <a href="https://aioson.com/dashboard/workspaces" target="_blank" rel="noopener noreferrer" className="text-primary-ink hover:underline">
-          aioson.com/dashboard/workspaces
-        </a>
-      </p>
+          );
+        })}
+      </div>
+      <p className="text-xs text-muted">{t('manageHint')}</p>
     </div>
   );
 }

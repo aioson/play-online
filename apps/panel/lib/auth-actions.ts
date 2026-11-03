@@ -13,6 +13,7 @@ import {
   PrismaInstallationStore,
   type InstallationStoreLike,
 } from './installation-store.js';
+import { resolveOwnerBearer } from './owner-bearer.js';
 import {
   PrismaLoginAttemptStore,
   checkLoginRateLimit,
@@ -21,7 +22,7 @@ import {
 import { releaseVersion } from './provisioning.js';
 import { getSession } from './session.js';
 import { PrismaOwnerSessionStore } from './session-store.js';
-import { decryptTotpSecret, matchRecoveryCode, verifyTotpCode } from './totp.js';
+import { consumeSecondFactor } from './second-factor.js';
 import { isSafeNextPath } from './url-safety.js';
 
 // Phase 3 (panel-ui-core, slice 30) — Server Actions for auth flow.
@@ -207,6 +208,24 @@ async function registerClaimedInstallation(input: {
   );
 }
 
+/**
+ * licenca-por-workspace Phase 1 (CAP-lpw-workspace-binding, AC-lpw-09,
+ * AC-lpw-11).
+ *
+ * O painel não decide o vínculo: manda o `project_id` ao aioson.com, que já
+ * confere posse/membership do project, e **só** persiste localmente depois de
+ * uma resposta positiva. Antes desta feature a action importava
+ * `linkPlayToWorkspace` sem nunca chamá-lo e gravava o atalho
+ * `ws:<projectId>` por cima de `vps_hostname`: o aioson.com nunca ficava
+ * sabendo do vínculo, a rota `/members` devolvia lista vazia, nenhum
+ * co-administrador entrava — e a identificação da máquina era apagada de
+ * quebra (RULE-lpw-07). O redirect incondicional para `/apps` fazia tudo isso
+ * parecer sucesso.
+ *
+ * Recusa do provedor e falha de rede são indistinguíveis daqui (o cliente
+ * devolve `false` nos dois casos, fechando por padrão) e as duas devolvem
+ * estado de erro sem escrever nada.
+ */
 export async function linkWorkspaceAction(
   _prev: AuthActionState,
   formData: FormData,
@@ -216,31 +235,75 @@ export async function linkWorkspaceAction(
     return { ok: false, reason: 'invalid_input', errorMessage: 'Selecione um workspace' };
   }
 
-  const session = await getSession();
-  if (!session.sessionId) redirect('/login');
-
   const installations = new PrismaInstallationStore(prisma);
   const installation = await installations.get();
   if (!installation) redirect('/firstrun');
 
-  const sessionStore = new PrismaOwnerSessionStore(prisma);
-  const active = await sessionStore.findActiveBySessionId(session.sessionId, new Date());
-  if (!active) redirect('/login');
+  // RULE-refound-07 — resolver único do Bearer do dono, o mesmo que
+  // `app/api/workspaces/route.ts` usa para falar com o aioson.com.
+  const owner = await resolveOwnerBearer();
+  if (!owner.ok) {
+    if (owner.reason !== 'misconfigured') redirect('/login');
+    return linkRejected({
+      audit: new PrismaPanelAuditEmitter(prisma),
+      actorUserId: 'unknown',
+      projectId,
+      reason: 'misconfigured',
+      errorMessage:
+        'Esta instalação não consegue falar com o aioson.com agora. Confira a configuração do painel e tente de novo.',
+    });
+  }
 
-  // Decrypt bearer to call aioson.com
+  const audit = new PrismaPanelAuditEmitter(prisma);
   const { linkPlayToWorkspace } = await import('./aioson-com-client.js');
-  // For workspace linking we use a simplified approach: just PATCH via server-side
-  // using the installation's aiosonPlayId. The bearer is stored encrypted in the
-  // session, but for this MVP we skip decryption and call the API directly.
-  // In production, the PATCH would use a stored API token.
+  const linked = await linkPlayToWorkspace(
+    owner.bearer,
+    installation.aiosonPlayId,
+    projectId,
+    process.env.AIOSON_COM_URL ?? 'https://aioson.com',
+  );
+  if (!linked) {
+    return linkRejected({
+      audit,
+      actorUserId: owner.ownerUserId,
+      projectId,
+      reason: 'link_rejected',
+      errorMessage:
+        'O aioson.com não confirmou o vínculo. Confira se você é dono ou membro deste workspace e tente de novo.',
+    });
+  }
 
-  // Update local installation with workspace reference
-  await prisma.installation.update({
-    where: { id: BigInt(1) },
-    data: { vpsHostname: `ws:${projectId}` }, // Store projectId reference temporarily
+  await installations.linkWorkspace(projectId);
+  await audit.emit({
+    action: 'panel_workspace_linked',
+    actorUserId: owner.ownerUserId,
+    result: 'success',
+    metadata: { project_id: projectId, aioson_play_id: installation.aiosonPlayId },
   });
 
   redirect('/apps');
+}
+
+/**
+ * Vínculo recusado: audita e devolve o erro para a tela. Nada é gravado — nem
+ * `project_id`, nem `vps_hostname`. O Bearer nunca entra na metadata (o
+ * `project_id` é identificador do aioson.com, não credencial).
+ */
+async function linkRejected(input: {
+  audit: PrismaPanelAuditEmitter;
+  actorUserId: string;
+  projectId: string;
+  reason: string;
+  errorMessage: string;
+}): Promise<AuthActionState> {
+  await input.audit.emit({
+    action: 'panel_workspace_link_failed',
+    actorUserId: input.actorUserId,
+    result: 'fail',
+    errorMessage: input.errorMessage,
+    metadata: { project_id: input.projectId, reason: input.reason },
+  });
+  return { ok: false, reason: input.reason, errorMessage: input.errorMessage };
 }
 
 export async function loginAction(
@@ -499,55 +562,9 @@ async function enforceSecondFactor(input: {
   };
 }
 
-/**
- * Valida o segundo fator: código TOTP corrente ou um código de recuperação
- * ainda não usado. O código de recuperação é consumido (uso único) na mesma
- * chamada, dentro de uma atualização condicional para que dois envios
- * simultâneos não gastem o mesmo código duas vezes.
- */
-async function consumeSecondFactor(input: {
-  installation: {
-    id: bigint;
-    totpSecretEncrypted: string | null;
-    totpSecretIv: string | null;
-    totpSecretAuthTag: string | null;
-  };
-  code: string;
-}): Promise<boolean> {
-  const rootSecret = process.env.INTERNAL_API_SECRET;
-  if (!rootSecret) return false;
-
-  const { installation, code } = input;
-  if (installation.totpSecretEncrypted && installation.totpSecretIv && installation.totpSecretAuthTag) {
-    try {
-      const secret = decryptTotpSecret(
-        {
-          ciphertext: installation.totpSecretEncrypted,
-          iv: installation.totpSecretIv,
-          authTag: installation.totpSecretAuthTag,
-        },
-        rootSecret,
-      );
-      if (verifyTotpCode({ code, secret })) return true;
-    } catch {
-      // Segredo ilegível — cai para o código de recuperação.
-    }
-  }
-
-  const unused = await prisma.panelRecoveryCode.findMany({
-    where: { installationId: installation.id, usedAt: null },
-    select: { codeHash: true },
-  });
-  const matched = matchRecoveryCode(code, unused.map((row) => row.codeHash));
-  if (!matched) return false;
-
-  const consumed = await prisma.panelRecoveryCode.updateMany({
-    where: { installationId: installation.id, codeHash: matched, usedAt: null },
-    data: { usedAt: new Date() },
-  });
-  return consumed.count === 1;
-}
-
+// O segundo fator em si (código TOTP ou de recuperação) vive em
+// `second-factor.ts`: a reautenticação que libera a escrita da bancada
+// (bancos-gerenciados, RULE-bgr-04) confere o mesmo fator.
 
 export async function logoutAction(): Promise<void> {
   const session = await getSession();
@@ -606,29 +623,29 @@ async function createSession(input: {
   await session.save();
 }
 
+/**
+ * O papel do usuário no workspace vinculado, decidido pelo aioson.com.
+ *
+ * Falha fechada em todos os ramos: sem vínculo, sem workspace legível, 403,
+ * rede fora ou corpo inválido, `fetchLinkedWorkspace` devolve `null` e o
+ * usuário não é co-administrador. Um membro rebaixado a MEMBER também para
+ * aqui — a resposta é do momento da chamada, então o login seguinte já é
+ * recusado (AC-lpw-14).
+ */
 async function checkWorkspaceMembership(
   aiosonPlayId: string,
   bearer: string,
   userId: string,
 ): Promise<boolean> {
-  const baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com';
-  try {
-    const res = await fetch(
-      `${baseUrl}/api/aioson-play/installations/by-id/${aiosonPlayId}/members`,
-      {
-        headers: { Authorization: `Bearer ${bearer}` },
-        signal: AbortSignal.timeout(10_000),
-      },
-    );
-    if (!res.ok) return false;
-    const data = (await res.json()) as {
-      members?: Array<{ user_id: string; role: string }>;
-    };
-    if (!data.members) return false;
-    return data.members.some(
-      (m) => m.user_id === userId && (m.role === 'OWNER' || m.role === 'ADMIN'),
-    );
-  } catch {
-    return false;
-  }
+  const { fetchLinkedWorkspace } = await import('./aioson-com-client.js');
+  const workspace = await fetchLinkedWorkspace(
+    bearer,
+    aiosonPlayId,
+    process.env.AIOSON_COM_URL ?? 'https://aioson.com',
+  );
+  if (!workspace) return false;
+  return workspace.members.some(
+    (member) =>
+      member.userId === userId && (member.role === 'OWNER' || member.role === 'ADMIN'),
+  );
 }

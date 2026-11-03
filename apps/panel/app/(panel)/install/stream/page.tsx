@@ -1,63 +1,17 @@
 'use client';
 
-import { useSearchParams, useRouter } from 'next/navigation';
-import { useCallback, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import { InstallTerminal } from '../../../../components/features/wizard/InstallTerminal.js';
 import { ErrorRecoveryCard } from '../../../../components/features/wizard/ErrorRecoveryCard.js';
-import {
-  cancelWizardSession,
-  advanceWizardStep,
-  releaseInstallSession,
-} from '../../../../lib/wizard-actions.js';
+import { useInstallRecovery } from '../../../../components/features/wizard/useInstallRecovery.js';
 
 export default function InstallStreamPage() {
   const t = useTranslations('wizard.stream');
   const params = useSearchParams();
-  const router = useRouter();
   const sessionId = params.get('sessionId') ?? '';
-
-  const [errorInfo, setErrorInfo] = useState<{ step: string; message: string } | null>(null);
-  const [retryCount, setRetryCount] = useState(0);
-  const [cancelling, setCancelling] = useState(false);
-
-  const handleComplete = useCallback(
-    (finalStep: string) => {
-      if (finalStep === 'done') {
-        // Solta o ponteiro antes de sair: uma sessão concluída que continuasse
-        // no cookie faria Catálogo e Repositório despacharem de volta para cá.
-        void releaseInstallSession();
-        setTimeout(() => router.push('/apps'), 3000);
-      }
-    },
-    [router],
-  );
-
-  const handleError = useCallback((step: string, message: string) => {
-    setErrorInfo({ step, message });
-  }, []);
-
-  const handleRetry = async () => {
-    if (!sessionId) return;
-    setErrorInfo(null);
-    setRetryCount((c) => c + 1);
-    await advanceWizardStep(sessionId, 'retry');
-  };
-
-  const handleRollback = async () => {
-    if (!sessionId) return;
-    setCancelling(true);
-    await cancelWizardSession(sessionId);
-    router.push('/apps');
-  };
-
-  const handleCancel = async () => {
-    if (!sessionId || cancelling) return;
-    setCancelling(true);
-    await cancelWizardSession(sessionId);
-    router.push('/apps');
-  };
+  const recovery = useInstallRecovery(sessionId);
 
   if (!sessionId) {
     return <p className="text-center text-muted">{t('noSession')}</p>;
@@ -72,28 +26,29 @@ export default function InstallStreamPage() {
         <h1 className="text-lg font-semibold">{t('title')}</h1>
         <button
           type="button"
-          onClick={handleCancel}
-          disabled={cancelling}
+          onClick={recovery.cancel}
+          disabled={recovery.cancelling}
           className="rounded border border-danger/40 px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger/5 disabled:opacity-50"
         >
-          {cancelling ? t('cancelling') : t('cancel')}
+          {recovery.cancelling ? t('cancelling') : t('cancel')}
         </button>
       </div>
 
       <InstallTerminal
         sessionId={sessionId}
-        onComplete={handleComplete}
-        onError={handleError}
+        attempt={recovery.streamAttempt}
+        onComplete={recovery.onComplete}
+        onError={recovery.onError}
       />
 
-      {errorInfo && (
+      {recovery.failure && (
         <ErrorRecoveryCard
-          errorStep={errorInfo.step}
-          errorMessage={errorInfo.message}
-          retryCount={retryCount}
+          errorStep={recovery.failure.step}
+          errorMessage={recovery.failure.message}
+          retryCount={recovery.retryCount}
           maxRetries={3}
-          onRetry={handleRetry}
-          onRollback={handleRollback}
+          onRetry={recovery.retry}
+          onRollback={recovery.cancel}
         />
       )}
     </div>

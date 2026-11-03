@@ -108,6 +108,7 @@ vi.mock('../../lib/installation-store.js', () => ({
   },
 }));
 
+import { envFieldsForForm } from '../../components/features/wizard/DatabaseStep.js';
 import { saveAppEnvAction } from '../../lib/env-actions.js';
 import {
   advanceWizardAuthStep,
@@ -238,6 +239,35 @@ describe('catalog install: create-edit field parity', () => {
     expect(result.ok).toBe(true);
     expect(result.data?.envFields.map((f) => f.key)).toEqual(['APP_KEY']);
     expect(result.data?.vpsPartial).toBe(true);
+  });
+
+  // banco-do-app (AC-bda-01, AC-bda-02) — the form the wizard seeds from the
+  // `.env.example` and the patch it sends when leaving Envs.
+  it('AC-bda-01: with a database planned, DATABASE_URL is neither in the form nor in the patch', async () => {
+    const declared = [
+      { key: 'DATABASE_URL', defaultValue: '' },
+      { key: 'APP_KEY', defaultValue: 'changeme' },
+    ];
+    const values = Object.fromEntries(envFieldsForForm(declared, 'play_server').map((f) => [f.key, f.defaultValue]));
+    mocks.state.mutationResult = { ok: true, data: { sessionId: 'sess-1', step: 'database' } };
+
+    const result = await advanceWizardStep('sess-1', 'advance', { env: values });
+
+    expect(result).toEqual({ ok: true, step: 'database' });
+    const env = (mocks.state.mutations.at(-1)!.input as { data: { env: Record<string, string> } }).data.env;
+    expect(env).toEqual({ APP_KEY: 'changeme' });
+    expect(env).not.toHaveProperty('DATABASE_URL');
+  });
+
+  it('AC-bda-02: without a plan, DATABASE_URL is a field and travels like any other', async () => {
+    const declared = [{ key: 'DATABASE_URL', defaultValue: 'file:./data.db' }];
+    const values = Object.fromEntries(envFieldsForForm(declared, null).map((f) => [f.key, f.defaultValue]));
+    mocks.state.mutationResult = { ok: true, data: { sessionId: 'sess-1', step: 'auth' } };
+
+    await advanceWizardStep('sess-1', 'advance', { env: values });
+
+    const env = (mocks.state.mutations.at(-1)!.input as { data: { env: Record<string, string> } }).data.env;
+    expect(env).toEqual({ DATABASE_URL: 'file:./data.db' });
   });
 
   it('AC-refound-02: a prepare failure is reported instead of advancing the wizard', async () => {

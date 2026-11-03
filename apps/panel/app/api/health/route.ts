@@ -1,8 +1,7 @@
-import { timingSafeEqual } from 'node:crypto';
-
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { queryCall } from '../../../lib/internal-api.js';
+import { probeAuthorized } from '../../../lib/probe-auth.js';
 
 // play-online-cloud Phase 2 (CAP-cloud-health-version, AC-cloud-14) — a sonda
 // autenticada de quem opera a instalação de fora: `curl -H 'Authorization:
@@ -26,10 +25,8 @@ interface InstallationHealthPayload {
 }
 
 export async function GET(request: NextRequest) {
-  const probeToken = process.env.PLAY_PROBE_TOKEN ?? '';
-  // Instalação sem sonda configurada é uma sonda que não existe — mesma
-  // resposta de um token errado, para não virar oráculo de configuração.
-  if (!probeToken || !bearerMatches(request.headers.get('authorization'), probeToken)) {
+  // Sem `PLAY_PROBE_TOKEN` no ambiente a resposta é a mesma de um token errado.
+  if (!probeAuthorized(request.headers.get('authorization'))) {
     return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 });
   }
 
@@ -43,12 +40,4 @@ export async function GET(request: NextRequest) {
   }
 
   return NextResponse.json(result.data);
-}
-
-function bearerMatches(header: string | null, probeToken: string): boolean {
-  if (!header || !/^Bearer\s+/i.test(header)) return false;
-  const received = Buffer.from(header.replace(/^Bearer\s+/i, '').trim());
-  const expected = Buffer.from(probeToken);
-  if (received.length !== expected.length) return false;
-  return timingSafeEqual(received, expected);
 }

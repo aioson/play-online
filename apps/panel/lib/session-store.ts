@@ -42,10 +42,34 @@ export interface CleanupResult {
   expiredDeleted: number;
 }
 
+/**
+ * licenca-por-workspace (AC-lpw-14) — a sessão viva como o painel a mostra.
+ * É deliberadamente um tipo à parte de `OwnerSessionRecord`: a listagem existe
+ * para ser renderizada, e o Bearer cifrado não tem por que atravessar essa
+ * fronteira. Sem os três campos aqui, nenhuma tela consegue vazá-los.
+ */
+export interface ActiveSessionSummary {
+  id: bigint;
+  sessionId: string;
+  ownerUserId: string;
+  expiresAt: Date;
+  lastSeen: Date | null;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: Date;
+}
+
 export interface OwnerSessionStoreLike {
   create(input: CreateSessionInput): Promise<OwnerSessionRecord>;
   /** Active = revoked_at IS NULL AND expires_at > now. */
   findActiveBySessionId(sessionId: string, now: Date): Promise<OwnerSessionRecord | null>;
+  /**
+   * licenca-por-workspace (AC-lpw-14) — todas as sessões vivas, mais recente
+   * primeiro, sem nenhum campo de Bearer. É a lista que o dono da instalação
+   * enxerga para cortar o acesso de um co-administrador rebaixado antes de a
+   * sessão vencer sozinha.
+   */
+  listActive(now: Date): Promise<ActiveSessionSummary[]>;
   /** Soft-delete via revoked_at (BR-PUC-06). */
   revoke(id: bigint): Promise<void>;
   /**
@@ -103,6 +127,26 @@ export class PrismaOwnerSessionStore implements OwnerSessionStoreLike {
       },
     });
     return row ? toRecord(row) : null;
+  }
+
+  async listActive(now: Date): Promise<ActiveSessionSummary[]> {
+    // `select` explícito, não `omit`: o que a query não pede não pode vazar
+    // por descuido de quem consumir a lista depois.
+    const rows = await this.model.findMany({
+      where: { revokedAt: null, expiresAt: { gt: now } },
+      select: {
+        id: true,
+        sessionId: true,
+        ownerUserId: true,
+        expiresAt: true,
+        lastSeen: true,
+        userAgent: true,
+        ipAddress: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows as ActiveSessionSummary[];
   }
 
   async revoke(id: bigint): Promise<void> {

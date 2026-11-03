@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { ArrowUpCircle } from 'lucide-react';
 
 import { Button } from '../ui/button.js';
+import { APP_DATABASE_CARD_ANCHOR } from './ManagedDatabaseCard.js';
 import { updateAppAction } from '../../lib/app-actions.js';
 import type { UpdateAvailability } from '../../lib/update-availability.js';
 import type { EntitlementDeniedState } from '../../lib/wizard-actions.js';
@@ -40,6 +41,7 @@ export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<
     | { kind: 'error'; text: string; restored: boolean; entitlement: EntitlementDeniedState | null }
+    | { kind: 'database_required' }
     | { kind: 'success'; text: string }
     | null
   >(null);
@@ -81,6 +83,13 @@ export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
     setResult(null);
     startTransition(async () => {
       const state = await updateAppAction(slug, targetVersion);
+      // banco-do-app (BR-bda-12, AC-bda-14): nada foi trocado — a saída é
+      // criar o banco no card, então a confirmação fecha e o card é o link.
+      if (!state.ok && state.databaseRequired) {
+        setResult({ kind: 'database_required' });
+        setOpen(false);
+        return;
+      }
       if (!state.ok) {
         const entitlement = state.entitlement ?? null;
         setResult({
@@ -106,7 +115,7 @@ export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
       <p className="text-sm text-muted">{summary}</p>
 
       {!open ? (
-        <Button size="sm" variant={upToDate ? 'outline' : 'default'} onClick={() => setOpen(true)}>
+        <Button size="sm" variant={upToDate ? 'outline' : 'default'} onClick={() => setOpen(true)} data-update-open={upToDate ? 'reinstall' : 'update'}>
           <ArrowUpCircle className="mr-1.5 h-4 w-4" aria-hidden="true" />
           {upToDate ? t('reinstall') : t('cta')}
         </Button>
@@ -118,7 +127,7 @@ export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
             <Button variant="ghost" size="sm" onClick={() => setOpen(false)} disabled={isPending}>
               {tCommon('cancel')}
             </Button>
-            <Button size="sm" onClick={handleConfirm} disabled={isPending}>
+            <Button size="sm" onClick={handleConfirm} disabled={isPending} data-update-confirm>
               {isPending ? t('updating') : t('confirm.cta')}
             </Button>
           </div>
@@ -141,6 +150,14 @@ export function UpdateAppButton({ slug, availability }: UpdateAppButtonProps) {
             {result.restored && <span className="mt-1 block text-muted">{t('restoredNote')}</span>}
           </p>
         ))}
+      {result?.kind === 'database_required' && (
+        <p className="text-sm text-danger" role="alert" data-update-database-required>
+          {t('databaseRequired')}{' '}
+          <a href={`#${APP_DATABASE_CARD_ANCHOR}`} className="font-medium underline underline-offset-2">
+            {t('databaseRequiredLink')}
+          </a>
+        </p>
+      )}
       {result?.kind === 'success' && (
         <p className="text-sm text-success" role="status">
           {result.text}

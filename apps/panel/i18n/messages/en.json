@@ -17,7 +17,17 @@
       "domains": "Domains",
       "services": "Services",
       "settings": "Settings",
-      "logs": "Logs"
+      "logs": "Logs",
+      "llm": "LLM connections",
+      "heartbeat": "Heartbeat",
+      "runs": "Runs",
+      "groups": {
+        "data": "Data",
+        "background": "Background work"
+      },
+      "workbench": "Workbench",
+      "serverView": "Server view",
+      "redis": "Redis"
     },
     "user": {
       "menu": "User menu",
@@ -102,6 +112,8 @@
       "succeeded": "Updated to v{version}.",
       "failed": "update failed",
       "restoredNote": "The previous version was restored and keeps serving on the same port.",
+      "databaseRequired": "This version needs a database. Create the app database first.",
+      "databaseRequiredLink": "Go to the app database",
       "confirm": {
         "title": "Update {slug} to v{version}?",
         "consequence": "The app stops while the build is swapped and migrations run. If anything fails, the previous version is restored automatically.",
@@ -183,27 +195,75 @@
         }
       },
       "database": {
-        "title": "Managed database",
-        "description": "A database dedicated to this app, reachable only from inside the VPS. No public port.",
-        "empty": "This app has no managed database yet.",
-        "engineLabel": "Engine",
-        "createCta": "Create managed database",
-        "creating": "Creating…",
+        "title": "App database",
+        "description": "This app's database: where it lives and its migrations. The password stays only in the app's .env.",
+        "empty": "This app has no database yet.",
+        "unavailable": "Could not read this app's database right now. Reload the page to try again.",
+        "fileDatabase": "This app keeps its data in a file (SQLite) and uses no database server.",
+        "fields": {
+          "name": "Database",
+          "engine": "Engine",
+          "location": "Where it lives",
+          "migrations": "Migrations"
+        },
+        "location": {
+          "play_server": "the Play's server",
+          "container": "managed container",
+          "external": "a connection the Play did not create, at {host}",
+          "installed_server": "this Play's {engine}"
+        },
+        "createCta": "Create database",
+        "applyCta": "Apply migrations",
+        "connectCta": "Connect database",
         "removeCta": "Remove",
-        "removed": "Database removed.",
-        "injected": "Connection string written to {key} and the app was restarted.",
-        "reachableLoopback": "127.0.0.1:{port} · no public port",
-        "reachableInternal": "{host} · internal network only",
-        "credentials": {
-          "title": "Database credentials",
-          "onceWarning": "The password is shown only now. Copy the connection string or inject it into the app .env before closing.",
-          "database": "Database",
-          "username": "Username",
-          "password": "Password",
-          "connectionString": "Connection string",
-          "copy": "Copy",
-          "injectCta": "Inject into {key} and restart",
-          "dismiss": "I copied it"
+        "progress": {
+          "create": "Creating the database on the Play's server, applying the migrations and restarting the app…",
+          "apply": "Applying the migrations to the app's database…",
+          "connect": "Connecting the database, applying the migrations and restarting the app…",
+          "remove": "Removing the container and the volume…",
+          "dump": "Writing the database dump…",
+          "register": "Testing the connection and registering the database…",
+          "install": "Installing {engine} before creating the database…"
+        },
+        "result": {
+          "created": "Database created and migrations applied",
+          "connected": "Database connected and migrations applied",
+          "applied": "{count, plural, one {# migration applied} other {# migrations applied}}",
+          "nonePending": "No pending migrations",
+          "notRestarted": "The app is not running and uses the database on its next start.",
+          "removed": "Database removed.",
+          "dumped": "Dump written: {file}. The download starts now; the file stays 7 days on the Play.",
+          "registered": "Database registered. It opens in the workbench now."
+        },
+        "failure": {
+          "already_exists": "This app already has a database.",
+          "play_server_unavailable": "The Play cannot create this app's database on its server.",
+          "play_server_available": "The Play's server serves this app: create the database instead of connecting an external one.",
+          "name_conflict": "A database or user with the name the Play would give this app already exists on the server. Nothing was created or dropped.",
+          "create_failed": "Could not create the database. Nothing was left behind.",
+          "no_database": "This app has no DATABASE_URL.",
+          "no_migrations": "This app's build brings no Prisma schema.",
+          "targets_play_database": "This app's DATABASE_URL points at the Play's own database. The migrations were not applied.",
+          "migration_failed": "A migration failed.",
+          "migration_failed_named": "Migration {name} failed.",
+          "failed": "The action failed. Try again.",
+          "server_install_failed": "The server install failed and no database was created. The reason is below."
+        },
+        "create": {
+          "title": "Create a database for {app}?",
+          "consequence": "A new database is created on the Play's server, the app's migrations are applied and the app restarts.",
+          "confirm": "Create database",
+          "consequenceInstall": "The Play installs {engine} (the distribution's package, listening on 127.0.0.1 only), creates on it a database and a user of this app only, applies the migrations and restarts the app."
+        },
+        "apply": {
+          "title": "Apply migrations to {app}?",
+          "consequence": "Migrations change the app's database and are not undone automatically. The app restarts if any migration is applied.",
+          "confirm": "Apply migrations"
+        },
+        "connect": {
+          "title": "Connect the database at {host} to {app}?",
+          "consequence": "The app's migrations are applied to that database and are not undone automatically. The app restarts.",
+          "confirm": "Connect database"
         },
         "remove": {
           "title": "Remove the {name} database?",
@@ -214,10 +274,26 @@
           "removing": "Removing…"
         },
         "errors": {
-          "createFailed": "could not create the database",
-          "removeFailed": "could not remove the database",
-          "injectFailed": "could not write the connection string into .env"
-        }
+          "removeFailed": "could not remove the database"
+        },
+        "openWorkbench": "Open in the workbench",
+        "migrations": {
+          "summary": "{applied, plural, one {# applied} other {# applied}} · {pending, plural, =0 {none pending} one {# pending} other {# pending}}",
+          "unknown": "could not be read now",
+          "pendingTitle": "{count, plural, one {Pending:} other {Pending:}}",
+          "nonePending": "No pending migrations"
+        },
+        "dumpCta": "Download dump",
+        "registerCta": "Register to open in the workbench",
+        "dumpFailure": {
+          "disk_full": "The dump failed: the Play disk is full. Nothing was removed. Free some space and try again.",
+          "server_unreachable": "The dump failed: the database server did not answer. Nothing was removed. Check the server in Services and try again.",
+          "client_version": "The dump failed: the Play dump tool is older than the server. Nothing was removed. Update mariadb-client or postgresql-client.",
+          "client_missing": "The dump failed: the dump tool is not installed on the Play. Nothing was removed. Run the installer again.",
+          "failed": "The dump failed, so nothing was removed. Try again."
+        },
+        "emptyInstall": "This app uses {engine}, and {engine} is not installed on this Play yet. \"Create database\" installs it first.",
+        "emptyManaged": "This app has no database yet. The Play creates it on the {engine} it installed."
       },
       "runtime": {
         "title": "Runtime",
@@ -242,6 +318,28 @@
       },
       "danger": {
         "title": "Danger zone"
+      },
+      "redis": {
+        "title": "App Redis",
+        "description": "The user and the prefix the Play created for this app on the Redis servers.",
+        "origin": {
+          "managed": "created by the Play",
+          "external": "external"
+        },
+        "unavailable": "Could not read this app's Redis right now.",
+        "emptyTitle": "This app does not use Redis",
+        "emptyBody": "The Play creates an app's Redis when its .env.example declares REDIS_URL.",
+        "fields": {
+          "prefix": "Prefix",
+          "user": "User",
+          "keys": "Keys",
+          "server": "Server",
+          "variables": "Variables"
+        },
+        "userValue": "{user} (ACL, its prefix only)",
+        "keysSummary": "{cache} in the cache · {queue} in the queue",
+        "external": "External Redis at {host}",
+        "openWorkbench": "Open in Redis"
       }
     },
     "actions": {
@@ -255,14 +353,42 @@
     "uninstall": {
       "openButton": "Uninstall",
       "title": "Uninstall {slug}",
-      "warning": "This is destructive. App files, runtime data, and DB rows will be removed. Audit history is preserved.",
+      "warning": "This is destructive. The app's files, its runtime data and its record in the Play will be removed. Audit history is preserved.",
       "typePrompt": "Type",
       "typePromptSuffix": "to confirm:",
       "ariaLabel": "Type {slug} to confirm uninstall",
       "confirmButton": "Uninstall permanently",
       "uninstalling": "Uninstalling…",
       "failed": "uninstall failed",
-      "mismatch": "confirmation mismatch — type the slug \"{slug}\" exactly"
+      "mismatch": "confirmation mismatch — type the slug \"{slug}\" exactly",
+      "database": {
+        "playServer": "The database {name} and its user will be deleted from the Play's server, with all their data.",
+        "playServerRepository": "The database {name} will be deleted from the Play's server, with all its data.",
+        "installedServer": "The database {name} and its user will be deleted from this Play's {engine}, with all their data.",
+        "container": "The database {name} (managed container) will be deleted along with its data volume.",
+        "external": "The external database at {host} will not be deleted; the Play only stops using it.",
+        "unknown": "The app's database could not be read right now. If the Play created a database for it, that database is deleted too."
+      },
+      "databaseFailed": "The app's database could not be deleted, so nothing else was removed. The app is stopped; try uninstalling again.",
+      "dumpFailed": "{cause}",
+      "dumpCause": {
+        "disk_full": "The dump failed: the Play disk is full. Nothing was removed. Free some space and try again.",
+        "server_unreachable": "The dump failed: the database server did not answer. Nothing was removed. Check the server in Services and try again.",
+        "client_version": "The dump failed: the Play dump tool is older than the server. Nothing was removed. Update mariadb-client or postgresql-client.",
+        "client_missing": "The dump failed: the dump tool is not installed on the Play. Nothing was removed. Run the installer again.",
+        "failed": "The dump failed, so nothing was removed. Try again."
+      },
+      "redis": {
+        "managed": "The app's Redis, prefix {prefix}, goes to a dump; then its keys and the user {user} are deleted from the cache and queue servers.",
+        "external": "The external Redis at {host} is not touched; the Play only stops handing over its URL.",
+        "unknown": "Could not read this app's Redis right now. If the Play created a Redis for it, its keys go to a dump and are deleted."
+      },
+      "redisFailed": "Could not delete the app's Redis, so nothing else was removed. The app is stopped; try uninstalling again.",
+      "redisDumpCause": {
+        "disk_full": "The Redis dump failed: the Play disk is full. Nothing was removed. Free some space and try again.",
+        "server_unreachable": "The Redis dump failed: the Redis server did not answer. Nothing was removed. Check the server in Services and try again.",
+        "failed": "The Redis dump failed, so nothing was removed. Try again."
+      }
     },
     "logs": {
       "title": "Logs",
@@ -308,6 +434,54 @@
       "savedNoRestart": ".env saved",
       "restartErrorSuffix": "(restart error: {error})"
     },
+    "aiPlatform": {
+      "title": "Platform AI",
+      "description": "The AI the app's vendor provides to it, with no provider key anywhere in your Play.",
+      "states": {
+        "active": {
+          "label": "Active",
+          "cause": "The AI answers, and every delivered answer counts against the app's allowance."
+        },
+        "no_subscription": {
+          "label": "No app subscription",
+          "cause": "The app is installed, but its subscription is not active. Manual service keeps working; the AI comes back on its own once the subscription arrives."
+        },
+        "exhausted": {
+          "label": "Allowance and extras used up",
+          "cause": "This cycle's AI answers are used up. Extras are bought inside the app itself."
+        },
+        "paused": {
+          "label": "Paused by the vendor",
+          "cause": "The AI vendor paused this app. Manual service keeps working as usual."
+        },
+        "not_linked": {
+          "label": "Installation not linked",
+          "cause": "aioson.com did not confirm this installation as yours. The AI stays off until the link is back."
+        },
+        "no_credential": {
+          "label": "No credential",
+          "cause": "This app does not have its platform AI credential yet: it was installed before it existed, or the vendor did not answer in time during the install."
+        },
+        "unavailable": {
+          "label": "Unavailable",
+          "cause": "The credential exists, but the AI vendor is not answering right now or has no AI connection configured."
+        }
+      },
+      "subscribe": "Subscribe",
+      "reconnect": "Reconnect AI",
+      "reconnecting": "Reconnecting…",
+      "verify": "Check again",
+      "verifying": "Checking…",
+      "confirmTitle": "Reconnect AI — {app}",
+      "confirmConsequence": "The Play asks the AI vendor for a new credential and restarts the app with it. Nothing is reinstalled and no data is lost; if it does not work, the app stays exactly as it is.",
+      "reconnected": "AI reconnected. The app was restarted with the new credential.",
+      "reconnectedNotRunning": "AI reconnected. The app is stopped and will use the new credential when it starts.",
+      "failure": {
+        "refused": "The AI vendor refused the request: {detail}",
+        "unavailable": "The AI vendor did not answer. Try again in a moment.",
+        "proof_required": "To reconnect, sign in to the panel again with your aioson.com account."
+      }
+    },
     "authBinding": {
       "title": "Auth binding",
       "description": "People sign in to this app through the VPS auth service. The binding registers the app and the origins where the login is accepted.",
@@ -329,7 +503,8 @@
         "unavailable": "The Auth did not answer. Check the service under Services and retry.",
         "rejected": "The Auth refused the request. Check that the owner of this installation is the one signed in."
       }
-    }
+    },
+    "uninstallNotice": "{slug} uninstalled. Dumps written before deleting (the app database and Redis): {files} (7 days, in /opt/aioson/play-online/dumps)."
   },
   "domains": {
     "title": "Domains",
@@ -508,6 +683,194 @@
         "unavailable": "The Auth service did not respond. Try again in a moment.",
         "rejected": "The Auth service refused the request. Open it again from the panel."
       }
+    },
+    "servers": {
+      "loading": "Reading the database servers…",
+      "loadFailed": "Could not read the database servers now.",
+      "title": "Database servers",
+      "subtitle": "installed from the distribution's package, run by systemd, listening on 127.0.0.1 only",
+      "form": {
+        "image": "This installation runs on the Play image (or the hosted instance): installing database servers exists only on a VPS set up by install.sh. Apps use the Play database or an external connection.",
+        "legacy": "This VPS was installed before database servers existed: run install.sh again to install servers from the panel. Nothing about the apps changes."
+      },
+      "columns": {
+        "server": "Server",
+        "state": "State",
+        "version": "Version",
+        "usage": "Usage",
+        "actions": "Actions"
+      },
+      "names": {
+        "panel": "{engine} · the Play's server",
+        "redisCache": "Redis · cache",
+        "redisQueue": "Redis · queue",
+        "mysqlAsMariadb": "MySQL (this distribution's MariaDB)"
+      },
+      "state": {
+        "installing": "installing",
+        "stopped": "down",
+        "nearCap": "near the cap",
+        "running": "up",
+        "removed": "removed · data kept",
+        "notApplicable": "not applicable",
+        "notInstalled": "not installed"
+      },
+      "detail": {
+        "panel": "{listen} · also holds the panel and the Auth",
+        "notApplicable": "does not apply to this Play",
+        "redisCache": "{listen} · LRU, no persistence",
+        "redisQueue": "{listen} · never evicts, AOF every second",
+        "package": {
+          "postgresql": "the distribution's postgresql package",
+          "mysql": "the distribution's mysql-server package",
+          "mariadb": "mariadb-server package (this distribution's MySQL)",
+          "redis-cache": "redis-server package, cache instance (6379)",
+          "redis-queue": "redis-server package, queue instance (6380)"
+        }
+      },
+      "usage": {
+        "isPanel": "It is the panel's server; PostgreSQL apps get their database there.",
+        "mysqlBesidePanel": "The Play's server is MariaDB and serves the MySQL apps. MySQL shows up to install only when the panel's own database is PostgreSQL (installed with --db postgres).",
+        "postgresqlMissing": "PostgreSQL apps use an external connection while it does not exist",
+        "dataKept": "The data stayed on disk; installing again uses it.",
+        "appsWithout": "{count, plural, one {# app without its database} other {# apps without their database}}",
+        "databases": "{count, plural, =0 {no app databases} one {# app database} other {# app databases}} · {size} of data",
+        "memory": "{used} of {max} MB",
+        "memoryLabel": "Memory used"
+      },
+      "actions": {
+        "install": "Install",
+        "restart": "Restart",
+        "detail": "Details",
+        "detailNamed": "Details of {name}",
+        "logs": "View log",
+        "queueKeys": "View the queue keys",
+        "serverDetail": "Server details",
+        "changePassword": "Change admin password",
+        "uninstall": "Uninstall",
+        "setMaxmemory": "Adjust cap"
+      },
+      "progress": {
+        "requested": "Asked the install helper",
+        "aptWait": "Waiting for apt: another installation is running. The helper keeps trying for up to 5 minutes.",
+        "package": "Installing the distribution's package {detail}",
+        "packageRemove": "Removing the package {detail}",
+        "starting": "Starting {detail}, listening on 127.0.0.1 only",
+        "securing": "Generating the administrator credential and keeping it encrypted in the Play database",
+        "proof": "Proof login with the new credential",
+        "installed": "{engine} {version} installed and up",
+        "done": {
+          "restart": "Restarted.",
+          "remove": "Uninstalled. The data stayed on disk.",
+          "purge": "Uninstalled with the data deleted (the dump was kept)."
+        },
+        "interrupted": "The operation was interrupted by a restart of the Play.",
+        "failed": "Failed: {reason}",
+        "retry": "Try again",
+        "packageStays": "Instance stopped; the package stays for the other Redis instance"
+      },
+      "attention": {
+        "label": "Attention signals",
+        "title": "Needs attention",
+        "count": "{count, plural, one {# signal} other {# signals}}",
+        "downTitle": "{name} is down",
+        "downApps": "{count, plural, one {# app without its database} other {# apps without their database}}: {apps}",
+        "downNoApps": "No app uses this server now.",
+        "nearCapTitle": "{name} at {percent}% of its cap",
+        "nearCapQueue": "This server never evicts keys: at the cap, new writes fail and the apps stop queueing.",
+        "nearCapCache": "At the cap, the cache deletes the least used keys.",
+        "diskTitle": "Data disk of {name} at {percent}%",
+        "diskText": "When the disk fills up, the server stops writing. Free some space on the VPS."
+      },
+      "install": {
+        "title": "Install {name}?",
+        "text": "The root helper installs the distribution's package, starts the server and generates the administrator credential, kept encrypted in the Play database. The installation goes on even if you close this page.",
+        "package": "Package",
+        "listen": "Listens",
+        "listenValue": "on 127.0.0.1 only (nothing outside the VPS reaches it)",
+        "memory": "At rest",
+        "memoryValue": "about {mb} MB of memory"
+      },
+      "restart": {
+        "title": "Restart {name}?",
+        "text": "The connected apps reconnect by themselves in a few seconds. The users and the cap stay as they are.",
+        "cacheEmpty": "The cache Redis comes back empty: it does not write to disk.",
+        "started": "Restarting {name}…"
+      },
+      "uninstall": {
+        "title": "Uninstall {name}?",
+        "text": "The package leaves the VPS. By default the data stays on disk, and installing again uses it.",
+        "dataLegend": "What to do with the data",
+        "keep": "Keep the data",
+        "keepText": "recommended: reinstalling uses everything again",
+        "purge": "Delete the data",
+        "purgeText": "first, the Play writes a dump of everything and keeps it 7 days in /opt/aioson/play-online/dumps",
+        "typeToConfirm": "Type {key} to confirm",
+        "typedMismatch": "The name does not match. Type {key}.",
+        "confirmKeep": "Uninstall",
+        "confirmPurge": "Write dump and delete",
+        "appsTitle": "{name} still serves apps",
+        "appsText": "{count, plural, one {This app uses the server. Uninstall the app or move its database first.} other {These apps use the server. Uninstall the apps or move their databases first.}}",
+        "startedKeep": "Uninstalling {name}; the data stays on disk.",
+        "startedPurge": "Dump written; uninstalling {name} and deleting the data."
+      },
+      "maxmemory": {
+        "title": "Adjust the cap of {name}",
+        "text": "The cap is written to {engine}'s configuration and holds after a restart too.",
+        "label": "Cap in MB",
+        "help": "A whole number of MB, above the memory already in use ({used} MB) and below the VPS memory.",
+        "integer": "Use a whole number of MB.",
+        "range": "Use a cap from {min} to {max} MB.",
+        "save": "Save cap",
+        "saved": "The cap of {name} is now {mb} MB."
+      },
+      "password": {
+        "title": "Change the admin password of {name}?",
+        "text": "The Play generates a new password, changes it on the server and keeps it encrypted in the Play database. The apps do not change: each one enters with its own user.",
+        "submit": "Change password",
+        "changed": "Admin password of {name} changed."
+      },
+      "drawer": {
+        "context": "database server · {listen}",
+        "contextNone": "database server",
+        "package": "Package",
+        "listen": "Listens",
+        "listenLocal": "{listen} (local only)",
+        "data": "Data",
+        "admin": "Admin",
+        "adminEncrypted": "credential encrypted in the Play database",
+        "adminNone": "no admin credential recorded",
+        "cap": "Memory cap",
+        "apps": "Apps",
+        "noApps": "none",
+        "panelTitle": "The panel never stops nor uninstalls this server",
+        "panelText": "It holds the panel itself and the Auth. A restart takes the panel down for a few seconds, so it stays an SSH task.",
+        "log": "Recent log",
+        "logReload": "Read again",
+        "logEmpty": "The log is empty.",
+        "logLoading": "Reading the log…"
+      },
+      "errors": {
+        "appsLinked": "These apps still use the server: {apps}.",
+        "installForm": {
+          "image": "Installing servers exists only on a VPS set up by install.sh.",
+          "legacy": "Run install.sh again to install servers from the panel."
+        },
+        "panel_server": "It is the panel's server; it is not installed nor uninstalled from here.",
+        "not_applicable": "Does not apply to this Play.",
+        "not_installed": "This server is not installed.",
+        "helper_unavailable": "The install helper did not answer. Run install.sh again.",
+        "failed": "Could not finish now. Try again."
+      },
+      "dumpCause": {
+        "disk_full": "The dump failed: the Play disk is full. Nothing was deleted. Free some space and try again.",
+        "server_unreachable": "The dump failed: the server did not answer. Nothing was deleted.",
+        "client_version": "The dump failed: the dump tool is older than the server. Nothing was deleted.",
+        "client_missing": "The dump failed: the dump tool is not installed. Nothing was deleted.",
+        "failed": "The dump failed, so nothing was deleted. Try again."
+      },
+      "cancel": "Cancel",
+      "close": "Close"
     }
   },
   "catalog": {
@@ -610,6 +973,65 @@
       "reveal": "Reveal value",
       "hide": "Hide value"
     },
+    "database": {
+      "title": "Database",
+      "playServerBody": "A new database will be created for this app on the Play's server ({engine}).",
+      "playServerDetail": "The Play creates the database and a user that can only reach it, writes DATABASE_URL to the app's .env and applies the migrations during the install. Nothing is created before you click Install now.",
+      "externalTitle": "External database",
+      "reason": {
+        "no_privilege": "This Play may not create databases on its server. Enter an external database.",
+        "legacy_postgres_role": "This Play's PostgreSQL was installed before this version: run install.sh again so the Play can create databases on it. Meanwhile, enter an external database.",
+        "image": "This instance installs no database servers, and this app uses {engine}. Enter an external {engine} database; it moves on only after a successful connection test.",
+        "helper_missing": "This VPS was installed before database servers existed: run install.sh again so the Play can install {engine}. Meanwhile, enter an external database.",
+        "chosen": "External connection: the Play neither creates nor deletes this database; it only hands the URL to the app.",
+        "install_failed": "The {engine} install failed. Enter an external database: the Play neither creates nor deletes it, it only hands the URL to the app."
+      },
+      "external": {
+        "label": "Database connection",
+        "help": "Format: mysql://user:password@host:port/database or postgresql://user:password@host:port/database. The connection stays encrypted until the install.",
+        "test": "Test connection",
+        "testing": "Testing connection…",
+        "success": "Connected: {engine} at {host}",
+        "needsTest": "Test the connection to continue.",
+        "failure": {
+          "invalid_format": "Invalid format. Use mysql://user:password@host:port/database or postgresql://user:password@host:port/database.",
+          "unreachable": "The database server did not answer at that address.",
+          "auth_failed": "The server refused the user or the password.",
+          "database_missing": "That database does not exist on the server, or the user has no access to it.",
+          "engine_mismatch": "That connection is for another engine. This app uses {engine}.",
+          "forbidden_target": "That address cannot be used: it is the Play's own database or a reserved network address.",
+          "rate_limited": "Too many tests in a row. Wait a minute and test again.",
+          "failed": "The connection test failed. Try again."
+        }
+      },
+      "engines": {
+        "mariadb": "MariaDB",
+        "mysql": "MySQL",
+        "postgresql": "PostgreSQL",
+        "unknown": "engine not stated"
+      },
+      "managed": {
+        "title": "A new database will be created on this Play's {engine}",
+        "body": "Database {database} and a user of its own, with no access to other databases. The app migrations run during the install.",
+        "bodyUnnamed": "A database and a user of its own, with no access to other databases. The app migrations run during the install."
+      },
+      "install": {
+        "missingTitle": "This app uses {engine}, and {engine} is not installed on this Play yet",
+        "missingBody": "The Play installs the distribution's package, keeps the server listening on 127.0.0.1 only and moves on to create the app's database. It takes about a minute.",
+        "cta": "Install {engine} and continue",
+        "preferExternal": "I'd rather enter an external database",
+        "keeps": "The server stays on the Play even if you cancel this install. Other {engine} apps start using it.",
+        "runningTitle": "Installing {engine} on this Play",
+        "runningBody": "You can stay on this screen. If you cancel the app's install, the server stays; only the app's database would be undone.",
+        "failedTitle": "The {engine} install failed",
+        "failedBody": "The reason is below. No database was created.",
+        "useExternal": "Use an external connection",
+        "backToPlay": "Back to installing on the Play",
+        "needsInstall": "Install {engine} to continue.",
+        "refused": "The Play could not do that now. Try again.",
+        "missingTitleDistro": "This app uses MySQL, and this distribution's MySQL ({engine}) is not installed on this Play yet"
+      }
+    },
     "auth": {
       "title": "Embedded authentication",
       "body": "This app uses AIOSON Auth in embedded mode: the schema and the JWT secret are created automatically during the install.",
@@ -633,12 +1055,20 @@
       "noHostname": "— (configure later)",
       "envCount": "Variables filled",
       "checksum": "SHA-256 checksum",
+      "database": "Database",
+      "databasePlayServer": "new, on the Play's server ({engine})",
+      "databaseExternal": "external connection at {host}",
       "startInstall": "Install now",
-      "starting": "Starting…"
+      "starting": "Starting…",
+      "databaseManaged": "new, on this Play's {engine} ({database})",
+      "redis": "Redis",
+      "redisManaged": "its own user on the cache and queue servers, prefix {prefix}",
+      "redisExternal": "external Redis at {host}"
     },
     "steps": {
       "url": "URL",
       "envs": "Envs",
+      "database": "Database",
       "auth": "Auth",
       "review": "Review"
     },
@@ -673,6 +1103,38 @@
       "retryCounter": "Attempt {current}/{max}.",
       "retryForced": "Limit reached — use rollback or SSH.",
       "retriesExhausted": "Retry limit reached"
+    },
+    "redis": {
+      "title": "Redis",
+      "declared": "REDIS_URL in .env.example",
+      "managedBody": "The Play creates the user <code>{user}</code> on the cache and queue servers, limited to the keys <code>{prefix}*</code>. The app gets:",
+      "variablesLabel": "Variables the app gets",
+      "queueWarningTitle": "The queue server is at {percent}% of its cap",
+      "queueWarningBody": "This app will queue there too. The install goes on, but check the queue on the Services page: at the cap, new writes fail.",
+      "seeServices": "See Services",
+      "servers": {
+        "redis-cache": "Redis cache",
+        "redis-queue": "Redis queue"
+      },
+      "and": " and ",
+      "missingTitle": "This app uses Redis, and {servers} is not installed on this Play yet",
+      "missingBody": "The Play installs the distribution's package, keeps the server listening on 127.0.0.1 only and goes on to create the user {user}, limited to the keys {prefix}*. It takes about a minute.",
+      "installCta": "Install Redis and continue",
+      "runningTitle": "Installing {server} on this Play",
+      "runningBody": "You can stay on this screen. If you cancel the app's install, the server stays; only the app's user would be undone.",
+      "failedTitle": "The {server} install failed",
+      "failedBody": "The reason is below. Try again; until Redis is up, this app does not install.",
+      "reason": {
+        "image": "This instance does not install Redis",
+        "helper_missing": "This VPS was installed before the Redis servers: run install.sh again for the Play to install them"
+      },
+      "externalBody": "Give an external Redis. The Play hands the URL over in the four variables the app expects, with the prefix {prefix}.",
+      "urlLabel": "Redis URL",
+      "urlHelp": "Format: redis://user:password@host:port",
+      "urlInvalid": "The URL is not in the format redis://user:password@host:port.",
+      "refused": "The Play could not ask for the Redis install right now. Try again.",
+      "needsInstall": "Redis needs to be installed to continue",
+      "needsUrl": "Give the external Redis URL to continue"
     }
   },
   "settings": {
@@ -812,6 +1274,68 @@
       "releaseVersionLabel": "Release version",
       "releaseVersionUnknown": "unknown"
     },
+    "workspace": {
+      "title": "Workspace",
+      "description": "The aioson.com workspace linked to this installation. Members with the OWNER or ADMIN role sign in to this panel as co-administrators.",
+      "linkedLabel": "Linked workspace",
+      "membersLabel": "Members",
+      "empty": "No workspace linked.",
+      "emptyHint": "Until a workspace is linked, only the installation owner can sign in.",
+      "linkCta": "Link a workspace",
+      "unavailable": "Could not confirm the link with aioson.com right now. The workspace is still linked — only this read failed.",
+      "manageHint": "Manage members and invites at aioson.com/dashboard/workspaces."
+    },
+    "sessions": {
+      "title": "Panel sessions",
+      "description": "Live sessions on this panel. Revoking cuts access on the next request — this is how a demoted co-administrator loses the panel before the session expires on its own.",
+      "empty": "No active sessions.",
+      "current": "This session",
+      "createdAt": "Started at",
+      "lastSeen": "Last seen",
+      "expiresAt": "Expires at",
+      "neverSeen": "no access recorded",
+      "unknownAgent": "unidentified browser",
+      "revoke": "Revoke",
+      "revokeAriaLabel": "Revoke the session of {user}",
+      "revokeConsequence": "This session loses access on the next request, and whoever was using it has to sign in again. This cannot be undone — the session does not come back.",
+      "revoking": "Revoking…",
+      "logoutHint": "To end your own session, use Sign out."
+    },
+    "aiUsage": {
+      "title": "Usage",
+      "description": "Platform AI per customer and app: allowance, extras, pending deliveries and last use. Pausing cuts AI for that customer in that app; their manual service keeps working.",
+      "empty": "No app has asked for AI yet. When a customer installs an app you serve, it shows up here.",
+      "unavailable": "Usage could not be read right now. Nothing changed for customers; only this read failed.",
+      "installations": "Installations",
+      "noInstallations": "no installation",
+      "installationHosted": "hosted · {label}",
+      "installationVps": "VPS · {label}",
+      "installationRevoked": "revoked",
+      "allowance": "Allowance",
+      "allowanceValue": "{used} of {total} used",
+      "extras": "Extras",
+      "pending": "Pending deliveries",
+      "lastUsed": "Last use",
+      "neverUsed": "never",
+      "states": {
+        "active": "Active",
+        "paused": "Paused",
+        "subscription_inactive": "Subscription inactive",
+        "exhausted": "Exhausted",
+        "revoked": "Revoked"
+      },
+      "pause": "Pause AI",
+      "resume": "Resume AI",
+      "pauseAriaLabel": "Pause AI for {client} in {app}",
+      "resumeAriaLabel": "Resume AI for {client} in {app}",
+      "pauseTitle": "Pause AI — {client} · {app}",
+      "resumeTitle": "Resume AI — {client} · {app}",
+      "pauseConsequence": "AI for this customer in this app stops on the next call, and the app keeps running on manual service. This is reversible: Resume AI brings it back without touching the allowance or the extras.",
+      "resumeConsequence": "AI answers again for this customer in this app, with the allowance and extras they already had. This is reversible: you can pause again whenever you want.",
+      "pausing": "Pausing…",
+      "resuming": "Resuming…",
+      "failed": "Could not finish: {reason}"
+    },
     "counts": {
       "title": "Counts",
       "description": "Live aggregates from the internal DB.",
@@ -841,6 +1365,1117 @@
       "resurrectNote": "Boot-time service runs this automatically; manual override only.",
       "uninstall": "Uninstall Play Online",
       "uninstallNote": "Destructive — see scripts/uninstall.sh for --keep-db / --keep-caddy flags."
+    }
+  },
+  "background": {
+    "heartbeat": {
+      "title": "Heartbeat",
+      "subtitle": "Once a minute, the system scheduler calls the Play, like Laravel's schedule:run. That is what keeps the schedules alive.",
+      "loadError": "Could not read the heartbeat: {message}",
+      "statusLabel": "Heartbeat state",
+      "state": {
+        "beating": "Beating",
+        "late": "Late",
+        "stopped": "Stopped for {minutes} min",
+        "never": "No beats yet"
+      },
+      "lastBeat": "Last beat at {time} ({utc}) · {relative}",
+      "lateHint": "The last beat was {relative}. The VPS may be under load or the scheduler restarting; schedules wait for the next beat.",
+      "stoppedHint": "No beat since {time}. Nothing runs on its own until the heartbeat is back.",
+      "neverHint": "No beat recorded yet. Check that the heartbeat timer is enabled.",
+      "waiting": "Runs waiting: {count}",
+      "recovery": "The heartbeat came back at {time}. Late runs: {recovered} recovered, {skipped} skipped.",
+      "repairLabel": "Repair from the VPS command line",
+      "repairHelp": "The command reinstalls the system scheduler entry and checks that the core responds.",
+      "hosted": {
+        "source": "The beat comes from the hosting operator, once a minute.",
+        "lateHint": "The last beat from the operator was {relative}. Schedules wait for the next beat.",
+        "stoppedHint": "No beat from the operator since {time}. Nothing runs on its own until the beat is back.",
+        "neverHint": "The hosting operator has not delivered any beat yet.",
+        "contact": "Talk to the hosting operator: they deliver this Play's beat. There is no command to run here.",
+        "suspended": "Installation suspended by the operator: schedules stay paused and no new run starts until it resumes."
+      },
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyFailed": "Could not copy; select the command by hand.",
+      "test": {
+        "action": "Test a beat now",
+        "running": "Testing…",
+        "result": "Beat recorded at {time}. The core answered in {coreMs}; round trip through the panel in {roundTrip}.",
+        "failed": "The test beat failed: {message}"
+      },
+      "details": {
+        "mode": "Mode",
+        "modeVps": "VPS · systemd timer",
+        "modeHosted": "Hosted · beat from the hosting",
+        "source": "Source of the last beat",
+        "timezone": "Timezone",
+        "timezoneValue": "database in UTC; screens in Brasília time",
+        "missed24h": "Missed in 24 h",
+        "missedCount": "{count} min without a beat"
+      },
+      "sources": {
+        "system": "system scheduler",
+        "operator": "hosting operator",
+        "manual": "manual test"
+      },
+      "missed": {
+        "title": "Missed beats · last 24 h",
+        "empty": "No missed beats in the last 24 h.",
+        "range": "{from} – {to}",
+        "count": "{count} min without a beat",
+        "reasons": {
+          "core_unreachable": "The core did not answer the beat.",
+          "core_restart": "The core was restarting.",
+          "no_beat": "The system scheduler did not call the Play.",
+          "unknown": "Unknown reason."
+        }
+      },
+      "staff": {
+        "eyebrow": "Clock staff · last 60 min",
+        "explain": "Each tick is a heartbeat, the system scheduler calling the Play every minute. Each dot is something that ran on this VPS.",
+        "aria": "Clock staff, last 60 minutes: {beats} beats, {gaps} minutes without a beat, {runs} runs.",
+        "now": "{time} now",
+        "gap": "{time} · beat did not arrive",
+        "note": "{time} · {status}",
+        "empty": "The staff appears once the core answers.",
+        "kpis": {
+          "runs": "runs",
+          "ok": "ok",
+          "failed": "failed",
+          "skipped": "skipped or missed"
+        },
+        "legend": {
+          "ok": "ok",
+          "failed": "failed",
+          "retrying": "retrying",
+          "skipped": "skipped or missed",
+          "gap": "beat did not arrive"
+        },
+        "status": {
+          "queued": "queued",
+          "running": "running",
+          "succeeded": "ok",
+          "retrying": "retrying",
+          "failed": "failed",
+          "timed_out": "timed out",
+          "skipped": "skipped",
+          "missed": "missed",
+          "cancelled": "cancelled",
+          "unknown": "unknown state"
+        }
+      }
+    },
+    "systemTasks": {
+      "title": "System tasks",
+      "subtitle": "what the Play itself runs; they cannot be created or deleted",
+      "loadError": "Could not read the system tasks: {message}",
+      "empty": "No system tasks yet. The core registers them when it starts.",
+      "names": {
+        "cert_retry": "Certificate retry",
+        "cert_watch": "Certificate expiry watcher",
+        "audit_retention": "Audit retention",
+        "ai_revocation": "AI credential revocation",
+        "runs_retention": "Runs retention",
+        "dumps_retention": "Dumps retention"
+      },
+      "state": {
+        "active": "active",
+        "paused": "paused"
+      },
+      "lastRun": "last: {status} at {time}",
+      "neverRan": "has not run yet",
+      "runNow": "Run now",
+      "pause": "Pause",
+      "resume": "Resume",
+      "done": {
+        "runNow": "{name} was queued.",
+        "pause": "{name} is paused.",
+        "resume": "{name} is running again."
+      },
+      "failed": "Could not finish on {name}: {message}",
+      "confirm": {
+        "pause": {
+          "title": "Pause {name}?",
+          "consequence": "This task of the Play itself stops running until you resume it; while paused it creates no runs.",
+          "certRetry": "A domain on HTTP only gets no new certificate attempts.",
+          "confirm": "Pause task"
+        },
+        "resume": {
+          "title": "Resume {name}?",
+          "consequence": "The task runs again on the next beat it is due.",
+          "confirm": "Resume task"
+        }
+      }
+    },
+    "tabs": {
+      "label": "App sections",
+      "schedules": "Schedules",
+      "queues": "Queues",
+      "workers": "Workers",
+      "runs": "Runs",
+      "limits": "Limits",
+      "section": "Background work"
+    },
+    "schedules": {
+      "title": "Declared schedules",
+      "loadError": "Couldn't read the app's schedules: {message}",
+      "columns": {
+        "schedule": "Schedule",
+        "when": "When",
+        "next": "Next",
+        "last": "Last",
+        "state": "State"
+      },
+      "state": {
+        "active": "active",
+        "paused": "paused"
+      },
+      "pausedReason": "reason: {reason}",
+      "installationSuspended": "installation suspended",
+      "neverRan": "never ran",
+      "lastRun": "{status} at {time}",
+      "runNow": "Run now",
+      "pause": "Pause",
+      "resume": "Resume",
+      "adjust": "Adjust {name}",
+      "noDelete": "Declared schedules are not deleted from the panel: they go away when the app removes the declaration and is updated. Here you pause, run right away and adjust timezone and policies.",
+      "done": {
+        "runNow": "{name} was queued and starts in a moment.",
+        "pause": "{name} is paused.",
+        "resume": "{name} is running again.",
+        "adjust": "Adjustments to {name} saved."
+      },
+      "failed": "Couldn't finish on {name}: {message}",
+      "confirm": {
+        "pause": {
+          "title": "Pause {name}?",
+          "consequence": "The Play stops calling {route} until you resume; while paused, the schedule creates no runs.",
+          "confirm": "Pause schedule"
+        },
+        "resume": {
+          "title": "Resume {name}?",
+          "consequence": "The Play calls {route} again on the next beat, following the missed-run policy.",
+          "confirm": "Resume schedule"
+        }
+      },
+      "empty": {
+        "title": "{app} declares no schedules",
+        "hint": "To ask for background work, the app declares its schedules in the manifest. The Play then calls each route on time, with its own secret, history and limits.",
+        "example": "Declaration example",
+        "exampleHint": "manifest 2.1 excerpt"
+      },
+      "manifest": {
+        "title": "How the app declared it",
+        "hint": "excerpt of the app's manifest"
+      },
+      "adjustDrawer": {
+        "title": "Adjust {name}",
+        "context": "{app} · manifest schedule",
+        "close": "Close",
+        "expression": "The time {cron} comes from the manifest. Changing it is the app developer's job; here you adjust how the Play keeps the schedule on this VPS.",
+        "timezone": "Schedule timezone",
+        "timezoneHint": "The database stores everything in UTC; the timezone only decides when \"every day at 03:30\" happens.",
+        "missed": {
+          "legend": "When a beat is missed",
+          "skip": "Skip",
+          "skipHint": "ignores what should have run while the Play was away",
+          "catch_up_once": "Catch up once",
+          "catch_up_onceHint": "runs once when the Play is back, however many were missed",
+          "run_all": "Run all",
+          "run_allHint": "runs each missed run, in order"
+        },
+        "overlap": {
+          "legend": "When the previous one is still running",
+          "skip": "Skip",
+          "skipHint": "does not start another; records the run as skipped",
+          "queue": "Queue",
+          "queueHint": "waits for the previous one to finish and runs next"
+        },
+        "cancel": "Cancel",
+        "save": "Save adjustments",
+        "saving": "Saving…"
+      }
+    },
+    "confirm": {
+      "cancel": "Cancel",
+      "working": "Please wait…"
+    },
+    "states": {
+      "loading": {
+        "title": "Loading…",
+        "hint": "Fetching the latest data from the core."
+      },
+      "empty": {
+        "title": "Nothing here yet",
+        "hint": "Once a system task or an app schedule runs, the run shows up here."
+      },
+      "error": {
+        "title": "Could not read the data",
+        "hint": "The core did not answer. Try again; if it persists, check that the service is up.",
+        "retry": "Try again"
+      },
+      "noResults": {
+        "title": "No runs match these filters",
+        "hint": "Loosen a filter or clear them all to see the whole list.",
+        "clear": "Clear filters"
+      }
+    },
+    "runs": {
+      "page": {
+        "title": "Runs",
+        "subtitle": "Everything the Play ran on its own on this VPS, with the result of each time.",
+        "heartbeatLink": "Heartbeat"
+      },
+      "blocks": {
+        "label": "Background work summary",
+        "unavailable": "no reading from the core",
+        "heartbeat": {
+          "eyebrow": "Heartbeat",
+          "state": {
+            "beating": "Beating",
+            "late": "Late",
+            "stopped": "Stopped",
+            "unknown": "No reading"
+          },
+          "missed": "{count} beats missed in the last 24 h"
+        },
+        "schedules": {
+          "eyebrow": "App schedules",
+          "count": "schedules across {apps} apps",
+          "nextHour": "{count} runs expected in the next hour",
+          "none": "No app has declared a schedule yet."
+        },
+        "queues": {
+          "eyebrow": "Queues",
+          "waiting": "items waiting",
+          "none": "No app has declared a queue yet.",
+          "stopped": "{count} queues without a running worker",
+          "declared": "{count} queues declared by the apps"
+        }
+      },
+      "status": {
+        "queued": "queued",
+        "running": "running",
+        "succeeded": "ok",
+        "retrying": "retrying",
+        "failed": "failed",
+        "timed_out": "timed out",
+        "skipped": "skipped",
+        "missed": "missed",
+        "cancelled": "cancelled"
+      },
+      "filters": {
+        "label": "Filter runs",
+        "status": "State",
+        "origin": "Origin",
+        "app": "App",
+        "text": "Text",
+        "any": "All",
+        "anyApp": "All apps",
+        "textPlaceholder": "schedule, route or output",
+        "origins": {
+          "app": "app schedule",
+          "system": "system task"
+        }
+      },
+      "list": {
+        "title": "Runs",
+        "showing": "Showing {shown} of {total}",
+        "newer": "{count} new runs · show",
+        "loadMore": "Load {count} more",
+        "loadingMore": "Loading…",
+        "attempt": "attempt {attempt} of {max}",
+        "origins": {
+          "system": "system task"
+        }
+      },
+      "detail": {
+        "title": "Run",
+        "close": "Close",
+        "context": "run {id} · {origin}",
+        "origin": "Origin",
+        "origins": {
+          "app": "schedule declared in the manifest",
+          "system": "system task"
+        },
+        "app": "App",
+        "target": "Target",
+        "start": "Start",
+        "duration": "Duration",
+        "notFinished": "not finished yet",
+        "attempt": "Attempt",
+        "attemptOf": "{attempt} of {max}",
+        "policies": "Policies",
+        "policyLine": "missed: {missed} · overlap: {overlap}",
+        "missed": {
+          "catch_up_once": "catch up once",
+          "skip": "skip",
+          "run_all": "run all"
+        },
+        "overlap": {
+          "skip": "skip",
+          "queue": "queue"
+        },
+        "output": "Output",
+        "truncated": "The output went over this run’s limit; the final part was kept.",
+        "noOutput": "This run left no output.",
+        "retry": "Retry now",
+        "cancel": "Cancel run",
+        "copy": "Copy output",
+        "copied": "Output copied.",
+        "copyFailed": "Could not copy; select the output text and copy it by hand.",
+        "retried": "Retry queued: run {id}.",
+        "cancelled": "Run {id} cancelled.",
+        "commandFailed": "The core refused: {message}",
+        "confirmCancel": {
+          "title": "Cancel {name}?",
+          "consequence": "The run stops now and is recorded as cancelled. The schedule’s next occurrence runs as usual.",
+          "confirm": "Cancel run"
+        }
+      }
+    },
+    "attention": {
+      "eyebrow": "Needs you",
+      "countOne": "item",
+      "countOther": "items",
+      "empty": "Nothing needs you right now. Final failures, stopped workers and HTTP-only domains show up here.",
+      "kinds": {
+        "run_failed": {
+          "title": "{target} failed for good",
+          "metaApp": "{app} · app schedule",
+          "metaSystem": "system task"
+        },
+        "worker_crash_loop": {
+          "title": "{target} stopped: restarts in a row",
+          "meta": "{app} · worker"
+        },
+        "domain_http_only": {
+          "title": "{target} is still HTTP-only",
+          "meta": "certificate · the Play keeps trying to issue it"
+        }
+      },
+      "actions": {
+        "retry": "Retry",
+        "view_output": "View output",
+        "view_task": "View task",
+        "restart": "Restart",
+        "keep_stopped": "Keep stopped",
+        "view_logs": "View logs"
+      },
+      "retried": "Retry queued: run {id}.",
+      "commandFailed": "The core refused: {message}",
+      "workerDecided": {
+        "restart": "{name} is running again. If it falls 5 times in 60 s, the Play stops it once more.",
+        "keep_stopped": "{name} stays stopped. Its queue waits until you start it again."
+      }
+    },
+    "limits": {
+      "title": "Limits of {app}",
+      "context": "background work · app limits",
+      "intro": "Limits protect the VPS from an app that declares too many schedules or fires runs in parallel. They apply to the manifest schedules and, later, to the schedules created by the app’s customers.",
+      "maxSchedules": "Maximum schedules",
+      "maxSchedulesHint": "In use: {inUse}. From 1 to 50.",
+      "minInterval": "Minimum interval between runs",
+      "minIntervalOption": "{minutes} minutes",
+      "minIntervalBeat": "1 minute (the heartbeat pace)",
+      "minIntervalHint": "Schedules more frequent than this are paused by the limit.",
+      "maxConcurrentRuns": "Concurrent runs",
+      "maxConcurrentRunsHint": "Each run uses memory from the app’s 512 MB limit. From 1 to 10.",
+      "pausedByLimit": "{count, plural, one {# schedule is paused by the limit.} other {# schedules are paused by the limit.}}",
+      "loading": "Reading the app limits…",
+      "loadError": "Could not read the app limits: {message}",
+      "saveError": "Could not save the limits: {message}",
+      "saved": "Limits saved.",
+      "cancel": "Cancel",
+      "close": "Close",
+      "save": "Save limits",
+      "saving": "Saving…",
+      "errors": {
+        "notInteger": "Use a whole number from 1 to {max}.",
+        "outOfRange": "Use a number from 1 to {max}.",
+        "belowDeclared": "The app already declares {inUse} schedules; the maximum cannot go below that.",
+        "notAllowed": "Choose 1, 5 or 15 minutes."
+      }
+    },
+    "workers": {
+      "title": "App workers",
+      "commandLine": "{command} · supervised by PM2",
+      "columns": {
+        "worker": "Worker",
+        "memory": "Memory",
+        "restarts": "Restarts",
+        "state": "State"
+      },
+      "state": {
+        "running": "running",
+        "stopped": "stopped",
+        "crash_loop": "stopped by crash loop"
+      },
+      "restart": "Restart",
+      "start": "Start again",
+      "stop": "Stop",
+      "confirm": {
+        "restart": {
+          "title": "Restart {name}?",
+          "consequence": "PM2 ends the process and starts it again. If it falls 5 times in 60 s, the Play stops the worker and tells you.",
+          "confirm": "Restart worker"
+        },
+        "start": {
+          "title": "Start {name} again?",
+          "consequence": "It runs again and goes back to consuming its queue. If it falls 5 times in 60 s again, the Play stops the worker once more and tells you.",
+          "confirm": "Start worker"
+        },
+        "stop": {
+          "title": "Stop {name}?",
+          "consequence": "PM2 ends the process. The queue it consumes waits until you start it again.",
+          "confirm": "Stop worker"
+        }
+      },
+      "done": {
+        "restart": "{name} restarted.",
+        "start": "{name} is running again.",
+        "stop": "{name} stopped. It stays that way until you start it again."
+      },
+      "failed": "Could not change {name}: {message}",
+      "loadError": "Could not read the workers: {message}",
+      "crashLoopNote": "The Play stopped a worker after 5 restarts in 60 s, the crash-loop rule. Its queue stays stopped until you start it again.",
+      "noDelete": "Workers come from the app manifest: to add or remove one, publish a new version.",
+      "empty": {
+        "title": "No workers declared",
+        "hint": "Workers are portless background processes, like the one that keeps WhatsApp by QR connected. {app} declared none."
+      },
+      "logs": {
+        "open": "Logs",
+        "subtitle": "worker logs · last lines",
+        "loading": "Reading the last lines…",
+        "empty": "The worker has not written anything yet.",
+        "error": "Could not read the logs: {message}",
+        "refresh": "Refresh",
+        "close": "Close"
+      }
+    },
+    "queues": {
+      "title": "App queues",
+      "consumer": {
+        "route": "consumed by route {target}",
+        "worker": "consumed by worker {target}",
+        "other": "consumed by {target}"
+      },
+      "columns": {
+        "queue": "Queue",
+        "waiting": "Waiting",
+        "state": "State"
+      },
+      "waiting": "{count} items",
+      "state": {
+        "active": "consuming",
+        "paused": "paused",
+        "worker_down": "worker down"
+      },
+      "pause": "Pause consumption",
+      "resume": "Resume consumption",
+      "reprocess": "Reprocess failures",
+      "purge": "Purge",
+      "discard": "Discard",
+      "deadTitle": "{count} definitive failures",
+      "deadTitleOne": "1 definitive failure",
+      "deadLine": "{at} · {item} · {error}",
+      "confirm": {
+        "pause": {
+          "title": "Pause consumption of {name}?",
+          "consequence": "New items keep entering the queue, but nobody consumes them until you resume.",
+          "confirm": "Pause consumption"
+        },
+        "resume": {
+          "title": "Resume consumption of {name}?",
+          "consequence": "The {count} waiting items are delivered to the declared consumer again.",
+          "confirm": "Resume consumption"
+        },
+        "discard": {
+          "title": "Discard this item?",
+          "consequence": "{item} leaves the {name} queue for good. Only this item leaves; the other failures stay.",
+          "confirm": "Discard item"
+        },
+        "purge": {
+          "title": "Purge {name}?",
+          "consequence": "The {count} waiting items are deleted and cannot be recovered. Use it when the queue filled up with items that no longer make sense.",
+          "confirm": "Purge queue"
+        }
+      },
+      "done": {
+        "pause": "Queue {name} paused.",
+        "resume": "Queue {name} consuming again.",
+        "reprocess": "The failures went back to the {name} queue.",
+        "discard": "Item discarded from {name}.",
+        "purge": "Queue {name} purged: {count} items deleted."
+      },
+      "failed": "Could not change {name}: {message}",
+      "loadError": "Could not read the queues: {message}",
+      "workerDownNote": "A queue is stopped because the worker that consumes it is down. Start the worker again in the Workers tab.",
+      "noDelete": "Queues come from the app manifest: to add or remove one, publish a new version.",
+      "empty": {
+        "title": "No queues declared",
+        "hint": "{app} does not use Play queues. When an app declares a queue, it shows here with the waiting items and the failures."
+      }
+    }
+  },
+  "workbench": {
+    "title": "Workbench",
+    "subtitle": "See and fix the data of this Play's apps. Every database opens protected; writing asks for the database name and a confirmation from whoever is in the panel.",
+    "engines": {
+      "mariadb": "MariaDB",
+      "mysql": "MySQL",
+      "postgresql": "PostgreSQL"
+    },
+    "tree": {
+      "label": "Databases the Play knows",
+      "origins": "Origins",
+      "origin": {
+        "play_server": "Play's server · {engine} {version}",
+        "play_server_unversioned": "Play's server · {engine}",
+        "managed_server": "{engine} · installed by the Play",
+        "container": "Container · created before the servers",
+        "external": "External connection"
+      },
+      "standalone": "standalone, no app",
+      "app": "app {slug}",
+      "protected": "Protected",
+      "unlocked": "Writing unlocked",
+      "hidden": "Hidden: {names}. The workbench does not open system databases.",
+      "hiddenShort": "Hidden: the panel's and the Auth's databases.",
+      "select": "Database",
+      "noDatabases": "No app of this Play has a database yet.",
+      "tablesLoading": "Reading the tables…",
+      "noTables": "No table in this database.",
+      "tablesError": "Could not read the tables: {message}",
+      "rowsEstimate": "~{count}",
+      "view": "view",
+      "openTable": "Open {table} in a tab",
+      "showDetail": "Columns, keys and indexes of {table}",
+      "detailLoading": "Reading the structure…",
+      "columns": "Columns",
+      "primaryKey": "Primary key",
+      "foreignKeys": "Foreign keys",
+      "indexes": "Indexes",
+      "notNull": "not null",
+      "nullable": "null",
+      "defaultValue": "default {value}",
+      "unique": "unique",
+      "none": "none"
+    },
+    "seal": {
+      "protected": "Protected · read only",
+      "protectedText": "Every query runs in a read-only transaction, rolled back at the end.",
+      "origin": {
+        "play_server": "Play's server ({engine})",
+        "managed_server": "{engine} installed by the Play",
+        "container": "managed container ({engine}, legacy)",
+        "external": "external connection at {host} ({engine})"
+      },
+      "unlock": "Unlock writing",
+      "unlocked": "Writing unlocked",
+      "unlockedText": "Commands that write run on {database}, and the grid cells are editable. Everything goes to the audit trail.",
+      "remaining": "Time left of unlocked writing",
+      "lock": "Back to protected",
+      "expired": "The writing window ended: {database} is protected again. Pending edits were discarded.",
+      "unlockedToast": "Writing unlocked on {database} for 10 minutes.",
+      "lockedToast": "Back in protected mode."
+    },
+    "tabs": {
+      "label": "Query tabs",
+      "add": "New query tab",
+      "close": "Close tab {name}",
+      "untitled": "Query {n}"
+    },
+    "editor": {
+      "label": "SQL for {database}"
+    },
+    "run": "Run",
+    "cancel": "Cancel",
+    "shortcut": "Ctrl + Enter",
+    "limits": "limit: 500 rows · 1 MB · 30 s per command",
+    "running": "Running on {database}…",
+    "result": {
+      "summary": "{rows, plural, =1 {# row} other {# rows}} · {ms} ms",
+      "cutRows": "cut at the 500-row limit",
+      "cutBytes": "cut at the 1 MB limit",
+      "oversized": "{count, plural, =1 {# cell above 64 KB shows} other {# cells above 64 KB show}} only its size",
+      "readOnlyCells": "read-only cells",
+      "csv": "Export CSV",
+      "csvDone": "CSV downloaded and recorded in the audit trail.",
+      "empty": "The query returned no rows",
+      "emptyText": "The command ran without error, but no row matches the filter.",
+      "nothingYet": "Nothing run in this tab yet",
+      "nothingYetText": "Write a SELECT and run it. A table from the tree also opens here with its first rows.",
+      "cancelled": "Query cancelled",
+      "cancelledText": "The server interrupted the command. Nothing was changed.",
+      "timeout": "The command passed 30 s and was interrupted; nothing was changed",
+      "timeoutText": "Narrow the query with WHERE or LIMIT and run it again.",
+      "error": "The server refused the command",
+      "oversizedCell": "{size} · too large to show",
+      "null": "NULL",
+      "cardsNote": "On a narrow screen, the grid becomes read-only cards.",
+      "unavailable": "This database could not be opened",
+      "failed": "The panel could not reach the core: {message}",
+      "written": "{count, plural, =1 {# row changed} other {# rows changed}} in {table}",
+      "writtenDdl": "{statement} ran",
+      "writtenText": "Ran in {ms} ms on {database}. The audit trail recorded the command, who ran it and when, without the rows."
+    },
+    "refused": {
+      "protectedTitle": "{word} refused: the database is protected",
+      "protectedText": "In protected mode only reads reach the server. Commands that change {database} need writing unlocked.",
+      "systemTitle": "System database",
+      "systemText": "The workbench does not open the panel's and the Auth's databases ({names}) nor the server's user tables and schemas. The command was not sent.",
+      "classTitle": "{word} refused",
+      "classes": {
+        "database": "creating or dropping a database does not run in the workbench",
+        "user": "creating, altering or dropping a user does not run in the workbench",
+        "privilege": "GRANT and REVOKE do not run in the workbench",
+        "server": "server commands do not run in the workbench",
+        "file": "reading or writing a server file does not run in the workbench",
+        "procedure": "calling a procedure or function does not run in the workbench",
+        "extension": "creating an extension does not run in the workbench",
+        "transaction": "every command commits its own transaction; BEGIN, COMMIT and LOCK do not run in the workbench",
+        "multiple": "a tab runs one command at a time",
+        "empty": "there is no command to send",
+        "unknown": "the workbench does not recognize this command and does not send it"
+      },
+      "serverView": "Databases and users are managed in the Server view.",
+      "notSent": "The command was not sent."
+    },
+    "unavailable": {
+      "credential_missing": "The app has no DATABASE_URL in its .env; without its credential the workbench does not open this database.",
+      "credential_mismatch": "The app's DATABASE_URL no longer points at this database with the app's user, and the workbench does not open it with another credential.",
+      "system_credential": "This database's credential is the panel's own; the workbench never uses it.",
+      "container_unpublished": "This database's container publishes no local port; the workbench cannot reach it.",
+      "needs_install_rerun": "The Play's PostgreSQL role cannot create users. Run install.sh again to open this database."
+    },
+    "states": {
+      "connecting": "Connecting to the Play's server…",
+      "emptyTitle": "No database to open yet",
+      "emptyText": "The workbench shows the databases the Play created or knows: the apps' ones, the container ones and the registered external connections. Install an app that uses a database and it shows up here.",
+      "installFromCatalog": "Install from the Catalog",
+      "viewServers": "See the servers",
+      "unreachableTitle": "The database's server did not answer",
+      "unreachableText": "The server at {host}:{port} refused the connection at {time}. The apps that use this server have no database right now either. The Services page shows its state.",
+      "retry": "Try again",
+      "viewServer": "See the server",
+      "catalogErrorTitle": "Could not read the databases",
+      "catalogErrorText": "The core did not answer the workbench: {message}"
+    },
+    "reauth": {
+      "unlockTitle": "Unlock writing on {database}?",
+      "unlockText": "For 10 minutes, UPDATE, INSERT, DELETE and structure changes run on this database, in this session only, and the grid cells are editable. Every command that writes goes to the audit trail. After that, the database is protected again by itself.",
+      "unlockSubmit": "Unlock for 10 minutes",
+      "nameLabel": "Type the database name to confirm",
+      "nameMismatch": "The name does not match. Type {name}.",
+      "codeLabel": "Authenticator app code",
+      "codeHelp": "2FA is on for this installation: the 6-digit code (or a recovery code) is enough.",
+      "codeRequired": "Type the authenticator app code.",
+      "codeInvalid": "Invalid code. Try again or use a recovery code.",
+      "passwordLabel": "Your aioson.com account password",
+      "passwordHelp": "Without 2FA, the password is checked at aioson.com, as at login.",
+      "passwordRequired": "Type your password.",
+      "passwordInvalid": "Wrong password. On the fifth wrong attempt in 15 minutes, new attempts pause for 15 minutes.",
+      "limited": "Too many attempts. New attempts pause until {time}. Login keeps working.",
+      "unavailable": "Your password could not be checked now: aioson.com did not answer. Nothing was unlocked. Turn on 2FA in Settings to unlock without depending on aioson.com.",
+      "failed": "Could not unlock now. Nothing was unlocked.",
+      "failedWith": "Could not unlock now: {message}",
+      "cancel": "Cancel",
+      "checking": "Checking…",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
+    },
+    "confirm": {
+      "allRowsTitle": "{statement} without WHERE on {table}?",
+      "allRowsText": "The {statement} reaches all {count} rows of {table}. The workbench does not undo it once confirmed.",
+      "writeTitle": "Run {statement} on {table}?",
+      "writeText": "The command runs in a transaction of its own on {database}, committed when it ends.",
+      "dropTitle": "Drop the table {table}?",
+      "dropText": "The table and its {count} rows leave {database}. The workbench does not undo it, and the app may break if it still uses the table.",
+      "truncateTitle": "Empty the table {table}?",
+      "truncateText": "The {count} rows leave {database}. The workbench does not undo it.",
+      "removedUnknown": "The rows leave {database}. The workbench does not undo it.",
+      "dropAction": "Drop table",
+      "truncateAction": "Empty table",
+      "ddlTitle": "Run {statement}?",
+      "ddlText": "The structure change runs on {database} and commits at once.",
+      "run": "Run",
+      "audit": "The audit trail records who ran it, when and the table — never the SQL text or the values.",
+      "cancel": "Cancel",
+      "notSent": "Nothing was sent to the database."
+    },
+    "edit": {
+      "needsUnlock": "Unlock writing to edit cells",
+      "needsUnlockText": "With the database protected, the grid is read-only.",
+      "conflictTitle": "Rows changed since they were read",
+      "conflictText": "The rows {keys} changed or vanished since the grid read them. Nothing was applied. Reload and edit again.",
+      "reload": "Reload",
+      "pending": "{count, plural, =1 {# pending edit} other {# pending edits}}",
+      "pendingIn": "in {table}. Nothing changed in the database yet.",
+      "discard": "Discard",
+      "apply": "Apply edits",
+      "howTo": "Double-click a cell (or press Enter) to edit. Changes reach the database only when you apply them.",
+      "applyTitle": "Apply {count, plural, =1 {# edit} other {# edits}} to {table}?",
+      "applyText": "The rows change now in {database}, in one transaction. If any changed since it was read, nothing is applied. The audit trail records who changed what columns and when, without the values.",
+      "applyFailed": "The edits were not applied: {message}",
+      "applied": "{count, plural, =1 {# row updated} other {# rows updated}} in {table}. Recorded in the audit trail."
+    },
+    "saved": {
+      "saveCta": "Save query",
+      "drawerTitle": "Saved queries",
+      "drawerContext": "{count, plural, =0 {no queries} =1 {# query} other {# queries}} · kept in the Play database",
+      "close": "Close",
+      "loading": "Reading the library…",
+      "loadFailed": "Could not read the queries: {message}",
+      "emptyTitle": "No saved queries",
+      "emptyText": "Use \"Save query\" in the editor to keep a SELECT you run often.",
+      "databaseGone": "a database the Play no longer knows",
+      "open": "Open",
+      "renameNamed": "Rename {name}",
+      "removeNamed": "Delete {name}",
+      "saveTitle": "Save query",
+      "saveText": "It goes to the query library, kept in the Play database, to open again in any tab.",
+      "renameTitle": "Rename \"{name}\"",
+      "nameLabel": "Name",
+      "nameHelp": "Required, up to {max} characters, not the same as another name.",
+      "database": "Database: {database}.",
+      "nameRequired": "Give the query a name.",
+      "nameTooLong": "Use up to {max} characters.",
+      "nameTaken": "A query with this name already exists.",
+      "failed": "Could not save now.",
+      "cancel": "Cancel",
+      "update": "Update {name}",
+      "saveAsNew": "Save as new",
+      "save": "Save",
+      "rename": "Rename",
+      "savedToast": "Query \"{name}\" saved.",
+      "renamedToast": "Query renamed to \"{name}\".",
+      "updatedToast": "Query \"{name}\" updated.",
+      "removedToast": "Query \"{name}\" deleted.",
+      "removeFailed": "Could not delete the query.",
+      "removeTitle": "Delete the query \"{name}\"?",
+      "removeText": "It leaves the library. Tabs already open with it stay as they are.",
+      "remove": "Delete query"
+    },
+    "serverView": "Server view",
+    "redis": {
+      "breadcrumb": "Workbench",
+      "title": "Redis",
+      "subtitle": "The apps' keys on the cache and queue servers. Each app only sees its own prefix.",
+      "services": "Services",
+      "serversLabel": "Redis server",
+      "servers": {
+        "cache": "Cache",
+        "queue": "Queue"
+      },
+      "serverNames": {
+        "cache": "cache",
+        "queue": "queue"
+      },
+      "prefixLabel": "App prefix",
+      "empty": {
+        "vpsTitle": "This Play has no Redis yet",
+        "vpsBody": "The cache and queue Redis servers are installed on the Services page. Then the Play creates the Redis of each app that declares REDIS_URL.",
+        "vpsCta": "Go to Services",
+        "legacyTitle": "This VPS was installed before the Redis servers",
+        "legacyBody": "Run install.sh again so the Play can install Redis; it then shows on Services.",
+        "imageTitle": "This instance has no Redis",
+        "imageBody": "Here the apps use an external Redis, which the workbench does not open.",
+        "noAppsTitle": "No app uses Redis yet",
+        "noAppsBody": "The Play creates an app's Redis when its .env.example declares REDIS_URL.",
+        "serverTitle": "The {server} Redis is not installed",
+        "serverBody": "Install it on the Services page to see the apps' keys on it."
+      },
+      "metrics": {
+        "label": "Server metrics",
+        "keys": "Keys on the server",
+        "keysPrefix": "{count} with the prefix {prefix}",
+        "keysPrefixCapped": "more than {count} with the prefix {prefix}",
+        "memory": "Memory",
+        "memoryValue": "{used} of {max}",
+        "memoryNoCap": "{used}, no cap",
+        "memoryMeter": "Memory used",
+        "hits": "Cache hits",
+        "hitsNone": "no reads yet",
+        "hitsSince": "since the server last started",
+        "jobs": "BullMQ jobs",
+        "jobsWaiting": "{count} waiting",
+        "jobsFailed": "{count} failed",
+        "cap": "At the cap",
+        "policy": {
+          "evicts_lru": "deletes the least used",
+          "never_evicts": "never deletes on its own",
+          "other": "follows the configured policy"
+        },
+        "persistence": {
+          "aof": "writes to disk every second (AOF)",
+          "none": "does not write to disk"
+        },
+        "unavailable": "Could not read the metrics right now.",
+        "queueWarningTitle": "The queue is at {percent}% of its cap",
+        "queueWarningBody": "This server never deletes keys on its own: at the cap, new writes fail and the apps stop queuing. Retry or discard the failed jobs, or raise the cap on Services."
+      },
+      "seal": {
+        "protected": "Protected",
+        "protectedText": "Reading is open. To change a TTL, delete or empty, unlock writing on",
+        "onServer": "on the {server} server",
+        "unlock": "Unlock writing",
+        "unlocked": "Writing unlocked",
+        "unlockedText": "You can change TTLs, delete and empty {prefix} on the {server} server. Everything goes to the audit.",
+        "remaining": "Time left of unlocked writing",
+        "lock": "Back to protected",
+        "dialogTitle": "Unlock writing on {prefix} on the {server} server?",
+        "dialogText": "For 10 minutes you can delete keys, change TTLs, empty the prefix and run write commands in the console. Everything goes to the audit.",
+        "submit": "Unlock for 10 minutes",
+        "closed": "Writing on {prefix} went back to protected.",
+        "opened": "Writing unlocked on {prefix} for 10 minutes."
+      },
+      "keys": {
+        "search": "Search key",
+        "searchPlaceholder": "session:",
+        "type": "Type",
+        "allTypes": "all",
+        "listLabel": "The prefix's keys",
+        "noTtl": "no TTL",
+        "emptyTitle": "No key with the prefix {prefix}",
+        "emptyBody": "The app has not written anything on this server yet, or the prefix was emptied. Keys show up here as soon as the app writes.",
+        "noMatch": "No key with this filter.",
+        "count": "{count, plural, one {# key} other {# keys}} · read by SCAN, 200 at a time",
+        "more": "Load more",
+        "loading": "Reading the keys…",
+        "failed": "Could not read the keys right now."
+      },
+      "value": {
+        "chooseTitle": "Pick a key",
+        "chooseBody": "Its value shows here by type: text, hash, list, set or sorted set.",
+        "ttl": "TTL",
+        "noExpiry": "no expiry",
+        "server": "Server",
+        "size": "Size",
+        "truncated": "Showing the first 256 KB of {size}.",
+        "items": "Showing {shown} of {total} items.",
+        "missing": "The key no longer exists.",
+        "loading": "Reading the value…",
+        "failed": "Could not read the value right now.",
+        "editTtl": "Edit TTL",
+        "delete": "Delete key",
+        "needsSeal": "Deleting and changing the TTL need writing unlocked at the top.",
+        "field": "Field",
+        "valueColumn": "Value",
+        "member": "Member",
+        "score": "Score"
+      },
+      "ttl": {
+        "title": "TTL of {key}",
+        "label": "Seconds until it expires",
+        "help": "From 1 second to 30 days (2592000 seconds).",
+        "none": "No expiry",
+        "invalid": "Use a whole number from 1 to 2592000 seconds.",
+        "save": "Save TTL",
+        "saving": "Saving…",
+        "saved": "TTL of {key} updated."
+      },
+      "delete": {
+        "title": "Delete {key}?",
+        "text": "The key goes away at once. Its value is kept for 10 seconds so you can undo; after that it does not come back.",
+        "confirm": "Delete key",
+        "deleting": "Deleting…",
+        "done": "Key {key} deleted. Its value is kept for 10 s to undo.",
+        "undo": "Undo",
+        "undone": "Key {key} is back."
+      },
+      "flush": {
+        "bar": "administrator actions; the Play writes a dump before emptying",
+        "prefixCta": "Empty {prefix} on this server",
+        "serverCta": "Empty the whole server (every app)",
+        "prefixTitle": "Empty {prefix} on the {server} server?",
+        "prefixText": "Deletes the prefix's {count} keys on this server. First the Play writes a dump of the prefix and keeps it 7 days. The other apps are not touched.",
+        "prefixTextQueue": "Deletes the prefix's {count} keys on this server, including {waiting} waiting and {failed} failed jobs. First the Play writes a dump of the prefix and keeps it 7 days. The other apps are not touched.",
+        "serverTitle": "Empty the whole {server} server?",
+        "serverTextCache": "Deletes the keys of every app on this server, not only {prefix}. The apps rebuild their cache little by little, slower for a while. First the Play writes a dump of the server and keeps it 7 days.",
+        "serverTextQueue": "Deletes the keys of every app on this server, not only {prefix}. Every app's waiting and failed jobs are lost. First the Play writes a dump of the server and keeps it 7 days.",
+        "typePrompt": "Type",
+        "mismatch": "The name does not match. Type {name}.",
+        "confirmPrefix": "Dump and empty",
+        "confirmServer": "Dump and empty everything",
+        "running": "Writing the dump…",
+        "donePrefix": "Dump saved in /opt/aioson/play-online/dumps/{file} (7 days). {count} keys deleted.",
+        "doneServer": "Dump saved in /opt/aioson/play-online/dumps/{file} (7 days). The {server} server is empty.",
+        "needsSeal": "Unlock writing before emptying the server.",
+        "typePromptSuffix": "to confirm"
+      },
+      "console": {
+        "label": "Console · read commands, and write commands with writing unlocked",
+        "input": "Redis command",
+        "placeholder": "TTL session:8f2c1a",
+        "send": "Send",
+        "intro": "Commands run with the app's user and only reach {prefix}*. CONFIG, ACL, SHUTDOWN, AUTH, HELLO, KEYS, MONITOR and subscriptions are refused. FLUSHDB does not run as the app: it opens the confirmation of emptying the whole server, an administrator action.",
+        "refused": {
+          "reserved": "(refused) {command} does not run in the workbench.",
+          "keys": "(refused) KEYS does not run in the workbench. Use SCAN.",
+          "not_allowed": "(refused) {command} is not on the console's allow-list.",
+          "outside_prefix": "(refused) the key is outside the prefix {prefix}",
+          "write_locked": "(refused) {command} writes. Unlock writing at the top to run it.",
+          "arguments": "(error) {command} is missing arguments",
+          "unbalanced_quotes": "(error) unclosed quotes",
+          "too_long": "(error) the command is longer than 500 characters",
+          "empty": "(error) empty command"
+        },
+        "confirmFlush": "Opening the confirmation of emptying the server."
+      },
+      "errors": {
+        "write_locked": "Writing went back to protected. Unlock it again to go on.",
+        "key_missing": "The key no longer exists.",
+        "key_outside_prefix": "The key is outside this app's prefix.",
+        "undo_expired": "The 10 seconds to undo are over.",
+        "key_exists": "A new key with the same name exists; it is never overwritten.",
+        "key_expired": "The key would have expired in the meantime; it does not come back.",
+        "credential_unavailable": "The app's .env does not name its Redis user on this server; the console does not open.",
+        "server_unreachable": "The Redis server did not answer. Check it on Services.",
+        "not_found": "This prefix or server no longer exists. Reload the page.",
+        "typed_name_mismatch": "The typed name does not match.",
+        "ttl_invalid": "Use a whole number from 1 to 2592000 seconds.",
+        "failed": "That did not work. Try again.",
+        "dumpFailed": {
+          "disk_full": "The dump failed: the Play disk is full. Nothing was deleted. Free some space and try again.",
+          "server_unreachable": "The dump failed: the Redis server did not answer. Nothing was deleted.",
+          "failed": "The dump failed, so nothing was deleted. Try again."
+        }
+      },
+      "unavailable": "Could not read the Redis servers right now. Reload the page in a moment."
+    }
+  },
+  "serverView": {
+    "title": "Server view",
+    "subtitle": "The server's databases and users, with each one's permissions. The panel's and the Auth's databases do not show here, and commands that name them are refused.",
+    "breadcrumb": "Path",
+    "workbench": "Workbench",
+    "services": "Services",
+    "loading": "Reading the server…",
+    "loadFailed": "Could not read the server: {message}",
+    "serversLabel": "Server",
+    "sectionsLabel": "Section",
+    "playServer": "The Play's {engine}",
+    "installedServer": "{engine} {version}",
+    "deniedTitle": "Confirm who you are to open the server view",
+    "deniedText": "Databases and users are created and deleted here: {databases, plural, one {# database} other {# databases}} and {users, plural, one {# user} other {# users}} on this server. That is why the panel asks for the confirmation again. It lasts 10 minutes on this screen.",
+    "confirmAndOpen": "Confirm and open",
+    "reauthTitle": "Open the server view",
+    "reauthText": "Databases and users are created and deleted here. The confirmation lasts 10 minutes on this screen, in this session only.",
+    "unlockedToast": "Password confirmed for 10 minutes.",
+    "unlockedToastTotp": "Identity confirmed for 10 minutes.",
+    "expired": "The confirmation expired. Confirm again to continue.",
+    "remaining": "Time left of the confirmation",
+    "sections": {
+      "databases": "Databases",
+      "users": "Users"
+    },
+    "hidden": "Hidden and refused: the databases {databases} and the users {users}.",
+    "actions": "Actions",
+    "cancel": "Cancel",
+    "close": "Close",
+    "failed": "Could not finish now. Try again.",
+    "dumpCause": {
+      "disk_full": "The dump failed: the Play disk is full. Nothing was removed. Free some space and try again.",
+      "server_unreachable": "The dump failed: the database server did not answer. Nothing was removed. Check the server in Services and try again.",
+      "client_version": "The dump failed: the Play dump tool is older than the server. Nothing was removed. Update mariadb-client or postgresql-client.",
+      "client_missing": "The dump failed: the dump tool is not installed on the Play. Nothing was removed. Run the installer again.",
+      "failed": "The dump failed, so nothing was removed. Try again."
+    },
+    "databases": {
+      "intro": "App databases leave when the app is uninstalled. Only standalone databases are deleted here, and the Play writes a dump first.",
+      "create": "Create database",
+      "tableLabel": "Databases",
+      "columns": {
+        "name": "Database",
+        "app": "App",
+        "size": "Size",
+        "tables": "Tables"
+      },
+      "noApp": "no app",
+      "openWorkbench": "Open in the workbench",
+      "drop": "Delete",
+      "dropNamed": "Delete the database {name}",
+      "dumping": "writing dump",
+      "emptyTitle": "No databases on this server",
+      "emptyText": "Create a standalone database or install an app that uses this server.",
+      "createTitle": "Create a database on {server}",
+      "createText": "A standalone database, with no app. For a user to enter it, create the user in the Users tab.",
+      "nameLabel": "Database name",
+      "nameHelp": "Lowercase letters, digits and _; starts with a letter; up to 64 characters.",
+      "nameRequired": "Give the database a name.",
+      "namePattern": "Use only lowercase letters, digits and _, starting with a letter.",
+      "nameTooLong": "Use up to {max} characters.",
+      "nameReserved": "This name is reserved for the system.",
+      "nameTaken": "A database with this name already exists.",
+      "created": "Database {name} created.",
+      "appTitle": "{name} is the database of the app {app}",
+      "appText": "App databases leave when the app is uninstalled, so the app is never left without one halfway. To delete this database, uninstall {app} from its page; the confirmation there names the database.",
+      "goToApp": "Go to {app}",
+      "dropTitle": "Delete the database {name}?",
+      "dropText": "The database and its {tables, plural, one {# table} other {# tables}} leave the server. First, the Play writes a dump and keeps it 7 days in /opt/aioson/play-online/dumps.",
+      "typeToConfirm": "Type the database name to confirm",
+      "typedMismatch": "The name does not match. Type {name}.",
+      "dropConfirm": "Write dump and delete",
+      "dropped": "Dump saved: {file} (7 days). Database deleted."
+    },
+    "users": {
+      "intro": "Every user created here enters only through {hosts}. App users belong to the app and leave with it.",
+      "create": "Create user",
+      "tableLabel": "Users",
+      "columns": {
+        "name": "User",
+        "access": "Access",
+        "database": "Database"
+      },
+      "appUser": "user of the app {app}",
+      "noDatabase": "(no database)",
+      "accessFull": "full",
+      "accessRead": "read",
+      "accessOther": "other",
+      "rotate": "Change password",
+      "rotateNamed": "Change the password of {name}",
+      "changeAccess": "Change access",
+      "accessNamed": "Change the access of {name}",
+      "drop": "Delete user",
+      "dropNamed": "Delete the user {name}",
+      "emptyTitle": "No users besides the hidden ones",
+      "emptyText": "Create a read user for reports or external tools.",
+      "createTitle": "Create user",
+      "accessTitle": "Change the access of {name}",
+      "drawerContext": "{server} · database user",
+      "nameLabel": "User name",
+      "nameHelp": "Lowercase letters, digits and _; {min} to {max} characters, starting with a letter.",
+      "nameRequired": "Give the user a name.",
+      "namePattern": "Use 3 to 32 characters: lowercase letters, digits and _, starting with a letter.",
+      "nameReserved": "This name is reserved for the system.",
+      "nameTaken": "A user with this name already exists.",
+      "databaseGone": "This database no longer exists on this server.",
+      "databaseLabel": "Database",
+      "accessLabel": "Access",
+      "accessReadText": "SELECT only; good for reports and external tools",
+      "accessFullText": "reads and writes in this database, without granting to others",
+      "saveAccess": "Save access",
+      "accessChanged": "Access of {name} changed to {access}.",
+      "appUserAccess": "The user of the app {app} needs full access to the app's database; the app writes there.",
+      "createdTitle": "User {name} created",
+      "rotatedTitle": "New password of {name}",
+      "passwordOnce": "Copy the password now. It does not show again; if you lose it, change the password from the panel.",
+      "passwordLabel": "Generated password",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "copyPassword": "Copy password",
+      "copied": "Password copied.",
+      "passwordDone": "Done, I copied it",
+      "rotateTitle": "Change the password of {name}?",
+      "rotateText": "Whoever uses the current password loses access at once. The new one shows once.",
+      "appTitle": "{name} is the user of the app {app}",
+      "appText": "The app enters its database with this user. It leaves with the app, on uninstall.",
+      "dropTitle": "Delete the user {name}?",
+      "dropText": "Whoever uses this user loses access at once. The database {database} does not change.",
+      "dropped": "User {name} deleted."
     }
   }
 }

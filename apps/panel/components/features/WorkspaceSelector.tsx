@@ -16,12 +16,29 @@ interface WorkspaceSelectorProps {
   linkAction: (prev: AuthActionState, formData: FormData) => Promise<AuthActionState>;
 }
 
+/**
+ * licenca-por-workspace (AC-lpw-09) — o que a tela mostra depois da tentativa
+ * de vínculo.
+ *
+ * Sucesso não passa por aqui: a action redireciona, e o `await` nem retorna.
+ * Tudo o que chega é recusa, e recusa fica na tela com a causa — nunca vira
+ * navegação. Antes desta feature a action redirecionava sempre, então este
+ * ramo era inalcançável e um vínculo que nunca aconteceu parecia ter dado
+ * certo.
+ */
+export function linkFeedback(
+  result: AuthActionState,
+): { reason: string; message: string } | null {
+  if (!result || result.ok) return null;
+  return { reason: result.reason, message: result.errorMessage };
+}
+
 export function WorkspaceSelector({ linkAction }: WorkspaceSelectorProps) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ reason: string; message: string } | null>(null);
 
   useEffect(() => {
     fetch('/api/workspaces')
@@ -37,17 +54,14 @@ export function WorkspaceSelector({ linkAction }: WorkspaceSelectorProps) {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected) {
-      setError('Selecione um workspace');
+      setError({ reason: 'invalid_input', message: 'Selecione um workspace' });
       return;
     }
     setError(null);
     const formData = new FormData();
     formData.set('projectId', selected);
     startTransition(async () => {
-      const result = await linkAction(null, formData);
-      if (result && !result.ok && 'errorMessage' in result) {
-        setError(result.errorMessage);
-      }
+      setError(linkFeedback(await linkAction(null, formData)));
     });
   };
 
@@ -123,8 +137,12 @@ export function WorkspaceSelector({ linkAction }: WorkspaceSelectorProps) {
               </div>
 
               {error && (
-                <div className="rounded-sm border border-danger/30 bg-danger/5 p-2 text-sm text-danger">
-                  {error}
+                <div
+                  role="alert"
+                  data-reason={error.reason}
+                  className="rounded-sm border border-danger/30 bg-danger/5 p-2 text-sm text-danger"
+                >
+                  {error.message}
                 </div>
               )}
 

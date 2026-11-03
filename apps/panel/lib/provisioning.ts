@@ -76,16 +76,20 @@ export async function claimWithProvisioningToken(
     return reject(deps.audit, exchanged);
   }
 
-  // Uma escrita só: o id que o aioson.com acabou de registrar e o atalho de
-  // workspace `ws:<projectId>` (o mesmo que `linkWorkspaceAction` usa) entram
-  // no INSERT da linha. Sem segunda escrita não existe janela em que a linha
-  // local e o registro no aioson.com discordem.
+  // Uma escrita só: o id que o aioson.com acabou de registrar e o workspace
+  // que o token trouxe entram no INSERT da linha. Sem segunda escrita não
+  // existe janela em que a linha local e o registro no aioson.com discordem.
+  //
+  // licenca-por-workspace (AC-lpw-11, RULE-lpw-07): o workspace vai na coluna
+  // `project_id`. Antes ele era gravado como o atalho `ws:<projectId>` **por
+  // cima** de `vps_hostname`, e uma VPS provisionada com workspace nunca
+  // mostrava a máquina em que roda.
   const claimed = await deps.installations.firstRun({
     ownerUserId: exchanged.ownerUserId,
     ownerEmail: exchanged.ownerEmail,
     version: releaseVersion(env),
     aiosonPlayId,
-    ...(exchanged.projectId ? { vpsHostname: `ws:${exchanged.projectId}` } : {}),
+    ...(exchanged.projectId ? { projectId: exchanged.projectId } : {}),
   });
   if (!claimed.ok) {
     // Corrida perdida DEPOIS da troca: o token já foi consumido no aioson.com.

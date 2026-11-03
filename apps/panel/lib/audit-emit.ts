@@ -25,7 +25,14 @@ export type PanelAuditAction =
   // olhando uma tela, então a trilha é a única testemunha do que o token fez.
   | 'panel_provisioned'
   | 'panel_provision_rejected'
-  | 'install_denied_quota';
+  | 'install_denied_quota'
+  // licenca-por-workspace Phase 1 (CAP-lpw-workspace-binding) — migration 0024.
+  // Os três eventos que mudam quem entra no painel: o vínculo aceito pelo
+  // aioson.com, o recusado (que não grava nada) e a sessão de painel cortada
+  // pelo dono da instalação.
+  | 'panel_workspace_linked'
+  | 'panel_workspace_link_failed'
+  | 'panel_session_revoked';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

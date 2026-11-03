@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const OWNER_BEARER = 'header.payload-do-dono.assinatura';
@@ -276,8 +278,12 @@ describe('panel app server actions', () => {
     expect(mocks.mutationCall).not.toHaveBeenCalled();
   });
 
-  it.fails(
-    'AC-PUC-07-regression: unauthenticated uninstall must not drop the app database before session re-check',
+  // Was `it.fails`: the panel dropped `app_<slug>` on the Play's own server
+  // before the session re-check. banco-do-app runs that drop only after the
+  // session is confirmed and the core uninstalled the app (RULE-bda-09), so
+  // this now holds.
+  it(
+    'AC-PUC-07-regression / AC-bda-17: unauthenticated uninstall must not drop the app database before session re-check',
     async () => {
       mocks.state.sessionId = undefined;
 
@@ -289,4 +295,92 @@ describe('panel app server actions', () => {
       expect(mocks.mutationCall).not.toHaveBeenCalled();
     },
   );
+
+  // QA-BDA-01: the panel dropped `app_<slug>` by a guessed name after every
+  // uninstall — also when the confirmation had said that database would be
+  // kept. The core's uninstall (the same one the CLI runs) now removes exactly
+  // what the confirmation named; the panel deletes nothing.
+  it('AC-bda-12 (QA-BDA-01): the uninstall is the core\'s alone — the panel deletes no database', async () => {
+    mocks.state.mutationResult = { ok: true, data: { ok: true, slug: 'demo-app', ranSteps: [], partialFailures: [] } };
+
+    await expect(uninstallAppAction('demo-app', 'demo-app')).rejects.toMatchObject({ path: '/apps' });
+
+    expect(mocks.state.mutations).toEqual([
+      { procedure: 'apps.uninstall', input: { slug: 'demo-app', actorUserId: 'usr_owner' } },
+    ]);
+    expect(mocks.state.rawQueries).toEqual([]);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/apps');
+
+    const source = readFileSync(join(import.meta.dirname, '..', '..', 'lib', 'app-actions.ts'), 'utf8');
+    expect(source).not.toMatch(/DROP\s+DATABASE/i);
+    expect(source).not.toMatch(/\$executeRaw/);
+  });
+
+  it('AC-bda-12: a database the core could not remove comes back as its own state, the page stays and nothing is dropped', async () => {
+    mocks.state.mutationResult = {
+      ok: true,
+      data: { ok: false, slug: 'demo-app', reason: 'database_remove_failed', errorMessage: 'could not remove the app database: Access denied' },
+    };
+
+    await expect(uninstallAppAction('demo-app', 'demo-app')).resolves.toEqual({
+      ok: false,
+      databaseNotRemoved: true,
+      errorMessage: 'could not remove the app database: Access denied',
+    });
+
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith('/apps/demo-app');
+    expect(mocks.state.rawQueries).toEqual([]);
+  });
+
+  // bancos-gerenciados (RULE-bgr-08, AC-bgr-17, BR-bgr-27): the dump before
+  // the removal names its file at the end; a dump that failed stops everything.
+  it('AC-bgr-17: a finished uninstall goes to the list naming the dump written first', async () => {
+    mocks.state.mutationResult = {
+      ok: true,
+      data: { ok: true, slug: 'demo-app', ranSteps: [], partialFailures: [], dumpFiles: ['aioson_app_demo_app-20261013-120000Z.sql.gz'] },
+    };
+    await expect(uninstallAppAction('demo-app', 'demo-app')).rejects.toMatchObject({
+      path: '/apps?uninstalled=demo-app&dump=aioson_app_demo_app-20261013-120000Z.sql.gz',
+    });
+  });
+
+  it('BR-bgr-27: a dump that failed comes back with its cause, and nothing was removed', async () => {
+    mocks.state.mutationResult = {
+      ok: true,
+      data: { ok: false, slug: 'demo-app', reason: 'database_dump_failed', dumpCause: 'disk_full', errorMessage: 'the dump of aioson_app_demo_app failed (disk_full), so nothing was removed' },
+    };
+    await expect(uninstallAppAction('demo-app', 'demo-app')).resolves.toEqual({
+      ok: false,
+      dumpFailed: 'disk_full',
+      errorMessage: 'the dump of aioson_app_demo_app failed (disk_full), so nothing was removed',
+    });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it('a core that failed the uninstall comes back as an error, and the panel deletes nothing', async () => {
+    mocks.state.mutationResult = { ok: false, errorMessage: 'pm2 unreachable' };
+
+    await expect(uninstallAppAction('demo-app', 'demo-app')).resolves.toEqual({ ok: false, errorMessage: 'pm2 unreachable' });
+
+    expect(mocks.state.rawQueries).toEqual([]);
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  // banco-do-app (BR-bda-12, AC-bda-14) — a version that needs a database, for
+  // an app without one: nothing was swapped, and the card is where to go.
+  it('AC-bda-14: database_required is its own state, not a generic failure nor an entitlement', async () => {
+    mocks.state.mutationResult = {
+      ok: true,
+      data: { ok: false, reason: 'database_required', message: 'this version needs a database; create the app database first' },
+    };
+
+    await expect(updateAppAction('db-probe', '0.2.0')).resolves.toEqual({
+      ok: false,
+      databaseRequired: true,
+      errorMessage: 'this version needs a database; create the app database first',
+    });
+
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
 });

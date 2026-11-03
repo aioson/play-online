@@ -3,6 +3,7 @@ import {
   HttpAiosonComClient,
   fetchMarketplaceCatalog,
   parseBearerPayload,
+  requestAiGatewayProof,
   type FetchLike,
   type BearerPayload,
 } from '../../lib/aioson-com-client.js';
@@ -443,5 +444,122 @@ describe('fetchMarketplaceCatalog', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.apps.map((a) => a.slug)).toEqual(['ok']);
+  });
+
+  // licenca-por-workspace — RULE-lpw-08 / AC-lpw-13.
+  //
+  // Com o direito passando a vir também do workspace, há mais um caminho pelo
+  // qual a resposta pode chegar incompleta. A regra é a mesma dos quatro
+  // estados: só uma resposta explícita concede. Um app pago que abrisse por
+  // omissão seria o pior desfecho possível — entregar bytes que ninguém pagou.
+  it('AC-lpw-13: direito ausente na linha nega o app pago e deixa o FREE abrindo', async () => {
+    const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
+      'https://aioson.test',
+      async () =>
+        new Response(
+          JSON.stringify([
+            { slug: 'pago', version: '1.0.0', pricing: 'paid' },
+            { slug: 'gratis', version: '1.0.0', pricing: 'free' },
+          ]),
+          { status: 200 },
+        ),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.apps.find((a) => a.slug === 'pago')).toMatchObject({ entitlement: 'missing' });
+    expect(result.apps.find((a) => a.slug === 'gratis')).toMatchObject({
+      entitlement: 'not_required',
+    });
+  });
+
+  it.each([
+    ['nulo', null],
+    ['numérico', 7],
+    ['objeto', { via: 'workspace' }],
+    ['string fora do enum', 'workspace_active'],
+  ])('AC-lpw-13: direito %s nega o app pago em vez de conceder por omissão', async (_label, entitlement) => {
+    const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
+      'https://aioson.test',
+      async () =>
+        new Response(
+          JSON.stringify([{ slug: 'pago', version: '1.0.0', pricing: 'paid', entitlement }]),
+          { status: 200 },
+        ),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.apps[0]).toMatchObject({ pricing: 'paid', entitlement: 'missing' });
+  });
+
+  it('AC-lpw-13: corpo vazio não vira catálogo vazio — vira indisponível', async () => {
+    // Catálogo vazio e provedor mudo são coisas diferentes na tela: uma diz
+    // "nenhum app publicado", a outra diz "tente de novo".
+    const result = await fetchMarketplaceCatalog(
+      OWNER_BEARER,
+      'https://aioson.test',
+      async () => new Response('', { status: 200 }),
+    );
+
+    expect(result).toMatchObject({ ok: false, reason: 'invalid_response' });
+  });
+});
+
+// gateway-ia-central Phase 3 (CAP-gic-ownership-proof, IF-gic-06, AC-gic-07,
+// RULE-gic-02) — o dono pede ao aioson.com a prova de posse para o gateway de
+// IA do operador. O Bearer vai no cabeçalho da chamada ao aioson.com e em mais
+// lugar nenhum; a prova volta pronta para o campo `aiProof` do core.
+describe('requestAiGatewayProof (IF-gic-06)', () => {
+  const PROOF_BEARER = 'header.bearer-canario-do-dono-7731.assinatura';
+  const INPUT = {
+    aiosonPlayId: '01a08d74-2b0d-70f9-9b0c-4ed87934d70c',
+    appSlug: 'atendimento-pwa',
+    audience: 'https://ia.aioson.com',
+  };
+  const PROOF = { version: 1, kid: 'prod-1', payload: 'cGF5bG9hZA', signature: 'assinatura' };
+
+  const reply = (status: number, body: unknown): FetchLike => async () =>
+    new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+  it('AC-gic-07: o corpo leva só app e audiência; o Bearer só no cabeçalho do aioson.com', async () => {
+    const seen: Array<{ url: string; init: RequestInit | undefined }> = [];
+    const result = await requestAiGatewayProof(PROOF_BEARER, INPUT, 'https://aioson.test/', async (url, init) => {
+      seen.push({ url: String(url), init });
+      return new Response(JSON.stringify({ proof: PROOF, expires_at: '2026-09-10T12:05:00.000Z' }), { status: 201 });
+    });
+
+    expect(result).toEqual({ ok: true, proof: JSON.stringify(PROOF) });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.url).toBe(`https://aioson.test/api/aioson-play/installations/by-id/${INPUT.aiosonPlayId}/ai-proof`);
+    expect(seen[0]!.init?.method).toBe('POST');
+    expect(JSON.parse(String(seen[0]!.init?.body))).toEqual({ app_slug: 'atendimento-pwa', audience: 'https://ia.aioson.com' });
+    expect(String(seen[0]!.init?.body)).not.toContain(PROOF_BEARER);
+    expect(new Headers(seen[0]!.init?.headers).get('authorization')).toBe(`Bearer ${PROOF_BEARER}`);
+    // A prova que desce ao core não carrega o Bearer.
+    expect(result.ok && result.proof).not.toContain(PROOF_BEARER);
+  });
+
+  it.each([
+    ['sessão recusada (401)', reply(401, { error: 'invalid_or_expired_token' }), 'unauthenticated'],
+    ['conta inativa (403)', reply(403, { error: 'account_inactive' }), 'unauthenticated'],
+    ['instalação não registrada ou de outra conta (404)', reply(404, { error: 'installation_unavailable' }), 'installation_unavailable'],
+    ['operador desconhecido (400)', reply(400, { error: 'operator_unknown' }), 'operator_unknown'],
+    ['limite (429)', reply(429, { error: 'rate_limited' }), 'rate_limited'],
+    ['aioson.com fora (503)', reply(503, { error: 'database_unavailable' }), 'unavailable'],
+    ['201 sem prova', reply(201, { expires_at: 'x' }), 'unavailable'],
+  ] as const)('%s → %s', async (_label, fetchImpl, reason) => {
+    const result = await requestAiGatewayProof(PROOF_BEARER, INPUT, 'https://aioson.test', fetchImpl);
+    expect(result).toMatchObject({ ok: false, reason });
+  });
+
+  it('erro de rede vira unavailable, sem o Bearer na mensagem', async () => {
+    const result = await requestAiGatewayProof(PROOF_BEARER, INPUT, 'https://aioson.test', async () => {
+      throw new Error(`connect ECONNREFUSED — Authorization: Bearer ${PROOF_BEARER}`);
+    });
+    expect(result).toMatchObject({ ok: false, reason: 'unavailable' });
+    expect(JSON.stringify(result)).not.toContain(PROOF_BEARER);
   });
 });

@@ -74,7 +74,13 @@ export function CatalogAppCard({ app, installAction }: CatalogAppCardProps) {
   };
 
   return (
-    <article className="flex h-full flex-col rounded-md border border-border bg-card p-5">
+    <article
+      // Gancho de roteiro: com vários apps no catálogo, "o botão Instalar" não
+      // identifica um card. O mesmo recurso que `data-entitlement` já cumpre no
+      // card de atualização.
+      data-catalog-slug={app.slug}
+      className="flex h-full flex-col rounded-md border border-border bg-card p-5"
+    >
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold">{app.name}</h2>

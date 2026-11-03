@@ -310,6 +310,78 @@ export async function fetchWorkspaces(
   }
 }
 
+/** Papel do membro no workspace. OWNER/ADMIN é quem entra no painel. */
+export interface AiosonWorkspaceMember {
+  userId: string;
+  email: string;
+  displayName: string | null;
+  role: string;
+}
+
+export interface LinkedWorkspace {
+  projectId: string;
+  projectName: string | null;
+  members: AiosonWorkspaceMember[];
+}
+
+/**
+ * licenca-por-workspace (AC-lpw-10, AC-lpw-11) — o workspace vinculado a esta
+ * instalação, do jeito que o aioson.com o enxerga.
+ *
+ * Fonte única do `/members` no painel: o gate de login (`requirePanelAccess`)
+ * e o card de Configurações leem daqui, então não há dois recortes do mesmo
+ * contrato para divergirem. Falha fechada por construção — 403 (nem dono nem
+ * membro), 404, corpo inválido, timeout e rede fora devolvem todos `null`, e
+ * quem chama nunca recebe uma lista vazia que pareça "workspace sem membros".
+ */
+export async function fetchLinkedWorkspace(
+  bearer: string,
+  aiosonPlayId: string,
+  baseUrl = 'https://aioson.com',
+): Promise<LinkedWorkspace | null> {
+  try {
+    const res = await fetch(
+      `${baseUrl}/api/aioson-play/installations/by-id/${aiosonPlayId}/members`,
+      {
+        headers: { Authorization: `Bearer ${bearer}` },
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as {
+      project_id?: string | null;
+      project_name?: string | null;
+      members?: Array<{
+        user_id?: string;
+        email?: string;
+        display_name?: string | null;
+        role?: string;
+      }>;
+    };
+    if (!data.project_id || !Array.isArray(data.members)) return null;
+
+    return {
+      projectId: data.project_id,
+      projectName: data.project_name ?? null,
+      members: data.members.flatMap((member) =>
+        member.user_id && member.role
+          ? [
+              {
+                userId: member.user_id,
+                email: member.email ?? '',
+                displayName: member.display_name ?? null,
+                role: member.role,
+              },
+            ]
+          : [],
+      ),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function linkPlayToWorkspace(
   bearer: string,
   aiosonPlayId: string,
@@ -495,6 +567,75 @@ export async function fetchMarketplaceCatalog(
     .filter((entry): entry is MarketplaceCatalogEntry => entry !== null);
 
   return { ok: true, apps };
+}
+
+// ─── Prova de posse para o gateway de IA (gateway-ia-central Phase 3) ────────
+
+/**
+ * IF-gic-06 — as cinco razões de não haver prova, cada uma com saída própria
+ * no cartão: `installation_unavailable` vira "Instalação não vinculada";
+ * `unauthenticated` pede para entrar de novo; o resto deixa "Sem credencial"
+ * com "Reconectar IA".
+ */
+export type AiGatewayProofFailure =
+  | 'unauthenticated'
+  | 'installation_unavailable'
+  | 'operator_unknown'
+  | 'rate_limited'
+  | 'unavailable';
+
+export type AiGatewayProofResult =
+  | { ok: true; proof: string }
+  | { ok: false; reason: AiGatewayProofFailure; errorMessage: string };
+
+/**
+ * O dono pede ao aioson.com, com a própria sessão, uma prova de uso único de
+ * que esta instalação é dele — endereçada ao gateway de IA do operador
+ * (`audience`). A prova é o que desce ao core e atravessa até o gateway; o
+ * Bearer fica aqui (RULE-gic-02, RULE-gic-21). O corpo leva só app e
+ * audiência: nem e-mail, nem o Bearer, nem nada que o dono digitou.
+ *
+ * `proof` volta como texto JSON, pronto para o campo `aiProof` do core.
+ */
+export async function requestAiGatewayProof(
+  bearer: string,
+  input: { aiosonPlayId: string; appSlug: string; audience: string },
+  baseUrl = process.env.AIOSON_COM_URL ?? 'https://aioson.com',
+  fetchImpl: FetchLike = (url, init) => globalThis.fetch(url, init),
+): Promise<AiGatewayProofResult> {
+  const url = `${baseUrl.replace(/\/+$/, '')}/api/aioson-play/installations/by-id/${encodeURIComponent(input.aiosonPlayId)}/ai-proof`;
+
+  let res: Response;
+  try {
+    res = await fetchImpl(url, {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        authorization: `Bearer ${bearer}`,
+      },
+      body: JSON.stringify({ app_slug: input.appSlug, audience: input.audience }),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch (err) {
+    return { ok: false, reason: 'unavailable', errorMessage: redactBearer(describe(err), bearer) };
+  }
+
+  if (res.status === 401 || res.status === 403) {
+    return { ok: false, reason: 'unauthenticated', errorMessage: `ai-proof ${res.status}` };
+  }
+  if (res.status === 404) {
+    return { ok: false, reason: 'installation_unavailable', errorMessage: 'ai-proof 404' };
+  }
+  if (res.status === 429) return { ok: false, reason: 'rate_limited', errorMessage: 'ai-proof 429' };
+  const json = (await res.json().catch(() => null)) as { proof?: unknown; error?: unknown } | null;
+  if (res.status === 400 && json?.error === 'operator_unknown') {
+    return { ok: false, reason: 'operator_unknown', errorMessage: 'ai-proof operator_unknown' };
+  }
+  if (res.status !== 201 || !json?.proof || typeof json.proof !== 'object') {
+    return { ok: false, reason: 'unavailable', errorMessage: `ai-proof ${res.status}` };
+  }
+  return { ok: true, proof: JSON.stringify(json.proof) };
 }
 
 // ─── Provisioning token exchange (CAP-cloud-headless-first-run) ─────────────

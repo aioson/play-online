@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server';
 
 import { prisma } from '../../../../lib/db.js';
+import { resumeSeq } from '../../../../lib/install-stream.js';
 import { getSession } from '../../../../lib/session.js';
 import { PrismaOwnerSessionStore } from '../../../../lib/session-store.js';
 
@@ -24,13 +25,14 @@ export async function GET(req: NextRequest): Promise<Response> {
     return new Response('missing sessionId', { status: 400 });
   }
 
-  const lastEventId = req.headers.get('last-event-id') ?? '0';
+  // A stream reopened after "Tentar de novo" says where it stopped (AC-bda-07).
+  const lastSeq = resumeSeq(req.headers.get('last-event-id'), req.nextUrl.searchParams.get('lastSeq'));
   const secret = process.env.INTERNAL_API_SECRET;
   if (!secret) {
     return new Response('INTERNAL_API_SECRET missing', { status: 500 });
   }
 
-  const upstreamUrl = `${INTERNAL_API_BASE}/install/events/${encodeURIComponent(sessionId)}?lastSeq=${lastEventId}`;
+  const upstreamUrl = `${INTERNAL_API_BASE}/install/events/${encodeURIComponent(sessionId)}?lastSeq=${lastSeq}`;
 
   let upstreamRes: Response;
   try {

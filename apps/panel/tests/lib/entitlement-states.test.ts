@@ -275,6 +275,102 @@ describe('subscription_expired in update-availability (AC-cloud-02)', () => {
   });
 });
 
+// licenca-por-workspace — CAP-lpw-workspace-entitlement e CAP-lpw-lease-revocation.
+//
+// O direito passa a poder vir da compra do workspace. Do lado do painel isso é
+// deliberadamente indistinguível de uma compra pessoal: quem decide é o
+// aioson.com (RULE-lpw-01) e o painel só exibe o estado recebido. O que estes
+// casos guardam é que a *origem* nova não colapsa nenhum dos desfechos que já
+// existiam, e que o app já instalado não cai quando o direito acaba
+// (RULE-lpw-09).
+describe('direito de origem workspace no painel (AC-lpw-12, AC-lpw-05, AC-lpw-15)', () => {
+  const listed = { consulted: true, version: '2.0.0' } as const;
+
+  it('AC-lpw-12: vencido e nunca-assinado continuam estados diferentes na instalação', async () => {
+    const states: string[] = [];
+    for (const code of ['app_subscription_expired', 'app_subscription_required']) {
+      mocks.state.mutationResult = {
+        ok: true,
+        data: {
+          ok: false,
+          reason: 'entitlement_required',
+          code,
+          message: `download refused (${code})`,
+        },
+      };
+      const result = await prepareWizardSession('sess-workspace');
+      expect(result.ok).toBe(false);
+      states.push(result.entitlement!);
+    }
+
+    expect(states).toEqual(['subscription_expired', 'no_subscription']);
+  });
+
+  it('AC-lpw-12: a mensagem do vencido oferece renovar; a do ausente, assinar', () => {
+    for (const locale of ['pt-BR', 'en'] as const) {
+      const dict = JSON.parse(
+        readFileSync(join(PANEL_ROOT, 'i18n', 'messages', `${locale}.json`), 'utf8'),
+      ) as Record<string, any>;
+      const expired = dict.wizard.entitlement.expired;
+      const missing = dict.wizard.entitlement.noSubscription;
+
+      expect(expired.title).not.toBe(missing.title);
+      expect(expired.body).not.toBe(missing.body);
+      // A saída é o que separa os dois para quem lê: renovar uma assinatura que
+      // existiu não é o mesmo convite que assinar do zero.
+      expect(expired.cta).not.toBe(missing.cta);
+    }
+  });
+
+  it('AC-lpw-05: app FREE não entra em nenhum estado de direito, com ou sem workspace', () => {
+    expect(resolveUpdateAvailability('2.0.0', listed, 'not_required')).toEqual({
+      state: 'up_to_date',
+      version: '2.0.0',
+    });
+    expect(resolveUpdateAvailability('1.0.0', listed, 'not_required')).toMatchObject({
+      state: 'update_available',
+    });
+  });
+
+  it('AC-lpw-15: workspace sem direito tira a oferta de atualização, não a instância no ar', () => {
+    // RULE-lpw-09: no Play Online o direito é conferido na instalação e na
+    // atualização. Um app pago já instalado continua servindo — derrubar a
+    // instância de uma empresa por causa de uma assinatura é consequência de
+    // outra ordem, e nada aqui a produz.
+    const availability = resolveUpdateAvailability('1.0.0', listed, 'expired');
+
+    expect(availability).toEqual({ state: 'subscription_expired' });
+    expect(availability).not.toHaveProperty('stop');
+    expect(availability).not.toHaveProperty('uninstall');
+
+    const html = renderToStaticMarkup(
+      createElement(UpdateAppButton, { slug: 'pro-app', availability }),
+    );
+    // Só a oferta some. A tela não ganha nenhum comando de derrubar o app.
+    expect(html).toContain('data-entitlement="subscription_expired"');
+    expect(html).not.toContain('>Atualizar<');
+    expect(html.toLowerCase()).not.toContain('parar');
+    expect(html.toLowerCase()).not.toContain('desinstalar');
+  });
+
+  it('AC-lpw-15: a recusa por direito não escreve nada — a atualização não revalida a rota', async () => {
+    mocks.state.mutationResult = {
+      ok: true,
+      data: {
+        ok: false,
+        reason: 'entitlement_required',
+        code: 'app_subscription_expired',
+        message: 'download refused',
+      },
+    };
+
+    const result = await updateAppAction('pro-app', '2.0.0');
+
+    expect(result).toMatchObject({ ok: false, entitlement: 'subscription_expired' });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
 describe('locale key parity for the entitlement copy (AC-cloud-02)', () => {
   function keyPaths(node: unknown, prefix = ''): string[] {
     if (typeof node !== 'object' || node === null) return [prefix];
