@@ -1,0 +1,67 @@
+{
+  "name": "qa-create-database-final",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA, passe final: regressão do estado 'sem banco' do card depois de o ciclo de correção mudar o status (a ordem das origens). PRÉ-CONDIÇÃO (qa-bda.sh strip-database): db-probe instalado pelo Catálogo e sem banco nenhum — sem linha, sem banco, sem usuário e sem DATABASE_URL no .env."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "timeout": 30000, "ac": "AC-bda-09" },
+    { "do": "expect", "visible": "css=[data-app-database-action=\"create\"]", "ac": ["AC-bda-09", "AC-bda-10"], "note": "Criar banco só aparece sem banco" },
+    { "do": "click", "target": "css=[data-app-database-action=\"create\"]", "ac": "AC-bda-10" },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-app-database-dialog=\"create\"]').closest('dialog').open",
+      "equals": "true",
+      "ac": "AC-bda-10",
+      "note": "modal do sistema de design"
+    },
+    { "do": "expect", "target": "css=[data-app-database-dialog=\"create\"]", "contains": "Criar banco para db-probe?", "ac": "AC-bda-10" },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-dialog=\"create\"]",
+      "contains": "Um banco novo é criado no servidor do Play, as migrations do app são aplicadas e o app reinicia.",
+      "ac": "AC-bda-10"
+    },
+    { "do": "wait", "ms": 700, "note": "o verbo arma 400 ms depois de abrir" },
+    { "do": "click", "target": "xpath=//*[@data-app-database-dialog='create']//button[normalize-space()='Cancelar']", "ac": "AC-bda-10" },
+    { "do": "wait", "target": "css=[data-app-database-dialog=\"create\"]", "state": "hidden", "timeout": 5000 },
+    { "do": "reload" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "timeout": 30000, "ac": "AC-bda-10", "note": "Cancelar não mudou nada" },
+
+    { "do": "click", "target": "css=[data-app-database-action=\"create\"]" },
+    { "do": "wait", "ms": 700 },
+    {
+      "do": "eval",
+      "expression": "(() => { window.__qaProgress = []; new MutationObserver(() => { const p = document.querySelector('[data-app-database-progress]'); if (p && !window.__qaProgress.includes(p.textContent)) window.__qaProgress.push(p.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true }); return 'observing'; })()",
+      "equals": "observing"
+    },
+    { "do": "click", "target": "xpath=//button[@data-app-database-confirm='create']", "boundary": "POST /apps/db-probe", "ac": "AC-bda-10" },
+    {
+      "do": "eval",
+      "expression": "window.__qaProgress.join(' | ')",
+      "equals": "Criando o banco no servidor do Play, aplicando as migrations e reiniciando o app…",
+      "ac": "AC-bda-10",
+      "note": "progresso em texto"
+    },
+    { "do": "wait", "target": "css=[data-app-database-outcome]", "timeout": 180000 },
+    { "do": "expect", "target": "css=[data-app-database-outcome=\"success\"]", "contains": "Banco criado e migrations aplicadas", "ac": "AC-bda-10" },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15"
+    },
+    { "do": "reload" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000, "ac": ["AC-bda-09", "AC-bda-10"] },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "aioson_app_db_probe", "ac": "AC-bda-09" },
+    { "do": "expect", "hidden": "css=[data-app-database-action=\"create\"]", "ac": "AC-bda-10", "note": "RULE-bda-02: com banco, Criar banco some" },
+    { "do": "goto", "url": "https://db-probe.127-0-0-1.sslip.io/api/health" },
+    { "do": "expect", "text": "\"database\":\"ok\"", "ac": "AC-bda-10", "note": "o app reiniciou e usa o banco novo, sem Reinstalar" }
+  ]
+}

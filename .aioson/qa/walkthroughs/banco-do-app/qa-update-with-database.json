@@ -1,0 +1,40 @@
+{
+  "name": "qa-update-with-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA. PRÉ-CONDIÇÕES: db-probe 0.1.0 instalado com o banco do Play; a 0.2.0 publicada (`curl http://localhost:15080/__publish/db-probe/0.2.0`, migration 20260911000002_note_done). Antes e depois o QA confere no servidor que o DATABASE_URL do .env é o mesmo e que a migration nova entrou no banco do app, não no do Play."
+    },
+    { "do": "expect", "text": "Instalada v0.1.0 · publicada v0.2.0.", "timeout": 30000, "ac": "AC-bda-14" },
+    { "do": "click", "target": "css=[data-update-open=\"update\"]", "ac": "AC-bda-14" },
+    { "do": "expect", "text": "Atualizar db-probe para v0.2.0?", "ac": "AC-bda-14" },
+    { "do": "click", "target": "css=[data-update-confirm]", "boundary": "POST /apps/db-probe", "ac": "AC-bda-14" },
+    { "do": "wait", "text": "Atualizado para v0.2.0.", "timeout": 240000, "ac": "AC-bda-14" },
+    { "do": "reload" },
+    { "do": "expect", "text": "Você está na versão publicada (v0.2.0).", "timeout": 30000, "ac": "AC-bda-14" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "ac": "AC-bda-14", "note": "o mesmo banco segue ligado" },
+
+    { "do": "goto", "url": "https://db-probe.127-0-0-1.sslip.io/api/health" },
+    { "do": "expect", "text": "\"database\":\"ok\"", "ac": "AC-bda-14" },
+    {
+      "do": "eval",
+      "expression": "fetch('/api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'qa-update' }) }).then(r => r.json()).then(j => JSON.stringify(j).includes('\"done\":false') ? 'has-done' : 'no-done:' + JSON.stringify(j).slice(0, 80))",
+      "equals": "has-done",
+      "ac": "AC-bda-14",
+      "note": "a coluna `done` da migration nova existe no banco do app"
+    },
+
+    { "do": "goto", "url": "https://play.127-0-0-1.sslip.io/apps/db-probe" },
+    { "do": "click", "target": "css=[data-update-open=\"reinstall\"]", "ac": "AC-bda-14", "note": "Reinstalar versão atual" },
+    { "do": "click", "target": "css=[data-update-confirm]", "boundary": "POST /apps/db-probe", "ac": "AC-bda-14" },
+    { "do": "wait", "text": "Atualizado para v0.2.0.", "timeout": 240000, "ac": "AC-bda-14" },
+    { "do": "goto", "url": "https://db-probe.127-0-0-1.sslip.io/api/notes" },
+    { "do": "expect", "text": "qa-update", "ac": "AC-bda-14", "note": "a nota gravada antes do reinstalar segue lá: o mesmo banco" }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "qa-session-revoked-action",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 40,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA (RULE-bda-09, AC-bda-17). PRÉ-CONDIÇÃO: db-probe instalado com banco; sessão do painel aberta. Com o modal de 'Aplicar migrations' aberto, o QA revoga no servidor as sessões do dono (owner_sessions.revoked_at) durante a pausa: a página sai sozinha para o login antes de o verbo poder agir, e voltar à página do app também leva ao login. A recusa da própria server action sem sessão (303 → /login, nenhuma linha app_database_migrate) é conferida à parte, com o POST real da ação."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-app-database-action=\"apply\"]" },
+    { "do": "wait", "ms": 30000, "note": "pausa: o QA revoga a sessão no servidor agora" },
+    { "do": "wait", "ms": 25000 },
+    { "do": "wait", "url": "https://play.127-0-0-1.sslip.io/login", "timeout": 30000, "ac": "AC-bda-17", "note": "sem sessão ativa, a página do app e as ações dela levam ao login" },
+    { "do": "expect", "visible": "role=button[name=\"Entrar\"]", "ac": "AC-bda-17" },
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "wait", "url": "https://play.127-0-0-1.sslip.io/login", "timeout": 30000, "ac": "AC-bda-17", "note": "o card e seus verbos não abrem sem sessão" }
+  ]
+}

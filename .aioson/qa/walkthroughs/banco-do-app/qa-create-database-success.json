@@ -1,0 +1,49 @@
+{
+  "name": "qa-create-database-success",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA. PRÉ-CONDIÇÕES: db-probe 0.1.0 sem banco (a migration quebrada de fault injection já removida) e a 0.2.0 publicada. 'Criar banco' conclui sem Reinstalar; depois 'Atualizar' deixa de ser recusado."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-app-database-action=\"create\"]", "ac": "AC-bda-10" },
+    { "do": "wait", "ms": 700 },
+    {
+      "do": "eval",
+      "expression": "(() => { window.__qaProgress = []; new MutationObserver(() => { const p = document.querySelector('[data-app-database-progress]'); if (p && !window.__qaProgress.includes(p.textContent)) window.__qaProgress.push(p.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true }); return 'observing'; })()",
+      "equals": "observing"
+    },
+    { "do": "click", "target": "xpath=//button[@data-app-database-confirm='create']", "boundary": "POST /apps/db-probe", "ac": "AC-bda-10" },
+    {
+      "do": "eval",
+      "expression": "window.__qaProgress.join(' | ')",
+      "equals": "Criando o banco no servidor do Play, aplicando as migrations e reiniciando o app…",
+      "ac": "AC-bda-10",
+      "note": "progresso em texto"
+    },
+    { "do": "wait", "target": "css=[data-app-database-outcome]", "timeout": 180000 },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-outcome=\"success\"]",
+      "contains": "Banco criado e migrations aplicadas",
+      "ac": "AC-bda-10"
+    },
+    { "do": "reload" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000, "ac": ["AC-bda-09", "AC-bda-10"] },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "aioson_app_db_probe", "ac": "AC-bda-09" },
+    { "do": "expect", "hidden": "css=[data-app-database-action=\"create\"]", "ac": "AC-bda-10", "note": "RULE-bda-02: com banco, Criar banco some" },
+    { "do": "goto", "url": "https://db-probe.127-0-0-1.sslip.io/api/health" },
+    { "do": "expect", "text": "\"database\":\"ok\"", "ac": "AC-bda-10", "note": "o app reiniciou e usa o banco novo, sem Reinstalar" },
+
+    { "do": "goto", "url": "https://play.127-0-0-1.sslip.io/apps/db-probe" },
+    { "do": "click", "target": "css=[data-update-open=\"update\"]", "ac": "AC-bda-14" },
+    { "do": "click", "target": "css=[data-update-confirm]", "boundary": "POST /apps/db-probe", "ac": "AC-bda-14" },
+    { "do": "wait", "text": "Atualizado para v0.2.0.", "timeout": 240000, "ac": "AC-bda-14", "note": "com o banco criado, a atualização passa e aplica a migration nova" }
+  ]
+}

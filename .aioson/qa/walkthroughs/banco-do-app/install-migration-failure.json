@@ -1,0 +1,59 @@
+{
+  "name": "install-migration-failure",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`): o db-probe NÃO instalado e a 0.1.1 publicada (`curl http://localhost:15080/__publish/db-probe/0.1.1`) — a 0.1.1 traz a migration 20260911000003_broken, que falha depois da tabela `notes`. Depois do roteiro, o smoke confere no servidor que não sobrou banco, usuário nem app (RULE-bda-06), publica a 0.1.0 e roda o catalog-install-database.json, que conclui."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/install" },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"db-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 20000, "ids": ["AC-bda-01"] },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]", "boundary": "POST /install/wizard" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "Revisão" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+
+    {
+      "do": "wait",
+      "text": "Aplicando as migrations do app",
+      "timeout": 240000,
+      "ids": ["AC-bda-07"],
+      "note": "o banco foi criado e as migrations começaram"
+    },
+    {
+      "do": "wait",
+      "text": "Instalação falhou no step",
+      "timeout": 120000,
+      "ids": ["AC-bda-07"],
+      "note": "a init aplica, a 20260911000003_broken falha"
+    },
+    { "do": "expect", "contains": "20260911000003_broken", "ids": ["AC-bda-07"], "note": "o erro nomeia a migration que falhou" },
+    {
+      "do": "eval",
+      "expression": "!/mysql:\\/\\/[^\\s@]+:[^\\s@]+@/.test(document.body.innerText)",
+      "equals": "true",
+      "ids": ["AC-bda-15"],
+      "note": "nem a falha mostra a URL com a senha"
+    },
+    { "do": "screenshot", "name": "install-failed" }
+  ]
+}

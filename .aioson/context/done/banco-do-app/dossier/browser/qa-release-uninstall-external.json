@@ -1,0 +1,432 @@
+{
+  "schema": 1,
+  "name": "qa-release-uninstall-external",
+  "feature": "banco-do-app",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io:28443/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-09-11T16:35:07.465Z",
+  "finished_at": "2026-09-11T16:35:09.543Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "QA, Play da imagem de release SEM PLAY_DB_ADMIN_URL (aioson-play-bda). PRÉ-CONDIÇÃO: db-probe instalado pelo assistente com a conexão externa extdb em play-image-db; o QA pôs uma linha marcada em extd…",
+      "ok": true,
+      "ms": 271,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-09"
+      ],
+      "ok": true,
+      "ms": 60,
+      "detail": "css=[data-app-database-card][data-kind=\"external\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": [],
+      "expected": "visible: css=[data-app-database-card][data-kind=\"external\"]"
+    },
+    {
+      "index": 2,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-09"
+      ],
+      "target": "css=[data-app-database-card]",
+      "ok": true,
+      "ms": 40,
+      "detail": "text of css=[data-app-database-card] (1): \"Banco do appO banco de dados deste app: onde ele fica e as migrations dele. A senha fica só no .env do app.BancoextdbMot…\"",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": [],
+      "expected": "css=[data-app-database-card] contains \"extdb\""
+    },
+    {
+      "index": 3,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-09"
+      ],
+      "target": "css=[data-app-database-card]",
+      "ok": true,
+      "ms": 6,
+      "detail": "text of css=[data-app-database-card] (1): \"Banco do appO banco de dados deste app: onde ele fica e as migrations dele. A senha fica só no .env do app.BancoextdbMot…\"",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": [],
+      "expected": "css=[data-app-database-card] contains \"em play-image-db\""
+    },
+    {
+      "index": 4,
+      "do": "eval",
+      "ids": [
+        "AC-BDA-09",
+        "AC-BDA-15"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → clean",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": [],
+      "value": "clean"
+    },
+    {
+      "index": 5,
+      "do": "click",
+      "ids": [
+        "AC-BDA-12"
+      ],
+      "target": "css=[data-uninstall-open]",
+      "ok": true,
+      "ms": 74,
+      "detail": "click css=[data-uninstall-open]",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-12"
+      ],
+      "target": "css=[data-uninstall-database=\"external\"]",
+      "ok": true,
+      "ms": 6,
+      "detail": "text of css=[data-uninstall-database=\"external\"] (1): \"O banco externo em play-image-db não será apagado; o Play só deixa de usá-lo.\"",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": [],
+      "expected": "css=[data-uninstall-database=\"external\"] contains \"O banco externo em play-image-db não será apagado; o Play só deixa de usá-lo.\""
+    },
+    {
+      "index": 7,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-uninstall-dialog] input",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled css=[data-uninstall-dialog] input with \"db-probe\"",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 8,
+      "do": "click",
+      "ids": [
+        "AC-BDA-12"
+      ],
+      "target": "css=[data-uninstall-confirm]",
+      "ok": true,
+      "ms": 1134,
+      "detail": "click css=[data-uninstall-confirm]",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /apps/db-probe",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io:28443/apps/db-probe → 303",
+        "status": 303
+      }
+    },
+    {
+      "index": 9,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io:28443/apps",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-12"
+      ],
+      "ok": true,
+      "ms": 26,
+      "detail": "css=a[href=\"/apps/db-probe\"] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io:28443/apps",
+      "artifacts": [],
+      "expected": "hidden: css=a[href=\"/apps/db-probe\"]"
+    }
+  ],
+  "ids": {
+    "AC-BDA-09": {
+      "status": "pass",
+      "steps": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "error": null
+    },
+    "AC-BDA-15": {
+      "status": "pass",
+      "steps": [
+        4
+      ],
+      "error": null
+    },
+    "AC-BDA-12": {
+      "status": "pass",
+      "steps": [
+        5,
+        6,
+        8,
+        10
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+    "trigger": "click css=[data-uninstall-open]",
+    "boundary": "POST https://play.127-0-0-1.sslip.io:28443/apps/db-probe → 303",
+    "state": "eval → clean",
+    "visible": "visible: css=[data-app-database-card][data-kind=\"external\"]; css=[data-app-database-card] contains \"extdb\"; css=[data-app-database-card] contains \"em play-image-db\"; css=[data-uninstall-database=\"external\"] contains \"O banco externo em play-image-db não será apagado; o Play só deixa de usá-lo.\"; hidden: css=a[href=\"/apps/db-probe\"]"
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 33,
+    "failed": 8,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/css/1094e8c6f8fd61cf.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/app/layout-2dee26732d71a486.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/912-b77d4c0b2b0ef51e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/app/(panel)/layout-ce420963f2aabcb7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-d6b6b1384b4e1aa4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe/logs",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe/env",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io:28443/apps/db-probe",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io:28443/settings",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/banco-do-app/qa-release-uninstall-external.json",
+    "sha256": "c265d83061013264b160c883bf11f0302f5004da82b625b795b747b1cd7dea80"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/banco-do-app/qa-release-uninstall-external.json --url=https://play.127-0-0-1.sslip.io:28443 --slug=banco-do-app --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

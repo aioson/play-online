@@ -1,0 +1,117 @@
+{
+  "ok": false,
+  "slug": "banco-do-app",
+  "checked_at": "2026-10-01T04:27:39.234Z",
+  "strict": true,
+  "criteria_total": 8,
+  "executable_total": 8,
+  "passed": 4,
+  "failed": 4,
+  "skipped_no_verification": 0,
+  "todo_placeholders": [],
+  "placeholder_errors": [],
+  "static_total": 0,
+  "static_passed": 0,
+  "static_failed": 0,
+  "strict_errors": [],
+  "integrity": {
+    "ok": true,
+    "is_runtime_feature": true,
+    "runtime_signals": [
+      "migrations"
+    ],
+    "errors": [],
+    "warnings": []
+  },
+  "checks": [
+    {
+      "id": "C1",
+      "command": "node -e \"const fs=require('node:fs');const files=['apps/core/src/app-database/database-requirement.ts','apps/core/src/app-database/server-provisioner.ts','apps/core/src/app-database/app-database-service.ts','apps/core/src/app-database/migration-runner.ts','apps/core/src/app-database/connection-tester.ts','apps/core/src/api/routers/app-databases.ts','apps/core/prisma/migrations/0026_app_databases/migration.sql','apps/core/prisma/migrations-mysql/0026_app_databases/migration.sql','apps/core/prisma/migrations-postgresql/0026_app_databases/migration.sql','apps/panel/components/features/wizard/DatabaseStep.tsx','apps/panel/components/features/wizard/DatabaseConnectionField.tsx','apps/panel/components/features/ManagedDatabaseCard.tsx','apps/panel/components/features/AppDatabaseDialogs.tsx','apps/panel/components/features/UninstallConfirm.tsx','apps/hosting/src/cli/commands/tenant-db-grant.ts','docker/dev-vps/marketplace/staged-versions.mjs','docker/dev-vps/marketplace/apps/db-probe/prisma/schema.prisma','docker/dev-vps/marketplace/apps/db-probe@0.1.1/prisma/migrations/20260911000003_broken/migration.sql','docker/dev-vps/marketplace/apps/db-probe@0.2.0/prisma/migrations/20260911000002_note_done/migration.sql','apps/core/scripts/harness-smoke-banco-do-app.mjs'];const missing=files.filter((f)=>!fs.existsSync(f));if(missing.length)throw new Error('missing: '+missing.join(', '));if(fs.readFileSync(files[6])+''!==fs.readFileSync(files[7])+'')throw new Error('0026 mysql twin differs');const dir='.aioson/qa/walkthroughs/banco-do-app';const scripts=fs.readdirSync(dir).filter((f)=>f.endsWith('.json'));for(const need of ['catalog-install-database.json','external-connection.json','app-page-database.json','uninstall-database.json','uninstall-repository-database.json','uninstall-external-kept.json']){if(!scripts.includes(need))throw new Error('walkthrough missing: '+need)}for(const f of scripts)JSON.parse(fs.readFileSync(dir+'/'+f,'utf8'));console.log('files ok:',files.length,'walkthroughs:',scripts.length)\"",
+      "exitCode": 0,
+      "durationMs": 114,
+      "stdout": "files ok: 20 walkthroughs: 32\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    },
+    {
+      "id": "C2",
+      "command": "pnpm typecheck",
+      "exitCode": 0,
+      "durationMs": 7936,
+      "stdout": "\n> aioson-play-online@0.0.0 typecheck C:\\dev\\aioson-play-online\n> pnpm -r typecheck\n\nScope: 5 of 6 workspace projects\npackages/shared typecheck$ tsc --noEmit\npackages/shared typecheck: Done\napps/core typecheck$ tsc --noEmit\napps/panel typecheck$ tsc --noEmit\napps/portal typecheck$ tsc --noEmit\napps/core typecheck: Done\napps/portal typecheck: Done\napps/panel typecheck: Done\napps/hosting typecheck$ tsc --noEmit\napps/hosting typecheck: Done\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    },
+    {
+      "id": "C3",
+      "command": "pnpm --filter @aioson-play-online/core test && pnpm --filter @aioson-play-online/panel test && pnpm --filter @aioson-play-online/hosting test",
+      "exitCode": 0,
+      "durationMs": 25972,
+      "stdout": "\n> @aioson-play-online/core@0.0.0 test C:\\dev\\aioson-play-online\\apps\\core\n> vitest run\n\n\n\u001b[1m\u001b[7m\u001b[36m RUN \u001b[39m\u001b[27m\u001b[22m \u001b[36mv2.1.9 \u001b[39m\u001b[90mC:/dev/aioson-play-online/apps/core\u001b[39m\n\n \u001b[32m✓\u001b[39m tests/auth-service/monitor.test.ts \u001b[2m(\u001b[22m\u001b[2m29 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 48\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/cert-jobs/scheduler.test.ts \u001b[2m(\u001b[22m\u001b[2m10 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 14\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/delivery/pending-delivery-store.test.ts \u001b[2m(\u001b[22m\u001b[2m17 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 24\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/database-services/provisioner.test.ts \u001b[2m(\u001b[22m\u001b[2m18 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 47\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/install-database.test.ts \u001b[2m(\u001b[22m\u001b[2m10 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 218\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/uninstall.test.ts \u001b[2m(\u001b[22m\u001b[2m24 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 292\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/install-caddy.test.ts \u001b[2m(\u001b[22m\u001b[2m6 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 176\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/install.test.ts \u001b[2m(\u001b[22m\u001b[2m15 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 559\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/install-wizard/install-runner.test.ts \u001b[2m(\u001b[22m\u001b[2m23 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 516\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/caddy/admin-client.test.ts \u001b[2m(\u001b[22m\u001b[2m27 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 69\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/caddy/proxy.test.ts \u001b[2m(\u001b[22m\u001b[2m11 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 141\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/app-database/server-provisioner.test.ts \u001b[2m(\u001b[22m\u001b[2m20 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 25\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/cert-jobs/cert-watcher.test.ts \u001b[2m(\u001b[22m\u001b[2m10 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 19\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/install-wizard/marketplace-client.test.ts \u001b[2m(\u001b[22m\u001b[2m15 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 142\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/qa-regression.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 82\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/app-database/app-database-service.test.ts \u001b[2m(\u001b[22m\u001b[2m13 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 82\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/api/delivery-channel.test.ts \u001b[2m(\u001b[22m\u001b[2m20 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 56\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/app-access.test.ts \u001b[2m(\u001b[22m\u001b[2m13 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 32\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/api/routers.test.ts \u001b[2m(\u001b[22m\u001b[2m21 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 119\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/deploy-artifact.test.ts \u001b[2m(\u001b[22m\u001b[2m8 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[33m 2309\u001b[2mms\u001b[22m\u001b[39m\n   \u001b[33m\u001b[2m✓\u001b[22m\u001b[39m DeployPipeline — canal Projetos (artefato da entrega)\u001b[2m > \u001b[22mAC-pdc-09: an app that doe\n\n[... 4967 bytes omitted (criteria:C3) ...]\n\nntract.test.ts \u001b[2m(\u001b[22m\u001b[2m9 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 24\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/resurrect.test.ts \u001b[2m(\u001b[22m\u001b[2m4 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 14\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/app-database/database-requirement.test.ts \u001b[2m(\u001b[22m\u001b[2m12 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 15\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/lifecycle/restart.test.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 145\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/caddy/proxy-qa-regression.test.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 52\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/caddy/route-builder.test.ts \u001b[2m(\u001b[22m\u001b[2m12 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 26\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/migrations/gateway-ia-central-migrations-contract.test.ts \u001b[2m(\u001b[22m\u001b[2m8 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 27\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/install-wizard/session-store.test.ts \u001b[2m(\u001b[22m\u001b[2m6 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 14\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/audit/retention-cron.test.ts \u001b[2m(\u001b[22m\u001b[2m8 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 129\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/migrations/licenca-por-workspace-migrations-contract.test.ts \u001b[2m(\u001b[22m\u001b[2m8 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 27\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/install-wizard/dns-probe.test.ts \u001b[2m(\u001b[22m\u001b[2m13 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 131\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/docker/runtime-checks.test.ts \u001b[2m(\u001b[22m\u001b[2m6 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 76\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/install-wizard/state-machine.test.ts \u001b[2m(\u001b[22m\u001b[2m13 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 15\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/docs/vps-catalog-database-contract.test.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 10\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/install-wizard/env-example-parser.test.ts \u001b[2m(\u001b[22m\u001b[2m13 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 11\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/caddy/state-reader.test.ts \u001b[2m(\u001b[22m\u001b[2m14 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 74\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/migrations/refoundation-migrations-contract.test.ts \u001b[2m(\u001b[22m\u001b[2m6 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 39\u001b[2mms\u001b[22m\u001b[39m\n \u001b[2m\u001b[90m↓\u001b[39m\u001b[22m tests/caddy/admin-client.contract.test.ts \u001b[2m(\u001b[22m\u001b[2m3 tests\u001b[22m\u001b[2m | \u001b[22m\u001b[33m3 skipped\u001b[39m\u001b[2m)\u001b[22m\n \u001b[32m✓\u001b[39m tests/lifecycle/env-reader.test.ts \u001b[2m(\u001b[22m\u001b[2m14 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 24\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/install-wizard/log-emitter.test.ts \u001b[2m(\u001b[22m\u001b[2m5 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 13\u001b[2mms\u001b[22m\u001b[39m\n \u001b[32m✓\u001b[39m tests/api/services-composition.test.ts \u001b[2m(\u001b[22m\u001b[2m6 tests\u001b[22m\u001b[2m)\u001b[22m\u001b[90m 16\u001b[2mms\u001b[22m\u001b[39m\n \u001b[2m\u001b[90m↓\u001b[39m\u001b[22m tests/e2e/cli-install.test.ts \u001b[2m(\u001b[22m\u001b[2m1 test\u001b[22m\u001b[2m | \u001b[22m\u001b[33m1 skipped\u001b[39m\u001b[2m)\u001b[22m\n",
+      "stderr": "\u001b[90mstderr\u001b[2m | tests/port-allocator/allocator.test.ts\u001b[2m > \u001b[22m\u001b[2mPortAllocator\u001b[2m > \u001b[22m\u001b[2mthrows PortPoolExhaustedError when entire pool is bound\n\u001b[22m\u001b[39m[port_allocator] marketplace: pressão na faixa (100 portas inspecionadas)\n\n[audit] sink failure (original error suppressed)\n\u001b[90mstderr\u001b[2m | tests/lib/audit-emit.test.ts\u001b[2m > \u001b[22m\u001b[2mPrismaPanelAuditEmitter\u001b[2m > \u001b[22m\u001b[2mdoes NOT throw when the underlying create fails\n\u001b[22m\u001b[39m[panel] audit emit failed { action: \u001b[32m'panel_login'\u001b[39m, actor: \u001b[32m'usr_x'\u001b[39m, error: \u001b[32m'DB connection lost'\u001b[39m }\n\n",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    },
+    {
+      "id": "RG-build",
+      "command": "pnpm typecheck && pnpm build",
+      "exitCode": 0,
+      "durationMs": 62197,
+      "stdout": "\n> aioson-play-online@0.0.0 typecheck C:\\dev\\aioson-play-online\n> pnpm -r typecheck\n\nScope: 5 of 6 workspace projects\npackages/shared typecheck$ tsc --noEmit\npackages/shared typecheck: Done\napps/core typecheck$ tsc --noEmit\napps/portal typecheck$ tsc --noEmit\napps/panel typecheck$ tsc --noEmit\napps/core typecheck: Done\napps/portal typecheck: Done\napps/panel typecheck: Done\napps/hosting typecheck$ tsc --noEmit\napps/hosting typecheck: Done\n\n> aioson-play-online@0.0.0 build C:\\dev\\aioson-play-online\n> pnpm -r build\n\nScope: 5 of 6 workspace projects\npackages/shared build$ tsc\npackages/shared build: Done\napps/core build$ tsc\napps/panel build$ next build\napps/portal build$ next build\napps/core build: Done\napps/panel build:  ⚠ Warning: Next.js inferred your workspace root, but it may not be correct.\napps/panel build:  We detected multiple lockfiles and selected the directory of C:\\dev\\package-lock.json as the root directory.\napps/panel build:  To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.\napps/panel build:    See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.\napps/panel build:  Detected additional lockfiles: \napps/panel build:    * C:\\dev\\aioson-play-online\\pnpm-lock.yaml\napps/portal build:  ⚠ Warning: Next.js inferred your workspace root, but it may not be correct.\napps/portal build:  We detected multiple lockfiles and selected the directory of C:\\dev\\package-lock.json as the root directory.\napps/portal build:  To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.\napps/portal build:    See https://nextjs.org/docs/app/api-reference/config/next-config-js/output#caveats for more information.\napps/portal build:  Detected additional lockfiles: \napps/portal build:    * C:\\dev\\aioson-play-online\\pnpm-lock.yaml\napps/portal build:    ▲ Next.js 15.5.18\napps/panel build:    ▲ Next.js 15.5.18\napps/panel build:    - Environments: .env.local\napps/portal build:    - Environments: .env.local\napps/portal build:    Creating an optimized production build ...\napps/panel build:    Creating an optimized production build ...\napps/portal build:  ✓ Compiled successfully in 8.0s\napps/portal build:    Linting and checking validity of types ...\napps/portal build:    Collecting page data ...\napps/panel build:  ✓ Compiled successfully in 12.6s\napps/panel build:    Linting and checking validity of types ...\napps/portal buil\n\n[... 1731 bytes omitted (criteria:RG-build) ...]\n\n                         Size  First Load JS\napps/panel build: ┌ ƒ /                                      146 B         103 kB\napps/panel build: ├ ƒ /_not-found                            146 B         103 kB\napps/panel build: ├ ƒ /api/deliveries                        146 B         103 kB\napps/panel build: ├ ƒ /api/github/callback                   146 B         103 kB\napps/panel build: ├ ƒ /api/health                            146 B         103 kB\napps/panel build: ├ ƒ /api/install/stream                    146 B         103 kB\napps/panel build: ├ ƒ /api/provision                         146 B         103 kB\napps/panel build: ├ ƒ /api/workspaces                        146 B         103 kB\napps/panel build: ├ ƒ /apps                                 2.1 kB         108 kB\napps/panel build: ├ ƒ /apps/[slug]                         14.8 kB         144 kB\napps/panel build: ├ ƒ /apps/[slug]/env                     3.25 kB         132 kB\napps/panel build: ├ ƒ /apps/[slug]/logs                    2.95 kB         132 kB\napps/panel build: ├ ƒ /domains                             3.08 kB         132 kB\napps/panel build: ├ ƒ /domains/connect                     4.94 kB         134 kB\napps/panel build: ├ ƒ /firstrun                            1.37 kB         127 kB\napps/panel build: ├ ƒ /firstrun/workspace                  2.79 kB         112 kB\napps/panel build: ├ ƒ /install                             2.63 kB         132 kB\napps/panel build: ├ ƒ /install/stream                      2.62 kB         121 kB\napps/panel build: ├ ƒ /install/wizard                      7.28 kB         133 kB\napps/panel build: ├ ƒ /login                               1.37 kB         127 kB\napps/panel build: ├ ƒ /login/ownership-rejection             165 B         106 kB\napps/panel build: ├ ƒ /repository                          4.39 kB         114 kB\napps/panel build: ├ ƒ /services                            3.69 kB         133 kB\napps/panel build: ├ ƒ /settings                            7.03 kB         133 kB\napps/panel build: └ ƒ /settings/llm                        3.85 kB         129 kB\napps/panel build: + First Load JS shared by all             102 kB\napps/panel build:   ├ chunks/798-ed19014055a40706.js       46.1 kB\napps/panel build:   ├ chunks/bb811a4c-1a6a58e3dcbf1b3b.js  54.2 kB\napps/panel build:   └ other shared chunks (total)             2 kB\napps/panel build: ƒ Middleware                             33.9 kB\napps/panel build: ƒ  (Dynamic)  server-rendered on demand\napps/panel build: Done\napps/hosting build$ tsc\napps/hosting build: Done\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": true,
+      "signature": null
+    },
+    {
+      "id": "RG-migrate",
+      "command": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0026_app_databases",
+      "exitCode": 1,
+      "durationMs": 855,
+      "stdout": "harness-migrate-fresh: Docker não respondeu. Este critério aplica migrations em bancos de verdade;\nharness-migrate-fresh: suba o Docker Desktop e rode de novo.\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": false,
+      "signature": "385d4042f241603c645e95851ced60bc8b40716d"
+    },
+    {
+      "id": "RG-boot",
+      "command": "node apps/core/scripts/harness-boot-probe.mjs",
+      "exitCode": 1,
+      "durationMs": 244,
+      "stdout": "harness-boot-probe: Docker não respondeu — este critério prova que o app sobe, e o app sobe no Docker.\nharness-boot-probe: \nharness-boot-probe: O VPS simulado precisa estar de pé e provisionado:\nharness-boot-probe:   cd docker/dev-vps\nharness-boot-probe:   docker compose up -d --build\nharness-boot-probe:   docker compose exec vps vps-provision\nharness-boot-probe:   docker compose exec vps vps-simulate\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": false,
+      "signature": "4a477a11236b3367614524eff3c63724e3ba6143"
+    },
+    {
+      "id": "RG-smoke",
+      "command": "node apps/core/scripts/harness-smoke-banco-do-app.mjs",
+      "exitCode": 1,
+      "durationMs": 321,
+      "stdout": "harness-boot-probe: Docker não respondeu — este critério prova que o app sobe, e o app sobe no Docker.\nharness-boot-probe: \nharness-boot-probe: O VPS simulado precisa estar de pé e provisionado:\nharness-boot-probe:   cd docker/dev-vps\nharness-boot-probe:   docker compose up -d --build\nharness-boot-probe:   docker compose exec vps vps-provision\nharness-boot-probe:   docker compose exec vps vps-simulate\nharness-smoke: o stack do docker/dev-vps não está de pé\nharness-smoke: FALHOU\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": false,
+      "signature": "0dfd09eb8d07d4b36948c4ee4559e32a9e2be905"
+    },
+    {
+      "id": "C4",
+      "command": "node apps/core/scripts/harness-smoke-banco-do-app.mjs --part=uninstall-channels",
+      "exitCode": 1,
+      "durationMs": 330,
+      "stdout": "harness-boot-probe: Docker não respondeu — este critério prova que o app sobe, e o app sobe no Docker.\nharness-boot-probe: \nharness-boot-probe: O VPS simulado precisa estar de pé e provisionado:\nharness-boot-probe:   cd docker/dev-vps\nharness-boot-probe:   docker compose up -d --build\nharness-boot-probe:   docker compose exec vps vps-provision\nharness-boot-probe:   docker compose exec vps vps-simulate\nharness-smoke: o stack do docker/dev-vps não está de pé\nharness-smoke: FALHOU\n",
+      "stderr": "",
+      "timedOut": false,
+      "ok": false,
+      "signature": "ec7adea8513493fbf4b45b32c610fba7f1f2230b"
+    }
+  ],
+  "static_checks": []
+}

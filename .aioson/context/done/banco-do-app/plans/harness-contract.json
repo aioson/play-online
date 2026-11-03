@@ -1,0 +1,71 @@
+{
+  "feature": "banco-do-app",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Os artefatos das seis fases existem (módulo app-database, migration 0026 nos três conjuntos, painel, hosting, bancada e scripts de harness) e os roteiros de navegador da feature são JSON válido",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs');const files=['apps/core/src/app-database/database-requirement.ts','apps/core/src/app-database/server-provisioner.ts','apps/core/src/app-database/app-database-service.ts','apps/core/src/app-database/migration-runner.ts','apps/core/src/app-database/connection-tester.ts','apps/core/src/api/routers/app-databases.ts','apps/core/prisma/migrations/0026_app_databases/migration.sql','apps/core/prisma/migrations-mysql/0026_app_databases/migration.sql','apps/core/prisma/migrations-postgresql/0026_app_databases/migration.sql','apps/panel/components/features/wizard/DatabaseStep.tsx','apps/panel/components/features/wizard/DatabaseConnectionField.tsx','apps/panel/components/features/ManagedDatabaseCard.tsx','apps/panel/components/features/AppDatabaseDialogs.tsx','apps/panel/components/features/UninstallConfirm.tsx','apps/hosting/src/cli/commands/tenant-db-grant.ts','docker/dev-vps/marketplace/staged-versions.mjs','docker/dev-vps/marketplace/apps/db-probe/prisma/schema.prisma','docker/dev-vps/marketplace/apps/db-probe@0.1.1/prisma/migrations/20260911000003_broken/migration.sql','docker/dev-vps/marketplace/apps/db-probe@0.2.0/prisma/migrations/20260911000002_note_done/migration.sql','apps/core/scripts/harness-smoke-banco-do-app.mjs'];const missing=files.filter((f)=>!fs.existsSync(f));if(missing.length)throw new Error('missing: '+missing.join(', '));if(fs.readFileSync(files[6])+''!==fs.readFileSync(files[7])+'')throw new Error('0026 mysql twin differs');const dir='.aioson/qa/walkthroughs/banco-do-app';const scripts=fs.readdirSync(dir).filter((f)=>f.endsWith('.json'));for(const need of ['catalog-install-database.json','external-connection.json','app-page-database.json','uninstall-database.json','uninstall-repository-database.json','uninstall-external-kept.json']){if(!scripts.includes(need))throw new Error('walkthrough missing: '+need)}for(const f of scripts)JSON.parse(fs.readFileSync(dir+'/'+f,'utf8'));console.log('files ok:',files.length,'walkthroughs:',scripts.length)\""
+    },
+    {
+      "id": "C2",
+      "description": "Tipos: os cinco workspaces compilam sem erro",
+      "assertion": "typecheck exits 0",
+      "binary": true,
+      "verification": "pnpm typecheck"
+    },
+    {
+      "id": "C3",
+      "description": "Suítes do core, do painel e do hosting verdes: detecção, provisionamento e reserva, migrate isolado do banco do Play, conexão externa, assistente, card, desinstalação, atualização, concessão do tenant",
+      "assertion": "unit and integration suites pass",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/core test && pnpm --filter @aioson-play-online/panel test && pnpm --filter @aioson-play-online/hosting test"
+    },
+    {
+      "id": "RG-build",
+      "description": "Build de produção dos workspaces passa",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "pnpm typecheck && pnpm build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "As migrations do core aplicam do zero até a 0026_app_databases num MariaDB e num Postgres descartáveis, conferidas no _prisma_migrations dos dois",
+      "assertion": "migrations apply cleanly",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0026_app_databases"
+    },
+    {
+      "id": "RG-boot",
+      "description": "O Play em VPS do docker/dev-vps sobe e responde: a API interna do core e o painel pelo Caddy em HTTPS",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-boot-probe.mjs"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "No stack real (docker/dev-vps sincronizado, marketplace com /__publish, imagem play-online:v0.1.0-bda.1 construída, Chromium com CDP em 9222): a migration quebrada da 0.1.1 não deixa restos; o Catálogo instala a 0.1.0 com banco e usuário exclusivos, o usuário do app é recusado no banco do Play e o processo do app não tem o DATABASE_URL do Play; o card cria o banco e aplica migrations; a atualização sem banco é recusada e com banco aplica a migration da 0.2.0; a senha do app não aparece em journal, auditoria, log de instalação, logs do app nem ps; o modal desinstala levando banco e usuário; as tabelas do Play ficam iguais; num Play da imagem de release sem permissão, a conexão externa testada instala num banco externo",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-banco-do-app.mjs"
+    },
+    {
+      "id": "C4",
+      "description": "Ciclo de correção (QA-BDA-01, QA-BDA-02) no mesmo stack real: o banco app_db_probe que o canal Repositório cria é nomeado pelo modal e apagado pela desinstalação, auditada, com o usuário do Play intacto; o mesmo DATABASE_URL sem o registro daquele canal é apresentado como conexão que o Play não criou e sobrevive à desinstalação; uma instalação que para num conflito de nome não cria nada, e o Retry do cartão de erro a conclui com o log de volta na página e a ida para /apps; as tabelas do Play ficam iguais",
+      "assertion": "uninstall channels and install retry pass on the real stack",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-banco-do-app.mjs --part=uninstall-channels"
+    }
+  ]
+}

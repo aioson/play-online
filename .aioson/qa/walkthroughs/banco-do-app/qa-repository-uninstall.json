@@ -1,0 +1,29 @@
+{
+  "name": "qa-repository-uninstall",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/repo-probe",
+      "note": "QA, passe final (QA-BDA-01). PRÉ-CONDIÇÃO: repo-probe instalado pelo canal Repositório (qa-repository-install-card) e uma nota do dono gravada em app_repo_probe (qa-repo.sh installed). Depois do roteiro o QA confere no servidor: app_repo_probe sumiu com a nota, o usuário do Play continua, a remoção está na auditoria."
+    },
+    { "do": "click", "target": "css=[data-uninstall-open]", "ac": "AC-bda-12" },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-database=\"play_server\"]",
+      "contains": "O banco app_repo_probe será apagado do servidor do Play, com todos os dados.",
+      "ac": "AC-bda-12"
+    },
+    { "do": "fill", "target": "css=[data-uninstall-dialog] input", "value": "repo-probe", "ac": "AC-bda-12" },
+    { "do": "expect", "enabled": "css=[data-uninstall-confirm]", "ac": "AC-bda-12" },
+    { "do": "click", "target": "css=[data-uninstall-confirm]", "boundary": "POST /apps/repo-probe", "ac": "AC-bda-12" },
+    { "do": "wait", "url": "https://play.127-0-0-1.sslip.io/apps", "timeout": 120000 },
+    { "do": "expect", "hidden": "css=a[href=\"/apps/repo-probe\"]", "ac": "AC-bda-12", "note": "o app saiu da lista" },
+    { "do": "reload", "note": "o painel e o core seguem de pé com o banco e o usuário do Play: só o banco do app saiu" },
+    { "do": "expect", "visible": "role=heading[name=\"flow-deck\"]", "timeout": 30000, "ac": "AC-bda-12", "note": "a lista de apps ainda vem do core e do banco do Play (o link de /apps/flow-deck casa primeiro com uma cópia oculta; o título do card não)" }
+  ]
+}

@@ -1,0 +1,1194 @@
+{
+  "schema": 1,
+  "name": "catalog-install-database",
+  "feature": "banco-do-app",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-09-11T21:13:55.449Z",
+  "finished_at": "2026-09-11T21:14:39.032Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 5,
+    "bytes": 241021
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` do docker/dev-vps): `vps-sync` + `vps-simulate` com a migration 0026 aplicada; o marketplace reempacotado (`curl http://localhost:15080/__repack`) com o `db-probe` 0.1.0; …",
+      "ok": true,
+      "ms": 99,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/login",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 54,
+      "detail": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 22,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 55,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8008,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "goto",
+      "ids": [],
+      "note": "canal Catálogo, sob a identidade do dono",
+      "ok": true,
+      "ms": 89,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 45,
+      "detail": "css=[data-catalog-slug=\"db-probe\"] button is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "visible: css=[data-catalog-slug=\"db-probe\"] button"
+    },
+    {
+      "index": 7,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-catalog-slug=\"db-probe\"] button",
+      "ok": true,
+      "ms": 36,
+      "detail": "click css=[data-catalog-slug=\"db-probe\"] button",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 8,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3008,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [],
+      "note": "step URL do wizard",
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Instalar db-probe\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Instalar db-probe\""
+    },
+    {
+      "index": 10,
+      "do": "fill",
+      "ids": [],
+      "target": "placeholder=app.seudominio.com",
+      "ok": true,
+      "ms": 12,
+      "detail": "filled placeholder=app.seudominio.com with \"db-probe.127-0-0-1.sslip.io\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 11,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 47,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 12,
+      "do": "wait",
+      "ids": [],
+      "note": "prepare: baixa o build, confere o checksum, lê manifest, .env.example e prisma/schema.prisma",
+      "ok": true,
+      "ms": 95,
+      "detail": "\"DB_PROBE_TITLE\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 13,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-01"
+      ],
+      "note": "o indicador ganhou o step entre Envs e Auth: o schema Prisma do app é MySQL",
+      "target": "role=navigation[name=\"Install progress\"]",
+      "ok": true,
+      "ms": 35,
+      "detail": "text of role=navigation[name=\"Install progress\"] (1): \"URLEnvsBanco de dadosAuthRevisão\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "role=navigation[name=\"Install progress\"] contains \"Banco de dados\""
+    },
+    {
+      "index": 14,
+      "do": "eval",
+      "ids": [
+        "AC-BDA-01"
+      ],
+      "note": "Envs não pede DATABASE_URL: quem o escreve é o Play",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → true",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 15,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 34,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 16,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-01"
+      ],
+      "ok": true,
+      "ms": 112,
+      "detail": "css=[data-step=\"database\"][data-database-plan=\"play_server\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "visible: css=[data-step=\"database\"][data-database-plan=\"play_server\"]"
+    },
+    {
+      "index": 17,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-01"
+      ],
+      "note": "nenhuma escolha: nem motor, nem container, nem conexão externa",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Um banco novo será criado para este app no servidor do Play (MariaDB).\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Um banco novo será criado para este app no servidor do Play (MariaDB).\""
+    },
+    {
+      "index": 18,
+      "do": "eval",
+      "ids": [
+        "AC-BDA-01",
+        "AC-BDA-05"
+      ],
+      "note": "RULE-bda-08: com o Play servindo o app, a conexão externa não aparece",
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → 0",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "0"
+    },
+    {
+      "index": 19,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 113,
+      "detail": "screenshot catalog-install-database-step-19-database-step.png",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/banco-do-app/browser/catalog-install-database/catalog-install-database-step-19-database-step.png"
+      ]
+    },
+    {
+      "index": 20,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 36,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [],
+      "note": "o db-probe não declara requires_auth_embedded: o vínculo com o Auth vem depois do banco",
+      "ok": true,
+      "ms": 109,
+      "detail": "css=[data-step=\"auth-binding\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "visible: css=[data-step=\"auth-binding\"]"
+    },
+    {
+      "index": 22,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Criar vínculo e avançar\"]",
+      "ok": true,
+      "ms": 152,
+      "detail": "click role=button[name=\"Criar vínculo e avançar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /install/wizard",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/install/wizard → 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 23,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4001,
+      "detail": "waited 4000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 24,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Revisão\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Revisão\""
+    },
+    {
+      "index": 25,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-01"
+      ],
+      "note": "a linha Banco da Revisão, sem senha nenhuma",
+      "ok": true,
+      "ms": 2,
+      "detail": "\"novo, no servidor do Play (MariaDB)\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"novo, no servidor do Play (MariaDB)\""
+    },
+    {
+      "index": 26,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 82,
+      "detail": "screenshot catalog-install-database-step-26-review.png",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/banco-do-app/browser/catalog-install-database/catalog-install-database-step-26-review.png"
+      ]
+    },
+    {
+      "index": 27,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Instalar agora\"]",
+      "ok": true,
+      "ms": 34,
+      "detail": "click role=button[name=\"Instalar agora\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 28,
+      "do": "wait",
+      "ids": [
+        "AC-BDA-03"
+      ],
+      "note": "pipeline real: npm ci (baixa o Prisma), criar banco, migrations, .env, PM2, Caddy, healthcheck",
+      "ok": true,
+      "ms": 4430,
+      "detail": "\"migration(s) aplicada(s)\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/install/stream",
+      "artifacts": []
+    },
+    {
+      "index": 29,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-03"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"Banco aioson_app_db_probe criado (MariaDB)\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/stream",
+      "artifacts": [],
+      "expected": "page shows \"Banco aioson_app_db_probe criado (MariaDB)\""
+    },
+    {
+      "index": 30,
+      "do": "eval",
+      "ids": [
+        "AC-BDA-15"
+      ],
+      "note": "o log da instalação nomeia o banco, nunca a URL com a senha",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → true",
+      "url": "https://play.127-0-0-1.sslip.io/install/stream",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 31,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 20009,
+      "detail": "waited 20000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 32,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 86,
+      "detail": "screenshot catalog-install-database-step-32-install-stream.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [
+        ".aioson/context/features/banco-do-app/browser/catalog-install-database/catalog-install-database-step-32-install-stream.png"
+      ]
+    },
+    {
+      "index": 33,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 92,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 34,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2008,
+      "detail": "waited 2000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 35,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-03"
+      ],
+      "ok": true,
+      "ms": 23,
+      "detail": "\"db-probe\" found 9×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "expected": "page shows \"db-probe\""
+    },
+    {
+      "index": 36,
+      "do": "snapshot",
+      "ids": [],
+      "note": "detalhe do app instalado: status running",
+      "ok": true,
+      "ms": 18,
+      "detail": "aria snapshot: 79 lines",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [
+        ".aioson/context/features/banco-do-app/browser/catalog-install-database/catalog-install-database-step-36-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 79,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - link \"Apps\":\n    - /url: /apps\n  - heading \"db-probe\" [level=1]\n  - paragraph: v0.1.0 · status running\n  - code: \"id #57\"\n  - heading \"Ações\" [level=3]\n  - button \"Iniciar\" [disabled]\n  - button \"Parar\"\n  - button \"Reiniciar\"\n  - link \"Logs\":\n    - /url: /apps/db-probe/logs\n    - button \"Logs\"\n  - link \"Editar .env\":\n    - /url: /apps/db-probe/env\n    - button \"Editar .env\"\n  - heading \"Atualizações do Catálogo\" [level=3]\n  - paragraph: Você está na versão publicada (v0.1.0).\n  - button \"Reinstalar versão atual\"\n  - heading \"Runtime\" [level=3]\n  - text: Diretório de instalação /opt/aioson/play-online/apps/db-probe Instalado em 2026-09-11 21:14:12 Iniciado em 2026-09-11 21:14:16 Processo PM2 db-probe Estado de crash ok Restarts (últimos 60s) 0\n  - heading \"Banco do app\" [level=3]\n  - paragraph: \"O banco de dados deste app: onde ele fica e as migrations dele. A senha fica só no .env do app.\"\n  - term: Banco\n  - definition: aioson_app_db_probe\n  - term: Motor\n  - definition: MariaDB\n  - term: Onde fica\n  - definition: servidor do Play\n  - button \"Aplicar migrations\"\n  - heading \"Vínculo com o Auth\" [level=3]\n  - text: Ativo\n  - paragraph: Quem entra neste app autentica no serviço de auth do VPS. O vínculo registra o app e as origens em que o login é aceito.\n  - term: Identificador do vínculo\n  - definition: cmtwna7mv000460g5w4ivj9yh\n  - button \"Recriar vínculo\"\n  - heading \"Portas\" [level=3]\n  - list:\n    - listitem: \"default: 127.0.0.1:3317 · marketplace\"\n  - heading \"Domínios\" [level=3]\n  - list:\n    - listitem: https://db-probe.127-0-0-1.sslip.io · cert pending\n  - heading \"Zona de perigo\" [level=3]\n  - button \"Desinstalar\"\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 37,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 93,
+      "detail": "screenshot catalog-install-database-step-37-app-detail.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [
+        ".aioson/context/features/banco-do-app/browser/catalog-install-database/catalog-install-database-step-37-app-detail.png"
+      ]
+    },
+    {
+      "index": 38,
+      "do": "goto",
+      "ids": [],
+      "note": "a sonda de saúde do app só responde 200 quando o SELECT 1 passa pelo DATABASE_URL que ele recebeu",
+      "ok": true,
+      "ms": 41,
+      "detail": "navigated to https://db-probe.127-0-0-1.sslip.io/api/health",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": []
+    },
+    {
+      "index": 39,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-03"
+      ],
+      "ok": true,
+      "ms": 26,
+      "detail": "\"database\":\"ok\" found 1×",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": [],
+      "expected": "page shows \"database\":\"ok\""
+    },
+    {
+      "index": 40,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-03"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"aioson_app_db_probe\" found 1×",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": [],
+      "expected": "page shows \"aioson_app_db_probe\""
+    }
+  ],
+  "ids": {
+    "AC-BDA-01": {
+      "status": "pass",
+      "steps": [
+        13,
+        14,
+        16,
+        17,
+        18,
+        25
+      ],
+      "error": null
+    },
+    "AC-BDA-05": {
+      "status": "pass",
+      "steps": [
+        18
+      ],
+      "error": null
+    },
+    "AC-BDA-03": {
+      "status": "pass",
+      "steps": [
+        28,
+        29,
+        35,
+        39,
+        40
+      ],
+      "error": null
+    },
+    "AC-BDA-15": {
+      "status": "pass",
+      "steps": [
+        30
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/login",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/install/wizard → 200",
+    "state": "css=[data-catalog-slug=\"db-probe\"] button is visible; \"Instalar db-probe\" found 1×; text of role=navigation[name=\"Install progress\"] (1): \"URLEnvsBanco de dadosAuthRevisão\"; eval → true; css=[data-step=\"database\"][data-database-plan=\"play_server\"] is visible; \"Um banco novo será criado para este app no servidor do Play (MariaDB).\" found 1×; eval → 0; css=[data-step=\"auth-binding\"] is visible; \"Revisão\" found 2×; \"novo, no servidor do Play (MariaDB)\" found 1×; \"Banco aioson_app_db_probe criado (MariaDB)\" found 1×; eval → true; \"db-probe\" found 9×; \"database\":\"ok\" found 1×; \"aioson_app_db_probe\" found 1×",
+    "visible": "visible: css=[data-catalog-slug=\"db-probe\"] button; page shows \"Instalar db-probe\"; role=navigation[name=\"Install progress\"] contains \"Banco de dados\"; visible: css=[data-step=\"database\"][data-database-plan=\"play_server\"]; page shows \"Um banco novo será criado para este app no servidor do Play (MariaDB).\"; visible: css=[data-step=\"auth-binding\"]; page shows \"Revisão\"; page shows \"novo, no servidor do Play (MariaDB)\"; page shows \"Banco aioson_app_db_probe criado (MariaDB)\"; page shows \"db-probe\"; page shows \"database\":\"ok\"; page shows \"aioson_app_db_probe\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 100,
+    "failed": 38,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/1094e8c6f8fd61cf.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-afab584d45574da4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/912-b77d4c0b2b0ef51e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-2a0015e1a5347e98.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-72c48c323f3e941e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/1094e8c6f8fd61cf.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-afab584d45574da4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/912-b77d4c0b2b0ef51e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-2a0015e1a5347e98.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/page-f8238b69388dd3dc.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/wizard/page-91bb987eac27f4b4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/stream/page-377040d68113e74f.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/api/install/stream",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/1094e8c6f8fd61cf.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-afab584d45574da4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/912-b77d4c0b2b0ef51e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-2a0015e1a5347e98.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-5c694366eebf4072.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/env",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/banco-do-app/catalog-install-database.json",
+    "sha256": "1e13b162d6a6877cc94e001d70bd447da49822a2d1b25a2a8a5135c02b2e6a45"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/banco-do-app/catalog-install-database.json --url=https://play.127-0-0-1.sslip.io --slug=banco-do-app --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

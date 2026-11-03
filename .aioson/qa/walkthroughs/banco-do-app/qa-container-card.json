@@ -1,0 +1,42 @@
+{
+  "name": "qa-container-card",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "snapshot_lines": 40,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/flow-deck",
+      "note": "QA. O flow-deck da bancada tem um banco em container criado antes desta feature (database_services app_flow_deck). O card mostra 'container gerenciado', e remover pede o modal com o nome digitado; o QA só abre e cancela — o container é de outra bancada."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"container\"]", "timeout": 30000, "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "app_flow_deck", "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "container gerenciado", "ac": "AC-bda-09" },
+    { "do": "expect", "hidden": "css=[data-app-database-action=\"create\"]", "ac": "AC-bda-09", "note": "RULE-bda-02: com um banco em container, Criar banco não aparece" },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.querySelector('[data-app-database-card]').innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-09",
+      "note": "sem a senha"
+    },
+    { "do": "click", "target": "css=[data-app-database-action=\"remove\"]", "ac": "AC-bda-09" },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-app-database-dialog=\"remove\"]').closest('dialog').open",
+      "equals": "true",
+      "ac": "AC-bda-09",
+      "note": "modal do sistema de design"
+    },
+    { "do": "expect", "target": "css=[data-app-database-dialog=\"remove\"]", "contains": "Remover o banco app_flow_deck?", "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-dialog=\"remove\"]", "contains": "DELETE flow-deck-db", "ac": "AC-bda-09", "note": "o nome a digitar" },
+    { "do": "expect", "disabled": "xpath=//button[@data-app-database-confirm='remove']", "ac": "AC-bda-09", "note": "sem o nome digitado o verbo não age" },
+    { "do": "fill", "target": "css=[data-app-database-dialog=\"remove\"] input", "value": "DELETE flow-deck-db" },
+    { "do": "expect", "enabled": "xpath=//button[@data-app-database-confirm='remove']", "ac": "AC-bda-09" },
+    { "do": "click", "target": "xpath=//*[@data-app-database-dialog='remove']//button[normalize-space()='Cancelar']", "ac": "AC-bda-09" },
+    { "do": "wait", "target": "css=[data-app-database-dialog=\"remove\"]", "state": "hidden", "timeout": 5000 },
+    { "do": "reload" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"container\"]", "ac": "AC-bda-09", "note": "Cancelar não removeu nada" }
+  ]
+}

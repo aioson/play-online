@@ -1,0 +1,122 @@
+{
+  "name": "catalog-install-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` do docker/dev-vps): `vps-sync` + `vps-simulate` com a migration 0026 aplicada; o marketplace reempacotado (`curl http://localhost:15080/__repack`) com o `db-probe` 0.1.0; o `db-probe` NÃO instalado (o slug é único) e nenhum banco `aioson_app_db_probe` nem usuário `aioson_db_probe_*` no MariaDB do vps — o smoke `apps/core/scripts/harness-smoke-banco-do-app.mjs` deixa a bancada nesse estado. O /login não redireciona uma sessão aberta: o roteiro entra de novo a cada replay."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/install", "note": "canal Catálogo, sob a identidade do dono" },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"db-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Instalar db-probe", "note": "step URL do wizard" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    {
+      "do": "wait",
+      "text": "DB_PROBE_TITLE",
+      "timeout": 30000,
+      "note": "prepare: baixa o build, confere o checksum, lê manifest, .env.example e prisma/schema.prisma"
+    },
+    {
+      "do": "expect",
+      "target": "role=navigation[name=\"Install progress\"]",
+      "contains": "Banco de dados",
+      "ids": ["AC-bda-01"],
+      "note": "o indicador ganhou o step entre Envs e Auth: o schema Prisma do app é MySQL"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('input[aria-label=\"DATABASE_URL\"]') === null",
+      "equals": "true",
+      "ids": ["AC-bda-01"],
+      "note": "Envs não pede DATABASE_URL: quem o escreve é o Play"
+    },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]",
+      "timeout": 20000,
+      "ids": ["AC-bda-01"]
+    },
+    {
+      "do": "expect",
+      "contains": "Um banco novo será criado para este app no servidor do Play (MariaDB).",
+      "ids": ["AC-bda-01"],
+      "note": "nenhuma escolha: nem motor, nem container, nem conexão externa"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-step=\"database\"] input, [data-step=\"database\"] select').length",
+      "equals": "0",
+      "ids": ["AC-bda-01", "AC-bda-05"],
+      "note": "RULE-bda-08: com o Play servindo o app, a conexão externa não aparece"
+    },
+    { "do": "screenshot", "name": "database-step" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"auth-binding\"]",
+      "timeout": 30000,
+      "note": "o db-probe não declara requires_auth_embedded: o vínculo com o Auth vem depois do banco"
+    },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]", "boundary": "POST /install/wizard" },
+    { "do": "wait", "ms": 4000 },
+
+    { "do": "expect", "contains": "Revisão" },
+    {
+      "do": "expect",
+      "contains": "novo, no servidor do Play (MariaDB)",
+      "ids": ["AC-bda-01"],
+      "note": "a linha Banco da Revisão, sem senha nenhuma"
+    },
+    { "do": "screenshot", "name": "review" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+
+    {
+      "do": "wait",
+      "text": "migration(s) aplicada(s)",
+      "timeout": 240000,
+      "ids": ["AC-bda-03"],
+      "note": "pipeline real: npm ci (baixa o Prisma), criar banco, migrations, .env, PM2, Caddy, healthcheck"
+    },
+    { "do": "expect", "contains": "Banco aioson_app_db_probe criado (MariaDB)", "ids": ["AC-bda-03"] },
+    {
+      "do": "eval",
+      "expression": "!/mysql:\\/\\/[^\\s@]+:[^\\s@]+@/.test(document.body.innerText)",
+      "equals": "true",
+      "ids": ["AC-bda-15"],
+      "note": "o log da instalação nomeia o banco, nunca a URL com a senha"
+    },
+    { "do": "wait", "ms": 20000 },
+    { "do": "screenshot", "name": "install-stream" },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "wait", "ms": 2000 },
+    { "do": "expect", "contains": "db-probe", "ids": ["AC-bda-03"] },
+    { "do": "snapshot", "max_lines": 80, "note": "detalhe do app instalado: status running" },
+    { "do": "screenshot", "name": "app-detail" },
+
+    {
+      "do": "goto",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+      "note": "a sonda de saúde do app só responde 200 quando o SELECT 1 passa pelo DATABASE_URL que ele recebeu"
+    },
+    { "do": "expect", "contains": "\"database\":\"ok\"", "ids": ["AC-bda-03"] },
+    { "do": "expect", "contains": "aioson_app_db_probe", "ids": ["AC-bda-03"] }
+  ]
+}

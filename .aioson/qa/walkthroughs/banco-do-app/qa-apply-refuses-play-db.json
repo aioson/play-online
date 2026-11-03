@@ -1,0 +1,30 @@
+{
+  "name": "qa-apply-refuses-play-db",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA (BR-bda-13). PRÉ-CONDIÇÃO: o DATABASE_URL do .env do db-probe trocado pelo QA pelo do próprio Play. 'Aplicar migrations' tem de recusar e dizer o motivo; o QA confere que as tabelas do Play não mudaram."
+    },
+    { "do": "click", "target": "css=[data-app-database-action=\"apply\"]" },
+    { "do": "wait", "ms": 700 },
+    { "do": "click", "target": "xpath=//button[@data-app-database-confirm='apply']", "boundary": "POST /apps/db-probe", "ac": "AC-bda-08" },
+    { "do": "wait", "target": "css=[data-app-database-outcome]", "timeout": 60000 },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-outcome=\"error\"]",
+      "contains": "O DATABASE_URL deste app aponta para o banco do próprio Play. As migrations não foram aplicadas.",
+      "ac": "AC-bda-08"
+    },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "qa-bench-login",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Preparação da bancada, não é evidência: o marketplace simulado do docker/dev-vps aceita qualquer senha e deriva o dono do e-mail (README, 'Como entrar no painel'); dono@simulacao.test é o dono gravado em installations. Rode com --no-persist."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "bench-placeholder", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "url": "**/apps**", "timeout": 30000 },
+    { "do": "expect", "url": "/\\/apps/" }
+  ]
+}

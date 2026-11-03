@@ -1,0 +1,83 @@
+{
+  "name": "app-page-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`): o db-probe instalado SEM banco — o estado de um app instalado antes desta feature: sem linha em app_databases, sem o banco aioson_app_db_probe nem o usuário dele, e sem DATABASE_URL no .env do app (o smoke harness-smoke-banco-do-app.mjs prepara). O /login não redireciona uma sessão aberta: o roteiro entra de novo a cada replay."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "timeout": 30000, "ids": ["AC-bda-09"] },
+    { "do": "expect", "contains": "Banco do app", "ids": ["AC-bda-09"], "note": "o card \"Banco gerenciado\" passou a se chamar \"Banco do app\"" },
+    { "do": "expect", "contains": "Este app ainda não tem banco.", "ids": ["AC-bda-09"] },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-app-database-card] select').length",
+      "equals": "0",
+      "ids": ["AC-bda-10"],
+      "note": "sem escolha de motor"
+    },
+
+    { "do": "click", "target": "css=[data-app-database-action=\"create\"]", "ids": ["AC-bda-10"] },
+    { "do": "wait", "ms": 800 },
+    { "do": "expect", "contains": "Criar banco para db-probe?", "ids": ["AC-bda-10"] },
+    {
+      "do": "expect",
+      "contains": "Um banco novo é criado no servidor do Play, as migrations do app são aplicadas e o app reinicia.",
+      "ids": ["AC-bda-10"]
+    },
+    { "do": "screenshot", "name": "create-modal" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]", "ids": ["AC-bda-10"], "note": "o único Cancelar visível é o do modal aberto" },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"none\"]",
+      "ids": ["AC-bda-10"],
+      "note": "Cancelar não muda nada"
+    },
+
+    { "do": "click", "target": "css=[data-app-database-action=\"create\"]" },
+    { "do": "wait", "ms": 800, "note": "o verbo do modal arma 400 ms depois de o diálogo abrir" },
+    { "do": "click", "target": "xpath=//button[@data-app-database-confirm='create']", "ids": ["AC-bda-10"] },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-progress=\"create\"]",
+      "timeout": 5000,
+      "ids": ["AC-bda-10"],
+      "note": "o progresso em texto aparece enquanto o core cria, migra e reinicia — conferido logo depois do clique, porque some quando a resposta chega"
+    },
+    { "do": "expect", "contains": "Criando o banco no servidor do Play, aplicando as migrations e reiniciando o app…", "ids": ["AC-bda-10"] },
+    { "do": "wait", "text": "Banco criado e migrations aplicadas", "timeout": 120000, "ids": ["AC-bda-10"] },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 20000, "ids": ["AC-bda-09", "AC-bda-10"] },
+    { "do": "expect", "contains": "aioson_app_db_probe", "ids": ["AC-bda-09"] },
+    { "do": "expect", "contains": "servidor do Play", "ids": ["AC-bda-09"] },
+    {
+      "do": "eval",
+      "expression": "!/mysql:\\/\\/[^\\s@]+:[^\\s@]+@/.test(document.querySelector('[data-app-database-card]').innerText)",
+      "equals": "true",
+      "ids": ["AC-bda-09", "AC-bda-15"],
+      "note": "o card mostra o banco sem a senha"
+    },
+    { "do": "expect", "hidden": "css=[data-app-database-action=\"create\"]", "ids": ["AC-bda-09"], "note": "RULE-bda-02: com banco, \"Criar banco\" some" },
+    { "do": "screenshot", "name": "created" },
+
+    { "do": "click", "target": "css=[data-app-database-action=\"apply\"]", "ids": ["AC-bda-11"] },
+    { "do": "wait", "ms": 800 },
+    { "do": "expect", "contains": "Aplicar migrations em db-probe?", "ids": ["AC-bda-11"] },
+    { "do": "expect", "contains": "não são desfeitas automaticamente", "ids": ["AC-bda-11"] },
+    { "do": "click", "target": "xpath=//button[@data-app-database-confirm='apply']", "boundary": "POST /apps/db-probe", "ids": ["AC-bda-11"] },
+    { "do": "wait", "text": "Nenhuma migration pendente", "timeout": 120000, "ids": ["AC-bda-11"] },
+    { "do": "screenshot", "name": "applied" }
+  ]
+}

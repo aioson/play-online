@@ -1,0 +1,173 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:440a3e42862e0a6ee30c840fc7f619f87188df7ccc68fbb6ccfba9f09826ef30",
+  "feature_slug": "banco-do-app",
+  "agent": "product",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/prd-banco-do-app.md",
+    "sha256": "0f965a85cb8ec9c27f4a7f5914ec823def5b9e5daf5520075ef768c4b60db8ba"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Framing holds: the problem is proven in code (migrate before .env, database only after install), the owner decided the five material choices on 2026-09-11, and every required CAP has fit evidence and observable ACs. Pass 2 found three gaps (cancel, recovery after rollback, publisher contract) that were repaired in the PRD. Two items stay deferred with named owners: database-creation privilege in the release image and hosted instances (planner, before Gate C) and the broader environment inheritance plus Repositório credential (pentester). One residual risk is accepted by product: a failed migration during update restores files but not the database.",
+  "findings": [
+    {
+      "id": "REVIEW-BDA-001",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "AC-bda-13 assumes the Play can create databases and users in every deployment shape, but in the release image and hosted instances the Play connects with a user restricted to its own database, and on a PostgreSQL VPS the Play user may lack CREATEDB/CREATEROLE.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "docker/dev-vps/docker-compose.yml",
+          "detail": "Lines 273-276: play-image-db runs with MARIADB_USER=play, which only has privileges on its own database; root is a separate credential."
+        },
+        {
+          "type": "code",
+          "path": "apps/hosting/src/provisioner.ts",
+          "detail": "Lines 704-707: hosted tenant databases are created with MARIADB_USER=TENANT_DB_USER; the Play inside the tenant uses that restricted user."
+        },
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "Line 490: only the install.sh VPS grants the Play user ALL PRIVILEGES WITH GRANT OPTION on MariaDB."
+        }
+      ],
+      "impact": "Without the privilege, the default path fails on hosted instances and the release image, which would push every database app there into the external-connection fallback.",
+      "recommendation": "Planner resolves how the Play obtains the privilege in each shape before Gate C (recorded as OQ-bda-01). If no solution exists, route back to Product, because BR-bda-04 would then apply to a whole product surface.",
+      "alternatives": [
+        "Hosting provisioner grants the tenant Play user CREATE and CREATE USER on its server",
+        "The Play receives a separate administrative credential used only for app databases"
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "If unresolved, hosted owners cannot use the default database path."
+    },
+    {
+      "id": "REVIEW-BDA-002",
+      "lens": "future-state",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "A migration that fails during Atualizar or Reinstalar restores the previous files but not the database, so the old version may run against a partially migrated schema.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/update.ts",
+          "detail": "Lines 201-213 run prisma migrate deploy; the rollback restores the backup directory and restarts the old version, with no database backup or restore step."
+        }
+      ],
+      "impact": "Data risk on the update path covered by AC-bda-14, limited to migrations that fail midway.",
+      "recommendation": "Keep 'Cópia de segurança do banco antes de atualizar' deferred as its own data-protection feature; product accepts the residual risk for this version.",
+      "alternatives": [
+        "Dump the app database before every update migration",
+        "Require migrations to be transactional and document it in the publisher contract"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "A failed update migration can leave the app database in an intermediate state until the owner restores it manually."
+    },
+    {
+      "id": "REVIEW-BDA-003",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Pass 2 found three gaps in the first draft: cancelling the wizard did not state that nothing is created; the error card's retry after a rollback likely fails because the rollback deletes the verified build; the publisher had no contract saying how an app declares a database.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/install.ts",
+          "detail": "Lines 211-220: the download rollback deletes tarballs/<slug>-<version>.tgz, the same file prepare stored as the session's verified build, and retry has no owner Bearer to download again."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-banco-do-app.md",
+          "detail": "Repaired in place: AC-bda-03 (nothing created before 'Instalar agora'), AC-bda-07 (recovery action leads to a successful install or sends the owner to the Catálogo), AC-bda-16 (publisher contract)."
+        }
+      ],
+      "impact": "Without the repairs, an owner could hit a dead retry on the database failure path, and third-party publishers could not know how to ship database apps.",
+      "recommendation": "No further action in the PRD; Sheldon verifies the repaired rows.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "The retry failure is inferred from code and still needs a bench check during implementation."
+    },
+    {
+      "id": "REVIEW-BDA-004",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Two security issues sit next to this feature but outside its scope: app install scripts inherit the core environment, including the Play's own DATABASE_URL and secrets, and the Repositório channel gives apps the Play's all-privileges database credential.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/runners/script-runner.ts",
+          "detail": "Line 29: every child runs with env { ...process.env, ...input.env }, and the core service loads the Play's .env."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/install-actions.ts",
+          "detail": "Lines 347-366: createAppDatabase returns a URL built from the Play's own user and password."
+        }
+      ],
+      "impact": "RULE-bda-01 closes the migration path inside this feature; npm ci, npm run build and the Repositório channel keep the exposure until reviewed.",
+      "recommendation": "Route OQ-bda-02 and OQ-bda-03 to a security review; the classifier already flags secrets as a sensitive surface.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "pentester",
+      "residual_risk": "Installed app code can read the Play's database credential during install until the broader inheritance is fixed."
+    },
+    {
+      "id": "REVIEW-BDA-005",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "description": "The feature replaces a delivered behavior: the app card no longer creates container databases or offers an engine choice (AC-refound-06). The change is the owner's decision 4, and existing container databases stay listed, usable and removable.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "Owner decisions on 2026-09-11 in this session: database on the Play's server, one database per app, a single creation option without engine or container, external connection only when the Play cannot serve the app."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-banco-do-app.md",
+          "detail": "'Decisões anteriores reconciliadas' records the replacement of AC-refound-06 and the preservation of AC-IW-10, BR-IW-16 and D4-4."
+        }
+      ],
+      "impact": "No hidden regression: the replacement is explicit and existing data keeps a path.",
+      "recommendation": "Planner keeps existing container databases working in AC-bda-09, AC-bda-11 and AC-bda-12.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None beyond the explicit replacement."
+    },
+    {
+      "id": "REVIEW-BDA-006",
+      "lens": "problem",
+      "status": "resolved",
+      "severity": "info",
+      "description": "The problem is stated as observed behavior, separate from the solution, and is falsifiable: a Catálogo app with a Prisma schema installing today without a database would disprove it.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/install.ts",
+          "detail": "Lines 280-312: prisma_migrate runs before write_env with only the wizard env, and a failure rolls back the install."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/api/routers/databases.ts",
+          "detail": "Lines 74-80: createForApp returns NOT_FOUND when the app is not installed."
+        }
+      ],
+      "impact": "The framing holds for every app that ships migrations, not only the Flow Deck.",
+      "recommendation": "None.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None."
+    }
+  ],
+  "completed_at": "2026-09-11T04:46:00.000Z"
+}

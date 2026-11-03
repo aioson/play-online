@@ -1,0 +1,34 @@
+{
+  "name": "qa-uninstall-unrecorded-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA. A reprodução original do QA-BDA-01. PRÉ-CONDIÇÃO (qa-bda.sh unrecorded-setup): o db-probe instalado pelo Catálogo com o DATABASE_URL apontando para app_db_probe no servidor do Play, com a credencial do Play, sem linha em app_databases e sem o registro do canal Repositório. O modal promete que esse banco não será apagado; depois do roteiro o QA confere no servidor que app_db_probe e a linha do dono sobreviveram (antes do ciclo de correção, o painel o apagava)."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"external\"]", "timeout": 30000, "ac": "AC-bda-09" },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "conexão que o Play não criou, em 127.0.0.1",
+      "ac": "AC-bda-09"
+    },
+    { "do": "click", "target": "css=[data-uninstall-open]", "ac": "AC-bda-12" },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-database=\"external\"]",
+      "contains": "O banco externo em 127.0.0.1 não será apagado; o Play só deixa de usá-lo.",
+      "ac": "AC-bda-12",
+      "note": "a promessa que o dono lê antes de confirmar"
+    },
+    { "do": "fill", "target": "css=[data-uninstall-dialog] input", "value": "db-probe" },
+    { "do": "click", "target": "css=[data-uninstall-confirm]", "boundary": "POST /apps/db-probe", "ac": "AC-bda-12" },
+    { "do": "wait", "url": "https://play.127-0-0-1.sslip.io/apps", "timeout": 120000 },
+    { "do": "expect", "hidden": "css=a[href=\"/apps/db-probe\"]" }
+  ]
+}

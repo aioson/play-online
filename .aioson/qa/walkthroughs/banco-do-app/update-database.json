@@ -1,0 +1,82 @@
+{
+  "name": "update-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`): o db-probe 0.1.0 instalado SEM banco (o smoke harness-smoke-banco-do-app.mjs prepara) e a 0.2.0 publicada no marketplace simulado (`curl http://localhost:15080/__publish/db-probe/0.2.0`). A 0.2.0 traz a migration 20260911000002_note_done."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "timeout": 30000, "ids": ["AC-bda-14"] },
+    { "do": "expect", "contains": "Instalada v0.1.0 · publicada v0.2.0.", "ids": ["AC-bda-14"] },
+
+    { "do": "click", "target": "css=[data-update-open=\"update\"]", "ids": ["AC-bda-14"] },
+    { "do": "wait", "ms": 800 },
+    { "do": "expect", "contains": "Atualizar db-probe para v0.2.0?", "ids": ["AC-bda-14"] },
+    { "do": "click", "target": "css=[data-update-confirm]", "ids": ["AC-bda-14"] },
+    {
+      "do": "expect",
+      "visible": "css=[data-update-database-required]",
+      "timeout": 60000,
+      "ids": ["AC-bda-14"],
+      "note": "BR-bda-12: a versão traz migrations e o app não tem banco — nada foi trocado"
+    },
+    { "do": "expect", "contains": "Esta versão precisa de banco. Crie o banco do app primeiro.", "ids": ["AC-bda-14"] },
+    { "do": "screenshot", "name": "database-required" },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-update-database-required] a').getAttribute('href')",
+      "equals": "#banco-do-app",
+      "ids": ["AC-bda-14"],
+      "note": "o link leva ao card do banco"
+    },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "contains": "Instalada v0.1.0 · publicada v0.2.0.", "timeout": 30000, "ids": ["AC-bda-14"], "note": "a versão não foi trocada" },
+
+    { "do": "click", "target": "css=[data-app-database-action=\"create\"]", "ids": ["AC-bda-10"] },
+    { "do": "wait", "ms": 800, "note": "o verbo do modal arma 400 ms depois de o diálogo abrir" },
+    { "do": "click", "target": "xpath=//button[@data-app-database-confirm='create']", "ids": ["AC-bda-10"] },
+    { "do": "wait", "text": "Banco criado e migrations aplicadas", "timeout": 120000, "ids": ["AC-bda-10"] },
+    { "do": "wait", "ms": 3000 },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000, "ids": ["AC-bda-14"] },
+    { "do": "click", "target": "css=[data-update-open=\"update\"]", "ids": ["AC-bda-14"] },
+    { "do": "wait", "ms": 800 },
+    { "do": "click", "target": "css=[data-update-confirm]", "ids": ["AC-bda-14"] },
+    {
+      "do": "wait",
+      "text": "Atualizado para v0.2.0.",
+      "timeout": 240000,
+      "ids": ["AC-bda-14"],
+      "note": "o update baixa a 0.2.0, roda o npm ci, aplica a migration nova no banco do app com o mesmo DATABASE_URL e sobe o app"
+    },
+    { "do": "screenshot", "name": "updated" },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "contains": "Você está na versão publicada (v0.2.0).", "timeout": 30000, "ids": ["AC-bda-14"] },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "ids": ["AC-bda-14"], "note": "o banco do app continua o mesmo" },
+    { "do": "click", "target": "css=[data-update-open=\"reinstall\"]", "ids": ["AC-bda-14"] },
+    { "do": "wait", "ms": 800 },
+    { "do": "click", "target": "css=[data-update-confirm]", "ids": ["AC-bda-14"] },
+    {
+      "do": "wait",
+      "text": "Atualizado para v0.2.0.",
+      "timeout": 240000,
+      "ids": ["AC-bda-14"],
+      "note": "\"Reinstalar versão atual\" mantém o DATABASE_URL; o migrate não tem nada pendente"
+    },
+    { "do": "screenshot", "name": "reinstalled" }
+  ]
+}

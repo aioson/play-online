@@ -1,0 +1,19 @@
+{
+  "name": "qa-apply-pending",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA. PRÉ-CONDIÇÃO: db-probe com banco do Play e uma migration válida pendente (20260911000009_qa_extra) colocada pelo QA no app instalado. O QA confere antes e depois o pid do processo do app (reinício) e a tabela _prisma_migrations do banco do app."
+    },
+    { "do": "click", "target": "css=[data-app-database-action=\"apply\"]" },
+    { "do": "wait", "ms": 700 },
+    { "do": "click", "target": "xpath=//button[@data-app-database-confirm='apply']", "boundary": "POST /apps/db-probe", "ac": "AC-bda-11" },
+    { "do": "wait", "target": "css=[data-app-database-outcome]", "timeout": 120000 },
+    { "do": "expect", "target": "css=[data-app-database-outcome=\"success\"]", "contains": "1 migration aplicada", "ac": "AC-bda-11", "note": "quantas foram aplicadas" }
+  ]
+}

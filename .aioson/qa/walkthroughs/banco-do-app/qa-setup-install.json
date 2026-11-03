@@ -1,0 +1,27 @@
+{
+  "name": "qa-setup-install",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "Preparação do QA (sem ids, rode com --no-persist): instala o db-probe publicado pelo Catálogo, pelo caminho padrão."
+    },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "expect", "contains": "Instalar db-probe", "timeout": 20000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 60000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]" },
+    { "do": "expect", "text": "novo, no servidor do Play (MariaDB)", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+    { "do": "wait", "text": "App instalado", "timeout": 300000 }
+  ]
+}

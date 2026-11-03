@@ -1,0 +1,70 @@
+{
+  "name": "install-retry-resumes",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`, preparadas pelo harness-smoke-banco-do-app.mjs, passo 5c): o db-probe NÃO instalado e um banco aioson_app_db_probe criado à mão no MariaDB do vps — o nome que o Play daria ao app (BR-bda-11). Quando a instalação para no conflito, o smoke confere que nada foi criado e apaga o banco em conflito; o roteiro espera 20 s e clica em Retry (AC-bda-07, QA-BDA-02)."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/install" },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"db-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Instalar db-probe" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 20000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]", "boundary": "POST /install/wizard" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "Revisão" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+
+    {
+      "do": "wait",
+      "text": "Instalação falhou no step",
+      "timeout": 120000,
+      "ids": ["AC-bda-07"],
+      "note": "o cartão de erro: o nome já existe no servidor e a instalação parou antes de criar qualquer coisa"
+    },
+    { "do": "expect", "contains": "aioson_app_db_probe", "ids": ["AC-bda-03"], "note": "o nome em conflito aparece" },
+    { "do": "screenshot", "name": "conflict-card" },
+    { "do": "wait", "ms": 20000, "note": "o smoke apaga o banco em conflito neste intervalo" },
+
+    { "do": "click", "target": "role=button[name=/Retry/]", "ids": ["AC-bda-07"], "note": "a ação de recuperação que o cartão oferece" },
+    {
+      "do": "wait",
+      "text": "migration(s) aplicada(s)",
+      "timeout": 240000,
+      "ids": ["AC-bda-07"],
+      "note": "QA-BDA-02: depois do Retry o log volta a correr na página — a nova tentativa cria o banco e aplica as migrations"
+    },
+    { "do": "expect", "contains": "Banco aioson_app_db_probe criado (MariaDB)", "ids": ["AC-bda-03", "AC-bda-07"] },
+    { "do": "screenshot", "name": "retry-stream" },
+    {
+      "do": "wait",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "timeout": 180000,
+      "ids": ["AC-bda-07"],
+      "note": "a página termina como numa instalação normal: o fim do log (PM2, Caddy, sonda) e a ida para /apps"
+    },
+    { "do": "eval", "expression": "location.pathname", "equals": "/apps", "ids": ["AC-bda-07"] },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000, "ids": ["AC-bda-07", "AC-bda-09"] },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "aioson_app_db_probe", "ids": ["AC-bda-09"] }
+  ]
+}

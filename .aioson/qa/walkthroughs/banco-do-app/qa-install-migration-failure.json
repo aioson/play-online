@@ -1,0 +1,39 @@
+{
+  "name": "qa-install-migration-failure",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA. PRÉ-CONDIÇÕES: db-probe não instalado; a 0.1.1 publicada (migration 20260911000003_broken). A instalação cria o banco, a migration falha e o rollback tem de levar app, arquivos, banco e usuário; o QA confere no servidor depois."
+    },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "expect", "contains": "Instalar db-probe", "timeout": 20000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 60000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]" },
+    { "do": "expect", "text": "novo, no servidor do Play (MariaDB)", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+    { "do": "wait", "text": "Banco aioson_app_db_probe criado (MariaDB)", "timeout": 300000, "ac": "AC-bda-07", "note": "o banco foi criado antes das migrations" },
+    { "do": "wait", "text": "Instalação falhou no step: prisma_migrate", "timeout": 180000, "ac": "AC-bda-07", "note": "o cartão nomeia o passo" },
+    { "do": "expect", "text": "20260911000003_broken", "ac": "AC-bda-07", "note": "e o erro do banco" },
+    { "do": "expect", "text": "drop_app_database", "ac": "AC-bda-07", "note": "o rollback avisa o que desfez" },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": ["AC-bda-07", "AC-bda-15"],
+      "note": "sem a senha"
+    },
+    { "do": "snapshot", "max_lines": 50 }
+  ]
+}

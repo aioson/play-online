@@ -1,0 +1,75 @@
+{
+  "name": "qa-repository-install-card",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/repository",
+      "note": "QA, passe final (QA-BDA-01). PRÉ-CONDIÇÃO (qa-repo.sh setup no vps): um repositório git local, file:///opt/aioson/qa-git/repo-probe.git, com o código do db-probe, e uma conexão GitHub de bancada. A lista de repositórios da página vem de api.github.com, que a bancada não alcança; por isso o passo seguinte chama, com a sessão do dono, a MESMA server action que o botão Instalar da lista chama — installFromGitHub, pelo id do build do painel. É o canal Repositório de produção: ele cria app_repo_probe com a credencial do próprio Play, grava o .env, aplica as migrations e registra install_source github e manifest_snapshot.database."
+    },
+    {
+      "do": "eval",
+      "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '405fed5f56558da31c393e97090d762fc9324d8daf', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'file:///opt/aioson/qa-git/repo-probe.git', branch: 'main', slug: 'repo-probe' }]) }).then(async (r) => r.status + ' ' + (await r.text()).slice(-240))",
+      "contains": "\"ok\":true",
+      "timeout": 420000,
+      "note": "instalação pelo canal Repositório (preparação; o que se prova vem depois)"
+    },
+
+    { "do": "goto", "url": "/apps/repo-probe" },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"play_server\"]",
+      "timeout": 30000,
+      "ac": "AC-bda-09",
+      "note": "o banco que o Play criou pelo Repositório é do servidor do Play"
+    },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "Banco do app", "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "app_repo_probe", "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "servidor do Play", "ac": "AC-bda-09" },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-app-database-card]').innerText.includes('conexão que o Play não criou') ? 'external' : 'play-server'",
+      "equals": "play-server",
+      "ac": "AC-bda-09",
+      "note": "não é mais apresentado como conexão que o Play não criou (QA-BDA-01)"
+    },
+    { "do": "expect", "hidden": "css=[data-app-database-action=\"create\"]", "ac": "AC-bda-09", "note": "RULE-bda-02: Criar banco só sem banco" },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15",
+      "note": "a credencial do Play que está no .env deste app não aparece na página"
+    },
+
+    { "do": "click", "target": "css=[data-uninstall-open]", "ac": "AC-bda-12" },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-uninstall-dialog]').closest('dialog').open",
+      "equals": "true",
+      "ac": "AC-bda-12",
+      "note": "modal do sistema de design (<dialog> por showModal)"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-database=\"play_server\"]",
+      "contains": "O banco app_repo_probe será apagado do servidor do Play, com todos os dados.",
+      "ac": "AC-bda-12",
+      "note": "a confirmação nomeia o banco que será apagado (QA-BDA-01)"
+    },
+    { "do": "expect", "disabled": "css=[data-uninstall-confirm]", "ac": "AC-bda-12", "note": "sem o slug digitado o verbo não age" },
+    { "do": "click", "target": "xpath=//*[@data-uninstall-dialog]//button[normalize-space()='Cancelar']", "ac": "AC-bda-12" },
+    { "do": "wait", "target": "css=[data-uninstall-dialog]", "state": "hidden", "timeout": 5000 },
+    { "do": "reload" },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"play_server\"]",
+      "ac": "AC-bda-12",
+      "note": "Cancelar não desinstalou nada"
+    }
+  ]
+}

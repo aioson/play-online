@@ -1,0 +1,794 @@
+{
+  "schema": 1,
+  "name": "qa-update-with-database",
+  "feature": "banco-do-app",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-09-11T16:25:24.189Z",
+  "finished_at": "2026-09-11T16:25:33.847Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "QA. PRÉ-CONDIÇÕES: db-probe 0.1.0 instalado com o banco do Play; a 0.2.0 publicada (`curl http://localhost:15080/__publish/db-probe/0.2.0`, migration 20260911000002_note_done). Antes e depois o QA con…",
+      "ok": true,
+      "ms": 173,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "ok": true,
+      "ms": 53,
+      "detail": "\"Instalada v0.1.0 · publicada v0.2.0.\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "expected": "page shows \"Instalada v0.1.0 · publicada v0.2.0.\""
+    },
+    {
+      "index": 2,
+      "do": "click",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "target": "css=[data-update-open=\"update\"]",
+      "ok": true,
+      "ms": 61,
+      "detail": "click css=[data-update-open=\"update\"]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Atualizar db-probe para v0.2.0?\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "expected": "page shows \"Atualizar db-probe para v0.2.0?\""
+    },
+    {
+      "index": 4,
+      "do": "click",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "target": "css=[data-update-confirm]",
+      "ok": true,
+      "ms": 4064,
+      "detail": "click css=[data-update-confirm]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /apps/db-probe",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/apps/db-probe → 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 5,
+      "do": "wait",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "ok": true,
+      "ms": 6,
+      "detail": "\"Atualizado para v0.2.0.\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "reload",
+      "ids": [],
+      "ok": true,
+      "ms": 99,
+      "detail": "reloaded",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "ok": true,
+      "ms": 43,
+      "detail": "\"Você está na versão publicada (v0.2.0).\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "expected": "page shows \"Você está na versão publicada (v0.2.0).\""
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "note": "o mesmo banco segue ligado",
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-app-database-card][data-kind=\"play_server\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "expected": "visible: css=[data-app-database-card][data-kind=\"play_server\"]"
+    },
+    {
+      "index": 9,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 226,
+      "detail": "navigated to https://db-probe.127-0-0-1.sslip.io/api/health",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "ok": true,
+      "ms": 32,
+      "detail": "\"database\":\"ok\" found 1×",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": [],
+      "expected": "page shows \"database\":\"ok\""
+    },
+    {
+      "index": 11,
+      "do": "eval",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "note": "a coluna `done` da migration nova existe no banco do app",
+      "ok": true,
+      "ms": 18,
+      "detail": "eval → has-done",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": [],
+      "value": "has-done"
+    },
+    {
+      "index": 12,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 86,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 13,
+      "do": "click",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "note": "Reinstalar versão atual",
+      "target": "css=[data-update-open=\"reinstall\"]",
+      "ok": true,
+      "ms": 86,
+      "detail": "click css=[data-update-open=\"reinstall\"]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 14,
+      "do": "click",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "target": "css=[data-update-confirm]",
+      "ok": true,
+      "ms": 4078,
+      "detail": "click css=[data-update-confirm]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /apps/db-probe",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/apps/db-probe → 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 15,
+      "do": "wait",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "ok": true,
+      "ms": 9,
+      "detail": "\"Atualizado para v0.2.0.\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 16,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 52,
+      "detail": "navigated to https://db-probe.127-0-0-1.sslip.io/api/notes",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/notes",
+      "artifacts": []
+    },
+    {
+      "index": 17,
+      "do": "expect",
+      "ids": [
+        "AC-BDA-14"
+      ],
+      "note": "a nota gravada antes do reinstalar segue lá: o mesmo banco",
+      "ok": true,
+      "ms": 28,
+      "detail": "\"qa-update\" found 1×",
+      "url": "https://db-probe.127-0-0-1.sslip.io/api/notes",
+      "artifacts": [],
+      "expected": "page shows \"qa-update\""
+    }
+  ],
+  "ids": {
+    "AC-BDA-14": {
+      "status": "pass",
+      "steps": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        10,
+        11,
+        13,
+        14,
+        15,
+        17
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+    "trigger": "click css=[data-update-open=\"update\"]",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/apps/db-probe → 200; POST https://play.127-0-0-1.sslip.io/apps/db-probe → 200",
+    "state": "\"Você está na versão publicada (v0.2.0).\" found 1×; css=[data-app-database-card][data-kind=\"play_server\"] is visible; \"database\":\"ok\" found 1×; eval → has-done; \"qa-update\" found 1×",
+    "visible": "page shows \"Instalada v0.1.0 · publicada v0.2.0.\"; page shows \"Atualizar db-probe para v0.2.0?\"; page shows \"Você está na versão publicada (v0.2.0).\"; visible: css=[data-app-database-card][data-kind=\"play_server\"]; page shows \"database\":\"ok\"; page shows \"qa-update\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 80,
+    "failed": 13,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/1094e8c6f8fd61cf.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-bbb4a32aefa18310.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/912-b77d4c0b2b0ef51e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-01df5b9dbf2e955f.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-c523ac6c57894375.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/logs",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/env",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/1094e8c6f8fd61cf.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-bbb4a32aefa18310.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/912-b77d4c0b2b0ef51e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-01df5b9dbf2e955f.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-c523ac6c57894375.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://db-probe.127-0-0-1.sslip.io/api/health",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/env",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://db-probe.127-0-0-1.sslip.io/api/notes",
+        "status": 201,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/1094e8c6f8fd61cf.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-bbb4a32aefa18310.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/912-b77d4c0b2b0ef51e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-01df5b9dbf2e955f.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-c523ac6c57894375.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/env",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://db-probe.127-0-0-1.sslip.io/api/notes",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/banco-do-app/qa-update-with-database.json",
+    "sha256": "fc54f50b459d68190a1fe894f5748bd0c0b478e05f1b6288445d219ceb4b0498"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/banco-do-app/qa-update-with-database.json --url=https://play.127-0-0-1.sslip.io --slug=banco-do-app --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

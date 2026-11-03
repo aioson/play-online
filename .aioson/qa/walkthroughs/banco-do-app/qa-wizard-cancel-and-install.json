@@ -1,0 +1,85 @@
+{
+  "name": "qa-wizard-cancel-and-install",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA. PRÉ-CONDIÇÕES: free-deck e db-probe não instalados; db-probe 0.1.0 publicado. (1) free-deck, sem banco: as etapas de hoje, sem 'Banco de dados' (AC-bda-02), e cancelar. (2) db-probe até a etapa de banco e cancelar: o QA confere no servidor que nada foi criado (AC-bda-03). (3) db-probe instalado de ponta a ponta, com as linhas 'criar banco' e 'migrations' no log."
+    },
+    { "do": "click", "target": "css=[data-catalog-slug=\"free-deck\"] button" },
+    { "do": "expect", "contains": "Instalar free-deck", "timeout": 20000 },
+    {
+      "do": "eval",
+      "expression": "Array.from(document.querySelectorAll('nav[aria-label=\"Install progress\"] [data-step]')).map(e => e.getAttribute('data-step')).join(',')",
+      "equals": "url,envs,auth,review",
+      "ac": "AC-bda-02",
+      "note": "app sem banco: as etapas de hoje"
+    },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "free-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "FLOW_DECK_BOARD_TITLE", "timeout": 60000, "note": "prepare concluído: a etapa Envs do free-deck" },
+    {
+      "do": "eval",
+      "expression": "Array.from(document.querySelectorAll('nav[aria-label=\"Install progress\"] [data-step]')).map(e => e.getAttribute('data-step')).join(',')",
+      "equals": "url,envs,auth,review",
+      "ac": "AC-bda-02",
+      "note": "depois do prepare, o build sem schema nem DATABASE_URL segue sem etapa de banco"
+    },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"] >>first" },
+    { "do": "wait", "ms": 3000 },
+
+    { "do": "goto", "url": "/install" },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "expect", "contains": "Instalar db-probe", "timeout": 20000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 60000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 30000, "ac": "AC-bda-01" },
+    {
+      "do": "click",
+      "target": "xpath=//*[@data-step='database']//button[normalize-space()='Cancelar']",
+      "ac": "AC-bda-03",
+      "note": "cancelar o assistente na etapa de banco: nada foi criado"
+    },
+    { "do": "wait", "ms": 3000 },
+
+    { "do": "goto", "url": "/install" },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "expect", "contains": "Instalar db-probe", "timeout": 20000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 60000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]", "boundary": "POST /install/wizard" },
+    { "do": "expect", "text": "novo, no servidor do Play (MariaDB)", "timeout": 30000, "ac": "AC-bda-01" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+    { "do": "wait", "text": "Banco aioson_app_db_probe criado (MariaDB)", "timeout": 240000, "ac": "AC-bda-03", "note": "a linha 'criar banco' do log" },
+    { "do": "wait", "text": "migration(s) aplicada(s)", "timeout": 120000, "ac": "AC-bda-03", "note": "a linha 'migrations' do log" },
+    { "do": "wait", "text": "App instalado", "timeout": 120000, "ac": "AC-bda-03" },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15",
+      "note": "o log da instalação sem a URL com senha"
+    },
+    {
+      "do": "wait",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "timeout": 60000,
+      "ac": "AC-bda-03",
+      "note": "passe final: o stream reescrito no ciclo de correção ainda leva uma instalação normal até /apps"
+    },
+    { "do": "goto", "url": "https://db-probe.127-0-0-1.sslip.io/api/health" },
+    { "do": "expect", "text": "\"database\":\"ok\"", "ac": "AC-bda-03" }
+  ]
+}

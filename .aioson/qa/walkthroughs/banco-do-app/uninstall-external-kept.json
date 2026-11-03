@@ -1,0 +1,54 @@
+{
+  "name": "uninstall-external-kept",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`, preparadas pelo harness-smoke-banco-do-app.mjs, passo 5c): o db-probe instalado com o DATABASE_URL apontando para app_db_probe no servidor do Play, com dados do dono, sem linha em app_databases e SEM o registro do canal Repositório — a reprodução do QA-BDA-01. O modal promete que esse banco não será apagado; depois do roteiro, o smoke confere que app_db_probe e a linha do dono continuam lá."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"external\"]", "timeout": 30000, "ids": ["AC-bda-09"] },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "conexão que o Play não criou, em 127.0.0.1",
+      "ids": ["AC-bda-09"]
+    },
+
+    { "do": "click", "target": "css=[data-uninstall-open]", "ids": ["AC-bda-12"] },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-database=\"external\"]",
+      "contains": "O banco externo em 127.0.0.1 não será apagado; o Play só deixa de usá-lo.",
+      "ids": ["AC-bda-12"],
+      "note": "a promessa que o dono lê antes de confirmar — e que a desinstalação agora cumpre"
+    },
+    { "do": "fill", "target": "css=[data-uninstall-dialog] input", "value": "db-probe", "ids": ["AC-bda-12"] },
+    { "do": "click", "target": "css=[data-uninstall-confirm]", "ids": ["AC-bda-12"] },
+    { "do": "wait", "ms": 15000 },
+    {
+      "do": "eval",
+      "expression": "location.pathname",
+      "equals": "/apps",
+      "timeout": 60000,
+      "ids": ["AC-bda-12"]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('a[href=\"/apps/db-probe\"]').length",
+      "equals": "0",
+      "ids": ["AC-bda-12"]
+    }
+  ]
+}

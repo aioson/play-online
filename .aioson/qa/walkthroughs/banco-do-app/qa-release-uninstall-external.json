@@ -1,0 +1,35 @@
+{
+  "name": "qa-release-uninstall-external",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io:28443",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA, Play da imagem de release SEM PLAY_DB_ADMIN_URL (aioson-play-bda). PRÉ-CONDIÇÃO: db-probe instalado pelo assistente com a conexão externa extdb em play-image-db; o QA pôs uma linha marcada em extdb.qa_marker. Depois do roteiro o QA confere que extdb, a linha e o extuser seguem lá (RULE-bda-07)."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"external\"]", "timeout": 30000, "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "extdb", "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "em play-image-db", "ac": "AC-bda-09" },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) || document.body.innerText.includes('extpw') ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": ["AC-bda-09", "AC-bda-15"]
+    },
+    { "do": "click", "target": "css=[data-uninstall-open]", "ac": "AC-bda-12" },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-database=\"external\"]",
+      "contains": "O banco externo em play-image-db não será apagado; o Play só deixa de usá-lo.",
+      "ac": "AC-bda-12"
+    },
+    { "do": "fill", "target": "css=[data-uninstall-dialog] input", "value": "db-probe" },
+    { "do": "click", "target": "css=[data-uninstall-confirm]", "boundary": "POST /apps/db-probe", "ac": "AC-bda-12" },
+    { "do": "wait", "url": "https://play.127-0-0-1.sslip.io:28443/apps", "timeout": 120000 },
+    { "do": "expect", "hidden": "css=a[href=\"/apps/db-probe\"]", "ac": "AC-bda-12" }
+  ]
+}

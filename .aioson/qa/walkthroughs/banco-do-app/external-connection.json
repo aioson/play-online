@@ -1,0 +1,129 @@
+{
+  "name": "external-connection",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io:18443",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES: a imagem de release SEM PLAY_DB_ADMIN_URL, com o usuário do Play limitado ao próprio banco (é o que o MARIADB_USER do play-image-db cria); no play-image-db, criados pelo root: o banco `extdb` e o usuário `extuser`/`extpw` com ALL em `extdb`.* (o smoke harness-smoke-banco-do-app.mjs prepara); o db-probe NÃO instalado; o marketplace reempacotado. O /login não redireciona uma sessão aberta: o roteiro entra de novo a cada replay."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/install" },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"db-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"database\"][data-database-plan=\"external\"]",
+      "timeout": 20000,
+      "ids": ["AC-bda-05"]
+    },
+    {
+      "do": "expect",
+      "contains": "Este Play não tem permissão para criar bancos no servidor.",
+      "ids": ["AC-bda-05"],
+      "note": "o motivo em texto, e só a conexão externa é oferecida"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-database-summary=\"play_server\"]",
+      "ids": ["AC-bda-05"],
+      "note": "nenhum banco no servidor do Play é prometido quando ele não pode criar"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-step=\"database\"] button')].find((b) => b.innerText.trim() === 'Continuar').disabled",
+      "equals": "true",
+      "ids": ["AC-bda-06"],
+      "note": "RULE-bda-05: sem teste bem-sucedido, Continuar fica desabilitado"
+    },
+    { "do": "screenshot", "name": "external-reason" },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql//quebrado" },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]", "ids": ["AC-bda-06"] },
+    {
+      "do": "expect",
+      "contains": "Formato inválido. Use mysql://usuário:senha@host:porta/banco",
+      "ids": ["AC-bda-06"],
+      "note": "o erro junto ao campo nomeia o formato, sem ir ao servidor"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-database-connection-field] input').getAttribute('aria-invalid')",
+      "equals": "true",
+      "ids": ["AC-bda-06"]
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const input = document.querySelector('[data-database-connection-field] input'); return input.getAttribute('autocomplete') === 'off' && input.getAttribute('spellcheck') === 'false' && input.type === 'password' && (input.getAttribute('aria-describedby') || '').split(' ').every((id) => document.getElementById(id)); })()",
+      "equals": "true",
+      "ids": ["AC-bda-06"],
+      "note": "mascarado, sem autocompletar nem correção ortográfica, e o texto de ajuda e o status ligados ao campo"
+    },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://extuser:senha-errada@play-image-db:3306/extdb", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]", "boundary": "POST /install/wizard" },
+    {
+      "do": "wait",
+      "text": "O servidor recusou o usuário ou a senha.",
+      "timeout": 20000,
+      "ids": ["AC-bda-06"],
+      "note": "a causa específica, vinda do teste feito no servidor"
+    },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://extuser:extpw@play-image-db:3306/nao_existe", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]" },
+    {
+      "do": "wait",
+      "text": "Esse banco não existe no servidor, ou o usuário não tem acesso a ele.",
+      "timeout": 20000,
+      "ids": ["AC-bda-06"],
+      "note": "o extuser só tem acesso ao extdb: o MariaDB responde \"acesso negado\" a qualquer outro nome, exista ou não o banco"
+    },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://extuser:extpw@play-image-db:3306/extdb", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]" },
+    { "do": "wait", "text": "Conectado: MariaDB", "timeout": 20000, "ids": ["AC-bda-06"] },
+    { "do": "expect", "contains": "em play-image-db", "ids": ["AC-bda-06"] },
+    { "do": "screenshot", "name": "external-tested" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "ids": ["AC-bda-06"] },
+
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]", "boundary": "POST /install/wizard" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "conexão externa em play-image-db", "ids": ["AC-bda-06"] },
+    {
+      "do": "eval",
+      "expression": "!document.body.innerText.includes('extpw')",
+      "equals": "true",
+      "ids": ["AC-bda-06", "AC-bda-15"],
+      "note": "a Revisão mostra o host, nunca a senha"
+    },
+    { "do": "screenshot", "name": "external-review" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+
+    {
+      "do": "wait",
+      "text": "migration(s) aplicada(s)",
+      "timeout": 240000,
+      "note": "Fluxo 2: a instalação aplica as migrations no banco externo"
+    },
+    { "do": "expect", "contains": "Usando o banco externo extdb em play-image-db" },
+    { "do": "eval", "expression": "!document.body.innerText.includes('extpw')", "equals": "true", "ids": ["AC-bda-15"] },
+    { "do": "wait", "ms": 20000 },
+    { "do": "screenshot", "name": "external-install" }
+  ]
+}

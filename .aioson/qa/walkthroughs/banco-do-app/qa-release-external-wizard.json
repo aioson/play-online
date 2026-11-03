@@ -1,0 +1,154 @@
+{
+  "name": "qa-release-external-wizard",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io:28443",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA, Play da imagem de release SEM PLAY_DB_ADMIN_URL (aioson-play-bda): o usuário do Play só tem o próprio banco (BR-bda-04). PRÉ-CONDIÇÕES: db-probe não instalado; extdb/extuser no play-image-db. Cada causa do teste de conexão vem do servidor; o QA conta 6 testes (limite 10/min)."
+    },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "expect", "contains": "Instalar db-probe", "timeout": 20000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 60000 },
+    {
+      "do": "eval",
+      "expression": "Array.from(document.querySelectorAll('main input, main textarea')).filter(e => /DATABASE_URL/.test([e.name, e.id, e.getAttribute('aria-label'), e.placeholder].join(' '))).length",
+      "equals": "0",
+      "ac": "AC-bda-05",
+      "note": "com plano externo, Envs também não pede DATABASE_URL: a etapa de banco pede e testa"
+    },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"external\"]", "timeout": 30000, "ac": "AC-bda-05" },
+    {
+      "do": "expect",
+      "target": "css=[data-database-reason=\"no_privilege\"]",
+      "contains": "Este Play não tem permissão para criar bancos no servidor. Informe um banco externo.",
+      "ac": "AC-bda-05",
+      "note": "o motivo em texto"
+    },
+    { "do": "expect", "hidden": "css=[data-database-summary=\"play_server\"]", "ac": "AC-bda-05", "note": "só a conexão externa é oferecida" },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-step=\"database\"] button')].find(b => b.innerText.trim() === 'Continuar').disabled + '|' + Boolean(document.querySelector('[data-database-needs-test]'))",
+      "equals": "true|true",
+      "ac": "AC-bda-06",
+      "note": "RULE-bda-05: Continuar desabilitado e o aviso em texto"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const i = document.querySelector('[data-database-connection-field] input'); const ids = (i.getAttribute('aria-describedby') || '').split(' ').filter(Boolean); return [i.type, i.getAttribute('autocomplete'), i.getAttribute('spellcheck'), i.maxLength, ids.length === 2 && ids.every(id => document.getElementById(id))].join('|'); })()",
+      "equals": "password|off|false|2048|true",
+      "ac": "AC-bda-06",
+      "note": "mascarado, sem autocompletar nem correção ortográfica, teto de 2.048, ajuda e status ligados por aria-describedby"
+    },
+    { "do": "expect", "text": "Formato: mysql://usuário:senha@host:porta/banco ou postgresql://usuário:senha@host:porta/banco.", "ac": "AC-bda-06", "note": "o formato esperado no texto de ajuda" },
+    { "do": "click", "target": "css=[data-database-connection-field] button[aria-controls]", "ac": "AC-bda-06", "note": "botão de revelar" },
+    { "do": "eval", "expression": "document.querySelector('[data-database-connection-field] input').type", "equals": "text", "ac": "AC-bda-06" },
+    { "do": "click", "target": "css=[data-database-connection-field] button[aria-controls]" },
+    { "do": "eval", "expression": "document.querySelector('[data-database-connection-field] input').type", "equals": "password", "ac": "AC-bda-06" },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "postgres:/sem-host" },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]", "ac": "AC-bda-06" },
+    { "do": "expect", "target": "css=[data-connection-result=\"invalid_format\"]", "contains": "Formato inválido. Use mysql://usuário:senha@host:porta/banco", "ac": "AC-bda-06" },
+    {
+      "do": "eval",
+      "expression": "(() => { const i = document.querySelector('[data-database-connection-field] input'); const status = document.querySelector('[data-connection-result=\"invalid_format\"]').closest('[id]'); return i.getAttribute('aria-invalid') + '|' + (i.getAttribute('aria-describedby') || '').split(' ').includes(status.id); })()",
+      "equals": "true|true",
+      "ac": "AC-bda-06",
+      "note": "o erro ligado ao campo por aria-invalid e aria-describedby"
+    },
+
+    {
+      "do": "eval",
+      "expression": "(() => { window.__qaStates = []; new MutationObserver(() => { const f = document.querySelector('[data-database-connection-field]'); if (f && !window.__qaStates.includes(f.getAttribute('data-state'))) window.__qaStates.push(f.getAttribute('data-state')); const b = [...document.querySelectorAll('[data-database-connection-field] button')].find(x => /Testando/.test(x.innerText)); if (b && !window.__qaStates.includes('label:testing')) window.__qaStates.push('label:testing'); }).observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true }); return 'observing'; })()",
+      "equals": "observing"
+    },
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://qa:qa-bench@no-such-host.invalid:3306/qa", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]", "boundary": "POST /install/wizard", "ac": "AC-bda-06" },
+    { "do": "wait", "target": "css=[data-connection-result=\"unreachable\"]", "timeout": 20000 },
+    { "do": "expect", "target": "css=[data-connection-result=\"unreachable\"]", "contains": "O servidor de banco não respondeu nesse endereço.", "ac": "AC-bda-06", "note": "host inalcançável" },
+    {
+      "do": "eval",
+      "expression": "window.__qaStates.includes('testing') && window.__qaStates.includes('label:testing') ? 'loading-shown' : 'no-loading:' + window.__qaStates.join(',')",
+      "equals": "loading-shown",
+      "ac": "AC-bda-06",
+      "note": "estado de carregamento antes da resposta"
+    },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://qa:qa-bench@169.254.169.254:3306/qa", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]" },
+    { "do": "wait", "target": "css=[data-connection-result=\"forbidden_target\"]", "timeout": 20000 },
+    { "do": "expect", "target": "css=[data-connection-result=\"forbidden_target\"]", "contains": "Esse endereço não pode ser usado", "ac": "AC-bda-06", "note": "SEC-SBD-06: link-local recusado no servidor" },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "postgresql://extuser:extpw@play-image-db:5432/extdb", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]" },
+    { "do": "wait", "target": "css=[data-connection-result=\"engine_mismatch\"]", "timeout": 20000 },
+    { "do": "expect", "target": "css=[data-connection-result=\"engine_mismatch\"]", "contains": "Essa conexão é de outro motor. Este app usa MySQL.", "ac": "AC-bda-06", "note": "motor diferente do app" },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://extuser:qa-wrong-pw@play-image-db:3306/extdb", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]" },
+    { "do": "wait", "target": "css=[data-connection-result=\"auth_failed\"]", "timeout": 20000 },
+    { "do": "expect", "target": "css=[data-connection-result=\"auth_failed\"]", "contains": "O servidor recusou o usuário ou a senha.", "ac": "AC-bda-06", "note": "usuário ou senha recusados" },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-step=\"database\"] button')].find(b => b.innerText.trim() === 'Continuar').disabled",
+      "equals": "true",
+      "ac": "AC-bda-06",
+      "note": "depois de uma falha, Continuar segue desabilitado"
+    },
+
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://extuser:extpw@play-image-db:3306/extdb", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]" },
+    { "do": "wait", "target": "css=[data-connection-result=\"ok\"]", "timeout": 20000 },
+    { "do": "expect", "target": "css=[data-connection-result=\"ok\"]", "contains": "Conectado: MariaDB", "ac": "AC-bda-06" },
+    { "do": "expect", "target": "css=[data-connection-result=\"ok\"]", "contains": "em play-image-db", "ac": "AC-bda-06", "note": "sucesso com motor e host" },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-step=\"database\"] button')].find(b => b.innerText.trim() === 'Continuar').disabled",
+      "equals": "false",
+      "ac": "AC-bda-06"
+    },
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://extuser:extpw@play-image-db:3306/extdb2", "mask": true },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-step=\"database\"] button')].find(b => b.innerText.trim() === 'Continuar').disabled",
+      "equals": "true",
+      "ac": "AC-bda-06",
+      "note": "editar o valor derruba o sucesso: Continuar só segue um teste do que está no campo"
+    },
+    { "do": "fill", "target": "css=[data-database-connection-field] input", "value": "mysql://extuser:extpw@play-image-db:3306/extdb", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Testar conexão\"]" },
+    { "do": "wait", "target": "css=[data-connection-result=\"ok\"]", "timeout": 20000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]", "boundary": "POST /install/wizard", "ac": "AC-bda-06" },
+
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]", "boundary": "POST /install/wizard" },
+    { "do": "expect", "text": "conexão externa em play-image-db", "timeout": 30000, "ac": "AC-bda-06", "note": "a Revisão com o host" },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('extpw') || /[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": ["AC-bda-06", "AC-bda-15"],
+      "note": "sem a senha na Revisão"
+    },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+    { "do": "wait", "text": "Usando o banco externo extdb em play-image-db", "timeout": 300000, "ac": "AC-bda-05" },
+    { "do": "wait", "text": "App instalado", "timeout": 240000, "ac": "AC-bda-05", "note": "Fluxo 2: a instalação segue e usa o banco externo" },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('extpw') ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15"
+    },
+    { "do": "goto", "url": "https://db-probe.127-0-0-1.sslip.io:28443/api/health" },
+    { "do": "expect", "text": "\"database\":\"ok\"", "ac": "AC-bda-05" },
+    { "do": "expect", "text": "extdb", "ac": "AC-bda-05", "note": "o app fala com o banco externo" }
+  ]
+}

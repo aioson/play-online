@@ -1,0 +1,101 @@
+{
+  "name": "qa-app-page-migrate",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA. PRÉ-CONDIÇÃO: db-probe instalado pelo Catálogo com o banco do Play (qa-install-conflict-retry). Prova o 'Aplicar migrations' (cancelar e confirmar) e a máscara do DATABASE_URL no editor de variáveis."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "ac": "AC-bda-09" },
+    { "do": "click", "target": "css=[data-app-database-action=\"apply\"]", "ac": "AC-bda-11" },
+    { "do": "expect", "visible": "role=dialog", "ac": "AC-bda-11", "note": "modal do sistema de design" },
+    { "do": "expect", "target": "role=dialog", "contains": "Aplicar migrations em db-probe?", "ac": "AC-bda-11" },
+    {
+      "do": "expect",
+      "target": "role=dialog",
+      "contains": "As migrations alteram o banco do app e não são desfeitas automaticamente. O app reinicia se alguma migration for aplicada.",
+      "ac": "AC-bda-11",
+      "note": "texto corrigido pelo ciclo de correção (QA-BDA-03): com nada pendente, o app não reinicia"
+    },
+    { "do": "wait", "ms": 700 },
+    {
+      "do": "click",
+      "target": "xpath=//*[@data-app-database-dialog='apply']//button[normalize-space()='Cancelar']",
+      "ac": "AC-bda-11",
+      "note": "o Cancelar do modal de aplicar (o runner não encadeia seletores de papel)"
+    },
+    { "do": "wait", "target": "css=[data-app-database-dialog=\"apply\"]", "state": "hidden", "timeout": 5000 },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-app-database-dialog=\"apply\"]').closest('dialog').open",
+      "equals": "false",
+      "ac": "AC-bda-11",
+      "note": "o <dialog> fechou"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-app-database-outcome]') === null && document.querySelector('[data-app-database-progress]') === null ? 'untouched' : 'acted'",
+      "equals": "untouched",
+      "ac": "AC-bda-11",
+      "note": "Cancelar não muda nada"
+    },
+
+    { "do": "click", "target": "css=[data-app-database-action=\"apply\"]" },
+    { "do": "expect", "visible": "role=dialog" },
+    { "do": "wait", "ms": 700, "note": "o verbo arma 400 ms depois de abrir" },
+    {
+      "do": "click",
+      "target": "xpath=//button[@data-app-database-confirm='apply']",
+      "boundary": "POST /apps/db-probe",
+      "ac": "AC-bda-11"
+    },
+    { "do": "wait", "target": "css=[data-app-database-outcome]", "timeout": 120000 },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-outcome=\"success\"]",
+      "contains": "Nenhuma migration pendente",
+      "ac": "AC-bda-11",
+      "note": "a instalação já aplicou a init; nada pendente"
+    },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15"
+    },
+
+    {
+      "do": "goto",
+      "url": "/apps/db-probe/env",
+      "note": "SEM snapshot nesta página: o snapshot de acessibilidade do runner lê o valor dos inputs, inclusive os de senha, e gravaria a URL no relatório."
+    },
+    { "do": "wait", "target": "css=input[aria-label=\"Valor para DATABASE_URL\"]", "state": "attached", "timeout": 30000 },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('input[aria-label=\"Valor para DATABASE_URL\"]').type",
+      "equals": "password",
+      "ac": "AC-bda-15",
+      "note": "o valor do DATABASE_URL aparece mascarado"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { let n = document.querySelector('input[aria-label=\"Valor para DATABASE_URL\"]'); for (let i = 0; i < 4 && n; i++) { n = n.parentElement; if (n && n.querySelector('button[aria-label=\"Remover DATABASE_URL\"]')) break; } return n && n.querySelector('button[aria-label=\"Revelar segredo\"]') ? 'reveal' : 'no-reveal'; })()",
+      "equals": "reveal",
+      "ac": "AC-bda-15",
+      "note": "com botão de revelar"
+    },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15",
+      "note": "nenhuma URL com senha no texto visível do editor"
+    },
+    { "do": "goto", "url": "/apps/db-probe", "note": "sai do editor antes do fim, para nenhum snapshot de falha cair nele" }
+  ]
+}

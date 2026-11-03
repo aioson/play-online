@@ -1,0 +1,85 @@
+{
+  "name": "uninstall-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`): o db-probe instalado COM o banco que o Play criou (aioson_app_db_probe). Depois do roteiro, o smoke confere no servidor que o banco e o usuário sumiram, e o catalog-install-database.json reinstala o app criando o banco de novo."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000, "ids": ["AC-bda-12"] },
+
+    { "do": "click", "target": "css=[data-uninstall-open]", "ids": ["AC-bda-12"] },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-uninstall-dialog]').closest('dialog').open",
+      "equals": "true",
+      "ids": ["AC-bda-12"],
+      "note": "a confirmação é o modal do sistema de design (<dialog> aberto por showModal)"
+    },
+    { "do": "expect", "contains": "Desinstalar db-probe", "ids": ["AC-bda-12"] },
+    {
+      "do": "expect",
+      "contains": "O banco aioson_app_db_probe e o usuário dele serão apagados do servidor do Play, com todos os dados.",
+      "ids": ["AC-bda-12"],
+      "note": "a confirmação nomeia o banco que será removido"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-uninstall-confirm]').disabled",
+      "equals": "true",
+      "ids": ["AC-bda-12"],
+      "note": "o verbo espera o slug digitado"
+    },
+    { "do": "screenshot", "name": "uninstall-modal" },
+
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]", "ids": ["AC-bda-12"], "note": "o único Cancelar visível é o do modal aberto" },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-uninstall-dialog]').closest('dialog').open",
+      "equals": "false",
+      "ids": ["AC-bda-12"],
+      "note": "Cancelar fecha sem desinstalar"
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "ids": ["AC-bda-12"] },
+
+    { "do": "click", "target": "css=[data-uninstall-open]" },
+    { "do": "wait", "ms": 800 },
+    { "do": "fill", "target": "css=[data-uninstall-dialog] input", "value": "db-probe", "ids": ["AC-bda-12"] },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-uninstall-confirm]').disabled",
+      "equals": "false",
+      "ids": ["AC-bda-12"]
+    },
+    { "do": "click", "target": "css=[data-uninstall-confirm]", "ids": ["AC-bda-12"] },
+    { "do": "wait", "ms": 15000, "note": "o core para o app, apaga o banco e o usuário, e o painel volta para /apps" },
+    {
+      "do": "eval",
+      "expression": "location.pathname",
+      "equals": "/apps",
+      "timeout": 60000,
+      "ids": ["AC-bda-12"]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('a[href=\"/apps/db-probe\"]').length",
+      "equals": "0",
+      "ids": ["AC-bda-12"],
+      "note": "o app saiu da lista"
+    },
+    { "do": "screenshot", "name": "uninstalled" }
+  ]
+}

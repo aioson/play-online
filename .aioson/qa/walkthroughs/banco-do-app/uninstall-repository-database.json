@@ -1,0 +1,70 @@
+{
+  "name": "uninstall-repository-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`, preparadas pelo harness-smoke-banco-do-app.mjs, passo 5b): o db-probe instalado no estado que o canal Repositório deixa — o banco app_db_probe no MariaDB do VPS, com dados do dono, o DATABASE_URL do .env apontando para ele com a credencial do próprio Play, install_source github e manifest_snapshot.database = app_db_probe, sem linha em app_databases (QA-BDA-01). Depois do roteiro, o smoke confere no servidor que app_db_probe sumiu, que a remoção está na auditoria e que o usuário do Play continua lá."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000, "ids": ["AC-bda-09"] },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "app_db_probe", "ids": ["AC-bda-09"] },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "servidor do Play",
+      "ids": ["AC-bda-09"],
+      "note": "o banco que o Play criou pelo Repositório não é uma conexão que o Play não criou"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-app-database-card]').innerText.includes('conexão que o Play não criou')",
+      "equals": "false",
+      "ids": ["AC-bda-09"]
+    },
+
+    { "do": "click", "target": "css=[data-uninstall-open]", "ids": ["AC-bda-12"] },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-uninstall-dialog]').closest('dialog').open",
+      "equals": "true",
+      "ids": ["AC-bda-12"]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-database=\"play_server\"]",
+      "contains": "O banco app_db_probe será apagado do servidor do Play, com todos os dados.",
+      "ids": ["AC-bda-12"],
+      "note": "a confirmação nomeia o banco que vai ser apagado; não fala em usuário dele, porque a credencial é a do Play"
+    },
+    { "do": "screenshot", "name": "repository-uninstall-modal" },
+    { "do": "fill", "target": "css=[data-uninstall-dialog] input", "value": "db-probe", "ids": ["AC-bda-12"] },
+    { "do": "click", "target": "css=[data-uninstall-confirm]", "ids": ["AC-bda-12"] },
+    { "do": "wait", "ms": 15000, "note": "o core para o app, apaga app_db_probe e o registro do app, e o painel volta para /apps" },
+    {
+      "do": "eval",
+      "expression": "location.pathname",
+      "equals": "/apps",
+      "timeout": 60000,
+      "ids": ["AC-bda-12"]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('a[href=\"/apps/db-probe\"]').length",
+      "equals": "0",
+      "ids": ["AC-bda-12"],
+      "note": "o app saiu da lista"
+    }
+  ]
+}

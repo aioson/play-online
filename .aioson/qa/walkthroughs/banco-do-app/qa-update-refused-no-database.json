@@ -1,0 +1,46 @@
+{
+  "name": "qa-update-refused-no-database",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA. PRÉ-CONDIÇÕES: db-probe 0.1.0 instalado SEM banco (o estado de um app instalado antes desta feature: sem linha em app_databases, sem banco, sem usuário, sem DATABASE_URL no .env) e a 0.2.0 publicada."
+    },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "timeout": 30000, "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "Este app ainda não tem banco.", "ac": "AC-bda-09" },
+    { "do": "expect", "visible": "css=[data-app-database-action=\"create\"]", "ac": ["AC-bda-09", "AC-bda-10"], "note": "Criar banco só aparece sem banco" },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-app-database-card] select, [data-app-database-card] [role=radio], [data-app-database-card] input').length",
+      "equals": "0",
+      "ac": "AC-bda-10",
+      "note": "sem escolha de motor nem conexão externa quando o Play serve o app"
+    },
+    { "do": "expect", "text": "Instalada v0.1.0 · publicada v0.2.0.", "ac": "AC-bda-14" },
+    { "do": "click", "target": "css=[data-update-open=\"update\"]", "ac": "AC-bda-14" },
+    { "do": "click", "target": "css=[data-update-confirm]", "boundary": "POST /apps/db-probe", "ac": "AC-bda-14" },
+    {
+      "do": "expect",
+      "target": "css=[data-update-database-required]",
+      "contains": "Esta versão precisa de banco. Crie o banco do app primeiro.",
+      "timeout": 120000,
+      "ac": "AC-bda-14",
+      "note": "BR-bda-12: recusa antes de trocar a versão"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-update-database-required] a').getAttribute('href')",
+      "equals": "#banco-do-app",
+      "ac": "AC-bda-14",
+      "note": "o aviso leva ao card do banco"
+    },
+    { "do": "reload" },
+    { "do": "expect", "text": "Instalada v0.1.0 · publicada v0.2.0.", "timeout": 30000, "ac": "AC-bda-14", "note": "a versão não mudou" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "ac": "AC-bda-14" }
+  ]
+}

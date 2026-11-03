@@ -1,0 +1,142 @@
+{
+  "name": "qa-install-conflict-retry",
+  "feature": "banco-do-app",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA, passe final (QA-BDA-02). PRÉ-CONDIÇÕES na bancada vps: sessão do painel aberta no Chromium do CDP; db-probe 0.1.0 publicado e não instalado; um banco `aioson_app_db_probe` criado À MÃO no MariaDB do vps (qa-bda.sh conflict-create — o nome que o Play daria ao app, BR-bda-11). O primeiro 'Retry' roda com o conflito ainda lá e tem de mostrar a nova falha; na pausa seguinte o QA confere o servidor e apaga o conflito; o segundo 'Retry' tem de terminar como uma instalação normal: log até 'App instalado' e ida para /apps (AC-bda-07)."
+    },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"db-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "expect", "contains": "Instalar db-probe", "timeout": 20000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 60000, "note": "prepare leu o build verificado" },
+    {
+      "do": "eval",
+      "expression": "Array.from(document.querySelectorAll('nav[aria-label=\"Install progress\"] [data-step]')).map(e => e.getAttribute('data-step')).join(',')",
+      "equals": "url,envs,database,auth,review",
+      "ac": "AC-bda-01",
+      "note": "o indicador põe Banco de dados entre Envs e Auth"
+    },
+    {
+      "do": "eval",
+      "expression": "Array.from(document.querySelectorAll('main input, main textarea')).filter(e => /DATABASE_URL/.test([e.name, e.id, e.getAttribute('aria-label'), e.placeholder].join(' '))).length + '|' + (/DATABASE_URL/.test(document.querySelector('main').innerText) ? 'label' : 'nolabel')",
+      "equals": "0|nolabel",
+      "ac": "AC-bda-01",
+      "note": "a etapa Envs não pede nem mostra DATABASE_URL"
+    },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 30000, "ac": "AC-bda-01" },
+    { "do": "expect", "text": "Um banco novo será criado para este app no servidor do Play (MariaDB).", "ac": "AC-bda-01" },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-step=\"database\"] input, [data-step=\"database\"] select, [data-step=\"database\"] textarea, [data-step=\"database\"] [role=radio]').length",
+      "equals": "0",
+      "ac": ["AC-bda-01", "AC-bda-05"],
+      "note": "nenhuma escolha e nenhuma conexão externa quando o Play serve o app (RULE-bda-08)"
+    },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]", "boundary": "POST /install/wizard" },
+    { "do": "expect", "text": "novo, no servidor do Play (MariaDB)", "timeout": 30000, "ac": "AC-bda-01", "note": "linha Banco da Revisão" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+
+    {
+      "do": "wait",
+      "text": "Instalação falhou no step",
+      "timeout": 120000,
+      "ac": "AC-bda-03",
+      "note": "BR-bda-11: o nome já existe no servidor, a instalação para antes de criar qualquer coisa"
+    },
+    { "do": "expect", "text": "aioson_app_db_probe", "ac": "AC-bda-03", "note": "o nome em conflito aparece" },
+    { "do": "expect", "text": "provision_database", "ac": "AC-bda-07", "note": "o cartão nomeia o passo" },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const Original = window.EventSource; window.__qaStreams = []; const Watched = function (url, init) { window.__qaStreams.push(String(url)); return new Original(url, init); }; Watched.prototype = Original.prototype; window.EventSource = Watched; window.__qaErrorRows = Array.from(document.querySelectorAll('[role=log] > div')).filter(d => (d.children[1]?.textContent ?? '').trim() === 'error').length; return window.__qaErrorRows > 0 ? 'watching' : 'no-error-row'; })()",
+      "equals": "watching",
+      "note": "instrumentação só de leitura: guarda a URL de cada EventSource que a página abrir daqui em diante e quantas linhas de erro o log já tem"
+    },
+
+    { "do": "click", "target": "role=button[name=/Retry/]", "ac": "AC-bda-07", "note": "primeiro Retry, com o conflito ainda no servidor" },
+    {
+      "do": "wait",
+      "text": "Tentativa 1/3.",
+      "timeout": 120000,
+      "ac": "AC-bda-07",
+      "note": "a nova tentativa falhou de novo e o cartão voltou com ela — 'ou mostra a nova falha'"
+    },
+    {
+      "do": "eval",
+      "expression": "Array.from(document.querySelectorAll('[role=log] > div')).filter(d => (d.children[1]?.textContent ?? '').trim() === 'error').length > window.__qaErrorRows ? 'new-failure-in-log' : 'log-stuck'",
+      "equals": "new-failure-in-log",
+      "ac": "AC-bda-07",
+      "note": "QA-BDA-02: o log voltou a correr depois do Retry e mostra a falha da nova tentativa"
+    },
+    {
+      "do": "eval",
+      "expression": "(window.__qaStreams ?? []).map(u => (u.match(/lastSeq=(\\d+)/) || [])[1] ?? 'none').join(',')",
+      "note": "registro: a posição de onde cada stream reaberto retomou"
+    },
+    {
+      "do": "eval",
+      "expression": "(window.__qaStreams ?? []).some(u => /[?&]lastSeq=[1-9]\\d*/.test(u)) ? 'resumed-after-last-line' : 'not-resumed'",
+      "equals": "resumed-after-last-line",
+      "ac": "AC-bda-07",
+      "note": "QA-BDA-02: o stream foi reaberto depois do Retry, a partir da última linha mostrada"
+    },
+    { "do": "snapshot", "max_lines": 60, "note": "o cartão com a segunda falha" },
+    {
+      "do": "wait",
+      "ms": 75000,
+      "note": "Pausa do QA: conferência no servidor (sem app, sem banco novo, sem usuário, conflito intacto) e remoção do banco em conflito (qa-bda.sh conflict-check / conflict-drop)"
+    },
+
+    { "do": "click", "target": "role=button[name=/Retry/]", "ac": "AC-bda-07", "note": "segundo Retry, sem o conflito" },
+    {
+      "do": "wait",
+      "text": "App instalado",
+      "timeout": 300000,
+      "ac": "AC-bda-07",
+      "note": "QA-BDA-02: o log acompanha a nova tentativa até o fim: npm ci, criar banco, migrations, PM2, Caddy"
+    },
+    { "do": "expect", "text": "Banco aioson_app_db_probe criado", "ac": ["AC-bda-03", "AC-bda-07"] },
+    {
+      "do": "eval",
+      "expression": "/[a-z]+:\\/\\/[^\\s@\\/]+:[^\\s@\\/]+@/i.test(document.body.innerText) ? 'leak' : 'clean'",
+      "equals": "clean",
+      "ac": "AC-bda-15"
+    },
+    {
+      "do": "wait",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "timeout": 60000,
+      "ac": "AC-bda-07",
+      "note": "a página termina como uma instalação normal: vai para /apps"
+    },
+
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"play_server\"]", "timeout": 30000, "ac": ["AC-bda-07", "AC-bda-09"] },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "Banco do app", "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "aioson_app_db_probe", "ac": "AC-bda-09" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "servidor do Play", "ac": "AC-bda-09" },
+    { "do": "expect", "hidden": "css=[data-app-database-action=\"create\"]", "ac": "AC-bda-09", "note": "RULE-bda-02: Criar banco só sem banco" },
+
+    { "do": "goto", "url": "https://db-probe.127-0-0-1.sslip.io/api/health" },
+    { "do": "expect", "text": "\"database\":\"ok\"", "ac": ["AC-bda-03", "AC-bda-07"], "note": "a sonda do app só passa com SELECT 1 no DATABASE_URL que ele recebeu" }
+  ]
+}
