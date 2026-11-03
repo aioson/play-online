@@ -12,21 +12,33 @@
 # Dokploy e Coolify usam em produção, e evita o custo e a fragilidade de
 # Docker-in-Docker.
 
-FROM ubuntu:22.04
+# bancos-gerenciados (CAP-bgr-servidores): a distribuição é um build arg, para
+# conferir o auxiliar de bancos onde os pacotes mudam — ubuntu:22.04 (padrão),
+# ubuntu:24.04 ou debian:12. PREINSTALL_MARIADB=0 deixa o MariaDB de fora, como
+# num VPS que instala com `--db postgres`.
+ARG BASE_IMAGE=ubuntu:22.04
+FROM ${BASE_IMAGE}
+
+ARG PREINSTALL_MARIADB=1
 
 ENV DEBIAN_FRONTEND=noninteractive
 ENV container=docker
 ENV LANG=C.UTF-8
 
 # ---------- systemd + toolchain base ----------
-# mariadb-server vem pré-instalado para que `ensure_database` do install.sh
-# seja um no-op rápido: sem isso, todo `docker compose up` refaz o apt.
-RUN apt-get update -qq \
+# mariadb-server vem pré-instalado (PREINSTALL_MARIADB=1) para que
+# `ensure_database` do install.sh seja um no-op rápido: sem isso, todo
+# `docker compose up` refaz o apt. Uma transação só, de propósito: num
+# segundo `apt-get` o usuário `mysql` ganha outro uid, e o volume
+# `/var/lib/mysql` de uma bancada existente deixa de abrir.
+RUN mariadb_server="" \
+ && if [ "$PREINSTALL_MARIADB" = "1" ]; then mariadb_server="mariadb-server"; fi \
+ && apt-get update -qq \
  && apt-get install -y --no-install-recommends \
       systemd systemd-sysv dbus dbus-user-session \
       ca-certificates curl gnupg git build-essential openssl \
       iproute2 rsync sudo tar xz-utils procps less nano jq \
-      mariadb-server mariadb-client postgresql-client \
+      $mariadb_server mariadb-client postgresql-client \
  && rm -rf /var/lib/apt/lists/*
 
 # ---------- poda de units que não fazem sentido em container ----------
@@ -58,11 +70,14 @@ RUN npm install -g pnpm@9 pm2@5 \
  && pnpm --version && pm2 --version
 
 # ---------- docker CLI (cliente apenas — o daemon é o do host) ----------
-RUN install -m 0755 -d /etc/apt/keyrings \
- && curl -fsSL https://download.docker.com/linux/ubuntu/gpg \
+# O repositório segue a distribuição da imagem (ubuntu/jammy, ubuntu/noble,
+# debian/bookworm), lida do /etc/os-release.
+RUN . /etc/os-release \
+ && install -m 0755 -d /etc/apt/keyrings \
+ && curl -fsSL "https://download.docker.com/linux/${ID}/gpg" \
       -o /etc/apt/keyrings/docker.asc \
  && chmod a+r /etc/apt/keyrings/docker.asc \
- && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu jammy stable" \
+ && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/${ID} ${VERSION_CODENAME} stable" \
       > /etc/apt/sources.list.d/docker.list \
  && apt-get update -qq \
  && apt-get install -y --no-install-recommends docker-ce-cli docker-buildx-plugin \

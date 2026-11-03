@@ -69,13 +69,18 @@ drop_stale_build_state() {
   rm -f "$SRC/apps/$pkg/tsconfig.tsbuildinfo"
 }
 
+# O cliente Prisma segue o motor do painel: num Play em PostgreSQL
+# (install.sh --db postgres) ele sai do schema.postgresql.prisma.
+PRISMA_GENERATE=prisma:generate
+grep -q '^DATABASE_URL=.\?postgres' "${ROOT:-/opt/aioson/play-online}/.env" 2>/dev/null && PRISMA_GENERATE=prisma:generate:postgres
+
 case "$TARGET" in
   all)
     log 'pnpm install + build (workspace)'
     drop_stale_build_state shared
     drop_stale_build_state core
     as_user 'pnpm install --frozen-lockfile --silent'
-    as_user 'pnpm --filter @aioson-play-online/core prisma:generate'
+    as_user "pnpm --filter @aioson-play-online/core $PRISMA_GENERATE"
     as_user 'pnpm build'
     copy_standalone_assets panel
     copy_standalone_assets portal
@@ -86,7 +91,7 @@ case "$TARGET" in
     drop_stale_build_state shared
     drop_stale_build_state core
     as_user 'pnpm --filter @aioson-play-online/shared build'
-    as_user 'pnpm --filter @aioson-play-online/core prisma:generate'
+    as_user "pnpm --filter @aioson-play-online/core $PRISMA_GENERATE"
     as_user 'pnpm --filter @aioson-play-online/core build'
     services='aioson-play-online'
     ;;

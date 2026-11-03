@@ -14,7 +14,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: aioson/dev-vps:22.04
+      # bancos-gerenciados: a distribuição do "VPS" e o MariaDB pré-instalado.
+      # Outra distribuição pede outra tag e outro estado (VPS_IMAGE_TAG e
+      # VPS_STATE), para não sobrescrever a bancada Ubuntu — ver README.
+      args:
+        BASE_IMAGE: ${VPS_BASE_IMAGE:-ubuntu:22.04}
+        PREINSTALL_MARIADB: ${VPS_PREINSTALL_MARIADB:-1}
+    image: aioson/dev-vps:${VPS_IMAGE_TAG:-22.04}
     container_name: aioson-vps
     hostname: aioson-vps
 
@@ -195,6 +201,15 @@ services:
     environment:
       DATABASE_URL: mysql://play:playpw@play-image-db:3306/play_online
 
+      # banco-do-app (AC-bda-13): o root do `play-image-db`. O entrypoint concede
+      # com ele ao usuário `play` a administração do servidor — o Catálogo cria
+      # ali o banco de cada app — e a tira do ambiente antes do PM2; ela nunca
+      # vai para o `.env`. Com `PLAY_IMAGE_DB_ADMIN_URL=` (vazia) o boot não
+      # concede nada — num `play_image_mysql` novo, é o Play sem permissão, que
+      # oferece só a conexão externa (o roteiro external-connection.json). A
+      # concessão de um boot anterior fica no volume do banco até um REVOKE.
+      PLAY_DB_ADMIN_URL: ${PLAY_IMAGE_DB_ADMIN_URL-mysql://root:rootpw@play-image-db:3306/}
+
       # O mesmo marketplace simulado que o VPS usa, pelo nome do serviço na rede
       # compartilhada. É o que dá Catálogo e download de build à imagem.
       AIOSON_COM_URL: ${AIOSON_COM_URL:-http://marketplace:8080}
@@ -283,10 +298,16 @@ services:
       retries: 30
 
 volumes:
+  # VPS_STATE (vazio por padrão) separa o estado de outra distribuição: com
+  # VPS_STATE=-debian12 o "VPS" Debian ganha volumes próprios.
   vps_runtime:
+    name: aioson-dev-vps_vps_runtime${VPS_STATE:-}
   vps_src:
+    name: aioson-dev-vps_vps_src${VPS_STATE:-}
   vps_caddy:
+    name: aioson-dev-vps_vps_caddy${VPS_STATE:-}
   vps_mysql:
+    name: aioson-dev-vps_vps_mysql${VPS_STATE:-}
   vps_postgres:
   marketplace_pack:
   play_image_runtime:

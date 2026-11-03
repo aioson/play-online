@@ -1,0 +1,26 @@
+{
+  "manifest_schema_version": "2.1",
+  "slug": "bg-probe",
+  "name": "BG Probe",
+  "version": "0.1.0",
+  "description": "App de bancada do play-vivo: declara agendas, o worker probe-worker e as filas outbox e jobs no manifest 2.1 e registra cada chamada que o Play faz às rotas dele.",
+  "targets": ["vps"],
+  "supports_subpath": false,
+  "requires_auth_embedded": false,
+  "disable_hsts": false,
+  "processes": 1,
+  "requires_services": [],
+  "schedules": [
+    { "name": "tick", "route": "/jobs/tick", "cron": "* * * * *" },
+    { "name": "falha", "route": "/jobs/falha", "every": "5m", "timezone": "America/Sao_Paulo" },
+    { "name": "lenta", "route": "/jobs/lenta", "every": "10m", "timeout": 5 },
+    { "name": "redireciona", "route": "/jobs/redireciona", "every": "15m" }
+  ],
+  "workers": [
+    { "name": "probe-worker", "command": "node worker.mjs", "memory": "128M" }
+  ],
+  "queues": [
+    { "name": "outbox", "consumer": "route:/queue/outbox" },
+    { "name": "jobs", "consumer": "worker:probe-worker" }
+  ]
+}

@@ -10,7 +10,8 @@
 #   2. completa o build standalone do Next (o `install.sh` não copia
 #      `.next/static` para dentro de `.next/standalone`, então o painel sobe
 #      sem CSS nenhum — lacuna do instalador, ver §Lacunas do README);
-#   3. reinstala os units systemd a partir da árvore sincronizada;
+#   3. reinstala os units systemd a partir da árvore sincronizada e liga o
+#      timer do marca-passo;
 #   4. normaliza os listeners do Caddy e troca o emissor de certificado para o
 #      CA interno, porque a sessão do painel é um cookie `Secure`: sobre HTTP
 #      puro o navegador nem armazena, e nada além da tela de login funciona;
@@ -104,8 +105,27 @@ if [[ -d "$SRC/scripts/systemd" ]]; then
   install -m 0644 "$SRC/scripts/systemd/aioson-play-online.service"           /etc/systemd/system/
   install -m 0644 "$SRC/scripts/systemd/aioson-play-online-resurrect.service" /etc/systemd/system/
   install -m 0644 "$SRC/scripts/systemd/caddy.service"                        /etc/systemd/system/
+  # Marca-passo (CAP-pv-heartbeat): um provision anterior ao timer não o tem, e
+  # sem ele nada de fundo roda na bancada. `enable --now` é idempotente.
+  if [[ -f "$SRC/scripts/systemd/aioson-play-online-heartbeat.timer" ]]; then
+    install -m 0644 "$SRC/scripts/systemd/aioson-play-online-heartbeat.timer"   /etc/systemd/system/
+    install -m 0644 "$SRC/scripts/systemd/aioson-play-online-heartbeat.service" /etc/systemd/system/
+  fi
   systemctl daemon-reload
   log 'units systemd reinstalados a partir da árvore sincronizada'
+  if [[ -f /etc/systemd/system/aioson-play-online-heartbeat.timer ]]; then
+    systemctl enable --now aioson-play-online-heartbeat.timer >/dev/null 2>&1       && systemctl is-active --quiet aioson-play-online-heartbeat.timer       && log 'marca-passo: timer ligado (systemctl list-timers aioson-play-online-heartbeat.timer)'       || warn "marca-passo: timer não ligou — rode 'bash $SRC/scripts/install.sh --repair-heartbeat'"
+  fi
+fi
+
+# Auxiliar dos servidores de banco (bancos-gerenciados, CAP-bgr-servidores):
+# o script root e as 21 sockets saem da árvore sincronizada, pelo mesmo
+# `install_db_helper` do install.sh. O motor do painel vem do DATABASE_URL.
+if [[ -f "$SRC/scripts/db-helper/aioson-db-helper.sh" ]]; then
+  db_kind=mariadb
+  grep -q '^DATABASE_URL=.\?postgres' "$ENV_FILE" && db_kind=postgres
+  bash "$SRC/scripts/install.sh" --repair-db-helper --db "$db_kind" --root "$ROOT" --src "$SRC" --user "$USER_NAME" \
+    || warn "auxiliar de bancos: não reinstalou — rode 'bash $SRC/scripts/install.sh --repair-db-helper --db $db_kind'"
 fi
 
 # ---------- 4. Caddy: portas e certificado ----------
@@ -212,6 +232,9 @@ cat <<EOF
     3. instale o Flow Deck com o domínio
                         flow-deck.${DOMAIN}
     4. app no ar        https://flow-deck.${DOMAIN}/_vps
+    5. marca-passo      https://play.${DOMAIN}/heartbeat
+                        "Batendo" e a hora da última batida avançando a cada
+                        minuto (journalctl -u aioson-play-online-heartbeat -n 5)
 
   Marketplace:  http://localhost:${VPS_MARKETPLACE_PORT:-15080}
   Estados do Catálogo:

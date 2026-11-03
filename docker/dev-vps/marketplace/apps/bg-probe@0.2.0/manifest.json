@@ -1,0 +1,19 @@
+{
+  "manifest_schema_version": "2.1",
+  "slug": "bg-probe",
+  "name": "BG Probe",
+  "version": "0.2.0",
+  "description": "App de bancada do play-vivo. A 0.2.0 muda a declaração: a agenda resumo é nova, redireciona saiu e lenta passou de 10 em 10 para 20 em 20 minutos.",
+  "targets": ["vps"],
+  "supports_subpath": false,
+  "requires_auth_embedded": false,
+  "disable_hsts": false,
+  "processes": 1,
+  "requires_services": [],
+  "schedules": [
+    { "name": "tick", "route": "/jobs/tick", "cron": "* * * * *" },
+    { "name": "falha", "route": "/jobs/falha", "every": "5m", "timezone": "America/Sao_Paulo" },
+    { "name": "lenta", "route": "/jobs/lenta", "every": "20m", "timeout": 5 },
+    { "name": "resumo", "route": "/jobs/resumo", "cron": "0 * * * *", "method": "GET" }
+  ]
+}

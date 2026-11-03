@@ -261,6 +261,93 @@ docker compose exec vps test ! -e /etc/sudoers.d/aioson-auth-restart && echo "se
 docker compose exec vps systemctl show aioson-play-online.service -p NoNewPrivileges
 ```
 
+### Marca-passo: o timer na bancada (play-vivo)
+
+O `install.sh` instala `aioson-play-online-heartbeat.timer` e o serviço que ele
+dispara (`install_heartbeat_timer`); o `vps-simulate` recopia os dois da árvore
+sincronizada e liga o timer, então um provision anterior ao marca-passo também
+passa a bater. A cada minuto o systemd roda `play-online heartbeat --source
+system`, e é essa batida que faz o trabalho de fundo andar. No Windows, prefixe
+`docker exec` com `MSYS_NO_PATHCONV=1`.
+
+```bash
+# uma linha, próxima execução em menos de um minuto — e continua uma só
+# depois de re-rodar o vps-provision (AC-pv-02)
+docker compose exec vps systemctl list-timers aioson-play-online-heartbeat.timer
+
+# as últimas batidas
+docker compose exec vps journalctl -u aioson-play-online-heartbeat.service -n 5
+
+# uma batida na hora, sem esperar o minuto
+docker compose exec vps systemctl start aioson-play-online-heartbeat.service
+```
+
+A tela é `https://play.127-0-0-1.sslip.io/heartbeat` (Trabalho de fundo ›
+Marca-passo): "Batendo" e a hora da última batida avançando a cada minuto.
+
+Roteiro de browser `heartbeat.json` — parar o timer, esperar, ver "Atrasado" e
+"Parado há N min" com o comando de reparo, reparar e ver recuperadas e puladas:
+
+```bash
+docker compose exec vps systemctl stop aioson-play-online-heartbeat.timer
+# espere ~6 min (passa de Atrasado, aos 2, a Parado, aos 5)
+aioson browser:run . --script=.aioson/qa/walkthroughs/play-vivo/heartbeat.json   --url=https://play.127-0-0-1.sslip.io --slug=play-vivo --cdp=http://127.0.0.1:9222
+
+# o reparo que a tela mostra
+docker compose exec vps bash /opt/aioson/play-online-src/scripts/install.sh --repair-heartbeat
+```
+
+O desinstalador tira o timer e o serviço antes de qualquer outra unit (AC-pv-48):
+depois de `scripts/uninstall.sh --yes`, `systemctl list-timers
+aioson-play-online-heartbeat.timer` volta vazio.
+
+### Servidores de banco: o auxiliar na bancada (bancos-gerenciados)
+
+O `install.sh` instala o auxiliar root dos servidores de banco e as 21 sockets
+dele (`install_db_helper`); o `vps-simulate` reinstala os dois a partir da
+árvore sincronizada (`install.sh --repair-db-helper`, com o motor do painel
+lido do `DATABASE_URL`). Serviços (`https://play.127-0-0-1.sslip.io/services`)
+lista o MariaDB do painel e oferece instalar PostgreSQL e os dois Redis.
+
+```bash
+MSYS_NO_PATHCONV=1 docker exec aioson-vps stat -c '%U %a' /usr/local/lib/aioson/aioson-db-helper   # root 755
+docker compose exec vps systemctl list-sockets 'aioson-db-*' --no-legend | wc -l                # 21
+docker compose exec vps ss -ltnp | grep -E ':(5432|6379|6380) '                                  # só 127.0.0.1
+docker compose exec vps redis-cli -p 6379 ping                                                  # recusado sem usuário
+docker compose exec vps systemctl cat redis-server@.service                                     # a unit modelo do pacote
+docker compose exec vps systemctl stop redis-server@queue                                       # Serviços abre com "Pede atenção"
+```
+
+Roteiro de browser: `.aioson/qa/walkthroughs/bancos-gerenciados/services-servers.json`
+(instalar o PostgreSQL e o Redis de fila, ajustar o teto, reiniciar,
+desinstalar mantendo os dados).
+
+**Outra distribuição.** A distribuição do "VPS" é um build arg
+(`VPS_BASE_IMAGE`: `ubuntu:22.04` por padrão, `ubuntu:24.04`, `debian:12`), e
+`VPS_PREINSTALL_MARIADB=0` deixa o MariaDB fora da imagem. Para não
+sobrescrever a bancada Ubuntu, dê outra tag e outro estado — `VPS_STATE` vira
+sufixo dos volumes do `vps`. O container continua `aioson-vps`, então só uma
+bancada roda por vez:
+
+```bash
+VPS_BASE_IMAGE=debian:12 VPS_PREINSTALL_MARIADB=0 VPS_DB=postgres \
+VPS_IMAGE_TAG=debian12 VPS_STATE=-debian12 \
+  docker compose up -d --build vps
+docker compose exec -e VPS_DB=postgres vps vps-provision
+docker compose exec vps vps-simulate
+# Debian 12 não tem mysql-server: a linha MySQL oferece
+# "MySQL (MariaDB desta distribuição)".
+
+# de volta à bancada Ubuntu (os volumes dela continuam lá)
+docker compose up -d vps
+```
+
+Os servidores que o painel instala vivem na camada do container (`/var/lib/postgresql`,
+`/var/lib/redis`), não em volume: recriar o `vps` os perde, e o painel, que
+guarda o registro no banco dele, mostra a linha como "fora". Desinstale
+(mantendo os dados) e instale de novo. Re-rodar o `vps-provision` no mesmo
+container mantém servidores, credenciais e vínculos.
+
 ## Subir a imagem de release
 
 Tudo até aqui exercita o caminho do VPS: `install.sh` clona, constrói e instala
@@ -480,6 +567,7 @@ curl -s -H 'Authorization: Bearer simulacao-probe-token-0123456789abcdef' \
 ```bash
 docker compose exec vps systemctl status aioson-play-online
 docker compose exec vps journalctl -u aioson-play-online -f
+docker compose exec vps systemctl list-timers aioson-play-online-heartbeat.timer
 docker compose exec vps sudo -u aioson \
   node /opt/aioson/play-online-src/apps/core/dist/cli/index.js list
 
@@ -578,6 +666,213 @@ curl -X DELETE -H "Authorization: Bearer $BEARER" http://localhost:15080/api/app
 
 A página inicial do simulado (`http://localhost:15080/`) lista as rotas e os
 modos atuais.
+
+### Banco do app: `db-probe` e versões preparadas (banco-do-app)
+
+O `db-probe` é o app de bancada da feature `banco-do-app`: um processo
+`node:http` com Prisma/MySQL que grava e lê notas (`POST` e `GET /api/notes`) e
+só responde `/api/health` com `database: ok` quando o `SELECT 1` passa pelo
+`DATABASE_URL` que recebeu. O `provider` do `prisma/schema.prisma` dele é o que
+faz o assistente do Catálogo mostrar a etapa "Banco de dados" e criar um banco
+exclusivo no MariaDB do VPS.
+
+As versões seguintes vivem como **sobreposição** da base, em
+`marketplace/apps/db-probe@<versão>/` (só os arquivos que mudam), e ficam fora do
+Catálogo até serem publicadas:
+
+```bash
+curl http://localhost:15080/__publish/db-probe/0.1.1   # migration que falha de propósito
+curl http://localhost:15080/__publish/db-probe/0.2.0   # migration nova (Note.done)
+curl http://localhost:15080/__publish/db-probe/0.1.0   # volta à base
+```
+
+`/__repack` e um restart do container voltam todo app à versão base. A rota
+`/__publish` só existe depois de o container `marketplace` reiniciar com o
+`staged-versions.mjs` — e o restart esquece as instalações registradas (ver
+Limitações).
+
+No serviço `play-image`, `PLAY_DB_ADMIN_URL` aponta para o root do
+`play-image-db`: o entrypoint da imagem concede com ele ao usuário `play` a
+administração do servidor (o Catálogo cria ali o banco de cada app) e tira a
+variável do ambiente antes do PM2. Com `PLAY_IMAGE_DB_ADMIN_URL=` (vazia), num
+volume de banco novo, a imagem sobe sem permissão e oferece só a conexão
+externa.
+
+#### Replay automatizado (RG-smoke e C4 de banco-do-app)
+
+```bash
+node apps/core/scripts/harness-smoke-banco-do-app.mjs                            # RG-smoke
+node apps/core/scripts/harness-smoke-banco-do-app.mjs --part=uninstall-channels  # C4
+```
+
+Duas partes, porque o `harness:check` dá 300 s a cada critério. Ambas rodam os
+roteiros de `.aioson/qa/walkthroughs/banco-do-app/` no Chromium do CDP
+(`BDA_CDP`, default `http://127.0.0.1:9222`), conferem o servidor entre eles e
+terminam com as tabelas do Play iguais às do começo.
+
+A principal: a 0.1.1 falha sem deixar app, banco nem usuário; a 0.1.0 instala
+com banco e usuário exclusivos (o usuário do app é recusado no
+`aioson_play_online`); o card cria o banco e aplica migrations; a 0.2.0 é
+recusada sem banco e, com ele, aplica a migration nova; a senha do app não
+aparece em journal, auditoria, log de instalação, logs do app nem `ps`; a
+desinstalação leva banco e usuário. Por último sobe um Play próprio da imagem de
+release (`BDA_IMAGE`, default `play-online:v0.1.0-bda.1`; `aioson-play-bda` em
+`https://play.127-0-0-1.sslip.io:28443`, com um MariaDB só dele e sem
+`PLAY_DB_ADMIN_URL`) e roda a conexão externa contra um `extdb` no
+`play-image-db`. Esse Play fica de pé no fim; o `aioson-play-image` não é tocado.
+
+A `uninstall-channels` (ciclo de correção QA-BDA-01 e QA-BDA-02) instala o
+`db-probe` duas vezes — a segunda com um `aioson_app_db_probe` criado à mão: a
+instalação para no conflito sem criar nada, o smoke apaga o conflito e o
+"Retry" do cartão de erro conclui, com o log de volta na página e a ida para
+`/apps` — e a cada vez o põe no estado que o canal Repositório deixa:
+`app_db_probe` no MariaDB do VPS, criado com a credencial do Play. Com o
+registro daquela instalação (`install_source` github e
+`manifest_snapshot.database`), o modal nomeia `app_db_probe` e a desinstalação o
+apaga, auditada, sem tocar no usuário do Play; sem o registro, o mesmo
+`DATABASE_URL` aparece como conexão que o Play não criou e o banco sobrevive à
+desinstalação.
+
+### Workspace, co-administrador e sessões do painel
+
+O simulado tem workspaces de verdade: `GET /api/workspaces` responde **por
+conta**, `PATCH /api/aioson-play/installations/by-id/<id>` grava o vínculo e
+`GET .../members` devolve os membros com papel — e recusa com 403 quem não é
+dono da instalação nem membro do workspace, como o aioson.com faz. Antes esse
+subcaminho respondia `{ ok: true }` para qualquer coisa, e por isso nenhum
+co-administrador nascia na simulação.
+
+Contas semeadas por padrão (a senha é irrelevante, o e-mail é a identidade):
+
+| E-mail | Papel no `ws-local` |
+|---|---|
+| `dono@simulacao.test` | OWNER |
+| `admin@simulacao.test` | ADMIN — entra no painel como co-administrador |
+| `func@simulacao.test` | MEMBER — usa apps, **não** entra no painel |
+
+Outro conjunto entra por `MARKETPLACE_WORKSPACES` no serviço `marketplace`:
+
+```json
+[{"id":"ws-acme","name":"Acme","slug":"acme","owner":"dono@acme.test",
+  "members":{"admin@acme.test":"ADMIN"}}]
+```
+
+Roteiro de dois usuários (AC-lpw-09, AC-lpw-10, AC-lpw-11, AC-lpw-14):
+
+1. FirstRun com `dono@simulacao.test` → `/firstrun/workspace` → escolher
+   **Workspace local** → o painel só segue para `/apps` depois de o simulado
+   confirmar o vínculo.
+2. Conferir no banco que o vínculo tem coluna própria e não comeu o hostname:
+   ```bash
+   docker compose exec vps mysql -N -B -e \
+     "select project_id, vps_hostname from aioson_play_online.installations;"
+   # ws-local   <hostname da máquina>
+   ```
+3. Configurações mostra **Workspace vinculado** com os três membros, e a linha
+   `Hostname do VPS` continua ali ao lado (AC-lpw-11).
+4. Sair e entrar com `admin@simulacao.test`: entra como co-administrador. Com
+   `estranho@simulacao.test`, `/login/ownership-rejection` e um
+   `panel_login_rejected` na auditoria.
+5. Como co-administrador, abrir **Configurações**: a página abre inteira —
+   instalação, aparência, workspace, contagens, runtime. O que não aparece para
+   ele é o card **Sessões do painel**, que é do dono da instalação. (Por uma
+   rodada a leitura desse card redirecionava do corpo da página e levava o
+   co-administrador junto: ele clicava em Configurações e lia "Este Play Online
+   já tem dono" — QA-LPW-01.)
+6. De volta como dono, em Configurações › **Sessões do painel**, revogar a
+   sessão do co-administrador — a linha o nomeia pelo e-mail, não por um id
+   opaco. A próxima navegação dele cai no login (AC-lpw-14). A sessão em curso
+   do próprio dono não tem botão — para essa o caminho é Sair.
+
+O passo 6 precisa de **dois navegadores**: o cookie de sessão é HttpOnly e num
+navegador só o login do co-administrador substitui o do dono, então não sobra
+quem sofra o corte. Dois Chrome com `--user-data-dir` diferentes resolvem.
+
+Vínculo que falha também é exercitável: `docker compose stop marketplace`,
+tentar vincular, e a tela mostra o erro **sem** navegar e sem gravar nada.
+
+#### Replay automatizado (RG-smoke)
+
+Os quatro roteiros de `.aioson/qa/walkthroughs/licenca-por-workspace/` cobrem
+essa travessia inteira, intercalados entre os dois navegadores. Quem os roda na
+ordem, sobe os Chrome com `--ignore-certificate-errors` em perfis próprios e
+zera o estado antes é o critério `RG-migrate`/`RG-boot`/`RG-smoke` do harness:
+
+```bash
+node apps/core/scripts/harness-smoke-licenca-por-workspace.mjs
+```
+
+Ele desinstala o `paid-deck` de uma rodada anterior e apaga sessões,
+tentativas de login e a instalação — o roteiro 1 começa na FirstRun de
+propósito. Rodar os roteiros à mão, um a um, exige a mesma preparação e a mesma
+ordem: `workspace-coadmin-and-entitlement` (dono) → `coadmin-opens-settings`
+(co-adm) → `owner-revokes-coadmin-session` (dono) → `coadmin-cut-on-next-request`
+(co-adm).
+
+### Direito herdado do workspace
+
+A empresa compra o app uma vez e a equipe usa. No simulado a compra da empresa
+é uma rota própria, separada da assinatura pessoal:
+
+```bash
+DONO=$(curl -s -X POST -H 'content-type: application/json' \
+  -d '{"email":"dono@simulacao.test"}' \
+  http://localhost:15080/api/app-auth/token | jq -r .bearer)
+
+# a empresa assina — todo membro do ws-local passa a ter direito
+curl -X POST   -H "Authorization: Bearer $DONO" \
+  http://localhost:15080/api/workspaces/ws-local/apps/paid-deck/subscription
+# e cancela — o direito vira `expired`, não `missing` (AC-lpw-12)
+curl -X DELETE -H "Authorization: Bearer $DONO" \
+  http://localhost:15080/api/workspaces/ws-local/apps/paid-deck/subscription
+```
+
+Com a assinatura ativa, `func@simulacao.test` — que não comprou nada — vê
+`paid-deck` como `active` no catálogo e baixa o build; `estranho@simulacao.test`,
+que não é membro, leva `403 app_subscription_required`. O modo
+`GET /__mode/workspace_active` faz o mesmo atalho sem montar compra nenhuma,
+para o roteiro do funcionário.
+
+Roteiro de dois usuários (AC-lpw-01, AC-lpw-02, AC-lpw-12):
+
+1. Como dono, assinar `paid-deck` **pelo workspace** (comando acima).
+2. Entrar no painel com a conta do membro e instalar `paid-deck` até `running`:
+   catálogo lista, download entrega, nenhuma compra pessoal envolvida.
+3. Cancelar a assinatura do workspace e tentar **atualizar** o app: a recusa diz
+   "assinatura vencida" (renovar), texto diferente de "assine para instalar".
+4. A instância que já está no ar **continua servindo** (RULE-lpw-09) — só a
+   oferta de atualização some.
+
+### Assentos: esgotar e liberar um dispositivo
+
+O simulado modela assento por `(licença, dispositivo)`, com o dono do assento
+gravado. São 3 assentos por compra (`MARKETPLACE_MAX_DEVICES` muda o número, mas
+o padrão é o de produção — RULE-lpw-03).
+
+```bash
+tok() { curl -s -X POST -H 'content-type: application/json' \
+  -d "{\"email\":\"$1\"}" http://localhost:15080/api/app-auth/token | jq -r .bearer; }
+seat() { curl -s -X POST -H "Authorization: Bearer $1" -H 'content-type: application/json' \
+  -d "{\"app_slug\":\"paid-deck\",\"device_id\":\"$2\"}" \
+  http://localhost:15080/api/licenses/activate; }
+
+DONO=$(tok dono@simulacao.test); ADMIN=$(tok admin@simulacao.test); FUNC=$(tok func@simulacao.test)
+curl -X POST -H "Authorization: Bearer $DONO" \
+  http://localhost:15080/api/workspaces/ws-local/apps/paid-deck/subscription
+
+seat "$FUNC" maquina-func     # assento 1, em nome do funcionário
+seat "$ADMIN" maquina-admin   # assento 2
+seat "$DONO" maquina-dono     # assento 3
+seat "$ADMIN" maquina-nova    # 409 seat_limit, nomeando o limite e os dispositivos
+```
+
+O que o roteiro prova (AC-lpw-03, AC-lpw-04, RULE-lpw-10):
+
+- a mesma máquina ativando duas vezes continua ocupando **um** assento;
+- `GET /api/licenses/me` mostra ao membro **só os dispositivos dele**, mas a
+  contagem `devices_in_use` continua completa — é ela que explica o limite;
+- `POST /api/licenses/release-seat` no dispositivo de um colega responde
+  `403 seat_not_yours`; no próprio, libera e a máquina seguinte entra.
 
 ## O que o `vps-simulate` ainda faz, e o que deixou de fazer
 

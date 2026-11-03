@@ -1,0 +1,21 @@
+// DB Probe — o app de bancada do banco-do-app.
+//
+// O `provider` daqui é o que o assistente do Catálogo lê para decidir que o app
+// precisa de banco e de qual motor (BR-bda-01, BR-bda-03).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  text      String   @db.VarChar(500)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("notes")
+}

@@ -1,0 +1,19 @@
+{
+  "manifest_schema_version": "2.1",
+  "slug": "bg-probe",
+  "name": "BG Probe",
+  "version": "0.1.1",
+  "description": "App de bancada do play-vivo. A 0.1.1 traz uma declaração inválida de propósito (rota sem a barra inicial), para provar que a atualização é recusada nomeando o campo e a versão anterior segue rodando.",
+  "targets": ["vps"],
+  "supports_subpath": false,
+  "requires_auth_embedded": false,
+  "disable_hsts": false,
+  "processes": 1,
+  "requires_services": [],
+  "schedules": [
+    { "name": "tick", "route": "jobs/tick", "cron": "* * * * *" },
+    { "name": "falha", "route": "/jobs/falha", "every": "5m", "timezone": "America/Sao_Paulo" },
+    { "name": "lenta", "route": "/jobs/lenta", "every": "10m", "timeout": 5 },
+    { "name": "redireciona", "route": "/jobs/redireciona", "every": "15m" }
+  ]
+}

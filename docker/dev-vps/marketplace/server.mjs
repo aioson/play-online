@@ -31,6 +31,9 @@ import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 
+import { handleAiGatewayRoute } from './ai-gateway.mjs';
+import { handlePublishRoute, isStagedVersionDir } from './staged-versions.mjs';
+
 const PORT = Number(process.env.MARKETPLACE_PORT ?? 8080);
 const APPS_DIR = process.env.APPS_DIR ?? '/srv/apps';
 const UPSTREAM_DIR = process.env.UPSTREAM_DIR ?? '/upstream';
@@ -70,6 +73,12 @@ const MODES = new Set([
   'paid_expired',
   'identity_rejected',
   'provision_rate_limited',
+  // licenca-por-workspace (AC-lpw-01, AC-lpw-02) — todo app PAID responde
+  // `active` para quem é membro de algum workspace, sem compra pessoal
+  // nenhuma. É o modo que deixa o smoke do funcionário rodar sem montar uma
+  // compra de verdade; a assinatura por workspace de verdade está nas rotas
+  // `/api/workspaces/{id}/apps/{slug}/subscription`.
+  'workspace_active',
 ]);
 let mode = process.env.MARKETPLACE_MODE ?? 'list';
 
@@ -91,6 +100,76 @@ const PAID_SLUGS = new Set(
  * é o mesmo que nunca assinada, e as duas têm texto próprio no painel.
  */
 const subscriptions = new Map();
+
+/**
+ * licenca-por-workspace (AC-lpw-01) — assinatura por **workspace** e por app.
+ * `workspaceId → slug → 'active' | 'expired'`.
+ *
+ * É a compra da empresa: quem é membro do workspace tem direito ao app sem
+ * nenhuma compra pessoal. Cancelar deixa `expired`, pelo mesmo motivo da
+ * assinatura pessoal — vencida e nunca-assinada são estados distintos, com
+ * textos distintos no painel (AC-lpw-12).
+ */
+const workspaceSubscriptions = new Map();
+
+/**
+ * licenca-por-workspace (AC-lpw-03, AC-lpw-04) — assentos de dispositivo.
+ * `licenseId → deviceId → { activatedByUserId, clientKind, activatedAt, lastValidatedAt }`.
+ *
+ * A bancada não modelava assento nenhum, então o caminho que a feature muda —
+ * o dispositivo do membro ocupando um assento **em nome dele** — não tinha onde
+ * ser exercitado localmente. Aqui ele passa a existir, do mesmo jeito que
+ * `play-online-cloud` fez para a assinatura por app.
+ *
+ * A chave do assento é o `deviceId`, nunca a conta: é isso que faz a mesma
+ * máquina chegando pelos dois caminhos ocupar UM assento (RULE-lpw-10).
+ */
+const seats = new Map();
+
+/** 3 assentos por compra — o mesmo número de hoje (RULE-lpw-03). */
+const MAX_DEVICES = Number(process.env.MARKETPLACE_MAX_DEVICES ?? 3);
+
+/**
+ * A licença que dá direito a esta conta neste app, ou `null` quando não há.
+ * Licença de workspace ganha da pessoal quando as duas existem — é a da
+ * empresa que tem assentos para a equipe.
+ */
+function licenseFor(account, slug) {
+  for (const workspace of workspacesForAccount(account)) {
+    if (workspaceSubscriptions.get(workspace.id)?.get(slug) === 'active') {
+      return { id: `lic-ws-${workspace.id}-${slug}`, slug, workspace };
+    }
+  }
+  if (subscriptions.get(account)?.get(slug) === 'active') {
+    return { id: `lic-user-${account}-${slug}`, slug, workspace: null };
+  }
+  return null;
+}
+
+function seatsOf(licenseId) {
+  const existing = seats.get(licenseId);
+  if (existing) return existing;
+  const created = new Map();
+  seats.set(licenseId, created);
+  return created;
+}
+
+/** O corpo que o Play espera de validate/activate. */
+function licenseStateBody(license, valid) {
+  return {
+    valid,
+    status: valid ? 'ACTIVE' : 'UNKNOWN',
+    state: valid ? 'ACTIVE' : 'UNKNOWN',
+    kind: valid ? 'SUBSCRIPTION' : 'UNKNOWN',
+    license_id: valid ? license.id : null,
+    expires_at: null,
+    grace_until: null,
+    max_devices: valid ? MAX_DEVICES : null,
+    entitlement_token: valid ? `simulated.${license.id}` : null,
+    // AC-lpw-07 — de onde o direito veio; `null` é compra pessoal.
+    workspace_name: valid ? license.workspace?.name ?? null : null,
+  };
+}
 
 /**
  * Clientes que este aioson.com conhece, para a emissão poder responder
@@ -124,6 +203,110 @@ const provisioningTokens = new Map();
  */
 const provisionedInstallations = new Map();
 
+/**
+ * licenca-por-workspace (AC-lpw-09, AC-lpw-10) — os workspaces desta simulação.
+ *
+ * Até aqui `GET /api/workspaces` devolvia uma lista fixa para qualquer Bearer e
+ * `by-id/...` respondia `{ ok: true }` para **qualquer** subcaminho — inclusive
+ * `/members`, que por isso nunca produzia co-administrador nenhum. Sem membro
+ * de verdade, o caminho que o painel usa para reconhecer um co-administrador
+ * não existia na bancada, e o defeito do vínculo era invisível aqui.
+ *
+ * Os membros são declarados por e-mail porque é o e-mail que o operador digita
+ * no login; a conta sai dele por `accountIdFor`, o mesmo derivador que a
+ * emissão do Bearer usa.
+ *
+ * Formato de `MARKETPLACE_WORKSPACES` (JSON):
+ *   [{ "id": "ws-acme", "name": "Acme", "slug": "acme",
+ *      "owner": "dono@simulacao.test",
+ *      "members": { "admin@simulacao.test": "ADMIN" } }]
+ */
+const DEFAULT_WORKSPACES = [
+  {
+    id: 'ws-local',
+    name: 'Workspace local',
+    slug: 'workspace-local',
+    owner: 'dono@simulacao.test',
+    members: {
+      'admin@simulacao.test': 'ADMIN',
+      'func@simulacao.test': 'MEMBER',
+    },
+  },
+];
+
+const workspaces = new Map(
+  parseWorkspaces(process.env.MARKETPLACE_WORKSPACES).map((workspace) => [
+    workspace.id,
+    workspace,
+  ]),
+);
+
+function parseWorkspaces(raw) {
+  const declared = (() => {
+    if (!raw) return DEFAULT_WORKSPACES;
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : DEFAULT_WORKSPACES;
+    } catch {
+      console.log('[marketplace] MARKETPLACE_WORKSPACES inválido — usando o padrão');
+      return DEFAULT_WORKSPACES;
+    }
+  })();
+
+  return declared.map((workspace) => ({
+    id: String(workspace.id),
+    name: String(workspace.name ?? workspace.id),
+    slug: String(workspace.slug ?? workspace.id),
+    ownerEmail: String(workspace.owner ?? 'dono@simulacao.test'),
+    members: Object.entries(workspace.members ?? {}).map(([email, role]) => ({
+      email: String(email),
+      role: String(role).toUpperCase(),
+    })),
+  }));
+}
+
+/**
+ * Instalações que este aioson.com conhece, `aioson_play_id → registro`.
+ *
+ * A troca do token de provisionamento já escrevia aqui; o registro interativo
+ * (`POST /api/aioson-play/installations`, o que o painel chama no FirstRun)
+ * passa a escrever também. Sem isso não há de quem seja a instalação, e nem o
+ * vínculo nem a rota `/members` têm como recusar quem não é dono.
+ */
+const installations = provisionedInstallations;
+
+/** OWNER, ADMIN, MEMBER — ou `null` quando a conta não pertence ao workspace. */
+function workspaceRoleOf(workspace, account) {
+  if (!workspace || !account) return null;
+  if (accountIdFor(workspace.ownerEmail) === account) return 'OWNER';
+  const member = workspace.members.find((entry) => accountIdFor(entry.email) === account);
+  return member ? member.role : null;
+}
+
+function workspacesForAccount(account) {
+  return [...workspaces.values()].filter(
+    (workspace) => workspaceRoleOf(workspace, account) !== null,
+  );
+}
+
+/** Os membros como a rota `/members` do aioson.com os devolve. */
+function membersOf(workspace) {
+  return [
+    {
+      user_id: accountIdFor(workspace.ownerEmail),
+      email: workspace.ownerEmail,
+      display_name: workspace.ownerEmail.split('@')[0],
+      role: 'OWNER',
+    },
+    ...workspace.members.map((member) => ({
+      user_id: accountIdFor(member.email),
+      email: member.email,
+      display_name: member.email.split('@')[0],
+      role: member.role,
+    })),
+  ];
+}
+
 const log = (...args) => console.log('[marketplace]', ...args);
 
 // ─── empacotamento ───────────────────────────────────────────────────────────
@@ -138,16 +321,19 @@ const log = (...args) => console.log('[marketplace]', ...args);
  * Quando existe um tree upstream montado em `upstream/<slug>/dist`, o build de
  * verdade daquele app entra como `public/`. É o que faz a simulação servir a UI
  * real em vez de uma maquete.
+ *
+ * `layers` são copiadas em ordem por cima umas das outras: a base sozinha, ou a
+ * base e a sobreposição de uma versão preparada (`staged-versions.mjs`). O
+ * manifest que vale é o que sobra por cima.
  */
-function packApp(slug) {
-  const sourceDir = join(APPS_DIR, slug);
-  const manifest = JSON.parse(readFileSync(join(sourceDir, 'manifest.json'), 'utf8'));
+function packApp(slug, layers = [join(APPS_DIR, slug)]) {
   const stageRoot = join(PACK_DIR, 'stage', slug);
   const stage = join(stageRoot, 'package');
 
   rmSync(stageRoot, { recursive: true, force: true });
   mkdirSync(stage, { recursive: true });
-  cpSync(sourceDir, stage, { recursive: true });
+  for (const layer of layers) cpSync(layer, stage, { recursive: true });
+  const manifest = JSON.parse(readFileSync(join(stage, 'manifest.json'), 'utf8'));
 
   const upstreamDist = join(UPSTREAM_DIR, slug, 'dist');
   const publicDir = join(stage, 'public');
@@ -193,7 +379,7 @@ const catalog = new Map();
 function packAll() {
   mkdirSync(PACK_DIR, { recursive: true });
   const slugs = readdirSync(APPS_DIR, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !isStagedVersionDir(entry.name))
     .map((entry) => entry.name);
 
   for (const slug of slugs) {
@@ -232,6 +418,18 @@ function accountOf(bearer) {
   return `anon-${createHash('sha256').update(bearer).digest('hex').slice(0, 12)}`;
 }
 
+/** O e-mail do payload do Bearer, quando ele o carrega. */
+function emailOf(bearer) {
+  const payload = bearer?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return typeof parsed.email === 'string' && parsed.email ? parsed.email : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * O direito desta conta a este app (AC-cloud-04). FREE nunca exige nada; PAID
  * responde o que a assinatura desta conta diz, e os modos de teste forçam o
@@ -239,11 +437,36 @@ function accountOf(bearer) {
  */
 function entitlementFor(account, manifest) {
   if (pricingOf(manifest) === 'free' && mode !== 'paid_missing' && mode !== 'paid_expired') {
+    // RULE-lpw-06: FREE nunca exige workspace nem consome assento.
     return 'not_required';
   }
   if (mode === 'paid_missing') return 'missing';
   if (mode === 'paid_expired') return 'expired';
-  return subscriptions.get(account)?.get(manifest.slug) ?? 'missing';
+  // licenca-por-workspace: o modo do smoke concede pelo workspace, sem
+  // ninguém ter assinado pessoalmente — é o caso do funcionário usando o app
+  // que a empresa comprou.
+  if (mode === 'workspace_active' && workspacesForAccount(account).length > 0) return 'active';
+
+  const personal = subscriptions.get(account)?.get(manifest.slug) ?? null;
+  if (personal === 'active') return 'active';
+
+  // AC-lpw-01 — a compra do workspace vale para todo membro dele. `active` de
+  // qualquer origem ganha; entre nada e vencido, vencido é a resposta mais
+  // informativa e é a que o painel sabe distinguir.
+  const fromWorkspace = workspaceEntitlementFor(account, manifest.slug);
+  if (fromWorkspace === 'active') return 'active';
+  return personal ?? fromWorkspace ?? 'missing';
+}
+
+/** O melhor direito que os workspaces desta conta dão a este app. */
+function workspaceEntitlementFor(account, slug) {
+  let best = null;
+  for (const workspace of workspacesForAccount(account)) {
+    const status = workspaceSubscriptions.get(workspace.id)?.get(slug);
+    if (status === 'active') return 'active';
+    if (status) best = status;
+  }
+  return best;
 }
 
 /**
@@ -357,6 +580,9 @@ const server = createServer((req, res) => {
     return json(res, 200, { packed: [...catalog.keys()] });
   }
 
+  // banco-do-app (CAP-bda-migrate) — publica uma versão preparada de um app.
+  if (handlePublishRoute(path, { appsDir: APPS_DIR, pack: packApp, catalog, json, res, log })) return;
+
   if (path === '/health') {
     return json(res, 200, {
       ok: true,
@@ -381,17 +607,23 @@ const server = createServer((req, res) => {
   // painel resolve a base por `AIOSON_COM_URL`, então a mesma tela de produção
   // troca a credencial aqui. Aceita qualquer e-mail e qualquer senha, e deriva
   // o identificador do dono do e-mail — por isso repetir o mesmo e-mail
-  // importa, e a senha não.
+  // importa, e a senha não. A única senha recusada é `senha-errada`: com ela,
+  // o roteiro prova a senha errada no portão da escrita liberada
+  // (bancos-gerenciados, AC-bgr-36) sem precisar de outra conta.
   if (path === '/api/app-auth/token' && req.method === 'POST') {
     let body = '';
     req.on('data', (chunk) => (body += chunk));
     req.on('end', () => {
       let email = 'dono@local';
+      let password = '';
       try {
-        email = JSON.parse(body).email ?? email;
+        const parsed = JSON.parse(body);
+        email = parsed.email ?? email;
+        password = String(parsed.password ?? '');
       } catch {
         /* corpo inválido cai no e-mail padrão */
       }
+      if (password === 'senha-errada') return json(res, 401, { error: 'invalid_credentials', message: 'invalid credentials' });
       json(res, 200, { bearer: issueBearer(email) });
     });
     return undefined;
@@ -597,6 +829,143 @@ const server = createServer((req, res) => {
     return json(res, 200, { ok: true, slug, entitlement: status });
   }
 
+  // licenca-por-workspace (AC-lpw-03, AC-lpw-04) — o assento de dispositivo.
+  //
+  // Quem reivindica é a conta do Bearer, sempre: a "sessão do dono" não existe
+  // como conceito aqui, e é isso que a feature está provando (RULE-lpw-02).
+  if (path === '/api/licenses/activate' && req.method === 'POST') {
+    if (!bearer) return json(res, 401, { error: 'invalid_or_expired_token' });
+    return withJsonBody(req, (body) => {
+      const slug = typeof body?.app_slug === 'string' ? body.app_slug : '';
+      const deviceId = typeof body?.device_id === 'string' ? body.device_id.trim() : '';
+      if (!slug || !deviceId) return json(res, 400, { error: 'invalid_input' });
+
+      const license = licenseFor(account, slug);
+      if (!license) return json(res, 403, { error: 'activation_denied' });
+
+      const licenseSeats = seatsOf(license.id);
+      const existing = licenseSeats.get(deviceId);
+      // RULE-lpw-10: o mesmo dispositivo não abre um segundo assento, venha ele
+      // pela Federação ou pelo workspace.
+      if (!existing && licenseSeats.size >= MAX_DEVICES) {
+        log(`assento recusado para ${account} em ${slug} — limite de ${MAX_DEVICES}`);
+        return json(res, 409, {
+          error: 'seat_limit',
+          max_devices: MAX_DEVICES,
+          devices_in_use: [...licenseSeats.entries()].map(([id, seat]) => ({
+            device_id: id,
+            client_kind: seat.clientKind,
+            last_validated_at: seat.lastValidatedAt,
+          })),
+        });
+      }
+
+      licenseSeats.set(deviceId, {
+        activatedByUserId: existing?.activatedByUserId ?? account,
+        clientKind: typeof body?.client_kind === 'string' ? body.client_kind : 'PLAY_DESKTOP',
+        activatedAt: existing?.activatedAt ?? new Date().toISOString(),
+        lastValidatedAt: new Date().toISOString(),
+      });
+      log(`assento de ${slug} ativado para ${account} no dispositivo ${deviceId}`);
+      return json(res, 200, { activated: true, ...licenseStateBody(license, true) });
+    });
+  }
+
+  if (path === '/api/licenses/validate' && req.method === 'POST') {
+    if (!bearer) return json(res, 401, { error: 'invalid_or_expired_token' });
+    return withJsonBody(req, (body) => {
+      const slug = typeof body?.app_slug === 'string' ? body.app_slug : '';
+      const deviceId = typeof body?.device_id === 'string' ? body.device_id.trim() : '';
+      const license = licenseFor(account, slug);
+      const seat = license ? seatsOf(license.id).get(deviceId) : undefined;
+      // AC-lpw-08 — a membership é conferida AGORA: quem saiu do workspace
+      // deixa de ter licença e o assento antigo já não vale.
+      const valid = Boolean(license && seat);
+      if (valid) seat.lastValidatedAt = new Date().toISOString();
+      return json(res, 200, licenseStateBody(license ?? { id: null }, valid));
+    });
+  }
+
+  if (path === '/api/licenses/me' && req.method === 'GET') {
+    if (!bearer) return json(res, 401, { error: 'invalid_or_expired_token' });
+    const licenses = [];
+    for (const entry of catalog.values()) {
+      const license = licenseFor(account, entry.manifest.slug);
+      if (!license) continue;
+      const licenseSeats = seatsOf(license.id);
+      const isBuyer = license.workspace === null;
+      licenses.push({
+        id: license.id,
+        app_slug: license.slug,
+        max_devices: MAX_DEVICES,
+        devices_in_use: licenseSeats.size,
+        // AC-lpw-04 — o membro enxerga apenas os PRÓPRIOS dispositivos; o
+        // parque dos colegas não é assunto dele. A contagem acima continua
+        // explicando por que o limite estourou.
+        devices: [...licenseSeats.entries()]
+          .filter(([, seat]) => isBuyer || seat.activatedByUserId === account)
+          .map(([id, seat]) => ({
+            device_id: id,
+            client_kind: seat.clientKind,
+            activated_at: seat.activatedAt,
+            last_validated_at: seat.lastValidatedAt,
+          })),
+      });
+    }
+    return json(res, 200, { licenses });
+  }
+
+  if (path === '/api/licenses/release-seat' && req.method === 'POST') {
+    if (!bearer) return json(res, 401, { error: 'invalid_or_expired_token' });
+    return withJsonBody(req, (body) => {
+      const licenseId = typeof body?.license_id === 'string' ? body.license_id : '';
+      const deviceId = typeof body?.device_id === 'string' ? body.device_id.trim() : '';
+      const licenseSeats = seats.get(licenseId);
+      const seat = licenseSeats?.get(deviceId);
+      if (!seat) return json(res, 404, { error: 'not_found' });
+      // AC-lpw-04: o membro libera só o próprio dispositivo. O do colega segue
+      // exclusivo de quem o ocupou (e do comprador, no provedor de verdade).
+      if (seat.activatedByUserId !== account) {
+        return json(res, 403, { error: 'seat_not_yours' });
+      }
+      licenseSeats.delete(deviceId);
+      log(`assento ${deviceId} liberado por ${account}`);
+      return json(res, 200, { ok: true });
+    });
+  }
+
+  // licenca-por-workspace (AC-lpw-01, AC-lpw-15) — a compra da EMPRESA. Assinar
+  // aqui dá direito a todo membro do workspace sem nenhuma compra pessoal;
+  // cancelar revoga em tempo de execução, e é assim que o smoke prova que a
+  // instância no ar continua servindo e só a atualização seguinte é recusada
+  // (RULE-lpw-09).
+  const workspaceSubscription = path.match(
+    /^\/api\/workspaces\/([^/]+)\/apps\/([^/]+)\/subscription$/,
+  );
+  if (workspaceSubscription && (req.method === 'POST' || req.method === 'DELETE')) {
+    if (!bearer) return json(res, 401, { ok: false, error: 'authentication_required' });
+    const workspaceId = decodeURIComponent(workspaceSubscription[1]);
+    const slug = decodeURIComponent(workspaceSubscription[2]);
+
+    const workspace = workspaces.get(workspaceId);
+    if (!workspace) return json(res, 404, { ok: false, error: 'project_not_found' });
+    const role = workspaceRoleOf(workspace, account);
+    // Quem paga pela equipe é quem manda no workspace, não qualquer membro.
+    if (role !== 'OWNER' && role !== 'ADMIN') {
+      return json(res, 403, { ok: false, error: 'not_workspace_admin' });
+    }
+    if (!catalog.get(slug)) {
+      return json(res, 404, { ok: false, error: 'catalog_app_not_found', slug });
+    }
+
+    const owned = workspaceSubscriptions.get(workspaceId) ?? new Map();
+    workspaceSubscriptions.set(workspaceId, owned);
+    const status = req.method === 'POST' ? 'active' : 'expired';
+    owned.set(slug, status);
+    log(`assinatura de ${slug} → ${status} para o workspace ${workspaceId}`);
+    return json(res, 200, { ok: true, slug, project_id: workspaceId, entitlement: status });
+  }
+
   // Quem é o dono por trás do Bearer — o que o aioson-auth pergunta antes de
   // aceitar um handoff ou criar um vínculo (validate_owner_bearer.ts).
   if (path === '/api/app-auth/me') {
@@ -604,22 +973,119 @@ const server = createServer((req, res) => {
     return json(res, 200, { user_id: 'dev-user', email: 'dev@localhost', plan: 'jedi', expires_at: null });
   }
 
+  // licenca-por-workspace (AC-lpw-09): os workspaces DESTA conta, não uma lista
+  // fixa. Quem não pertence a nenhum vê a lista vazia, que é o que a tela de
+  // vínculo precisa saber dizer.
   if (path === '/api/workspaces') {
     if (!bearer) return json(res, 401, { error: 'bearer ausente' });
-    return json(res, 200, [
-      { id: 'ws-local', name: 'Workspace local', slug: 'workspace-local' },
-    ]);
+    const mine = workspacesForAccount(account);
+    log(`workspaces da conta ${account}: ${mine.length}`);
+    return json(
+      res,
+      200,
+      mine.map((workspace) => ({
+        id: workspace.id,
+        name: workspace.name,
+        slug: workspace.slug,
+      })),
+    );
   }
 
+  // O registro interativo do FirstRun. Guardar o dono aqui é o que permite às
+  // rotas abaixo recusarem quem não é dono da instalação.
   if (path === '/api/aioson-play/installations' && req.method === 'POST') {
     if (!bearer) return json(res, 401, { error: 'bearer ausente' });
-    return json(res, 200, { record: { aioson_play_id: 'local-simulation' } });
+    return withJsonBody(req, (body) => {
+      const aiosonPlayId = typeof body?.aioson_play_id === 'string' && body.aioson_play_id
+        ? body.aioson_play_id
+        : `local-${randomBytes(8).toString('hex')}`;
+      const existing = installations.get(aiosonPlayId);
+      installations.set(aiosonPlayId, {
+        ownerUserId: existing?.ownerUserId ?? account,
+        ownerEmail: existing?.ownerEmail ?? emailOf(bearer) ?? 'dono@simulacao.test',
+        projectId: existing?.projectId ?? null,
+        machineLabel: body?.machine_label ?? existing?.machineLabel ?? null,
+        platform: body?.platform ?? existing?.platform ?? null,
+        appVersion: existing?.appVersion ?? null,
+        registeredAt: existing?.registeredAt ?? new Date().toISOString(),
+      });
+      log(`instalação ${aiosonPlayId} registrada para a conta ${account}`);
+      return json(res, 200, { record: { aioson_play_id: aiosonPlayId } });
+    });
   }
 
-  if (path.startsWith('/api/aioson-play/installations/by-id/')) {
+  const byId = path.match(/^\/api\/aioson-play\/installations\/by-id\/([^/]+)(\/members)?$/);
+  if (byId) {
     if (!bearer) return json(res, 401, { error: 'bearer ausente' });
-    return json(res, 200, { ok: true });
+    const aiosonPlayId = decodeURIComponent(byId[1]);
+    const wantsMembers = Boolean(byId[2]);
+    const installation = installations.get(aiosonPlayId);
+    if (!installation) return json(res, 404, { error: 'not_found' });
+
+    const isInstallationOwner = installation.ownerUserId === account;
+
+    // AC-lpw-09 — o vínculo. O provedor confere posse da instalação E
+    // posse/membership do workspace antes de gravar; o painel não decide nada.
+    if (!wantsMembers && req.method === 'PATCH') {
+      return withJsonBody(req, (body) => {
+        const projectId = typeof body?.project_id === 'string' ? body.project_id : '';
+        if (!projectId) return json(res, 400, { error: 'project_id is required' });
+        if (!isInstallationOwner) return json(res, 403, { error: 'ownership_conflict' });
+
+        const workspace = workspaces.get(projectId);
+        if (!workspace) return json(res, 404, { error: 'project_not_found' });
+        if (workspaceRoleOf(workspace, account) === null) {
+          log(`vínculo recusado — ${account} não é dono nem membro de ${projectId}`);
+          return json(res, 403, { error: 'not_workspace_member' });
+        }
+
+        installation.projectId = projectId;
+        log(`instalação ${aiosonPlayId} vinculada ao workspace ${projectId}`);
+        return json(res, 200, { ok: true, record: { project_id: projectId } });
+      });
+    }
+
+    // AC-lpw-10 — quem entra no painel como co-administrador. IDOR-guarded como
+    // no provedor: só o dono da instalação, o dono do workspace ou um membro
+    // dele leem esta lista.
+    if (wantsMembers && req.method === 'GET') {
+      if (!installation.projectId) {
+        if (!isInstallationOwner) return json(res, 403, { error: 'forbidden' });
+        return json(res, 200, { members: [], project_id: null });
+      }
+
+      const workspace = workspaces.get(installation.projectId);
+      if (!workspace) {
+        if (!isInstallationOwner) return json(res, 403, { error: 'forbidden' });
+        return json(res, 200, { members: [], project_id: installation.projectId });
+      }
+
+      if (!isInstallationOwner && workspaceRoleOf(workspace, account) === null) {
+        return json(res, 403, { error: 'forbidden' });
+      }
+
+      return json(res, 200, {
+        project_id: workspace.id,
+        project_name: workspace.name,
+        members: membersOf(workspace),
+      });
+    }
+
+    if (!wantsMembers && req.method === 'GET') {
+      return json(res, 200, {
+        record: {
+          aioson_play_id: aiosonPlayId,
+          owner_user_id: installation.ownerUserId,
+          project_id: installation.projectId ?? null,
+        },
+      });
+    }
+
+    return json(res, 405, { error: `método não simulado: ${req.method} ${path}` });
   }
+
+  // gateway-ia-central Fase 3 — prova de posse e revalidação (ai-gateway.mjs).
+  if (handleAiGatewayRoute(req, res, { path, bearer, account, installations, json, withJsonBody, log })) return;
 
   return json(res, 404, { error: `rota não simulada: ${path}` });
 });
@@ -665,9 +1131,29 @@ sem sessão; corpo <code>{ token, aioson_play_id, machine_label, platform, app_v
 resposta <code>{ owner_user_id, owner_email, project_id }</code>. Registra a instalação
 deste lado. 404 <code>token_invalid</code>, 410 <code>token_consumed</code> ou
 <code>token_expired</code></li>
-<li><code>GET /__mode/{list|empty|unauthenticated|forbidden|server_error|invalid|dead|paid_missing|paid_expired|identity_rejected|provision_rate_limited}</code>
+<li><code>GET /api/workspaces</code> — os workspaces DESTA conta (dono ou membro)</li>
+<li><code>POST|DELETE /api/workspaces/{id}/apps/{slug}/subscription</code> — a compra da empresa:
+dá (ou revoga) o direito a todo membro do workspace, sem compra pessoal. Exige papel
+OWNER ou ADMIN no workspace</li>
+<li><code>POST /api/licenses/activate</code> — reivindica um assento para o dispositivo, em nome
+da conta do Bearer; 409 <code>seat_limit</code> nomeando o limite e os dispositivos em uso</li>
+<li><code>POST /api/licenses/validate</code> — revalida o assento; devolve <code>workspace_name</code>
+quando o direito vem da empresa</li>
+<li><code>GET /api/licenses/me</code> — as licenças desta conta com os dispositivos que ela
+enxerga (o membro vê só os próprios; a contagem em uso continua completa)</li>
+<li><code>POST /api/licenses/release-seat</code> — libera um assento; 403 <code>seat_not_yours</code>
+no dispositivo de terceiro</li>
+<li><code>PATCH /api/aioson-play/installations/by-id/{id}</code> — vincula a instalação a um
+workspace; corpo <code>{ project_id }</code>. 403 <code>ownership_conflict</code> para quem não
+é dono da instalação, 404 <code>project_not_found</code>, 403 <code>not_workspace_member</code></li>
+<li><code>GET /api/aioson-play/installations/by-id/{id}/members</code> — membros do workspace
+vinculado com <code>role</code>; 403 para quem não é dono da instalação nem membro do
+workspace; <code>{ members: [], project_id: null }</code> sem vínculo</li>
+<li><code>GET /__mode/{list|empty|unauthenticated|forbidden|server_error|invalid|dead|paid_missing|paid_expired|identity_rejected|provision_rate_limited|workspace_active}</code>
 — força um desfecho</li>
-<li><code>GET /__repack</code> — reempacota os apps</li>
+<li><code>GET /__repack</code> — reempacota os apps (cada um volta à versão base)</li>
+<li><code>GET /__publish/{slug}/{versão}</code> — publica uma versão preparada em
+<code>apps/{slug}@{versão}/</code> (sobreposição à base); a versão da própria base volta a ela</li>
 </ul>
 <h2>Instalação headless</h2>
 <p>O operador emite o token, o instalador o recebe em <code>--provision-token</code> e a

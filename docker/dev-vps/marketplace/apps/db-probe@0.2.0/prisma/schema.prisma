@@ -1,0 +1,22 @@
+// DB Probe 0.2.0 — a versão nova do app de bancada do banco-do-app.
+//
+// Traz a migration `20260911000002_note_done`: "Atualizar" a aplica no banco do
+// app, com o mesmo `DATABASE_URL` (AC-bda-14).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Note {
+  id        Int      @id @default(autoincrement())
+  text      String   @db.VarChar(500)
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("notes")
+}
