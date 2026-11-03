@@ -5,5 +5,7 @@
 
 | slug | completed | files | summary |
 |------|-----------|-------|---------|
+| banco-do-app | 2026-10-01 | 4 | Todo app do Catálogo que precisa de banco termina a instalação funcionando: com |
+| licenca-por-workspace | 2026-09-09 | 4 | — |
 | play-online-cloud | 2026-09-08 | 7 | O Play Online continua sendo um painel livre, AGPL, instalado em qualquer VPS. Esta feature acrescenta ao mesmo repositório um **modo hospedagem**: um component |
 | panel-login-config | 2026-09-07 | 5 | — |

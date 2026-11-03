@@ -1,16 +1,41 @@
 # Features
 
+Rows only — written by `aioson feature:register` and `aioson feature:close`. Notes and decisions belong in the feature folder (`.aioson/context/features/{slug}/`), never here.
+
+7 in progress · 3 paused · 4 done
+
+## In progress
+
+| slug | status | started | completed |
+|------|--------|---------|-----------|
+| play-online-refoundation | in_progress | 2026-09-01 | — |
+| project-deploy-channel | qa_failed | 2026-09-02 | 2026-09-03 |
+| painel-peles | in_progress | 2026-09-03 | — |
+| auth-servico-embarcado | in_progress | 2026-09-04 | — |
+| gateway-ia-central | in_progress | 2026-09-10 | — |
+| play-vivo | in_progress | 2026-10-01 | — |
+| bancos-gerenciados | in_progress | 2026-10-12 | — |
+
+## Paused
+
 | slug | status | started | completed |
 |------|--------|---------|-----------|
 | aioson-play-online | paused | 2026-05-21 | — |
 | app-auth-embedded | paused | 2026-05-22 | — |
 | dokploy-inspired-paas | paused | 2026-06-03 | — |
-| play-online-refoundation | in_progress | 2026-09-01 | — |
-| project-deploy-channel | qa_failed | 2026-09-02 | 2026-09-03 |
-| painel-peles | in_progress | 2026-09-03 | — |
-| auth-servico-embarcado | in_progress | 2026-09-04 | — |
-| panel-login-config | done | 2026-09-07 | 2026-09-07 |
+
+## Done
+
+| slug | status | started | completed |
+|------|--------|---------|-----------|
+| banco-do-app | done | 2026-09-11 | 2026-10-01 |
+| licenca-por-workspace | done | 2026-09-08 | 2026-09-09 |
 | play-online-cloud | done | 2026-09-07 | 2026-09-08 |
+| panel-login-config | done | 2026-09-07 | 2026-09-07 |
+
+## Legacy notes
+
+Run `aioson feature:tidy .` to move these notes to their feature folders.
 
 > Esta feature é o **projeto inteiro** (umbrella). Phases são sub-features dentro:
 > Phase 1 `runtime-core`, Phase 2 `caddy-proxy`, ..., Phase 7 `hostinger-homologation`.

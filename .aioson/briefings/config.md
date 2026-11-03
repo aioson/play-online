@@ -1,6 +1,26 @@
 ---
-updated_at: 2026-09-07
+updated_at: 2026-10-12
 briefings:
+  - slug: bancos-gerenciados
+    status: approved
+    source_plans: ["conversational"]
+    created_at: "2026-10-12"
+    approved_at: "2026-10-12"
+    prd_generated: null
+    refinement_status: "applied"
+    refinement_updated_at: "2026-10-12T20:12:45.077Z"
+    review_html: ".aioson/briefings/bancos-gerenciados/review.html"
+    refinement_report: ".aioson/briefings/bancos-gerenciados/refinement-report.md"
+  - slug: play-vivo
+    status: approved
+    source_plans: ["conversational"]
+    created_at: "2026-10-01"
+    approved_at: "2026-10-01"
+    prd_generated: null
+    refinement_status: "applied"
+    refinement_updated_at: "2026-10-01T19:11:13.524Z"
+    review_html: ".aioson/briefings/play-vivo/review.html"
+    refinement_report: ".aioson/briefings/play-vivo/refinement-report.md"
   - slug: play-online-cloud
     status: approved
     source_plans: ["conversational"]
@@ -75,6 +95,8 @@ briefings:
 
 | slug | status | source_plans | created | approved | prd | refinement |
 |------|--------|-------------|---------|----------|-----|------------|
+| bancos-gerenciados | approved | conversational | 2026-10-12 | 2026-10-12 | - | applied |
+| play-vivo | approved | conversational | 2026-10-01 | 2026-10-01 | - | applied |
 | play-online-cloud | approved | conversational | 2026-09-07 | 2026-09-07 | - | applied |
 | auth-servico-embarcado | approved | plans/auth-online-subdomain.md, conversational | 2026-09-04 | 2026-09-04 | - | applied |
 | project-deploy-channel | approved | conversational, .aioson/context/prd-project-deploy-channel.md | 2026-09-03 | 2026-09-03 | - | applied |
