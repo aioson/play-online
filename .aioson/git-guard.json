@@ -133,6 +133,160 @@
         "generic_secret_assignment"
       ],
       "reason": "confirmed false positive: line 1622 is a lane report quoting a test's own log line to prove the internal-auth header and the provisioning token arrive intact; both values are synthetic fixtures from a disposable bench"
+    },
+    {
+      "path": "apps/hosting/tests/helpers/ai-harness.ts",
+      "rules": [
+        "openai_secret"
+      ],
+      "reason": "confirmed false positive: line 33 is the fake provider key of the AI test harness; the literal is a readable Portuguese phrase behind an sk- prefix, not an issued key"
+    },
+    {
+      "path": "apps/core/scripts/harness-migrate-fresh.mjs",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 38 is the self-describing password of the throwaway database this harness script creates"
+    },
+    {
+      "path": "apps/hosting/scripts/harness-migrate-fresh.mjs",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 22 is the self-describing password of the throwaway database this harness script creates"
+    },
+    {
+      "path": "apps/core/src/background/app-route-caller.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 26 is the placeholder text logged in place of a secret; it holds no credential"
+    },
+    {
+      "path": "apps/core/src/background/queue-service.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 49 is the placeholder text logged in place of a secret; it holds no credential"
+    },
+    {
+      "path": "apps/core/src/background/app-secret.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 21 holds the name of the environment variable, not its value"
+    },
+    {
+      "path": "apps/core/src/dumps/sql-dump.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 84 picks which environment variable name carries the password; no value is present"
+    },
+    {
+      "path": "apps/core/tests/api/ai-platform-status.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 94, 218 and 276 use a synthetic tenant service token whose literal spells its own purpose; it authorizes nothing"
+    },
+    {
+      "path": "apps/core/tests/install-wizard/wizard-ai-binding.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 35 is a synthetic tenant service token whose literal spells its own purpose; it authorizes nothing"
+    },
+    {
+      "path": "apps/core/tests/api/server-view-router.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 33 is a low-entropy fixture password used only inside this test"
+    },
+    {
+      "path": "apps/core/tests/app-database/fake-managed-servers.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 50 is the fixture password returned by an in-memory fake server"
+    },
+    {
+      "path": "apps/core/tests/app-redis/fake-redis-servers.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 72 is the fixture password returned by an in-memory fake server"
+    },
+    {
+      "path": "apps/core/tests/server-admin/fake-admin-server.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 48 is the fixture password returned by an in-memory fake server"
+    },
+    {
+      "path": "apps/core/tests/e2e/sql-workbench-engines.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 35 builds a per-run test password from a template; no fixed credential is committed"
+    },
+    {
+      "path": "apps/core/tests/e2e/sql-workbench-writes.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 28 builds a per-run test password from a template; no fixed credential is committed"
+    },
+    {
+      "path": "apps/hosting/tests/config.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 355 feeds the config loader a readable synthetic key to exercise validation"
+    },
+    {
+      "path": "apps/panel/lib/db-server-actions.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 17 is a comment about the refusal token the core returns; that token is an error code, not a credential"
+    },
+    {
+      "path": "apps/panel/tests/lib/database-connection-field.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 60 is an example connection URL with a placeholder password, used to test that the field hides it"
+    },
+    {
+      "path": "apps/panel/tests/lib/database-servers.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 214 and 222 to 224 assert refusal codes in a field named token; none is a credential"
+    },
+    {
+      "path": "apps/panel/tests/lib/server-view.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 189 and 193 assert refusal codes in a field named token; none is a credential"
+    },
+    {
+      "path": "apps/panel/tests/lib/workbench-route.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 73 and 78 pass a synthetic confirmToken through a mocked route; it authorizes nothing"
+    },
+    {
+      "path": "scripts/db-helper/aioson-db-helper.sh",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 206, 292 and 392 assign the output of new_password at run time on the target VPS; no literal value is committed"
     }
   ]
 }
