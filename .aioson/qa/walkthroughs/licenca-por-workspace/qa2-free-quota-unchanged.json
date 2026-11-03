@@ -1,0 +1,45 @@
+{
+  "name": "qa2-free-quota-unchanged",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA ciclo 2, roteiro extra, NAVEGADOR A (o dono). Regressão que ESTA feature promete nas Métricas de sucesso do PRD — \"a quota FREE segue idêntica\" — e que RULE-lpw-06 herda de AC-cloud-13 (`play-online-cloud`, feature fechada). Pré-condição montada por mim: `PLAY_FREE_APP_QUOTA=1` no `.env` da bancada + `systemctl restart aioson-panel.service`; restaurada logo depois. Estado: o app PAGO `paid-deck` está instalado e no ar, com assinatura ATIVA herdada do workspace."
+    },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install" },
+    {
+      "do": "expect",
+      "contains": "0 de 1 app gratuito da sua conta em uso",
+      "ac": ["AC-cloud-13", "AC-lpw-05"],
+      "note": "AC-cloud-13: com um app PAGO instalado e a quota em 1, o uso é ZERO — apps PAID com assinatura nunca entram em `installedFreeCount` (`free-app-quota.ts`). O direito herdado de workspace não mudou isso, que é a não-regressão que esta feature declara"
+    },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Limite de apps gratuitos atingido')",
+      "equals": false,
+      "ac": "AC-cloud-13",
+      "note": "e nenhum app FREE é negado por quota: `allowed` é `used < limit`, e 0 < 1"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-catalog-slug]').length",
+      "equals": 3,
+      "ac": "AC-cloud-13",
+      "note": "os três apps do catálogo seguem listados — a quota nega no pré-passo da instalação, não escondendo o catálogo (RULE-cloud-10)"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-catalog-slug=\"paid-deck\"]",
+      "contains": "Assinatura deste app ativa",
+      "ac": ["AC-cloud-13", "AC-lpw-02"],
+      "note": "e o PAGO segue com o direito do workspace ativo enquanto a quota FREE corre em paralelo, sem uma interferir na outra"
+    },
+    { "do": "screenshot", "name": "qa2-quota-free-com-app-pago-instalado" }
+  ]
+}

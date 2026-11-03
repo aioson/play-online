@@ -1,0 +1,30 @@
+{
+  "name": "coadmin-cut-on-next-request",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps",
+      "ac": "AC-lpw-14",
+      "note": "ROTEIRO 4 DE 4, NAVEGADOR B (o co-administrador). Roda DEPOIS de `owner-revokes-coadmin-session`. O navegador não tocou em nada desde o roteiro 2: mesmo cookie, mesma sessão, e esta é literalmente a requisição seguinte à revogação. É a prova que a entrega não tinha — ela parava na lista do dono."
+    },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/login", "ac": "AC-lpw-14", "note": "o layout do painel chama `findActiveBySessionId`, que já não acha a linha (soft-delete em `revoked_at`), e manda para o login. RULE-lpw-04: o prazo máximo é o da sessão, e a revogação o encurta para agora" },
+    { "do": "screenshot", "name": "coadministrador-cortado" },
+
+    { "do": "goto", "url": "/settings", "ac": "AC-lpw-14", "note": "e não é uma rota só: nenhuma superfície do painel volta a abrir com aquele cookie" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/login", "ac": "AC-lpw-14" },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Sessões do painel')",
+      "equals": false,
+      "ac": "AC-lpw-14",
+      "note": "nada do painel vaza para a tela de login"
+    }
+  ]
+}

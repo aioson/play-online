@@ -1,0 +1,13 @@
+{
+  "phase": 1,
+  "validation_at": "2026-09-08T22:48:40.645Z",
+  "results": [
+    {
+      "id": "contract-integrity",
+      "passed": false,
+      "reason": "Runtime feature but harness-contract has no RG-build/RG-migrate/RG-boot/RG-smoke (or contains duplicate/all-unit verification). The app's build, migrations, boot and Core happy-path are unverified. Route back to @sheldon to repair §2c runtime-gate criteria per .aioson/docs/sheldon/harness-contract.md, then re-run @dev. Case that applies: all-unit verification. (1) RG-smoke is `vitest run` over nine files that RG-test already runs: apps/core/vitest.config.ts and apps/panel/vitest.config.ts both include `tests/**/*.test.ts`, and `pnpm test` is `pnpm -r test` -> `vitest run`, so RG-smoke is a strict subset of RG-test and adds zero executable signal. It starts no process, binds no socket, opens no browser and connects to no database: `PrismaClient` appears only as a type cast over in-memory fakes (apps/panel/tests/lib/session-store.test.ts:145, installation-store.test.ts:48), apps/panel/tests/lib/provisioning.test.ts:377 builds a NextRequest object and calls the route handler in-process, and every panel file stubs its module boundary with vi.hoisted/vi.mock. (2) RG-migrate is equally static: apps/core/tests/migrations/licenca-por-workspace-migrations-contract.test.ts reads the three migration.sql files off disk and regex-matches their text; migration 0024 is never applied to any database, which the contract text itself concedes ('a aplicacao ao vivo em banco limpo foi verificada a mao e nao entra no comando'). (3) The Core happy path (workspace binding, co-admin boundary, panel-session revoke, entitlement states on install and update) is driven end to end only by the recorded walkthrough .aioson/qa/walkthroughs/licenca-por-workspace/workspace-coadmin-and-entitlement.json, which no criterion replays. Net effect: a blind re-executor gets 5/5 green with the docker/dev-vps stack torn down and 0024 applied to nothing, which is exactly the failure class RF-VAL Step 0 exists to catch. Deterministic context (recorded, not scored): `aioson harness:check . --slug=licenca-por-workspace --json` at 2026-09-08T22:47:05.424Z returned integrity.ok=true, is_runtime_feature=true, runtime_signals=[migrations], no errors/warnings, and 5/5 executable checks exit 0 (C1, RG-build, RG-test, RG-migrate, RG-smoke). Those exit codes are not scored green here because RF-VAL Step 0 halts scoring when contract integrity fails. RG-build (`pnpm build`, `next build` on apps/panel) is the only criterion in this contract that exercises a real runtime toolchain."
+    }
+  ],
+  "overall_score": 0,
+  "ready_for_done_gate": false
+}

@@ -1,0 +1,95 @@
+{
+  "name": "qa2-entitlement-refusals",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 100,
+  "steps": [
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/paid_expired');return (await r.json()).mode})()",
+      "equals": "paid_expired",
+      "note": "QA ciclo 2, roteiro extra, NAVEGADOR A (o dono). As duas recusas de direito, uma de cada vez, no catálogo real. O modo do provedor simulado é trocado da própria página — nenhum estado do painel é adulterado."
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "css=[data-catalog-slug=\"paid-deck\"]",
+      "contains": "Assinatura deste app vencida",
+      "ac": "AC-lpw-12",
+      "note": "BR-lpw-10: direito VENCIDO é recusa própria — a mensagem oferece renovar, e não colapsa em 'nunca teve'"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-catalog-slug=\"paid-deck\"]').innerText.includes('Requer assinatura deste app')",
+      "equals": false,
+      "ac": "AC-lpw-12"
+    },
+    { "do": "screenshot", "name": "qa2-direito-vencido" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/paid_missing');return (await r.json()).mode})()",
+      "equals": "paid_missing"
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "css=[data-catalog-slug=\"paid-deck\"]",
+      "contains": "Requer assinatura deste app",
+      "ac": "AC-lpw-12",
+      "note": "e quem NUNCA teve direito lê outra coisa: os dois códigos (`app_subscription_expired` e `app_subscription_required`) chegam distintos até a tela"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-catalog-slug=\"paid-deck\"]').innerText.includes('Assinatura deste app vencida')",
+      "equals": false,
+      "ac": "AC-lpw-12"
+    },
+    { "do": "screenshot", "name": "qa2-direito-ausente" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/invalid');return (await r.json()).mode})()",
+      "equals": "invalid",
+      "note": "RULE-lpw-08: resposta malformada nunca concede app pago"
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "snapshot", "max_lines": 60, "note": "o catálogo com a resposta quebrada do provedor" },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-catalog-slug=\"paid-deck\"]') === null",
+      "equals": true,
+      "ac": "AC-lpw-13",
+      "note": "corpo malformado não vira card instalável: o painel não inventa direito por omissão"
+    },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Assinatura deste app ativa')",
+      "equals": false,
+      "ac": "AC-lpw-13",
+      "note": "e nenhuma linha da tela afirma direito ativo a partir de uma resposta que não tem estado nenhum"
+    },
+    { "do": "screenshot", "name": "qa2-resposta-malformada" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "note": "bancada devolvida ao modo normal"
+    },
+    { "do": "goto", "url": "/install" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-catalog-slug=\"free-deck\"]').innerText.includes('Assinatura')",
+      "equals": false,
+      "ac": "AC-lpw-05",
+      "note": "RULE-lpw-06: o app FREE atravessou os três modos e volta sem falar de assinatura nem exigir workspace"
+    }
+  ]
+}

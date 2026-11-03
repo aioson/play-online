@@ -1,0 +1,103 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:3fa75529e8bfa82863fe1f54ed86cebbbc913f064875f3481250e36a598012b0",
+  "feature_slug": "licenca-por-workspace",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-licenca-por-workspace.md",
+    "sha256": "a09a821a73c3f757c8f99f8b26577ec0368fabe7bde4ee1d852eb21841990718"
+  },
+  "passes_completed": 1,
+  "review_status": "pass",
+  "summary": "Third bounded round, opened because Gate C blocked on a Product-stage defect the previous seal did not catch: the fit decision for CAP-lpw-lease-revocation carried `modify`, a word from the plan's action enum that I myself recommended in round 2, not from the Product fit enum. Repaired to `extend`, which is what the row's own prose already describes and what the other three rows use for the same shape. Two mechanical verifiers disagree by design here — `verify:artifact --kind=prd` passed clean on the broken row while `feature:trace` blocked, so the seal must consult both. Two further repairs came from testing the Planner's derivations against the PRD instead of taking them at face value: the seat model records the device and never the account that claimed it, which makes two approved acceptance criteria unanswerable as written, and AC-lpw-14 asked for a revocation with no actor. Both were repaired in place; neither adds scope.",
+  "findings": [
+    {
+      "id": "REVIEW-LPW-013",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The Current System Fit row for CAP-lpw-lease-revocation carried the fit decision `modify`. Product fit decisions are reuse/extend/replace/new; `modify` belongs to the implementation plan's action enum. The wrong word came from my own round-2 recommendation, which said to rewrite the row to `modify` while describing a Product artifact. Gate C blocked on it, and the plan could not be approved even though every plan-stage check was green.",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "aioson feature:trace . --feature=licenca-por-workspace --json",
+          "status": "passed",
+          "detail": "Before the repair: one gap, stage `product`, check `current_system_fit_decision_invalid` — 'CAP-lpw-lease-revocation fit decision must be reuse, extend, replace, or new'. After: gaps [], errors 0, 4 required capabilities, 4 fit rows, 15 acceptance criteria."
+        },
+        {
+          "type": "command",
+          "command": "aioson verify:artifact . --kind=prd --slug=licenca-por-workspace",
+          "status": "passed",
+          "detail": "Reported OK with no issues on the broken row, both before and after. The mechanical PRD contract does not measure the fit-decision vocabulary; only feature:trace does. A seal that consults only verify:artifact can ship this defect, which is exactly what happened in round 2."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-licenca-por-workspace.md",
+          "detail": "The row's own Required product delta reads 'O mecanismo de prazo, a falha fechada e a tolerância offline não mudam. O delta é o que o lease guarda' — an existing boundary kept and extended, which is `extend`. The other three fit rows already use `extend` for the same shape."
+        }
+      ],
+      "impact": "The whole chain stalled on one word: the plan was complete and correct, and Gate C refused it for a Product-stage vocabulary error.",
+      "recommendation": "Set the fit decision to `extend` and consult feature:trace, not only verify:artifact, before sealing.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None for this feature. The general risk stands: the two validators measure different halves of the contract and neither is sufficient alone."
+    },
+    {
+      "id": "REVIEW-LPW-014",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The seat fit row enumerated the columns of the activation model without drawing the conclusion they force: the seat records the device and never the account that claimed it. Two approved acceptance criteria depend on that missing subject — AC-lpw-04 promises the member sees 'os próprios dispositivos', and AC-lpw-08 promises the owner can read who left and when. With a device-only seat, neither question has an answer, and an implementer reading the row would only discover it in the middle of the work.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com, prisma/schema.prisma — AppLicenseActivation at line 1933 carries licenseId, clientKind, deviceId, aiosonPlayId, status, activatedAt, lastValidatedAt and releasedAt. No column identifies the user who activated. The unique key is [licenseId, deviceId], which is what already satisfies RULE-lpw-10 and is deliberately preserved."
+        },
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com, lib/licenses.ts — listUserLicenses (line 1023) returns every active activation of a licence, so on a workspace licence a member would see every colleague's machine, not their own; and app/api/licenses/release-seat/route.ts scopes ownership to customerUserId, so it has no notion of 'this seat is mine' to enforce."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-licenca-por-workspace.md",
+          "detail": "The Required product delta of the CAP-lpw-seat-own-identity fit row now states the consequence explicitly: the seat records the device and never the claiming account, so AC-lpw-04 and AC-lpw-08 are unanswerable today, and the seat gains the identity that occupied it. maxDevices, the count and the price stay preserved (RULE-lpw-03)."
+        }
+      ],
+      "impact": "Two approved acceptance criteria were unimplementable on the face of the fit row that was supposed to ground them.",
+      "recommendation": "State the consequence in the fit row's delta rather than leaving it to be rediscovered; the scope does not change, only its honesty.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None. The column is additive and nullable; existing personal-purchase seats keep working with it empty."
+    },
+    {
+      "id": "REVIEW-LPW-015",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "AC-lpw-14 required that revoking the session in the panel cuts a demoted co-administrator's access 'na hora', without naming who revokes. The panel has no session surface at all today, so the criterion named an action nobody could perform and no test could target.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/session-store.ts",
+          "detail": "revoke(id) exists as a soft delete (line 50) and findActiveBySessionId already excludes revoked rows (line 47), so the cut is mechanically ready. There is no listing method and no panel page that reaches it — logout is the only caller, which lets a co-administrator end their own session but gives the owner nothing."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/auth-actions.ts",
+          "detail": "requirePanelAccess (line 414) makes the panel single-owner plus OWNER/ADMIN members of the linked workspace, so the installation owner is the only actor the model allows for revoking someone else's session. The inference is determined by the existing boundary, not chosen."
+        }
+      ],
+      "impact": "An unobservable criterion: no actor, no surface, nothing for QA to drive.",
+      "recommendation": "Name the installation owner as the actor and require the live-session list plus revocation, so the criterion is observable from the production entry point.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "The session TTL remains the outer bound in every case — expiresAt is the aioson.com bearer's exp, so the maximum window is finite with or without the revocation surface."
+    }
+  ],
+  "completed_at": "2026-09-08T19:20:00.000Z"
+}

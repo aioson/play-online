@@ -1,0 +1,56 @@
+{
+  "name": "coadmin-opens-settings",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "note": "ROTEIRO 2 DE 4, NAVEGADOR B (o co-administrador). Roda DEPOIS de `workspace-coadmin-and-entitlement` (navegador A) ter reivindicado a instalação e vinculado o `ws-local`: sem vínculo, `admin@simulacao.test` é recusado no login, e é o vínculo que o torna co-administrador. Este navegador precisa ser um Chrome à parte, com `--user-data-dir` próprio: o cookie de sessão é HttpOnly e um segundo login no MESMO navegador substituiria o do dono em vez de criar a segunda sessão viva que os roteiros 3 e 4 precisam. Termina com a sessão do co-administrador VIVA, de propósito."
+    },
+
+    { "do": "goto", "url": "/login" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "admin@simulacao.test", "ac": "AC-lpw-10", "note": "BR-lpw-08: membro ADMIN do workspace vinculado" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "boundary": "POST /login", "ac": "AC-lpw-10" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "ac": "AC-lpw-10", "note": "entra como co-administrador — o que nunca acontecia enquanto o vínculo não chegava ao aioson.com" },
+    { "do": "screenshot", "name": "coadministrador-no-painel" },
+
+    { "do": "goto", "url": "/settings", "note": "o mesmo item que a barra lateral oferece a ele" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "url": "/settings",
+      "ac": "AC-lpw-10",
+      "note": "QA-LPW-01, a regressão que esta interação existe para pegar: a entrega colocou o co-administrador dentro do painel e, na mesma tacada, tirou dele Configurações inteira. `listPanelSessions()` era chamada no corpo da página e começava por `requireInstallationOwner()`, que redireciona quem não é dono — o gate era do card e caiu sobre a rota. Ele clicava em Configurações e caía em `/login/ownership-rejection` lendo \"Este Play Online já tem dono\", falso sobre quem acabou de entrar."
+    },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Este Play Online já tem dono')",
+      "equals": false,
+      "ac": "AC-lpw-10",
+      "note": "e não é a tela de recusa disfarçada de 200"
+    },
+    { "do": "expect", "contains": "Workspace vinculado", "ac": "AC-lpw-10", "note": "a página inteira, legível: identidade da instalação, aparência, workspace, contagens, runtime — como era antes desta feature" },
+    { "do": "expect", "contains": "Hostname do VPS", "ac": "AC-lpw-11" },
+
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Sessões do painel')",
+      "equals": false,
+      "ac": "AC-lpw-14",
+      "note": "o card de sessões é do dono da instalação e não é renderizado para ele — ausência, não card vazio. A escrita continua fechada do lado do servidor: a action ainda passa por `requireInstallationOwner`"
+    },
+    { "do": "expect", "hidden": "css=[aria-label^=\"Revogar a sessão de\"]", "ac": "AC-lpw-14", "note": "nenhuma alavanca de revogação na tela dele" },
+    { "do": "screenshot", "name": "coadministrador-em-configuracoes" },
+
+    { "do": "goto", "url": "/apps", "note": "deixa o navegador B numa rota do painel, com a sessão viva — é ela que o roteiro 3 revoga e o roteiro 4 vê cair" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "expect", "url": "/apps", "ac": "AC-lpw-14" }
+  ]
+}

@@ -1,0 +1,110 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:03b94017127c654b381d262c1d571d81ac1e27317d7642d14ed5f0bc2fc20006",
+  "feature_slug": "licenca-por-workspace",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-licenca-por-workspace.md",
+    "sha256": "acd1ea8a1a29b19e2f4f583cb5e38290599ed3d76888a36d44b60d3d3bd20017"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Second bounded review, opened because Planner refused to build on a sealed fit row that the repository contradicted. The first review challenged the PRD against the evidence the PRD itself cited, and the PRD cited the wrong repositories: three of four capabilities live mostly in aioson-com and aioson-play, and neither was opened. Reopening them overturned one fit decision and shrank the feature. The lease this PRD proposed to build is already shipped in the desktop Play, fail-closed and clock-protected; the workspace hook for licences already exists in the aioson-com data model and is simply not consulted. Four findings, all repaired in place; the offline-window number is preserved at the shipped value and flagged for the owner rather than silently changed.",
+  "findings": [
+    {
+      "id": "REVIEW-LPW-009",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The sealed fit row for CAP-lpw-lease-revocation claimed no dated entitlement cache existed anywhere and set the fit decision to new. The desktop Play already ships the whole mechanism: a dedicated SQLite silo with an offline window per app, a fail-closed gate once the window passes, window renewal on every successful online validation, no cache mutation on network error, and clock-rollback protection. The claim of an inspected boundary was made without opening the repository where the capability lives.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-play, src-tauri/src/licensing/mod.rs — line 36 sets OFFLINE_TTL_MS to 72h; line 141 of decide() denies with revalidation_required once now_ms >= offline_until_ms; decide_with_clock adds anti-rollback (SF-paid-app-license-status-06); the inline test module already covers grace allowed and denied."
+        },
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-play, src-tauri/src/licensing/client.rs — build_record (lines 86-113) stamps offline_until_ms = now + OFFLINE_TTL_MS on each successful validation, and validate() returns Err without touching the cache on network error — RULE-lpw-05 is already shipped behavior, not a delta."
+        }
+      ],
+      "impact": "Planner would have scoped building a lease that already exists, duplicating a tested gate and risking a second, weaker enforcement path next to the shipped one.",
+      "recommendation": "Rewrite the row to modify with the real module evidence; the delta is what the lease stores (workspace-derived entitlement) and which identity revalidates, not the timing mechanism.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None for the mechanism. The window value is a separate owner question, recorded as OQ-6."
+    },
+    {
+      "id": "REVIEW-LPW-010",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The owner chose a fail-closed lease of roughly 24h from four alternatives, but the option text was written without knowing a 72h window already shipped. Planning either number silently would have overwritten an owner decision: 24h regresses a delivered feature by two days of offline tolerance, 72h contradicts the number they picked.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "The owner's choice separated mechanisms (short revalidation, download-only gate, per-launch check, dated lease), and the dated lease is what already runs. RULE-lpw-04 now states the window is the one already in force and this feature neither shortens nor extends it; OQ-6 records the open number, the reason the evidence arrived late, and that reversing it is a one-line change."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-licenca-por-workspace.md",
+          "detail": "RULE-lpw-04 and OQ-6 carry the preserved value and the owner's route to change it; MVP scope item 4 says the timing, fail-closed behavior and anti-rollback stay as they are."
+        }
+      ],
+      "impact": "Either silent choice would have shipped a product decision the owner did not actually make.",
+      "recommendation": "Preserve delivered behavior, state the inference and its reversal cost, and leave the number to the owner without blocking the chain.",
+      "alternatives": [
+        "Shorten to 24h as literally chosen — a regression on a closed feature, and the owner should choose it knowingly if at all."
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "The window stays at 72h until the owner answers OQ-6."
+    },
+    {
+      "id": "REVIEW-LPW-011",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The fit rows for the entitlement and seat capabilities described the provider from documentation instead of code, so the delta looked larger than it is. The licence model already carries a workspace column that the issuing path writes; only the resolver ignores it. The seat is likewise an existing model with an existing device limit, not something to design.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com, lib/app-entitlements.ts — listAppEntitlements (lines 88-137) filters AppSubscription by clientAccountId and AppLicense by customerUserId only, ignoring AppLicense.customerProjectId — which exists in the schema and is written by the issuing path and the admin licence route."
+        },
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com, prisma/schema.prisma — AppLicense.customerProjectId at line 1897 and maxDevices at 1902; AppLicenseActivation at 1933 is the seat; Project, ProjectMember and WorkspaceRole (OWNER/ADMIN/MEMBER) at 337, 376 and 111."
+        }
+      ],
+      "impact": "An oversized delta invites a parallel model beside one that already fits, and hides that the change is essentially one query plus one identity swap.",
+      "recommendation": "Cite the resolver, the unused workspace column and the seat model directly in both fit rows so Planner extends them rather than inventing structure.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-LPW-012",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Second-pass gap: the acceptance evidence for the lease criteria asked for focused tests with a controlled clock, which reads as new test scaffolding beside a module that already has exactly that. The seat capability also cited no path in this repository, leaving its local verification unlocated.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-licenca-por-workspace.md",
+          "detail": "AC-lpw-06 and AC-lpw-07 now ask to extend the existing inline suite of licensing::mod rather than duplicate the module; the seat fit row names docker/dev-vps/marketplace/server.mjs, which models entitlement per account but no seat or device, as where local verification has to appear — the same shape play-online-cloud used for per-app subscription."
+        }
+      ],
+      "impact": "Duplicated enforcement tests drift from the gate they are meant to protect, and an unlocated verification surface becomes a QA guess.",
+      "recommendation": "Point the evidence at the suite and the bench that already exist.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "sheldon",
+      "residual_risk": "The bench still has to grow a seat concept; that is delivery work, now visible in the fit row."
+    }
+  ],
+  "completed_at": "2026-09-08T08:20:00.000Z"
+}

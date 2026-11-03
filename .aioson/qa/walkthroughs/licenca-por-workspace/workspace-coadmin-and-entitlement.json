@@ -1,0 +1,126 @@
+{
+  "name": "workspace-coadmin-and-entitlement",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "eval",
+      "expression": "(async()=>{const r=await fetch('http://localhost:15080/__mode/list');return (await r.json()).mode})()",
+      "equals": "list",
+      "note": "ROTEIRO 1 DE 4, NAVEGADOR A (o dono). Os quatro se intercalam entre dois navegadores e `harness-smoke-licenca-por-workspace.mjs` é quem os roda na ordem: 1 aqui (A), 2 `coadmin-opens-settings` (B), 3 `owner-revokes-coadmin-session` (A), 4 `coadmin-cut-on-next-request` (B). Dois navegadores porque o cookie de sessão é HttpOnly: num só, o login do co-administrador apaga o do dono e o corte não tem quem o sofra — foi assim que a entrega parou na lista em vez de provar o corte. PRÉ-CONDIÇÕES: `docker/dev-vps` de pé com `vps-provision` + `vps-simulate`, migration 0024 aplicada, e a instalação AINDA SEM DONO — este roteiro começa na FirstRun. Para zerar: `docker compose exec vps mysql -N -B -e \"delete from install_session_logs; delete from install_sessions; delete from owner_sessions; delete from panel_login_attempts; delete from installations\" aioson_play_online`, e desinstalar o `paid-deck` se ele tiver ficado de uma execução anterior (`docker compose exec vps play-online uninstall paid-deck --yes`). Uma sessão de instalação viva faz o catálogo recusar começar outra. As contas do workspace estão na seção \"Workspace, co-administrador e sessões do painel\" do README do dev-vps. O CA interno do Caddy é regerado a cada `docker compose down -v`: se o raiz atual não estiver no armazém de confiança, rode com `--cdp` apontando para um Chrome aberto com `--ignore-certificate-errors` e um `--user-data-dir` dedicado."
+    },
+
+    { "do": "goto", "url": "/", "note": "sem dono, a raiz do painel leva à FirstRun" },
+    { "do": "expect", "url": "/firstrun" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test", "note": "o dono do ws-local no marketplace simulado" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/firstrun/workspace", "ac": "AC-lpw-09", "note": "a reivindicação segue para a tela de vínculo" },
+
+    { "do": "expect", "contains": "Workspace local", "ac": "AC-lpw-09", "note": "os workspaces vêm por conta: `GET /api/workspaces` sob o Bearer desta sessão" },
+    { "do": "click", "target": "text=Workspace local" },
+    { "do": "click", "target": "role=button[name=\"Vincular e continuar\"]", "boundary": "POST /firstrun/workspace", "ac": "AC-lpw-09", "note": "a action decifra o Bearer da sessão viva e chama o aioson.com; só uma resposta positiva navega. Antes desta feature ela redirecionava sempre, sem nunca ter falado com o provedor" },
+    { "do": "wait", "ms": 5000 },
+    { "do": "expect", "url": "/apps", "ac": "AC-lpw-09", "note": "sucesso — e o vínculo existe do outro lado, conferido no passo seguinte" },
+
+    { "do": "goto", "url": "/settings" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Workspace vinculado", "ac": "AC-lpw-10", "note": "o card lê `installations.project_id` e a rota `/members`, não mais a lista de workspaces da conta" },
+    { "do": "expect", "contains": "admin@simulacao.test", "ac": "AC-lpw-10", "note": "os membros com papel — é quem entra como co-administrador" },
+    { "do": "expect", "contains": "Hostname do VPS", "ac": "AC-lpw-11", "note": "RULE-lpw-07: vincular não apaga a identificação da máquina. Antes, o workspace era gravado como `ws:<projectId>` POR CIMA deste valor" },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('ws:ws-local')",
+      "equals": false,
+      "ac": "AC-lpw-11",
+      "note": "o atalho antigo não pode reaparecer em lugar nenhum da tela — era exatamente isto que `vps_hostname` carregava antes desta fase"
+    },
+    { "do": "screenshot", "name": "settings-workspace-e-hostname" },
+
+    { "do": "expect", "contains": "Sessões do painel", "ac": "AC-lpw-14", "note": "o card é do dono da instalação, e é ele quem está olhando" },
+    { "do": "expect", "contains": "Esta sessão", "ac": "AC-lpw-14", "note": "a sessão em curso é marcada e não tem botão de revogar — para essa, o caminho é Sair" },
+    { "do": "expect", "visible": "css=[data-session-user=\"dono@simulacao.test\"]", "ac": "AC-lpw-14", "note": "QA-LPW-02: a LINHA DA SESSÃO diz de quem ela é. Antes mostrava só `local-c8ddf7d157dc`, e o card de Workspace, logo acima, listava e-mails sem id nenhum. O alvo é o gancho da linha, não o texto solto na página — o e-mail do dono também aparece no card de Instalação, e um `contains` passaria sem provar nada" },
+    { "do": "screenshot", "name": "settings-sessoes" },
+
+    { "do": "click", "target": "role=button[name=\"Sair\"]" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/login" },
+
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "estranho@simulacao.test", "ac": "AC-lpw-10", "note": "BR-lpw-09: conta que não é dono nem membro do workspace vinculado" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 6000 },
+    { "do": "expect", "url": "/login/ownership-rejection", "ac": "AC-lpw-10", "note": "recusado ANTES de existir sessão, e a recusa fica na auditoria como `panel_login_rejected`" },
+    { "do": "screenshot", "name": "recusa-estranho" },
+
+    { "do": "goto", "url": "/login" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "note": "o navegador A fica autenticado como dono daqui até o fim do roteiro 3" },
+
+    { "do": "goto", "url": "http://localhost:15080/", "note": "o marketplace simulado é HTTP; o painel é HTTPS, e um fetch cruzado seria bloqueado como conteúdo misto. As chamadas administrativas do simulado rodam na origem dele" },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'dono@simulacao.test'})})).json();const r=await fetch('/api/workspaces/ws-local/apps/paid-deck/subscription',{method:'POST',headers:{Authorization:'Bearer '+t.bearer}});return (await r.json()).entitlement})()",
+      "equals": "active",
+      "ac": "AC-lpw-01",
+      "note": "A EMPRESA compra o app — rota de workspace, não a assinatura pessoal. Nenhuma conta individual assinou nada."
+    },
+
+    { "do": "goto", "url": "/install", "ac": "AC-lpw-02", "note": "o catálogo sob a identidade de quem está no painel; o direito viaja por linha (RULE-lpw-01)" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Paid Deck", "ac": "AC-lpw-02" },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"paid-deck\"] button", "ac": "AC-lpw-02", "note": "direito herdado do workspace: o card oferece instalar, não \"Assine para instalar\"" },
+    { "do": "screenshot", "name": "catalogo-direito-do-workspace" },
+
+    { "do": "click", "target": "css=[data-catalog-slug=\"paid-deck\"] button" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "Instalar paid-deck", "ac": "AC-lpw-02", "note": "o wizard começa — o download só acontece porque o aioson.com concedeu o direito pelo workspace" },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "paid-deck.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "ms": 15000, "note": "prepare: baixa o tarball do marketplace sob a identidade do dono e confere o checksum" },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000, "note": "o app não declara `requires_auth_embedded`, então o wizard cria o vínculo com o Auth do VPS antes de instalar — passo do fluxo normal, sem relação com o direito" },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "contains": "Revisão", "ac": "AC-lpw-02" },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+    { "do": "wait", "ms": 45000, "note": "pipeline real: extract, npm ci, env, PM2, Caddy, healthcheck" },
+    { "do": "snapshot", "max_lines": 60, "note": "log SSE da instalação" },
+
+    { "do": "goto", "url": "/apps/paid-deck" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "expect", "contains": "paid-deck", "ac": "AC-lpw-02", "note": "o app pago da empresa instalado por quem nunca o comprou pessoalmente" },
+    { "do": "screenshot", "name": "app-do-workspace-instalado" },
+
+    { "do": "goto", "url": "http://localhost:15080/", "note": "de novo na origem do simulado, pelo mesmo motivo de conteúdo misto" },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'dono@simulacao.test'})})).json();const r=await fetch('/api/workspaces/ws-local/apps/paid-deck/subscription',{method:'DELETE',headers:{Authorization:'Bearer '+t.bearer}});return (await r.json()).entitlement})()",
+      "equals": "expired",
+      "ac": "AC-lpw-15",
+      "note": "a empresa perde o direito com o app NO AR — vencido, não ausente (AC-lpw-12)"
+    },
+
+    { "do": "goto", "url": "/apps/paid-deck" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "snapshot", "max_lines": 60 },
+    { "do": "expect", "visible": "css=[data-entitlement=\"subscription_expired\"]", "ac": "AC-lpw-15", "note": "só a oferta de atualização some, e a recusa nomeia a assinatura vencida" },
+    { "do": "expect", "contains": "paid-deck", "ac": "AC-lpw-15", "note": "RULE-lpw-09: a instância continua servindo — derrubar app em produção é consequência de outra ordem" },
+    { "do": "screenshot", "name": "direito-revogado-app-no-ar" },
+
+    { "do": "goto", "url": "https://paid-deck.127-0-0-1.sslip.io/", "ac": "AC-lpw-15", "note": "a prova final de RULE-lpw-09: o app pago segue respondendo no domínio dele depois de o workspace perder o direito" },
+    { "do": "wait", "ms": 2000 },
+    { "do": "snapshot", "max_lines": 20, "ac": "AC-lpw-15" },
+    { "do": "screenshot", "name": "app-no-ar-sem-direito" }
+  ]
+}

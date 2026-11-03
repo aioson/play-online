@@ -1,0 +1,50 @@
+{
+  "name": "qa2-stranger-refused-before-session",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps",
+      "note": "QA ciclo 2, roteiro extra, NAVEGADOR B (que ainda carrega a sessão nova do co-administrador). O terceiro ramo de `requirePanelAccess`: quem não é dono da instalação nem membro do workspace vinculado."
+    },
+    { "do": "wait", "ms": 2500 },
+    { "do": "expect", "url": "/apps", "ac": "AC-lpw-10", "note": "o co-administrador continua dentro — o vínculo foi refeito e o papel dele vale" },
+    { "do": "click", "target": "role=button[name=\"Sair\"]", "note": "sai limpo, para o login do estranho não herdar cookie nenhum" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/login", "ac": "AC-lpw-10" },
+
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "estranho@simulacao.test", "ac": "AC-lpw-10", "note": "BR-lpw-09: conta identificada no aioson.com, mas nem dona nem membro do `ws-local`" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "boundary": "POST /login", "ac": "AC-lpw-10" },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "eval",
+      "expression": "location.pathname",
+      "contains": "ownership-rejection",
+      "ac": "AC-lpw-10",
+      "note": "recusado ANTES de existir sessão — e desta vez a recusa é verdadeira sobre quem a lê"
+    },
+    { "do": "expect", "contains": "Este Play Online já tem dono", "ac": "AC-lpw-10" },
+    { "do": "screenshot", "name": "qa2-estranho-recusado" },
+
+    { "do": "goto", "url": "/settings", "ac": "AC-lpw-10", "note": "e a recusa não deixa porta aberta: nenhuma rota do painel abre para ele" },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "eval",
+      "expression": "location.pathname.startsWith('/login')",
+      "equals": true,
+      "ac": "AC-lpw-10"
+    },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Workspace vinculado') || document.body.innerText.includes('Sessões do painel')",
+      "equals": false,
+      "ac": "AC-lpw-10",
+      "note": "nada do painel vaza para a tela de recusa"
+    }
+  ]
+}

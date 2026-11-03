@@ -1,0 +1,320 @@
+{
+  "schema": 1,
+  "name": "qa2-free-quota-unchanged",
+  "feature": "licenca-por-workspace",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-09T02:54:46.624Z",
+  "finished_at": "2026-09-09T02:54:50.503Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 0,
+    "bytes": 0
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "QA ciclo 2, roteiro extra, NAVEGADOR A (o dono). Regressão que ESTA feature promete nas Métricas de sucesso do PRD — \"a quota FREE segue idêntica\" — e que RULE-lpw-06 herda de AC-cloud-13 (`play-onlin…",
+      "ok": true,
+      "ms": 194,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3008,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "url is https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "url contains \"/install\""
+    },
+    {
+      "index": 3,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13",
+        "AC-LPW-05"
+      ],
+      "note": "AC-cloud-13: com um app PAGO instalado e a quota em 1, o uso é ZERO — apps PAID com assinatura nunca entram em `installedFreeCount` (`free-app-quota.ts`). O direito herdado de workspace não mudou isso…",
+      "ok": true,
+      "ms": 32,
+      "detail": "\"0 de 1 app gratuito da sua conta em uso\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "page shows \"0 de 1 app gratuito da sua conta em uso\""
+    },
+    {
+      "index": 4,
+      "do": "eval",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "e nenhum app FREE é negado por quota: `allowed` é `used < limit`, e 0 < 1",
+      "ok": true,
+      "ms": 5,
+      "detail": "eval → false",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "value": "false"
+    },
+    {
+      "index": 5,
+      "do": "eval",
+      "ids": [
+        "AC-CLOUD-13"
+      ],
+      "note": "os três apps do catálogo seguem listados — a quota nega no pré-passo da instalação, não escondendo o catálogo (RULE-cloud-10)",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → 3",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "value": "3"
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [
+        "AC-CLOUD-13",
+        "AC-LPW-02"
+      ],
+      "note": "e o PAGO segue com o direito do workspace ativo enquanto a quota FREE corre em paralelo, sem uma interferir na outra",
+      "target": "css=[data-catalog-slug=\"paid-deck\"]",
+      "ok": true,
+      "ms": 30,
+      "detail": "text of css=[data-catalog-slug=\"paid-deck\"] (1): \"Paid Deckpaid-deck · v0.1.0-vps.1PagoVPS parcialApp PAID de simulação (play-online-cloud): só instala com assinatura ati…\"",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "css=[data-catalog-slug=\"paid-deck\"] contains \"Assinatura deste app ativa\""
+    },
+    {
+      "index": 7,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 109,
+      "detail": "screenshot qa2-free-quota-unchanged-step-07-qa2-quota-free-com-app-pago-instalado.png",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/qa2-free-quota-unchanged/qa2-free-quota-unchanged-step-07-qa2-quota-free-com-app-pago-instalado.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-CLOUD-13": {
+      "status": "pass",
+      "steps": [
+        3,
+        4,
+        5,
+        6
+      ],
+      "error": null
+    },
+    "AC-LPW-05": {
+      "status": "pass",
+      "steps": [
+        3
+      ],
+      "error": null
+    },
+    "AC-LPW-02": {
+      "status": "pass",
+      "steps": [
+        6
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/install",
+    "trigger": "",
+    "boundary": "",
+    "state": "url is https://play.127-0-0-1.sslip.io/install; \"0 de 1 app gratuito da sua conta em uso\" found 1×; eval → false; eval → 3; text of css=[data-catalog-slug=\"paid-deck\"] (1): \"Paid Deckpaid-deck · v0.1.0-vps.1PagoVPS parcialApp PAID de simulação (play-online-cloud): só instala com assinatura ati…\"",
+    "visible": "url contains \"/install\"; page shows \"0 de 1 app gratuito da sua conta em uso\"; css=[data-catalog-slug=\"paid-deck\"] contains \"Assinatura deste app ativa\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 22,
+    "failed": 5,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/2e4ced2614004c3b.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-b7a8e9bfd43f8009.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-272ada5665922b05.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/page-f8238b69388dd3dc.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/licenca-por-workspace/qa2-free-quota-unchanged.json",
+    "sha256": "7b44797b9cc50d2611c441282e79d18ef93f8ea78c6194b61c706c6ee65cdfb0"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/licenca-por-workspace/qa2-free-quota-unchanged.json --url=https://play.127-0-0-1.sslip.io --slug=licenca-por-workspace --cdp=http://127.0.0.1:19230",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

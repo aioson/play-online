@@ -1,0 +1,37 @@
+{
+  "name": "qa2-coadmin-cut-on-next-request",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps",
+      "ac": "AC-lpw-14",
+      "note": "QA ciclo 2, roteiro 3 de 3, NAVEGADOR B (o co-administrador). Roda DEPOIS de `qa2-owner-names-and-revokes`. Este navegador não tocou em nada desde o roteiro 1: mesmo cookie, mesma sessão, e esta é literalmente a requisição SEGUINTE à revogação feita no navegador A."
+    },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/login", "ac": "AC-lpw-14", "note": "RULE-lpw-04: o layout chama `findActiveBySessionId`, que já não acha a linha (soft-delete em `revoked_at`), e o acesso cai na requisição seguinte em vez de esperar o `exp` do Bearer" },
+    { "do": "screenshot", "name": "qa2-coadministrador-cortado" },
+
+    { "do": "goto", "url": "/settings", "ac": "AC-lpw-14", "note": "e não é uma rota só — a mesma Configurações que ele abria no roteiro 1 já não abre" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/login", "ac": "AC-lpw-14" },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Workspace vinculado') || document.body.innerText.includes('Sessões do painel')",
+      "equals": false,
+      "ac": "AC-lpw-14",
+      "note": "nada do painel vaza para a tela de login"
+    },
+
+    { "do": "goto", "url": "/login", "note": "e o novo login dele ainda funciona: ele continua ADMIN do workspace — a revogação cortou a SESSÃO, não o papel (BR-lpw-12)" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "admin@simulacao.test", "ac": "AC-lpw-10" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "boundary": "POST /login", "ac": "AC-lpw-10" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "ac": "AC-lpw-10", "note": "entra de novo, com sessão nova: o corte foi cirúrgico" }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "name": "qa2-seat-contract-on-the-bench",
+  "feature": "licenca-por-workspace",
+  "url": "http://localhost:15080",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 40,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/",
+      "note": "QA ciclo 2, roteiro extra. O contrato de ASSENTO exercitado no provedor da bancada — `docker/dev-vps/marketplace/server.mjs`, o arquivo que o plano nomeia como entrega desta capacidade NESTE repositório (Fase 3) e que cita AC-lpw-03/04/08 no próprio código. O consumidor de licença é o Play desktop (`aioson-play`), cuja metade está provada por `cargo test licensing` (44 testes) e `src/services/__tests__/licensing.test.ts` (24); aqui prova-se o lado que este repositório entrega: o contrato HTTP que aquele cliente consome. Roda a partir da própria página do provedor porque as chamadas autenticadas são mesma-origem — do painel elas exigiriam preflight CORS que a bancada não serve."
+    },
+    { "do": "expect", "contains": "aioson", "note": "a página do provedor simulado responde" },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const b=await t('func@simulacao.test'); const r=await(await fetch('/api/licenses/me',{headers:{Authorization:'Bearer '+b}})).json(); const l=r.licenses[0]; return JSON.stringify({meus:l.devices.map(d=>d.device_id),em_uso:l.devices_in_use,max:l.max_devices})})()",
+      "equals": "{\"meus\":[\"qa2-func\"],\"em_uso\":3,\"max\":3}",
+      "ac": ["AC-lpw-03", "AC-lpw-04"],
+      "note": "AC-lpw-03: o assento está em nome do MEMBRO que o reivindicou — `func@simulacao.test` não comprou nada, a compra é do workspace. AC-lpw-04: ele enxerga só o dispositivo dele, mas a contagem `devices_in_use` continua completa, que é o que explica o limite."
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const b=await t('admin@simulacao.test'); const r=await(await fetch('/api/licenses/me',{headers:{Authorization:'Bearer '+b}})).json(); return JSON.stringify(r.licenses[0].devices.map(d=>d.device_id).sort())})()",
+      "equals": "[\"maquina-nova\",\"qa2-extra\"]",
+      "ac": "AC-lpw-03",
+      "note": "e o colega enxerga o parque DELE, não o do outro — o assento guarda quem o ocupou, que era exatamente o que `AppLicenseActivation` não sabia responder antes desta feature"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const b=await t('admin@simulacao.test'); const r=await fetch('/api/licenses/activate',{method:'POST',headers:{Authorization:'Bearer '+b,'content-type':'application/json'},body:JSON.stringify({app_slug:'paid-deck',device_id:'qa2-quarta-maquina'})}); const j=await r.json(); return JSON.stringify({status:r.status,erro:j.error,max:j.max_devices,em_uso:(j.devices_in_use||[]).length})})()",
+      "equals": "{\"status\":409,\"erro\":\"seat_limit\",\"max\":3,\"em_uso\":3}",
+      "ac": "AC-lpw-04",
+      "note": "AC-lpw-04: com os assentos esgotados, a recusa NOMEIA o limite (`max_devices: 3`, RULE-lpw-03 — o número não mudou) e lista os dispositivos em uso, que é a saída oferecida a quem precisa liberar um"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const b=await t('func@simulacao.test'); const r=await fetch('/api/licenses/release-seat',{method:'POST',headers:{Authorization:'Bearer '+b,'content-type':'application/json'},body:JSON.stringify({license_id:'lic-ws-ws-local-paid-deck',device_id:'qa2-extra'})}); return JSON.stringify({status:r.status,erro:(await r.json()).error})})()",
+      "equals": "{\"status\":403,\"erro\":\"seat_not_yours\"}",
+      "ac": "AC-lpw-04",
+      "note": "liberar o assento de um COLEGA é recusado: o alargamento de posse é mínimo — o membro mexe só no próprio dispositivo"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const b=await t('func@simulacao.test'); const rel=await fetch('/api/licenses/release-seat',{method:'POST',headers:{Authorization:'Bearer '+b,'content-type':'application/json'},body:JSON.stringify({license_id:'lic-ws-ws-local-paid-deck',device_id:'qa2-func'})}); const me=await(await fetch('/api/licenses/me',{headers:{Authorization:'Bearer '+b}})).json(); return JSON.stringify({liberou:rel.status,em_uso:me.licenses[0].devices_in_use,meus:me.licenses[0].devices.length})})()",
+      "equals": "{\"liberou\":200,\"em_uso\":2,\"meus\":0}",
+      "ac": "AC-lpw-04",
+      "note": "e liberar o PRÓPRIO dispositivo funciona: 200, a contagem cai para 2 e a vaga fica aberta"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const b=await t('func@simulacao.test'); const a=await(await fetch('/api/licenses/activate',{method:'POST',headers:{Authorization:'Bearer '+b,'content-type':'application/json'},body:JSON.stringify({app_slug:'paid-deck',device_id:'qa2-func-2'})})).json(); const c=await(await fetch('/api/licenses/activate',{method:'POST',headers:{Authorization:'Bearer '+b,'content-type':'application/json'},body:JSON.stringify({app_slug:'paid-deck',device_id:'qa2-func-2'})})).json(); const me=await(await fetch('/api/licenses/me',{headers:{Authorization:'Bearer '+b}})).json(); return JSON.stringify({duas_ativacoes:[a.activated,c.activated],em_uso:me.licenses[0].devices_in_use,meus:me.licenses[0].devices.map(d=>d.device_id)})})()",
+      "equals": "{\"duas_ativacoes\":[true,true],\"em_uso\":3,\"meus\":[\"qa2-func-2\"]}",
+      "ac": "AC-lpw-04",
+      "note": "AC-lpw-04 fechado no ciclo inteiro: com a vaga aberta a máquina seguinte do membro passa a abrir, e RULE-lpw-10 vale — a MESMA máquina ativando duas vezes continua ocupando UM assento, porque a chave é o `device_id`. Federação e workspace convergem no mesmo assento em vez de consumir dois"
+    },
+
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const membro=await t('func@simulacao.test'); const fora=await t('estranho@simulacao.test'); const v=async b=>(await(await fetch('/api/licenses/validate',{method:'POST',headers:{Authorization:'Bearer '+b,'content-type':'application/json'},body:JSON.stringify({app_slug:'paid-deck',device_id:'qa2-func-2'})})).json()).valid; return JSON.stringify({membro:await v(membro),fora_do_workspace:await v(fora)})})()",
+      "equals": "{\"membro\":true,\"fora_do_workspace\":false}",
+      "ac": "AC-lpw-08",
+      "note": "AC-lpw-08, a metade que este repositório entrega: a membership é lida NA CHAMADA (`server.mjs:866`), então quem sai do workspace perde o app já na primeira revalidação — o MESMO dispositivo revalida `true` para o membro e `false` para quem está fora. A outra metade (o registro da remoção legível pelo dono, com data e autor) é `ProjectMemberRemoval` no `aioson-com`, provada por `tests/workspace-member-removal.test.ts`"
+    },
+    {
+      "do": "eval",
+      "expression": "(async()=>{const t=async e=>(await(await fetch('/api/app-auth/token',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:e})})).json()).bearer; const b=await t('estranho@simulacao.test'); const r=await fetch('/api/licenses/activate',{method:'POST',headers:{Authorization:'Bearer '+b,'content-type':'application/json'},body:JSON.stringify({app_slug:'paid-deck',device_id:'qa2-fora'})}); return JSON.stringify({status:r.status,erro:(await r.json()).error})})()",
+      "equals": "{\"status\":403,\"erro\":\"activation_denied\"}",
+      "ac": ["AC-lpw-08", "AC-lpw-03"],
+      "note": "e quem está fora não consegue nem reivindicar um assento novo — RULE-lpw-01: quem decide é o aioson.com, o cliente só exibe"
+    }
+  ]
+}

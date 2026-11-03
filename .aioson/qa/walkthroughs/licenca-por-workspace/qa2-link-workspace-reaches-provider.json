@@ -1,0 +1,62 @@
+{
+  "name": "qa2-link-workspace-reaches-provider",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 100,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/settings",
+      "note": "QA ciclo 2, roteiro extra, NAVEGADOR A (o dono). Reprova o vínculo do zero: antes desta corrida zerei `installations.project_id` no banco da bancada, para o clique de vincular ser um vínculo de verdade e não uma releitura. O defeito de origem da feature era exatamente aqui — `linkWorkspaceAction` importava `linkPlayToWorkspace` e nunca o chamava, gravando `ws:<projectId>` por cima do `vps_hostname`."
+    },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Nenhum workspace vinculado", "ac": "AC-lpw-09", "note": "sem `project_id`, o card diz a verdade sobre o estado — não lista workspaces da conta fingindo vínculo" },
+    { "do": "expect", "visible": "role=link[name=\"Vincular um workspace\"]", "ac": "AC-lpw-09" },
+    { "do": "expect", "contains": "Hostname do VPS", "ac": "AC-lpw-11", "note": "e o hostname da VPS já está aqui ANTES do vínculo — é ele que o atalho `ws:` sobrescrevia" },
+
+    { "do": "click", "target": "role=link[name=\"Vincular um workspace\"]", "ac": "AC-lpw-09" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/firstrun/workspace", "ac": "AC-lpw-09" },
+    { "do": "expect", "visible": "role=radio[name=/Workspace local/]", "ac": "AC-lpw-09", "note": "os workspaces DA CONTA, lidos do aioson.com com o Bearer da sessão viva" },
+    { "do": "snapshot", "max_lines": 40 },
+
+    {
+      "do": "click",
+      "target": "role=button[name=\"Vincular e continuar\"]",
+      "boundary": "POST /firstrun/workspace",
+      "ac": "AC-lpw-09",
+      "note": "a Server Action `linkWorkspaceAction`: só persiste depois de `linkPlayToWorkspace` responder positivo — o provedor é quem confere posse/membership"
+    },
+    { "do": "wait", "ms": 6000 },
+    {
+      "do": "eval",
+      "expression": "location.pathname",
+      "contains": "/apps",
+      "ac": "AC-lpw-09",
+      "note": "sucesso navega; falha de rede fica na tela em erro explícito (ramo coberto pelos testes focados de `auth-actions`)"
+    },
+
+    { "do": "goto", "url": "/settings", "note": "reabrir Configurações é o que o AC pede: o vínculo tem que estar lá depois" },
+    { "do": "wait", "ms": 3500 },
+    { "do": "expect", "contains": "Workspace vinculado", "ac": "AC-lpw-09" },
+    { "do": "expect", "contains": "Workspace local", "ac": "AC-lpw-09", "note": "o nome vem do `/members` do provedor — ou seja, o aioson.com confirma o vínculo que acabou de receber" },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Nenhum workspace vinculado')",
+      "equals": false,
+      "ac": "AC-lpw-09"
+    },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('ws:ws-local')",
+      "equals": false,
+      "ac": "AC-lpw-11",
+      "note": "RULE-lpw-07: o atalho antigo `ws:<projectId>` não aparece em lugar nenhum — ele era gravado POR CIMA do hostname"
+    },
+    { "do": "expect", "contains": "Hostname do VPS", "ac": "AC-lpw-11", "note": "e o hostname continua legível na mesma tela, ao lado do workspace: vincular não apagou a outra informação" },
+    { "do": "expect", "contains": "admin@simulacao.test", "ac": "AC-lpw-10", "note": "os membros do workspace vinculado, com papel — é esta lista que define quem entra como co-administrador" },
+    { "do": "screenshot", "name": "qa2-workspace-vinculado-e-hostname" }
+  ]
+}

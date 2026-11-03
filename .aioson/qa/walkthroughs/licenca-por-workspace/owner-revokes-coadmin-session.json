@@ -1,0 +1,53 @@
+{
+  "name": "owner-revokes-coadmin-session",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/settings",
+      "note": "ROTEIRO 3 DE 4, NAVEGADOR A (o dono, ainda autenticado do roteiro 1). Roda DEPOIS de `coadmin-opens-settings` (navegador B), que é quem deixa a segunda sessão viva. Duas sessões na lista: a do dono, marcada, e a do co-administrador."
+    },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "contains": "Sessões do painel", "ac": "AC-lpw-14" },
+    { "do": "snapshot", "max_lines": 80, "note": "duas sessões vivas: a do dono (marcada) e a do co-administrador" },
+
+    {
+      "do": "expect",
+      "visible": "css=[data-session-user=\"admin@simulacao.test\"]",
+      "ac": "AC-lpw-14",
+      "note": "QA-LPW-02: a sessão é escolhida pela PESSOA. `owner_sessions` não guarda e-mail — a página monta o mapa id → e-mail com o dono da instalação e o `/members` que ela já lê para o card de Workspace. Antes, a linha dizia `local-c8ddf7d157dc` e sobravam agente e IP para adivinhar de quem era."
+    },
+    { "do": "expect", "count": 2, "target": "css=[data-session-user]", "ac": "AC-lpw-14", "note": "duas sessões e nada mais: a do dono e a do co-administrador" },
+    {
+      "do": "click",
+      "target": "css=[aria-label=\"Revogar a sessão de admin@simulacao.test\"]",
+      "ac": "AC-lpw-14",
+      "note": "QA-LPW-03: o alvo é o nome completo, não o prefixo. `[aria-label^=\"Revogar a sessão de\"]` casa com toda sessão revogável, e o modo estrito do Playwright reprovava com `is not visible` assim que aparecesse uma terceira — mensagem que parece defeito de produto. A confirmação é o modal do design system, nunca um confirm() nativo."
+    },
+    { "do": "wait", "ms": 1000 },
+    { "do": "expect", "contains": "admin@simulacao.test", "ac": "AC-lpw-14", "note": "o título do modal também nomeia a pessoa: quem confirma vê de quem é a sessão que está cortando" },
+    { "do": "screenshot", "name": "confirmacao-revogar-sessao" },
+    { "do": "expect", "contains": "Não dá para desfazer", "ac": "AC-lpw-14", "note": "anatomia do modal: a linha de consequência antes do destrutivo" },
+    { "do": "click", "target": "css=[data-revoke-confirm]", "boundary": "POST /settings", "ac": "AC-lpw-14" },
+    { "do": "wait", "ms": 5000 },
+    { "do": "snapshot", "max_lines": 60, "note": "a sessão revogada sai da lista — `findActiveBySessionId` já não a encontra" },
+    {
+      "do": "expect",
+      "hidden": "css=[data-session-user=\"admin@simulacao.test\"]",
+      "ac": "AC-lpw-14",
+      "note": "a linha dele sai da lista — `findActiveBySessionId` já não a encontra"
+    },
+    {
+      "do": "expect",
+      "count": 1,
+      "target": "css=[data-session-user]",
+      "ac": "AC-lpw-14",
+      "note": "sobra só a sessão do próprio dono, que não tem botão. Parar aqui, porém, é parar na lista: quem prova o corte é o roteiro 4, no navegador que ainda carrega aquele cookie"
+    },
+    { "do": "screenshot", "name": "sessao-do-coadministrador-revogada" }
+  ]
+}

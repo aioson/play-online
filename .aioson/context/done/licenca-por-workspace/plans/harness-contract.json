@@ -1,0 +1,88 @@
+{
+  "feature": "licenca-por-workspace",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Estrutura de arquivos e sintaxe básica. O typecheck cobre os cinco pacotes TypeScript; o `node --check` cobre a bancada do `docker/dev-vps`, que é `.mjs` e não passa por build nenhum.",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "pnpm typecheck && node --check docker/dev-vps/marketplace/server.mjs"
+    },
+    {
+      "id": "C2",
+      "description": "Suítes unitárias dos pacotes passam (AC-lpw-02, AC-lpw-05, AC-lpw-09, AC-lpw-10, AC-lpw-11, AC-lpw-12, AC-lpw-13, AC-lpw-14, AC-lpw-15). Camada de unidade, declarada como tal: era `RG-test` e perdeu o prefixo porque não é um portão de runtime — mocka banco, rede e SDK, e nenhum critério deve poder alegar runtime a partir dela.",
+      "assertion": "unit suites pass",
+      "binary": true,
+      "verification": "pnpm test"
+    },
+    {
+      "id": "RG-build",
+      "description": "O app compila de verdade — `next build` no painel inclusive, que é onde um Server Component importando export de módulo `'use client'` aparece com `tsc` verde. Único critério do contrato anterior que já exercitava um toolchain de runtime.",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "pnpm build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "As migrations APLICAM num banco limpo, nos dois providers suportados — não apenas existem como arquivo. O critério anterior lia os três `migration.sql` do disco e casava regex, e a própria descrição admitia que a aplicação ao vivo tinha sido feita à mão e ficava fora do comando: um contrato que não conseguia falhar naquilo que dizia checar. O script deve criar bancos descartáveis e rodar `prisma:migrate:deploy:mysql` e `prisma:migrate:deploy:postgres` do zero até 0024, saindo 0 só se os dois aplicarem. Autoria do harness é escopo de @dev (§2c).",
+      "assertion": "migrations apply cleanly to a fresh database on both providers",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-migrate-fresh.mjs"
+    },
+    {
+      "id": "RG-boot",
+      "description": "Core API e painel sobem sem crash e respondem. Estava AUSENTE no contrato anterior — nenhum critério subia processo, abria socket ou falava com banco, então o conjunto fechava verde com o stack inteiro derrubado. O script deve subir (ou exigir de pé) o `docker/dev-vps`, sondar a saúde do core em `127.0.0.1:5181` e do painel, e sair 0 só com resposta viva das duas pontas.",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-boot-probe.mjs"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "O caminho feliz Core roda no stack de verdade: replay dos roteiros de `.aioson/qa/walkthroughs/licenca-por-workspace/` por `aioson browser:run` contra o painel vivo. O critério anterior era `vitest run` sobre nove arquivos que `pnpm test` já rodava — subconjunto estrito da camada de unidade, sem acrescentar um sinal executável sequer, e a travessia real só existia como artefato rodado à mão. O script prepara o estado (desinstala o app pago de uma rodada anterior, zera sessões, tentativas de login e a instalação — a FirstRun é o começo, e é ela que registra a instalação no marketplace simulado) e sobe DOIS Chrome com `--ignore-certificate-errors` em perfis dedicados — o CA interno do Caddy rotaciona —, passando `--cdp` para cada um. Dois porque o cookie de sessão é HttpOnly: num navegador só, o login do co-administrador substitui o do dono e não sobra quem sofra o corte — foi por isso que a entrega parou na lista do dono. Os quatro roteiros se intercalam nessa ordem: `workspace-coadmin-and-entitlement` (dono: vincular workspace, recusa do estranho, direito herdado instalando o app pago, direito revogado com o app no ar), `coadmin-opens-settings` (co-adm: entra e **abre Configurações** — a interação Core cuja ausência deixou passar a regressão QA-LPW-01), `owner-revokes-coadmin-session` (dono: corta a sessão dele, escolhida pelo e-mail) e `coadmin-cut-on-next-request` (co-adm: a requisição seguinte cai no login). No fim o script confere no banco a mudança de estado por trás da tela: `panel_session_revoked` na trilha, `revoked_at` preenchido, e nenhum Bearer na metadata.",
+      "assertion": "core happy-path e2e passes on the running stack",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-licenca-por-workspace.mjs"
+    },
+    {
+      "id": "SG-link-reaches-provider",
+      "description": "O vínculo de workspace chama o aioson.com e não grava o atalho `ws:` por cima do hostname (AC-lpw-09, AC-lpw-11, RULE-lpw-07). Portão estático porque este é exatamente o defeito de origem da feature: a action importava `linkPlayToWorkspace` e nunca o chamava, e nenhum teste de unidade via isso porque o import existia.",
+      "assertion": "linkWorkspaceAction calls linkPlayToWorkspace and never writes the ws: shortcut",
+      "binary": true,
+      "files": ["apps/panel/lib/auth-actions.ts", "apps/panel/lib/provisioning.ts"],
+      "must_match": ["linkPlayToWorkspace\\(", "linkWorkspace\\("],
+      "must_not_match": ["vpsHostname: `ws:", "vpsHostname: 'ws:", "vpsHostname: \"ws:"]
+    },
+    {
+      "id": "SG-sessions-carry-no-bearer",
+      "description": "A listagem de sessões do painel não carrega campo de Bearer (AC-lpw-14, controle de egress de credencial). Estático porque a projeção é greppable e o custo de deixá-la crescer sem querer é vazar credencial em tela.",
+      "assertion": "the active-session projection selects no bearer column",
+      "binary": true,
+      "files": ["apps/panel/lib/session-store.ts", "apps/panel/lib/session-actions.ts"],
+      "must_match": ["listActive\\(", "ActiveSessionSummary"],
+      "must_not_match": ["bearerEncrypted: true", "bearerIv: true", "bearerAuthTag: true"]
+    },
+    {
+      "id": "SG-migration-triplet",
+      "description": "A migration 0024 existe e é parseável nos três conjuntos, com a coluna aditiva e sem DDL destrutiva (AC-lpw-09, AC-lpw-11). Complementa `RG-migrate`: este prova a forma em milissegundos a cada estágio, aquele prova a aplicação num banco limpo.",
+      "assertion": "0024 ships in all three migration sets, additive, and never touches vps_hostname",
+      "binary": true,
+      "files": [
+        "apps/core/prisma/migrations/0024_installation_workspace_link/migration.sql",
+        "apps/core/prisma/migrations-mysql/0024_installation_workspace_link/migration.sql",
+        "apps/core/prisma/migrations-postgresql/0024_installation_workspace_link/migration.sql"
+      ],
+      "must_match": ["project_id", "panel_workspace_linked", "panel_session_revoked"],
+      "must_not_match": ["DROP TABLE", "DROP COLUMN", "TRUNCATE"]
+    }
+  ]
+}

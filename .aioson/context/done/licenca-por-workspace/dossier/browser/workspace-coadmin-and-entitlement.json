@@ -1,0 +1,2277 @@
+{
+  "schema": 1,
+  "name": "workspace-coadmin-and-entitlement",
+  "feature": "licenca-por-workspace",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/152.0.7977.76)",
+    "version": "Chrome/152.0.7977.76"
+  },
+  "started_at": "2026-09-09T03:39:13.064Z",
+  "finished_at": "2026-09-09T03:41:18.234Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 12,
+    "bytes": 464021
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "eval",
+      "ids": [],
+      "note": "ROTEIRO 1 DE 4, NAVEGADOR A (o dono). Os quatro se intercalam entre dois navegadores e `harness-smoke-licenca-por-workspace.mjs` é quem os roda na ordem: 1 aqui (A), 2 `coadmin-opens-settings` (B), 3 …",
+      "ok": true,
+      "ms": 27,
+      "detail": "eval → list",
+      "url": "about:blank",
+      "artifacts": [],
+      "value": "list"
+    },
+    {
+      "index": 1,
+      "do": "goto",
+      "ids": [],
+      "note": "sem dono, a raiz do painel leva à FirstRun",
+      "ok": true,
+      "ms": 307,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "url is https://play.127-0-0-1.sslip.io/firstrun",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun",
+      "artifacts": [],
+      "expected": "url contains \"/firstrun\""
+    },
+    {
+      "index": 3,
+      "do": "fill",
+      "ids": [],
+      "note": "o dono do ws-local no marketplace simulado",
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 58,
+      "detail": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 21,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 71,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8004,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun/workspace",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-09"
+      ],
+      "note": "a reivindicação segue para a tela de vínculo",
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/firstrun/workspace",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun/workspace",
+      "artifacts": [],
+      "expected": "url contains \"/firstrun/workspace\""
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-09"
+      ],
+      "note": "os workspaces vêm por conta: `GET /api/workspaces` sob o Bearer desta sessão",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Workspace local\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun/workspace",
+      "artifacts": [],
+      "expected": "page shows \"Workspace local\""
+    },
+    {
+      "index": 9,
+      "do": "click",
+      "ids": [],
+      "target": "text=Workspace local",
+      "ok": true,
+      "ms": 26,
+      "detail": "click text=Workspace local",
+      "url": "https://play.127-0-0-1.sslip.io/firstrun/workspace",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "click",
+      "ids": [
+        "AC-LPW-09"
+      ],
+      "note": "a action decifra o Bearer da sessão viva e chama o aioson.com; só uma resposta positiva navega. Antes desta feature ela redirecionava sempre, sem nunca ter falado com o provedor",
+      "target": "role=button[name=\"Vincular e continuar\"]",
+      "ok": true,
+      "ms": 141,
+      "detail": "click role=button[name=\"Vincular e continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /firstrun/workspace",
+        "hit": true,
+        "detail": "POST https://play.127-0-0-1.sslip.io/firstrun/workspace → 303",
+        "status": 303
+      }
+    },
+    {
+      "index": 11,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 5004,
+      "detail": "waited 5000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-09"
+      ],
+      "note": "sucesso — e o vínculo existe do outro lado, conferido no passo seguinte",
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/apps",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "expected": "url contains \"/apps\""
+    },
+    {
+      "index": 13,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 173,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/settings",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": []
+    },
+    {
+      "index": 14,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3003,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": []
+    },
+    {
+      "index": 15,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-10"
+      ],
+      "note": "o card lê `installations.project_id` e a rota `/members`, não mais a lista de workspaces da conta",
+      "ok": true,
+      "ms": 30,
+      "detail": "\"Workspace vinculado\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [],
+      "expected": "page shows \"Workspace vinculado\""
+    },
+    {
+      "index": 16,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-10"
+      ],
+      "note": "os membros com papel — é quem entra como co-administrador",
+      "ok": true,
+      "ms": 5,
+      "detail": "\"admin@simulacao.test\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [],
+      "expected": "page shows \"admin@simulacao.test\""
+    },
+    {
+      "index": 17,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-11"
+      ],
+      "note": "RULE-lpw-07: vincular não apaga a identificação da máquina. Antes, o workspace era gravado como `ws:<projectId>` POR CIMA deste valor",
+      "ok": true,
+      "ms": 4,
+      "detail": "\"Hostname do VPS\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [],
+      "expected": "page shows \"Hostname do VPS\""
+    },
+    {
+      "index": 18,
+      "do": "eval",
+      "ids": [
+        "AC-LPW-11"
+      ],
+      "note": "o atalho antigo não pode reaparecer em lugar nenhum da tela — era exatamente isto que `vps_hostname` carregava antes desta fase",
+      "ok": true,
+      "ms": 4,
+      "detail": "eval → false",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [],
+      "value": "false"
+    },
+    {
+      "index": 19,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 101,
+      "detail": "screenshot workspace-coadmin-and-entitlement-step-19-settings-workspace-e-hostname.png",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-19-settings-workspace-e-hostname.png"
+      ]
+    },
+    {
+      "index": 20,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-14"
+      ],
+      "note": "o card é do dono da instalação, e é ele quem está olhando",
+      "ok": true,
+      "ms": 5,
+      "detail": "\"Sessões do painel\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [],
+      "expected": "page shows \"Sessões do painel\""
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-14"
+      ],
+      "note": "a sessão em curso é marcada e não tem botão de revogar — para essa, o caminho é Sair",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Esta sessão\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [],
+      "expected": "page shows \"Esta sessão\""
+    },
+    {
+      "index": 22,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-14"
+      ],
+      "note": "QA-LPW-02: a LINHA DA SESSÃO diz de quem ela é. Antes mostrava só `local-c8ddf7d157dc`, e o card de Workspace, logo acima, listava e-mails sem id nenhum. O alvo é o gancho da linha, não o texto solto …",
+      "ok": true,
+      "ms": 5,
+      "detail": "css=[data-session-user=\"dono@simulacao.test\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [],
+      "expected": "visible: css=[data-session-user=\"dono@simulacao.test\"]"
+    },
+    {
+      "index": 23,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 94,
+      "detail": "screenshot workspace-coadmin-and-entitlement-step-23-settings-sessoes.png",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-23-settings-sessoes.png"
+      ]
+    },
+    {
+      "index": 24,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Sair\"]",
+      "ok": true,
+      "ms": 40,
+      "detail": "click role=button[name=\"Sair\"]",
+      "url": "https://play.127-0-0-1.sslip.io/settings",
+      "artifacts": []
+    },
+    {
+      "index": 25,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4012,
+      "detail": "waited 4000ms",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 26,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/login",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": [],
+      "expected": "url contains \"/login\""
+    },
+    {
+      "index": 27,
+      "do": "fill",
+      "ids": [
+        "AC-LPW-10"
+      ],
+      "note": "BR-lpw-09: conta que não é dono nem membro do workspace vinculado",
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled role=textbox[name=\"Email\"] with \"estranho@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 28,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 12,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 29,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 37,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 30,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 6013,
+      "detail": "waited 6000ms",
+      "url": "https://play.127-0-0-1.sslip.io/login/ownership-rejection",
+      "artifacts": []
+    },
+    {
+      "index": 31,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-10"
+      ],
+      "note": "recusado ANTES de existir sessão, e a recusa fica na auditoria como `panel_login_rejected`",
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/login/ownership-rejection",
+      "url": "https://play.127-0-0-1.sslip.io/login/ownership-rejection",
+      "artifacts": [],
+      "expected": "url contains \"/login/ownership-rejection\""
+    },
+    {
+      "index": 32,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 69,
+      "detail": "screenshot workspace-coadmin-and-entitlement-step-32-recusa-estranho.png",
+      "url": "https://play.127-0-0-1.sslip.io/login/ownership-rejection",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-32-recusa-estranho.png"
+      ]
+    },
+    {
+      "index": 33,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 86,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/login",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 34,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 35,
+      "detail": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 35,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 11,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 36,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 44,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 37,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8005,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 38,
+      "do": "expect",
+      "ids": [],
+      "note": "o navegador A fica autenticado como dono daqui até o fim do roteiro 3",
+      "ok": true,
+      "ms": 0,
+      "detail": "url is https://play.127-0-0-1.sslip.io/apps",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "expected": "url contains \"/apps\""
+    },
+    {
+      "index": 39,
+      "do": "goto",
+      "ids": [],
+      "note": "o marketplace simulado é HTTP; o painel é HTTPS, e um fetch cruzado seria bloqueado como conteúdo misto. As chamadas administrativas do simulado rodam na origem dele",
+      "ok": true,
+      "ms": 58,
+      "detail": "navigated to http://localhost:15080/",
+      "url": "http://localhost:15080/",
+      "artifacts": []
+    },
+    {
+      "index": 40,
+      "do": "eval",
+      "ids": [
+        "AC-LPW-01"
+      ],
+      "note": "A EMPRESA compra o app — rota de workspace, não a assinatura pessoal. Nenhuma conta individual assinou nada.",
+      "ok": true,
+      "ms": 70,
+      "detail": "eval → active",
+      "url": "http://localhost:15080/",
+      "artifacts": [],
+      "value": "active"
+    },
+    {
+      "index": 41,
+      "do": "goto",
+      "ids": [
+        "AC-LPW-02"
+      ],
+      "note": "o catálogo sob a identidade de quem está no painel; o direito viaja por linha (RULE-lpw-01)",
+      "ok": true,
+      "ms": 219,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 42,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3000,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 43,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-02"
+      ],
+      "ok": true,
+      "ms": 27,
+      "detail": "\"Paid Deck\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "page shows \"Paid Deck\""
+    },
+    {
+      "index": 44,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-02"
+      ],
+      "note": "direito herdado do workspace: o card oferece instalar, não \"Assine para instalar\"",
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-catalog-slug=\"paid-deck\"] button is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "visible: css=[data-catalog-slug=\"paid-deck\"] button"
+    },
+    {
+      "index": 45,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 117,
+      "detail": "screenshot workspace-coadmin-and-entitlement-step-45-catalogo-direito-do-workspace.png",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-45-catalogo-direito-do-workspace.png"
+      ]
+    },
+    {
+      "index": 46,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-catalog-slug=\"paid-deck\"] button",
+      "ok": true,
+      "ms": 53,
+      "detail": "click css=[data-catalog-slug=\"paid-deck\"] button",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 47,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4002,
+      "detail": "waited 4000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 48,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-02"
+      ],
+      "note": "o wizard começa — o download só acontece porque o aioson.com concedeu o direito pelo workspace",
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Instalar paid-deck\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Instalar paid-deck\""
+    },
+    {
+      "index": 49,
+      "do": "fill",
+      "ids": [],
+      "target": "placeholder=app.seudominio.com",
+      "ok": true,
+      "ms": 16,
+      "detail": "filled placeholder=app.seudominio.com with \"paid-deck.127-0-0-1.sslip.io\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 50,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 53,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 51,
+      "do": "wait",
+      "ids": [],
+      "note": "prepare: baixa o tarball do marketplace sob a identidade do dono e confere o checksum",
+      "ok": true,
+      "ms": 15012,
+      "detail": "waited 15000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 52,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 14,
+      "detail": "aria snapshot: 55 lines",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-52-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 55,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - heading \"Instalar paid-deck\" [level=1]\n  - paragraph: v0.1.0-vps.1\n  - navigation \"Install progress\": URL Envs Auth Revisão\n  - heading \"Variáveis de ambiente\" [level=2]\n  - paragraph: Campos lidos do .env.example do app. Segredos ficam cifrados no banco do painel até a instalação.\n  - paragraph: \"Build de simulação: serve só a interface de aviso, sem backend.\"\n  - text: FLOW_DECK_BOARD_TITLE*\n  - textbox \"FLOW_DECK_BOARD_TITLE\": Meu quadro\n  - text: required Título mostrado no topo do board. TZ\n  - textbox \"TZ\": America/Sao_Paulo\n  - text: Fuso horário usado nas datas da interface. VITE_AIOSON_AUTH_URL\n  - textbox \"VITE_AIOSON_AUTH_URL\"\n  - text: \"URL do serviço aioson-auth. Vazio nesta instalação: o build de simulação roda sem login (é o que `vps_partial_notes` declara no manifest). AIOSON_COM_TOKEN\"\n  - button \"Revelar valor\":\n    - img\n  - textbox \"AIOSON_COM_TOKEN\"\n  - text: SECRET Token de leitura do aioson.com, quando o app for sincronizar.\n  - button \"Cancelar\"\n  - button \"Continuar\"\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 53,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 19,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 54,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3014,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 55,
+      "do": "expect",
+      "ids": [],
+      "note": "o app não declara `requires_auth_embedded`, então o wizard cria o vínculo com o Auth do VPS antes de instalar — passo do fluxo normal, sem relação com o direito",
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-step=\"auth-binding\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "visible: css=[data-step=\"auth-binding\"]"
+    },
+    {
+      "index": 56,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Criar vínculo e avançar\"]",
+      "ok": true,
+      "ms": 21,
+      "detail": "click role=button[name=\"Criar vínculo e avançar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 57,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8008,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 58,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-02"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Revisão\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Revisão\""
+    },
+    {
+      "index": 59,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Instalar agora\"]",
+      "ok": true,
+      "ms": 45,
+      "detail": "click role=button[name=\"Instalar agora\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 60,
+      "do": "wait",
+      "ids": [],
+      "note": "pipeline real: extract, npm ci, env, PM2, Caddy, healthcheck",
+      "ok": true,
+      "ms": 45003,
+      "detail": "waited 45000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 61,
+      "do": "snapshot",
+      "ids": [],
+      "note": "log SSE da instalação",
+      "ok": true,
+      "ms": 9,
+      "detail": "aria snapshot: 55 lines",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-61-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 55,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - heading \"Apps instalados\" [level=1]\n  - paragraph: 1 app\n  - link \"Instalar do Catálogo\":\n    - /url: /install\n  - link \"Conectar Repositório\":\n    - /url: /repository\n  - link \"P\":\n    - /url: https://paid-deck.127-0-0-1.sslip.io\n  - heading \"paid-deck\" [level=3]\n  - text: paid-deck.127-0-0-1.sslip.io v0.1.0-vps.1 Online\n  - link \"Abrir\":\n    - /url: https://paid-deck.127-0-0-1.sslip.io\n    - img\n    - text: Abrir\n  - link \"Administrar\":\n    - /url: /apps/paid-deck\n    - img\n  - link \"Instalar do Catálogo\":\n    - /url: /install\n- alert",
+        "truncated": false
+      }
+    },
+    {
+      "index": 62,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 119,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": []
+    },
+    {
+      "index": 63,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3012,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": []
+    },
+    {
+      "index": 64,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 39,
+      "detail": "aria snapshot: 79 lines (preview 60)",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-64-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 79,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - link \"Apps\":\n    - /url: /apps\n  - heading \"paid-deck\" [level=1]\n  - paragraph: v0.1.0-vps.1 · status running\n  - code: \"id #12\"\n  - heading \"Ações\" [level=3]\n  - button \"Iniciar\" [disabled]\n  - button \"Parar\"\n  - button \"Reiniciar\"\n  - link \"Logs\":\n    - /url: /apps/paid-deck/logs\n    - button \"Logs\"\n  - link \"Editar .env\":\n    - /url: /apps/paid-deck/env\n    - button \"Editar .env\"\n  - heading \"Atualizações do Catálogo\" [level=3]\n  - paragraph: Você está na versão publicada (v0.1.0-vps.1).\n  - button \"Reinstalar versão atual\"\n  - heading \"Runtime\" [level=3]\n  - text: Diretório de instalação /opt/aioson/play-online/apps/paid-deck Instalado em 2026-09-09 03:40:23 Iniciado em 2026-09-09 03:40:22 Processo PM2 paid-deck Estado de crash ok Restarts (últimos 60s) 0\n  - heading \"Banco gerenciado\" [level=3]\n  - paragraph: Um banco de dados dedicado a este app, acessível apenas de dentro do VPS. Sem porta pública.\n  - paragraph: Este app ainda não tem banco gerenciado.\n  - text: Motor\n  - combobox \"Motor\":",
+        "truncated": true
+      }
+    },
+    {
+      "index": 65,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-02"
+      ],
+      "note": "o app pago da empresa instalado por quem nunca o comprou pessoalmente",
+      "ok": true,
+      "ms": 4,
+      "detail": "\"paid-deck\" found 4×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": [],
+      "expected": "page shows \"paid-deck\""
+    },
+    {
+      "index": 66,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 94,
+      "detail": "screenshot workspace-coadmin-and-entitlement-step-66-app-do-workspace-instalado.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-66-app-do-workspace-instalado.png"
+      ]
+    },
+    {
+      "index": 67,
+      "do": "goto",
+      "ids": [],
+      "note": "de novo na origem do simulado, pelo mesmo motivo de conteúdo misto",
+      "ok": true,
+      "ms": 97,
+      "detail": "navigated to http://localhost:15080/",
+      "url": "http://localhost:15080/",
+      "artifacts": []
+    },
+    {
+      "index": 68,
+      "do": "eval",
+      "ids": [
+        "AC-LPW-15"
+      ],
+      "note": "a empresa perde o direito com o app NO AR — vencido, não ausente (AC-lpw-12)",
+      "ok": true,
+      "ms": 37,
+      "detail": "eval → expired",
+      "url": "http://localhost:15080/",
+      "artifacts": [],
+      "value": "expired"
+    },
+    {
+      "index": 69,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 227,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": []
+    },
+    {
+      "index": 70,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3999,
+      "detail": "waited 4000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": []
+    },
+    {
+      "index": 71,
+      "do": "snapshot",
+      "ids": [],
+      "ok": true,
+      "ms": 37,
+      "detail": "aria snapshot: 78 lines (preview 60)",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-71-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 78,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n- main:\n  - link \"Apps\":\n    - /url: /apps\n  - heading \"paid-deck\" [level=1]\n  - paragraph: v0.1.0-vps.1 · status running\n  - code: \"id #12\"\n  - heading \"Ações\" [level=3]\n  - button \"Iniciar\" [disabled]\n  - button \"Parar\"\n  - button \"Reiniciar\"\n  - link \"Logs\":\n    - /url: /apps/paid-deck/logs\n    - button \"Logs\"\n  - link \"Editar .env\":\n    - /url: /apps/paid-deck/env\n    - button \"Editar .env\"\n  - heading \"Atualizações do Catálogo\" [level=3]\n  - paragraph: Assinatura deste app vencida — atualizar e reinstalar ficam indisponíveis até renovar no aioson.com. O app segue rodando normalmente.\n  - heading \"Runtime\" [level=3]\n  - text: Diretório de instalação /opt/aioson/play-online/apps/paid-deck Instalado em 2026-09-09 03:40:23 Iniciado em 2026-09-09 03:40:22 Processo PM2 paid-deck Estado de crash ok Restarts (últimos 60s) 0\n  - heading \"Banco gerenciado\" [level=3]\n  - paragraph: Um banco de dados dedicado a este app, acessível apenas de dentro do VPS. Sem porta pública.\n  - paragraph: Este app ainda não tem banco gerenciado.\n  - text: Motor\n  - combobox \"Motor\":\n    - option \"postgres\" [selected]",
+        "truncated": true
+      }
+    },
+    {
+      "index": 72,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-15"
+      ],
+      "note": "só a oferta de atualização some, e a recusa nomeia a assinatura vencida",
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[data-entitlement=\"subscription_expired\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": [],
+      "expected": "visible: css=[data-entitlement=\"subscription_expired\"]"
+    },
+    {
+      "index": 73,
+      "do": "expect",
+      "ids": [
+        "AC-LPW-15"
+      ],
+      "note": "RULE-lpw-09: a instância continua servindo — derrubar app em produção é consequência de outra ordem",
+      "ok": true,
+      "ms": 2,
+      "detail": "\"paid-deck\" found 4×",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": [],
+      "expected": "page shows \"paid-deck\""
+    },
+    {
+      "index": 74,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 93,
+      "detail": "screenshot workspace-coadmin-and-entitlement-step-74-direito-revogado-app-no-ar.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-74-direito-revogado-app-no-ar.png"
+      ]
+    },
+    {
+      "index": 75,
+      "do": "goto",
+      "ids": [
+        "AC-LPW-15"
+      ],
+      "note": "a prova final de RULE-lpw-09: o app pago segue respondendo no domínio dele depois de o workspace perder o direito",
+      "ok": true,
+      "ms": 283,
+      "detail": "navigated to https://paid-deck.127-0-0-1.sslip.io/",
+      "url": "https://paid-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 76,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2007,
+      "detail": "waited 2000ms",
+      "url": "https://paid-deck.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 77,
+      "do": "snapshot",
+      "ids": [
+        "AC-LPW-15"
+      ],
+      "ok": true,
+      "ms": 31,
+      "detail": "aria snapshot: 11 lines",
+      "url": "https://paid-deck.127-0-0-1.sslip.io/",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-77-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 11,
+        "preview": "- main:\n  - heading \"Paid Deck\" [level=1]\n  - paragraph: Este pacote foi instalado sem o build da interface.\n  - paragraph:\n    - text: Monte o tree do app em\n    - code: /upstream/paid-deck\n    - text: no container\n    - code: marketplace\n    - text: (variável\n    - code: FLOW_DECK_SRC\n    - text: ) e reinstale para servir a UI de verdade.",
+        "truncated": false
+      }
+    },
+    {
+      "index": 78,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 65,
+      "detail": "screenshot workspace-coadmin-and-entitlement-step-78-app-no-ar-sem-direito.png",
+      "url": "https://paid-deck.127-0-0-1.sslip.io/",
+      "artifacts": [
+        ".aioson/context/features/licenca-por-workspace/browser/workspace-coadmin-and-entitlement/workspace-coadmin-and-entitlement-step-78-app-no-ar-sem-direito.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-LPW-09": {
+      "status": "pass",
+      "steps": [
+        7,
+        8,
+        10,
+        12
+      ],
+      "error": null
+    },
+    "AC-LPW-10": {
+      "status": "pass",
+      "steps": [
+        15,
+        16,
+        27,
+        31
+      ],
+      "error": null
+    },
+    "AC-LPW-11": {
+      "status": "pass",
+      "steps": [
+        17,
+        18
+      ],
+      "error": null
+    },
+    "AC-LPW-14": {
+      "status": "pass",
+      "steps": [
+        20,
+        21,
+        22
+      ],
+      "error": null
+    },
+    "AC-LPW-01": {
+      "status": "pass",
+      "steps": [
+        40
+      ],
+      "error": null
+    },
+    "AC-LPW-02": {
+      "status": "pass",
+      "steps": [
+        41,
+        43,
+        44,
+        48,
+        58,
+        65
+      ],
+      "error": null
+    },
+    "AC-LPW-15": {
+      "status": "pass",
+      "steps": [
+        68,
+        72,
+        73,
+        75,
+        77
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/firstrun",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+    "boundary": "POST https://play.127-0-0-1.sslip.io/firstrun/workspace → 303",
+    "state": "eval → list; \"Workspace vinculado\" found 1×; \"admin@simulacao.test\" found 1×; \"Hostname do VPS\" found 1×; eval → false; \"Sessões do painel\" found 2×; \"Esta sessão\" found 2×; css=[data-session-user=\"dono@simulacao.test\"] is visible; url is https://play.127-0-0-1.sslip.io/login; url is https://play.127-0-0-1.sslip.io/login/ownership-rejection; url is https://play.127-0-0-1.sslip.io/apps; eval → active; \"Paid Deck\" found 1×; css=[data-catalog-slug=\"paid-deck\"] button is visible; \"Instalar paid-deck\" found 1×; css=[data-step=\"auth-binding\"] is visible; \"Revisão\" found 2×; \"paid-deck\" found 4×; eval → expired; css=[data-entitlement=\"subscription_expired\"] is visible; \"paid-deck\" found 4×",
+    "visible": "url contains \"/firstrun\"; url contains \"/firstrun/workspace\"; page shows \"Workspace local\"; url contains \"/apps\"; page shows \"Workspace vinculado\"; page shows \"admin@simulacao.test\"; page shows \"Hostname do VPS\"; page shows \"Sessões do painel\"; page shows \"Esta sessão\"; visible: css=[data-session-user=\"dono@simulacao.test\"]; url contains \"/login\"; url contains \"/login/ownership-rejection\"; url contains \"/apps\"; page shows \"Paid Deck\"; visible: css=[data-catalog-slug=\"paid-deck\"] button; page shows \"Instalar paid-deck\"; visible: css=[data-step=\"auth-binding\"]; page shows \"Revisão\"; page shows \"paid-deck\"; visible: css=[data-entitlement=\"subscription_expired\"]; page shows \"paid-deck\""
+  },
+  "console": {
+    "errors": 2,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 (Not Found)"
+      }
+    ]
+  },
+  "network": {
+    "requests": 195,
+    "failed": 54,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "http://localhost:15080/__mode/list",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/firstrun",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/2e4ced2614004c3b.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-b7a8e9bfd43f8009.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-272ada5665922b05.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/firstrun/page-72c48c323f3e941e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/firstrun",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/firstrun/workspace/page-3ae707a17b1157e1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/api/workspaces",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/firstrun/workspace",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/2e4ced2614004c3b.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-b7a8e9bfd43f8009.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-272ada5665922b05.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/settings/page-bf24786f828ff936.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-72c48c323f3e941e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/2e4ced2614004c3b.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-b7a8e9bfd43f8009.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-272ada5665922b05.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-d49d474cd1314591.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-72c48c323f3e941e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:15080/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/7D8B79A2-8974-4D7B-A76A-F4F29624C06B45F1DGslpx2-Uz5LofNkU-0EeMyV_qZxgBuBIqjEVHqeBcyZoAJOkI3SC3HZlVvgxinKMATVvi4QWMptX3zZCA/init",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/AEEDEC90-20B8-4D61-BB6E-94673F63A36E/5A6B20BC-703B-4403-9C24-1E0308AFE3E6/to/wsm.sessionActivated",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://localhost:15080/api/app-auth/token",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://localhost:15080/api/workspaces/ws-local/apps/paid-deck/subscription",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/2e4ced2614004c3b.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-b7a8e9bfd43f8009.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-272ada5665922b05.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/page-f8238b69388dd3dc.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/wizard/page-60da6de876812568.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/stream/page-6e107198054fc15d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/api/install/stream",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-25890fa2b245eb4e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/2e4ced2614004c3b.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-b7a8e9bfd43f8009.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-272ada5665922b05.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-f3c354a2bdebd6c9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck/env",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "http://localhost:15080/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/7D8B79A2-8974-4D7B-A76A-F4F29624C06BS32iceRkXqlGuY4L66CUgUBWo4Jy_SBbAIGW_f2EX_n19zgQ-e37vob_0M45gKVRkb-DWAQM5MYu3MuRdgs4KA/init",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://gc.kis.v2.scr.kaspersky-labs.com/AEEDEC90-20B8-4D61-BB6E-94673F63A36E/53B1D271-5996-4856-864D-0962AF50FFAE/to/wsm.sessionActivated",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "http://localhost:15080/api/app-auth/token",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "DELETE",
+        "url": "http://localhost:15080/api/workspaces/ws-local/apps/paid-deck/subscription",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/84c63ee31227a9ed.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/2e4ced2614004c3b.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-8d06aa8d3cc58ce9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-1a6a58e3dcbf1b3b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/798-ed19014055a40706.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-f91e81a078812983.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-b7a8e9bfd43f8009.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/683-15bc646fe9466dc7.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/581-bfcb38cf2a0c9332.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/932-5f0a50d3644c01e9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/270-d3cee89c7fad2f2e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-272ada5665922b05.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-a073022e6dca78a1.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-f3c354a2bdebd6c9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/paid-deck/env",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://paid-deck.127-0-0-1.sslip.io/",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/licenca-por-workspace/workspace-coadmin-and-entitlement.json",
+    "sha256": "dbbbd5335faf666b0bfab55cca109b962a6073d245e9ee6fbc442e46da20fe16"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/licenca-por-workspace/workspace-coadmin-and-entitlement.json --url=https://play.127-0-0-1.sslip.io --slug=licenca-por-workspace --cdp=http://127.0.0.1:19222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

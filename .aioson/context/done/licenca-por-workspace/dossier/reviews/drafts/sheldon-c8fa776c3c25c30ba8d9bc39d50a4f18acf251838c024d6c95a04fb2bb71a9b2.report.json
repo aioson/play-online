@@ -1,0 +1,213 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:c8fa776c3c25c30ba8d9bc39d50a4f18acf251838c024d6c95a04fb2bb71a9b2",
+  "feature_slug": "licenca-por-workspace",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-licenca-por-workspace.md",
+    "sha256": "575c1c79506b5d175128a084b0aeafeb9938a43a5bf146e282a29b4634186537"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Two bounded passes over the PRD against the repository it cites. Eight findings, all repaired in place: one factual error in the cited refusal contract, two lost distinctions the existing code load-bears, three undefined failure or revocation boundaries, one unobservable acceptance criterion, and one cross-path seat correctness gap. No briefing exists for this feature, so Source Coverage carries an explicit no-sources record instead of PROM rows; the burden of evidence sits entirely on Current System Fit, which was re-inspected path by path. The two owner decisions (seats retained with the member's own device claiming them; ~24h fail-closed lease) are recorded as invariants and are cited by the criteria that prove them. One inference is flagged for the owner as non-blocking: the lease binds the desktop Play only, leaving Play Online on its existing install/update gate.",
+  "findings": [
+    {
+      "id": "REVIEW-LPW-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The PRD claimed the download contract had four outcomes and enumerated two different, both-incorrect sets — the Current System Fit row mixed the success case in with three failures, and AC-lpw-02 listed four failures omitting checksum_mismatch. The type declares five distinct refusal reasons and the file's own comment records that collapsing them is forbidden by RULE-cloud-09.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/install-wizard/marketplace-client.ts",
+          "detail": "Lines 24-33 declare DownloadFailureReason as unauthenticated | entitlement_required | unavailable | checksum_mismatch | too_large; the doc comment above states that collapsing the refusals would return the generic failure RULE-cloud-09 forbids."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-licenca-por-workspace.md",
+          "detail": "Current System Fit row for CAP-lpw-workspace-entitlement, AC-lpw-02 and MVP scope item 1 now name five reasons consistently."
+        }
+      ],
+      "impact": "Planner would have scoped the regression surface against four reasons and could have let a fifth collapse into a generic failure, reintroducing exactly what RULE-cloud-09 forbids.",
+      "recommendation": "Enumerate the five reasons identically in the fit row, the acceptance criterion and the MVP scope line.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None. The enumeration is now cited from the declaring file with line numbers."
+    },
+    {
+      "id": "REVIEW-LPW-002",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "CAP-lpw-lease-revocation said 'the Play' without distinguishing edition. On a VPS the entitlement is checked only at install and update, and a paid app already running is never rechecked. Two capable implementers would build incompatible behavior: one adding a runtime lease that can stop a company's production app, one leaving it untouched.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/wizard-actions.ts",
+          "detail": "Lines 157-188 gate installation before createWizardSession; nothing rechecks an installed app afterwards."
+        },
+        {
+          "type": "decision",
+          "detail": "Resolved by inference from RULE-cloud-07 (instances keep serving when hosting mode is down) and the install-time gate of RULE-cloud-10: stopping a running production app on a company VPS is a consequence of a different order than closing a desktop app. Recorded as RULE-lpw-09 with AC-lpw-15, and surfaced to the owner as OQ-5 so the inference can be reversed."
+        }
+      ],
+      "impact": "Left ambiguous, an implementer could have shipped a change that kills a customer's live application on licence expiry.",
+      "recommendation": "Bind the lease to the desktop Play; keep Play Online on install/update, prove the running app is not interrupted, and flag the inference for the owner.",
+      "alternatives": [
+        "Apply the lease on the VPS too, stopping the app on expiry — heavier consequence, requires an explicit owner decision (OQ-5)."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "The inference is the owner's to reverse; OQ-5 records it as non-blocking because it preserves current behavior."
+    },
+    {
+      "id": "REVIEW-LPW-003",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The PRD said the server decides entitlement and that a network failure inside the lease must not deny, but never said what happens when the server answers something absent, malformed or unknown. On a surface the classifier marks as money, silence here reads as 'grant'.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/aioson-com-client.ts",
+          "detail": "Lines 389-393 normalize an unrecognized entitlement value to missing for PAID and not_required for FREE — fail-closed is the established convention."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/auth-actions.ts",
+          "detail": "Lines 609-638 (checkWorkspaceMembership) return false on any non-ok response, parse failure or thrown error."
+        }
+      ],
+      "impact": "An ambiguous or broken upstream response could have granted a paid app by omission.",
+      "recommendation": "Record fail-closed as an invariant (RULE-lpw-08) with a branch (BR-lpw-11) and a criterion exercising empty, invalid and unknown-state bodies (AC-lpw-13).",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None. The rule matches the convention already shipped in two independent call sites."
+    },
+    {
+      "id": "REVIEW-LPW-004",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The decision branches covered only entitlement present and absent. The shipped contract distinguishes expired from missing, and the download refusal carries app_subscription_expired separately from app_subscription_required. A member whose company subscription lapsed is a different person from one who never subscribed, and the PRD was about to lose that.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/aioson-com-client.ts",
+          "detail": "Line 342 declares CatalogEntitlement as not_required | active | missing | expired."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/install-wizard/marketplace-client.ts",
+          "detail": "Line 35 declares EntitlementDenialCode as app_subscription_required | app_subscription_expired."
+        }
+      ],
+      "impact": "Collapsing expired into missing would show 'subscribe' to someone who needs 'renew', and would erase a distinction RULE-cloud-09 protects.",
+      "recommendation": "Add BR-lpw-10 and AC-lpw-12 proving the two codes stay distinguishable and drive different copy.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-LPW-005",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The feature makes co-administrator by workspace membership a required capability and defines a revocation window for app licences, but said nothing about losing panel access. Membership is checked only at login, so a demoted co-admin would have kept the panel for an undefined period — the same question the feature exists to answer, left open on its own surface.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/auth-actions.ts",
+          "detail": "requirePanelAccess at line 414 runs during login only; no later code re-checks workspace membership for a live session."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/session-store.ts",
+          "detail": "Lines 47-50 and 108-112: a session is active while revoked_at IS NULL and expires_at > now, and revoke() soft-deletes it (BR-PUC-06) — a bounded, revocable window already exists."
+        }
+      ],
+      "impact": "Undefined access duration on an administrative surface, with no stated maximum.",
+      "recommendation": "State the window instead of inventing machinery: access ends when the session expires or is revoked, a new login is already refused, and the maximum is never indefinite (BR-lpw-12, AC-lpw-14).",
+      "alternatives": [
+        "Re-check membership on every request — more scope than the capability warrants, and not asked for."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Access can persist until session expiry after a demotion. Now stated and bounded rather than silent."
+    },
+    {
+      "id": "REVIEW-LPW-006",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "AC-lpw-08 asked that the removal 'stay registered for the owner to consult' without naming where, so QA could not prove it without guessing a surface.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-licenca-por-workspace.md",
+          "detail": "AC-lpw-08 now names the workspace account screen at aioson.com, with date and actor, legible without opening a server log; the evidence cell asks for a smoke on that screen."
+        }
+      ],
+      "impact": "An unverifiable criterion silently becomes a closed one at QA time.",
+      "recommendation": "Name the observable surface and match the evidence declaration to it.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-LPW-007",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Second-pass gap: seat release was owned only for a member leaving the workspace. A device that goes dark for a month would hold a seat forever, and a three-seat company would silently run out on dead machines.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/federation-model.md",
+          "detail": "Section 4: seat_limit lists the devices and POST /api/licenses/release-seat frees one — release exists today but is manual."
+        }
+      ],
+      "impact": "Operational exhaustion of a small seat pool with no automatic recovery.",
+      "recommendation": "Broaden OQ-3 to own the whole question — release on exit, on lease expiry, or manual only — and keep it non-blocking because the existing manual release already covers the case.",
+      "alternatives": [
+        "Specify automatic release on lease expiry now — premature before the owner decides the seat lifecycle."
+      ],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "Until OQ-3 is answered, recovery from a dead device is manual. Acceptable: that is today's behavior, not a regression."
+    },
+    {
+      "id": "REVIEW-LPW-008",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The PRD keeps Federation in service while adding a second path that claims seats. Federation validates with the owner's session and the new path with the member's own account, so one physical machine could consume two seats of the same purchase.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/federation-model.md",
+          "detail": "Section 4: the licence is per account plus devices, and the satellite validates with the owner's aioson.com session on the machine — a different identity from the one RULE-lpw-02 introduces."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-licenca-por-workspace.md",
+          "detail": "Out of scope keeps Federation working as is; RULE-lpw-10 and AC-lpw-04 now bound one device to one seat per purchase regardless of the validating path."
+        }
+      ],
+      "impact": "A company migrating gradually would lose seats it paid for, and the cause would be invisible.",
+      "recommendation": "Record the one-device-one-seat invariant and exercise the same device arriving by both paths.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None for correctness. How the two paths identify the same device is Planner's to resolve."
+    }
+  ],
+  "completed_at": "2026-09-08T07:52:00.000Z"
+}

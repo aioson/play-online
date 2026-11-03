@@ -1,0 +1,65 @@
+{
+  "name": "qa2-catalog-entitlement-states",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 140,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA ciclo 2, roteiro extra, NAVEGADOR A (o dono da instalação, que também é membro OWNER do `ws-local`). Verifica no painel real os estados de direito herdado do workspace. Pré-condição montada por mim antes desta corrida: `POST /api/workspaces/ws-local/apps/paid-deck/subscription` — a EMPRESA assinou, e ninguém comprou pessoalmente."
+    },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/install" },
+    { "do": "snapshot", "max_lines": 100, "note": "o catálogo como o dono o lê com o direito do workspace ativo" },
+
+    {
+      "do": "expect",
+      "target": "css=[data-catalog-slug=\"paid-deck\"]",
+      "contains": "Assinatura deste app ativa",
+      "ac": "AC-lpw-02",
+      "note": "AC-lpw-02: o app pago comprado PELO WORKSPACE aparece com direito ativo para o dono, sem nenhuma mudança de painel e sem compra pessoal. RULE-lpw-01: o painel só exibe o estado que o aioson.com resolveu."
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-catalog-slug=\"paid-deck\"]').innerText.includes('Assinatura deste app vencida')",
+      "equals": false,
+      "ac": "AC-lpw-12",
+      "note": "e não a recusa de vencido: os três textos são distintos e o card mostra exatamente um"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-catalog-slug=\"paid-deck\"]').innerText.includes('Requer assinatura deste app')",
+      "equals": false,
+      "ac": "AC-lpw-12",
+      "note": "nem a de quem nunca teve direito"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-catalog-slug=\"free-deck\"]').innerText.includes('Assinatura')",
+      "equals": false,
+      "ac": "AC-lpw-05",
+      "note": "RULE-lpw-06: app FREE não fala de assinatura nem exige workspace — `not_required` não imprime linha de direito nenhuma"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"paid-deck\"] button",
+      "ac": "AC-lpw-02",
+      "note": "e o card oferece a ação de instalar em vez do convite a assinar"
+    },
+    { "do": "screenshot", "name": "qa2-catalogo-direito-ativo-pelo-workspace" },
+
+    {
+      "do": "goto",
+      "url": "/apps",
+      "ac": "AC-lpw-15",
+      "note": "o app pago já instalado, servindo no domínio dele — RULE-lpw-09: no Play Online o direito é conferido na instalação e na atualização, e app no ar não é derrubado"
+    },
+    { "do": "wait", "ms": 2500 },
+    { "do": "expect", "contains": "paid-deck.127-0-0-1.sslip.io", "ac": "AC-lpw-15", "note": "a lista de instalados nomeia o app pelo slug e pelo domínio dele, não pelo nome do catálogo" },
+    { "do": "expect", "contains": "Online", "ac": "AC-lpw-15", "note": "e ele está no ar — o direito do workspace não derruba instância" },
+    { "do": "screenshot", "name": "qa2-paid-deck-no-ar" }
+  ]
+}

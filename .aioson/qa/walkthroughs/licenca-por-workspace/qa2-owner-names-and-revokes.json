@@ -1,0 +1,89 @@
+{
+  "name": "qa2-owner-names-and-revokes",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "QA ciclo 2, roteiro 2 de 3, NAVEGADOR A (o dono da instalação). Roda DEPOIS de `qa2-coadmin-settings-from-sidebar`, que deixou a sessão do co-administrador viva no navegador B. Navegador à parte porque o cookie de sessão é HttpOnly: num só, este login substituiria o dele e não sobraria sessão para cortar. De propósito NÃO zerei `owner_sessions`: sessões órfãs de rodadas anteriores continuam vivas, e é com TRÊS ou mais na lista que o seletor antigo de QA-LPW-03 reprovava."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "boundary": "POST /login" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps" },
+
+    { "do": "click", "target": "role=link[name=\"Configurações\"]" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/settings" },
+    { "do": "expect", "contains": "Sessões do painel", "ac": "AC-lpw-14", "note": "o card existe para o dono — o mesmo que não aparece para o co-administrador" },
+    { "do": "snapshot", "max_lines": 90, "note": "as sessões vivas como o dono as lê antes de escolher" },
+
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-session-user]').length >= 3",
+      "equals": true,
+      "ac": "AC-lpw-14",
+      "note": "QA-LPW-03: a condição que reprovava. Com três ou mais sessões vivas, `css=[aria-label^=\"Revogar a sessão de\"]` casava com N botões e o modo estrito do Playwright devolvia `is not visible`, mensagem que parece defeito de produto."
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-session-user=\"admin@simulacao.test\"]",
+      "ac": "AC-lpw-14",
+      "note": "QA-LPW-02, reverificação independente: a linha da sessão nomeia a PESSOA. Antes ela dizia `local-c8ddf7d157dc` e o card de Workspace, logo acima, dizia `admin@simulacao.test`, sem nada ligando os dois."
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-session-user=\"dono@simulacao.test\"]').length >= 1",
+      "equals": true,
+      "ac": "AC-lpw-14",
+      "note": "e a do próprio dono também é nomeada — `installations.owner_email` é a verdade local sobre ele, e vale mesmo sem workspace nenhum"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-session-user]').length === [...document.querySelectorAll('[data-session-user]')].filter(r=>/@/.test(r.getAttribute('data-session-user'))).length",
+      "equals": true,
+      "ac": "AC-lpw-14",
+      "note": "nenhuma linha sobrou com id opaco: toda sessão viva é apresentada por e-mail"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[aria-label=\"Revogar a sessão de admin@simulacao.test\"]').length",
+      "equals": 1,
+      "ac": "AC-lpw-14",
+      "note": "QA-LPW-03 fechado: o nome acessível completo é um alvo ÚNICO mesmo com a lista cheia"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-session-user]')].filter(r=>r.innerText.includes('Esta sessão')).length",
+      "equals": 1,
+      "ac": "AC-lpw-14",
+      "note": "a sessão em curso está marcada, e é a única sem botão de revogar — derrubar a si mesmo é o Sair"
+    },
+
+    { "do": "click", "target": "css=[aria-label=\"Revogar a sessão de admin@simulacao.test\"]", "ac": "AC-lpw-14" },
+    { "do": "wait", "ms": 1200 },
+    { "do": "expect", "contains": "admin@simulacao.test", "ac": "AC-lpw-14", "note": "o modal do design system nomeia de quem é a sessão que está sendo cortada" },
+    { "do": "expect", "contains": "Não dá para desfazer", "ac": "AC-lpw-14", "note": "a linha de consequência antes do destrutivo (status-change-confirmation)" },
+    { "do": "screenshot", "name": "qa2-modal-de-revogacao" },
+
+    { "do": "click", "target": "css=[data-revoke-confirm]", "boundary": "POST /settings", "ac": "AC-lpw-14", "note": "a fronteira de escrita: Server Action → requireInstallationOwner → PrismaOwnerSessionStore.revoke → PrismaPanelAuditEmitter" },
+    { "do": "wait", "ms": 5000 },
+    { "do": "expect", "hidden": "css=[data-session-user=\"admin@simulacao.test\"]", "ac": "AC-lpw-14", "note": "a linha dele sai da lista viva" },
+    { "do": "reload", "note": "e sai de verdade, não só do render otimista: a lista relida do banco continua sem ele" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "hidden": "css=[data-session-user=\"admin@simulacao.test\"]", "ac": "AC-lpw-14" },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-session-user=\"dono@simulacao.test\"]').length >= 1",
+      "equals": true,
+      "ac": "AC-lpw-14",
+      "note": "as do dono seguem vivas — a revogação cortou UMA sessão, não a tabela"
+    },
+    { "do": "screenshot", "name": "qa2-sessao-revogada" }
+  ]
+}

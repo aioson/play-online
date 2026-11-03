@@ -1,0 +1,66 @@
+{
+  "name": "qa2-coadmin-settings-from-sidebar",
+  "feature": "licenca-por-workspace",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "QA ciclo 2, roteiro 1 de 3, NAVEGADOR B (o co-administrador). Reverificação independente de QA-LPW-01. A instalação já está reivindicada e vinculada ao `ws-local` desde o ciclo anterior — este roteiro não zera nada e não depende do script de harness do @dev: começa onde um co-administrador de verdade começa, na tela de login."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "admin@simulacao.test", "ac": "AC-lpw-10", "note": "BR-lpw-08: membro ADMIN do workspace vinculado" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "boundary": "POST /login", "ac": "AC-lpw-10" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "expect", "url": "/apps", "ac": "AC-lpw-10", "note": "entra como co-administrador pelo vínculo, sem ser dono da instalação" },
+    { "do": "snapshot", "max_lines": 60, "note": "a barra lateral que ele enxerga — é dela que sai o clique do passo seguinte" },
+
+    {
+      "do": "click",
+      "target": "role=link[name=\"Configurações\"]",
+      "ac": "AC-lpw-10",
+      "note": "QA-LPW-01, passo 4 da reprodução que escrevi no pacote de correção: o CLIQUE no item da barra lateral, não um `goto` direto. Era aqui que ele caía em /login/ownership-rejection."
+    },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/settings", "ac": "AC-lpw-10", "note": "esperado do pacote: a página de Configurações abre" },
+    {
+      "do": "eval",
+      "expression": "location.pathname",
+      "equals": "/settings",
+      "ac": "AC-lpw-10",
+      "note": "e não /login/ownership-rejection — a recusa era um redirect, então o pathname é o juiz"
+    },
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Este Play Online já tem dono')",
+      "equals": false,
+      "ac": "AC-lpw-10",
+      "note": "o texto falso que ele lia: 'Este Play Online já tem dono. Outro owner já reivindicou este VPS.'"
+    },
+
+    { "do": "expect", "contains": "Instalação", "ac": "AC-lpw-10", "note": "o resto da página, legível como era antes desta feature: identidade da instalação…" },
+    { "do": "expect", "contains": "Aparência", "ac": "AC-lpw-10", "note": "…aparência…" },
+    { "do": "expect", "contains": "Contagens", "ac": "AC-lpw-10", "note": "…contagens…" },
+    { "do": "expect", "contains": "Runtime", "ac": "AC-lpw-10", "note": "…e runtime" },
+    { "do": "expect", "contains": "Workspace vinculado", "ac": "AC-lpw-10", "note": "o card do workspace que o torna co-administrador, lido com o Bearer DELE contra /members" },
+    { "do": "expect", "contains": "Hostname do VPS", "ac": "AC-lpw-11", "note": "RULE-lpw-07: vincular não apagou a identificação da máquina; as duas informações coexistem na mesma tela" },
+
+    {
+      "do": "eval",
+      "expression": "document.body.innerText.includes('Sessões do painel')",
+      "equals": false,
+      "ac": "AC-lpw-14",
+      "note": "o card de sessões é do dono da instalação: ausência para ele, não card vazio nem lista de terceiros"
+    },
+    { "do": "expect", "hidden": "css=[data-session-user]", "ac": "AC-lpw-14", "note": "nenhuma linha de sessão de ninguém na tela dele" },
+    { "do": "expect", "hidden": "css=[aria-label^=\"Revogar a sessão de\"]", "ac": "AC-lpw-14", "note": "e nenhuma alavanca de revogação" },
+    { "do": "screenshot", "name": "qa2-coadministrador-em-configuracoes" },
+
+    { "do": "goto", "url": "/apps", "note": "deixa o navegador B numa rota do painel com a sessão VIVA — é ela que o roteiro 2 revoga e o roteiro 3 vê cair" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "expect", "url": "/apps", "ac": "AC-lpw-14" }
+  ]
+}
