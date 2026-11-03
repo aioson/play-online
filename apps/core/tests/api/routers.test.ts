@@ -199,6 +199,35 @@ describe('apps router', () => {
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('AC-bda-12: a database that could not be removed comes back as a result the panel names, not as a crash', async () => {
+    const services = makeServicesStub();
+    const refusal = {
+      ok: false,
+      slug: 'db-probe',
+      reason: 'database_remove_failed',
+      errorMessage: 'could not remove the app database: Access denied',
+    };
+    (services.uninstall.uninstall as ReturnType<typeof vi.fn>).mockResolvedValueOnce(refusal);
+    const caller = appRouter.createCaller(makeCtx(true, services));
+
+    await expect(caller.apps.uninstall({ slug: 'db-probe', actorUserId: 'usr_1' })).resolves.toEqual(refusal);
+  });
+
+  it('BR-bgr-27: a dump that failed before the removal comes back as a result with its cause', async () => {
+    const services = makeServicesStub();
+    const refusal = {
+      ok: false,
+      slug: 'db-probe',
+      reason: 'database_dump_failed',
+      dumpCause: 'disk_full',
+      errorMessage: 'the dump of aioson_app_db_probe failed (disk_full), so nothing was removed',
+    };
+    (services.uninstall.uninstall as ReturnType<typeof vi.fn>).mockResolvedValueOnce(refusal);
+    const caller = appRouter.createCaller(makeCtx(true, services));
+
+    await expect(caller.apps.uninstall({ slug: 'db-probe', actorUserId: 'usr_1' })).resolves.toEqual(refusal);
+  });
+
   it('start/stop/restart all delegate to LifecycleRestart', async () => {
     const services = makeServicesStub();
     const caller = appRouter.createCaller(makeCtx(true, services));

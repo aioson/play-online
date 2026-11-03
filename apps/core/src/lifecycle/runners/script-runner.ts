@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { PLAY_ONLY_ENV_KEYS } from '../../pm2-wrapper/ecosystem-builder.js';
 import type {
   ScriptRunInput,
   ScriptRunResult,
@@ -17,6 +18,20 @@ import type {
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1_000;
 
+/**
+ * The core's environment minus what belongs to the Play alone (banco-do-app,
+ * RULE-bda-01). Every app command — `npm ci`, the build, `prisma migrate
+ * deploy` — used to inherit the Play's own `DATABASE_URL`, so a migrate
+ * without one of its own ran against the Play's database. A key the caller
+ * hands in still reaches the child; one it does not, never does — and then an
+ * app's `.env` fills it, because dotenv only sets what the process lacks.
+ */
+export function inheritedEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  for (const key of PLAY_ONLY_ENV_KEYS) delete env[key];
+  return env;
+}
+
 export class ExecFileScriptRunner implements ScriptRunner {
   async run(input: ScriptRunInput): Promise<ScriptRunResult> {
     const start = Date.now();
@@ -26,7 +41,7 @@ export class ExecFileScriptRunner implements ScriptRunner {
         input.args,
         {
           cwd: input.cwd,
-          env: { ...process.env, ...(input.env ?? {}) },
+          env: { ...inheritedEnv(), ...(input.env ?? {}) },
           timeout: input.timeoutMs ?? DEFAULT_TIMEOUT_MS,
           maxBuffer: 16 * 1024 * 1024, // 16MB — enough for verbose npm output
         },

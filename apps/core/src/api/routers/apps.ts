@@ -3,8 +3,13 @@ import { join } from 'node:path';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
+import { aiProofFields, aiProofOf } from '../../ai-platform/proof-input.js';
+import { reconnectPlatformAi, resolveAiPlatformStatus, resolveAiProofTarget } from '../../ai-platform/status.js';
+import { detectDatabaseRequirement } from '../../app-database/database-requirement.js';
 import type { AuditAction, AuditResult } from '../../audit/types.js';
 import { isSecretKey, readEnvFile } from '../../lifecycle/runners/env-reader.js';
+import type { UpdateFailure } from '../../lifecycle/update.js';
+import { PLAY_BACKGROUND_SECRET } from '../../background/app-secret.js';
 import { downloadTarball, readTarballEntries, type DownloadError } from '../../install-wizard/index.js';
 import { readAppLogs, type LogStream } from '../log-reader.js';
 import { protectedProcedure, requireActorUserId, router } from '../trpc.js';
@@ -120,6 +125,7 @@ export const appsRouter = router({
       return {
         ...app,
         id: app.id.toString(),
+        worker: readDeclaredWorker(app.manifestSnapshot),
       };
     }),
 
@@ -225,6 +231,12 @@ export const appsRouter = router({
 
   uninstall: protectedProcedure.input(slugActor).mutation(async ({ ctx, input }) => {
     const result = await ctx.services.uninstall.uninstall(input);
+    // banco-do-app (AC-bda-12): a database that could not be removed stops the
+    // uninstall with the app still installed and stopped — a state the owner
+    // resolves by trying again, so it comes back as a result the modal names.
+    // bancos-gerenciados (BR-bgr-27): so does a dump that failed before the
+    // removal — the result carries the cause for the modal's text.
+    if (!result.ok && (result.reason === 'database_remove_failed' || result.reason === 'database_dump_failed')) return result;
     if (!result.ok) {
       const code = result.reason === 'app_not_found' ? 'NOT_FOUND' : 'INTERNAL_SERVER_ERROR';
       throw new TRPCError({
@@ -236,6 +248,21 @@ export const appsRouter = router({
     return result;
   }),
 
+  /**
+   * play-online-service Phase 6 (CAP-06) — o worker persistente declarado pelo
+   * manifest, conferido no lifecycle.
+   *
+   * Estado real, dito sem rodeio: o pipeline de instalacao sobe **um** processo
+   * pm2 por app (`npm start`), e o wrapper espera a porta TCP abrir antes de
+   * considerar o start pronto. Um worker nao escuta porta, entao subi-lo pelo
+   * mesmo caminho travaria no readiness. Por isso `supervised` e `false`: o
+   * manifest declara, o painel mostra, e o start/stop do worker ainda nao
+   * acompanha o do app.
+   *
+   * O que falta para fechar (fora do recorte desta fase, registrado em
+   * `spec-play-online-service.md`): processo secundario sem readiness de porta
+   * no `Pm2AppWrapper`, e `LifecycleRestart` levando os dois juntos.
+   */
   start: protectedProcedure.input(slugActor).mutation(async ({ ctx, input }) => {
     return ctx.services.restart.start(input);
   }),
@@ -303,8 +330,10 @@ export const appsRouter = router({
         }
         const envPath = join(app.installDir, '.env');
         const parsed = await readEnvFile(envPath);
+        // play-vivo (AC-pv-27, RULE-pv-13): the background secret is the
+        // Play's, not a setting of the owner's — the panel never sees it.
         const fields = parsed
-          ? parsed.order.map((key) => ({
+          ? parsed.order.filter((key) => key !== PLAY_BACKGROUND_SECRET).map((key) => ({
               key,
               value: parsed.values[key]!,
               isSecret: isSecretKey(key),
@@ -352,8 +381,20 @@ export const appsRouter = router({
         }
         const envPath = join(app.installDir, '.env');
 
+        // play-vivo (AC-pv-27): the form never carries the background secret
+        // (env.get omits it), so a full overwrite would erase it. The secret
+        // in the current file wins over anything the form sends under its name.
+        const current = await readEnvFile(envPath).catch(() => null);
+        const currentSecret = current?.values[PLAY_BACKGROUND_SECRET];
+        const ownerValues = Object.fromEntries(
+          Object.entries(input.values).filter(([key]) => key !== PLAY_BACKGROUND_SECRET),
+        );
+        const values: Record<string, string> = currentSecret
+          ? { ...ownerValues, [PLAY_BACKGROUND_SECRET]: currentSecret }
+          : ownerValues;
+
         try {
-          await ctx.services.envWriter.write({ path: envPath, values: input.values });
+          await ctx.services.envWriter.write({ path: envPath, values });
         } catch (err) {
           throw new TRPCError({
             code: 'INTERNAL_SERVER_ERROR',
@@ -366,7 +407,7 @@ export const appsRouter = router({
           action: 'env_change',
           result: 'success',
           actorUserId: input.actorUserId,
-          metadata: { keys: Object.keys(input.values).sort(), restart: input.restart },
+          metadata: { keys: Object.keys(ownerValues).sort(), restart: input.restart },
         });
 
         let restarted: 'restarted' | 'skipped_not_running' | 'skipped_by_caller' =
@@ -385,7 +426,7 @@ export const appsRouter = router({
             const result = await ctx.services.pm2.applyEnv({
               slug: app.slug,
               rootDir: ctx.services.installRoot,
-              env: input.values,
+              env: values,
               ...(app.ports[0] ? { port: app.ports[0].port } : {}),
             });
             if (result.ok) {
@@ -403,12 +444,69 @@ export const appsRouter = router({
         return {
           slug: app.slug,
           envPath,
-          fieldCount: Object.keys(input.values).length,
+          fieldCount: Object.keys(ownerValues).length,
           restarted,
           ...(restartError ? { restartError } : {}),
         };
       }),
   }),
+
+  /**
+   * gateway-ia-central (CAP-gic-owner-state, IF-gic-08) — the "IA da
+   * plataforma" card. A state name and nothing else: no credential, no gateway
+   * address (RULE-gic-01). "Verificar de novo" is this same query.
+   */
+  aiPlatformStatus: protectedProcedure
+    .input(z.object({ slug }))
+    .query(async ({ ctx, input }) => {
+      const app = await ctx.services.prisma.app.findUnique({
+        where: { slug: input.slug },
+        select: { slug: true, installDir: true, aiPlatformState: true },
+      });
+      if (!app) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: `app '${input.slug}' not found` });
+      }
+      const state = await resolveAiPlatformStatus(app, { callOptions: ctx.services.aiPlatformCallOptions });
+      return { state };
+    }),
+
+  /**
+   * gateway-ia-central Phase 3 (IF-gic-06) — what the panel needs to ask
+   * aioson.com for an ownership proof: the gateway's audience and this Play's
+   * installation id. `null` on the hosted path and without platform AI. The
+   * app does not have to exist yet: the install wizard asks before it does.
+   */
+  aiProofTarget: protectedProcedure.input(z.object({}).optional()).query(async ({ ctx }) => ({
+    target: await resolveAiProofTarget({ prisma: ctx.services.prisma }),
+  })),
+
+  /** "Reconectar IA" (AC-gic-24): new credential, same app, same data. */
+  reconnectAiPlatform: protectedProcedure
+    .input(
+      z.object({
+        slug,
+        actorUserId: z.string().min(1),
+        /** Phase 3 — the aioson.com proof a VPS presents; never the owner's Bearer. */
+        ...aiProofFields,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const result = await reconnectPlatformAi(
+        {
+          prisma: ctx.services.prisma,
+          envWriter: ctx.services.envWriter,
+          pm2: ctx.services.pm2,
+          audit: ctx.services.audit,
+          installRoot: ctx.services.installRoot,
+          callOptions: ctx.services.aiPlatformCallOptions,
+        },
+        { slug: input.slug, actorUserId: input.actorUserId, proof: aiProofOf(input) },
+      );
+      if (!result) {
+        throw new TRPCError({ code: 'NOT_FOUND', message: `app '${input.slug}' not found` });
+      }
+      return result;
+    }),
 
   installFromGitHub: protectedProcedure
     .input(
@@ -497,7 +595,7 @@ export const appsRouter = router({
     if (!result.ok) {
       throw new TRPCError({
         code: 'INTERNAL_SERVER_ERROR',
-        message: `update failed at ${result.failedStep}: ${result.errorMessage}`,
+        message: updateFailureMessage(result),
         cause: result,
       });
     }
@@ -560,7 +658,7 @@ export const appsRouter = router({
         });
       }
 
-      const entries = await readTarballEntries(download.tarballPath, ['manifest.json']);
+      const entries = await readTarballEntries(download.tarballPath, ['manifest.json', PRISMA_SCHEMA_ENTRY]);
       const manifestRaw = entries['manifest.json'];
       if (!manifestRaw) {
         throw new TRPCError({
@@ -570,8 +668,28 @@ export const appsRouter = router({
       }
 
       // Preserva o .env atual — update reescreve o arquivo com o que recebe.
+      // Com ele vai o `DATABASE_URL` do app: a versão nova migra o mesmo banco
+      // (banco-do-app, AC-bda-14).
       const parsedEnv = await readEnvFile(join(app.installDir, '.env')).catch(() => null);
       const env = parsedEnv?.values ?? {};
+
+      // banco-do-app (BR-bda-12, AC-bda-14): uma versão cujas migrations pedem
+      // um servidor de banco, num app sem banco, para aqui — antes de trocar a
+      // versão e sem rodar migration nenhuma. O dono cria o banco no card do
+      // app e atualiza de novo.
+      if (lacksRequiredDatabase(entries[PRISMA_SCHEMA_ENTRY], env)) {
+        const message = 'this version needs a database; create the app database first';
+        ctx.services.audit.log({
+          appId: app.id,
+          appSlug: input.slug,
+          action: 'update',
+          actorUserId: input.actorUserId,
+          result: 'fail',
+          errorMessage: message,
+          metadata: { reason: 'database_required', attempted_to_version: input.version },
+        });
+        return { ok: false as const, reason: 'database_required' as const, message };
+      }
 
       const result = await ctx.services.update.update({
         slug: input.slug,
@@ -585,7 +703,7 @@ export const appsRouter = router({
       if (!result.ok) {
         throw new TRPCError({
           code: 'INTERNAL_SERVER_ERROR',
-          message: `update failed at ${result.failedStep}: ${result.errorMessage}${result.restored ? ' (versão anterior restaurada)' : ''}`,
+          message: updateFailureMessage(result),
           cause: result,
         });
       }
@@ -603,6 +721,19 @@ const ENTITLEMENT_DENIALS = [
   'entitlement_required',
   'unavailable',
 ] as const satisfies readonly DownloadError['reason'][];
+
+/** Where a build carries its Prisma schema — what says whether its migrations need a database. */
+const PRISMA_SCHEMA_ENTRY = 'prisma/schema.prisma';
+
+/**
+ * banco-do-app (BR-bda-12) — the new build's Prisma schema is on a database
+ * server the Play knows (MySQL/MariaDB or PostgreSQL), so its migrations need
+ * one, and the installed app has no `DATABASE_URL` to run them against.
+ */
+function lacksRequiredDatabase(prismaSchema: string | undefined, env: Record<string, string>): boolean {
+  const requirement = detectDatabaseRequirement({ prismaSchema: prismaSchema ?? null });
+  return requirement.needed && requirement.source === 'prisma_schema' && !env['DATABASE_URL']?.trim();
+}
 
 type EntitlementDenialReason = (typeof ENTITLEMENT_DENIALS)[number];
 
@@ -663,4 +794,35 @@ function resolveAuthBindingId(
     });
   }
   return resolved;
+}
+
+/**
+ * What the owner reads when an update did not go through. play-vivo
+ * (AC-pv-25): a refused manifest names the field and says the previous
+ * version is still running — it was never stopped.
+ */
+export function updateFailureMessage(result: UpdateFailure): string {
+  const base = `update failed at ${result.failedStep}: ${result.errorMessage}`;
+  if (result.failedStep === 'validate_manifest') return `${base} (versão anterior continua rodando)`;
+  return result.restored ? `${base} (versão anterior restaurada)` : base;
+}
+
+/** Le a declaracao de worker do manifest, sem inventar o que nao esta la. */
+function readDeclaredWorker(snapshot: unknown): {
+  declared: boolean;
+  command: string | null;
+  processes: number;
+  supervised: boolean;
+} {
+  const manifest = (snapshot ?? {}) as Record<string, unknown>;
+  const runtime = (manifest.runtime ?? {}) as Record<string, unknown>;
+  const command = typeof runtime.worker === 'string' ? runtime.worker : null;
+  const processes = typeof manifest.processes === 'number' ? manifest.processes : 1;
+  return {
+    declared: command !== null || processes > 1,
+    command,
+    processes,
+    // Ver o comentario em `start`: declarado nao e o mesmo que supervisionado.
+    supervised: false,
+  };
 }

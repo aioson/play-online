@@ -9,6 +9,12 @@
 export interface Pm2StartOptions {
   /** Path to the ecosystem .config.js — PM2 reads `apps[]` from it. */
   config: string;
+  /**
+   * Start only these process names of the file (PM2's `--only`). The app and
+   * its workers share one ecosystem; a worker the owner keeps stopped or that
+   * is in crash-loop must not come up with the app (CAP-pv-app-workers).
+   */
+  only?: string[];
 }
 
 export interface Pm2Process {
@@ -17,7 +23,26 @@ export interface Pm2Process {
   status: 'online' | 'stopping' | 'stopped' | 'launching' | 'errored' | 'one-launch-status';
   restartTime: number;
   unstableRestarts: number;
+  /** Resident memory reported by PM2 (`monit.memory`); absent when PM2 did not report it. */
+  memoryBytes?: number;
 }
+
+/**
+ * One event of PM2's bus (`process:event`): `exit`, `restart`, `online`,
+ * `stop`, `delete`, `restart overlimit`… The worker supervisor feeds the
+ * crash policy with the exits nobody asked for (`manually === false`).
+ */
+export interface Pm2ProcessEvent {
+  /** PM2 process name — `<slug>` or `<slug>.worker.<name>`. */
+  name: string;
+  event: string;
+  /** True when the event follows a stop/restart/delete somebody requested. */
+  manually: boolean;
+  /** Epoch ms of the event. */
+  at: number;
+}
+
+export type Pm2ProcessEventListener = (event: Pm2ProcessEvent) => void;
 
 export interface Pm2ClientLike {
   connect(): Promise<void>;
@@ -37,6 +62,12 @@ export interface Pm2ClientLike {
    * todos os apps instalados em definitivo.
    */
   dump(): Promise<void>;
+  /**
+   * Subscribe to PM2's process events (`launchBus`). Resolves with the
+   * unsubscribe function. Optional so test doubles of the older surface stay
+   * valid.
+   */
+  onProcessEvent?(listener: Pm2ProcessEventListener): Promise<() => void>;
 }
 
 // Minimal shape of the pm2 npm API surface we touch. Kept private to this
@@ -44,7 +75,7 @@ export interface Pm2ClientLike {
 interface RawPm2Module {
   connect(cb: (err: unknown) => void): void;
   disconnect(): void;
-  start(cfg: unknown, cb: (err: unknown) => void): void;
+  start(cfg: unknown, optsOrCb: unknown, cb?: (err: unknown) => void): void;
   stop(id: string, cb: (err: unknown) => void): void;
   restart(id: string, cb: (err: unknown) => void): void;
   delete(id: string, cb: (err: unknown) => void): void;
@@ -52,6 +83,19 @@ interface RawPm2Module {
   list(cb: (err: unknown, list: RawPm2Process[]) => void): void;
   /** `pm2 save` na API programática. */
   dump(cb: (err: unknown) => void): void;
+  launchBus(cb: (err: unknown, bus: RawPm2Bus) => void): void;
+}
+
+interface RawPm2Bus {
+  on(event: string, handler: (packet: RawPm2EventPacket) => void): void;
+  off?(event: string, handler: (packet: RawPm2EventPacket) => void): void;
+}
+
+export interface RawPm2EventPacket {
+  event?: string;
+  manually?: boolean;
+  at?: number;
+  process?: { name?: string };
 }
 
 interface RawPm2Process {
@@ -62,6 +106,7 @@ interface RawPm2Process {
     restart_time?: number;
     unstable_restarts?: number;
   };
+  monit?: { memory?: number; cpu?: number };
 }
 
 function adapt(raw: RawPm2Process): Pm2Process {
@@ -71,6 +116,19 @@ function adapt(raw: RawPm2Process): Pm2Process {
     status: raw.pm2_env?.status ?? 'errored',
     restartTime: raw.pm2_env?.restart_time ?? 0,
     unstableRestarts: raw.pm2_env?.unstable_restarts ?? 0,
+    ...(typeof raw.monit?.memory === 'number' ? { memoryBytes: raw.monit.memory } : {}),
+  };
+}
+
+/** A bus packet as the events the rest of the core consumes; `null` without a process name. */
+export function adaptProcessEvent(packet: RawPm2EventPacket): Pm2ProcessEvent | null {
+  const name = packet.process?.name;
+  if (!name || !packet.event) return null;
+  return {
+    name,
+    event: packet.event,
+    manually: packet.manually === true,
+    at: typeof packet.at === 'number' ? packet.at : Date.now(),
   };
 }
 
@@ -112,6 +170,7 @@ function promisifyDescribe(
 
 export class Pm2Client implements Pm2ClientLike {
   private connected = false;
+  private bus: Promise<RawPm2Bus> | null = null;
 
   constructor(private readonly raw: RawPm2Module) {}
 
@@ -131,7 +190,12 @@ export class Pm2Client implements Pm2ClientLike {
     // Shape pm2 accepts: { script: '<config-file>' }. When the path ends in
     // .config.js, pm2 reads apps[] from module.exports.
     await new Promise<void>((resolve, reject) => {
-      this.raw.start(opts.config, (err) => (err ? reject(err) : resolve()));
+      const done = (err: unknown) => (err ? reject(err) : resolve());
+      if (opts.only && opts.only.length > 0) {
+        this.raw.start(opts.config, { only: opts.only.join(',') }, done);
+      } else {
+        this.raw.start(opts.config, done);
+      }
     });
   }
 
@@ -157,6 +221,25 @@ export class Pm2Client implements Pm2ClientLike {
 
   dump(): Promise<void> {
     return promisify0(this.raw.dump.bind(this.raw))();
+  }
+
+  async onProcessEvent(listener: Pm2ProcessEventListener): Promise<() => void> {
+    this.bus ??= new Promise<RawPm2Bus>((resolve, reject) => {
+      this.raw.launchBus((err, bus) => (err ? reject(err) : resolve(bus)));
+    });
+    let bus: RawPm2Bus;
+    try {
+      bus = await this.bus;
+    } catch (err) {
+      this.bus = null;
+      throw err;
+    }
+    const handler = (packet: RawPm2EventPacket) => {
+      const event = adaptProcessEvent(packet);
+      if (event) listener(event);
+    };
+    bus.on('process:event', handler);
+    return () => bus.off?.('process:event', handler);
   }
 }
 

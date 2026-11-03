@@ -14,124 +14,35 @@ import {
   type CreateManagedDatabaseDto,
   type CreateManagedDatabaseForAppDto,
   type PaasBackupJobDto,
-  type PaasDatabaseServiceDto,
-  type PaasServiceDto,
   type ServiceNetworkBindingDto,
 } from '@aioson-play-online/shared';
 
-import { DatabaseLogReader, DatabaseVolumeCleaner, ManagedDatabaseProvisioner } from '../../database-services/index.js';
+import { DatabaseLogReader, DatabaseVolumeCleaner, ManagedDatabaseProvisioner, removeManagedDatabase } from '../../database-services/index.js';
 import { actorAuditMetadata, protectedProcedure, requireActorUserId, router } from '../trpc.js';
 
+/**
+ * bancos-gerenciados (RULE-bgr-18, F11, AC-bgr-47) — no database is born in a
+ * container anymore. The Play creates an app's database on its own server or
+ * on a server it installed; the containers created before stay listed, usable,
+ * openable in the workbench and removable. Both creation procedures answer
+ * FORBIDDEN before any Docker work or record, so no path of the core creates
+ * one. The input schemas stay so an old caller gets this answer, not a 400.
+ */
+function refuseContainerDatabase(): never {
+  throw new TRPCError({
+    code: 'FORBIDDEN',
+    message: "no new database is created in a container (RULE-bgr-18): the Play creates the app's database on a database server",
+  });
+}
+
 export const databasesRouter = router({
-  create: protectedProcedure
-    .input(createManagedDatabaseInputSchema)
-    .mutation(async ({ ctx, input }): Promise<CreateManagedDatabaseDto> => {
-      const actorUserId = requireActorUserId(ctx);
-      const result = await new ManagedDatabaseProvisioner(ctx.services.prisma, ctx.services.dockerRunner).create({
-        environmentId: BigInt(input.environmentId),
-        slug: input.slug,
-        name: input.name,
-        engine: input.engine,
-        databaseName: input.databaseName,
-        username: input.username,
-      });
-      if (!result) {
-        throw new TRPCError({
-          code: 'NOT_FOUND',
-          message: `environment '${input.environmentId}' not found`,
-        });
-      }
-      ctx.services.audit.log({
-        appSlug: result.service.slug,
-        action: 'paas_database_create',
-        actorUserId,
-        result: 'success',
-        metadata: {
-          ...actorAuditMetadata(ctx),
-          serviceId: result.service.id.toString(),
-          databaseServiceId: result.database.id.toString(),
-          engine: result.database.engine,
-          internalHostname: result.database.internalHostname,
-          publicPort: result.database.publicPort,
-        },
-      });
-      return {
-        service: serializeService(result.service),
-        database: serializeDatabase(result.database),
-      };
-    }),
+  create: protectedProcedure.input(createManagedDatabaseInputSchema).mutation((): CreateManagedDatabaseDto => {
+    refuseContainerDatabase();
+  }),
 
-  /**
-   * Refoundation Phase 4 (AC-refound-06) — "Criar banco gerenciado" no detalhe
-   * do app. O painel manda só o slug do app; o core resolve o ambiente interno,
-   * aloca a porta loopback com bind-check e devolve a credencial UMA vez.
-   */
-  createForApp: protectedProcedure
-    .input(createManagedDatabaseForAppInputSchema)
-    .mutation(async ({ ctx, input }): Promise<CreateManagedDatabaseForAppDto> => {
-      const actorUserId = requireActorUserId(ctx);
-
-      const app = await ctx.services.prisma.app.findUnique({
-        where: { slug: input.appSlug },
-        select: { id: true, slug: true },
-      });
-      if (!app) {
-        throw new TRPCError({ code: 'NOT_FOUND', message: `app '${input.appSlug}' not found` });
-      }
-
-      const provisioner = new ManagedDatabaseProvisioner(
-        ctx.services.prisma,
-        ctx.services.dockerRunner,
-      );
-      const environmentId = await provisioner.ensureInternalEnvironment();
-
-      const result = await provisioner.create({
-        environmentId,
-        slug: `${app.slug}-db`,
-        name: `Banco de ${app.slug}`,
-        engine: input.engine,
-        databaseName: input.databaseName,
-        username: input.username,
-        appId: app.id,
-      });
-      if (!result) {
-        throw new TRPCError({
-          code: 'INTERNAL_SERVER_ERROR',
-          message: 'internal environment for app databases could not be resolved',
-        });
-      }
-
-      ctx.services.audit.log({
-        appId: app.id,
-        appSlug: app.slug,
-        action: 'paas_database_create',
-        actorUserId,
-        result: 'success',
-        metadata: {
-          ...actorAuditMetadata(ctx),
-          databaseServiceId: result.database.id.toString(),
-          engine: result.database.engine,
-          publicPort: result.database.publicPort,
-          scope: 'app',
-        },
-      });
-
-      return {
-        database: serializeDatabase(result.database),
-        appSlug: app.slug,
-        password: result.password,
-        connectionString: buildLoopbackConnectionString({
-          engine: result.database.engine,
-          username: result.database.username,
-          password: result.password,
-          port: result.database.publicPort,
-          internalHostname: result.database.internalHostname,
-          internalPort: result.database.internalPort,
-          databaseName: result.database.databaseName,
-        }),
-        envVarName: 'DATABASE_URL',
-      };
-    }),
+  createForApp: protectedProcedure.input(createManagedDatabaseForAppInputSchema).mutation((): CreateManagedDatabaseForAppDto => {
+    refuseContainerDatabase();
+  }),
 
   /** Bancos gerenciados de um app. Nunca devolve credencial. */
   listByApp: protectedProcedure
@@ -303,28 +214,7 @@ export const databasesRouter = router({
         });
       }
 
-      if (database.containerRef) {
-        await ctx.services.dockerRunner.run(['rm', '-f', database.containerRef], { timeoutMs: 60_000 });
-      }
-      if (input.action !== 'cleanup') {
-        await ctx.services.dockerRunner.run(['volume', 'rm', database.volumeName], { timeoutMs: 60_000 });
-      }
-      const nextStatus = input.action === 'delete' ? 'archived' : 'stopped';
-      const isAppScopedDelete = input.action === 'delete' && database.appId != null;
-      if (isAppScopedDelete) {
-        // Banco de app removido de vez: o registro sai junto com os assets.
-        // Arquivar e manter a linha fazia o detalhe do app continuar listando um
-        // banco que não existe mais, prendia a porta loopback e ocupava o slug do
-        // service, de modo que o app nunca mais conseguia criar outro banco. O
-        // cascade do schema leva DatabaseService, credenciais, bindings e backups
-        // junto; o histórico fica na trilha de auditoria abaixo.
-        await ctx.services.prisma.service.delete({ where: { id: database.serviceId } });
-      } else {
-        await ctx.services.prisma.service.update({
-          where: { id: database.serviceId },
-          data: { status: nextStatus },
-        });
-      }
+      const removal = await removeManagedDatabase(ctx.services.prisma, ctx.services.dockerRunner, database, input.action);
 
       ctx.services.audit.log({
         appSlug: database.service.slug,
@@ -341,12 +231,12 @@ export const databasesRouter = router({
           containerRef: database.containerRef,
           // A trilha é o que sobra de um banco de app removido: o registro foi
           // apagado junto com os assets.
-          recordRemoved: isAppScopedDelete,
+          recordRemoved: removal.recordRemoved,
           ...(database.appId != null ? { appId: database.appId.toString() } : {}),
         },
       });
 
-      return { ok: true, status: nextStatus };
+      return { ok: true, status: removal.status };
     }),
 
   backup: protectedProcedure
@@ -433,34 +323,6 @@ function buildBackupCommand(
   return ['exec', containerRef, 'sh', '-lc', `mysqldump ${databaseName} > ${artifactPath}`];
 }
 
-function serializeService(row: {
-  id: bigint;
-  environmentId: bigint;
-  slug: string;
-  name: string;
-  type: 'application' | 'database' | 'internal';
-  runtime: 'pm2' | 'docker' | 'external';
-  status: 'draft' | 'queued' | 'building' | 'running' | 'stopped' | 'failed' | 'degraded' | 'archived';
-  sourceKind: 'aioson_marketplace' | 'github' | 'generic_git' | 'dockerfile' | 'internal' | null;
-  appId: bigint | null;
-  createdAt: Date;
-  updatedAt: Date;
-}): PaasServiceDto {
-  return {
-    id: row.id.toString(),
-    environmentId: row.environmentId.toString(),
-    slug: row.slug,
-    name: row.name,
-    type: row.type,
-    runtime: row.runtime,
-    status: row.status,
-    sourceKind: row.sourceKind,
-    appId: row.appId?.toString() ?? null,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
 function serializeCleanupVolumes(
   rows: Array<{
     volumeName: string;
@@ -475,58 +337,6 @@ function serializeCleanupVolumes(
     databaseServiceId: row.databaseServiceId?.toString(),
     serviceSlug: row.serviceSlug,
   }));
-}
-
-/**
- * Connection string que o app cola no `.env`. Com porta loopback publicada
- * aponta para 127.0.0.1 (o app roda em PM2 no host); sem ela, cai no alias da
- * rede Docker. Em nenhum caso aponta para um endereço público —
- * RULE-refound-05.
- */
-function buildLoopbackConnectionString(input: {
-  engine: 'postgres' | 'mysql' | 'mariadb';
-  username: string;
-  password: string;
-  port: number | null;
-  internalHostname: string;
-  internalPort: number;
-  databaseName: string;
-}): string {
-  const scheme = input.engine === 'postgres' ? 'postgresql' : 'mysql';
-  const host = input.port === null ? input.internalHostname : '127.0.0.1';
-  const port = input.port ?? input.internalPort;
-  const credentials = `${encodeURIComponent(input.username)}:${encodeURIComponent(input.password)}`;
-  return `${scheme}://${credentials}@${host}:${port}/${input.databaseName}`;
-}
-
-function serializeDatabase(row: {
-  id: bigint;
-  serviceId: bigint;
-  engine: 'postgres' | 'mysql' | 'mariadb';
-  databaseName: string;
-  username: string;
-  internalHostname: string;
-  internalPort: number;
-  volumeName: string;
-  containerRef: string | null;
-  publicPort: number | null;
-  createdAt: Date;
-  updatedAt: Date;
-}): PaasDatabaseServiceDto {
-  return {
-    id: row.id.toString(),
-    serviceId: row.serviceId.toString(),
-    engine: row.engine,
-    databaseName: row.databaseName,
-    username: row.username,
-    internalHostname: row.internalHostname,
-    internalPort: row.internalPort,
-    volumeName: row.volumeName,
-    containerRef: row.containerRef,
-    publicPort: row.publicPort,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
 }
 
 function serializeBinding(row: {

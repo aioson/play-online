@@ -2,6 +2,7 @@ import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { readTail } from '../cli/runners/log-tailer.js';
+import { workerLogDir } from '../pm2-wrapper/ecosystem-builder.js';
 
 // Phase 3 slice 33 — read pm2-logrotate output from disk for the panel's
 // logs view. Path convention is set by `pm2-wrapper/ecosystem-builder.ts`:
@@ -25,6 +26,11 @@ export interface ReadAppLogsInput {
   maxBytes?: number;
   /** Root for `<root>/logs/<slug>/*.log`. */
   installRoot: string;
+  /**
+   * play-vivo (CAP-pv-app-workers) — a declared worker's name: reads
+   * `<root>/logs/<slug>/workers/<name>/*.log` instead of the app's own logs.
+   */
+  process?: string;
 }
 
 export interface LogStreamChunk {
@@ -37,17 +43,30 @@ export interface LogStreamChunk {
 
 export interface ReadAppLogsResult {
   slug: string;
+  /** Echo of the worker whose logs were read, when one was asked for. */
+  process?: string;
   /** Echo of the byte-cap actually used (after clamping). */
   maxBytes: number;
   chunks: LogStreamChunk[];
 }
+
+/** Same format as a declared worker name (`DECLARATION_NAME_RE` in the shared manifest schema). */
+const WORKER_NAME_RE = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
 const DEFAULT_MAX_BYTES = 32 * 1024;
 const MAX_BYTES_CEILING = 1024 * 1024;
 
 export async function readAppLogs(input: ReadAppLogsInput): Promise<ReadAppLogsResult> {
   const maxBytes = clamp(input.maxBytes ?? DEFAULT_MAX_BYTES, 1024, MAX_BYTES_CEILING);
-  const logDir = join(input.installRoot, 'logs', input.slug);
+  // O nome vira parte do caminho: só o formato de nome declarado passa, então
+  // `..` ou uma barra nunca saem do diretório de logs do app.
+  if (input.process !== undefined && !WORKER_NAME_RE.test(input.process)) {
+    throw new Error(`invalid worker name '${input.process}'`);
+  }
+  const logDir =
+    input.process === undefined
+      ? join(input.installRoot, 'logs', input.slug)
+      : workerLogDir(input.installRoot, input.slug, input.process);
 
   const chunks: LogStreamChunk[] = [];
   for (const stream of input.streams) {
@@ -57,7 +76,12 @@ export async function readAppLogs(input: ReadAppLogsInput): Promise<ReadAppLogsR
     chunks.push({ stream, content, missing });
   }
 
-  return { slug: input.slug, maxBytes, chunks };
+  return {
+    slug: input.slug,
+    ...(input.process !== undefined ? { process: input.process } : {}),
+    maxBytes,
+    chunks,
+  };
 }
 
 function fileExists(path: string): boolean {

@@ -210,6 +210,99 @@ describe('downloadTarball', () => {
     expect(result.checksum).toBe(sha256(payload));
   });
 
+  // licenca-por-workspace — CAP-lpw-workspace-entitlement (AC-lpw-02).
+  //
+  // O direito passa a poder vir do workspace da empresa, e a pergunta desta
+  // suíte é o que muda AQUI: nada. O core continua sem decidir direito nenhum
+  // (RULE-lpw-01) e as cinco razões de recusa continuam distinguíveis entre si
+  // (RULE-cloud-09) — colapsar duas delas apagaria uma saída da tela do dono.
+  it('AC-lpw-02: direito herdado do workspace entrega o build como qualquer outro 200', async () => {
+    const payload = Buffer.from('build-comprado-pela-empresa');
+    const fetchImpl = vi.fn(async () => new Response(fakeBody(payload), {
+      status: 200,
+      headers: { 'x-checksum-sha256': sha256(payload), 'content-length': String(payload.length) },
+    }));
+
+    // A conta do membro não tem compra pessoal: quem concede é o aioson.com,
+    // resolvendo (app, usuário, workspace). Daqui isso é indistinguível de uma
+    // compra pessoal, e é essa indistinção que prova que nada no core decide.
+    const result = await downloadTarball('paid-app', '2.0.0', tempDir, {
+      bearer: 'member-bearer',
+      baseURL: 'https://aioson.test/',
+      fetch: fetchImpl,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.checksum).toBe(sha256(payload));
+    expect(await readdir(tempDir)).toHaveLength(1);
+    const [, init] = fetchImpl.mock.calls[0] as [string, RequestInit];
+    // A identidade que viaja é a do membro logado, não uma sessão emprestada.
+    expect((init.headers as Record<string, string>).authorization).toBe('Bearer member-bearer');
+  });
+
+  it('AC-lpw-02: as cinco razões de recusa continuam distinguíveis entre si', async () => {
+    const responses: Array<[string, () => Promise<Response>]> = [
+      ['unauthenticated', async () => new Response('{}', { status: 401 })],
+      [
+        'entitlement_required',
+        async () => new Response(
+          JSON.stringify({ ok: false, code: 'app_subscription_required' }),
+          { status: 403, headers: { 'content-type': 'application/json' } },
+        ),
+      ],
+      ['unavailable', async () => new Response('{}', { status: 503 })],
+      [
+        'checksum_mismatch',
+        async () => new Response(fakeBody(Buffer.from('conteudo')), {
+          status: 200,
+          headers: { 'x-checksum-sha256': 'f'.repeat(64) },
+        }),
+      ],
+      [
+        'too_large',
+        async () => new Response(fakeBody(Buffer.from('grande demais')), {
+          status: 200,
+          headers: { 'content-length': '999999' },
+        }),
+      ],
+    ];
+
+    const reasons: string[] = [];
+    for (const [, fetchImpl] of responses) {
+      const result = await downloadTarball('paid-app', '2.0.0', tempDir, {
+        bearer: BEARER,
+        maxBytes: 1_000,
+        fetch: fetchImpl,
+      });
+      expect(result.ok).toBe(false);
+      if (result.ok) return;
+      reasons.push(result.reason);
+    }
+
+    expect(reasons).toEqual(responses.map(([expected]) => expected));
+    expect(new Set(reasons).size).toBe(5);
+  });
+
+  it('AC-lpw-12: assinatura do workspace vencida não colapsa em "nunca assinou"', async () => {
+    async function codeFor(code: string): Promise<string | undefined> {
+      const result = await downloadTarball('paid-app', '2.0.0', tempDir, {
+        bearer: 'member-bearer',
+        fetch: async () => new Response(
+          JSON.stringify({ ok: false, error: code, code }),
+          { status: 403, headers: { 'content-type': 'application/json' } },
+        ),
+      });
+      return result.ok ? undefined : result.code;
+    }
+
+    // Renovar e assinar do zero são ofertas diferentes na tela; o código é o
+    // que as separa desde o download.
+    expect(await codeFor('app_subscription_expired')).toBe('app_subscription_expired');
+    expect(await codeFor('app_subscription_required')).toBe('app_subscription_required');
+    expect(await readdir(tempDir)).toEqual([]);
+  });
+
   it('RULE-cloud-01: the owner Bearer never reaches the error message', async () => {
     const result = await downloadTarball('demo', '1.0.0', tempDir, {
       bearer: BEARER,

@@ -844,111 +844,30 @@ function signWebhook(body: string, secret: string): string {
 }
 
 describe('databases router', () => {
-  it('creates a managed Postgres database with encrypted credentials and persistent volume (AC-dip-016, AC-dip-PM-06)', async () => {
-    const services = makeServicesStub();
-    const caller = appRouter.createCaller(makeCtx(true, services));
+  it('AC-bgr-47 (RULE-bgr-18): refuses to create a database in a container — no Docker work, no record, no audit', async () => {
+    // bancos-gerenciados (F11): the managed databases of AC-dip-016/017 are no
+    // longer created; the ones that exist stay listed, usable and removable.
+    for (const engine of ['postgres', 'mariadb'] as const) {
+      const services = makeServicesStub();
+      const caller = appRouter.createCaller(makeCtx(true, services));
 
-    const result = await caller.databases.create({
-      environmentId: '10',
-      slug: 'main-db',
-      name: 'Main DB',
-      actorUserId: 'usr_1',
-      engine: 'postgres',
-      databaseName: 'appdb',
-      username: 'appuser',
-    });
-
-    expect(result.database.engine).toBe('postgres');
-    expect(result.database.volumeName).toBe('aioson-db-main-db-data');
-    expect(result.database.publicPort).toBeNull();
-    expect(services.dockerRunner.run).toHaveBeenCalledWith(['volume', 'create', 'aioson-db-main-db-data'], {
-      timeoutMs: 30_000,
-    });
-    expect(services.dockerRunner.run).toHaveBeenCalledWith(
-      expect.arrayContaining([
-        'run',
-        '-d',
-        '--network',
-        'aioson-play-online',
-        '--network-alias',
-        'main-db.db.internal',
-        'postgres:16-alpine',
-      ]),
-      { timeoutMs: 60_000 },
-    );
-    const runArgs = (services.dockerRunner.run as ReturnType<typeof vi.fn>).mock.calls[1][0] as string[];
-    expect(runArgs).not.toContain('-p');
-    expect(services.prisma.databaseService.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          publicPort: null,
-          credentials: {
-            create: expect.objectContaining({
-              secretName: 'DATABASE_PASSWORD',
-              secretEncrypted: expect.any(String),
-              secretIv: expect.any(String),
-              secretAuthTag: expect.any(String),
-            }),
-          },
+      await expect(
+        caller.databases.create({
+          environmentId: '10',
+          slug: 'main-db',
+          name: 'Main DB',
+          actorUserId: 'usr_1',
+          engine,
+          databaseName: 'appdb',
+          username: 'appuser',
         }),
-      }),
-    );
-    expect(services.audit.log).toHaveBeenCalledWith(
-      expect.objectContaining({
-        action: 'paas_database_create',
-        actorUserId: 'usr_1',
-        result: 'success',
-      }),
-    );
-  });
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
-  it('creates a managed MariaDB database without public port exposure (AC-dip-017, AC-dip-018)', async () => {
-    const services = makeServicesStub();
-    (services.prisma.service.create as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      id: 24n,
-      environmentId: 10n,
-      slug: 'mysql-db',
-      name: 'MySQL DB',
-      type: 'database',
-      runtime: 'docker',
-      status: 'running',
-      sourceKind: 'internal',
-      appId: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-    (services.prisma.databaseService.create as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      id: 71n,
-      serviceId: 24n,
-      engine: 'mariadb',
-      databaseName: 'appdb',
-      username: 'appuser',
-      internalHostname: 'mysql-db.db.internal',
-      internalPort: 3306,
-      volumeName: 'aioson-db-mysql-db-data',
-      containerRef: 'container-mysql-db',
-      publicPort: null,
-      createdAt: now,
-      updatedAt: now,
-    });
-    const caller = appRouter.createCaller(makeCtx(true, services));
-
-    const result = await caller.databases.create({
-      environmentId: '10',
-      slug: 'mysql-db',
-      name: 'MySQL DB',
-      actorUserId: 'usr_1',
-      engine: 'mariadb',
-      databaseName: 'appdb',
-      username: 'appuser',
-    });
-
-    expect(result.database.engine).toBe('mariadb');
-    expect(result.database.internalPort).toBe(3306);
-    expect(result.database.publicPort).toBeNull();
-    const runArgs = (services.dockerRunner.run as ReturnType<typeof vi.fn>).mock.calls[1][0] as string[];
-    expect(runArgs).not.toContain('-p');
-    expect(runArgs).toContain('mariadb:11');
+      expect(services.dockerRunner.run).not.toHaveBeenCalled();
+      expect(services.prisma.databaseService.create).not.toHaveBeenCalled();
+      expect(services.prisma.service.create).not.toHaveBeenCalled();
+      expect(services.audit.log).not.toHaveBeenCalled();
+    }
   });
 
   it('binds an application service to a managed database through internal hostname (AC-dip-019)', async () => {
@@ -1194,48 +1113,24 @@ describe('SF-04 actor provenance', () => {
 });
 
 describe('managed databases for apps (Refoundation Phase 4)', () => {
-  it('AC-refound-06: createForApp returns the credential once and a loopback connection string', async () => {
-    const services = makeServicesStub();
-    const caller = appRouter.createCaller(makeCtx(true, services));
+  it('AC-bgr-47 (RULE-bgr-18): createForApp refuses — the app database is created on a database server, never in a container', async () => {
+    for (const appSlug of ['demo-app', 'ghost-app']) {
+      const services = makeServicesStub();
+      const caller = appRouter.createCaller(makeCtx(true, services));
 
-    const result = await caller.databases.createForApp({
-      appSlug: 'demo-app',
-      engine: 'postgres',
-      databaseName: 'appdb',
-      username: 'appuser',
-    });
+      await expect(
+        caller.databases.createForApp({
+          appSlug,
+          engine: 'postgres',
+          databaseName: 'appdb',
+          username: 'appuser',
+        }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
-    expect(result.appSlug).toBe('demo-app');
-    expect(result.envVarName).toBe('DATABASE_URL');
-    expect(result.password).toBeTruthy();
-    // RULE-refound-05: never a public address.
-    expect(result.connectionString.startsWith('postgresql://')).toBe(true);
-    expect(result.connectionString).toContain('@127.0.0.1:');
-    expect(result.connectionString).not.toContain('0.0.0.0');
-    expect(result.connectionString).toContain(encodeURIComponent(result.password));
-    // The listing DTO never carries the secret back.
-    expect(JSON.stringify(result.database)).not.toContain(result.password);
-
-    const audit = (services.audit.log as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[0];
-    expect(audit.action).toBe('paas_database_create');
-    expect(audit.metadata.scope).toBe('app');
-    expect(audit.appSlug).toBe('demo-app');
-  });
-
-  it('AC-refound-06: an unknown app is rejected before any Docker work', async () => {
-    const services = makeServicesStub();
-    const caller = appRouter.createCaller(makeCtx(true, services));
-
-    await expect(
-      caller.databases.createForApp({
-        appSlug: 'ghost-app',
-        engine: 'postgres',
-        databaseName: 'appdb',
-        username: 'appuser',
-      }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-    expect(services.dockerRunner.run).not.toHaveBeenCalled();
+      expect(services.dockerRunner.run).not.toHaveBeenCalled();
+      expect(services.prisma.databaseService.create).not.toHaveBeenCalled();
+      expect(services.audit.log).not.toHaveBeenCalled();
+    }
   });
 
   it('AC-refound-06: listByApp returns the app databases without any credential', async () => {

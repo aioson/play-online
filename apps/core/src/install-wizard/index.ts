@@ -45,14 +45,6 @@ export {
 } from './marketplace-client.js';
 
 export {
-  DbProvisioner,
-  toDbIdent,
-  type DbProvisionerLike,
-  type DbProvisionResult,
-  type SqlRunnerLike,
-} from './db-provisioner.js';
-
-export {
   PrismaLogEmitter,
   type LogEmitterLike,
   type LogEvent,

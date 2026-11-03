@@ -1,11 +1,15 @@
 import http from 'node:http';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LifecycleRestart, type RestartDeps } from '../../src/lifecycle/restart.js';
 import { AuditLogger, type AuditAdapter } from '../../src/audit/logger.js';
 import type { AuditEvent } from '../../src/audit/types.js';
 import { Pm2AppWrapper } from '../../src/pm2-wrapper/wrapper.js';
-import type { Pm2ClientLike } from '../../src/pm2-wrapper/client.js';
+import type { Pm2ClientLike, Pm2Process } from '../../src/pm2-wrapper/client.js';
+import { buildEcosystem, readEcosystem, writeEcosystem } from '../../src/pm2-wrapper/ecosystem-builder.js';
 
 class FakePrisma {
   apps = new Map<string, { id: bigint; slug: string; status: string }>();
@@ -157,5 +161,214 @@ describe('LifecycleRestart', () => {
     expect(result.errorMessage).toBe('pm2 unreachable');
     await deps.audit.flush();
     expect(auditAdapter.events[0]).toMatchObject({ action: 'restart', result: 'fail' });
+  });
+});
+
+interface WorkerRow {
+  id: bigint;
+  appId: bigint;
+  name: string;
+  command: string;
+  memory: string;
+  declaredOrder: number;
+  desiredState: string;
+  state: string;
+  stateReason: string | null;
+}
+
+class FakePrismaWithWorkers extends FakePrisma {
+  workers: WorkerRow[] = [];
+  backgroundWorker = {
+    findMany: vi.fn(async ({ where }: { where: { appId: bigint } }) =>
+      this.workers
+        .filter((row) => row.appId === where.appId)
+        .sort((a, b) => a.declaredOrder - b.declaredOrder),
+    ),
+    updateMany: vi.fn(
+      async ({ where, data }: { where: { id: { in: bigint[] } }; data: Partial<WorkerRow> }) => {
+        const hit = this.workers.filter((row) => where.id.in.includes(row.id));
+        for (const row of hit) Object.assign(row, data);
+        return { count: hit.length };
+      },
+    ),
+  };
+}
+
+function worker(id: number, name: string, extra: Partial<WorkerRow> = {}): WorkerRow {
+  return {
+    id: BigInt(id),
+    appId: 1n,
+    name,
+    command: `node ${name}.mjs`,
+    memory: '128M',
+    declaredOrder: id,
+    desiredState: 'running',
+    state: 'stopped',
+    stateReason: null,
+    ...extra,
+  };
+}
+
+function pm2Proc(name: string, status: Pm2Process['status'] = 'online'): Pm2Process {
+  return { name, pmId: 1, status, restartTime: 0, unstableRestarts: 0 };
+}
+
+describe('LifecycleRestart — workers do app (CAP-pv-app-workers, AC-pv-37)', () => {
+  function setup(status: string, pm2Client = makePm2Client()) {
+    const installRoot = mkdtempSync(join(tmpdir(), 'restart-workers-'));
+    const prisma = new FakePrismaWithWorkers();
+    prisma.apps.set('demo', { id: 1n, slug: 'demo', status });
+    const auditAdapter = new CapturingAuditAdapter();
+    const audit = new AuditLogger({ adapter: auditAdapter });
+    const pm2 = new Pm2AppWrapper({ client: pm2Client });
+    const restart = new LifecycleRestart({
+      prisma: prisma as unknown as RestartDeps['prisma'],
+      pm2,
+      audit,
+      installRoot,
+    });
+    return { installRoot, prisma, auditAdapter, audit, restart, pm2Client };
+  }
+
+  function writeAppEcosystem(installRoot: string) {
+    writeEcosystem(
+      installRoot,
+      'demo',
+      buildEcosystem({ slug: 'demo', cwd: installRoot, script: 'node', env: { PORT: '3300' } }, installRoot),
+    );
+  }
+
+  it('AC-pv-37: parar o app para os workers como parada pedida e marca os que rodavam', async () => {
+    const pm2Client = makePm2Client({
+      list: vi.fn().mockResolvedValue([
+        pm2Proc('demo'),
+        pm2Proc('demo.worker.probe'),
+        pm2Proc('other.worker.probe'),
+      ]),
+    });
+    const { prisma, restart, auditAdapter, audit } = setup('running', pm2Client);
+    prisma.workers.push(worker(1, 'probe', { state: 'running' }), worker(2, 'looping', { state: 'crash_loop', stateReason: 'crash_loop' }));
+
+    const result = await restart.stop({ slug: 'demo', actorUserId: 'usr_1' });
+
+    expect(result.ok).toBe(true);
+    const stopped = vi.mocked(pm2Client.stop).mock.calls.map((call) => call[0]);
+    expect(stopped[0]).toBe('demo.worker.probe');
+    expect(stopped).toContain('demo');
+    expect(stopped).not.toContain('other.worker.probe');
+    expect(prisma.apps.get('demo')?.status).toBe('stopped');
+    expect(prisma.workers[0]).toMatchObject({ state: 'stopped', stateReason: 'app_stopped' });
+    // crash-loop é decisão do dono — parar o app não apaga a marca.
+    expect(prisma.workers[1]).toMatchObject({ state: 'crash_loop', stateReason: 'crash_loop' });
+    await audit.flush();
+    expect(auditAdapter.events[0]).toMatchObject({
+      action: 'stop',
+      result: 'success',
+      metadata: { workers_stopped: ['probe'] },
+    });
+  });
+
+  it('usa as declarações para parar workers quando o PM2 não lista os processos', async () => {
+    const pm2Client = makePm2Client({
+      list: vi.fn().mockRejectedValue(new Error('PM2 list failed')),
+    });
+    const { prisma, restart } = setup('running', pm2Client);
+    prisma.workers.push(worker(1, 'probe', { state: 'running' }));
+
+    const result = await restart.stop({ slug: 'demo', actorUserId: 'usr_1' });
+
+    expect(result.ok).toBe(true);
+    expect(pm2Client.stop).toHaveBeenCalledWith('demo.worker.probe');
+    expect(prisma.workers[0]).toMatchObject({ state: 'stopped', stateReason: 'app_stopped' });
+  });
+
+  it('AC-pv-37: subir o app sobe os workers desejados, nunca o mantido parado nem o em crash_loop', async () => {
+    const { installRoot, prisma, restart, pm2Client, auditAdapter, audit } = setup('stopped');
+    writeAppEcosystem(installRoot);
+    prisma.workers.push(
+      worker(1, 'probe'),
+      worker(2, 'kept', { desiredState: 'stopped' }),
+      worker(3, 'looping', { state: 'crash_loop', stateReason: 'crash_loop' }),
+    );
+
+    const result = await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
+
+    expect(result.ok).toBe(true);
+    expect(pm2Client.restart).toHaveBeenCalledWith('demo');
+    const calls = vi.mocked(pm2Client.startEcosystem).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0]![0].only).toEqual(['demo.worker.probe']);
+    // Todos os declarados ficam no ecosystem, prontos para o "Religar".
+    expect(readEcosystem(installRoot, 'demo')!.apps.map((app) => app.name)).toEqual([
+      'demo',
+      'demo.worker.probe',
+      'demo.worker.kept',
+      'demo.worker.looping',
+    ]);
+    expect(prisma.workers[0]).toMatchObject({ state: 'running', stateReason: null });
+    expect(prisma.workers[1]!.state).toBe('stopped');
+    expect(prisma.workers[2]!.state).toBe('crash_loop');
+    expect(prisma.apps.get('demo')?.status).toBe('running');
+    await audit.flush();
+    expect(auditAdapter.events[0]).toMatchObject({
+      action: 'start',
+      result: 'success',
+      metadata: { workers_started: ['probe'] },
+    });
+  });
+
+  it('restart reinicia o app e religa os workers desejados', async () => {
+    const { installRoot, prisma, restart, pm2Client } = setup('running');
+    writeAppEcosystem(installRoot);
+    prisma.workers.push(worker(1, 'probe', { state: 'running' }));
+
+    const result = await restart.restart({ slug: 'demo', actorUserId: 'usr_1' });
+
+    expect(result.ok).toBe(true);
+    expect(pm2Client.restart).toHaveBeenCalledWith('demo');
+    expect(vi.mocked(pm2Client.startEcosystem).mock.calls[0]![0].only).toEqual(['demo.worker.probe']);
+  });
+
+  it('app sem workers declarados não toca no ecosystem', async () => {
+    const { restart, pm2Client } = setup('stopped');
+    const result = await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
+    expect(result.ok).toBe(true);
+    expect(pm2Client.startEcosystem).not.toHaveBeenCalled();
+  });
+
+  it('worker que não sobe deixa o app no ar e o resultado parcial na auditoria', async () => {
+    const { prisma, restart, auditAdapter, audit } = setup('stopped');
+    prisma.workers.push(worker(1, 'probe'));
+
+    const result = await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
+
+    expect(result.ok).toBe(true);
+    expect(prisma.apps.get('demo')?.status).toBe('running');
+    await audit.flush();
+    expect(auditAdapter.events[0]!.result).toBe('partial');
+    expect(String(auditAdapter.events[0]!.metadata?.workers_error)).toMatch(/no ecosystem file/);
+  });
+
+  it('um controle injetado (o supervisor) substitui o padrão', async () => {
+    const workers = {
+      startWorkers: vi.fn().mockResolvedValue(['probe']),
+      stopWorkers: vi.fn().mockResolvedValue(['probe']),
+    };
+    const prisma = new FakePrisma();
+    prisma.apps.set('demo', { id: 1n, slug: 'demo', status: 'running' });
+    const audit = new AuditLogger({ adapter: new CapturingAuditAdapter() });
+    const restart = new LifecycleRestart({
+      prisma: prisma as unknown as RestartDeps['prisma'],
+      pm2: new Pm2AppWrapper({ client: makePm2Client() }),
+      audit,
+      installRoot: '/nowhere',
+      workers,
+    });
+
+    await restart.stop({ slug: 'demo', actorUserId: 'usr_1' });
+    await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
+
+    expect(workers.stopWorkers).toHaveBeenCalledWith('demo');
+    expect(workers.startWorkers).toHaveBeenCalledWith('demo');
   });
 });

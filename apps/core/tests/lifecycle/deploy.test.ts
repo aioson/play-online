@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeployPipeline, type DeployDeps } from '../../src/lifecycle/deploy.js';
 import type { ScriptRunner, ScriptRunInput, ScriptRunResult } from '../../src/lifecycle/ports.js';
 import type { GitSourceProviderLike } from '../../src/lifecycle/runners/git-source-provider.js';
+import { inheritedEnv } from '../../src/lifecycle/runners/script-runner.js';
 
 // AC-refound-03 (CAP-refound-git-channel) — o canal "Conectar Repositório":
 // conectar o repositório e publicar registra a entrada no DeployLog, e um
@@ -237,5 +238,36 @@ describe('DeployPipeline — canal Repositório', () => {
     expect(result).toMatchObject({ ok: false, failedStep: 'lookup_app' });
     expect(result.ok === false && result.errorMessage).toContain('not a GitHub install');
     expect(prisma.logs).toEqual([]);
+  });
+
+  // banco-do-app (AC-bda-08, RULE-bda-01) — the redeploy's migrate: the pipeline
+  // hands it no environment and the real runner drops the core's own
+  // DATABASE_URL, so the child has none and Prisma reads the app's `.env` — the
+  // app's database, never the Play's. The fake runner composes the child's
+  // environment exactly as `ExecFileScriptRunner` does.
+  it("AC-bda-08: the redeploy's migrate never carries the Play's DATABASE_URL", async () => {
+    vi.stubEnv('DATABASE_URL', 'mysql://aioson:play-pw@127.0.0.1:3306/aioson_play_online');
+    vi.stubEnv('PLAY_DB_ADMIN_URL', 'mysql://root:root-pw@127.0.0.1:3306/');
+    try {
+      const childEnvs: Array<Record<string, string | undefined>> = [];
+      const { deps, prisma } = buildDeps({
+        run: async (input) => {
+          if (input.args.join(' ') === 'prisma migrate deploy') childEnvs.push({ ...inheritedEnv(), ...(input.env ?? {}) });
+          return { exitCode: 0, stdout: '', stderr: '', durationMs: 1 };
+        },
+      });
+      (deps.scripts.hasPrismaSchema as ReturnType<typeof vi.fn>).mockResolvedValue(true);
+      healthyApp = await startHealthyApp();
+      prisma.appRow.ports = [{ port: healthyApp.port }];
+
+      const result = await new DeployPipeline(deps).deploy({ slug: 'site-cliente', actorUserId: 'usr_owner', trigger: 'manual' });
+
+      expect(result.ok).toBe(true);
+      expect(childEnvs).toHaveLength(1);
+      expect(childEnvs[0]!.DATABASE_URL).toBeUndefined();
+      expect(childEnvs[0]!.PLAY_DB_ADMIN_URL).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

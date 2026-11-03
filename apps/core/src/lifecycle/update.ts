@@ -2,9 +2,12 @@ import { rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 
-import { parseManifest, ManifestError } from './manifest.js';
+import { parseManifest, ManifestError, type ManifestDeclarations } from './manifest.js';
 import { probeHealth } from './healthcheck.js';
 import { RollbackStack } from './rollback.js';
+import { readEnvFile } from './runners/env-reader.js';
+import type { LifecycleBackgroundDeps } from './install.js';
+import { backgroundApiUrl, generateBackgroundSecret, PLAY_BACKGROUND_SECRET, PLAY_BACKGROUND_URL } from '../background/app-secret.js';
 import type {
   Downloader,
   Extractor,
@@ -31,6 +34,12 @@ export interface UpdateDeps {
   extractor: Extractor;
   scripts: ScriptRunner;
   envWriter: EnvWriter;
+  /**
+   * play-vivo (AC-pv-25, AC-pv-26, AC-pv-27) — applies the declaration diff
+   * in `finalize` and keeps the app's background secret. Absent in
+   * compositions that predate the background engine.
+   */
+  background?: LifecycleBackgroundDeps;
 }
 
 export interface UpdateInput {
@@ -83,7 +92,10 @@ export type UpdateResult = UpdateSuccess | UpdateFailure;
 export class LifecycleUpdate {
   constructor(private readonly deps: UpdateDeps) {}
 
-  async update(input: UpdateInput): Promise<UpdateResult> {
+  async update(rawInput: UpdateInput): Promise<UpdateResult> {
+    // The pipeline may add the background secret; the caller's env object
+    // stays as it was handed in.
+    const input: UpdateInput = { ...rawInput, env: { ...rawInput.env } };
     const slug = input.slug;
     let currentStep: UpdateStep = 'lookup_app';
     const rollback = new RollbackStack();
@@ -103,6 +115,7 @@ export class LifecycleUpdate {
           id: true,
           version: true,
           installDir: true,
+          manifestSnapshot: true,
           ports: { select: { port: true }, where: { processName: 'default' } },
         },
       });
@@ -124,7 +137,9 @@ export class LifecycleUpdate {
       backupDir = `${installDir}.backup`;
       port = app.ports[0]?.port ?? null;
 
-      // 2 — validate new manifest
+      // 2 — validate new manifest. play-vivo (AC-pv-25): an invalid
+      // declaration is refused here, naming the field, before `pm2_stop` —
+      // the previous version never stops running.
       currentStep = 'validate_manifest';
       const manifest = parseManifest(input.manifest);
       toVersion = manifest.parsed.version;
@@ -212,8 +227,19 @@ export class LifecycleUpdate {
         }
       }
 
-      // 10 — write .env
+      // 10 — write .env. play-vivo (AC-pv-27): the app keeps the background
+      // secret it already had — from the env handed in or, when the caller
+      // did not pass it, from the previous `.env` now in the backup. An app
+      // installed before the background engine receives one here.
       currentStep = 'write_env';
+      if (this.deps.background) {
+        if (!input.env[PLAY_BACKGROUND_SECRET]) {
+          const previousEnv = await readEnvFile(join(backupDir, '.env')).catch(() => null);
+          input.env[PLAY_BACKGROUND_SECRET] =
+            previousEnv?.values[PLAY_BACKGROUND_SECRET] || generateBackgroundSecret(slug);
+        }
+        input.env[PLAY_BACKGROUND_URL] = backgroundApiUrl(this.deps.background.corePort);
+      }
       await this.deps.envWriter.write({
         path: join(installDir, '.env'),
         values: input.env,
@@ -247,8 +273,17 @@ export class LifecycleUpdate {
         timeoutMs: Math.min(input.readyTimeoutMs ?? 30_000, 30_000),
       });
 
-      // 13 — finalize: update apps row + drop backup
+      // 13 — finalize: apply the declaration diff, update apps row + drop
+      // backup. play-vivo (AC-pv-26): the schedules follow the new manifest
+      // (new appears, removed goes with its runs kept, changed changes) in
+      // one transaction, before the row says the new version is live — a
+      // failure here restores the backup with the old schedules intact.
       currentStep = 'finalize';
+      if (this.deps.background) {
+        await this.deps.background.declarations.sync({ id: app.id.toString(), slug }, manifest.declarations, {
+          previous: previousDeclarations(app.manifestSnapshot),
+        });
+      }
       await this.deps.prisma.app.update({
         where: { id: app.id },
         data: {
@@ -277,23 +312,32 @@ export class LifecycleUpdate {
       });
       return { ok: true, slug, fromVersion, toVersion };
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
+      const backgroundSecret = input.env[PLAY_BACKGROUND_SECRET];
+      const errorMessage = redactBackgroundSecret(
+        err instanceof Error ? err.message : String(err),
+        backgroundSecret,
+      );
       const rb = await rollback.rollback();
       const restored = rb.ran.includes('restore_backup') && rb.errors.every((e) => e.name !== 'restore_backup');
+      // A refused manifest changed nothing: the previous version kept running.
+      const refused = currentStep === 'validate_manifest';
 
       this.deps.audit.log({
         appId,
         appSlug: slug,
         action: 'update',
         actorUserId: input.actorUserId,
-        result: 'partial',
+        result: refused ? 'fail' : 'partial',
         errorMessage,
         metadata: {
           failed_step: currentStep,
           from_version: fromVersion,
           attempted_to_version: toVersion,
           rolled_back: rb.ran,
-          rollback_errors: rb.errors.map((e) => ({ name: e.name, error: String(e.error) })),
+          rollback_errors: rb.errors.map((e) => ({
+            name: e.name,
+            error: redactBackgroundSecret(String(e.error), backgroundSecret),
+          })),
           restored,
         },
       });
@@ -309,6 +353,16 @@ export class LifecycleUpdate {
   }
 }
 
+/** The declarations of the version being replaced, or null when its snapshot no longer parses. */
+function previousDeclarations(snapshot: unknown): ManifestDeclarations | null {
+  if (!snapshot || typeof snapshot !== 'object') return null;
+  try {
+    return parseManifest(snapshot as Record<string, unknown>).declarations;
+  } catch {
+    return null;
+  }
+}
+
 async function pathExists(p: string): Promise<boolean> {
   try {
     await stat(p);
@@ -321,4 +375,8 @@ async function pathExists(p: string): Promise<boolean> {
 function truncate(s: string): string {
   if (s.length <= 4096) return s;
   return s.slice(0, 4096) + '\n…(truncated)';
+}
+
+function redactBackgroundSecret(text: string, secret: string | undefined): string {
+  return secret ? text.split(secret).join('***') : text;
 }

@@ -23,12 +23,37 @@ export async function buildCliServices(config: CliConfig): Promise<CliServicesHa
   });
   const pm2 = await createPm2Client();
 
+  const services = buildServices(buildCliServicesOptions(config, { prisma, pm2Client: pm2 }));
+
+  return {
+    services,
+    async shutdown() {
+      pm2.disconnect();
+      await prisma.$disconnect();
+    },
+  };
+}
+
+/** The production options for `buildServices`, from the CLI config and its live clients. */
+export function buildCliServicesOptions(
+  config: CliConfig,
+  clients: Pick<BuildServicesOptions, 'prisma' | 'pm2Client'>,
+): BuildServicesOptions {
   const buildOpts: BuildServicesOptions = {
-    prisma,
-    pm2Client: pm2,
+    prisma: clients.prisma,
+    pm2Client: clients.pm2Client,
     installRoot: config.installRoot,
     downloader: new LocalSourceDownloader(),
     extractor: new TarExtractor(),
+    // banco-do-app: the server the apps' databases live on, and the one
+    // database none of them may touch.
+    playDatabaseUrl: config.databaseUrl,
+    // play-vivo: the port the apps' schedules and queues call back on
+    // (PLAY_BACKGROUND_URL) and the one the port allocator must never hand to
+    // an app. loadCliConfig reads it from the merged .env; without this,
+    // services.ts fell back to process.env and then 5181, so an override that
+    // lived only in .env gave apps the wrong core URL.
+    corePort: config.internalApiPort,
   };
 
   // auth-servico-embarcado Phase 1: both URLs come from the `.env` that
@@ -63,13 +88,5 @@ export async function buildCliServices(config: CliConfig): Promise<CliServicesHa
     }
   }
 
-  const services = buildServices(buildOpts);
-
-  return {
-    services,
-    async shutdown() {
-      pm2.disconnect();
-      await prisma.$disconnect();
-    },
-  };
+  return buildOpts;
 }

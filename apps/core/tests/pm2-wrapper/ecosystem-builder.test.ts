@@ -1,11 +1,17 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
+  PLAY_ONLY_ENV_KEYS,
   buildEcosystem,
+  readEcosystem,
   rewriteEcosystemEnv,
+  rewriteEcosystemWorkers,
+  shadowPlayOnlyEnv,
+  workerNameFromProcess,
+  workerProcessName,
   writeEcosystem,
 } from '../../src/pm2-wrapper/ecosystem-builder.js';
 
@@ -122,5 +128,145 @@ describe('rewriteEcosystemEnv (P1 — o env editado precisa chegar ao processo)'
   it('devolve null quando não há ecosystem para o app', () => {
     const root = mkdtempSync(join(tmpdir(), 'eco-none-'));
     expect(rewriteEcosystemEnv(root, 'inexistente', { FOO: 'bar' })).toBeNull();
+  });
+});
+
+// banco-do-app (RULE-bda-01, AC-bda-08) — PM2 builds the app's environment
+// from the core's with the ecosystem `env` on top, so an app without a
+// DATABASE_URL of its own ran with the Play's. The generated env shadows both
+// Play-only keys, at install and after every env edit.
+describe('Play-only keys never reach the app process', () => {
+  function envOf(path: string): Record<string, string> {
+    const eco = JSON.parse(
+      readFileSync(path, 'utf8').split('module.exports =')[1]!.trim().replace(/;$/, ''),
+    ) as { apps: Array<{ env: Record<string, string>; filter_env?: unknown }> };
+    expect(eco.apps[0]!.filter_env).toBeUndefined();
+    return eco.apps[0]!.env;
+  }
+
+  it('AC-bda-08: an app without a database gets empty values, which win over the inherited ones', () => {
+    const eco = buildEcosystem(baseInput, '/opt/aioson/play-online');
+    expect(eco.apps[0].env).toMatchObject({ DATABASE_URL: '', PLAY_DB_ADMIN_URL: '' });
+    expect(PLAY_ONLY_ENV_KEYS).toEqual(['DATABASE_URL', 'PLAY_DB_ADMIN_URL']);
+  });
+
+  it("AC-bda-08: an app's own DATABASE_URL is kept; the administrator URL never is", () => {
+    const eco = buildEcosystem(
+      {
+        ...baseInput,
+        env: { ...baseInput.env, DATABASE_URL: 'mysql://app:pw@127.0.0.1:3306/aioson_app_demo', PLAY_DB_ADMIN_URL: 'mysql://root:x@db/' },
+      },
+      '/opt/aioson/play-online',
+    );
+    expect(eco.apps[0].env.DATABASE_URL).toBe('mysql://app:pw@127.0.0.1:3306/aioson_app_demo');
+    expect(eco.apps[0].env.PLAY_DB_ADMIN_URL).toBe('');
+  });
+
+  it('AC-bda-08: the shadow survives a rewrite of the env by the editor', () => {
+    const root = mkdtempSync(join(tmpdir(), 'eco-shadow-'));
+    writeEcosystem(root, 'demo', buildEcosystem(baseInput, root));
+
+    const withoutDatabase = envOf(rewriteEcosystemEnv(root, 'demo', { FOO: 'bar' })!);
+    expect(withoutDatabase).toMatchObject({ FOO: 'bar', DATABASE_URL: '', PLAY_DB_ADMIN_URL: '' });
+
+    const withDatabase = envOf(
+      rewriteEcosystemEnv(root, 'demo', { FOO: 'bar', DATABASE_URL: 'mysql://app:pw@h:3306/d' })!,
+    );
+    expect(withDatabase.DATABASE_URL).toBe('mysql://app:pw@h:3306/d');
+    expect(withDatabase.PLAY_DB_ADMIN_URL).toBe('');
+  });
+
+  it('shadowPlayOnlyEnv does not touch the caller object', () => {
+    const env = { FOO: 'bar' };
+    shadowPlayOnlyEnv(env);
+    expect(env).toEqual({ FOO: 'bar' });
+  });
+});
+
+describe('workers declarados (CAP-pv-app-workers, AC-pv-37)', () => {
+  const withWorkers = {
+    ...baseInput,
+    env: { ...baseInput.env, DATABASE_URL: 'file:./app.db' },
+    workers: [
+      { name: 'probe-worker', command: 'node worker.mjs --queue jobs', memory: '128M' },
+      { name: 'mailer', command: 'node mailer.mjs', memory: '256M' },
+    ],
+  };
+
+  it('AC-pv-37: o principal vem primeiro e cada worker é um processo próprio, sem PORT', () => {
+    const eco = buildEcosystem(withWorkers, '/opt/aioson/play-online');
+    expect(eco.apps.map((app) => app.name)).toEqual([
+      'demo',
+      'demo.worker.probe-worker',
+      'demo.worker.mailer',
+    ]);
+    expect(eco.apps[0].env.PORT).toBe('3300');
+    const worker = eco.apps[1]!;
+    expect(worker.env).not.toHaveProperty('PORT');
+    expect(worker.env.NODE_ENV).toBe('production');
+    expect(worker.env.DATABASE_URL).toBe('file:./app.db');
+    expect(worker.env.PLAY_DB_ADMIN_URL).toBe('');
+    expect(worker.cwd).toBe(baseInput.cwd);
+    expect(worker.script).toBe('node');
+    expect(worker.args).toEqual(['worker.mjs', '--queue', 'jobs']);
+    expect(worker.autorestart).toBe(true);
+  });
+
+  it('AC-pv-37: memória da declaração e logs próprios do worker', () => {
+    const eco = buildEcosystem(withWorkers, '/opt/aioson/play-online');
+    const worker = eco.apps[1]!;
+    expect(worker.max_memory_restart).toBe('128M');
+    expect(worker.out_file.replace(/\\/g, '/')).toBe(
+      '/opt/aioson/play-online/logs/demo/workers/probe-worker/stdout.log',
+    );
+    expect(worker.error_file.replace(/\\/g, '/')).toBe(
+      '/opt/aioson/play-online/logs/demo/workers/probe-worker/stderr.log',
+    );
+    expect(eco.apps[0].max_memory_restart).toBe('512M');
+  });
+
+  it('sem workers o ecosystem tem só o principal', () => {
+    expect(buildEcosystem(baseInput, '/opt/aioson/play-online').apps).toHaveLength(1);
+  });
+
+  it('nome do processo do worker vai e volta', () => {
+    expect(workerProcessName('demo', 'probe-worker')).toBe('demo.worker.probe-worker');
+    expect(workerNameFromProcess('demo', 'demo.worker.probe-worker')).toBe('probe-worker');
+    expect(workerNameFromProcess('demo', 'demo')).toBeNull();
+    expect(workerNameFromProcess('demo', 'demo-2.worker.x')).toBeNull();
+  });
+
+  it('writeEcosystem cria o diretório de logs de cada worker', () => {
+    const root = mkdtempSync(join(tmpdir(), 'eco-workers-'));
+    writeEcosystem(root, 'demo', buildEcosystem(withWorkers, root));
+    expect(existsSync(join(root, 'logs', 'demo', 'workers', 'probe-worker'))).toBe(true);
+    expect(existsSync(join(root, 'logs', 'demo', 'workers', 'mailer'))).toBe(true);
+  });
+
+  it('AC-pv-37: a reescrita do env chega a todos os processos e nenhum worker ganha PORT', () => {
+    const root = mkdtempSync(join(tmpdir(), 'eco-workers-'));
+    writeEcosystem(root, 'demo', buildEcosystem(withWorkers, root));
+    rewriteEcosystemEnv(root, 'demo', { NODE_ENV: 'production', FEATURE: 'on', PORT: '9999' });
+    const eco = readEcosystem(root, 'demo')!;
+    expect(eco.apps).toHaveLength(3);
+    expect(eco.apps[0].env.PORT).toBe('3300');
+    for (const worker of eco.apps.slice(1)) {
+      expect(worker.env.FEATURE).toBe('on');
+      expect(worker.env).not.toHaveProperty('PORT');
+      expect(worker.env.DATABASE_URL).toBe('');
+    }
+    expect(eco.apps[1]!.max_memory_restart).toBe('128M');
+  });
+
+  it('rewriteEcosystemWorkers troca os workers e mantém o principal', () => {
+    const root = mkdtempSync(join(tmpdir(), 'eco-workers-'));
+    writeEcosystem(root, 'demo', buildEcosystem(baseInput, root));
+    rewriteEcosystemWorkers(root, 'demo', [{ name: 'late', command: 'node late.mjs', memory: '64M' }]);
+    const eco = readEcosystem(root, 'demo')!;
+    expect(eco.apps.map((app) => app.name)).toEqual(['demo', 'demo.worker.late']);
+    expect(eco.apps[0].args).toEqual(['run', 'start']);
+    expect(eco.apps[1]!.env).not.toHaveProperty('PORT');
+    expect(eco.apps[1]!.env.NODE_ENV).toBe('production');
+    expect(rewriteEcosystemWorkers(root, 'ghost', [])).toBeNull();
   });
 });

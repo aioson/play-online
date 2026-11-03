@@ -43,7 +43,7 @@ describe('WizardStateMachine', () => {
   });
 
   it('allows cancel from any pre-terminal step', () => {
-    const cancellable: WizardStep[] = ['url', 'envs', 'auth', 'review', 'installing', 'error'];
+    const cancellable: WizardStep[] = ['url', 'envs', 'database', 'auth', 'review', 'installing', 'error'];
     for (const step of cancellable) {
       expect(canTransition(step, 'cancel')).toBe('cancelled');
     }
@@ -89,5 +89,37 @@ describe('WizardStateMachine', () => {
   it('installing step transitions to done, error, or cancelled only', () => {
     const actions = allowedActions('installing');
     expect(actions.sort()).toEqual(['cancel', 'complete', 'fail']);
+  });
+
+  // banco-do-app (CAP-bda-wizard-step, AC-bda-01, AC-bda-02).
+  it('AC-bda-01: a session with a database goes envs → database → auth → review', () => {
+    let current: WizardStep = 'envs';
+    current = canTransition(current, 'database')!;
+    expect(current).toBe('database');
+    current = canTransition(current, 'advance')!;
+    expect(current).toBe('auth');
+    current = canTransition(current, 'advance')!;
+    expect(current).toBe('review');
+  });
+
+  it('AC-bda-01: an embedded-auth app skips from the database step straight to review', () => {
+    expect(canTransition('database', 'skip_auth')).toBe('review');
+  });
+
+  it('AC-bda-02: without a database the transitions of envs are the ones of today', () => {
+    expect(canTransition('envs', 'advance')).toBe('auth');
+    expect(canTransition('envs', 'skip_auth')).toBe('review');
+    // Nothing reaches the database step except its own action.
+    for (const step of ['url', 'auth', 'review', 'installing', 'error'] as WizardStep[]) {
+      expect(canTransition(step, 'database')).toBeNull();
+    }
+  });
+
+  it('the database step allows exactly advance, skip_auth and cancel', () => {
+    expect(allowedActions('database').sort()).toEqual(['advance', 'cancel', 'skip_auth']);
+    expect(allowedActions('envs').sort()).toEqual(['advance', 'cancel', 'database', 'skip_auth']);
+    expect(canTransition('database', 'cancel')).toBe('cancelled');
+    expect(canTransition('database', 'start_install')).toBeNull();
+    expect(isTerminal('database')).toBe(false);
   });
 });

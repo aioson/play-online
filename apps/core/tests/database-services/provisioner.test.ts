@@ -8,6 +8,7 @@ import {
   MANAGED_DB_PORT_RANGE,
   ManagedDatabasePortExhaustedError,
   ManagedDatabaseProvisioner,
+  removeManagedDatabase,
 } from '../../src/database-services/index.js';
 import type { DockerCommandRunner } from '../../src/docker/index.js';
 
@@ -440,5 +441,70 @@ describe('ManagedDatabaseProvisioner', () => {
     await expect(provisioner.ensureInternalEnvironment()).resolves.toBe(11n);
 
     expect(environment.create).toHaveBeenCalledOnce();
+  });
+});
+
+// banco-do-app (CAP-bda-uninstall, AC-bda-12) — one removal for the
+// destructive action of the databases router and for the uninstall.
+describe('removeManagedDatabase', () => {
+  const APP_DATABASE = { serviceId: 23n, containerRef: 'aioson-db-flow-deck-db', volumeName: 'aioson-db-flow-deck-db-data', appId: 7n };
+
+  function removalPrisma() {
+    return {
+      service: { delete: vi.fn().mockResolvedValue({}), update: vi.fn().mockResolvedValue({}) },
+    } as unknown as PrismaClient & { service: { delete: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> } };
+  }
+
+  function dockerFailing(stderr: string): DockerCommandRunner {
+    return {
+      run: vi.fn(async () => {
+        throw Object.assign(new Error(`Command failed: docker\n${stderr}`), { stderr });
+      }),
+    };
+  }
+
+  it('AC-bda-12: an app database deleted for good loses container, volume and record', async () => {
+    const prisma = removalPrisma();
+    const dockerRunner = makeDockerRunner();
+
+    await expect(removeManagedDatabase(prisma, dockerRunner, APP_DATABASE, 'delete')).resolves.toEqual({ status: 'archived', recordRemoved: true });
+
+    expect(dockerRunner.run).toHaveBeenNthCalledWith(1, ['rm', '-f', 'aioson-db-flow-deck-db'], { timeoutMs: 60_000 });
+    expect(dockerRunner.run).toHaveBeenNthCalledWith(2, ['volume', 'rm', 'aioson-db-flow-deck-db-data'], { timeoutMs: 60_000 });
+    expect(prisma.service.delete).toHaveBeenCalledWith({ where: { id: 23n } });
+    expect(prisma.service.update).not.toHaveBeenCalled();
+  });
+
+  it('cleanup keeps the volume, and a PaaS database keeps its archived record', async () => {
+    const prisma = removalPrisma();
+    const dockerRunner = makeDockerRunner();
+
+    await expect(removeManagedDatabase(prisma, dockerRunner, APP_DATABASE, 'cleanup')).resolves.toEqual({ status: 'stopped', recordRemoved: false });
+    expect(dockerRunner.run).toHaveBeenCalledTimes(1);
+
+    await expect(removeManagedDatabase(prisma, dockerRunner, { ...APP_DATABASE, appId: null }, 'delete')).resolves.toEqual({ status: 'archived', recordRemoved: false });
+    expect(prisma.service.update).toHaveBeenLastCalledWith({ where: { id: 23n }, data: { status: 'archived' } });
+    expect(prisma.service.delete).not.toHaveBeenCalled();
+  });
+
+  it('a container and a volume already gone count as removed, so a second attempt finishes the first', async () => {
+    const prisma = removalPrisma();
+    const gone: DockerCommandRunner = {
+      run: vi.fn(async (args: string[]) => {
+        const stderr = args[0] === 'rm' ? 'Error response from daemon: No such container: aioson-db-flow-deck-db' : 'Error response from daemon: get aioson-db-flow-deck-db-data: no such volume';
+        throw Object.assign(new Error(`Command failed: docker ${args.join(' ')}\n${stderr}`), { stderr });
+      }),
+    };
+
+    await expect(removeManagedDatabase(prisma, gone, APP_DATABASE, 'delete')).resolves.toEqual({ status: 'archived', recordRemoved: true });
+    expect(prisma.service.delete).toHaveBeenCalledOnce();
+  });
+
+  it('any other Docker failure stops the removal with the record still there', async () => {
+    const prisma = removalPrisma();
+
+    await expect(removeManagedDatabase(prisma, dockerFailing('Cannot connect to the Docker daemon at unix:///var/run/docker.sock'), APP_DATABASE, 'delete')).rejects.toThrow(/Cannot connect/);
+    expect(prisma.service.delete).not.toHaveBeenCalled();
+    expect(prisma.service.update).not.toHaveBeenCalled();
   });
 });

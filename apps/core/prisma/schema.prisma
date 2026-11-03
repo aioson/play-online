@@ -111,6 +111,57 @@ enum AuditAction {
   panel_provisioned
   panel_provision_rejected
   install_denied_quota
+  // licenca-por-workspace Phase 1 (CAP-lpw-workspace-binding, AC-lpw-09,
+  // AC-lpw-14) — o vínculo com o workspace e a revogação de sessão do
+  // co-administrador mudam quem entra no painel, então a trilha precisa
+  // distinguir os três desfechos: o vínculo que o aioson.com aceitou, o que
+  // ele recusou (ou a rede derrubou, sem gravar nada) e a sessão cortada
+  // pelo dono da instalação.
+  panel_workspace_linked
+  panel_workspace_link_failed
+  panel_session_revoked
+  // gateway-ia-central Phase 2 (CAP-gic-revocation, CAP-gic-owner-state).
+  ai_credential_revoked
+  ai_credential_revoke_failed
+  ai_credential_revoke_abandoned
+  ai_platform_reconnected
+  // banco-do-app (AC-bda-15) — the Play created an app's database, applied
+  // the app's migrations to it, or removed it. The row names the app and the
+  // database, never the password.
+  app_database_create
+  app_database_migrate
+  app_database_remove
+  // play-vivo (RULE-pv-12, AC-pv-45) — an owner action on background work:
+  // pause/resume/run now on a schedule or system task, cancel/retry a run,
+  // empty a queue, restart a worker, change limits. `metadata.object`,
+  // `metadata.action` and the target say which; emptying records `count`.
+  background_owner_action
+  // bancos-gerenciados (F15, RULE-bgr-07, AC-bgr-11, AC-bgr-38) — who, when
+  // and the target (database, Redis prefix or server) of every write-side
+  // action of the workbenches and of the database servers. Never the SQL,
+  // never row values, never a password, never the server's error message.
+  db_write_unlock
+  db_workbench_write
+  db_workbench_ddl
+  db_workbench_cells_apply
+  db_export
+  db_dump_create
+  db_database_create
+  db_database_drop
+  db_user_create
+  db_user_change
+  db_user_drop
+  redis_ttl_change
+  redis_key_delete
+  redis_console_write
+  redis_flush
+  db_server_install
+  db_server_restart
+  db_server_uninstall
+  db_server_password_change
+  db_server_maxmemory_change
+  app_redis_create
+  app_redis_remove
 }
 
 enum AuditResult {
@@ -154,6 +205,9 @@ enum CertJobStatus {
 enum WizardStep {
   url
   envs
+  // banco-do-app (CAP-bda-wizard-step) — only sessions whose build needs a
+  // database pass through it, between Envs and Auth.
+  database
   auth
   review
   installing
@@ -333,6 +387,14 @@ model Installation {
   totpSecretAuthTag   String?   @map("totp_secret_auth_tag") @db.VarChar(64)
   totpEnabledAt       DateTime? @map("totp_enabled_at")
 
+  // licenca-por-workspace Phase 1 (CAP-lpw-workspace-binding, AC-lpw-09) — o
+  // workspace do aioson.com a que esta instalação está vinculada. NULL é
+  // "instalação sem workspace", o estado de toda linha anterior à feature.
+  // Coluna própria de propósito: até aqui o vínculo era gravado como o atalho
+  // `ws:<projectId>` por cima de `vpsHostname`, o que apagava a identificação
+  // da máquina (RULE-lpw-07).
+  projectId String? @map("project_id") @db.VarChar(64)
+
   recoveryCodes PanelRecoveryCode[]
 
   @@map("installations")
@@ -406,11 +468,25 @@ model App {
   /// `null` — which reads as "the install did not know the pricing", never as
   /// free.
   catalogPricing        String?            @map("catalog_pricing") @db.VarChar(8)
-  isSiteApp             Boolean          @default(false) @map("is_site_app")
+  /// gateway-ia-central Phase 2 (CAP-gic-owner-state). What the last attempt
+  /// to get this app a platform-AI credential concluded: `issued`,
+  /// `no_credential` (the gateway did not answer in time), `not_served` (the
+  /// operator does not serve this app), `refused` or `not_linked`. `NULL`
+  /// means nobody ever asked — every app installed before this feature.
+  /// The credential itself lives only in the app's `.env`, never here.
+  aiPlatformState       String?            @map("ai_platform_state") @db.VarChar(32)
+  isSiteApp            Boolean          @default(false) @map("is_site_app")
   widgetEnabled         Boolean          @default(true) @map("widget_enabled")
   displayOrder          Int              @default(0) @map("display_order")
   displayIcon           String?          @map("display_icon") @db.VarChar(64)
   displayColor          String?          @map("display_color") @db.VarChar(7)
+  /// play-vivo (CAP-pv-app-limits, RULE-pv-08, BR-pv-13). The app's
+  /// background limits: how many schedules it may keep active, the shortest
+  /// interval a schedule may fire at, and how many of its runs go at once.
+  /// The defaults are what every app installed before this feature gets.
+  bgMaxSchedules        Int              @default(10) @map("bg_max_schedules")
+  bgMinIntervalMinutes  Int              @default(1) @map("bg_min_interval_minutes")
+  bgMaxConcurrentRuns   Int              @default(2) @map("bg_max_concurrent_runs")
   installedAt           DateTime         @default(now()) @map("installed_at")
   lastStartedAt         DateTime?        @map("last_started_at")
   updatedAt             DateTime         @updatedAt @map("updated_at")
@@ -427,6 +503,18 @@ model App {
   service         Service?
   // Refoundation Phase 4 (CAP-refound-managed-db).
   databases       DatabaseService[]
+  // banco-do-app (RULE-bda-02): at most one database per app.
+  appDatabase     AppDatabase?
+  appRedis        AppRedis?
+  // play-vivo (CAP-pv-run-engine): schedules go with the app; runs keep the
+  // history with `app_id = NULL` and the copied `app_slug`.
+  backgroundSchedules BackgroundSchedule[]
+  backgroundRuns      BackgroundRun[]
+  // play-vivo (CAP-pv-app-workers): declared workers go with the app.
+  backgroundWorkers   BackgroundWorker[]
+  // play-vivo (CAP-pv-app-queues): declared queues and their items go with the app.
+  backgroundQueues     BackgroundQueue[]
+  backgroundQueueItems BackgroundQueueItem[]
 
   @@index([status])
   @@index([updatedAt(sort: Desc)])
@@ -932,7 +1020,18 @@ model InstallSession {
   // end of the install. NULL = the session did not come from the Catálogo.
   // A record, never an entitlement (RULE-cloud-01).
   catalogPricing        String?      @map("catalog_pricing") @db.VarChar(8)
-  resourceEstimate      Json?        @map("resource_estimate")
+  // gateway-ia-central Phase 2: the outcome of the AI step of this install,
+  // copied to App.aiPlatformState when the install finishes.
+  aiPlatformState       String?      @map("ai_platform_state") @db.VarChar(32)
+  // banco-do-app (CAP-bda-wizard-step): what `prepare` decided for a build
+  // that needs a database — `play_server` (the Play creates it) or `external`
+  // (the owner brings a tested connection) — and the engine of the database
+  // the app will get. NULL = the build needs no database.
+  databasePlan          String?      @map("database_plan") @db.VarChar(16)
+  databaseEngine        String?      @map("database_engine") @db.VarChar(16)
+  /// bancos-gerenciados (CAP-bgr-redis-app): `managed`, `install` or `external`; NULL without Redis.
+  redisPlan             String?      @map("redis_plan") @db.VarChar(16)
+  resourceEstimate     Json?        @map("resource_estimate")
   ownerUserId           String       @map("owner_user_id") @db.VarChar(64)
   tarballPath           String?      @map("tarball_path") @db.VarChar(512)
   tarballChecksum       String?      @map("tarball_checksum") @db.VarChar(128)
@@ -950,6 +1049,69 @@ model InstallSession {
   @@index([appSlug, step])
   @@index([step])
   @@map("install_sessions")
+}
+
+/// banco-do-app (CAP-bda-provision, RULE-bda-02) — the one database an app
+/// has. `play_server`: the Play created `database_name` and `username` on its
+/// own server and removes both on uninstall. `external`: a connection the owner
+/// brought and the Play never drops. The password lives only in the app's
+/// `.env`; nothing here can reach the database without it.
+model AppDatabase {
+  id           BigInt   @id @default(autoincrement())
+  appId        BigInt   @unique @map("app_id")
+  kind         String   @db.VarChar(16)
+  engine       String   @db.VarChar(16)
+  databaseName String   @map("database_name") @db.VarChar(128)
+  username     String   @db.VarChar(128)
+  host         String   @db.VarChar(255)
+  port         Int
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@map("app_databases")
+}
+
+/// bancos-gerenciados (CAP-bgr-redis-app, RULE-bgr-13) — the app's Redis: a
+/// user named after the slug on the two Redis servers the Play installed
+/// (`managed`, reaching only `{slug}:*`), or the host of an external Redis.
+/// Never the password: that lives in the app's `.env` alone.
+model AppRedis {
+  id        BigInt   @id @default(autoincrement())
+  appId     BigInt   @unique @map("app_id")
+  kind      String   @db.VarChar(16)
+  prefix    String   @db.VarChar(80)
+  username  String   @db.VarChar(64)
+  host      String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@map("app_redis")
+}
+
+/// gateway-ia-central Phase 2 (CAP-gic-revocation, RULE-gic-09) — a platform
+/// AI credential whose revocation did not get a confirmation from the gateway
+/// yet. The uninstall (or the failed/cancelled install) already happened; this
+/// row is the promise to keep asking every 10 minutes for up to 24 hours.
+/// The credential is kept encrypted with the core's own secret, the same
+/// scheme as the wizard form data — it is the only way to revoke it later,
+/// because the gateway revokes by the credential itself.
+model PendingAiRevocation {
+  id                  BigInt   @id @default(autoincrement())
+  appSlug             String   @map("app_slug") @db.VarChar(64)
+  gatewayUrl          String   @map("gateway_url") @db.VarChar(512)
+  credentialEncrypted String   @map("credential_encrypted") @db.Text
+  credentialIv        String   @map("credential_iv") @db.VarChar(32)
+  credentialAuthTag   String   @map("credential_auth_tag") @db.VarChar(32)
+  attempts            Int      @default(0)
+  firstFailedAt       DateTime @default(now()) @map("first_failed_at")
+  nextAttemptAt       DateTime @map("next_attempt_at")
+  lastError           String?  @map("last_error") @db.Text
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  @@index([nextAttemptAt])
+  @@map("pending_ai_revocations")
 }
 
 /// SSE events persisted for wizard resume (Phase 4 / Slice 39).
@@ -1068,4 +1230,332 @@ model PortalConfig {
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   @@map("portal_config")
+}
+
+/// play-vivo (CAP-pv-run-engine, RULE-pv-01) — what is due and when. One row
+/// per Play system task (`origin = system`, no app) or per schedule an app
+/// declared (`origin = app`). `schedule_key` is the stable identity the boot
+/// and the declaration sync upsert by: `system:<name>` or `app:<app_id>:<name>`.
+/// The engine reads the cursor `last_scheduled_for` to find the occurrences
+/// due since the last beat; `next_run_at` is only for display. Policies,
+/// origins and statuses are the string unions of `src/background/types.ts`.
+model BackgroundSchedule {
+  id               BigInt    @id @default(autoincrement())
+  scheduleKey      String    @unique @map("schedule_key") @db.VarChar(160)
+  appId            BigInt?   @map("app_id")
+  origin           String    @db.VarChar(16)
+  name             String    @db.VarChar(64)
+  route            String?   @db.VarChar(512)
+  method           String    @default("POST") @db.VarChar(8)
+  cron             String    @db.VarChar(128)
+  every            String?   @db.VarChar(16)
+  timezone         String    @db.VarChar(64)
+  timeoutSeconds   Int       @default(60) @map("timeout_seconds")
+  missedPolicy     String    @default("catch_up_once") @map("missed_policy") @db.VarChar(16)
+  overlapPolicy    String    @default("skip") @map("overlap_policy") @db.VarChar(16)
+  paused           Boolean   @default(false)
+  pausedReason     String?   @map("paused_reason") @db.VarChar(32)
+  declaredOrder    Int       @default(0) @map("declared_order")
+  lastScheduledFor DateTime? @map("last_scheduled_for")
+  nextRunAt        DateTime? @map("next_run_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  app  App?            @relation(fields: [appId], references: [id], onDelete: Cascade)
+  runs BackgroundRun[]
+
+  @@index([appId])
+  @@index([paused, nextRunAt])
+  @@map("background_schedules")
+}
+
+// play-vivo (CAP-pv-app-workers, RULE-pv-07, AC-pv-37, AC-pv-38) — one row
+// per worker the app's manifest declares. `desired_state` is what the owner
+// (or the app lifecycle) wants; `state` is what the supervisor observed and
+// `state_reason` why (e.g. `crash_loop`). Goes with the app (Cascade).
+model BackgroundWorker {
+  id             BigInt    @id @default(autoincrement())
+  appId          BigInt    @map("app_id")
+  name           String    @db.VarChar(64)
+  command        String    @db.VarChar(512)
+  memory         String    @default("256M") @db.VarChar(8)
+  source         String    @default("workers") @db.VarChar(16)
+  declaredOrder  Int       @default(0) @map("declared_order")
+  desiredState   String    @default("running") @map("desired_state") @db.VarChar(16)
+  state          String    @default("stopped") @db.VarChar(16)
+  stateReason    String?   @map("state_reason") @db.VarChar(32)
+  stateChangedAt DateTime? @map("state_changed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  app App @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@unique([appId, name])
+  @@map("background_workers")
+}
+
+// play-vivo (CAP-pv-app-queues, RULE-pv-13, AC-pv-33, AC-pv-35) — one row
+// per queue the app's manifest declares, with its consumer (`route` + path or
+// `worker` + name). `paused` is the owner's: a paused queue accepts items and
+// delivers none. Goes with the app (Cascade).
+model BackgroundQueue {
+  id             BigInt    @id @default(autoincrement())
+  appId          BigInt    @map("app_id")
+  name           String    @db.VarChar(64)
+  consumerKind   String    @map("consumer_kind") @db.VarChar(8)
+  consumerTarget String    @map("consumer_target") @db.VarChar(512)
+  declaredOrder  Int       @default(0) @map("declared_order")
+  paused         Boolean   @default(false)
+  pausedAt       DateTime? @map("paused_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  app   App                   @relation(fields: [appId], references: [id], onDelete: Cascade)
+  items BackgroundQueueItem[]
+
+  @@unique([appId, name])
+  @@map("background_queues")
+}
+
+// play-vivo (CAP-pv-app-queues, AC-pv-33) — an item published by the app.
+// `status` is `waiting`, `leased` (delivered to a route or claimed by a
+// worker until `lease_expires_at`) or `dead` (failed after 3 retries). An
+// acknowledged item is deleted. Goes with its queue and with the app.
+// `payload` is `@db.Text` here because this file also generates the Postgres
+// schema (gen-postgres-schema.mjs only swaps the provider, and Postgres has no
+// MediumText); the MySQL migration declares the column MEDIUMTEXT so it holds
+// the 256 KiB publish cap. Prisma reads and writes either as a plain String.
+model BackgroundQueueItem {
+  id             BigInt    @id @default(autoincrement())
+  queueId        BigInt    @map("queue_id")
+  appId          BigInt    @map("app_id")
+  payload        String    @db.Text
+  status         String    @default("waiting") @db.VarChar(16)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime  @default(now()) @map("next_attempt_at")
+  leaseToken     String?   @map("lease_token") @db.VarChar(64)
+  leaseExpiresAt DateTime? @map("lease_expires_at")
+  lastError      String?   @map("last_error") @db.VarChar(1024)
+  failedAt       DateTime? @map("failed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  queue BackgroundQueue @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  app   App             @relation(fields: [appId], references: [id], onDelete: Cascade)
+
+  @@index([queueId, status, nextAttemptAt])
+  @@index([appId])
+  @@index([status, leaseExpiresAt])
+  @@map("background_queue_items")
+}
+
+/// play-vivo (CAP-pv-run-engine, RULE-pv-11) — one execution of a schedule.
+/// `dedup_key` (`s:<schedule_id>:<UTC minute>`) is unique so two beats in the
+/// same minute never materialize the same occurrence twice; manual runs and
+/// retries requested by the owner have their own key. A run keeps its history
+/// when the app or the schedule goes away (`SetNull`, `app_slug` and `name`
+/// copied). `attempt` counts from 1; a failure with attempts left waits in
+/// `retrying` until `next_attempt_at`.
+model BackgroundRun {
+  id              BigInt    @id @default(autoincrement())
+  scheduleId      BigInt?   @map("schedule_id")
+  appId           BigInt?   @map("app_id")
+  appSlug         String?   @map("app_slug") @db.VarChar(64)
+  origin          String    @db.VarChar(16)
+  name            String    @db.VarChar(64)
+  trigger         String    @map("triggered_by") @db.VarChar(16)
+  status          String    @db.VarChar(16)
+  dedupKey        String?   @unique @map("dedup_key") @db.VarChar(160)
+  scheduledFor    DateTime  @map("scheduled_for")
+  attempt         Int       @default(1)
+  maxAttempts     Int       @default(4) @map("max_attempts")
+  timeoutSeconds  Int       @default(60) @map("timeout_seconds")
+  startedAt       DateTime? @map("started_at")
+  finishedAt      DateTime? @map("finished_at")
+  durationMs      Int?      @map("duration_ms")
+  nextAttemptAt   DateTime? @map("next_attempt_at")
+  failureReason   String?   @map("failure_reason") @db.VarChar(32)
+  httpStatus      Int?      @map("http_status")
+  output          String?   @db.Text
+  outputTruncated Boolean   @default(false) @map("output_truncated")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  schedule BackgroundSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  app      App?                @relation(fields: [appId], references: [id], onDelete: SetNull)
+
+  @@index([status, nextAttemptAt])
+  @@index([scheduleId, status])
+  @@index([appId, createdAt(sort: Desc)])
+  @@index([createdAt(sort: Desc)])
+  @@map("background_runs")
+}
+
+/// play-vivo (CAP-pv-heartbeat) — one beat received (or a `boot` marker the
+/// core writes when it starts, or a `core_unreachable` line the CLI writes
+/// when the core did not answer). Kept 7 days by `runs_retention`.
+model HeartbeatBeat {
+  id                BigInt   @id @default(autoincrement())
+  source            String   @db.VarChar(16)
+  ok                Boolean  @default(true)
+  reason            String?  @db.VarChar(32)
+  receivedAt        DateTime @default(now()) @map("received_at")
+  responseMs        Int?     @map("response_ms")
+  due               Int      @default(0)
+  recovered         Int      @default(0)
+  skipped           Int      @default(0)
+  installationState String?  @map("installation_state") @db.VarChar(16)
+
+  @@index([receivedAt(sort: Desc)])
+  @@index([source, receivedAt])
+  @@map("heartbeat_beats")
+}
+
+/// bancos-gerenciados (RULE-bgr-26) — the workbench's own user on a database
+/// that has none limited to it: the `app_<slug>` the Repository channel
+/// created with the Play's credential. Created on first use through the
+/// server's administrator connection, granted on that one database only, kept
+/// encrypted with the core's secret, and dropped with the database. The
+/// workbench never connects with the Play's or the administrator's credential.
+model WorkbenchCredential {
+  id              BigInt   @id @default(autoincrement())
+  serverKey       String   @map("server_key") @db.VarChar(64)
+  databaseName    String   @map("database_name") @db.VarChar(128)
+  username        String   @db.VarChar(64)
+  secretEncrypted String   @map("secret_encrypted") @db.Text
+  secretIv        String   @map("secret_iv") @db.VarChar(32)
+  secretAuthTag   String   @map("secret_auth_tag") @db.VarChar(32)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@unique([serverKey, databaseName])
+  @@map("workbench_credentials")
+}
+
+/// bancos-gerenciados Phase 2 (RULE-bgr-04, AC-bgr-08) — the write seal one
+/// panel session opened on one target (`database`, `redis_prefix`,
+/// `server_view`) after reauthenticating. Valid for 10 minutes, only for that
+/// session (its `x-actor-user` header, hashed) and only on that target;
+/// "Voltar ao protegido" sets `revokedAt`.
+model WorkbenchWriteGrant {
+  id          BigInt    @id @default(autoincrement())
+  sessionHash String    @map("session_hash") @db.Char(64)
+  targetKind  String    @map("target_kind") @db.VarChar(16)
+  targetKey   String    @map("target_key") @db.VarChar(160)
+  actorUserId String    @map("actor_user_id") @db.VarChar(128)
+  grantedAt   DateTime  @default(now()) @map("granted_at")
+  expiresAt   DateTime  @map("expires_at")
+  revokedAt   DateTime? @map("revoked_at")
+
+  @@index([sessionHash, targetKind, targetKey])
+  @@index([expiresAt])
+  @@map("workbench_write_grants")
+}
+
+/// bancos-gerenciados Phase 2 (CAP-bgr-consultas-salvas, AC-bgr-13) — the
+/// workbench's library of queries, one per installation. `nameKey` is the
+/// lowercased name, UNIQUE. `sql` is `@db.Text` here because this file also
+/// generates the Postgres schema; the MySQL migration declares the column
+/// MEDIUMTEXT so it holds the 1 MB command limit.
+model SavedQuery {
+  id          BigInt   @id @default(autoincrement())
+  name        String   @db.VarChar(60)
+  nameKey     String   @unique @map("name_key") @db.VarChar(60)
+  databaseKey String   @map("database_key") @db.VarChar(96)
+  sql         String   @map("sql_text") @db.Text
+  createdBy   String   @map("created_by") @db.VarChar(128)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("saved_queries")
+}
+
+/// bancos-gerenciados Phase 3 (CAP-bgr-visao-servidor, RULE-bgr-19) — a
+/// database the server view created with no app. A database of an app never
+/// has a row here: it leaves only with the app's uninstall. `serverKey` names
+/// the server (`play` for the Play's own, `installed:<id>` from Phase 4).
+model StandaloneDatabase {
+  id        BigInt   @id @default(autoincrement())
+  serverKey String   @map("server_key") @db.VarChar(64)
+  name      String   @db.VarChar(64)
+  createdBy String   @map("created_by") @db.VarChar(128)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([serverKey, name])
+  @@map("standalone_databases")
+}
+
+/// bancos-gerenciados Phase 3 (CAP-bgr-dump, RULE-bgr-08, AC-bgr-17, AC-bgr-18)
+/// — a dump the Play wrote under `<root>/dumps`: before a removal of data, or
+/// for "Baixar dump" on the app card (`reason = download`, downloadable for 15
+/// minutes). Kept 7 days; the retention task deletes the file and sets
+/// `removedAt`. `targetKind` is `database`, `redis_prefix` or `redis_server`.
+model DatabaseDump {
+  id         BigInt    @id @default(autoincrement())
+  serverKey  String    @map("server_key") @db.VarChar(64)
+  targetKind String    @map("target_kind") @db.VarChar(16)
+  target     String    @db.VarChar(128)
+  appSlug    String?   @map("app_slug") @db.VarChar(64)
+  reason     String    @db.VarChar(24)
+  fileName   String    @map("file_name") @db.VarChar(255)
+  sizeBytes  BigInt    @map("size_bytes")
+  createdBy  String    @map("created_by") @db.VarChar(128)
+  createdAt  DateTime  @default(now()) @map("created_at")
+  removedAt  DateTime? @map("removed_at")
+
+  @@index([createdAt])
+  @@map("database_dumps")
+}
+
+/// bancos-gerenciados Phase 4 (CAP-bgr-servidores, RULE-bgr-10, RULE-bgr-12)
+/// — the database servers the panel knows: the panel's own (`serverKey =
+/// panel`, registered at boot with its engine and version, never stopped nor
+/// removed from the panel) and the ones the root helper installed
+/// (`postgresql`, `mysql`, `redis-cache`, `redis-queue`). The administrator
+/// credential the helper generated is kept encrypted with the core's secret.
+/// `state = removed` keeps the row and the data: reinstalling uses them again.
+model DatabaseServer {
+  id                   BigInt    @id @default(autoincrement())
+  serverKey            String    @unique @map("server_key") @db.VarChar(32)
+  engine               String    @db.VarChar(16)
+  packageName          String?   @map("package_name") @db.VarChar(64)
+  state                String    @db.VarChar(16)
+  version              String?   @db.VarChar(64)
+  port                 Int
+  unit                 String?   @db.VarChar(96)
+  dataDir              String?   @map("data_dir") @db.VarChar(255)
+  adminUser            String?   @map("admin_user") @db.VarChar(64)
+  adminSecretEncrypted String?   @map("admin_secret_encrypted") @db.Text
+  adminSecretIv        String?   @map("admin_secret_iv") @db.VarChar(32)
+  adminSecretAuthTag   String?   @map("admin_secret_auth_tag") @db.VarChar(32)
+  maxmemoryMb          Int?      @map("maxmemory_mb")
+  installedAt          DateTime? @map("installed_at")
+  removedAt            DateTime? @map("removed_at")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  @@map("database_servers")
+}
+
+/// bancos-gerenciados Phase 4 (RULE-bgr-23) — one helper operation on one
+/// server: install, restart, remove or purge. `activeKey` is the server key
+/// while the job runs and NULL once it ends, UNIQUE, so a second install of
+/// the same server finds the running one (P2002) instead of starting another.
+/// A job a core restart cut off becomes `interrupted`, with "Tentar de novo".
+model DatabaseServerJob {
+  id           BigInt    @id @default(autoincrement())
+  serverKey    String    @map("server_key") @db.VarChar(32)
+  operation    String    @db.VarChar(16)
+  state        String    @db.VarChar(16)
+  step         String?   @db.VarChar(16)
+  detail       String?   @db.VarChar(512)
+  errorClass   String?   @map("error_class") @db.VarChar(64)
+  activeKey    String?   @unique @map("active_key") @db.VarChar(32)
+  helperRun    String?   @map("helper_run") @db.VarChar(64)
+  requestedBy  String    @map("requested_by") @db.VarChar(128)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  finishedAt   DateTime? @map("finished_at")
+
+  @@index([serverKey, createdAt])
+  @@map("database_server_jobs")
 }

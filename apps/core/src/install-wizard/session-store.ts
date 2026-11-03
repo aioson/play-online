@@ -25,6 +25,20 @@ export interface InstallSessionRow {
   formDataAuthTag: string | null;
   requiresAuthEmbedded: boolean;
   catalogPricing: string | null;
+  /** gateway-ia-central: outcome of the AI step (`issued`, `no_credential`, …). */
+  aiPlatformState: string | null;
+  /**
+   * banco-do-app (CAP-bda-wizard-step): `play_server` or `external` when the
+   * build needs a database, `null` otherwise. Written by `prepare`.
+   * bancos-gerenciados (IF-bgr-10): also `managed_server` (a server the Play
+   * installed) and `install_server` (until that server is up) — the column's
+   * VarChar(16) holds both.
+   */
+  databasePlan: string | null;
+  /** The engine of the database the app will get (`mariadb`, `mysql`, `postgresql`, `unknown`). */
+  databaseEngine: string | null;
+  /** bancos-gerenciados (CAP-bgr-redis-app): `managed`, `install` or `external`; NULL for a build without Redis. */
+  redisPlan: string | null;
   resourceEstimate: unknown;
   ownerUserId: string;
   tarballPath: string | null;
@@ -57,6 +71,10 @@ export interface UpdateFields {
   errorMessage: string | null;
   errorStep: string | null;
   appId: bigint | null;
+  aiPlatformState: string | null;
+  databasePlan: string | null;
+  databaseEngine: string | null;
+  redisPlan: string | null;
 }
 
 function buildUpdateData(extra?: Partial<UpdateFields>): Record<string, unknown> {

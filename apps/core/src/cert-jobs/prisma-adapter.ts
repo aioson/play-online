@@ -73,9 +73,21 @@ export interface CertJobStoreLike {
   findById(id: bigint): Promise<CertJobRecord | null>;
 }
 
+/** What the `cert_retry` system task needs besides the scheduler's store. */
+export interface CertJobMaintenanceLike {
+  /**
+   * play-vivo (CAP-pv-system-tasks): jobs left `running` since before
+   * `olderThan` were cut by a restart; they go back to `pending` keeping
+   * `attempts` and `next_retry_at`, so the retry clock does not restart.
+   */
+  releaseStale(olderThan: Date): Promise<number>;
+  /** Pending jobs whose `next_retry_at` has come (the `cert_retry` probe). */
+  countDuePending(now: Date): Promise<number>;
+}
+
 type PrismaCertJobModel = NonNullable<PrismaClient['certJob']>;
 
-export class PrismaCertJobStore implements CertJobStoreLike {
+export class PrismaCertJobStore implements CertJobStoreLike, CertJobMaintenanceLike {
   private readonly model: PrismaCertJobModel;
 
   constructor(prisma: PrismaClient) {
@@ -173,6 +185,19 @@ export class PrismaCertJobStore implements CertJobStoreLike {
   async findById(id: bigint): Promise<CertJobRecord | null> {
     const row = await this.model.findFirst({ where: { id } });
     return row ? toRecord(row) : null;
+  }
+
+  async releaseStale(olderThan: Date): Promise<number> {
+    // `updated_at` moves when the job is claimed, so it is the claim time.
+    const result = await this.model.updateMany({
+      where: { status: 'running', updatedAt: { lt: olderThan } },
+      data: { status: 'pending' },
+    });
+    return result.count;
+  }
+
+  async countDuePending(now: Date): Promise<number> {
+    return this.model.count({ where: { status: 'pending', nextRetryAt: { lte: now } } });
   }
 }
 

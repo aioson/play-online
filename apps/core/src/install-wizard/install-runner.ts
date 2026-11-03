@@ -6,6 +6,11 @@ import * as tar from 'tar';
 
 import { canInstallOnVps } from '@aioson-play-online/shared';
 
+import type { AiCredentialRevoker } from '../ai-platform/revocation.js';
+import { serverKeyOf, type DatabasePlan, type DatabasePlanDecision, type ManagedServerKey } from '../app-database/app-database-service.js';
+import { detectDatabaseRequirement, type DatabaseRequirement } from '../app-database/database-requirement.js';
+import type { AppRedisDecision } from '../app-redis/app-redis-service.js';
+import { detectRedisRequirement, type RedisRequirement } from '../app-redis/redis-requirement.js';
 import type { InstallInput, InstallResult } from '../lifecycle/install.js';
 import {
   downloadTarball,
@@ -31,6 +36,7 @@ import type { InstallSessionRow, SessionStoreLike } from './session-store.js';
 
 const MANIFEST_FILENAME = 'manifest.json';
 const ENV_EXAMPLE_FILENAME = '.env.example';
+const PRISMA_SCHEMA_FILENAME = 'prisma/schema.prisma';
 
 export interface WizardRunnerDeps {
   sessionStore: SessionStoreLike;
@@ -41,6 +47,45 @@ export interface WizardRunnerDeps {
   marketplaceBaseUrl?: string;
   /** Injectable fetch for tests (forwarded to downloadTarball). */
   fetch?: MarketplaceClientOptions['fetch'];
+  /**
+   * gateway-ia-central Phase 2 (RULE-gic-09, BR-gic-12) — a failed install
+   * revokes the platform AI credential it was given, and a finished one records
+   * how the AI step ended on the app row, where the card reads it.
+   */
+  aiPlatform?: {
+    revoker: Pick<AiCredentialRevoker, 'revokeOrEnqueue'>;
+    recordAppState(appId: bigint, state: string): Promise<void>;
+  };
+  /**
+   * banco-do-app (CAP-bda-wizard-step, BR-bda-03, BR-bda-04) — decides where
+   * the database of a build that needs one comes from. Absent, `prepare`
+   * plans nothing and the wizard keeps the steps of today.
+   */
+  database?: { decidePlan(requirement: DatabaseRequirement, slug?: string): Promise<DatabasePlanDecision> };
+  /** bancos-gerenciados (CAP-bgr-redis-app): where the app's Redis comes from. Absent, nothing is planned. */
+  redis?: { decidePlan(requirement: RedisRequirement, slug: string): Promise<AppRedisDecision> };
+}
+
+/**
+ * The platform AI credential a session carries, if the AI step issued one.
+ * It lives inside the encrypted form data, next to the rest of the app's env.
+ */
+export function sessionAiCredential(
+  session: Pick<InstallSessionRow, 'formDataEncrypted' | 'formDataIv' | 'formDataAuthTag'>,
+): { credential: string; gatewayUrl: string } | null {
+  if (!session.formDataEncrypted || !session.formDataIv || !session.formDataAuthTag) return null;
+  try {
+    const env = decryptWizardFormData({
+      formDataEncrypted: session.formDataEncrypted,
+      formDataIv: session.formDataIv,
+      formDataAuthTag: session.formDataAuthTag,
+    });
+    return env.PLAY_AI_CREDENTIAL && env.PLAY_AI_GATEWAY_URL
+      ? { credential: env.PLAY_AI_CREDENTIAL, gatewayUrl: env.PLAY_AI_GATEWAY_URL }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 // ─── Form-data at-rest crypto (mirror of database-services/secret-crypto) ────
@@ -145,6 +190,10 @@ export interface PrepareSuccess {
   checksum: string;
   manifest: Record<string, unknown>;
   envExample: EnvExampleResult;
+  /** banco-do-app (IF-bda-01): what the wizard does about the app's database. */
+  database: DatabasePlanDecision;
+  /** bancos-gerenciados (IF-bgr-10): what the wizard does about the app's Redis. */
+  redis: AppRedisDecision;
 }
 
 export interface PrepareFailure {
@@ -187,6 +236,30 @@ async function hashFile(path: string): Promise<string> {
 
 /** O `free`/`paid` que a linha do Catálogo carregava (IF-cloud-02). */
 export type SessionCatalogPricing = NonNullable<InstallInput['catalogPricing']>;
+
+/** The database a wizard session planned (IF-bda-08, IF-bgr-10). */
+export interface SessionDatabasePlan {
+  plan: DatabasePlan;
+  engine: string | null;
+  /** The server of a `managed_server` or `install_server` plan, from the engine. */
+  serverKey?: ManagedServerKey;
+}
+
+const SESSION_PLANS: ReadonlySet<string> = new Set<DatabasePlan>(['play_server', 'managed_server', 'install_server', 'external']);
+
+/**
+ * banco-do-app (IF-bda-08) — the database the session planned. Anything but
+ * the known plans reads as "no database": a session created before this
+ * feature has the column NULL. bancos-gerenciados: `managed_server` and
+ * `install_server` carry the server of the engine.
+ */
+export function sessionDatabasePlan(session: Pick<InstallSessionRow, 'databasePlan' | 'databaseEngine'>): SessionDatabasePlan | undefined {
+  const plan = session.databasePlan;
+  if (!plan || !SESSION_PLANS.has(plan)) return undefined;
+  const engine = session.databaseEngine ?? null;
+  const onServer = plan === 'managed_server' || plan === 'install_server';
+  return { plan: plan as DatabasePlan, engine, ...(onServer && engine ? { serverKey: serverKeyOf(engine) } : {}) };
+}
 
 /**
  * play-online-cloud (AC-cloud-04) — a marcação FREE/PAID que o dono viu no card
@@ -304,6 +377,7 @@ export async function prepareWizardSession(
   const entries = await readTarballEntries(tarball.tarballPath, [
     MANIFEST_FILENAME,
     ENV_EXAMPLE_FILENAME,
+    PRISMA_SCHEMA_FILENAME,
   ]).catch(() => ({}) as Record<string, string>);
 
   const manifestRaw = entries[MANIFEST_FILENAME];
@@ -343,12 +417,42 @@ export async function prepareWizardSession(
     ? parseEnvExample(entries[ENV_EXAMPLE_FILENAME])
     : { fields: [], sections: [] };
 
+  // banco-do-app (BR-bda-01 to BR-bda-04): the build says whether it needs a
+  // database; the Play's own server says whether it can create it. Nothing is
+  // created here — only the plan is kept, for the step and for the install
+  // that starts after "Instalar agora" (AC-bda-03).
+  const requirement = detectDatabaseRequirement({
+    prismaSchema: entries[PRISMA_SCHEMA_FILENAME] ?? null,
+    envExample,
+  });
+  const database: DatabasePlanDecision = deps.database
+    ? await deps.database.decidePlan(requirement, session.appSlug)
+    : { needed: requirement.needed, engine: requirement.engine, plan: null, serverEngine: null, databaseEngine: null };
+
+  // bancos-gerenciados (BR-bgr-08): a REDIS_URL or PROJECT_*_REDIS_URL in the
+  // .env.example gives the app its own Redis; nothing is created here either.
+  const redisRequirement = detectRedisRequirement(envExample);
+  const redis: AppRedisDecision = deps.redis
+    ? await deps.redis.decidePlan(redisRequirement, session.appSlug)
+    : { needed: redisRequirement.needed, plan: null };
+
   await deps.sessionStore.updateStep(sessionId, session.step, {
     tarballPath: tarball.tarballPath,
     tarballChecksum: tarball.checksum,
+    databasePlan: database.plan,
+    databaseEngine: database.plan ? database.databaseEngine : null,
+    redisPlan: redis.plan,
   });
 
-  return { ok: true, tarballPath: tarball.tarballPath, checksum: tarball.checksum ?? '', manifest, envExample };
+  return {
+    ok: true,
+    tarballPath: tarball.tarballPath,
+    checksum: tarball.checksum ?? '',
+    manifest,
+    envExample,
+    database,
+    redis,
+  };
 }
 
 // ─── Runner (installing → done | error) ──────────────────────────────────────
@@ -368,6 +472,10 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
     await deps.sessionStore
       .complete(sessionId, 'error', { errorMessage, errorStep })
       .catch(() => undefined);
+    // BR-gic-12: an install that fails after the credential was issued must not
+    // leave it alive. The rollback already removed the app; the credential is
+    // what is left, and it goes the same way an uninstall sends it.
+    await revokeSessionCredential(deps, sessionId, 'install_failed').catch(() => undefined);
   };
 
   try {
@@ -413,6 +521,24 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
     await emit('install', 'progress', 'Executando pipeline de instalação (extract → npm → build → migrate → pm2 → proxy)...');
 
     const catalogPricing = sessionCatalogPricing(session);
+    const planned = sessionDatabasePlan(session);
+    // bancos-gerenciados (RULE-bgr-23): `advance` only leaves the database
+    // step once the server is up and the plan became `managed_server`.
+    if (planned?.plan === 'install_server') {
+      await failSession('provision_database', 'the database server this install needs is not installed yet');
+      return;
+    }
+    const database: InstallInput['database'] = planned
+      ? { plan: planned.plan as 'play_server' | 'managed_server' | 'external', engine: planned.engine, ...(planned.serverKey ? { serverKey: planned.serverKey } : {}) }
+      : undefined;
+    // bancos-gerenciados (CAP-bgr-redis-app): `install` became `managed` when the
+    // database step was left; an external URL is already in the env.
+    if (session.redisPlan === 'install') {
+      await failSession('provision_redis', 'the Redis servers this install needs are not installed yet');
+      return;
+    }
+    const redis: InstallInput['redis'] =
+      session.redisPlan === 'managed' || session.redisPlan === 'external' ? { plan: session.redisPlan } : undefined;
 
     const result = await deps.install.install({
       manifest: manifestRaw,
@@ -422,6 +548,12 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
       installRoot: deps.installRoot,
       ...(session.hostname ? { hostname: session.hostname } : {}),
       ...(catalogPricing ? { catalogPricing } : {}),
+      ...(database ? { database } : {}),
+      ...(redis ? { redis } : {}),
+      // "criar banco" and "migrations" appear in the log the owner watches.
+      onProgress: async (event) => {
+        await emit(event.step, event.status, event.message);
+      },
     });
 
     if (!result.ok) {
@@ -432,8 +564,35 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
 
     await emit('install', 'done', `App instalado — porta ${result.port}, processo ${result.pm2ProcessName}`);
     await deps.sessionStore.complete(sessionId, 'done', { appId: result.appId });
+    // gateway-ia-central (CAP-gic-owner-state): the card reads the AI step's
+    // outcome from the app row. A failure here costs only the card's accuracy
+    // until the next "Verificar de novo" — never the finished install.
+    if (session.aiPlatformState && deps.aiPlatform) {
+      await deps.aiPlatform.recordAppState(result.appId, session.aiPlatformState).catch(() => undefined);
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await failSession('install', message);
   }
+}
+
+/** Revoke (or queue the revocation of) the credential a session was issued. */
+export async function revokeSessionCredential(
+  deps: Pick<WizardRunnerDeps, 'sessionStore' | 'aiPlatform'>,
+  sessionId: string,
+  reason: 'install_failed' | 'install_cancelled',
+  actorUserId?: string,
+): Promise<void> {
+  if (!deps.aiPlatform) return;
+  const session = await deps.sessionStore.findBySessionId(sessionId);
+  if (!session) return;
+  const issued = sessionAiCredential(session);
+  if (!issued) return;
+  await deps.aiPlatform.revoker.revokeOrEnqueue({
+    appSlug: session.appSlug,
+    gatewayUrl: issued.gatewayUrl,
+    credential: issued.credential,
+    reason,
+    actorUserId: actorUserId ?? session.ownerUserId,
+  });
 }

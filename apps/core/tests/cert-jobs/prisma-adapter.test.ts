@@ -49,6 +49,10 @@ function makeFake() {
         return false;
       }
     }
+    if ('updatedAt' in where) {
+      const cond = where.updatedAt as { lt?: Date };
+      if (cond?.lt && row.updatedAt.getTime() >= cond.lt.getTime()) return false;
+    }
     return true;
   };
 
@@ -93,6 +97,8 @@ function makeFake() {
       }
       return matched[0] ?? null;
     },
+    count: async ({ where }: { where: Record<string, unknown> }) =>
+      [...rows.values()].filter((row) => matches(row, where)).length,
     updateMany: async ({
       where,
       data,
@@ -300,5 +306,64 @@ describe('PrismaCertJobStore', () => {
     });
     expect((await store.findById(job.id))?.id).toBe(job.id);
     expect(await store.findById(9999n)).toBeNull();
+  });
+
+  // play-vivo AC-pv-15: a job stuck in `running` by a restart goes back to
+  // `pending` keeping the attempt count and the scheduled retry time.
+  it('releaseStale returns stuck running jobs to pending without touching attempts or next_retry_at', async () => {
+    const { prisma, rows } = makeFake();
+    const store = new PrismaCertJobStore(prisma);
+    const scheduled = new Date('2026-05-23T09:30:00Z');
+    const stuck = await store.enqueue({
+      appId: 10n,
+      appDomainId: 100n,
+      hostname: 'stuck.example.com',
+      challenge: 'http_01',
+      nextRetryAt: scheduled,
+    });
+    const fresh = await store.enqueue({
+      appId: 10n,
+      appDomainId: 101n,
+      hostname: 'fresh.example.com',
+      challenge: 'http_01',
+      nextRetryAt: scheduled,
+    });
+    Object.assign(rows.get(stuck.id)!, {
+      status: 'running',
+      attempts: 3,
+      updatedAt: new Date('2026-05-23T09:31:00Z'),
+    });
+    Object.assign(rows.get(fresh.id)!, {
+      status: 'running',
+      attempts: 1,
+      updatedAt: new Date('2026-05-23T09:55:00Z'),
+    });
+
+    const released = await store.releaseStale(new Date('2026-05-23T09:45:00Z'));
+
+    expect(released).toBe(1);
+    expect(rows.get(stuck.id)).toMatchObject({ status: 'pending', attempts: 3, nextRetryAt: scheduled });
+    expect(rows.get(fresh.id)!.status).toBe('running');
+  });
+
+  it('countDuePending counts only pending jobs whose retry time has come', async () => {
+    const { prisma } = makeFake();
+    const store = new PrismaCertJobStore(prisma);
+    await store.enqueue({
+      appId: 10n,
+      appDomainId: 100n,
+      hostname: 'due.example.com',
+      challenge: 'http_01',
+      nextRetryAt: new Date('2026-05-23T09:00:00Z'),
+    });
+    await store.enqueue({
+      appId: 10n,
+      appDomainId: 101n,
+      hostname: 'later.example.com',
+      challenge: 'http_01',
+      nextRetryAt: new Date('2026-05-23T12:00:00Z'),
+    });
+    expect(await store.countDuePending(new Date('2026-05-23T10:00:00Z'))).toBe(1);
+    expect(await store.countDuePending(new Date('2026-05-23T08:00:00Z'))).toBe(0);
   });
 });

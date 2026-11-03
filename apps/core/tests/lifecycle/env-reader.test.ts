@@ -90,11 +90,24 @@ describe('isSecretKey', () => {
     expect(isSecretKey('NODE_ENV')).toBe(false);
     expect(isSecretKey('LOG_LEVEL')).toBe(false);
     expect(isSecretKey('PORT')).toBe(false);
-    expect(isSecretKey('DATABASE_URL')).toBe(false);
+  });
+
+  it('AC-bda-15: a database URL carries the password, so the editor masks it', () => {
+    expect(isSecretKey('DATABASE_URL')).toBe(true);
+    expect(isSecretKey('SHADOW_DATABASE_URL')).toBe(true);
+    expect(isSecretKey('database_url')).toBe(true);
   });
 
   it('is case-insensitive', () => {
     expect(isSecretKey('jwt_secret')).toBe(true);
     expect(isSecretKey('Stripe_Token')).toBe(true);
+  });
+});
+
+describe('isSecretKey — the app Redis (bancos-gerenciados, AC-bgr-30)', () => {
+  it('AC-bgr-30: the three Redis URLs are masked, the key prefix stays visible', async () => {
+    const { isSecretKey } = await import('../../src/lifecycle/runners/env-reader.js');
+    for (const key of ['REDIS_URL', 'PROJECT_CACHE_REDIS_URL', 'PROJECT_QUEUE_REDIS_URL']) expect(isSecretKey(key), key).toBe(true);
+    expect(isSecretKey('PROJECT_REDIS_KEY_PREFIX')).toBe(false);
   });
 });

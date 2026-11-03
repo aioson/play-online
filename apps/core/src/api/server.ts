@@ -4,6 +4,9 @@ import {
   type FastifyTRPCPluginOptions,
 } from '@trpc/server/adapters/fastify';
 
+import { appApiRoutes } from '../background/app-api-routes.js';
+import { BACKGROUND_API_PATH } from '../background/app-secret.js';
+import { dumpDownloadRoutes } from '../dumps/download-route.js';
 import { makeCreateContext } from './context.js';
 import type { AppServices } from './services.js';
 import { appRouter, type AppRouter } from './routers/_root.js';
@@ -40,6 +43,19 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
       createContext: ({ req }) => createContext({ headers: req.headers }),
     } satisfies FastifyTRPCPluginOptions<AppRouter>['trpcOptions'],
   });
+
+  // play-vivo (CAP-pv-app-queues, IF-pv-10): the app's own background API at
+  // `PLAY_BACKGROUND_URL`, authenticated by the app's background secret only.
+  await fastify.register(appApiRoutes, {
+    prefix: BACKGROUND_API_PATH,
+    queues: opts.services.background.queueService,
+    secrets: opts.services.background.appSecrets,
+    onError: (err, context) => fastify.log.error({ err }, context),
+  });
+
+  // bancos-gerenciados (CAP-bgr-dump, IF-bgr-07): "Baixar dump" — the file
+  // itself, outside tRPC, behind the same internal secret.
+  await fastify.register(dumpDownloadRoutes, { dumps: opts.services.dumps, sharedSecret: opts.sharedSecret });
 
   // Lightweight health endpoint outside the tRPC umbrella so the panel /
   // operator can probe without auth.

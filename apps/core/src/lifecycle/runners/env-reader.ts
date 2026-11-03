@@ -137,6 +137,14 @@ const SECRET_SUBSTRINGS = [
   'COOKIE',
   'CERT',
   'SIGNING',
+  // banco-do-app (RULE-bda-04, AC-bda-15): a database URL carries the
+  // password of the app's database user. Also catches the variants apps use
+  // (`SHADOW_DATABASE_URL`, `DIRECT_DATABASE_URL`, …).
+  'DATABASE_URL',
+  // bancos-gerenciados (CAP-bgr-redis-app, IF-bgr-11): a Redis URL carries the
+  // password of the app's Redis user (`REDIS_URL`, `PROJECT_CACHE_REDIS_URL`,
+  // `PROJECT_QUEUE_REDIS_URL`).
+  'REDIS_URL',
 ];
 
 const SECRET_ALLOWLIST = new Set<string>([
@@ -149,6 +157,8 @@ const SECRET_ALLOWLIST = new Set<string>([
   'HOST',
   'HOSTNAME',
   'PUBLIC_KEY_PATH',
+  // bancos-gerenciados: the app's Redis key prefix (`{slug}:`) is no secret.
+  'PROJECT_REDIS_KEY_PREFIX',
 ]);
 
 export function isSecretKey(key: string): boolean {

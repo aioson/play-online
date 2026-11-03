@@ -1,11 +1,15 @@
 import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import * as tar from 'tar';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { AppDatabaseService } from '../../src/app-database/app-database-service.js';
+import { PlayServerProvisioner } from '../../src/app-database/server-provisioner.js';
+import { AuditLogger } from '../../src/audit/logger.js';
 import type { InstallInput, InstallResult } from '../../src/lifecycle/install.js';
+import { FakeMysqlServer } from '../app-database/fake-mysql-server.js';
 import {
   decryptWizardFormData,
   encryptWizardFormData,
@@ -60,6 +64,10 @@ class FakeSessionStore implements SessionStoreLike {
       formDataIv: null,
       formDataAuthTag: null,
       requiresAuthEmbedded: false,
+      catalogPricing: null,
+      aiPlatformState: null,
+      databasePlan: null,
+      databaseEngine: null,
       resourceEstimate: null,
       ownerUserId: 'usr_owner',
       tarballPath: null,
@@ -128,6 +136,7 @@ async function buildTarball(
   const contentDir = nested ? join(stageRoot, 'package') : stageRoot;
   await mkdir(contentDir, { recursive: true });
   for (const [name, content] of Object.entries(files)) {
+    await mkdir(dirname(join(contentDir, name)), { recursive: true });
     await writeFile(join(contentDir, name), content, 'utf8');
   }
   const tarballPath = join(dir, 'built.tgz');
@@ -507,5 +516,188 @@ describe('wizard install runner', () => {
     expect(store.completions).toHaveLength(1);
     expect(store.completions[0]).toMatchObject({ sessionId: 'sess-cloud-nobuild', step: 'error' });
     expect(store.completions[0]!.extra?.errorMessage).toContain('unauthenticated');
+  });
+
+  // gateway-ia-central Phase 2 (BR-gic-12, RULE-gic-09, CAP-gic-owner-state).
+  describe('the platform AI credential of the session', () => {
+    const CREDENTIAL = 'pac1.credencial-da-sessao.assinada';
+
+    function withAiPlatform() {
+      const revoked: Array<Record<string, unknown>> = [];
+      const recorded: Array<[bigint, string]> = [];
+      const aiPlatform: NonNullable<WizardRunnerDeps['aiPlatform']> = {
+        revoker: {
+          revokeOrEnqueue: vi.fn(async (input) => {
+            revoked.push(input as unknown as Record<string, unknown>);
+            return { outcome: 'revoked' as const };
+          }),
+        },
+        recordAppState: vi.fn(async (appId: bigint, state: string) => {
+          recorded.push([appId, state]);
+        }),
+      };
+      return { aiPlatform, revoked, recorded };
+    }
+
+    it('AC-gic-16: an install that fails after the AI step revokes the credential it was given', async () => {
+      const { aiPlatform, revoked } = withAiPlatform();
+      store.seed({
+        sessionId: 'sess-ai-fail',
+        step: 'installing',
+        aiPlatformState: 'issued',
+        ...encryptWizardFormData({ PLAY_AI_GATEWAY_URL: 'http://hosting-api:5191', PLAY_AI_CREDENTIAL: CREDENTIAL }, ROOT_SECRET),
+      });
+
+      await runWizardInstall({ ...deps(undefined), aiPlatform }, 'sess-ai-fail');
+
+      expect(store.completions[0]).toMatchObject({ step: 'error' });
+      expect(revoked).toEqual([
+        {
+          appSlug: 'demo-app',
+          gatewayUrl: 'http://hosting-api:5191',
+          credential: CREDENTIAL,
+          reason: 'install_failed',
+          actorUserId: 'usr_owner',
+        },
+      ]);
+    });
+
+    it('a failed install without platform AI has nothing to revoke', async () => {
+      const { aiPlatform } = withAiPlatform();
+      store.seed({ sessionId: 'sess-ai-none', step: 'installing' });
+
+      await runWizardInstall({ ...deps(undefined), aiPlatform }, 'sess-ai-none');
+
+      expect(aiPlatform.revoker.revokeOrEnqueue).not.toHaveBeenCalled();
+    });
+
+    it('a finished install records how the AI step ended on the app row', async () => {
+      const { aiPlatform, recorded, revoked } = withAiPlatform();
+      const payload = await buildTarball(tempDir, { 'manifest.json': manifestFor() });
+      store.seed({ sessionId: 'sess-ai-ok', step: 'installing', aiPlatformState: 'no_credential', ...(await cachedBuild(payload)) });
+
+      await runWizardInstall({ ...deps(undefined), aiPlatform }, 'sess-ai-ok');
+
+      expect(store.completions[0]).toMatchObject({ step: 'done' });
+      expect(recorded).toEqual([[42n, 'no_credential']]);
+      expect(revoked).toEqual([]);
+    });
+  });
+
+  // banco-do-app (CAP-bda-wizard-step, IF-bda-01, IF-bda-08).
+  describe('the database the build needs', () => {
+    const MYSQL_SCHEMA = 'datasource db {\n  provider = "mysql"\n  url      = env("DATABASE_URL")\n}\n';
+    const POSTGRES_SCHEMA = 'datasource db {\n  provider = "postgresql"\n  url      = env("DATABASE_URL")\n}\n';
+
+    function withDatabase(server = new FakeMysqlServer()) {
+      const service = new AppDatabaseService({
+        prisma: {} as ConstructorParameters<typeof AppDatabaseService>[0]['prisma'],
+        provisioner: new PlayServerProvisioner({
+          sql: server,
+          playDatabaseUrl: 'mysql://aioson:play-pw@127.0.0.1:3306/aioson_play_online',
+        }),
+        audit: new AuditLogger({ adapter: { write: async () => undefined, deleteOlderThan: async () => 0 } }),
+      });
+      return { ...deps(undefined), database: service };
+    }
+
+    it('AC-bda-01: a MySQL schema plans the Play server, keeps the plan on the session and hides nothing else', async () => {
+      const server = new FakeMysqlServer();
+      const payload = await buildTarball(tempDir, {
+        'manifest.json': manifestFor(),
+        '.env.example': '# the database\nDATABASE_URL=\nAPP_KEY=changeme\n',
+        'prisma/schema.prisma': MYSQL_SCHEMA,
+      });
+      store.seed({ sessionId: 'sess-db-1', step: 'envs' });
+
+      const result = await prepareWizardSession({ ...withDatabase(server), fetch: fetchServing(payload) }, 'sess-db-1', OWNER_BEARER);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.database).toEqual({
+        databaseName: expect.stringMatching(/^aioson_app_/),
+        needed: true,
+        engine: 'mysql',
+        plan: 'play_server',
+        serverEngine: 'mariadb',
+        databaseEngine: 'mariadb',
+      });
+      expect(store.rows.get('sess-db-1')).toMatchObject({ step: 'envs', databasePlan: 'play_server', databaseEngine: 'mariadb' });
+      // AC-bda-03: nothing is created before "Instalar agora".
+      expect(server.statements.some((s) => /^(CREATE|GRANT|DROP)/.test(s))).toBe(false);
+    });
+
+    it('AC-bgr-27: without servers the Play can install (the image), a PostgreSQL schema plans the external connection with its reason', async () => {
+      const payload = await buildTarball(tempDir, {
+        'manifest.json': manifestFor(),
+        'prisma/schema.prisma': POSTGRES_SCHEMA,
+      });
+      store.seed({ sessionId: 'sess-db-2', step: 'envs' });
+
+      const result = await prepareWizardSession({ ...withDatabase(), fetch: fetchServing(payload) }, 'sess-db-2', OWNER_BEARER);
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.database).toMatchObject({ plan: 'external', reason: 'image', engine: 'postgresql', serverKey: 'postgresql' });
+      expect(store.rows.get('sess-db-2')).toMatchObject({ databasePlan: 'external', databaseEngine: 'postgresql' });
+    });
+
+    it('AC-bda-02: no schema and no DATABASE_URL plans nothing, and a SQLite schema neither', async () => {
+      const plain = await buildTarball(join(tempDir, 'plain'), { 'manifest.json': manifestFor(), '.env.example': 'APP_KEY=x\n' });
+      store.seed({ sessionId: 'sess-db-3', step: 'envs' });
+      const plainResult = await prepareWizardSession({ ...withDatabase(), fetch: fetchServing(plain) }, 'sess-db-3', OWNER_BEARER);
+
+      const sqlite = await buildTarball(join(tempDir, 'sqlite'), {
+        'manifest.json': manifestFor(),
+        '.env.example': 'DATABASE_URL=file:./dev.db\n',
+        'prisma/schema.prisma': 'datasource db {\n  provider = "sqlite"\n  url = env("DATABASE_URL")\n}\n',
+      });
+      store.seed({ sessionId: 'sess-db-4', step: 'envs' });
+      const sqliteResult = await prepareWizardSession({ ...withDatabase(), fetch: fetchServing(sqlite) }, 'sess-db-4', OWNER_BEARER);
+
+      for (const [result, sessionId] of [[plainResult, 'sess-db-3'], [sqliteResult, 'sess-db-4']] as const) {
+        expect(result.ok).toBe(true);
+        if (!result.ok) continue;
+        expect(result.database).toMatchObject({ needed: false, plan: null });
+        expect(store.rows.get(sessionId)).toMatchObject({ databasePlan: null, databaseEngine: null });
+      }
+    });
+
+    it('IF-bda-08: the install receives the planned database and its log lines reach the owner', async () => {
+      const payload = await buildTarball(tempDir, { 'manifest.json': manifestFor() });
+      store.seed({
+        sessionId: 'sess-db-5',
+        step: 'installing',
+        databasePlan: 'play_server',
+        databaseEngine: 'mariadb',
+        ...(await cachedBuild(payload)),
+      });
+      const runner = deps(undefined);
+      runner.install = {
+        async install(input: InstallInput): Promise<InstallResult> {
+          installCalls.push(input);
+          await input.onProgress?.({ step: 'provision_database', status: 'done', message: 'Banco aioson_app_demo_app criado (MariaDB)' });
+          return installResult;
+        },
+      };
+
+      await runWizardInstall(runner, 'sess-db-5');
+
+      expect(installCalls[0]!.database).toEqual({ plan: 'play_server', engine: 'mariadb' });
+      expect(emitter.events).toContainEqual({
+        step: 'provision_database',
+        status: 'done',
+        message: 'Banco aioson_app_demo_app criado (MariaDB)',
+      });
+    });
+
+    it('AC-bda-02: a session without a plan installs exactly as before', async () => {
+      const payload = await buildTarball(tempDir, { 'manifest.json': manifestFor() });
+      store.seed({ sessionId: 'sess-db-6', step: 'installing', ...(await cachedBuild(payload)) });
+
+      await runWizardInstall(deps(undefined), 'sess-db-6');
+
+      expect(installCalls[0]!.database).toBeUndefined();
+    });
   });
 });

@@ -75,3 +75,44 @@ describe('service composition — deploy pipeline (QA-PDC-05)', () => {
     expect(deployDeps(composeServices().deploy as DeployPipeline).git).toBeDefined();
   });
 });
+
+// gateway-ia-central Phase 2 (RULE-gic-09, AC-gic-16) — the same class of
+// defect as above: `LifecycleUninstall.aiRevoker` is optional, so an uninstall
+// test that injects its own revoker would stay green while production wipes the
+// `.env` and leaves the credential alive. Only the composition root can tell.
+describe('service composition — platform AI revocation (AC-gic-16)', () => {
+  it('builds the revoker and the retry worker', () => {
+    const services = composeServices();
+
+    expect(typeof services.aiRevoker.revokeOrEnqueue).toBe('function');
+    expect(typeof services.aiRevocationWorker.start).toBe('function');
+    expect(typeof services.aiRevocationWorker.runNow).toBe('function');
+  });
+
+  it('hands the uninstall the same revoker the wizard uses', () => {
+    const services = composeServices();
+    const uninstallDeps = (services.uninstall as unknown as { deps: { aiRevoker?: unknown } }).deps;
+
+    expect(uninstallDeps.aiRevoker, 'uninstall would wipe the .env with the credential still alive').toBe(
+      services.aiRevoker,
+    );
+  });
+});
+
+// banco-do-app (CAP-bda-uninstall, AC-bda-12) — the same class again:
+// `LifecycleUninstall.appDatabases` is optional, so the uninstall tests that
+// inject the service stay green while a composition without it deletes the app
+// and leaves its database orphaned on the server. The CLI `uninstall` builds
+// its services here too.
+describe('service composition — the app database on uninstall (AC-bda-12)', () => {
+  it('hands the uninstall the same app-database service the install uses, with a docker runner for container databases', () => {
+    const services = composeServices();
+    const uninstallDeps = (services.uninstall as unknown as { deps: { appDatabases?: unknown } }).deps;
+    const installDeps = (services.install as unknown as { deps: { appDatabases?: unknown } }).deps;
+    const appDatabaseDeps = (services.appDatabases as unknown as { deps: { dockerRunner?: unknown } }).deps;
+
+    expect(uninstallDeps.appDatabases, 'uninstall would leave the database the Play created behind').toBe(services.appDatabases);
+    expect(installDeps.appDatabases).toBe(services.appDatabases);
+    expect(appDatabaseDeps.dockerRunner, 'a container database would survive its app').toBe(services.dockerRunner);
+  });
+});

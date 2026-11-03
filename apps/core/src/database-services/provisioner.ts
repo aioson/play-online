@@ -1,3 +1,4 @@
+import type { PaasDatabaseDestructiveAction } from '@aioson-play-online/shared';
 import type { PrismaClient } from '@prisma/client';
 
 import type { DockerCommandRunner } from '../docker/index.js';
@@ -206,6 +207,71 @@ export class ManagedDatabaseProvisioner {
       },
     });
   }
+}
+
+/** A managed database as its removal needs it. */
+export interface ManagedDatabaseRuntimeRecord {
+  serviceId: bigint;
+  containerRef: string | null;
+  volumeName: string;
+  appId: bigint | null;
+}
+
+export interface ManagedDatabaseRemoval {
+  status: 'archived' | 'stopped';
+  /** An app's database deleted for good takes its record with it. */
+  recordRemoved: boolean;
+}
+
+/**
+ * Removes a managed database — the container, the volume (kept by `cleanup`)
+ * and, for an app's database deleted for good, the record. The destructive
+ * action of the databases router and the uninstall (banco-do-app, AC-bda-12)
+ * both go through here, so both leave the same state behind. A container or a
+ * volume that is already gone counts as removed: a second attempt finishes
+ * what the first one started.
+ */
+export async function removeManagedDatabase(
+  prisma: PrismaClient,
+  dockerRunner: DockerCommandRunner,
+  database: ManagedDatabaseRuntimeRecord,
+  action: PaasDatabaseDestructiveAction,
+): Promise<ManagedDatabaseRemoval> {
+  if (database.containerRef) {
+    await removeDockerObject(dockerRunner, ['rm', '-f', database.containerRef]);
+  }
+  if (action !== 'cleanup') {
+    await removeDockerObject(dockerRunner, ['volume', 'rm', database.volumeName]);
+  }
+  const status = action === 'delete' ? 'archived' : 'stopped';
+  const recordRemoved = action === 'delete' && database.appId != null;
+  if (recordRemoved) {
+    // Banco de app removido de vez: o registro sai junto com os assets.
+    // Arquivar e manter a linha fazia o detalhe do app continuar listando um
+    // banco que não existe mais, prendia a porta loopback e ocupava o slug do
+    // service, de modo que o app nunca mais conseguia criar outro banco. O
+    // cascade do schema leva DatabaseService, credenciais, bindings e backups
+    // junto; o histórico fica na trilha de auditoria de quem chamou.
+    await prisma.service.delete({ where: { id: database.serviceId } });
+  } else {
+    await prisma.service.update({ where: { id: database.serviceId }, data: { status } });
+  }
+  return { status, recordRemoved };
+}
+
+async function removeDockerObject(dockerRunner: DockerCommandRunner, args: string[]): Promise<void> {
+  try {
+    await dockerRunner.run(args, { timeoutMs: 60_000 });
+  } catch (error) {
+    if (!isAlreadyGone(error)) throw error;
+  }
+}
+
+/** Docker's answer for a container or a volume that does not exist. */
+function isAlreadyGone(error: unknown): boolean {
+  const stderr = (error as { stderr?: unknown } | null)?.stderr;
+  const text = `${typeof stderr === 'string' ? stderr : ''} ${error instanceof Error ? error.message : String(error)}`;
+  return /no such (container|volume)/i.test(text);
 }
 
 async function cleanupManagedDatabaseRuntime(

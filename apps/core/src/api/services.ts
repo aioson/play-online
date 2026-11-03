@@ -1,5 +1,29 @@
+import { join } from 'node:path';
+
 import type { PrismaClient } from '@prisma/client';
 
+import { AppDatabaseService } from '../app-database/app-database-service.js';
+import { AppRedisService } from '../app-redis/app-redis-service.js';
+import { RedisWorkbench } from '../redis-workbench/redis-workbench-service.js';
+import { PlayServerProvisioner } from '../app-database/server-provisioner.js';
+import { postgresAdminClient, prismaAdminClient, urlForDatabase } from '../db-servers/admin-client.js';
+import { buildDbServers, managedServersOf, redisServersOf, type DbServersServices } from '../db-servers/db-servers.js';
+import { DumpService } from '../dumps/dump-service.js';
+import { DatabaseAdmin } from '../server-admin/database-admin.js';
+import { ServerDirectory } from '../server-admin/server-directory.js';
+import { ServerView } from '../server-admin/server-view.js';
+import { UserAdmin } from '../server-admin/user-admin.js';
+import { ConnectionResolver } from '../sql-workbench/connection-resolver.js';
+import { DatabaseCatalog } from '../sql-workbench/database-catalog.js';
+import { mysqlDriver } from '../sql-workbench/drivers/mysql-session.js';
+import { postgresDriver } from '../sql-workbench/drivers/postgres-session.js';
+import type { SqlDriver } from '../sql-workbench/drivers/session.js';
+import { QueryRunner } from '../sql-workbench/query-runner.js';
+import { SavedQueries } from '../sql-workbench/saved-queries.js';
+import { systemObjectsFor } from '../sql-workbench/system-objects.js';
+import { WorkbenchUsers } from '../sql-workbench/workbench-users.js';
+import { WriteGrants } from '../sql-workbench/write-grants.js';
+import { ConfirmTokens } from '../sql-workbench/write-preview.js';
 import { AuditLogger, PrismaAuditAdapter, RetentionCron, RetentionPolicy } from '../audit/index.js';
 import {
   AuthServiceMonitor,
@@ -54,6 +78,12 @@ import {
   type EnvWriter,
   type ScriptRunner,
 } from '../lifecycle/index.js';
+import {
+  AiCredentialRevoker,
+  PendingAiRevocationWorker,
+  PrismaPendingAiRevocationStore,
+} from '../ai-platform/revocation.js';
+import type { CallOptions } from '../ai-platform/credential-client.js';
 import { FsEnvWriter } from '../lifecycle/runners/env-writer.js';
 import { ExecFileScriptRunner } from '../lifecycle/runners/script-runner.js';
 import {
@@ -62,6 +92,27 @@ import {
 } from '../pm2-wrapper/index.js';
 import { PortAllocator } from '../port-allocator/index.js';
 import { PrismaAllocationAdapter } from '../port-allocator/prisma-adapter.js';
+import type { CertJobMaintenanceLike } from '../cert-jobs/prisma-adapter.js';
+import { AppRouteCaller, prismaAppPortResolver } from '../background/app-route-caller.js';
+import { AppSecretReader, prismaEnvPathResolver } from '../background/app-secret.js';
+import { AttentionService } from '../background/attention.js';
+import { DeclarationSync, PrismaDeclarationStore } from '../background/declarations.js';
+import { BackgroundEngine } from '../background/engine.js';
+import { HeartbeatService, PrismaHeartbeatStore } from '../background/heartbeat.js';
+import { AppLimitsService, createConcurrencyLimitLoader, PrismaAppLimitsStore } from '../background/limits.js';
+import { RunQueries } from '../background/run-queries.js';
+import { PrismaBackgroundRunStore, type BackgroundRunStore } from '../background/run-store.js';
+import { RunsRetention } from '../background/runs-retention.js';
+import { ScheduleService } from '../background/schedule-service.js';
+import { PrismaQueueStore, QueueService, RouteQueueDeliverer } from '../background/queue-service.js';
+import { PrismaStaffStore, StaffService } from '../background/staff.js';
+import { WorkerSupervisor } from '../background/worker-supervisor.js';
+import {
+  createSystemTaskExecutor,
+  systemTaskProbes,
+  withSystemTaskProbes,
+  type SystemTaskDeps,
+} from '../background/system-tasks.js';
 
 // Bundled services consumed by the tRPC context. Built once at server boot
 // and reused across all requests.
@@ -72,8 +123,37 @@ export interface CaddyServices {
   hostnameLock: HostnameLock;
   proxy: CaddyProxy;
   certJobStore: CertJobStoreLike;
+  /** play-vivo — the same store, seen by the `cert_retry` system task. */
+  certJobMaintenance: CertJobMaintenanceLike;
   certJobScheduler: CertJobScheduler;
   certWatcher: CertWatcher;
+}
+
+/**
+ * play-vivo (CAP-pv-run-engine, CAP-pv-heartbeat, CAP-pv-system-tasks) — the
+ * background engine and what reads it. Nothing here runs a loop: every tick
+ * comes from a beat (`background.beat`), and the system tasks that used to
+ * be in-memory timers are engine schedules.
+ */
+export interface BackgroundServices {
+  engine: BackgroundEngine;
+  runStore: BackgroundRunStore;
+  heartbeat: HeartbeatService;
+  staff: StaffService;
+  /** The Runs screen: list, newer count and detail (CAP-pv-runs-screen). */
+  runQueries: RunQueries;
+  /** "Precisa de você" (CAP-pv-attention). */
+  attention: AttentionService;
+  /** Certificate tasks exist only with Caddy configured. */
+  certificates: boolean;
+  /** The owner's actions on an app's declared schedules (CAP-pv-app-schedules). */
+  scheduleService: ScheduleService;
+  /** The app's background limits (CAP-pv-app-limits). */
+  limits: AppLimitsService;
+  /** App queues: the app's local API and the owner's actions (CAP-pv-app-queues). */
+  queueService: QueueService;
+  /** Resolves a presented `PLAY_BACKGROUND_SECRET` to its app (RULE-pv-13). */
+  appSecrets: AppSecretReader;
 }
 
 export interface AppServices {
@@ -87,6 +167,12 @@ export interface AppServices {
   restart: LifecycleRestart;
   update: LifecycleUpdate;
   resurrect: LifecycleResurrect;
+  /**
+   * play-vivo (CAP-pv-app-workers) — the apps' declared workers: crash-loop
+   * policy over the PM2 bus (`watch()` at boot), the owner's actions and the
+   * worker side of the lifecycle restart.
+   */
+  workerSupervisor: WorkerSupervisor;
   /**
    * Phase 3 slice 34 — exposed on the bundle so the apps.env.set tRPC
    * procedure can overwrite an installed app's `.env`. Same instance the
@@ -119,6 +205,46 @@ export interface AppServices {
    * no Auth".
    */
   authService: AuthServiceMonitor;
+  /**
+   * gateway-ia-central Phase 2 (RULE-gic-09) — revokes an app's platform AI
+   * credential, or queues the revocation when the gateway does not answer.
+   * The same instance the uninstall, the wizard cancel and the failed install
+   * use.
+   */
+  aiRevoker: AiCredentialRevoker;
+  /** Retries the queued revocations every 10 min for up to 24 h. */
+  aiRevocationWorker: PendingAiRevocationWorker;
+  /** Call options for the AI gateway (tests shorten the 10 s deadline). */
+  aiPlatformCallOptions?: CallOptions;
+  /**
+   * banco-do-app — the app's own database on the Play's server: the plan the
+   * wizard offers, the provisioning the install runs and, later, the card on
+   * the app page and the uninstall. The same instance everywhere.
+   */
+  appDatabases: AppDatabaseService;
+  /** bancos-gerenciados (CAP-bgr-redis-app): the app's own Redis. */
+  appRedis: AppRedisService;
+  /** play-vivo — the background engine, the heartbeat and the staff. */
+  background: BackgroundServices;
+  /** bancos-gerenciados — Dados › Bancada: the databases the Play knows and the command runner. */
+  sqlWorkbench: SqlWorkbenchServices;
+  /** bancos-gerenciados Phase 7 — Dados › Redis (CAP-bgr-bancada-redis). */
+  redisWorkbench: RedisWorkbench;
+  /** bancos-gerenciados Phase 3 — the dumps under `<root>/dumps` (RULE-bgr-08). */
+  dumps: DumpService;
+  /** bancos-gerenciados Phase 3 — Dados › Visão do servidor (AC-bgr-14). */
+  serverView: ServerView;
+  /** bancos-gerenciados Phase 4 — the database servers of Serviços (CAP-bgr-servidores). */
+  dbServers: DbServersServices;
+}
+
+export interface SqlWorkbenchServices {
+  catalog: DatabaseCatalog;
+  runner: QueryRunner;
+  /** Phase 2 — the write seal of each session (RULE-bgr-04). */
+  grants: WriteGrants;
+  /** Phase 2 — the library of saved queries (AC-bgr-13). */
+  savedQueries: SavedQueries;
 }
 
 export interface BuildServicesOptions {
@@ -186,7 +312,36 @@ export interface BuildServicesOptions {
   authRestartSocketPath?: string;
   /** Test override for the restart boundary. Production connects to the socket unit. */
   authRestartTrigger?: RestartTrigger;
+  /**
+   * banco-do-app — the Play's own `DATABASE_URL`: the server the apps'
+   * databases are created on (with the Play's connection) and the one database
+   * no app command may reach. Defaults to `process.env.DATABASE_URL`.
+   */
+  playDatabaseUrl?: string;
+  /**
+   * play-vivo — what the heartbeat status needs to tell the owner: the
+   * `PLAY_HEARTBEAT_SOURCE` (`operator` = hosted) and the paths of the
+   * repair command. Default to the environment and the installer's paths.
+   */
+  heartbeat?: { source?: string | null; rootDir?: string; srcDir?: string; user?: string };
+  /** Test clock for the background engine and the heartbeat. */
+  now?: () => Date;
+  /**
+   * play-vivo — the core's own API port (`INTERNAL_API_PORT`): the app's
+   * `PLAY_BACKGROUND_URL` points back at it and the scheduled call never
+   * reaches it (AC-pv-31). Defaults to the environment, then 5181.
+   */
+  corePort?: number;
+  /** Test override for the scheduled route call's HTTP client. */
+  appRouteFetch?: typeof fetch;
+  /** bancos-gerenciados — test override for the workbench's engine drivers. */
+  workbenchDrivers?: { mysql: SqlDriver; postgresql: SqlDriver };
 }
+
+/** `DEFAULT_INTERNAL_API_PORT` in `cli/config.ts`. */
+const DEFAULT_CORE_PORT = 5181;
+/** Caddy's admin API: never a scheduled call's target. */
+const CADDY_ADMIN_PORT = 2019;
 
 /** Default `AUTH_PORT` in `scripts/install.sh`. */
 const DEFAULT_AUTH_INTERNAL_URL = 'http://127.0.0.1:3001';
@@ -224,6 +379,50 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     ? { proxy: caddy.proxy, certJobStore: caddy.certJobStore }
     : undefined;
 
+  const dockerRunner = opts.dockerRunner ?? new DockerClient();
+  const dockerRuntime = new DockerRuntimeChecker(dockerRunner);
+
+  // banco-do-app (CAP-bda-provision): the administration connection is the
+  // core's own — no new credential lives in any process.
+  const playDatabaseUrl = opts.playDatabaseUrl ?? process.env['DATABASE_URL'];
+  const playServer = new PlayServerProvisioner({ sql: opts.prisma, playDatabaseUrl });
+  // bancos-gerenciados (CAP-bgr-dump, RULE-bgr-08): every dump lands in <root>/dumps.
+  const dumps = new DumpService({ prisma: opts.prisma, audit, dir: join(opts.installRoot, 'dumps') });
+  // bancos-gerenciados (CAP-bgr-servidores, CAP-bgr-assistente-instala): the
+  // servers the Play installs, which the app database also uses.
+  const dbServers = buildDbServers({ prisma: opts.prisma, audit, dumps, playServer, playDatabaseUrl });
+  const appDatabases = new AppDatabaseService({
+    servers: managedServersOf(dbServers),
+    prisma: opts.prisma,
+    provisioner: playServer,
+    audit,
+    dumps,
+    playDatabaseUrl,
+    envWriter,
+    pm2,
+    scripts,
+    installRoot: opts.installRoot,
+    dockerRunner,
+  });
+  // bancos-gerenciados (CAP-bgr-redis-app): a user per app on the two Redis
+  // servers the Play installs, or an external URL where it installs none.
+  const appRedis = new AppRedisService({ prisma: opts.prisma, audit, servers: redisServersOf(dbServers), dumps });
+
+  // play-vivo (CAP-pv-app-schedules, CAP-pv-app-limits): install and update
+  // sync the declared schedules and inject the app's background secret; the
+  // sync re-pauses the schedules under the app's limits.
+  const corePort = opts.corePort ?? (Number(process.env['INTERNAL_API_PORT'] ?? '') || DEFAULT_CORE_PORT);
+  const appLimitsStore = new PrismaAppLimitsStore(opts.prisma);
+  const appLimits = new AppLimitsService(appLimitsStore);
+  const lifecycleBackground = {
+    declarations: new DeclarationSync({
+      store: new PrismaDeclarationStore(opts.prisma),
+      recalculateLimits: (slug) => appLimits.recalculate(slug),
+      ...(opts.now ? { now: opts.now } : {}),
+    }),
+    corePort,
+  };
+
   const install = new LifecycleInstall({
     prisma: opts.prisma,
     portAllocator,
@@ -233,15 +432,35 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     extractor: opts.extractor,
     scripts,
     envWriter,
+    appDatabases,
+    appRedis,
+    background: lifecycleBackground,
     ...(caddyLifecycleDeps ? { caddy: caddyLifecycleDeps } : {}),
   });
+  // gateway-ia-central Phase 2 (RULE-gic-09): one revoker for every path that
+  // retires an app's platform AI credential, and the worker that keeps
+  // retrying what the gateway did not confirm.
+  const aiRevocationStore = new PrismaPendingAiRevocationStore(opts.prisma);
+  const aiRevoker = new AiCredentialRevoker({ store: aiRevocationStore, audit });
+  const aiRevocationWorker = new PendingAiRevocationWorker({ store: aiRevocationStore, audit });
+
   const uninstall = new LifecycleUninstall({
     prisma: opts.prisma,
     pm2,
     audit,
+    aiRevoker,
+    appDatabases,
+    appRedis,
     ...(caddyLifecycleDeps ? { caddy: caddyLifecycleDeps } : {}),
   });
-  const restart = new LifecycleRestart({ prisma: opts.prisma, pm2, audit });
+  const workerSupervisor = new WorkerSupervisor({
+    prisma: opts.prisma,
+    pm2,
+    audit,
+    installRoot: opts.installRoot,
+    ...(opts.now ? { now: opts.now } : {}),
+  });
+  const restart = new LifecycleRestart({ prisma: opts.prisma, pm2, audit, workers: workerSupervisor });
   const update = new LifecycleUpdate({
     prisma: opts.prisma,
     pm2,
@@ -250,6 +469,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     extractor: opts.extractor,
     scripts,
     envWriter,
+    background: lifecycleBackground,
   });
   const resurrect = new LifecycleResurrect({ prisma: opts.prisma, pm2, audit });
 
@@ -273,8 +493,6 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     git: gitProvider,
     artifacts: artifactFetcher,
   });
-  const dockerRunner = opts.dockerRunner ?? new DockerClient();
-  const dockerRuntime = new DockerRuntimeChecker(dockerRunner);
 
   // auth-servico-embarcado Phase 1 — the Auth answers on the loopback port the
   // installer chose; the public URL is only what the page shows and what the
@@ -296,6 +514,23 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     failedBindings: buildFailedBindingLookup(opts.prisma),
   });
 
+  const background = buildBackgroundServices({
+    prisma: opts.prisma,
+    caddy,
+    auditRetention: retentionPolicy,
+    aiRevocation: { worker: aiRevocationWorker, store: aiRevocationStore },
+    heartbeat: opts.heartbeat,
+    now: opts.now,
+    audit,
+    appLimits,
+    appLimitsStore,
+    corePort,
+    dumps,
+    ...(opts.appRouteFetch ? { appRouteFetch: opts.appRouteFetch } : {}),
+  });
+
+  const sqlWorkbench = buildSqlWorkbench({ prisma: opts.prisma, audit, playServer, playDatabaseUrl, drivers: opts.workbenchDrivers });
+
   return {
     prisma: opts.prisma,
     audit,
@@ -307,6 +542,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     restart,
     update,
     resurrect,
+    workerSupervisor,
     envWriter,
     installRoot: opts.installRoot,
     caddy,
@@ -317,6 +553,202 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     dockerRunner,
     dockerRuntime,
     authService,
+    aiRevoker,
+    aiRevocationWorker,
+    appDatabases,
+    appRedis,
+    background,
+    sqlWorkbench,
+    redisWorkbench: new RedisWorkbench({ prisma: opts.prisma, audit, grants: sqlWorkbench.grants, servers: redisServersOf(dbServers), dumps }),
+    dumps,
+    serverView: buildServerView({ prisma: opts.prisma, audit, playServer, playDatabaseUrl, dumps, grants: sqlWorkbench.grants, dbServers }),
+    dbServers,
+  };
+}
+
+/**
+ * bancos-gerenciados (CAP-bgr-visao-servidor) — the server view over the
+ * Play's own server; the servers the Play installs join the directory in Phase 4.
+ */
+function buildServerView(opts: {
+  prisma: PrismaClient;
+  audit: AuditLogger;
+  playServer: PlayServerProvisioner;
+  playDatabaseUrl: string | undefined;
+  dumps: DumpService;
+  grants: WriteGrants;
+  dbServers: DbServersServices;
+}): ServerView {
+  const system = systemObjectsFor({ playDatabaseUrl: opts.playDatabaseUrl ?? null });
+  const directory = new ServerDirectory({
+    prisma: opts.prisma,
+    provisioner: opts.playServer,
+    sql: opts.prisma,
+    playDatabaseUrl: opts.playDatabaseUrl,
+    installed: { registry: opts.dbServers.registry, access: opts.dbServers.access },
+  });
+  const databases = new DatabaseAdmin({ prisma: opts.prisma, audit: opts.audit, dumps: opts.dumps, system });
+  const users = new UserAdmin({ audit: opts.audit, system, databases });
+  const playUser = playUserOf(opts.playDatabaseUrl) ?? 'aioson';
+  return new ServerView({ directory, databases, users, grants: opts.grants, audit: opts.audit, hidden: { databases: system.hidden, users: [playUser, 'aioson_auth'] } });
+}
+
+/**
+ * bancos-gerenciados (CAP-bgr-bancada-sql, RULE-bgr-26) — the workbench over
+ * the Play's own server: the administrator connection is the core's (it only
+ * creates the workbench's own users), and every database opens with a user
+ * limited to it.
+ */
+function buildSqlWorkbench(opts: {
+  prisma: PrismaClient;
+  audit: AuditLogger;
+  playServer: PlayServerProvisioner;
+  playDatabaseUrl: string | undefined;
+  drivers?: { mysql: SqlDriver; postgresql: SqlDriver };
+}): SqlWorkbenchServices {
+  const system = systemObjectsFor({ playDatabaseUrl: opts.playDatabaseUrl ?? null });
+  const playTarget = () => opts.playServer.playTarget();
+  const adminEngine = playTarget()?.provider === 'postgresql' ? 'postgresql' : 'mysql';
+  const playAdmin = () => prismaAdminClient(opts.prisma, adminEngine);
+  const catalog = new DatabaseCatalog({
+    prisma: opts.prisma,
+    playTarget,
+    playEngine: async () => (await opts.playServer.checkPlayServerCapability()).engine,
+    playAdmin,
+    system,
+  });
+  const workbenchUsers = new WorkbenchUsers({
+    prisma: opts.prisma,
+    admin: playAdmin,
+    adminForDatabase: async (database) => {
+      if (!opts.playDatabaseUrl) throw new Error("the Play's own DATABASE_URL is not known to the core");
+      return postgresAdminClient(urlForDatabase(opts.playDatabaseUrl, database));
+    },
+    playTarget,
+  });
+  const resolver = new ConnectionResolver({
+    prisma: opts.prisma,
+    playTarget,
+    playUser: playUserOf(opts.playDatabaseUrl),
+    system,
+    workbenchUsers,
+  });
+  const grants = new WriteGrants({ prisma: opts.prisma });
+  const runner = new QueryRunner({
+    catalog,
+    resolver,
+    drivers: opts.drivers ?? { mysql: mysqlDriver, postgresql: postgresDriver },
+    system,
+    audit: opts.audit,
+    grants,
+    tokens: new ConfirmTokens(),
+  });
+  return { catalog, runner, grants, savedQueries: new SavedQueries(opts.prisma) };
+}
+
+function playUserOf(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    return decodeURIComponent(new URL(url).username) || null;
+  } catch {
+    return null;
+  }
+}
+
+interface BackgroundWireOptions {
+  prisma: PrismaClient;
+  caddy: CaddyServices | null;
+  auditRetention: SystemTaskDeps['auditRetention'];
+  aiRevocation: SystemTaskDeps['aiRevocation'];
+  heartbeat?: BuildServicesOptions['heartbeat'];
+  now?: () => Date;
+  audit: AuditLogger;
+  appLimits: AppLimitsService;
+  appLimitsStore: PrismaAppLimitsStore;
+  corePort: number;
+  /** bancos-gerenciados: the 7-day retention of the dumps. */
+  dumps: SystemTaskDeps['dumpsRetention'];
+  appRouteFetch?: typeof fetch;
+}
+
+/**
+ * The engine with the `system` executor over the existing services (unchanged)
+ * and the probes that keep `cert_retry` / `ai_revocation` quiet until a job is
+ * due. App schedules call the app's route on its own port with its
+ * background secret (AC-pv-27); queued runs past the app's simultaneous
+ * limit wait (AC-pv-41).
+ */
+function buildBackgroundServices(opts: BackgroundWireOptions): BackgroundServices {
+  const now = opts.now ?? (() => new Date());
+  const deps: SystemTaskDeps = {
+    certificates: opts.caddy
+      ? {
+          scheduler: opts.caddy.certJobScheduler,
+          jobs: opts.caddy.certJobMaintenance,
+          watcher: opts.caddy.certWatcher,
+        }
+      : null,
+    auditRetention: opts.auditRetention,
+    aiRevocation: opts.aiRevocation,
+    runsRetention: new RunsRetention({ prisma: opts.prisma }),
+    dumpsRetention: opts.dumps,
+    now,
+  };
+  const appSecrets = new AppSecretReader({ resolveEnvPath: prismaEnvPathResolver(opts.prisma) });
+  const appRouteCaller = new AppRouteCaller({
+    resolvePort: prismaAppPortResolver(opts.prisma),
+    secrets: appSecrets,
+    reservedPorts: [opts.corePort, CADDY_ADMIN_PORT],
+    ...(opts.appRouteFetch ? { fetch: opts.appRouteFetch } : {}),
+  });
+  // Route consumers are called like a scheduled route: the app's own port, its secret.
+  const queueService = new QueueService({
+    store: new PrismaQueueStore(opts.prisma),
+    deliverer: new RouteQueueDeliverer({
+      resolvePort: prismaAppPortResolver(opts.prisma),
+      secrets: appSecrets,
+      reservedPorts: [opts.corePort, CADDY_ADMIN_PORT],
+      ...(opts.appRouteFetch ? { fetch: opts.appRouteFetch } : {}),
+    }),
+    audit: opts.audit,
+    now,
+  });
+  const runStore = withSystemTaskProbes(new PrismaBackgroundRunStore(opts.prisma), systemTaskProbes(deps));
+  const engine = new BackgroundEngine({
+    store: runStore,
+    executors: { system: createSystemTaskExecutor(deps), app: appRouteCaller.executor() },
+    loadMaxConcurrentRuns: createConcurrencyLimitLoader(opts.appLimitsStore),
+    now,
+    onError: (err, context) => console.error(`[background] ${context}:`, err),
+    queues: queueService,
+  });
+  const beats = new PrismaHeartbeatStore(opts.prisma);
+  const heartbeat = new HeartbeatService({
+    store: beats,
+    runStore,
+    engine,
+    now,
+    heartbeatSource: opts.heartbeat?.source ?? process.env.PLAY_HEARTBEAT_SOURCE ?? null,
+    rootDir: opts.heartbeat?.rootDir ?? process.env.AIOSON_PLAY_ONLINE_ROOT,
+    ...(opts.heartbeat?.srcDir ? { srcDir: opts.heartbeat.srcDir } : {}),
+    ...(opts.heartbeat?.user ? { user: opts.heartbeat.user } : {}),
+  });
+  const staff = new StaffService({ beats, runs: new PrismaStaffStore(opts.prisma), now });
+  const runQueries = new RunQueries(opts.prisma);
+  const attention = new AttentionService(opts.prisma);
+  const scheduleService = new ScheduleService({ prisma: opts.prisma, engine, audit: opts.audit, now });
+  return {
+    engine,
+    runStore,
+    heartbeat,
+    staff,
+    runQueries,
+    attention,
+    certificates: opts.caddy !== null,
+    scheduleService,
+    limits: opts.appLimits,
+    queueService,
+    appSecrets,
   };
 }
 
@@ -439,6 +871,7 @@ function buildCaddyServices(opts: CaddyWireOptions): CaddyServices {
     hostnameLock,
     proxy,
     certJobStore,
+    certJobMaintenance: certJobStore,
     certJobScheduler,
     certWatcher,
   };

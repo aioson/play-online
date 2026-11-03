@@ -84,3 +84,51 @@ describe('readAppLogs', () => {
     expect(result.chunks[0]!.content).toBe('err\n');
   });
 });
+
+describe('readAppLogs — log do worker (CAP-pv-app-workers)', () => {
+  it('com process lê logs/<slug>/workers/<nome>/ e não o log do app', async () => {
+    const { root, logDir } = makeInstallRoot();
+    writeFileSync(join(logDir('bg-probe'), 'stdout.log'), 'app line\n', 'utf8');
+    const workerDir = join(root, 'logs', 'bg-probe', 'workers', 'probe-worker');
+    mkdirSync(workerDir, { recursive: true });
+    writeFileSync(join(workerDir, 'stdout.log'), 'consumed job 1\n', 'utf8');
+    writeFileSync(join(workerDir, 'stderr.log'), 'boom\n', 'utf8');
+
+    const result = await readAppLogs({
+      slug: 'bg-probe',
+      process: 'probe-worker',
+      streams: ['stdout', 'stderr'],
+      installRoot: root,
+    });
+
+    expect(result.process).toBe('probe-worker');
+    expect(result.chunks).toEqual([
+      { stream: 'stdout', content: 'consumed job 1\n', missing: false },
+      { stream: 'stderr', content: 'boom\n', missing: false },
+    ]);
+  });
+
+  it('worker ainda sem log devolve missing', async () => {
+    const { root } = makeInstallRoot();
+    const result = await readAppLogs({
+      slug: 'bg-probe',
+      process: 'probe-worker',
+      streams: ['stdout'],
+      installRoot: root,
+    });
+    expect(result.chunks[0]).toEqual({ stream: 'stdout', content: '', missing: true });
+  });
+
+  it('sem process o resultado não traz o campo', async () => {
+    const { root } = makeInstallRoot();
+    const result = await readAppLogs({ slug: 'bg-probe', streams: ['stdout'], installRoot: root });
+    expect(result).not.toHaveProperty('process');
+  });
+
+  it.each(['../other', 'a/b', '..', 'Upper', ''])('recusa nome de worker fora do formato: %s', async (name) => {
+    const { root } = makeInstallRoot();
+    await expect(
+      readAppLogs({ slug: 'bg-probe', process: name, streams: ['stdout'], installRoot: root }),
+    ).rejects.toThrow(/invalid worker name/);
+  });
+});

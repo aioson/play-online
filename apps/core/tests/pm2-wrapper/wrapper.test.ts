@@ -6,7 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Pm2AppWrapper } from '../../src/pm2-wrapper/wrapper.js';
 import { CrashPolicy } from '../../src/pm2-wrapper/crash-policy.js';
-import type { Pm2ClientLike, Pm2Process } from '../../src/pm2-wrapper/client.js';
+import { readEcosystem } from '../../src/pm2-wrapper/ecosystem-builder.js';
+import {
+  Pm2Client,
+  type Pm2ClientLike,
+  type Pm2Process,
+  type Pm2ProcessEvent,
+  type RawPm2EventPacket,
+} from '../../src/pm2-wrapper/client.js';
 
 const HOLDERS: net.Server[] = [];
 
@@ -247,5 +254,278 @@ describe('Pm2AppWrapper.recordRestart', () => {
     const after = wrapper.recordRestart('x');
     expect(after.restartCount60s).toBe(1);
     expect(after.crashLoop).toBe(false);
+  });
+});
+
+function proc(name: string, status: Pm2Process['status'] = 'online'): Pm2Process {
+  return { name, pmId: 1, status, restartTime: 0, unstableRestarts: 0 };
+}
+
+describe('Pm2AppWrapper — workers do app (CAP-pv-app-workers, AC-pv-37)', () => {
+  let rootDir: string;
+  const workers = [
+    { name: 'probe-worker', command: 'node worker.mjs', memory: '128M' },
+    { name: 'mailer', command: 'node mailer.mjs', memory: '256M' },
+  ];
+
+  beforeEach(() => {
+    rootDir = mkdtempSync(join(tmpdir(), 'pm2w-workers-'));
+  });
+
+  it('AC-pv-37: sobe o principal e os workers desejados; a prontidão espera só a porta do principal', async () => {
+    const port = await pickFreePort();
+    const client = makeMockClient({
+      startEcosystem: vi.fn().mockImplementation(async () => openServer(port)),
+    });
+    const wrapper = new Pm2AppWrapper({ client });
+
+    const result = await wrapper.start({
+      slug: 'bg-probe',
+      port,
+      rootDir,
+      ecosystem: { cwd: rootDir, script: 'node', args: ['server.mjs'], env: { A: '1' } },
+      workers,
+      runWorkers: ['probe-worker'],
+      readyTimeoutMs: 3000,
+    });
+
+    expect(result.ready).toBe(true);
+    expect(client.startEcosystem).toHaveBeenCalledOnce();
+    expect(client.startEcosystem).toHaveBeenCalledWith({
+      config: result.ecosystemPath,
+      only: ['bg-probe', 'bg-probe.worker.probe-worker'],
+    });
+    // O ecosystem carrega todos os declarados — o parado fica pronto para religar.
+    const eco = readEcosystem(rootDir, 'bg-probe')!;
+    expect(eco.apps.map((app) => app.name)).toEqual([
+      'bg-probe',
+      'bg-probe.worker.probe-worker',
+      'bg-probe.worker.mailer',
+    ]);
+    expect(eco.apps[1]!.env).not.toHaveProperty('PORT');
+    expect(eco.apps[0].env.PORT).toBe(String(port));
+  });
+
+  it('sem runWorkers todos os declarados sobem', async () => {
+    const port = await pickFreePort();
+    const client = makeMockClient({
+      startEcosystem: vi.fn().mockImplementation(async () => openServer(port)),
+    });
+    await new Pm2AppWrapper({ client }).start({
+      slug: 'bg-probe',
+      port,
+      rootDir,
+      ecosystem: { cwd: rootDir, script: 'node', env: {} },
+      workers,
+      readyTimeoutMs: 3000,
+    });
+    expect(vi.mocked(client.startEcosystem).mock.calls[0]![0].only).toEqual([
+      'bg-probe',
+      'bg-probe.worker.probe-worker',
+      'bg-probe.worker.mailer',
+    ]);
+  });
+
+  it('AC-pv-37: parar o app para os workers dele e não toca nos de outro app', async () => {
+    const client = makeMockClient({
+      list: vi.fn().mockResolvedValue([
+        proc('bg-probe'),
+        proc('bg-probe.worker.probe-worker'),
+        proc('bg-probe.worker.mailer', 'stopped'),
+        proc('other.worker.x'),
+      ]),
+    });
+    await new Pm2AppWrapper({ client }).stop('bg-probe');
+    expect(vi.mocked(client.stop).mock.calls.map((call) => call[0])).toEqual([
+      'bg-probe',
+      'bg-probe.worker.probe-worker',
+      'bg-probe.worker.mailer',
+    ]);
+  });
+
+  it('para os workers mesmo quando o PM2 falha ao parar o processo principal', async () => {
+    const stopError = new Error('main stop failed');
+    const client = makeMockClient({
+      stop: vi.fn(async (name: string) => {
+        if (name === 'bg-probe') throw stopError;
+      }),
+      list: vi.fn().mockResolvedValue([proc('bg-probe.worker.probe-worker')]),
+    });
+
+    await expect(new Pm2AppWrapper({ client }).stop('bg-probe')).rejects.toBe(stopError);
+    expect(vi.mocked(client.stop).mock.calls.map((call) => call[0])).toEqual([
+      'bg-probe',
+      'bg-probe.worker.probe-worker',
+    ]);
+  });
+
+  it('remove leva os workers junto', async () => {
+    const client = makeMockClient({
+      list: vi.fn().mockResolvedValue([proc('bg-probe'), proc('bg-probe.worker.probe-worker')]),
+    });
+    await new Pm2AppWrapper({ client }).remove('bg-probe');
+    expect(vi.mocked(client.delete).mock.calls.map((call) => call[0])).toEqual([
+      'bg-probe',
+      'bg-probe.worker.probe-worker',
+    ]);
+    expect(client.dump).toHaveBeenCalled();
+  });
+
+  it('workerProcesses devolve nome, estado, reinícios e memória', async () => {
+    const client = makeMockClient({
+      list: vi.fn().mockResolvedValue([
+        { ...proc('bg-probe.worker.probe-worker'), restartTime: 3, memoryBytes: 42_000_000 },
+        proc('bg-probe'),
+      ]),
+    });
+    const list = await new Pm2AppWrapper({ client }).workerProcesses('bg-probe');
+    expect(list).toHaveLength(1);
+    expect(list[0]!.name).toBe('probe-worker');
+    expect(list[0]!.process.restartTime).toBe(3);
+    expect(list[0]!.process.memoryBytes).toBe(42_000_000);
+  });
+
+  it('startWorkers regrava os workers, remove os não declarados e sobe só os pedidos', async () => {
+    const port = await pickFreePort();
+    const client = makeMockClient({
+      startEcosystem: vi.fn().mockImplementation(async () => {
+        if (HOLDERS.length === 0) await openServer(port);
+      }),
+    });
+    const wrapper = new Pm2AppWrapper({ client });
+    await wrapper.start({
+      slug: 'bg-probe',
+      port,
+      rootDir,
+      ecosystem: { cwd: rootDir, script: 'node', env: {} },
+      readyTimeoutMs: 3000,
+    });
+    vi.mocked(client.list).mockResolvedValue([proc('bg-probe'), proc('bg-probe.worker.gone')]);
+
+    const started = await wrapper.startWorkers({ rootDir, slug: 'bg-probe', workers, run: ['mailer'] });
+
+    expect(started).toEqual(['mailer']);
+    expect(client.delete).toHaveBeenCalledWith('bg-probe.worker.gone');
+    expect(vi.mocked(client.startEcosystem).mock.calls.at(-1)![0].only).toEqual(['bg-probe.worker.mailer']);
+    expect(readEcosystem(rootDir, 'bg-probe')!.apps).toHaveLength(3);
+  });
+
+  it('startWorkers sem ecosystem falha com mensagem clara', async () => {
+    const wrapper = new Pm2AppWrapper({ client: makeMockClient() });
+    await expect(
+      wrapper.startWorkers({ rootDir, slug: 'ghost', workers, run: ['mailer'] }),
+    ).rejects.toThrow(/no ecosystem file/);
+  });
+
+  it('startWorker e stopWorker agem só no processo do worker', async () => {
+    const client = makeMockClient();
+    const wrapper = new Pm2AppWrapper({ client });
+    await wrapper.startWorker(rootDir, 'bg-probe', 'probe-worker');
+    await wrapper.stopWorker('bg-probe', 'probe-worker');
+    expect(vi.mocked(client.startEcosystem).mock.calls[0]![0].only).toEqual(['bg-probe.worker.probe-worker']);
+    expect(client.stop).toHaveBeenCalledWith('bg-probe.worker.probe-worker');
+  });
+
+  it('applyEnv religa só os workers que estavam no ar', async () => {
+    const port = await pickFreePort();
+    const client = makeMockClient({
+      startEcosystem: vi.fn().mockImplementation(async () => {
+        if (HOLDERS.length === 0) await openServer(port);
+      }),
+    });
+    const wrapper = new Pm2AppWrapper({ client });
+    await wrapper.start({
+      slug: 'bg-probe',
+      port,
+      rootDir,
+      ecosystem: { cwd: rootDir, script: 'node', env: {} },
+      workers,
+      readyTimeoutMs: 3000,
+    });
+    vi.mocked(client.list).mockResolvedValue([
+      proc('bg-probe'),
+      proc('bg-probe.worker.probe-worker', 'online'),
+      proc('bg-probe.worker.mailer', 'stopped'),
+    ]);
+
+    const result = await wrapper.applyEnv({ slug: 'bg-probe', rootDir, env: { B: '2' } });
+
+    expect(result.ok).toBe(true);
+    expect(vi.mocked(client.startEcosystem).mock.calls.at(-1)![0].only).toEqual([
+      'bg-probe',
+      'bg-probe.worker.probe-worker',
+    ]);
+    expect(readEcosystem(rootDir, 'bg-probe')!.apps[2]!.env.B).toBe('2');
+  });
+
+  it('onProcessEvent repassa a assinatura do client e recusa um client sem barramento', async () => {
+    const unsubscribe = vi.fn();
+    const client = makeMockClient({ onProcessEvent: vi.fn().mockResolvedValue(unsubscribe) });
+    const listener = vi.fn();
+    await expect(new Pm2AppWrapper({ client }).onProcessEvent(listener)).resolves.toBe(unsubscribe);
+    expect(client.onProcessEvent).toHaveBeenCalledWith(listener);
+    await expect(new Pm2AppWrapper({ client: makeMockClient() }).onProcessEvent(listener)).rejects.toThrow();
+  });
+});
+
+describe('Pm2Client — barramento, only e memória (CAP-pv-app-workers)', () => {
+  function makeRaw() {
+    const handlers: ((packet: RawPm2EventPacket) => void)[] = [];
+    const bus = {
+      on: vi.fn((_event: string, handler: (packet: RawPm2EventPacket) => void) => handlers.push(handler)),
+      off: vi.fn(),
+    };
+    const raw = {
+      connect: vi.fn((cb: (err: unknown) => void) => cb(null)),
+      disconnect: vi.fn(),
+      start: vi.fn((_cfg: unknown, optsOrCb: unknown, cb?: (err: unknown) => void) => {
+        (typeof optsOrCb === 'function' ? optsOrCb : cb!)(null);
+      }),
+      stop: vi.fn(),
+      restart: vi.fn(),
+      delete: vi.fn(),
+      describe: vi.fn(),
+      list: vi.fn((cb: (err: unknown, list: unknown[]) => void) =>
+        cb(null, [{ name: 'a.worker.w', pm_id: 2, pm2_env: { status: 'online', restart_time: 4 }, monit: { memory: 1234 } }]),
+      ),
+      dump: vi.fn(),
+      launchBus: vi.fn((cb: (err: unknown, b: typeof bus) => void) => cb(null, bus)),
+    };
+    return { raw, bus, handlers };
+  }
+
+  it('startEcosystem passa only ao PM2 só quando pedido', async () => {
+    const { raw } = makeRaw();
+    const client = new Pm2Client(raw as never);
+    await client.startEcosystem({ config: '/x.config.js' });
+    await client.startEcosystem({ config: '/x.config.js', only: ['a', 'a.worker.w'] });
+    expect(raw.start.mock.calls[0]!.length).toBe(2);
+    expect(raw.start.mock.calls[1]![1]).toEqual({ only: 'a,a.worker.w' });
+  });
+
+  it('list traz memoryBytes de monit.memory', async () => {
+    const { raw } = makeRaw();
+    const [row] = await new Pm2Client(raw as never).list();
+    expect(row).toMatchObject({ name: 'a.worker.w', restartTime: 4, memoryBytes: 1234 });
+  });
+
+  it('onProcessEvent assina process:event uma vez só e entrega eventos com nome', async () => {
+    const { raw, bus, handlers } = makeRaw();
+    const client = new Pm2Client(raw as never);
+    const seen: Pm2ProcessEvent[] = [];
+    const off = await client.onProcessEvent((event) => seen.push(event));
+    await client.onProcessEvent(() => undefined);
+    expect(raw.launchBus).toHaveBeenCalledOnce();
+
+    handlers[0]!({ event: 'exit', manually: false, at: 10, process: { name: 'a.worker.w' } });
+    handlers[0]!({ event: 'stop', manually: true, at: 11, process: { name: 'a' } });
+    handlers[0]!({ event: 'exit', at: 12, process: {} });
+
+    expect(seen).toEqual([
+      { name: 'a.worker.w', event: 'exit', manually: false, at: 10 },
+      { name: 'a', event: 'stop', manually: true, at: 11 },
+    ]);
+    off();
+    expect(bus.off).toHaveBeenCalledWith('process:event', handlers[0]);
   });
 });
