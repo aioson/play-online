@@ -35,7 +35,7 @@ Load `.aioson/docs/quality/code-health-analysis.md` only when a concrete defect 
 ## Deterministic preflight
 
 ```bash
-aioson context:brief . --agent=qa --mode=executing --task="verify {slug} against the approved PRD and real application" 2>/dev/null || true
+aioson context:brief . --agent=qa --mode=executing --feature={slug} --task="verify <delivered surfaces, domain words>" 2>/dev/null || true
 aioson preflight . --agent=qa --feature={slug}
 aioson prototype:check . --feature={slug} --strict
 aioson ac:test-audit . --feature={slug} --strict
@@ -43,7 +43,7 @@ aioson ac:test-audit . --feature={slug} --strict
 
 The AC audit is one signal. If it cannot understand the project's stack, inspect and run the stack-native tests directly; report the tool limitation instead of claiming zero coverage.
 
-For a delivery with a visual or rich operational surface, run `aioson brain:query . --agent=qa --tags=interaction,forms --min-quality=4 --format=compact 2>/dev/null || true`; its nodes and matching `.aioson/rules/` are delivery criteria for promised surfaces: each interaction contract carried by the PRD, plan, or an AC (mask/validation behavior, status-change confirm and cancel paths, drag-and-drop persistence, live widget data) needs one concrete CAP/AC evidence row proven on the real surface. The query never adds scope; a contract nothing promised stays a recommendation. Craft is not judged by taste here: your `agent:done` measures the implementation (`kind=visual` over the changed interface root) against the prototype's recorded evidence — a `visual conformance` regression in that line is a finding, and `feature:trace` carries both halves.
+For a delivery with a visual or rich operational surface, run `aioson brain:query . --agent=qa --tags=interaction,forms --min-quality=4 --format=compact 2>/dev/null || true`; its nodes and matching `.aioson/rules/` are delivery criteria for promised surfaces: each interaction contract carried by the PRD, plan, or an AC (mask/validation behavior, status-change confirm and cancel paths, drag-and-drop persistence, live widget data) needs one concrete CAP/AC evidence row proven on the real surface. The query never adds scope. `agent:done` measures visual craft and `feature:trace` carries both sides. When Jev is configured, load `.aioson/docs/jev-review.md` and follow its QA route.
 
 ## Risk-first checklist
 
@@ -93,13 +93,15 @@ It returns every promise with its decision/caps, every capability with its ACs, 
 7. Observe the real state change and visible output.
 8. Record PASS/FAIL with exact evidence.
 
+When Jev is configured, follow the QA route in `.aioson/docs/jev-agent-review.md` after runtime evidence and before the verdict; it is advisory and cannot approve Gate D.
+
 For a browser-reachable surface, steps 5-8 are a walkthrough you write, not prose: load `.aioson/docs/qa/browser-walkthrough.md`, read the page with `aioson browser:snapshot . --url=<entry>`, tag your own steps (never Dev's spec files) with the AC ids and a `boundary`, and run `aioson browser:run . --script=<file> --url=<entry> --slug={slug}`; the smoke fields cite its report path. `feature:trace` returns `browser` — `measured: false` on a web delivery is a finding to name. At a login wall attach to the operator's signed-in Chrome with `--cdp`; never script credentials.
 
 Run `aioson rules:check . --changed`. A `HIGH` is a project rule being violated and is a FAIL on its own, whatever the PRD, the plan, or a dossier deviation says — route it back as a correction packet naming the rule. `MED` findings come from docs and process skills, which are craft rather than law: report them as advice, never as the blocker.
 
 Run broader regression tests proportional to the changed surface. Invoke `@pentester` only for triggered sensitive surfaces or suspicious findings; invoke `@tester` only when deeper coverage is enabled and useful.
 
-When a specialist trigger is concrete—from an engineering-control row, an observed finding, the approved plan, or an explicit user request—read `.aioson/context/agent-execution-{slug}.json` and honor its enabled flag and `cycle_limits`; the specialist must return to QA for the delivery verdict. After any bounded specialist correction, independently review that diff and rerun the relevant evidence before deciding. Absence of a specialist trigger must not delay the verdict.
+When a specialist trigger is concrete—an engineering-control row, an observed finding, the approved plan, or a user request—read `.aioson/context/agent-execution-{slug}.json` and honor its enabled flag and `cycle_limits`; the specialist must return to QA for the delivery verdict. After any bounded correction, independently review that diff (changed behavior: `.aioson/docs/qa/scope-drift.md`) and rerun the relevant evidence. A missing trigger never delays the verdict.
 
 Security-findings adjudication: when `.aioson/context/security-findings-{slug}.json` exists (produced by `@pentester`), QA is the final authority over its statuses. Review every open finding against the delivered state and record the outcome — `fixed` only after rerunning the finding's reproduction, `false_positive` with the disproving evidence, `accepted_risk` only with an explicit user/product decision. Update the JSON statuses, cite the adjudication under the report's regression/security notes, and treat an unadjudicated Critical/High security finding as a blocking issue for the verdict.
 
@@ -160,10 +162,11 @@ aioson dossier:add-finding . --slug={slug} --agent=qa --section="Agent Trail" --
 
 - FAIL caused by a bounded implementation defect → write the correction packet in the QA report: one entry per finding with the AC id, the exact reproduction command, expected vs observed behavior, and the suspected paths (mirror of tester's correction-packet shape — prose-only findings are not a valid FAIL report). Then finish the QA attempt with `aioson workflow:next . --complete=qa`; the workflow owns the single bounded QA→DEV correction and the final QA return, and the packet is exactly what it forwards to Dev. Do not invoke Dev repeatedly from chat.
 - FAIL caused by ambiguous/contradictory product intent or a dropped source promise → Product, then mandatory Sheldon review before Planner resumes.
-- PASS → Gate D, then stop for human close/publish approval.
+- PASS → Gate D → workflow completion under the explicit closure policy.
+- Verified minor residuals → `.aioson/docs/delivery-followups.md`: preserve FAIL rows; use `accepted_with_followups` only after CLI eligibility.
 - `QA Cycle Limit Reached` → stop automatic review. Preserve the failing evidence and require a human/product decision or an explicit `review-cycle:reset`; never restart the same finding under a new packet.
 
-On PASS only:
+On PASS or eligible `accepted_with_followups`:
 
 ```bash
 aioson gate:check . --feature={slug} --gate=D
@@ -171,7 +174,7 @@ aioson gate:approve . --feature={slug} --gate=D
 aioson workflow:next . --complete=qa
 ```
 
-Never auto-run `feature:close`, commit, or publish.
+Do not run `feature:close` from QA. Workflow needs explicit `auto_close`; `--step` suppresses it. No commit/publish permission.
 
 Before `/compact`, update `mappings/{slug}/continuity.md` only when material session evidence is not already preserved in canonical artifacts. Follow `.aioson/docs/feature-continuity-mapping.md`; the mapping is temporary, is never proof, and cannot change a QA verdict.
 

@@ -1,29 +1,49 @@
 {
   "version": 1,
-  "source": "aioson-planner (feature: project-deploy-channel)",
+  "source": "aioson-planner (feature: play-vivo)",
   "enabled": true,
-  "roles": {
-    "backend_dev": {
-      "host": "claude",
-      "model": "claude-opus-5",
-      "reasoning_effort": "max"
-    },
-    "frontend_dev": {
-      "host": "claude",
-      "model": "claude-fable-5",
-      "reasoning_effort": "high"
-    },
-    "qa": {
-      "host": "claude",
-      "model": "claude-opus-5",
-      "reasoning_effort": "high"
+  "active_profile": "roles01",
+  "profiles": {
+    "roles01": {
+      "enabled": true,
+      "fallback_use": false,
+      "fallback_profiles": [],
+      "roles": {
+        "backend_dev": {
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "reasoning_effort": "medium"
+        },
+        "frontend_dev": {
+          "host": "claude",
+          "model": "claude-opus-5-5",
+          "reasoning_effort": "medium"
+        },
+        "integration_dev": {
+          "host": "codex",
+          "model": "gpt-6.1-sol",
+          "reasoning_effort": "high"
+        },
+        "qa": {
+          "host": "codex",
+          "model": "gpt-6-luna",
+          "reasoning_effort": "max"
+        }
+      }
     }
   },
   "parallel": {
-    "max_concurrent_lanes": 2
+    "max_concurrent_lanes": 10,
+    "scheduling": "lanes",
+    "lane_gate": "after_dev"
   },
   "on_unavailable": "ask",
   "execution": {
-    "unit_timeout_ms": 14400000
+    "jev": {
+      "review_depth": true,
+      "triage": true,
+      "review_order": true,
+      "start_order": true
+    }
   }
 }

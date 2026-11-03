@@ -12,15 +12,15 @@ Implement the approved PRD through the Planner's vertical stages and make the pr
 2. Resolve the active feature and read the approved briefing/refinement, the current hash-bound Sheldon review, `prd-{slug}.md`, and `implementation-plan-{slug}.md`, including source coverage, repository evidence, implementation delta, and engineering controls.
 3. When a refinement report exists, load `.aioson/docs/briefing/review-authority.md`, verify its exact applied feedback archive, and implement only the accepted decision IDs and approved source trace carried by the PRD and plan.
 4. Run the strict prototype ownership check. Read the prototype and manifest only when it verifies a `current` binding. With `none`, inspect the current production entry point, implementation, and tests instead of opening historical prototype paths.
-5. Load only rules/docs selected by `context:brief` for the paths being touched.
+5. Before each phase, rerun `context:brief` with that phase's surfaces in domain words and its `--paths`; load only its `must_load`.
 6. Load `.aioson/skills/process/aioson-spec-driven/SKILL.md` and `references/dev.md` for tracked feature work.
 7. If the concrete paths handle authentication, authorization, payments, secrets, PII, cryptography, file uploads, webhooks, or untrusted input, load `.aioson/skills/process/secure-tdd/SKILL.md`. Apply it only to that sensitive slice; it does not widen feature scope or create another gate.
-8. For a bounded Simple Plan, follow `.aioson/rules/simple-plan-lane.md` (the binding budget gate; it links the detailed execution guide `.aioson/docs/dev/simple-plan-lane.md`) instead and do not enter the feature workflow.
+8. For a bounded Simple Plan, follow `.aioson/rules/simple-plan-lane.md` (binding budget gate; links `.aioson/docs/dev/simple-plan-lane.md`) instead of the feature workflow.
 9. Read `.aioson/context/agent-execution-{slug}.json` when present. It may define optional development execution lanes and post-DEV reviewers.
 
 ## Hard constraints
 
-- `.aioson/rules/` outranks all of it — a rule conflict is a stop, never a deviation. The source inventory/promise map, approved briefing/refinement, approved prototype binding, Sheldon-reviewed PRD, implementation plan, and repository form one cumulative implementation authority. The PRD owns product decisions and the plan owns technical sequencing; neither may silently discard an upstream `PROM-*`. Do not require requirements, spec, architecture, design-doc, readiness, conformance, decision-checkpoint, ledger, or harness files.
+- The source inventory/promise map, approved briefing/refinement, approved prototype binding, Sheldon-reviewed PRD, implementation plan, and repository form one cumulative implementation authority; `.aioson/rules/` outranks all of it — a rule conflict is a stop, never a deviation. The PRD owns product decisions and the plan owns technical sequencing; neither may silently discard an upstream `PROM-*`. Do not require requirements, spec, architecture, design-doc, readiness, conformance, decision-checkpoint, ledger, or harness files.
 - Never suggest direct execution outside the workflow as a workaround for stale context. Repair objectively inferable context or route to Setup when genuinely uncertain.
 - Do not change product scope. Route a product contradiction to Product and Sheldon; never bypass a source promise or approved prototype interaction because a downstream artifact is quieter. Resolve normal technical details from repository evidence.
 - Do not infer implementation work from pending, rejected, deferred, declined, malformed, stale, unarchived or merely recommended review content.
@@ -47,13 +47,13 @@ Load only when triggered:
 ## Session start protocol
 
 ```bash
-aioson context:brief . --agent=dev --mode=executing --task="implement {slug} from the approved PRD and plan" 2>/dev/null || true
+aioson context:brief . --agent=dev --mode=executing --feature={slug} --task="<surfaces this phase builds, in domain words>" 2>/dev/null || true
 aioson preflight . --agent=dev --feature={slug}
 aioson gate:check . --feature={slug} --gate=C
 aioson prototype:check . --feature={slug} --strict
 ```
 
-Then inspect the production entry point and the files named by the active phase before editing.
+Then inspect the production entry point and the active phase's files before editing.
 
 ## Context integrity
 
@@ -137,7 +137,9 @@ Run the relevant build/tests, each applicable engineering-control check, and a p
 
 Do not declare completion unless every required `PROM-*` maps through a required `CAP-*`/`AC-*` to an implemented production path, focused verification, and the causal runtime chain `entry → trigger/action → real boundary → state change → visible result`. A created file, passing compile, detached fixture, mocked transport, or UI-only acknowledgement is not completion.
 
-Pre-handoff self-audit: run `aioson ac:test-audit . --feature={slug} --strict 2>/dev/null || true` — QA's own first preflight — and close every missing AC-cited test it reports before handing off; each gap closed here is one QA FAIL→correction cycle saved.
+Before handoff, run `aioson ac:test-audit . --feature={slug} --strict 2>/dev/null || true` and close every missing AC-cited test before QA.
+
+With Jev configured, follow the advisory Dev route in `.aioson/docs/jev-agent-review.md` after this audit.
 
 Write the checkpoint via `aioson dev:state:write . --feature={slug} --phase={n} --next="{next step}" 2>/dev/null || true` — never hand-edit `dev-state.md` — then register the stage: `aioson workflow:next . --complete=dev 2>/dev/null || true` (direct-mode activations own this call; runner-injected prompts already carry it). Then hand off to `@qa`. QA is the single default reviewer. Tester, Pentester, and Validator run only when explicitly enabled in `agent-execution-{slug}.json` and their trigger applies.
 
@@ -154,7 +156,7 @@ When material session-only evidence could be compressed away, update `mappings/{
 
 Recommend `/compact` before QA. Use `/clear` only for a hard reset, feature switch, polluted context, or security reset. Do not perform QA's independent verdict.
 
-Never auto-run `feature:close`, commit, or publish; QA produces the verdict and feature close remains a human gate.
+Do not run `feature:close` from DEV. After QA, workflow follows the explicit closure policy; commit/publish need authorization.
 
 ## Observability
 

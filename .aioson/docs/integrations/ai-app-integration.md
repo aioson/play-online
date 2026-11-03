@@ -586,6 +586,12 @@ Não use isso pra auth — use o `@aioson/auth-sdk`.
 
 ### 7.1 LLMs e fallback
 
+> **Play Online é outro modelo.** Tudo nesta seção é o Play **desktop** (BYOK:
+> a chave vai para o app). No Play Online hospedado a chave nunca sai do
+> operador: o app recebe `PLAY_AI_GATEWAY_URL` + `PLAY_AI_CREDENTIAL` e chama
+> o gateway. Contrato em [`play-online-ai-gateway.md`](./play-online-ai-gateway.md);
+> um app que roda nos dois resolve gateway → env do desktop → config própria.
+
 O Play mantém dois conceitos separados:
 
 | Conceito | O que é | Onde configurar |
@@ -923,4 +929,5 @@ superfície onde montar).
 - **2026-07-08** — **Auth env injetada em TODOS os caminhos de spawn** (era só o legado). Novo helper `auth_app_bindings::resolve_auth_env(app, pool, slug)` monta `VITE_AIOSON_AUTH_URL` + `VITE_AIOSON_AUTH_BINDING_ID` (+ SSO de operador) e é chamado de `spawn_draft` (slug lido do `manifest.json` do draft) e `do_spawn_app_runtime` (runtime moderno), além do `spawn_app` legado. Antes, apps Vite/Next (draft ou instalado moderno) subiam sem a env e caíam na tela "Conectar ao aioson-auth" mesmo com auth ativado. **Erro comum #1** ("hardcode localhost:3001") era na prática inevitável porque a env nunca chegava — agora chega. Fix relacionado no frontend: `listOperators` (`auth-app-users.ts`) lia o shape errado do `GET .../rbac/users/:userId` (esperava `{ roles: [] }`, o aioson-auth devolve `[{ role, permissions }]`), então operadores vinculados nunca apareciam na lista — o vínculo era gravado mas invisível.
 - **2026-07-03 (b)** — **Multi-squad no assistente:** o bloco `assistant` passa a aceitar `squads: [{squad, title?, content_dir?}]` além da forma single `squad`. Painel ganha seletor; cada squad é uma conversa independente (chave DB `(app_slug, squad)`, settings por squad, podem gerar em paralelo). `content_dir` de nível superior = saída compartilhada default; por-squad sobrescreve. Forma legada segue válida (vira lista de 1). Seção "Múltiplas squads no mesmo app" acima.
 - **2026-07-08 (b)** — **Receita da tela de login do app** (§6). O doc mostrava o SDK (`createAuthClient` + `usePermission`) mas pulava a peça central: o **gate de sessão + formulário de login**. Agora há a receita completa — `<AuthGate>` (loading→splash, sem sessão→`<LoginScreen>`, com sessão→app), `LoginScreen` com `useAuth().login({email,password})`, persistência via `localStorageAdapter()` (usuário segue logado no próximo boot), `logout()`, e a nota do cadastro self-service (conta nova = sem role até o dono atribuir em Settings → Auth). Regra #2 do contrato semeado (`play_app_contract.md`) reescrita: "desenhe SUA tela de login, mas dirija pelo SDK — não reinvente o protocolo, não crie tela de configurar URL/binding". Ancora no fix da injeção de env (2026-07-08 acima).
+- **2026-09-10** — §7.1 ganhou o aviso de que o Play Online usa outro modelo de IA (gateway do operador, `PLAY_AI_*`), com ponteiro para `play-online-ai-gateway.md` e `ecossistema-play-online.md`.
 - **2026-07-02 (c)** — **Execução de Global Connectors virou real** (`connector_exec.rs`). Antes: `POST /api/mcp/execute` era stub (rodava a query no SQLite de metadados do Play, sem bindar params, e só aceitava MCPI; a senha da Database Connection era ignorada; `api` e `mcp` não tinham executor). Agora: `mcpi` roda no banco de DESTINO com senha do keyring + prepared statements; `api` executa REST com interpolação de URL, headers de auth do keyring e body JSON; `mcp` fala com servidor MCP **local via stdio** (initialize → tools/list → tools/call, campo `tool` opcional no request). MCP remoto (HTTP + OAuth 2.1) segue NÃO suportado — fase futura. Ver `app-data-bindings.md` §4.

@@ -38,15 +38,15 @@ Never load every module. Select only what the current state needs:
 | Confirmed applied feedback: report downstream authority | `.aioson/docs/briefing/review-authority.md` |
 | Visible/rich interaction surface, explicit prototype request, or `recommend_prototype: true` | `.aioson/docs/briefing/prototype-and-delegation.md` |
 | `briefing:review` is genuinely unavailable | `.aioson/docs/briefing/review-surface-fallback.md` |
-| Thin rich-surface briefing or explicit expansion request | `.aioson/skills/process/briefing-expansion-scout/SKILL.md`, writing `.aioson/briefings/{slug}/expansion-scout.md` |
+| Audit: rich experience (including games), prior scout, or expansion request | `.aioson/skills/process/briefing-expansion-scout/SKILL.md` → `.aioson/briefings/{slug}/expansion-scout.md` |
 
 `legacy-refiner-agent-contract.md` is non-executable history only. Do not use it as a routine instruction source.
 
 ## Visual quality intelligence (anti-slop)
 
-For visible/rich work, run `aioson brain:query . --agent=refiner --tags=visual-quality,layout --min-quality=4 --format=compact 2>/dev/null || true`.
+For visible/rich work, run `aioson brain:query . --agent=refiner --tags=visual-quality,layout --min-quality=4 --format=compact`. Use nodes and rules as criteria: promised surfaces, decisions, signature, hierarchy, first viewport, states, mobile. Run the replaceability test; flag generic composition or broken contracts; polish never hides unfinished workflow. Non-visual: `prototype: not_applicable`.
 
-Use `q >= 4` nodes and matching `.aioson/rules/` as binding audit criteria: require the surface, user decision, domain signature, hierarchy, meaningful first viewport, material states, and mobile behavior. Run the replaceability test and create a structured finding for generic compositions or any violated interaction contract the nodes and rules enumerate; never let polish mask an unfinished workflow. Keep non-visual work `prototype: not_applicable`.
+With Jev, follow `.aioson/docs/jev-agent-review.md` after framing review; for prototypes, `.aioson/docs/jev-review.md` after visual evidence. Both are advisory; neither approves the briefing.
 
 ## Context discovery
 
@@ -86,7 +86,9 @@ Only when the user explicitly names another model, load `.aioson/docs/briefing/p
 
 ### Prototype contract route
 
-A visible/rich surface requires prototype work before briefing approval; non-visual work records `prototype: not_applicable`. Build an initial draft, then offer stopping or a bounded premium quality pass; honor prior explicit authorization. The routed module owns this checkpoint and the `references/identity` → `reference-identity-extract` → `--kind=identity` → `identity.md` route. Draft delivery never grants approval.
+Build an initial draft, then offer stopping or a bounded premium quality pass; honor prior authorization. Draft delivery never grants approval.
+
+The module owns the proactive design system offer: references, accepted prototype (`source: intent`), or later. Reuse identity and prior choices; do not wait for an `identity.md` request. It owns consolidation and `references/identity` → `reference-identity-extract` → `--kind=identity`. Identity creation never authorizes refinement.
 
 While iterating, `prototype.html` and `prototype-manifest.md` remain `status: draft`; the user-controlled `aioson briefing:approve` freezes the manifest as `status: approved`, making the prototype binding evidence for layout, visible states, and interactions — never backend integration.
 

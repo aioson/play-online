@@ -614,6 +614,7 @@ Apps consumiriam essas APIs em vez de carregar `llm-chain.json` e implementar lo
 ## Atualizações deste doc
 
 - **2026-06-03** — Conexões LLM consolidadas: uma API key por provider, modelos por operação e fallback automático por operação na própria página `Settings → Conexões LLM`, não uma configuração paralela com novas credenciais.
+- **2026-10-13** — Seção 13: o Redis do app no Play Online (as quatro variáveis, o prefixo obrigatório, ioredis e BullMQ, o Redis externo e o dump na desinstalação).
 | Publicar no aioson.com | manifest.json + publish | Marketplace integration |
 
 ---
@@ -673,3 +674,80 @@ files+manifest, aioson-play extrai em `apps/{slug}/`.
 - AIOSON Play source: `src/services/marketplace.ts` — instalação de apps
 - AIOSON Play source: `src/services/publish.ts` — publish via UI
 - AIOSON Play source: `src/services/install-app.ts` — install via código
+
+---
+
+## 13. Redis do app no Play Online
+
+O Play Online dá a cada app que declara Redis um usuário próprio nos dois
+servidores Redis do VPS, com os mesmos nomes de variável do desktop
+(RULE-refound-01). O app não escolhe servidor nem senha: lê as variáveis.
+
+### Como declarar
+
+No `.env.example` do build, declare `REDIS_URL` (ou `PROJECT_CACHE_REDIS_URL`
+e `PROJECT_QUEUE_REDIS_URL`). O valor pode ficar vazio: o Play escreve as
+quatro variáveis na instalação, e a etapa de variáveis do assistente não as
+pede.
+
+```dotenv
+REDIS_URL=
+```
+
+### O que o app recebe
+
+| Variável | Valor |
+|----------|-------|
+| `PROJECT_CACHE_REDIS_URL` | `redis://<slug>:<senha>@127.0.0.1:6379` — servidor de cache: no teto, apaga as chaves menos usadas (`allkeys-lru`), e volta vazio depois de um reinício |
+| `PROJECT_QUEUE_REDIS_URL` | `redis://<slug>:<senha>@127.0.0.1:6380` — servidor de fila: nunca apaga sozinho (`noeviction`, AOF ligado); no teto, as escritas falham |
+| `REDIS_URL` | igual à de cache |
+| `PROJECT_REDIS_KEY_PREFIX` | `<slug>:` |
+
+### O prefixo é obrigatório
+
+O usuário ACL do app só alcança chaves `<slug>:*` (e, no Redis 6.2 ou mais
+novo, só canais `<slug>:*`). Qualquer outra chave volta `NOPERM`. Também são
+recusados os comandos administrativos e perigosos (`FLUSHALL`, `FLUSHDB`,
+`CONFIG`, `KEYS`, `ACL`, `CLIENT LIST`/`KILL`…), além de `SCAN` e `RANDOMKEY`,
+que listariam chaves de outros apps. `INFO`, `EVAL`/`EVALSHA` com chaves do
+prefixo e `CLIENT SETNAME` funcionam — é o que ioredis e BullMQ usam.
+
+```js
+import { Redis } from 'ioredis';
+
+// Cache: o keyPrefix do ioredis põe o prefixo em toda chave.
+const cache = new Redis(process.env.PROJECT_CACHE_REDIS_URL, {
+  keyPrefix: process.env.PROJECT_REDIS_KEY_PREFIX,
+});
+await cache.set('sessao:8f2c', '…', 'EX', 3600); // grava <slug>:sessao:8f2c
+```
+
+```js
+import { Queue, Worker } from 'bullmq';
+import { Redis } from 'ioredis';
+
+// Fila: BullMQ não aceita o keyPrefix do ioredis; o prefixo vai no `prefix`
+// da fila, sem os dois-pontos finais (BullMQ põe os dele).
+const connection = new Redis(process.env.PROJECT_QUEUE_REDIS_URL, { maxRetriesPerRequest: null });
+const prefix = `${process.env.PROJECT_REDIS_KEY_PREFIX}bull`; // <slug>:bull
+const queue = new Queue('emails', { connection, prefix });
+new Worker('emails', async (job) => enviar(job.data), { connection, prefix });
+```
+
+No Ubuntu 22.04 o Redis é o 6.0, que não restringe canais por ACL: use canais
+com o prefixo do app mesmo assim, e não publique nada sensível fora dele.
+
+### Quando o Play não instala Redis
+
+Na imagem de release e num VPS instalado antes dos servidores Redis, a etapa
+pede a URL de um Redis externo (`redis://usuário:senha@host:porta`). As quatro
+variáveis recebem essa URL e o mesmo `PROJECT_REDIS_KEY_PREFIX`; o app deve
+continuar usando o prefixo, porque o Play não controla o ACL desse servidor.
+
+### Desinstalar
+
+Desinstalar o app gera um dump das chaves do prefixo em cada servidor
+(`/opt/aioson/play-online/dumps`, um JSON por linha com `key`, `ttl` e o
+`DUMP` em base64, guardado por 7 dias), apaga as chaves e remove o usuário.
+Cada linha volta com `RESTORE <key> <ttl ou 0> <payload> REPLACE`. Um Redis
+externo nunca é tocado.

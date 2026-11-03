@@ -12,6 +12,8 @@
 | **Criando um app pro Play** (dev/IA) | [`ai-app-integration.md`](./ai-app-integration.md) — guia AI-first, 4 perguntas-decisão, snippet pro CLAUDE.md do app, checklist verificável |
 | **Fazendo correção cross-cutting** (harness/IA) | [`platform-architecture.md`](./platform-architecture.md) — mapa de componentes, contratos, fluxos, tabela "onde mexer" por categoria de bug |
 | **Atacando um slice da fila auth** | [`auth-integration-gaps.md`](./auth-integration-gaps.md) — Slices A-F com status, decisões e plano |
+| **Entendendo o ecossistema online** (aioson.com como núcleo, Play Online, Business Kit, assinaturas, IA) | [`ecossistema-play-online.md`](./ecossistema-play-online.md) — peças e donos, credenciais, canais de venda, serviços de plataforma, decisões pendentes, riscos |
+| **Usando a IA da plataforma num app online** | [`play-online-ai-gateway.md`](./play-online-ai-gateway.md) — gateway do operador, `PLAY_AI_*`, franquia e extras, lacunas |
 
 Os demais docs abaixo são **detalhados** — consulte conforme indicado pelos
 entry points acima.
@@ -42,6 +44,14 @@ entry points acima.
 | [`app-database-choice.md`](./app-database-choice.md) | Escolha do **banco operacional do app**: SQLite default + WAL, quando subir pra Postgres (embedded, local externo ou remoto), padrão `DATABASE_URL`, critérios objetivos |
 | [`local-tts-integration.md`](./local-tts-integration.md) | Como um app gera áudio falado (voz local Kokoro, `en-US`) via `POST /api/tts/synthesize` + `GET /api/tts/audio/{id}` no ProductBridge — sem SDK, sem baixar modelo próprio |
 | [`integration-manual.md`](./integration-manual.md) | Manual de integração de sistemas externos (Global Connectors) |
+
+### Play Online (runtime online, aioson.com e cobrança)
+
+| Doc | Cobertura |
+|-----|-----------|
+| [`ecossistema-play-online.md`](./ecossistema-play-online.md) | Mapa do ecossistema: aioson.com/dashboard como núcleo, três formas de rodar um app, as nove credenciais, IA BYOK vs gateway, assinatura por app, canal oficial vs Business Kit, cadeia da IA extra, serviços de plataforma, decisões D-eco-1..6, riscos verificados |
+| [`play-online-ai-gateway.md`](./play-online-ai-gateway.md) | Contrato de IA para apps: `PLAY_AI_GATEWAY_URL` + `PLAY_AI_CREDENTIAL`, `POST /ai/gateway` (`generate`/`embed`/`memory`), `/ai/usage/*` (reserva → liquidação por entrega), feed de concessões, lacunas G1–G12 |
+| [`play-online-vps-catalog.md`](./play-online-vps-catalog.md) | Catálogo VPS entre painel e aioson.com: listagem autenticada, `pricing`/`entitlement` por linha, download com gate por app, direito por workspace |
 
 ### Auth (operadores e RBAC)
 
