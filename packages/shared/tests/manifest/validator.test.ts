@@ -170,3 +170,80 @@ describe('canInstallOnVps', () => {
     expect(result.allowed).toBe(false);
   });
 });
+
+describe('validateManifest — v2.1 (AC-pv-24)', () => {
+  const VALID_V21 = { ...VALID_V2, manifest_schema_version: '2.1', targets: ['vps'] };
+
+  it('detects "2.1"', () => {
+    expect(detectSchemaVersion(VALID_V21)).toBe('2.1');
+  });
+
+  it('accepts "2.1" with schedules, queues and workers and returns the version read', () => {
+    const result = validateManifest({
+      ...VALID_V21,
+      schedules: [{ name: 'tick', route: '/api/tick', every: '1m' }],
+      workers: [{ name: 'mailer', command: 'node mailer.mjs' }],
+      queues: [{ name: 'outbox', consumer: 'worker:mailer' }],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.version).toBe('2.1');
+    expect(result.declarations.schedules).toHaveLength(1);
+    expect(result.declarations.workers).toHaveLength(1);
+    expect(result.declarations.queues).toHaveLength(1);
+    expect(result.data.vps_partial).toBe(false);
+  });
+
+  it('accepts "2.1" without declarations and keeps the v2 cross-field rules', () => {
+    expect(validateManifest(VALID_V21).ok).toBe(true);
+    const result = validateManifest({ ...VALID_V21, vps_partial: true });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors[0]).toContain('vps_partial_notes');
+  });
+
+  it('allows a "2.1" manifest on the VPS', () => {
+    expect(canInstallOnVps(VALID_V21)).toEqual({ allowed: true });
+  });
+
+  it('refuses an invalid "2.1" declaration naming the field (AC-pv-25)', () => {
+    const result = validateManifest({
+      ...VALID_V21,
+      schedules: [
+        { name: 'tick', route: '/a', every: '1m' },
+        { name: 'tick', route: '/b', every: '1m' },
+      ],
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual(['schedules[1].name: duplicate name "tick"']);
+  });
+});
+
+describe('validateManifest — "2.0" stays as today (RULE-pv-09)', () => {
+  it('a 2.0 manifest without declarations validates with empty declarations', () => {
+    const result = validateManifest(VALID_V2);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.version).toBe('2.0');
+    expect(result.declarations).toEqual({ schedules: [], workers: [], queues: [] });
+  });
+
+  it('a 2.0 runtime.worker is recognized as the worker "worker"', () => {
+    const result = validateManifest({ ...VALID_V2, runtime: { worker: 'node worker.mjs' } });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.declarations.workers.map((w) => [w.name, w.command])).toEqual([
+      ['worker', 'node worker.mjs'],
+    ]);
+  });
+
+  it('a 2.0 manifest carrying schedules is refused naming the field and the version', () => {
+    const result = validateManifest({ ...VALID_V2, schedules: [] });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors).toEqual([
+      'schedules: requires manifest_schema_version "2.1" (manifest declares "2.0")',
+    ]);
+  });
+});

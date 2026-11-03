@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  queueDeclarationSchema,
+  scheduleDeclarationSchema,
+  workerDeclarationSchema,
+} from './background-declarations.js';
 
 const slugPattern = /^[a-z][a-z0-9-]{0,62}[a-z0-9]$/;
 
@@ -30,3 +35,11 @@ export const manifestV2Schema = z
     requires_services: z.array(z.string()).default([]),
   })
   .passthrough();
+
+// play-vivo (D-eco-4): "2.1" is "2.0" plus the optional background declarations.
+export const manifestV21Schema = manifestV2Schema.extend({
+  manifest_schema_version: z.literal('2.1'),
+  schedules: z.array(scheduleDeclarationSchema).optional(),
+  workers: z.array(workerDeclarationSchema).optional(),
+  queues: z.array(queueDeclarationSchema).optional(),
+});

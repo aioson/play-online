@@ -77,3 +77,6 @@ export {
 } from './widget.js';
 
 export * from './paas/index.js';
+
+// play-vivo — schedule expressions for the background engine (cron / every / IANA zone).
+export * from './background/cron.js';

@@ -1,4 +1,4 @@
-export { manifestV1Schema, manifestV2Schema } from './schema-v2.js';
+export { manifestV1Schema, manifestV2Schema, manifestV21Schema } from './schema-v2.js';
 export {
   validateManifest,
   canInstallOnVps,
@@ -7,10 +7,40 @@ export {
   type ValidationSuccess,
   type ValidationFailure,
 } from './validator.js';
+export {
+  DECLARATIONS_SCHEMA_VERSION,
+  DECLARATION_FIELDS,
+  DECLARATION_NAME_RE,
+  DEFAULT_SCHEDULE_TIMEOUT_SECONDS,
+  DEFAULT_WORKER_MEMORY_MB,
+  MAX_ROUTE_LENGTH,
+  MAX_SCHEDULE_TIMEOUT_SECONDS,
+  MAX_WORKER_COMMAND_LENGTH,
+  MAX_WORKER_MEMORY_MB,
+  MISSED_POLICIES,
+  OVERLAP_POLICIES,
+  RUNTIME_WORKER_NAME,
+  SCHEDULE_METHODS,
+  backgroundDeclarationsSchema,
+  emptyDeclarations,
+  parseBackgroundDeclarations,
+  queueDeclarationSchema,
+  runtimeWorkerDeclaration,
+  scheduleDeclarationSchema,
+  workerDeclarationSchema,
+  type DeclarationsResult,
+} from './background-declarations.js';
 export type {
+  BackgroundDeclarations,
+  DeclarationField,
   Manifest,
   ManifestV1,
   ManifestV2,
+  ManifestV21,
   ManifestSchemaVersion,
   ManifestTarget,
+  QueueConsumer,
+  QueueDeclaration,
+  ScheduleDeclaration,
+  WorkerDeclaration,
 } from './types.js';

@@ -1,11 +1,21 @@
 import { z } from 'zod';
-import { manifestV1Schema, manifestV2Schema } from './schema-v2.js';
+import {
+  DECLARATION_FIELDS,
+  assembleDeclarations,
+  declarationCrossFieldErrors,
+  formatDeclarationPath,
+  versionGateErrors,
+  type BackgroundDeclarations,
+} from './background-declarations.js';
+import { manifestV1Schema, manifestV2Schema, manifestV21Schema } from './schema-v2.js';
 import type { ManifestSchemaVersion } from './types.js';
 
 export interface ValidationSuccess {
   ok: true;
   version: ManifestSchemaVersion;
   data: Record<string, unknown>;
+  /** Schedules, workers and queues (2.1), or the `runtime.worker` of a 2.0 manifest; empty otherwise. */
+  declarations: BackgroundDeclarations;
 }
 
 export interface ValidationFailure {
@@ -15,7 +25,7 @@ export interface ValidationFailure {
 
 export type ValidationResult = ValidationSuccess | ValidationFailure;
 
-const SUPPORTED_VERSIONS = new Set<string>(['1.0', '2.0']);
+const SUPPORTED_VERSIONS = new Set<string>(['1.0', '2.0', '2.1']);
 
 export function detectSchemaVersion(raw: unknown): ManifestSchemaVersion {
   if (
@@ -49,26 +59,50 @@ export function validateManifest(raw: unknown): ValidationResult {
     };
   }
 
+  const record = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
+  const gateErrors = versionGateErrors(record, version);
+  if (gateErrors.length > 0) {
+    return { ok: false, errors: gateErrors };
+  }
+
   if (version === '1.0') {
     const result = manifestV1Schema.safeParse(raw);
     if (!result.success) {
       return { ok: false, errors: result.error.issues.map(formatIssue) };
     }
-    return { ok: true, version: '1.0', data: result.data as Record<string, unknown> };
+    return {
+      ok: true,
+      version: '1.0',
+      data: result.data as Record<string, unknown>,
+      declarations: assembleDeclarations(record, {}),
+    };
   }
 
-  const result = manifestV2Schema.safeParse(raw);
+  const result = (version === '2.1' ? manifestV21Schema : manifestV2Schema).safeParse(raw);
   if (!result.success) {
     return { ok: false, errors: result.error.issues.map(formatIssue) };
   }
 
   const data = result.data;
-  const crossFieldErrors = validateCrossFieldRules(data);
+  // The version gate already refused declaration fields outside 2.1.
+  const declarations = assembleDeclarations(
+    record,
+    version === '2.1' ? (data as Partial<BackgroundDeclarations>) : {},
+  );
+  const crossFieldErrors = [
+    ...validateCrossFieldRules(data),
+    ...declarationCrossFieldErrors(declarations),
+  ];
   if (crossFieldErrors.length > 0) {
     return { ok: false, errors: crossFieldErrors };
   }
 
-  return { ok: true, version: '2.0', data: data as Record<string, unknown> };
+  return {
+    ok: true,
+    version: version as '2.0' | '2.1',
+    data: data as Record<string, unknown>,
+    declarations,
+  };
 }
 
 export function canInstallOnVps(raw: unknown): { allowed: boolean; reason?: string } {
@@ -98,7 +132,10 @@ export function canInstallOnVps(raw: unknown): { allowed: boolean; reason?: stri
 }
 
 function validateCrossFieldRules(
-  data: z.infer<typeof manifestV2Schema>,
+  data: Pick<
+    z.infer<typeof manifestV2Schema>,
+    'targets' | 'requires_services' | 'requires_auth_embedded' | 'vps_partial' | 'vps_partial_notes'
+  >,
 ): string[] {
   const errors: string[] = [];
 
@@ -127,7 +164,12 @@ function validateCrossFieldRules(
   return errors;
 }
 
+const DECLARATION_FIELD_SET = new Set<string | number>(DECLARATION_FIELDS);
+
 function formatIssue(issue: z.ZodIssue): string {
+  if (DECLARATION_FIELD_SET.has(issue.path[0] as string)) {
+    return `${formatDeclarationPath(issue.path)}: ${issue.message}`;
+  }
   const path = issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
   return `${path}${issue.message}`;
 }
