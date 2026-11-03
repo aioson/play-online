@@ -1,0 +1,20 @@
+{
+  "name": "uninstall-dump-fail",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 60000,
+  "snapshot_lines": 80,
+  "steps": [
+    { "do": "goto", "url": "/apps/db-probe", "note": "PRÉ-CONDIÇÕES: a sessão já aberta neste navegador, o `db-probe` instalado com o banco `aioson_app_db_probe`, e o disco cheio simulado: um tmpfs de 4 KiB montado sobre /opt/aioson/play-online/dumps dentro do container (`mount -t tmpfs -o size=4k,mode=0700,uid=<aioson> tmpfs /opt/aioson/play-online/dumps`). BR-bgr-27: o dump falha por disco cheio, a desinstalação para antes de remover qualquer coisa e diz a causa. Depois do roteiro: `umount` e iniciar o app de novo." },
+    { "do": "click", "target": "css=[data-uninstall-open]" },
+    { "do": "expect", "target": "css=[data-uninstall-database=\"play_server\"]", "contains": "aioson_app_db_probe", "ids": ["AC-bgr-17"] },
+    { "do": "fill", "target": "css=[data-uninstall-dialog] input", "value": "db-probe" },
+    { "do": "click", "target": "css=[data-uninstall-confirm]" },
+    { "do": "expect", "target": "css=[data-uninstall-error]", "contains": "O dump falhou: o disco do Play está cheio. Nada foi apagado.", "ids": ["AC-bgr-17"] },
+    { "do": "expect", "target": "css=[data-uninstall-error]", "contains": "disk_full", "ids": ["AC-bgr-17"], "note": "o detalhe do core vem logo abaixo" },
+    { "do": "screenshot", "name": "uninstall-dump-failed" },
+    { "do": "press", "target": "css=[data-uninstall-dialog] input", "key": "Escape" },
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "aioson_app_db_probe", "ids": ["AC-bgr-17"], "note": "o app e o banco continuam lá" }
+  ]
+}

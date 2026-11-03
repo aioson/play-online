@@ -1,0 +1,1968 @@
+{
+  "schema": 1,
+  "name": "qa-workbench-sql",
+  "feature": "bancos-gerenciados",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-10-13T22:05:10.846Z",
+  "finished_at": "2026-10-13T22:05:32.456Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 11,
+    "bytes": 121565
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "QA-authored. PRE: session opened by qa-login.json in the dedicated CDP profile; docker/dev-vps `vps` on the working tree (verified by rsync -c), db-probe on the Play MariaDB, queue-probe on the helper…",
+      "ok": true,
+      "ms": 295,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "eval",
+      "ids": [],
+      "note": "the tab store lives in this browser; start without tabs",
+      "ok": true,
+      "ms": 16,
+      "detail": "eval → cleared",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "value": "cleared"
+    },
+    {
+      "index": 2,
+      "do": "reload",
+      "ids": [],
+      "ok": true,
+      "ms": 215,
+      "detail": "reloaded",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [
+        "AC-BGR-06"
+      ],
+      "target": "css=[data-app-database-action=\"workbench\"]",
+      "ok": true,
+      "ms": 133,
+      "detail": "click css=[data-app-database-action=\"workbench\"]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-06",
+        "AC-BGR-19"
+      ],
+      "ok": true,
+      "ms": 202,
+      "detail": "url is https://play.127-0-0-1.sslip.io/workbench",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "url contains \"/workbench?db=app%3Adb-probe\""
+    },
+    {
+      "index": 5,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 27,
+      "detail": "\"Servidor do Play · MariaDB\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01"
+      ],
+      "note": "origin with engine and the version read from the server",
+      "target": "role=complementary[name=\"Bancos que o Play conhece\"]",
+      "ok": true,
+      "ms": 42,
+      "detail": "text of role=complementary[name=\"Bancos que o Play conhece\"] (1): \"Servidor do Play · MariaDB 10.6.23aioson_app_db_probeapp db-probeLendo as tabelas…PostgreSQL · instalado pelo Playaioson…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=complementary[name=\"Bancos que o Play conhece\"] contains \"Servidor do Play · MariaDB 10.6.23\""
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01"
+      ],
+      "target": "role=complementary[name=\"Bancos que o Play conhece\"]",
+      "ok": true,
+      "ms": 29,
+      "detail": "text of role=complementary[name=\"Bancos que o Play conhece\"] (1): \"Servidor do Play · MariaDB 10.6.23aioson_app_db_probeapp db-probenotes~9_prisma_migrations~0PostgreSQL · instalado pelo …\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=complementary[name=\"Bancos que o Play conhece\"] contains \"PostgreSQL · instalado pelo Play\""
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01",
+        "AC-BGR-12"
+      ],
+      "target": "role=complementary[name=\"Bancos que o Play conhece\"]",
+      "ok": true,
+      "ms": 14,
+      "detail": "text of role=complementary[name=\"Bancos que o Play conhece\"] (1): \"Servidor do Play · MariaDB 10.6.23aioson_app_db_probeapp db-probenotes~9_prisma_migrations~0PostgreSQL · instalado pelo …\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=complementary[name=\"Bancos que o Play conhece\"] contains \"Ocultos: aioson_play_online, aioson_auth\""
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-12"
+      ],
+      "note": "no system database in the tree",
+      "ok": true,
+      "ms": 12,
+      "detail": "role=button[name=/^mysql /] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "hidden: role=button[name=/^mysql /]"
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01",
+        "AC-BGR-06",
+        "AC-BGR-07"
+      ],
+      "ok": true,
+      "ms": 6,
+      "detail": "role=button[name=\"aioson_app_db_probe app db-probe Protegido\"][expanded] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: role=button[name=\"aioson_app_db_probe app db-probe Protegido\"][expanded]"
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-06"
+      ],
+      "note": "a tab with the first table opens",
+      "ok": true,
+      "ms": 15,
+      "detail": "role=tab[name=/notes/][selected] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: role=tab[name=/notes/][selected]"
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "target": "role=region[name=\"Bancada\"]",
+      "ok": true,
+      "ms": 6,
+      "detail": "text of role=region[name=\"Bancada\"] (1): \"Protegido · só leituraCada consulta roda numa transação só de leitura, desfeita no fim. aioson_app_db_probe · servidor d…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=region[name=\"Bancada\"] contains \"Protegido · só leitura\""
+    },
+    {
+      "index": 13,
+      "do": "click",
+      "ids": [
+        "AC-BGR-43"
+      ],
+      "target": "role=button[name=\"Colunas, chaves e índices de notes\"]",
+      "ok": true,
+      "ms": 59,
+      "detail": "click role=button[name=\"Colunas, chaves e índices de notes\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 14,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1512,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 15,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=complementary[name=\"Bancos que o Play conhece\"]",
+      "ok": true,
+      "ms": 16,
+      "detail": "aria snapshot: 31 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-15-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 31,
+        "preview": "- complementary \"Bancos que o Play conhece\":\n  - paragraph: Servidor do Play · MariaDB 10.6.23\n  - button \"aioson_app_db_probe app db-probe Protegido\" [expanded]:\n    - text: aioson_app_db_probe app db-probe\n    - img \"Protegido\"\n  - list:\n    - listitem:\n      - list:\n        - listitem:\n          - button \"Colunas, chaves e índices de notes\" [expanded]\n          - button \"notes ~9\"\n          - paragraph: Colunas\n          - list:\n            - listitem: id int(11) não nulo\n            - listitem: text varchar(500) não nulo\n            - listitem: created_at datetime(3) não nulo padrão current_timestamp(3)\n          - paragraph: Chave primária\n          - paragraph: id\n          - paragraph: Chaves estrangeiras\n          - paragraph: nenhuma\n          - paragraph: Índices\n          - list:\n            - listitem: PRIMARY (id) · único\n        - listitem:\n          - button \"Colunas, chaves e índices de _prisma_migrations\"\n          - button \"_prisma_migrations ~0\"\n  - paragraph: PostgreSQL · instalado pelo Play\n  - button \"aioson_app_queue_probe app queue-probe Protegido\":\n    - text: aioson_app_queue_probe app queue-probe\n    - img \"Protegido\"\n  - paragraph: \"Ocultos: aioson_play_online, aioson_auth. A bancada não abre bancos do sistema.\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 16,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-43"
+      ],
+      "target": "role=complementary[name=\"Bancos que o Play conhece\"]",
+      "ok": true,
+      "ms": 6,
+      "detail": "text of role=complementary[name=\"Bancos que o Play conhece\"] (1): \"Servidor do Play · MariaDB 10.6.23aioson_app_db_probeapp db-probenotes~9Colunasidint(11)não nulotextvarchar(500)não nulo…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=complementary[name=\"Bancos que o Play conhece\"] contains \"varchar(500)\""
+    },
+    {
+      "index": 17,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 17,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"SELECT COUNT(*) AS total FROM notes\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 18,
+      "do": "click",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 145,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /api/workbench/execute -> 200",
+        "hit": true,
+        "detail": "POST /api/workbench/execute -> 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 19,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 6,
+      "detail": "\"total\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 20,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=tabpanel",
+      "ok": true,
+      "ms": 10,
+      "detail": "aria snapshot: 14 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-20-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 14,
+        "preview": "- tabpanel \"notes db_probe\":\n  - textbox \"SQL para aioson_app_db_probe\": SELECT COUNT(*) AS total FROM notes\n  - button \"Executar\"\n  - text: Ctrl + Enter\n  - button \"Salvar consulta\"\n  - text: \"limite: 500 linhas · 1 MB · 30 s por comando 1 linha · 4 ms\"\n  - button \"Exportar CSV\"\n  - table:\n    - rowgroup:\n      - row \"total\":\n        - columnheader \"total\"\n    - rowgroup:\n      - row \"9\":\n        - cell \"9\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 21,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 13,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"UPDATE notes SET text = 'qa-protegido' WHERE id = 1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 22,
+      "do": "click",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 160,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /api/workbench/execute -> 200",
+        "hit": true,
+        "detail": "POST /api/workbench/execute -> 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 23,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"/UPDATE recusado: o banco está protegido/\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "page shows \"/UPDATE recusado: o banco está protegido/\""
+    },
+    {
+      "index": 24,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"SELECT user, host FROM mysql.user\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 25,
+      "do": "click",
+      "ids": [
+        "AC-BGR-12"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 54,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 26,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-12"
+      ],
+      "ok": true,
+      "ms": 117,
+      "detail": "\"Banco do sistema\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "page shows \"Banco do sistema\""
+    },
+    {
+      "index": 27,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 13,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"CREATE DATABASE qa_nao_deve_existir\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 28,
+      "do": "click",
+      "ids": [
+        "AC-BGR-46"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 52,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 29,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1508,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 30,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=tabpanel",
+      "ok": true,
+      "ms": 11,
+      "detail": "aria snapshot: 7 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-30-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 7,
+        "preview": "- tabpanel \"notes db_probe\":\n  - textbox \"SQL para aioson_app_db_probe\": CREATE DATABASE qa_nao_deve_existir\n  - button \"Executar\"\n  - text: Ctrl + Enter\n  - button \"Salvar consulta\"\n  - text: \"limite: 500 linhas · 1 MB · 30 s por comando\"\n  - alert: CREATE DATABASE recusado Criar ou apagar banco não roda na bancada. O comando não foi enviado. Bancos e usuários se administram pela Visão do servidor.",
+        "truncated": false
+      }
+    },
+    {
+      "index": 31,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-46"
+      ],
+      "note": "a database-class command points to the server view",
+      "target": "role=tabpanel",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of role=tabpanel (1): \"1\n2\n3\n4\n5CREATE DATABASE qa_nao_deve_existirExecutarCtrl + EnterSalvar consultalimite: 500 linhas · 1 MB · 30 s por coma…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=tabpanel contains \"Visão do servidor\""
+    },
+    {
+      "index": 32,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 16,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"SELECT 1; SELECT 2\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 33,
+      "do": "click",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 45,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 34,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1500,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 35,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=tabpanel",
+      "ok": true,
+      "ms": 9,
+      "detail": "aria snapshot: 7 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-35-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 7,
+        "preview": "- tabpanel \"notes db_probe\":\n  - textbox \"SQL para aioson_app_db_probe\": SELECT 1; SELECT 2\n  - button \"Executar\"\n  - text: Ctrl + Enter\n  - button \"Salvar consulta\"\n  - text: \"limite: 500 linhas · 1 MB · 30 s por comando\"\n  - alert: a aba roda um comando por vez O comando não foi enviado.",
+        "truncated": false
+      }
+    },
+    {
+      "index": 36,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"SELECT * FROM notes WHERE id < 0\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 37,
+      "do": "click",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 46,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 38,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "ok": true,
+      "ms": 121,
+      "detail": "\"A consulta não trouxe linhas\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "page shows \"A consulta não trouxe linhas\""
+    },
+    {
+      "index": 39,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"SELECT * FROM tabela_que_nao_existe\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 40,
+      "do": "click",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 45,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 41,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "note": "the server's own message beside the result",
+      "ok": true,
+      "ms": 112,
+      "detail": "\"/doesn't exist/\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "page shows \"/doesn't exist/\""
+    },
+    {
+      "index": 42,
+      "do": "click",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "target": "role=button[name=\"Liberar escrita\"]",
+      "ok": true,
+      "ms": 50,
+      "detail": "click role=button[name=\"Liberar escrita\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 43,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "ok": true,
+      "ms": 122,
+      "detail": "role=dialog is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: role=dialog"
+    },
+    {
+      "index": 44,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=dialog",
+      "ok": true,
+      "ms": 12,
+      "detail": "aria snapshot: 12 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-44-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 12,
+        "preview": "- dialog \"Liberar escrita em aioson_app_db_probe?\":\n  - heading \"Liberar escrita em aioson_app_db_probe?\" [level=2]\n  - paragraph: Por 10 minutos, UPDATE, INSERT, DELETE e mudanças de estrutura rodam neste banco, só nesta sessão, e as células da grade ficam editáveis. Cada comando que escreve vai para a auditoria. Depois do prazo, o banco volta ao protegido sozinho.\n  - text: Digite o nome do banco para confirmar\n  - textbox \"Digite o nome do banco para confirmar\":\n    - /placeholder: aioson_app_db_probe\n  - text: Sua senha da conta aioson.com\n  - textbox \"Sua senha da conta aioson.com\"\n  - button \"Mostrar senha\"\n  - paragraph: Sem 2FA, a senha é conferida no aioson.com, como no login.\n  - button \"Cancelar\"\n  - button \"Liberar por 10 minutos\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 45,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Digite o nome do banco para confirmar",
+      "ok": true,
+      "ms": 16,
+      "detail": "filled label=Digite o nome do banco para confirmar with \"aioson_app_errado\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 46,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Sua senha da conta aioson.com",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled label=Sua senha da conta aioson.com with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 47,
+      "do": "click",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "target": "role=button[name=\"Liberar por 10 minutos\"]",
+      "ok": true,
+      "ms": 57,
+      "detail": "click role=button[name=\"Liberar por 10 minutos\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 48,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1505,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 49,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=dialog",
+      "ok": true,
+      "ms": 8,
+      "detail": "aria snapshot: 14 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-49-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 14,
+        "preview": "- dialog \"Liberar escrita em aioson_app_db_probe?\":\n  - heading \"Liberar escrita em aioson_app_db_probe?\" [level=2]\n  - paragraph: Por 10 minutos, UPDATE, INSERT, DELETE e mudanças de estrutura rodam neste banco, só nesta sessão, e as células da grade ficam editáveis. Cada comando que escreve vai para a auditoria. Depois do prazo, o banco volta ao protegido sozinho.\n  - text: Digite o nome do banco para confirmar\n  - textbox \"Digite o nome do banco para confirmar\" [invalid]:\n    - /placeholder: aioson_app_db_probe\n    - text: aioson_app_errado\n  - paragraph: O nome não confere. Digite aioson_app_db_probe.\n  - text: Sua senha da conta aioson.com\n  - textbox \"Sua senha da conta aioson.com\": simulacao-2026\n  - button \"Mostrar senha\"\n  - paragraph: Sem 2FA, a senha é conferida no aioson.com, como no login.\n  - button \"Cancelar\"\n  - button \"Liberar por 10 minutos\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 50,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "note": "a wrong name leaves the database protected",
+      "target": "role=region[name=\"Bancada\"]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of role=region[name=\"Bancada\"] (1): \"Protegido · só leituraCada consulta roda numa transação só de leitura, desfeita no fim. aioson_app_db_probe · servidor d…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=region[name=\"Bancada\"] contains \"Protegido · só leitura\""
+    },
+    {
+      "index": 51,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Digite o nome do banco para confirmar",
+      "ok": true,
+      "ms": 12,
+      "detail": "filled label=Digite o nome do banco para confirmar with \"aioson_app_db_probe\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 52,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Sua senha da conta aioson.com",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled label=Sua senha da conta aioson.com with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 53,
+      "do": "click",
+      "ids": [
+        "AC-BGR-36"
+      ],
+      "target": "role=button[name=\"Liberar por 10 minutos\"]",
+      "ok": true,
+      "ms": 56,
+      "detail": "click role=button[name=\"Liberar por 10 minutos\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 54,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3003,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 55,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=dialog",
+      "ok": true,
+      "ms": 10,
+      "detail": "aria snapshot: 13 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-55-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 13,
+        "preview": "- dialog \"Liberar escrita em aioson_app_db_probe?\":\n  - heading \"Liberar escrita em aioson_app_db_probe?\" [level=2]\n  - paragraph: Por 10 minutos, UPDATE, INSERT, DELETE e mudanças de estrutura rodam neste banco, só nesta sessão, e as células da grade ficam editáveis. Cada comando que escreve vai para a auditoria. Depois do prazo, o banco volta ao protegido sozinho.\n  - text: Digite o nome do banco para confirmar\n  - textbox \"Digite o nome do banco para confirmar\":\n    - /placeholder: aioson_app_db_probe\n    - text: aioson_app_db_probe\n  - text: Sua senha da conta aioson.com\n  - textbox \"Sua senha da conta aioson.com\" [invalid]: senha-errada\n  - button \"Mostrar senha\"\n  - alert: Senha incorreta. Na quinta tentativa errada em 15 minutos, novas tentativas pausam por 15 minutos.\n  - button \"Cancelar\"\n  - button \"Liberar por 10 minutos\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 56,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-08",
+        "AC-BGR-36"
+      ],
+      "note": "a wrong password (refused by aioson.com through the login path) leaves it protected",
+      "target": "role=region[name=\"Bancada\"]",
+      "ok": true,
+      "ms": 13,
+      "detail": "text of role=region[name=\"Bancada\"] (1): \"Protegido · só leituraCada consulta roda numa transação só de leitura, desfeita no fim. aioson_app_db_probe · servidor d…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=region[name=\"Bancada\"] contains \"Protegido · só leitura\""
+    },
+    {
+      "index": 57,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Sua senha da conta aioson.com",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled label=Sua senha da conta aioson.com with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 58,
+      "do": "click",
+      "ids": [
+        "AC-BGR-08",
+        "AC-BGR-36"
+      ],
+      "target": "role=button[name=\"Liberar por 10 minutos\"]",
+      "ok": true,
+      "ms": 56,
+      "detail": "click role=button[name=\"Liberar por 10 minutos\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 59,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 111,
+      "detail": "\"Escrita liberada\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 60,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "target": "role=region[name=\"Bancada\"]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of role=region[name=\"Bancada\"] (1): \"Escrita liberadaComandos que escrevem rodam em aioson_app_db_probe, e as células da grade ficam editáveis. Tudo vai para…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=region[name=\"Bancada\"] contains \"/Escrita liberada/\""
+    },
+    {
+      "index": 61,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "note": "the 10:00 countdown runs",
+      "target": "role=region[name=\"Bancada\"]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of role=region[name=\"Bancada\"] (1): \"Escrita liberadaComandos que escrevem rodam em aioson_app_db_probe, e as células da grade ficam editáveis. Tudo vai para…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=region[name=\"Bancada\"] contains \"/(10|9):[0-5][0-9]/\""
+    },
+    {
+      "index": 62,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"UPDATE notes SET text = 'qa-confirmado' WHERE id = 1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 63,
+      "do": "click",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 58,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 64,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "ok": true,
+      "ms": 107,
+      "detail": "role=dialog is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: role=dialog"
+    },
+    {
+      "index": 65,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=dialog",
+      "ok": true,
+      "ms": 10,
+      "detail": "aria snapshot: 6 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-65-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 6,
+        "preview": "- dialog \"Executar UPDATE em notes?\":\n  - heading \"Executar UPDATE em notes?\" [level=2]\n  - paragraph: O comando roda numa transação própria em aioson_app_db_probe, confirmada ao terminar.\n  - paragraph: A auditoria registra quem rodou, quando e a tabela, sem o texto do SQL nem os valores.\n  - button \"Cancelar\"\n  - button \"Executar\"",
+        "truncated": false
+      }
+    },
+    {
+      "index": 66,
+      "do": "click",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "target": "role=button[name=\"Cancelar\"]",
+      "ok": true,
+      "ms": 40,
+      "detail": "click role=button[name=\"Cancelar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 67,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1009,
+      "detail": "waited 1000ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 68,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"SELECT text FROM notes WHERE id = 1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 69,
+      "do": "click",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 42,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 70,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "note": "Cancelar in the modal sent nothing",
+      "target": "role=tabpanel",
+      "ok": true,
+      "ms": 120,
+      "detail": "text of role=tabpanel (1): \"1\n2\n3\n4\n5SELECT text FROM notes WHERE id = 1ExecutarCtrl + EnterSalvar consultalimite: 500 linhas · 1 MB · 30 s por coma…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=tabpanel contains \"primeira (grade)\""
+    },
+    {
+      "index": 71,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 11,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"UPDATE notes SET text = 'qa-confirmado' WHERE id = 1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 72,
+      "do": "click",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 52,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 73,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "ok": true,
+      "ms": 122,
+      "detail": "role=dialog is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: role=dialog"
+    },
+    {
+      "index": 74,
+      "do": "click",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "target": "css=dialog[open] button:has-text(\"Executar\")",
+      "ok": true,
+      "ms": 152,
+      "detail": "click css=dialog[open] button:has-text(\"Executar\")",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "boundary": {
+        "expected": "POST /api/workbench/execute -> 200",
+        "hit": true,
+        "detail": "POST /api/workbench/execute -> 200: answered 200",
+        "status": 200
+      }
+    },
+    {
+      "index": 75,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2003,
+      "detail": "waited 2000ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 76,
+      "do": "snapshot",
+      "ids": [],
+      "target": "role=tabpanel",
+      "ok": true,
+      "ms": 11,
+      "detail": "aria snapshot: 7 lines",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/qa-workbench-sql/qa-workbench-sql-step-76-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 7,
+        "preview": "- tabpanel \"notes db_probe\":\n  - textbox \"SQL para aioson_app_db_probe\": UPDATE notes SET text = 'qa-confirmado' WHERE id = 1\n  - button \"Executar\"\n  - text: Ctrl + Enter\n  - button \"Salvar consulta\"\n  - text: \"limite: 500 linhas · 1 MB · 30 s por comando\"\n  - alert: 1 linha alterada em notes Executado em 14 ms em aioson_app_db_probe. A auditoria registrou o comando, quem rodou e quando, sem o conteúdo das linhas.",
+        "truncated": false
+      }
+    },
+    {
+      "index": 77,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-09"
+      ],
+      "target": "role=tabpanel",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of role=tabpanel (1): \"1\n2\n3\n4\n5UPDATE notes SET text = 'qa-confirmado' WHERE id = 1ExecutarCtrl + EnterSalvar consultalimite: 500 linhas · 1 M…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=tabpanel contains \"/1 linha/\""
+    },
+    {
+      "index": 78,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"UPDATE notes SET text = 'primeira (grade)' WHERE id = 1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 79,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 80,
+      "do": "click",
+      "ids": [],
+      "target": "css=dialog[open] button:has-text(\"Executar\")",
+      "ok": true,
+      "ms": 149,
+      "detail": "click css=dialog[open] button:has-text(\"Executar\")",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 81,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2016,
+      "detail": "waited 2000ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 82,
+      "do": "click",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "target": "role=button[name=\"Voltar ao protegido\"]",
+      "ok": true,
+      "ms": 57,
+      "detail": "click role=button[name=\"Voltar ao protegido\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 83,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1008,
+      "detail": "waited 1000ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 84,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-08"
+      ],
+      "target": "role=region[name=\"Bancada\"]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of role=region[name=\"Bancada\"] (1): \"Protegido · só leituraCada consulta roda numa transação só de leitura, desfeita no fim. aioson_app_db_probe · servidor d…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "role=region[name=\"Bancada\"] contains \"Protegido · só leitura\""
+    },
+    {
+      "index": 85,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 29,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"DELETE FROM notes WHERE id = 1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 86,
+      "do": "click",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 54,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 87,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "ok": true,
+      "ms": 120,
+      "detail": "\"/DELETE recusado: o banco está protegido/\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "page shows \"/DELETE recusado: o banco está protegido/\""
+    },
+    {
+      "index": 88,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "ok": true,
+      "ms": 13,
+      "detail": "filled role=textbox[name=\"SQL para aioson_app_db_probe\"] with \"SELECT id, text FROM notes ORDER BY id\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 89,
+      "do": "click",
+      "ids": [
+        "AC-BGR-04"
+      ],
+      "target": "role=button[name=\"Executar\"]",
+      "ok": true,
+      "ms": 46,
+      "detail": "click role=button[name=\"Executar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 90,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 99,
+      "detail": "\"primeira (grade)\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 91,
+      "do": "click",
+      "ids": [
+        "AC-BGR-04"
+      ],
+      "target": "role=button[name=\"Exportar CSV\"]",
+      "ok": true,
+      "ms": 259,
+      "detail": "click role=button[name=\"Exportar CSV\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 92,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1512,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    }
+  ],
+  "ids": {
+    "AC-BGR-06": {
+      "status": "pass",
+      "steps": [
+        3,
+        4,
+        10,
+        11
+      ],
+      "error": null
+    },
+    "AC-BGR-19": {
+      "status": "pass",
+      "steps": [
+        4
+      ],
+      "error": null
+    },
+    "AC-BGR-01": {
+      "status": "pass",
+      "steps": [
+        6,
+        7,
+        8,
+        10
+      ],
+      "error": null
+    },
+    "AC-BGR-12": {
+      "status": "pass",
+      "steps": [
+        8,
+        9,
+        25,
+        26
+      ],
+      "error": null
+    },
+    "AC-BGR-07": {
+      "status": "pass",
+      "steps": [
+        10,
+        12,
+        22,
+        23,
+        86,
+        87
+      ],
+      "error": null
+    },
+    "AC-BGR-43": {
+      "status": "pass",
+      "steps": [
+        13,
+        16
+      ],
+      "error": null
+    },
+    "AC-BGR-03": {
+      "status": "pass",
+      "steps": [
+        18,
+        37,
+        38,
+        40,
+        41
+      ],
+      "error": null
+    },
+    "AC-BGR-46": {
+      "status": "pass",
+      "steps": [
+        28,
+        31
+      ],
+      "error": null
+    },
+    "AC-BGR-02": {
+      "status": "pass",
+      "steps": [
+        33
+      ],
+      "error": null
+    },
+    "AC-BGR-08": {
+      "status": "pass",
+      "steps": [
+        42,
+        43,
+        47,
+        50,
+        56,
+        58,
+        60,
+        61,
+        82,
+        84
+      ],
+      "error": null
+    },
+    "AC-BGR-36": {
+      "status": "pass",
+      "steps": [
+        53,
+        56,
+        58
+      ],
+      "error": null
+    },
+    "AC-BGR-09": {
+      "status": "pass",
+      "steps": [
+        63,
+        64,
+        66,
+        69,
+        70,
+        72,
+        73,
+        74,
+        77
+      ],
+      "error": null
+    },
+    "AC-BGR-04": {
+      "status": "pass",
+      "steps": [
+        89,
+        91
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+    "trigger": "click css=[data-app-database-action=\"workbench\"]",
+    "boundary": "POST /api/workbench/execute -> 200: answered 200; POST /api/workbench/execute -> 200: answered 200; POST /api/workbench/execute -> 200: answered 200",
+    "state": "eval → cleared",
+    "visible": "url contains \"/workbench?db=app%3Adb-probe\"; role=complementary[name=\"Bancos que o Play conhece\"] contains \"Servidor do Play · MariaDB 10.6.23\"; role=complementary[name=\"Bancos que o Play conhece\"] contains \"PostgreSQL · instalado pelo Play\"; role=complementary[name=\"Bancos que o Play conhece\"] contains \"Ocultos: aioson_play_online, aioson_auth\"; hidden: role=button[name=/^mysql /]; visible: role=button[name=\"aioson_app_db_probe app db-probe Protegido\"][expanded]; visible: role=tab[name=/notes/][selected]; role=region[name=\"Bancada\"] contains \"Protegido · só leitura\"; role=complementary[name=\"Bancos que o Play conhece\"] contains \"varchar(500)\"; page shows \"/UPDATE recusado: o banco está protegido/\"; page shows \"Banco do sistema\"; role=tabpanel contains \"Visão do servidor\"; page shows \"A consulta não trouxe linhas\"; page shows \"/doesn't exist/\"; visible: role=dialog; role=region[name=\"Bancada\"] contains \"Protegido · só leitura\"; role=region[name=\"Bancada\"] contains \"Protegido · só leitura\"; role=region[name=\"Bancada\"] contains \"/Escrita liberada/\"; role=region[name=\"Bancada\"] contains \"/(10|9):[0-5][0-9]/\"; visible: role=dialog; role=tabpanel contains \"primeira (grade)\"; visible: role=dialog; role=tabpanel contains \"/1 linha/\"; role=region[name=\"Bancada\"] contains \"Protegido · só leitura\"; page shows \"/DELETE recusado: o banco está protegido/\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 94,
+    "failed": 24,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/0e05bc0cdc46d63f.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-ca05a3b8e8b2d5c3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4888-a8630241b55de3d3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/3185-568ca616c13b9b6d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9109-604afac7c0ae7e58.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9535-18ff0f875be230db.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-2db9623d0ffdc1e3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8879-a1decf96ee1aeed9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c0e57e0208887444.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/0e05bc0cdc46d63f.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-ca05a3b8e8b2d5c3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4888-a8630241b55de3d3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/3185-568ca616c13b9b6d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9109-604afac7c0ae7e58.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9535-18ff0f875be230db.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-2db9623d0ffdc1e3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8879-a1decf96ee1aeed9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-c0e57e0208887444.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/env",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/schedules",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/queues",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/workers",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/runs",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9892-1676ab364097c695.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2601-23594ad16ca4a928.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/918-a523112200964f8d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/workbench/page-6e20d624bade73d5.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/bancos-gerenciados/qa-workbench-sql.json",
+    "sha256": "e23a7287f72bfc4b677eff1eb84d144d7a28cac1e65f822708c98adfadfc7235"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/bancos-gerenciados/qa-workbench-sql.json --slug=bancos-gerenciados --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

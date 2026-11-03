@@ -1,0 +1,26 @@
+{
+  "name": "qa-seal-other-session",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/workbench?db=app%3Adb-probe",
+      "note": "QA-authored. PRE: qa-workbench-sql.json left the write seal OPEN on aioson_app_db_probe in session A less than 10 minutes ago; the server-side grant is checked first in session A."
+    },
+    { "do": "wait", "text": "Servidor do Play · MariaDB" },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "Escrita liberada", "ac": "AC-bgr-08", "note": "session A still holds its seal after a reload (server-side grant, not page state)" },
+    { "do": "goto", "url": "/login" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test", "note": "session B: same owner, new login (simulator fixture account)" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/workbench?db=app%3Adb-probe" },
+    { "do": "wait", "text": "Servidor do Play · MariaDB" },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "Protegido · só leitura", "ac": "AC-bgr-08", "note": "another session of the same owner stays protected on that database" },
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "UPDATE notes SET text = 'qa-outra-sessao' WHERE id = 1" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "boundary": "POST /api/workbench/execute -> 200", "ac": ["AC-bgr-07", "AC-bgr-08"] },
+    { "do": "expect", "text": "/UPDATE recusado: o banco está protegido/", "ac": ["AC-bgr-07", "AC-bgr-08"] }
+  ]
+}

@@ -1,0 +1,543 @@
+[
+  {
+    "id": "F1",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A pergunta 19 (demanda real) foi respondida pelo levantamento de C:\\dev\\playapps em 12/out/2026. Dos 30 apps, 7 usam Prisma com provider mysql (a-email-marketing, aioson-crm, engenheiro, erp-provedor, flow-deck, mei-services, teste) e 1 usa sqlite. Nenhum usa PostgreSQL. Nenhum declara REDIS_URL ou PROJECT_*_REDIS_URL no .env.example, e nenhum depende de bullmq, ioredis ou redis no package.json. O MariaDB do Play já atende os 7 apps MySQL pelo banco-do-app. Assim, a Onda 1 do briefing (caminho com root, PostgreSQL e Redis) não tem hoje nenhum app local que a use, enquanto a bancada (Onda 2) já serve os 7.",
+    "question": "Qual parte entra primeiro no PRD: a bancada sobre os bancos que já existem ou a instalação de PostgreSQL e Redis?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "bancada-primeiro",
+        "label": "Bancada primeiro, servidores depois",
+        "description": "A primeira onda é a bancada SQL sobre os bancos que já existem: o MariaDB do Play, os bancos em container e as conexões externas registradas. A instalação de PostgreSQL e Redis e o assistente que instala vêm na onda seguinte, na mesma feature.",
+        "impact": "Valor imediato para os 7 apps que existem. O caminho com root, o mais arriscado, só entra depois. PROM-01, PROM-03 e PROM-06 continuam required; só muda a ordem.",
+        "recommended": true,
+        "evidence_refs": ["C:\\dev\\playapps (levantamento de 12/out/2026)", ".aioson/context/done/banco-do-app/prd-banco-do-app.md"]
+      },
+      {
+        "id": "servidores-primeiro",
+        "label": "Servidores primeiro (ordem do briefing)",
+        "description": "Mantém as ondas como estão: servidores e assistente, depois bancada SQL, depois bancada Redis.",
+        "impact": "Fecha a lacuna do PostgreSQL e do Redis antes de existir app que use. A bancada, que já teria uso, espera.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/bancos-gerenciados/briefings.md"]
+      },
+      {
+        "id": "so-bancada-agora",
+        "label": "Só a bancada agora",
+        "description": "O PRD cobre só a bancada (SQL e, se quiser, Redis sobre conexões externas). PostgreSQL, Redis e o assistente que instala ficam adiados até um app pedir.",
+        "impact": "Menor escopo e menor risco. Rebaixa PROM-01, PROM-03 e PROM-06 para deferred, o que exige sua aprovação explícita.",
+        "recommended": false,
+        "evidence_refs": ["C:\\dev\\playapps (levantamento de 12/out/2026)"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["C:\\dev\\playapps", ".aioson/briefings/bancos-gerenciados/briefings.md"]
+  },
+  {
+    "id": "F2",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Pergunta 1: o banco-do-app funciona no VPS, na instância hospedada e na imagem de release. Para a instância hospedada, o Play roda em container sem apt e sem root; só o hosting cria contêineres ao lado (apps/hosting/src/provisioner.ts:111,839-845). A imagem de release recusa PostgreSQL como banco do Play (docker/release/entrypoint.sh:644-653). O PRD não fecha os critérios de aceite da instalação sem saber em quais formas ela vale.",
+    "question": "Em quais formas de instalação o Play instala PostgreSQL e Redis no v1?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "so-vps",
+        "label": "Só no VPS",
+        "description": "Só no VPS instalado pelo install.sh. Na instância hospedada e na imagem de release, a etapa do assistente mostra o motivo e oferece a conexão externa, como no BR-bda-04.",
+        "impact": "Escopo contido. Clientes da hospedagem continuam sem PostgreSQL e Redis gerenciados.",
+        "recommended": true,
+        "evidence_refs": ["scripts/install.sh", "apps/hosting/src/provisioner.ts"]
+      },
+      {
+        "id": "vps-e-hospedada",
+        "label": "VPS e instância hospedada",
+        "description": "Além do VPS, o hosting passa a criar contêineres de PostgreSQL e Redis ao lado da instância, sob demanda, e entrega a credencial de administrador ao Play.",
+        "impact": "Muda o provisionador do hosting e as cotas. Mais que dobra a superfície de teste (docker/hosting).",
+        "recommended": false,
+        "evidence_refs": ["apps/hosting/src/provisioner.ts"]
+      },
+      {
+        "id": "todas",
+        "label": "As três formas",
+        "description": "VPS, instância hospedada e imagem de release. A imagem passa a gerar um cliente Prisma por provedor e aceitar a credencial dos novos servidores.",
+        "impact": "Maior escopo, como o AC-bda-13 do banco-do-app fez para o MariaDB.",
+        "recommended": false,
+        "evidence_refs": ["docker/release/entrypoint.sh"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["apps/hosting/src/provisioner.ts", "docker/release/entrypoint.sh"]
+  },
+  {
+    "id": "F3",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Pergunta 2: o core roda como usuário sem privilégio, sob NoNewPrivileges=true, e o sudo nunca eleva (scripts/install.sh:985-996). Hoje o único privilégio concedido ao painel é reiniciar o Auth, por uma unit de socket com comando fixo (ADR-ase-04). A D1 promete instalar o servidor que falta ali mesmo no assistente, o que exige um caminho com root. Esse caminho também precisa esperar o apt ocupado num VPS novo (risco 13).",
+    "question": "Como o painel ganha o poder de instalar, reiniciar e desinstalar servidores?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "socket-lista-fixa",
+        "label": "Auxiliar root por socket, lista fixa",
+        "description": "Mesmo padrão do Auth: uma unit de socket por operação e motor (instalar, reiniciar ou desinstalar PostgreSQL, Redis ou MySQL), com comando fixo e nenhum parâmetro vindo da requisição. O instalador cria as units.",
+        "impact": "Cumpre a D1 sem dar root ao core. Cada operação nova exige uma unit nova, e instalações existentes precisam rodar o install.sh de novo.",
+        "recommended": true,
+        "evidence_refs": ["scripts/install.sh"]
+      },
+      {
+        "id": "instalador-preinstala",
+        "label": "Instalador já instala tudo",
+        "description": "O install.sh instala PostgreSQL e Redis desligados, e o painel só liga, reinicia e desliga pelo mesmo tipo de unit.",
+        "impact": "Nenhum apt a partir do painel. Mas ocupa disco em todo VPS, deixa pacotes sem uso, e um Play já instalado precisa rodar o instalador de novo para ganhar os motores.",
+        "recommended": false,
+        "evidence_refs": ["scripts/install.sh"]
+      },
+      {
+        "id": "comando-ssh",
+        "label": "Painel mostra o comando SSH",
+        "description": "O painel mostra o comando que o dono roda por SSH para instalar o motor e depois detecta o servidor.",
+        "impact": "Zero privilégio novo, mas quebra a D1 (instalar ali mesmo) e exclui o dono não técnico.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["scripts/install.sh"]
+  },
+  {
+    "id": "F4",
+    "section_id": "context",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Pergunta 4: a RULE-refound-04 é uma invariante da refundação: 'O painel não embute IDE/terminal de desenvolvimento' (.aioson/context/prd-play-online-refoundation.md:134). A D3 traz um editor SQL livre e um console Redis. Sem uma emenda escrita, a revisão do Sheldon ou do QA pode barrar a bancada. O play-vivo já emendou a regra para os jobs de servidor ('sem terminal interativo').",
+    "question": "Como a regra 'o painel não embute IDE/terminal' trata a bancada?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "emendar-regra",
+        "label": "Emendar a regra",
+        "description": "A regra passa a dizer: sem shell interativo do sistema. Ferramentas de banco com lista de comandos permitida, limites, modo protegido e auditoria são permitidas. O @product escreve a emenda no PRD.",
+        "impact": "Mantém a paridade da D3, e a regra continua barrando um terminal de verdade.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/prd-play-online-refoundation.md", ".aioson/briefings/play-vivo/briefings.md"]
+      },
+      {
+        "id": "bancada-sem-console",
+        "label": "Manter a regra, bancada sem console",
+        "description": "A regra fica como está. A bancada navega, filtra, edita linhas e administra o servidor por telas, mas não tem editor SQL livre nem console Redis.",
+        "impact": "Menos risco num painel exposto à internet, mas desfaz parte da D3 e da paridade com o desktop.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/prd-play-online-refoundation.md"]
+  },
+  {
+    "id": "F5",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Pergunta 3: no desktop, a bancada é uma janela local que só o dono abre, e travar o Play revoga as sessões (aioson-play src-tauri/src/database/authorization.rs:23-47). No VPS, o painel é exposto à internet. A RULE-bda-09 dá as ações de banco ao dono e ao co-administrador, e o 2FA do painel é opcional (apps/core/prisma/schema.prisma:355-359). Sem decidir quem entra e com que reautenticação, o PRD não escreve os critérios de segurança da bancada.",
+    "question": "Quem usa a bancada e quando o painel pede a senha ou o código 2FA de novo?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "dono-coadmin-reauth",
+        "label": "Dono e co-admin, reautenticação na escrita",
+        "description": "Dono e co-administrador abrem a bancada, como nas ações de banco de hoje. Liberar escrita e abrir a visão do servidor pedem a senha (ou o código 2FA, se ativo) de novo, valendo por alguns minutos.",
+        "impact": "Mantém o papel do co-admin. Uma sessão roubada lê, mas não escreve sem a senha.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/done/banco-do-app/prd-banco-do-app.md", "apps/core/prisma/schema.prisma"]
+      },
+      {
+        "id": "so-dono-reauth",
+        "label": "Só o dono, com reautenticação",
+        "description": "Só o dono usa a bancada, com a mesma reautenticação para escrita e visão do servidor.",
+        "impact": "Menor exposição. O co-admin perde acesso aos dados dos apps pelo painel.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "dono-coadmin-sem-reauth",
+        "label": "Dono e co-admin, sem reautenticação",
+        "description": "Basta a sessão ativa do painel, como nas demais ações.",
+        "impact": "Mais simples. Uma sessão roubada pode apagar dados de todos os apps.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["apps/core/prisma/schema.prisma"]
+  },
+  {
+    "id": "F6",
+    "section_id": "risks",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Pergunta 5: no VPS padrão, o MariaDB dos apps é o mesmo que guarda aioson_play_online e o banco do Auth, e o usuário do Play tem GRANT ALL PRIVILEGES ON *.* WITH GRANT OPTION (scripts/install.sh:497). Na visão do servidor, um drop ou uma revogação nesses bancos derruba o painel ou o login de todos os apps.",
+    "question": "O que a bancada faz com os bancos e usuários do próprio Play e do Auth?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "ocultos-recusados",
+        "label": "Ocultos e recusados",
+        "description": "Os bancos e usuários do Play e do Auth não aparecem na bancada, e o servidor recusa qualquer comando que os cite, mesmo digitado no editor SQL.",
+        "impact": "Proteção total. Para diagnosticar o próprio Play, continua o SSH.",
+        "recommended": true,
+        "evidence_refs": ["scripts/install.sh"]
+      },
+      {
+        "id": "visiveis-leitura",
+        "label": "Visíveis só para leitura",
+        "description": "Aparecem marcados como do sistema e só abrem em modo protegido; escrita, drop e mudança de permissão são recusados.",
+        "impact": "Ajuda a diagnosticar o Play pelo painel. Expõe dados do painel (sessões, auditoria) a quem usa a bancada.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["scripts/install.sh"]
+  },
+  {
+    "id": "F7",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 6: o desktop salva perfis de conexão para qualquer host, inclusive VPS remota (aioson-play src-tauri/src/database/driver.rs:28-35). No VPS, um perfil livre faz o painel abrir conexões a partir da rede do provedor, inclusive para endereços internos. O testador de conexão do banco-do-app já resolve o DNS e checa o IP antes de conectar (apps/core/src/app-database/connection-tester.ts:1-2).",
+    "question": "A bancada conecta só aos bancos que o Play conhece, ou também a perfis livres?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "so-conhecidos",
+        "label": "Só bancos que o Play conhece",
+        "description": "Servidores instalados, bancos em container e conexões externas já registradas para apps. Não há perfil livre.",
+        "impact": "Sem risco de pivô de rede. Para outro banco, o dono registra uma conexão externa num app.",
+        "recommended": true,
+        "evidence_refs": ["apps/core/src/app-database/connection-tester.ts"]
+      },
+      {
+        "id": "perfis-com-bloqueio",
+        "label": "Perfis livres com bloqueio de rede interna",
+        "description": "Perfis livres, mas recusando loopback, faixas privadas e endereços de metadados de nuvem, com a mesma checagem do testador de conexão.",
+        "impact": "Paridade com o desktop. Exige manter a lista de bloqueio correta.",
+        "recommended": false,
+        "evidence_refs": ["apps/core/src/app-database/connection-tester.ts"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F8",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": false,
+    "text": "Pergunta 7: o desktop não tem dump nem restauração; apagar um banco só pede a marca 'já exportei'. No VPS, a bancada permite drop, flush e escrita em bancos de produção. O módulo legado em container já tem backup por pg_dump e mysqldump (apps/core/src/api/routers/databases.ts:343-412), e o banco-do-app adiou o backup antes de atualizar.",
+    "question": "Que cópia de segurança entra junto com a bancada?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "dump-antes-destrutivo",
+        "label": "Dump automático antes de ação destrutiva",
+        "description": "Antes de drop de banco, flush, desinstalação de servidor ou remoção de banco de app, o Play gera um dump no disco do VPS e o mantém por um prazo. 'Baixar dump' também fica disponível no card do app.",
+        "impact": "Rede de segurança contra o estrago que a bancada torna possível. Ocupa disco e acrescenta um passo que pode falhar.",
+        "recommended": true,
+        "evidence_refs": ["apps/core/src/api/routers/databases.ts"]
+      },
+      {
+        "id": "baixar-dump",
+        "label": "Só 'Baixar dump' sob demanda",
+        "description": "O dono baixa um dump do banco do app quando quiser; nada é automático.",
+        "impact": "Simples. A proteção depende de o dono lembrar.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "sem-backup",
+        "label": "Sem backup (paridade com o desktop)",
+        "description": "Igual ao desktop: confirmação com o nome digitado e a marca 'já exportei'.",
+        "impact": "Menor escopo. Um engano na bancada é irreversível.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F9",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 8: o desktop diverge por motor ao desinstalar. O MySQL e o PostgreSQL removem só o programa e preservam os dados; o Redis apaga programa, dados, vínculos e segredos (aioson-play src-tauri/src/services/managed_redis.rs:512-544). Sem uma regra única, desinstalar um servidor no VPS pode apagar dados de produção sem aviso.",
+    "question": "O que acontece ao desinstalar um servidor de banco pelo painel?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "recusar-preservar",
+        "label": "Recusar com apps, preservar dados",
+        "description": "Recusa enquanto houver app vinculado, nomeando os apps. Sem apps, remove o pacote e preserva os dados, salvo uma opção explícita de apagar com o nome digitado.",
+        "impact": "Nunca perde dados por engano. Dados preservados ocupam disco até o dono apagar.",
+        "recommended": true,
+        "evidence_refs": []
+      },
+      {
+        "id": "recusar-apagar",
+        "label": "Recusar com apps, apagar dados",
+        "description": "Recusa enquanto houver app vinculado. Sem apps, remove pacote e dados depois da confirmação com o nome digitado.",
+        "impact": "Deixa o disco limpo. Dados de bancos avulsos criados pela bancada se perdem.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F10",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O briefing copia do desktop dois servidores Redis: cache com despejo LRU sem persistência e fila sem despejo com AOF (aioson-play src-tauri/src/services/managed_redis_config.rs:103-114). Num VPS de 1 a 2 GB, isso é um processo a mais (risco 7). O BullMQ exige maxmemory-policy noeviction e avisa quando a política é outra; um servidor só com LRU pode despejar jobs. Os nomes das quatro variáveis do desktop continuam valendo em qualquer opção, mesmo apontando para o mesmo servidor.",
+    "question": "Quantos servidores Redis o Play instala?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "dois-servidores",
+        "label": "Dois servidores, como o desktop",
+        "description": "Cache (LRU, sem persistência) e fila (noeviction, AOF), cada um com teto de memória.",
+        "impact": "Paridade e segurança para filas. Um processo e uma unit a mais.",
+        "recommended": true,
+        "evidence_refs": ["researchs/play-desktop-bancos-gerenciados/summary.md"]
+      },
+      {
+        "id": "um-noeviction",
+        "label": "Um servidor noeviction",
+        "description": "Um servidor só, sem despejo e com AOF. As URLs de cache e fila apontam para ele com prefixos diferentes.",
+        "impact": "Menos memória e menos unit. Um cache sem TTL enche a memória, e as escritas passam a falhar.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["researchs/play-desktop-bancos-gerenciados/summary.md"]
+  },
+  {
+    "id": "F11",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 9: o módulo de bancos em container da fase Dokploy (apps/core/src/database-services/) continua listando, usando e removendo os bancos já criados, por decisão do banco-do-app. Com servidores instalados pelo painel, o card do app passa a ter quatro origens de banco (risco 10).",
+    "question": "O que acontece com os bancos em container já criados?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "manter-legado",
+        "label": "Continuam como hoje",
+        "description": "Continuam listados, utilizáveis, abríveis na bancada e removíveis. Nenhum banco novo nasce em container.",
+        "impact": "Zero migração. O card precisa explicar as origens.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/done/banco-do-app/prd-banco-do-app.md"]
+      },
+      {
+        "id": "migrar-legado",
+        "label": "Migrar para o servidor instalado",
+        "description": "Uma ação no card copia o banco do container para o servidor do mesmo motor, troca o DATABASE_URL e remove o container.",
+        "impact": "Uma origem a menos. Dump e restauração com o app parado, e um caminho de falha a tratar.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "aposentar-legado",
+        "label": "Aposentar com aviso",
+        "description": "Os bancos continuam funcionando, mas o card avisa que a origem será descontinuada e oferece a migração manual.",
+        "impact": "Sinaliza o fim sem forçar. Deixa o código legado vivo por mais tempo.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["apps/core/src/database-services/provisioner.ts"]
+  },
+  {
+    "id": "F12",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 12: o banco-do-app detecta a necessidade de banco pelo DATABASE_URL no .env.example ou pelo schema Prisma (BR-bda-01) e adiou o campo de banco no manifest, porque ele muda o contrato com o aioson.com e o desktop. No desktop, o Redis é vinculado pelo dono, e o manifest não tem campo de Redis (researchs/play-desktop-bancos-gerenciados/summary.md §2).",
+    "question": "Como o Play sabe que um app precisa de Redis?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "env-example",
+        "label": "Pelo .env.example",
+        "description": "REDIS_URL ou PROJECT_CACHE_REDIS_URL/PROJECT_QUEUE_REDIS_URL no .env.example ativam o Redis do app, como o DATABASE_URL faz para o banco.",
+        "impact": "Não muda o contrato do manifest. É uma heurística: um REDIS_URL opcional também ativa.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/done/banco-do-app/prd-banco-do-app.md"]
+      },
+      {
+        "id": "campo-manifest",
+        "label": "Campo no manifest",
+        "description": "O manifest ganha um campo que declara Redis (cache, fila ou os dois).",
+        "impact": "Declaração explícita. Muda o contrato compartilhado com o aioson.com e o desktop (RULE-refound-01) e exige PR no aioson-com.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/prd-play-online-refoundation.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F13",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "low",
+    "blocking": false,
+    "text": "Pergunta 13: o desktop cria, para cada app, uma cópia {nome}_test com usuário próprio (aioson-play src-tauri/src/services/managed_mysql_bindings.rs:109-180). No VPS, o servidor é de produção, e o banco-do-app cria um banco por app (RULE-bda-02).",
+    "question": "O Play Online cria também um banco _test por app?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "sem-test",
+        "label": "Não",
+        "description": "Um banco por app, como a RULE-bda-02.",
+        "impact": "Coerente com produção. Testes do app rodam em outro lugar.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/done/banco-do-app/prd-banco-do-app.md"]
+      },
+      {
+        "id": "com-test",
+        "label": "Sim, como o desktop",
+        "description": "Cria {nome}_test com usuário próprio e oferece os dois na bancada.",
+        "impact": "Paridade. Exige emendar a RULE-bda-02 e dobra os bancos no servidor.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  },
+  {
+    "id": "F14",
+    "section_id": "proposed-solution",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": false,
+    "text": "Pergunta 15: a bancada é a superfície mais densa que o painel já teve (árvore de schema, editor em abas, grid editável, visão do servidor, navegador de chaves Redis). O .aioson/context/identity.md (Tinta & Ouro) fixa tokens e peles, mas não existe padrão de grid nem de editor no painel. O verify:artifact já avisa que o briefing:approve recusa enquanto não houver protótipo ou a declaração prototype: not_applicable. O painel tem shell móvel (painel-peles), e um grid de SQL não cabe em 360 px.",
+    "question": "O que o protótipo cobre antes do Product?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "prototipo-completo",
+        "label": "Bancada, Serviços e etapa do assistente",
+        "description": "Protótipo da bancada SQL e Redis, dos cards de servidor na página Serviços e da etapa 'Banco de dados' com 'Instalar e continuar', no sistema Tinta & Ouro. Inclui os estados (vazio, carregando, erro, modo protegido, escrita liberada) e a largura de celular.",
+        "impact": "Contrato visual de toda a feature. É o protótipo mais trabalhoso até aqui.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/identity.md"]
+      },
+      {
+        "id": "prototipo-bancada",
+        "label": "Só a bancada",
+        "description": "Protótipo só da bancada. Os cards e a etapa do assistente seguem os padrões atuais do painel (card do Auth e etapa do banco-do-app).",
+        "impact": "Menos trabalho. Cards e assistente ficam sem contrato visual próprio.",
+        "recommended": false,
+        "evidence_refs": ["apps/panel/app/(panel)/services/page.tsx"]
+      },
+      {
+        "id": "sem-prototipo",
+        "label": "Sem protótipo",
+        "description": "Declarar prototype: not_applicable; a base visual são os padrões atuais do painel.",
+        "impact": "Mais rápido. A bancada nasce sem contrato de layout e de estados, e o QA não tem contra o que comparar.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/identity.md"]
+  },
+  {
+    "id": "F15",
+    "section_id": "identified-gaps",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O G4 diz que 'o enum AuditAction não tem nenhuma de banco'. O repositório contradiz isso: o enum já tem app_database_create, app_database_migrate e app_database_remove (banco-do-app, apps/core/prisma/schema.prisma:131-133) e paas_database_create, paas_database_destructive_action e paas_database_backup (90-92).",
+    "recommendation": "Corrigir o G4: o enum já tem as ações do banco do app e do módulo em container. Faltam ações para instalar, reiniciar e desinstalar servidor, liberar escrita, executar escrita ou DDL pela bancada, flush do Redis e mudança de usuário ou permissão.",
+    "evidence_refs": ["apps/core/prisma/schema.prisma"]
+  },
+  {
+    "id": "F16",
+    "section_id": "open-questions",
+    "category": "gap",
+    "severity": "low",
+    "blocking": false,
+    "text": "Pergunta 10 (versões dos pacotes) pode ser fechada pelo Sheldon, sem o dono. O install.sh mira Ubuntu 22.04, Debian 12 e Ubuntu 24.04 (scripts/install.sh:4). Hipótese a confirmar: os pacotes trazem PostgreSQL 14, 15 e 16 e Redis 6.0 ou 7.0, todos com ACL (Redis 6+), e o pacote do Redis traz a unit modelo redis-server@.service para o segundo servidor.",
+    "recommendation": "Manter a pergunta 10 como research-able, dono @sheldon: confirmar as versões nas três distribuições e o mecanismo do segundo Redis antes do plano, e registrar em researchs/.",
+    "evidence_refs": ["scripts/install.sh"]
+  },
+  {
+    "id": "F17",
+    "section_id": "proposed-solution",
+    "category": "scope-suggestion",
+    "severity": "low",
+    "blocking": false,
+    "text": "A página Serviços do Auth abre pelos sinais de atenção (serviço fora, banco indisponível; F13 do auth-servico-embarcado), mas o briefing não diz o que o dono vê quando um servidor de banco cai ou o Redis chega perto do teto de memória. Os apps dependentes falham, e o dono só descobre pelo app. O desktop ainda abre o banco num cliente externo; no VPS, o equivalente é um túnel SSH, que hoje exige saber porta e credencial.",
+    "question": "Quais complementos de baixo custo entram junto?",
+    "selection_mode": "multiple",
+    "options": [
+      {
+        "id": "sinais-atencao",
+        "label": "Sinais de atenção dos servidores",
+        "description": "Na página Serviços (e no marca-passo do play-vivo, se já estiver entregue): servidor fora, Redis acima de 90% do teto e disco do diretório de dados acima de 85%, cada um apontando para o card.",
+        "impact": "O dono descobre a falha antes do cliente. Pouco código sobre a saúde que os cards já leem.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/auth-servico-embarcado/briefings.md"]
+      },
+      {
+        "id": "atalho-cliente-externo",
+        "label": "Atalho para cliente externo",
+        "description": "No card do app: o comando de túnel SSH pronto (ssh -L) e a URL do banco revelada sob demanda, com reautenticação, para usar DBeaver ou TablePlus.",
+        "impact": "Atende quem prefere a ferramenta própria. Revela credencial, o que exige reautenticação e auditoria.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": []
+  }
+]

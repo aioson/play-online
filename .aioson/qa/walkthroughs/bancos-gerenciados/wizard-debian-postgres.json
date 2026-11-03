@@ -1,0 +1,36 @@
+{
+  "name": "wizard-debian-postgres",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "PRÉ-CONDIÇÕES: depois de wizard-debian-legacy-role.json, o `vps-provision` (install.sh desta versão) rodou de novo — o role `aioson` ganhou CREATEDB CREATEROLE (BR-bgr-21). Sessão do perfil CDP."
+    },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"queue-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"queue-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "queue-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "QUEUE_PROBE_TITLE", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"play_server\"]", "timeout": 20000, "ids": ["AC-bgr-29"] },
+    { "do": "expect", "contains": "Um banco novo será criado para este app no servidor do Play (PostgreSQL).", "ids": ["AC-bgr-29"] },
+    { "do": "screenshot", "name": "debian-pg-play-server" },
+    { "do": "click", "target": "css=[data-database-action=\"next\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "contains": "novo, no servidor do Play (PostgreSQL)", "ids": ["AC-bgr-29"] },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+    { "do": "wait", "text": "migration(s) aplicada(s)", "timeout": 240000, "ids": ["AC-bgr-29"] },
+    { "do": "expect", "contains": "Banco aioson_app_queue_probe criado (PostgreSQL)", "ids": ["AC-bgr-29"] },
+    { "do": "wait", "ms": 20000 },
+    { "do": "goto", "url": "https://queue-probe.127-0-0-1.sslip.io/api/health" },
+    { "do": "expect", "contains": "\"database\":\"ok\"", "ids": ["AC-bgr-29"] },
+    { "do": "expect", "contains": "\"engine\":\"postgresql\"", "ids": ["AC-bgr-29"] }
+  ]
+}

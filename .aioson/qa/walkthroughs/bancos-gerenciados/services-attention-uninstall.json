@@ -1,0 +1,410 @@
+{
+  "name": "services-attention-uninstall",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "PRÉ-CONDIÇÕES: depois de services-servers.json (PostgreSQL e Redis · fila instalados pelo painel), de criar o banco bgr_keep no PostgreSQL pelo shell e de re-rodar o vps-provision (AC-bgr-24); sessão do perfil CDP. No VPS: Redis · fila a 90% ou mais do teto (CONFIG SET maxmemory + DEBUG POPULATE com a credencial de admin) e depois systemctl stop redis-server@queue."
+    },
+    {
+      "do": "wait",
+      "ms": 1500,
+      "note": "o conteúdo suspenso chega num template oculto e o React agrupa as revelações: por um instante há duas seções no DOM"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-section]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-attention][role=\"alert\"]",
+      "ids": [
+        "AC-bgr-25"
+      ],
+      "note": "um servidor fora faz do bloco um alerta"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-attention]",
+      "contains": "Pede atenção",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-signal=\"server_down\"][data-signal-target=\"redis-queue\"]",
+      "contains": "Redis · fila está fora",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-signal=\"server_down\"][data-signal-target=\"redis-queue\"]",
+      "contains": "Nenhum app usa este servidor agora.",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-signal=\"server_down\"] [data-signal-action=\"restart\"]",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-signal=\"server_down\"] [data-signal-action=\"logs\"]",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"][data-server-state=\"stopped\"]",
+      "contains": "fora",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-attention-down"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-signal=\"server_down\"] [data-signal-action=\"logs\"]",
+      "note": "\"Ver log\" abre o detalhe com o log recente"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-log]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-drawer=\"redis-queue\"] [data-server-log]",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-signal=\"server_down\"] [data-signal-action=\"restart\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-dialog=\"restart\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"restart\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-queue\"][data-server-state=\"running\"]') && !document.querySelector('[data-signal=\"server_down\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-25"
+      ],
+      "note": "de volta ao ar, o sinal de fora some"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-section]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-signal=\"redis_near_cap\"][data-signal-target=\"redis-queue\"]",
+      "contains": "Redis · fila em",
+      "ids": [
+        "AC-bgr-25"
+      ],
+      "note": "a 90% do teto ou mais: a fila não despeja"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-signal=\"redis_near_cap\"]",
+      "contains": "novas escritas falham",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-signal=\"redis_near_cap\"] a[data-signal-action=\"queue_keys\"][href=\"/workbench/redis?server=queue\"]",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-signal=\"redis_near_cap\"] [data-signal-action=\"detail\"]",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"]",
+      "contains": "perto do teto",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-attention-near-cap"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-signal=\"redis_near_cap\"] [data-signal-action=\"detail\"]",
+      "note": "desinstalar-servidor apagando os dados: opção explícita, nome digitado e dump"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"redis-queue\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-dialog=\"uninstall\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-field=\"purge-data\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-field=\"typed-server\"]",
+      "timeout": 5000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-confirm=\"uninstall\"]",
+      "contains": "Gerar dump e apagar",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"typed-server\"]",
+      "value": "redis"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-error=\"uninstall\"]",
+      "contains": "O nome não confere. Digite redis-queue.",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-server-field=\"typed-server\"]').getAttribute('aria-invalid')",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-attention-purge-mismatch"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"typed-server\"]",
+      "value": "redis-queue"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Dump gerado; desinstalando Redis · fila e apagando os dados.",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-queue\"][data-server-state=\"not_installed\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"succeeded\"]",
+      "contains": "Desinstalado com os dados apagados (o dump ficou guardado).",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-signal-target=\"redis-queue\"]",
+      "ids": [
+        "AC-bgr-25"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-attention-purged"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"postgresql\"] [data-server-action=\"detail\"]",
+      "note": "desinstalar-servidor, mantendo os dados"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"postgresql\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-dialog=\"uninstall\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-server-field=\"keep-data\"]').checked",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-42"
+      ],
+      "note": "manter os dados vem marcado"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"uninstall\"]",
+      "contains": "o Play gera um dump de tudo e guarda por 7 dias",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-uninstall-modal"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Desinstalando PostgreSQL; os dados ficam no disco.",
+      "timeout": 30000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"postgresql\"][data-server-state=\"removed\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"postgresql\"][data-server-state=\"removed\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"]",
+      "contains": "desinstalado · dados guardados",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-postgresql-removed"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"postgresql\"] [data-server-action=\"install\"]",
+      "note": "reinstalar volta a usar os dados guardados (o banco bgr_keep é conferido no shell)"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"postgresql\"][data-server-state=\"running\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"postgresql\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"] + [data-server-job=\"succeeded\"]",
+      "contains": "instalado e no ar",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-attention-postgresql-reinstalled"
+    }
+  ]
+}

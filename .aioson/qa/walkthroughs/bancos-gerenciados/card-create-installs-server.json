@@ -1,0 +1,51 @@
+{
+  "name": "card-create-installs-server",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe",
+      "note": "PRÉ-CONDIÇÕES: depois de wizard-install-postgres.json, no VPS: PostgreSQL desinstalado com os dados apagados (bgr-reset-servers.sh), a linha de app_databases do queue-probe apagada e o DATABASE_URL tirado do .env dele — um app PostgreSQL sem banco num Play sem PostgreSQL. Sessão do perfil CDP."
+    },
+    { "do": "wait", "target": "css=[data-app-database-card]", "timeout": 30000 },
+    { "do": "expect", "visible": "css=[data-app-database-card][data-kind=\"none\"]", "ids": ["AC-bgr-28"] },
+    { "do": "expect", "visible": "css=[data-app-database-plan=\"install_server\"]", "ids": ["AC-bgr-28"] },
+    { "do": "eval", "expression": "document.querySelector('[data-app-database-plan]').textContent.includes('ainda não está instalado neste Play') && document.querySelector('[data-app-database-plan]').textContent.includes('instala antes')", "equals": "true", "ids": ["AC-bgr-28"] },
+    { "do": "screenshot", "name": "card-pg-missing" },
+    { "do": "click", "target": "css=[data-app-database-action=\"create\"]" },
+    { "do": "wait", "target": "css=[data-app-database-dialog=\"create\"]", "timeout": 10000 },
+    { "do": "expect", "target": "css=[data-app-database-dialog=\"create\"]", "contains": "O Play instala o PostgreSQL (pacote da distribuição, escutando só em 127.0.0.1)", "ids": ["AC-bgr-28"] },
+    { "do": "wait", "ms": 800 },
+    { "do": "click", "target": "css=[data-app-database-confirm=\"create\"]" },
+    { "do": "wait", "target": "css=[data-app-database-install]", "timeout": 20000 },
+    { "do": "expect", "target": "css=[data-app-database-install]", "contains": "Pedido ao auxiliar de instalação", "ids": ["AC-bgr-28"], "note": "o mesmo progresso do assistente e de Serviços" },
+    { "do": "screenshot", "name": "card-pg-installing" },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-app-database-card][data-kind=\"installed_server\"]')) return 'ok'; if (document.querySelector('[data-app-database-outcome=\"error\"]')) return document.querySelector('[data-app-database-outcome]').textContent; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-app-database-card][data-kind=\"installed_server\"]')) return 'ok'; if (document.querySelector('[data-app-database-outcome=\"error\"]')) return document.querySelector('[data-app-database-outcome]').textContent; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-app-database-card][data-kind=\"installed_server\"]')) return 'ok'; if (document.querySelector('[data-app-database-outcome=\"error\"]')) return document.querySelector('[data-app-database-outcome]').textContent; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": ["AC-bgr-28"],
+      "note": "o servidor sobe, o banco é criado nele, as migrations rodam e o app reinicia"
+    },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "PostgreSQL deste Play", "ids": ["AC-bgr-28"] },
+    { "do": "expect", "target": "css=[data-app-database-card]", "contains": "aioson_app_queue_probe", "ids": ["AC-bgr-28"] },
+    { "do": "screenshot", "name": "card-pg-created" },
+    { "do": "goto", "url": "https://queue-probe.127-0-0-1.sslip.io/api/health" },
+    { "do": "expect", "contains": "\"database\":\"ok\"", "ids": ["AC-bgr-28"] },
+    { "do": "expect", "contains": "\"engine\":\"postgresql\"", "ids": ["AC-bgr-28"] }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "name": "wizard-debian-legacy-role",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES: bancada `vps` em Debian 12 com o Play em PostgreSQL (--db postgres), com o role `aioson` sem CREATEDB/CREATEROLE — o estado de um Play instalado antes desta versão (`ALTER ROLE aioson NOCREATEDB NOCREATEROLE`, o mesmo que rodar o install.sh anterior). Marketplace com queue-probe (PostgreSQL) e db-probe (MySQL); nenhum dos dois instalado; MySQL não instalado pelo painel."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+
+    { "do": "goto", "url": "/install" },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"queue-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"queue-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "queue-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "QUEUE_PROBE_TITLE", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"external\"]", "timeout": 20000, "ids": ["AC-bgr-29"] },
+    { "do": "expect", "visible": "css=[data-database-reason=\"legacy_postgres_role\"]", "ids": ["AC-bgr-29"] },
+    { "do": "expect", "contains": "rode o install.sh de novo para o Play criar bancos nele", "ids": ["AC-bgr-29"], "note": "BR-bgr-21: antes de rodar o install.sh de novo, a etapa diz isso e oferece a conexão externa" },
+    { "do": "expect", "visible": "css=[data-database-connection-field]", "ids": ["AC-bgr-29"] },
+    { "do": "screenshot", "name": "debian-legacy-role" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]" },
+    { "do": "wait", "ms": 4000 },
+
+    { "do": "goto", "url": "/install" },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"db-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"database\"][data-database-plan=\"install_server\"]", "timeout": 20000, "ids": ["AC-bgr-29"], "note": "BR-bgr-07: um app MySQL num Play em PostgreSQL ganha a oferta do MySQL da distribuição" },
+    { "do": "expect", "contains": "Este app usa MySQL, e o MySQL desta distribuição (MariaDB) ainda não está instalado neste Play", "ids": ["AC-bgr-29"] },
+    { "do": "expect", "contains": "Instalar MariaDB e continuar", "ids": ["AC-bgr-29"] },
+    { "do": "screenshot", "name": "debian-mysql-offer" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]" },
+    { "do": "wait", "ms": 4000 }
+  ]
+}

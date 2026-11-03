@@ -1,0 +1,340 @@
+{
+  "name": "wizard-install-postgres",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` Ubuntu 22.04 com MariaDB): `vps-sync` + `vps-simulate` desta fase; o marketplace reempacotado (`curl http://localhost:15080/__repack`) com o `queue-probe` (Prisma/PostgreSQL); PostgreSQL NÃO instalado pelo painel (Serviços mostra \"não instalado\"); nenhum queue-probe instalado."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "canal Catálogo, sob a identidade do dono"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "expect",
+      "contains": "Instalar queue-probe"
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "queue-probe.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "QUEUE_PROBE_TITLE",
+      "timeout": 30000,
+      "note": "prepare: o schema Prisma do app é PostgreSQL"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"database\"][data-database-plan=\"install_server\"]",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-26"
+      ],
+      "note": "instalar-e-continuar-no-assistente"
+    },
+    {
+      "do": "expect",
+      "contains": "Este app usa PostgreSQL, e o PostgreSQL ainda não está instalado neste Play",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-database-action=\"next\"][disabled]",
+      "ids": [
+        "AC-bgr-26"
+      ],
+      "note": "Continuar desativado até o fim da instalação"
+    },
+    {
+      "do": "expect",
+      "contains": "Prefiro informar um banco externo",
+      "ids": [
+        "AC-bgr-27"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-pg-missing"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"prefer-external\"]",
+      "note": "testar-conexao-externa: a saída para um banco externo, e a volta"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-step=\"database\"][data-database-plan=\"external\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-database-connection-field]",
+      "ids": [
+        "AC-bgr-27"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Conexão externa: o Play não cria nem apaga este banco",
+      "ids": [
+        "AC-bgr-27"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"back-to-play\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-step=\"database\"][data-database-plan=\"install_server\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"install-server\"]",
+      "note": "Instalar PostgreSQL e continuar"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 15000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s && s !== 'idle') return 'pedido'; await new Promise((r) => setTimeout(r, 300)); } return 'parado'; })()",
+      "equals": "pedido",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Pedido ao auxiliar de instalação",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-pg-installing"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s === 'done' || s === 'failed') return s; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s === 'done' || s === 'failed') return s; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "done",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Um banco novo será criado no PostgreSQL deste Play",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Banco aioson_app_queue_probe e usuário só dele",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "instalado e no ar",
+      "ids": [
+        "AC-bgr-21",
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-database-action=\"next\"][disabled]",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-pg-installed"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"next\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"auth-binding\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar vínculo e avançar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "expect",
+      "contains": "Revisão"
+    },
+    {
+      "do": "expect",
+      "contains": "novo, no PostgreSQL deste Play (aioson_app_queue_probe)",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-pg-review"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Instalar agora\"]"
+    },
+    {
+      "do": "wait",
+      "text": "migration(s) aplicada(s)",
+      "timeout": 240000,
+      "ids": [
+        "AC-bgr-26"
+      ],
+      "note": "npm ci, criar banco no PostgreSQL, migrations, .env, PM2, Caddy"
+    },
+    {
+      "do": "expect",
+      "contains": "Criando o banco do app no PostgreSQL deste Play",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Banco aioson_app_queue_probe criado (PostgreSQL)",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "!/postgres(ql)?:\\/\\/[^\\s@]+:[^\\s@]+@/.test(document.body.innerText)",
+      "equals": "true",
+      "note": "o log nomeia o banco, nunca a URL com a senha"
+    },
+    {
+      "do": "wait",
+      "ms": 20000
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-pg-install-stream"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "PostgreSQL deste Play",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"installed_server\"]",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-pg-app-card"
+    },
+    {
+      "do": "goto",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/api/health",
+      "note": "a sonda do app só responde 200 quando o SELECT 1 passa pelo DATABASE_URL que ele recebeu"
+    },
+    {
+      "do": "expect",
+      "contains": "\"database\":\"ok\"",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "aioson_app_queue_probe",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "\"engine\":\"postgresql\"",
+      "ids": [
+        "AC-bgr-26"
+      ]
+    }
+  ]
+}

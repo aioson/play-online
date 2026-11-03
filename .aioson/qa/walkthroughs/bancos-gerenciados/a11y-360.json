@@ -1,0 +1,330 @@
+{
+  "name": "a11y-360",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "viewport": {
+    "width": 360,
+    "height": 800
+  },
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES: bancada `vps` com o queue-probe e o db-probe instalados e os servidores Redis no ar. A 360 x 800. Termina com o lacre de queue-probe: aberto na fila: o harness-smoke-bancos-gerenciados.mjs --part=smoke abre o mesmo Chromium com --force-prefers-reduced-motion e, numa aba fora do Playwright (que força no-preference em todo contexto), confere que a pauta do lacre e as animações param num quadro visível."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/workbench/redis?prefix=queue-probe"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const main = document.querySelector('main') ?? document.body; const els = [...main.querySelectorAll('button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, [role=\"tab\"]')].filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('dialog:not([open])'); }); const small = els.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => (el.getAttribute('data-redis-action') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 28) || el.tagName) + ':' + Math.round(el.getBoundingClientRect().height)); return small.length ? small.slice(0, 12).join(' | ') : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "redis: alvos de toque de 44 px abaixo de 900 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => document.documentElement.scrollWidth <= window.innerWidth + 1 ? 'ok' : 'scroll:' + document.documentElement.scrollWidth)()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "redis: sem rolagem horizontal a 360 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const tabs = [...document.querySelectorAll('main [role=\"tablist\"] [role=\"tab\"]')]; return tabs.length === 2 && tabs.filter((t) => t.getAttribute('aria-selected') === 'true').length === 1 && tabs.every((t) => t.getAttribute('aria-controls')) ? 'ok' : 'abas:' + tabs.length; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "abas expostas como abas"
+    },
+    {
+      "do": "press",
+      "target": "css=[data-redis-tab=\"cache\"]",
+      "key": "ArrowRight"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "eval",
+      "expression": "document.activeElement?.getAttribute('data-redis-tab') === 'queue' && document.querySelector('[data-redis-tab=\"queue\"]').getAttribute('aria-selected') === 'true' ? 'ok' : 'foco:' + document.activeElement?.outerHTML.slice(0, 60)",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "a seta move o foco e a seleção entre as abas"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"unlock\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=dialog[open]",
+      "ids": [
+        "AC-bgr-40"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('dialog[open]')?.contains(document.activeElement) ? 'ok' : 'foco-fora'",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "o foco fica preso no modal"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const main = document.querySelector('dialog[open]') ?? document.body; const els = [...main.querySelectorAll('button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, [role=\"tab\"]')].filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('dialog:not([open])'); }); const small = els.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => (el.getAttribute('data-redis-action') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 28) || el.tagName) + ':' + Math.round(el.getBoundingClientRect().height)); return small.length ? small.slice(0, 12).join(' | ') : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "modal: alvos de 44 px"
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=dialog[open]",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "Esc fecha o modal"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const parse = (c) => (c.match(/[\\d.]+/g) || []).map(Number); const lum = (rgb) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); }; const bgOf = (el) => { while (el) { const p = parse(getComputedStyle(el).backgroundColor); if (p.length >= 3 && (p.length < 4 || p[3] >= 0.99)) return p; el = el.parentElement; } return parse(getComputedStyle(document.body).backgroundColor); }; const ratio = (el) => { const a = lum(parse(getComputedStyle(el).color)); const b = lum(bgOf(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }; const sel = [\"main h1\",\"[role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"main [data-redis-metrics] b\",\"main [data-redis-key]\",\"main label\",\"main p\"]; const seen = sel.map((s) => [s, document.querySelector(s)]).filter(([, el]) => el); const bad = seen.map(([s, el]) => [s, ratio(el).toFixed(2)]).filter(([, r]) => Number(r) < 4.5); return seen.length < 3 ? 'poucos:' + seen.length : bad.length ? JSON.stringify(bad) : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "contraste da identidade no tema escuro"
+    },
+    {
+      "do": "screenshot",
+      "name": "a11y-360-redis"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Tema claro\"]",
+      "note": "trocar-tema"
+    },
+    {
+      "do": "wait",
+      "ms": 2500
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const parse = (c) => (c.match(/[\\d.]+/g) || []).map(Number); const lum = (rgb) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]); }; const bgOf = (el) => { while (el) { const p = parse(getComputedStyle(el).backgroundColor); if (p.length >= 3 && (p.length < 4 || p[3] >= 0.99)) return p; el = el.parentElement; } return parse(getComputedStyle(document.body).backgroundColor); }; const ratio = (el) => { const a = lum(parse(getComputedStyle(el).color)); const b = lum(bgOf(el)); return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05); }; const sel = [\"main h1\",\"[role=\\\"tab\\\"][aria-selected=\\\"true\\\"]\",\"main [data-redis-metrics] b\",\"main [data-redis-key]\",\"main label\",\"main p\"]; const seen = sel.map((s) => [s, document.querySelector(s)]).filter(([, el]) => el); const bad = seen.map(([s, el]) => [s, ratio(el).toFixed(2)]).filter(([, r]) => Number(r) < 4.5); return seen.length < 3 ? 'poucos:' + seen.length : bad.length ? JSON.stringify(bad) : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "contraste da identidade no tema claro"
+    },
+    {
+      "do": "screenshot",
+      "name": "a11y-360-redis-claro"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Tema escuro\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 2500
+    },
+    {
+      "do": "goto",
+      "url": "/workbench"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const main = document.querySelector('main') ?? document.body; const els = [...main.querySelectorAll('button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, [role=\"tab\"]')].filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('dialog:not([open])'); }); const small = els.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => (el.getAttribute('data-redis-action') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 28) || el.tagName) + ':' + Math.round(el.getBoundingClientRect().height)); return small.length ? small.slice(0, 12).join(' | ') : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "bancada: alvos de toque de 44 px abaixo de 900 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => document.documentElement.scrollWidth <= window.innerWidth + 1 ? 'ok' : 'scroll:' + document.documentElement.scrollWidth)()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "bancada: sem rolagem horizontal a 360 px"
+    },
+    {
+      "do": "screenshot",
+      "name": "a11y-360-bancada"
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const main = document.querySelector('[data-server-section]') ?? document.body; const els = [...main.querySelectorAll('button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, [role=\"tab\"]')].filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('dialog:not([open])'); }); const small = els.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => (el.getAttribute('data-redis-action') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 28) || el.tagName) + ':' + Math.round(el.getBoundingClientRect().height)); return small.length ? small.slice(0, 12).join(' | ') : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "servicos: alvos de toque de 44 px abaixo de 900 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => document.documentElement.scrollWidth <= window.innerWidth + 1 ? 'ok' : 'scroll:' + document.documentElement.scrollWidth)()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "servicos: sem rolagem horizontal a 360 px"
+    },
+    {
+      "do": "screenshot",
+      "name": "a11y-360-servicos"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const main = document.querySelector('main') ?? document.body; const els = [...main.querySelectorAll('button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, [role=\"tab\"]')].filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('dialog:not([open])'); }); const small = els.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => (el.getAttribute('data-redis-action') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 28) || el.tagName) + ':' + Math.round(el.getBoundingClientRect().height)); return small.length ? small.slice(0, 12).join(' | ') : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "app: alvos de toque de 44 px abaixo de 900 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => document.documentElement.scrollWidth <= window.innerWidth + 1 ? 'ok' : 'scroll:' + document.documentElement.scrollWidth)()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "app: sem rolagem horizontal a 360 px"
+    },
+    {
+      "do": "screenshot",
+      "name": "a11y-360-app"
+    },
+    {
+      "do": "goto",
+      "url": "/workbench/server"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const main = document.querySelector('main') ?? document.body; const els = [...main.querySelectorAll('button, a[href], input:not([type=checkbox]):not([type=radio]):not([type=hidden]), select, textarea, [role=\"tab\"]')].filter((el) => { const r = el.getBoundingClientRect(); const s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !el.closest('dialog:not([open])'); }); const small = els.filter((el) => el.getBoundingClientRect().height < 43.5).map((el) => (el.getAttribute('data-redis-action') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 28) || el.tagName) + ':' + Math.round(el.getBoundingClientRect().height)); return small.length ? small.slice(0, 12).join(' | ') : 'ok'; })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "visao-servidor: alvos de toque de 44 px abaixo de 900 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => document.documentElement.scrollWidth <= window.innerWidth + 1 ? 'ok' : 'scroll:' + document.documentElement.scrollWidth)()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-40"
+      ],
+      "note": "visao-servidor: sem rolagem horizontal a 360 px"
+    },
+    {
+      "do": "screenshot",
+      "name": "a11y-360-visao-servidor"
+    },
+    {
+      "do": "goto",
+      "url": "/workbench/redis?prefix=queue-probe&server=queue"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"unlock\"]"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"name\"]",
+      "value": "queue-probe:"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=[data-reauth-submit]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-write-seal=\"unlocked\"]",
+      "timeout": 20000
+    },
+    {
+      "do": "screenshot",
+      "name": "a11y-360-lacre"
+    }
+  ]
+}

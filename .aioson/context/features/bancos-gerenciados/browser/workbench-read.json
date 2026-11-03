@@ -1,0 +1,1614 @@
+{
+  "schema": 1,
+  "name": "workbench-read",
+  "feature": "bancos-gerenciados",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-10-13T05:43:56.239Z",
+  "finished_at": "2026-10-13T05:44:13.631Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 2,
+    "bytes": 232807
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` do docker/dev-vps): `vps-sync` + `vps-simulate` com a migration 0031_sql_workbench aplicada, e o `db-probe` 0.1.0 instalado pelo Catálogo (roteiro banco-do-app/catalog-ins…",
+      "ok": true,
+      "ms": 276,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/login",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 88,
+      "detail": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 22,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 73,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8008,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "eval",
+      "ids": [],
+      "note": "as abas da bancada ficam no localStorage deste navegador; o roteiro parte sem nenhuma",
+      "ok": true,
+      "ms": 7,
+      "detail": "eval → cleared",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [],
+      "value": "cleared"
+    },
+    {
+      "index": 6,
+      "do": "goto",
+      "ids": [],
+      "note": "abrir-na-bancada-pelo-app: o card do banco ganha o atalho",
+      "ok": true,
+      "ms": 255,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-06"
+      ],
+      "ok": true,
+      "ms": 75,
+      "detail": "css=[data-app-database-action=\"workbench\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": [],
+      "expected": "visible: css=[data-app-database-action=\"workbench\"]"
+    },
+    {
+      "index": 8,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-app-database-action=\"workbench\"]",
+      "ok": true,
+      "ms": 102,
+      "detail": "click css=[data-app-database-action=\"workbench\"]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+      "artifacts": []
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-06"
+      ],
+      "ok": true,
+      "ms": 306,
+      "detail": "url is https://play.127-0-0-1.sslip.io/workbench",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "url contains \"/workbench?db=app%3Adb-probe\""
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01"
+      ],
+      "note": "abrir-banco-na-arvore: a origem nomeia o motor e a versão lida do servidor",
+      "target": "css=[data-workbench-origin=\"play_server\"]",
+      "ok": true,
+      "ms": 156,
+      "detail": "text of css=[data-workbench-origin=\"play_server\"] (1): \"Servidor do Play · MariaDB 10.6.23aioson_app_db_probeapp db-probeLendo as tabelas…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-origin=\"play_server\"] contains \"Servidor do Play · MariaDB\""
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01",
+        "AC-BGR-06"
+      ],
+      "note": "o banco do app vem selecionado e expandido",
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[data-workbench-database=\"app:db-probe\"][aria-current=\"true\"][aria-expanded=\"true\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: css=[data-workbench-database=\"app:db-probe\"][aria-current=\"true\"][aria-expanded=\"true\"]"
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01"
+      ],
+      "target": "css=[data-workbench-database=\"app:db-probe\"]",
+      "ok": true,
+      "ms": 9,
+      "detail": "text of css=[data-workbench-database=\"app:db-probe\"] (1): \"aioson_app_db_probeapp db-probe\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-database=\"app:db-probe\"] contains \"app db-probe\""
+    },
+    {
+      "index": 13,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-01",
+        "AC-BGR-12"
+      ],
+      "note": "o rodapé diz quais bancos do sistema ficam ocultos",
+      "target": "css=[data-workbench-hidden]",
+      "ok": true,
+      "ms": 8,
+      "detail": "text of css=[data-workbench-hidden] (1): \"Ocultos: aioson_play_online, aioson_auth. A bancada não abre bancos do sistema.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-hidden] contains \"aioson_play_online, aioson_auth\""
+    },
+    {
+      "index": 14,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-12"
+      ],
+      "note": "nenhum banco do sistema na árvore",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → 0",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "value": "0"
+    },
+    {
+      "index": 15,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "target": "css=[data-write-seal=\"protected\"]",
+      "ok": true,
+      "ms": 131,
+      "detail": "text of css=[data-write-seal=\"protected\"] (1): \"Protegido · só leituraCada consulta roda numa transação só de leitura, desfeita no fim. aioson_app_db_probe · servidor d…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-write-seal=\"protected\"] contains \"Protegido · só leitura\""
+    },
+    {
+      "index": 16,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-06"
+      ],
+      "note": "sem aba do banco, abre uma com a primeira tabela e já mostra as linhas",
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[data-workbench-result=\"rows\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: css=[data-workbench-result=\"rows\"]"
+    },
+    {
+      "index": 17,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 150,
+      "detail": "screenshot workbench-read-step-17-workbench-open.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/workbench-read/workbench-read-step-17-workbench-open.png"
+      ]
+    },
+    {
+      "index": 18,
+      "do": "click",
+      "ids": [],
+      "note": "expandir a tabela na árvore",
+      "target": "css=[data-workbench-table-toggle=\"app:db-probe|.notes\"]",
+      "ok": true,
+      "ms": 64,
+      "detail": "click css=[data-workbench-table-toggle=\"app:db-probe|.notes\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 19,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-43"
+      ],
+      "note": "colunas (nome, tipo, nulo, padrão)",
+      "target": "css=[data-workbench-table-detail=\"notes\"]",
+      "ok": true,
+      "ms": 118,
+      "detail": "text of css=[data-workbench-table-detail=\"notes\"] (1): \"Colunasidint(11)não nulotextvarchar(500)não nulocreated_atdatetime(3)não nulopadrão current_timestamp(3)Chave primáriaid…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-table-detail=\"notes\"] contains \"created_at\""
+    },
+    {
+      "index": 20,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-43"
+      ],
+      "target": "css=[data-workbench-table-detail=\"notes\"]",
+      "ok": true,
+      "ms": 8,
+      "detail": "text of css=[data-workbench-table-detail=\"notes\"] (1): \"Colunasidint(11)não nulotextvarchar(500)não nulocreated_atdatetime(3)não nulopadrão current_timestamp(3)Chave primáriaid…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-table-detail=\"notes\"] contains \"Chave primária\""
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-43"
+      ],
+      "target": "css=[data-workbench-table-detail=\"notes\"]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of css=[data-workbench-table-detail=\"notes\"] (1): \"Colunasidint(11)não nulotextvarchar(500)não nulocreated_atdatetime(3)não nulopadrão current_timestamp(3)Chave primáriaid…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-table-detail=\"notes\"] contains \"Índices\""
+    },
+    {
+      "index": 22,
+      "do": "click",
+      "ids": [],
+      "note": "a tabela abre numa aba nova",
+      "target": "css=[data-workbench-table=\"app:db-probe|.notes\"]",
+      "ok": true,
+      "ms": 50,
+      "detail": "click css=[data-workbench-table=\"app:db-probe|.notes\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 23,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "target": "css=[role=\"tab\"]",
+      "ok": true,
+      "ms": 5,
+      "detail": "css=[role=\"tab\"] count = 2",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[role=\"tab\"] >= 2"
+    },
+    {
+      "index": 24,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "target": "css=[data-workbench-result=\"rows\"]",
+      "ok": true,
+      "ms": 125,
+      "detail": "text of css=[data-workbench-result=\"rows\"] (1): \"0 linhas · 10 ms · notescélulas só leituraExportar CSV\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"rows\"] contains \"notes\""
+    },
+    {
+      "index": 25,
+      "do": "fill",
+      "ids": [],
+      "note": "executar-sql por Ctrl+Enter",
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 37,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT COUNT(*) AS n FROM notes\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 26,
+      "do": "press",
+      "ids": [],
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 31,
+      "detail": "pressed Control+Enter on css=[data-workbench-editor]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 27,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "ok": true,
+      "ms": 117,
+      "detail": "css=td[data-col=\"n\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: css=td[data-col=\"n\"]"
+    },
+    {
+      "index": 28,
+      "do": "eval",
+      "ids": [],
+      "note": "linhas antes da escrita recusada",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → 0",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "value": "0"
+    },
+    {
+      "index": 29,
+      "do": "fill",
+      "ids": [],
+      "note": "recusar-escrita-protegida",
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 21,
+      "detail": "filled css=[data-workbench-editor] with \"UPDATE notes SET text = 'alterado pela bancada'\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 30,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 62,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 31,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "target": "css=[data-workbench-result=\"refused-write\"]",
+      "ok": true,
+      "ms": 119,
+      "detail": "text of css=[data-workbench-result=\"refused-write\"] (1): \"UPDATE recusado: o banco está protegidoEm modo protegido, só leituras chegam ao servidor. Comandos que alteram aioson_ap…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"refused-write\"] contains \"UPDATE recusado: o banco está protegido\""
+    },
+    {
+      "index": 32,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 16,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT COUNT(*) AS n FROM notes\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 33,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 66,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 34,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 120,
+      "detail": "css=td[data-col=\"n\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: css=td[data-col=\"n\"]"
+    },
+    {
+      "index": 35,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-07"
+      ],
+      "note": "contar antes e depois prova que nada mudou",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → true",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 36,
+      "do": "fill",
+      "ids": [],
+      "note": "recusar-banco-do-sistema",
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 18,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT * FROM mysql.user\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 37,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 57,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 38,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-12"
+      ],
+      "target": "css=[data-workbench-result=\"refused-system\"]",
+      "ok": true,
+      "ms": 129,
+      "detail": "text of css=[data-workbench-result=\"refused-system\"] (1): \"Banco do sistemaA bancada não abre os bancos do painel e do Auth (aioson_play_online, aioson_auth) nem as tabelas de usu…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"refused-system\"] contains \"Banco do sistema\""
+    },
+    {
+      "index": 39,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 21,
+      "detail": "filled css=[data-workbench-editor] with \"DROP DATABASE aioson_app_db_probe\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 40,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 61,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 41,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-46"
+      ],
+      "note": "a classe é nomeada e aponta a visão do servidor",
+      "target": "css=[data-workbench-result=\"refused-database\"]",
+      "ok": true,
+      "ms": 124,
+      "detail": "text of css=[data-workbench-result=\"refused-database\"] (1): \"DROP DATABASE recusadoCriar ou apagar banco não roda na bancada. O comando não foi enviado. Bancos e usuários se adminis…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"refused-database\"] contains \"Visão do servidor\""
+    },
+    {
+      "index": 42,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT * FROM notes INTO OUTFILE '/tmp/bancada.txt'\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 43,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 60,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 44,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-46"
+      ],
+      "target": "css=[data-workbench-result=\"refused-file\"]",
+      "ok": true,
+      "ms": 129,
+      "detail": "text of css=[data-workbench-result=\"refused-file\"] (1): \"SELECT recusadoLer ou gravar arquivo do servidor não roda na bancada. O comando não foi enviado.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"refused-file\"] contains \"arquivo\""
+    },
+    {
+      "index": 45,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 16,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT 1; SELECT 2\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 46,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 61,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 47,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "target": "css=[data-workbench-result=\"refused-multiple\"]",
+      "ok": true,
+      "ms": 129,
+      "detail": "text of css=[data-workbench-result=\"refused-multiple\"] (1): \"a aba roda um comando por vezO comando não foi enviado.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"refused-multiple\"] contains \"um comando por vez\""
+    },
+    {
+      "index": 48,
+      "do": "fill",
+      "ids": [],
+      "note": "o resultado passa do limite de linhas",
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 19,
+      "detail": "filled css=[data-workbench-editor] with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 49,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 66,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 50,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "target": "css=[data-workbench-result=\"rows\"]",
+      "ok": true,
+      "ms": 124,
+      "detail": "text of css=[data-workbench-result=\"rows\"] (1): \"500 linhas · 8 ms · cortado no limite de 500 linhasExportar CSV\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"rows\"] contains \"cortado no limite de 500 linhas\""
+    },
+    {
+      "index": 51,
+      "do": "fill",
+      "ids": [],
+      "note": "cancelar-consulta",
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 25,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT SLEEP(60)\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 52,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 72,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 53,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "css=[data-workbench-action=\"cancel\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: css=[data-workbench-action=\"cancel\"]"
+    },
+    {
+      "index": 54,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "note": "Executar desativado enquanto a aba roda",
+      "ok": true,
+      "ms": 6,
+      "detail": "css=[data-workbench-action=\"run\"] is disabled",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "disabled: css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "index": 55,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1513,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 56,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"cancel\"]",
+      "ok": true,
+      "ms": 53,
+      "detail": "click css=[data-workbench-action=\"cancel\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 57,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "target": "css=[data-workbench-result=\"cancelled\"]",
+      "ok": true,
+      "ms": 126,
+      "detail": "text of css=[data-workbench-result=\"cancelled\"] (1): \"Consulta canceladaO servidor interrompeu o comando. Nada foi alterado.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"cancelled\"] contains \"Consulta cancelada\""
+    },
+    {
+      "index": 58,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 18,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT * FROM tabela_que_nao_existe\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 59,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 84,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 60,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-03"
+      ],
+      "note": "o erro do servidor aparece junto ao resultado, com a mensagem dele",
+      "target": "css=[data-workbench-result=\"error\"]",
+      "ok": true,
+      "ms": 129,
+      "detail": "text of css=[data-workbench-result=\"error\"] (1): \"O servidor recusou o comandoTable 'aioson_app_db_probe.tabela_que_nao_existe' doesn't exist\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[data-workbench-result=\"error\"] contains \"tabela_que_nao_existe\""
+    },
+    {
+      "index": 61,
+      "do": "fill",
+      "ids": [],
+      "note": "exportar-csv",
+      "target": "css=[data-workbench-editor]",
+      "ok": true,
+      "ms": 21,
+      "detail": "filled css=[data-workbench-editor] with \"SELECT id, text, created_at FROM notes\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 62,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"run\"]",
+      "ok": true,
+      "ms": 66,
+      "detail": "click css=[data-workbench-action=\"run\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 63,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-04"
+      ],
+      "ok": true,
+      "ms": 119,
+      "detail": "css=[data-workbench-action=\"csv\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "visible: css=[data-workbench-action=\"csv\"]"
+    },
+    {
+      "index": 64,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"csv\"]",
+      "ok": true,
+      "ms": 371,
+      "detail": "click css=[data-workbench-action=\"csv\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 65,
+      "do": "wait",
+      "ids": [],
+      "note": "a auditoria registra db_export (conferido no banco pelo smoke)",
+      "ok": true,
+      "ms": 2004,
+      "detail": "waited 2000ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 66,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-workbench-action=\"add-tab\"]",
+      "ok": true,
+      "ms": 45,
+      "detail": "click css=[data-workbench-action=\"add-tab\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 67,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "target": "css=[role=\"tab\"]",
+      "ok": true,
+      "ms": 6,
+      "detail": "css=[role=\"tab\"] count = 3",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[role=\"tab\"] >= 3"
+    },
+    {
+      "index": 68,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=/^Fechar aba/] >> last",
+      "ok": true,
+      "ms": 96,
+      "detail": "click role=button[name=/^Fechar aba/] >> last",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": []
+    },
+    {
+      "index": 69,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-02"
+      ],
+      "target": "css=[role=\"tab\"]",
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[role=\"tab\"] count = 2",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [],
+      "expected": "css=[role=\"tab\"] = 2"
+    },
+    {
+      "index": 70,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 248,
+      "detail": "screenshot workbench-read-step-70-workbench-final.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/workbench-read/workbench-read-step-70-workbench-final.png"
+      ]
+    }
+  ],
+  "ids": {
+    "AC-BGR-06": {
+      "status": "pass",
+      "steps": [
+        7,
+        9,
+        11,
+        16
+      ],
+      "error": null
+    },
+    "AC-BGR-01": {
+      "status": "pass",
+      "steps": [
+        10,
+        11,
+        12,
+        13
+      ],
+      "error": null
+    },
+    "AC-BGR-12": {
+      "status": "pass",
+      "steps": [
+        13,
+        14,
+        38
+      ],
+      "error": null
+    },
+    "AC-BGR-07": {
+      "status": "pass",
+      "steps": [
+        15,
+        31,
+        35
+      ],
+      "error": null
+    },
+    "AC-BGR-43": {
+      "status": "pass",
+      "steps": [
+        19,
+        20,
+        21
+      ],
+      "error": null
+    },
+    "AC-BGR-02": {
+      "status": "pass",
+      "steps": [
+        23,
+        27,
+        47,
+        53,
+        54,
+        57,
+        67,
+        69
+      ],
+      "error": null
+    },
+    "AC-BGR-03": {
+      "status": "pass",
+      "steps": [
+        24,
+        50,
+        60
+      ],
+      "error": null
+    },
+    "AC-BGR-46": {
+      "status": "pass",
+      "steps": [
+        41,
+        44
+      ],
+      "error": null
+    },
+    "AC-BGR-04": {
+      "status": "pass",
+      "steps": [
+        63
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/login",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+    "boundary": "",
+    "state": "eval → cleared; css=[data-app-database-action=\"workbench\"] is visible; url is https://play.127-0-0-1.sslip.io/workbench; text of css=[data-workbench-origin=\"play_server\"] (1): \"Servidor do Play · MariaDB 10.6.23aioson_app_db_probeapp db-probeLendo as tabelas…\"; css=[data-workbench-database=\"app:db-probe\"][aria-current=\"true\"][aria-expanded=\"true\"] is visible; text of css=[data-workbench-database=\"app:db-probe\"] (1): \"aioson_app_db_probeapp db-probe\"; text of css=[data-workbench-hidden] (1): \"Ocultos: aioson_play_online, aioson_auth. A bancada não abre bancos do sistema.\"; eval → 0; text of css=[data-write-seal=\"protected\"] (1): \"Protegido · só leituraCada consulta roda numa transação só de leitura, desfeita no fim. aioson_app_db_probe · servidor d…\"; css=[data-workbench-result=\"rows\"] is visible; text of css=[data-workbench-table-detail=\"notes\"] (1): \"Colunasidint(11)não nulotextvarchar(500)não nulocreated_atdatetime(3)não nulopadrão current_timestamp(3)Chave primáriaid…\"; text of css=[data-workbench-table-detail=\"notes\"] (1): \"Colunasidint(11)não nulotextvarchar(500)não nulocreated_atdatetime(3)não nulopadrão current_timestamp(3)Chave primáriaid…\"; text of css=[data-workbench-table-detail=\"notes\"] (1): \"Colunasidint(11)não nulotextvarchar(500)não nulocreated_atdatetime(3)não nulopadrão current_timestamp(3)Chave primáriaid…\"; css=[role=\"tab\"] count = 2; text of css=[data-workbench-result=\"rows\"] (1): \"0 linhas · 10 ms · notescélulas só leituraExportar CSV\"; css=td[data-col=\"n\"] is visible; eval → 0; text of css=[data-workbench-result=\"refused-write\"] (1): \"UPDATE recusado: o banco está protegidoEm modo protegido, só leituras chegam ao servidor. Comandos que alteram aioson_ap…\"; css=td[data-col=\"n\"] is visible; eval → true; text of css=[data-workbench-result=\"refused-system\"] (1): \"Banco do sistemaA bancada não abre os bancos do painel e do Auth (aioson_play_online, aioson_auth) nem as tabelas de usu…\"; text of css=[data-workbench-result=\"refused-database\"] (1): \"DROP DATABASE recusadoCriar ou apagar banco não roda na bancada. O comando não foi enviado. Bancos e usuários se adminis…\"; text of css=[data-workbench-result=\"refused-file\"] (1): \"SELECT recusadoLer ou gravar arquivo do servidor não roda na bancada. O comando não foi enviado.\"; text of css=[data-workbench-result=\"refused-multiple\"] (1): \"a aba roda um comando por vezO comando não foi enviado.\"; text of css=[data-workbench-result=\"rows\"] (1): \"500 linhas · 8 ms · cortado no limite de 500 linhasExportar CSV\"; css=[data-workbench-action=\"cancel\"] is visible; css=[data-workbench-action=\"run\"] is disabled; text of css=[data-workbench-result=\"cancelled\"] (1): \"Consulta canceladaO servidor interrompeu o comando. Nada foi alterado.\"; text of css=[data-workbench-result=\"error\"] (1): \"O servidor recusou o comandoTable 'aioson_app_db_probe.tabela_que_nao_existe' doesn't exist\"; css=[data-workbench-action=\"csv\"] is visible; css=[role=\"tab\"] count = 3; css=[role=\"tab\"] count = 2",
+    "visible": "visible: css=[data-app-database-action=\"workbench\"]; url contains \"/workbench?db=app%3Adb-probe\"; css=[data-workbench-origin=\"play_server\"] contains \"Servidor do Play · MariaDB\"; visible: css=[data-workbench-database=\"app:db-probe\"][aria-current=\"true\"][aria-expanded=\"true\"]; css=[data-workbench-database=\"app:db-probe\"] contains \"app db-probe\"; css=[data-workbench-hidden] contains \"aioson_play_online, aioson_auth\"; css=[data-write-seal=\"protected\"] contains \"Protegido · só leitura\"; visible: css=[data-workbench-result=\"rows\"]; css=[data-workbench-table-detail=\"notes\"] contains \"created_at\"; css=[data-workbench-table-detail=\"notes\"] contains \"Chave primária\"; css=[data-workbench-table-detail=\"notes\"] contains \"Índices\"; css=[role=\"tab\"] >= 2; css=[data-workbench-result=\"rows\"] contains \"notes\"; visible: css=td[data-col=\"n\"]; css=[data-workbench-result=\"refused-write\"] contains \"UPDATE recusado: o banco está protegido\"; visible: css=td[data-col=\"n\"]; css=[data-workbench-result=\"refused-system\"] contains \"Banco do sistema\"; css=[data-workbench-result=\"refused-database\"] contains \"Visão do servidor\"; css=[data-workbench-result=\"refused-file\"] contains \"arquivo\"; css=[data-workbench-result=\"refused-multiple\"] contains \"um comando por vez\"; css=[data-workbench-result=\"rows\"] contains \"cortado no limite de 500 linhas\"; visible: css=[data-workbench-action=\"cancel\"]; disabled: css=[data-workbench-action=\"run\"]; css=[data-workbench-result=\"cancelled\"] contains \"Consulta cancelada\"; css=[data-workbench-result=\"error\"] contains \"tabela_que_nao_existe\"; visible: css=[data-workbench-action=\"csv\"]; css=[role=\"tab\"] >= 3; css=[role=\"tab\"] = 2"
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 98,
+    "failed": 31,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/fe95d955d47fa346.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-ec792fe399384d2c.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/85-727619e0c8b4270b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-433b144bdf2fe278.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-4eeff324a8348d7e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-8e27a47133e1a163.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/bg-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/fe95d955d47fa346.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-ec792fe399384d2c.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/85-727619e0c8b4270b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-433b144bdf2fe278.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/1189-905c6356b677dbee.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/3185-568ca616c13b9b6d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9109-604afac7c0ae7e58.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2223-0b0a087c9c8e576b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-b19d423b8ffdeadf.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/env",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/schedules",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/queues",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/workers",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe/runs",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9892-1676ab364097c695.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4085-23515c4248c0bc54.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/workbench/page-109b3171d47746ea.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/cancel",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/api/workbench/execute",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/bancos-gerenciados/workbench-read.json",
+    "sha256": "9a5f62d4baac33781342b326cee24811e679131556e80c165c28d6f786916d86"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/bancos-gerenciados/workbench-read.json --url=https://play.127-0-0-1.sslip.io --slug=bancos-gerenciados --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

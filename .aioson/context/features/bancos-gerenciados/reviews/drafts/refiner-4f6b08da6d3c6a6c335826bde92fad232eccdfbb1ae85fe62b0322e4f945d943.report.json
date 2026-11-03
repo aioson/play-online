@@ -1,0 +1,117 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:4f6b08da6d3c6a6c335826bde92fad232eccdfbb1ae85fe62b0322e4f945d943",
+  "feature_slug": "bancos-gerenciados",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+    "sha256": "22bb58eeef35614a34773441d4d1a4caa95cb30d09cfce10c0c5384aa5c1fd4d"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Revisão independente em duas passadas. A primeira conferiu o briefing contra o repositório e o portfólio local de apps. Achou uma afirmação errada: o enum AuditAction já tem ações de banco. Também mediu a demanda: nenhum dos 30 apps em C:\\dev\\playapps usa PostgreSQL ou Redis, e 7 usam MySQL, que o MariaDB do Play já atende. Isso põe em dúvida a ordem das ondas. A segunda passada imaginou a feature em uso e achou duas lacunas: o que o dono vê quando um servidor cai, e a topologia do Redis num VPS pequeno. As escolhas do dono foram para a revisão no navegador (review.html, 17 achados, 6 bloqueantes).",
+  "findings": [
+    {
+      "id": "REVIEW-REF-001",
+      "lens": "user-value",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Nenhum app do portfólio local usa PostgreSQL ou Redis, e 7 usam MySQL; a Onda 1 do briefing entrega primeiro a parte sem uso atual.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "Levantamento de C:\\dev\\playapps em 12/out/2026: 30 apps; schema Prisma com provider mysql em a-email-marketing, aioson-crm, engenheiro, erp-provedor, flow-deck, mei-services e teste; sqlite em multipli; nenhum postgresql; nenhum REDIS_URL no .env.example; nenhum bullmq, ioredis ou redis no package.json."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/refinement-findings.json",
+          "detail": "Achado F1 com três ordens possíveis."
+        }
+      ],
+      "impact": "A primeira entrega pode custar o caminho com root sem beneficiar nenhum app existente.",
+      "recommendation": "Bancada primeiro, servidores depois, mantendo PROM-01, PROM-03 e PROM-06 como required.",
+      "alternatives": [
+        "Manter a ordem do briefing",
+        "Adiar PostgreSQL e Redis com aprovação explícita do dono"
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "O portfólio local pode não representar apps de terceiros nem do canal Repositório."
+    },
+    {
+      "id": "REVIEW-REF-002",
+      "lens": "assumptions",
+      "status": "open",
+      "severity": "warning",
+      "description": "O G4 afirma que o enum AuditAction não tem nenhuma ação de banco, mas ele já tem app_database_* e paas_database_*.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/prisma/schema.prisma",
+          "detail": "Linhas 90-92 (paas_database_create, paas_database_destructive_action, paas_database_backup) e 131-133 (app_database_create, app_database_migrate, app_database_remove)."
+        }
+      ],
+      "impact": "O PRD herdaria um delta de auditoria superdimensionado.",
+      "recommendation": "Aplicar a correção do achado F15 pela revisão no navegador.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Nenhum depois de aplicada."
+    },
+    {
+      "id": "REVIEW-REF-003",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Seis escolhas impedem um PRD responsável: ordem das ondas, formas de instalação, caminho com privilégio, emenda da RULE-refound-04, quem usa a bancada e o alcance sobre os bancos do Play e do Auth.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/refinement-findings.json",
+          "detail": "Achados F1 a F6, todos com blocking: true e uma opção recomendada."
+        },
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "Linha 497 (GRANT ALL ON *.* WITH GRANT OPTION ao usuário do Play) e 985-996 (core sem privilégio, sob NoNewPrivileges)."
+        }
+      ],
+      "impact": "Sem elas, o PRD não define o escopo da primeira onda nem os critérios de segurança da bancada.",
+      "recommendation": "O dono responde na review.html; o @refiner aplica e confere se restou bloqueio.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Médio até as respostas."
+    },
+    {
+      "id": "REVIEW-REF-004",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "info",
+      "description": "Com a feature em uso, um servidor de banco fora ou um Redis no teto de memória derruba apps sem nenhum sinal no painel. O Redis em dois servidores pesa num VPS pequeno.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/auth-servico-embarcado/briefings.md",
+          "detail": "A página Serviços do Auth abre pelos sinais de atenção (F13); o briefing bancos-gerenciados não estende isso aos servidores de banco."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/refinement-findings.json",
+          "detail": "Achados F10 (topologia do Redis) e F17 (sinais de atenção e atalho para cliente externo), não bloqueantes."
+        }
+      ],
+      "impact": "O dono descobre a falha pelo cliente do app.",
+      "recommendation": "Aceitar os sinais de atenção (F17) e os dois servidores com teto de memória (F10).",
+      "alternatives": [
+        "Um servidor Redis noeviction"
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Baixo."
+    }
+  ],
+  "completed_at": "2026-10-12T20:10:00.000Z"
+}

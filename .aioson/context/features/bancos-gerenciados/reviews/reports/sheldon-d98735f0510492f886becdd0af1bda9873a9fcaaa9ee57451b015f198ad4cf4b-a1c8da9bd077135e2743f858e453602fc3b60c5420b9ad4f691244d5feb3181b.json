@@ -1,0 +1,219 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:d98735f0510492f886becdd0af1bda9873a9fcaaa9ee57451b015f198ad4cf4b",
+  "feature_slug": "bancos-gerenciados",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-bancos-gerenciados.md",
+    "sha256": "cf60a44057eac1e7857cd7b5084024c2bf0f7ba3f191b5f3cd4f3fb8dbac8f62"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Nova geração limitada da revisão de 12/out, aberta porque uma correção autorizada pelo dono na fonte do PROM-06 mudou o briefing e o relatório de refinamento depois do selo. Primeira passada (cobertura): a diferença foi provada por hash e se resume a essa célula e à nota de correção; a fonte nova é fiel à D1 da conversa; a cobertura PROM-06 para CAP-bgr-assistente-instala e AC-bgr-26 a 28 não muda; feature:trace sem gaps e kind=sources limpo. Segunda passada (autoridade e seleção): o arquivo de feedback da rodada 1 bate com o relatório e o Applied hash é o do briefing atual; PRD, protótipo e manifesto estão byte a byte iguais, kind=prd e prototype:check limpos e classificação MEDIUM estável. Os achados SHL-001 a 006 do selo anterior continuam valendo sem alteração. O PRD não foi editado, então o plano continua amarrado ao mesmo hash.",
+  "findings": [
+    {
+      "id": "REVIEW-SHL-001",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A bancada não tinha identidade de conexão definida; com a credencial do Play, uma leitura protegida ainda alcançaria LOAD_FILE, INTO OUTFILE, SET GLOBAL ou COPY TO PROGRAM, e o editor com escrita liberada contornaria a visão do servidor (DROP DATABASE, GRANT) e o dump.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "Linha 497: o usuário do Play tem GRANT ALL ON *.* WITH GRANT OPTION, a mesma credencial do canal Repositório."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "RULE-bgr-21 (classes de comando permitidas e sempre recusadas), RULE-bgr-26 (usuário limitado ao banco), AC-bgr-46 (espião do driver + inspeção da credencial)."
+        }
+      ],
+      "impact": "Sem isso, um usuário do painel teria acesso de administrador ao servidor e um caminho para shell, contra a RULE-bgr-17.",
+      "recommendation": "Corrigido no PRD; o @pentester revisa a implementação (OQ-bgr-05).",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "A classificação de comandos é sintática; a garantia real vem do usuário limitado e da transação só de leitura, como no desktop."
+    },
+    {
+      "id": "REVIEW-SHL-002",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A RULE-bgr-12 proibia parâmetro vindo da requisição no auxiliar root, mas o ajuste de teto precisava de um número; o escopo da liberação de escrita e o limite de tentativas da reautenticação eram ambíguos; o PRD exigia senha e código 2FA, enquanto a F5 diz 'a senha (ou o código 2FA, se ativo)'.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/auth-service/restart-trigger.ts",
+          "detail": "Linhas 8-39: o socket de reinício do Auth não lê nada da conexão."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/rate-limit.ts",
+          "detail": "O limite do login conta por e-mail e IP; compartilhá-lo deixaria a reautenticação bloquear o login."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/refinement-feedback.applied-round1.json",
+          "detail": "F5, opção dono-coadmin-reauth: 'pedem a senha (ou o código 2FA, se ativo) de novo'."
+        }
+      ],
+      "impact": "Dois implementadores fariam travas incompatíveis; a leitura literal da F5 tira a dependência do aioson.com para quem usa 2FA.",
+      "recommendation": "Corrigido: RULE-bgr-12 (teto e senha pela conexão de admin), RULE-bgr-04 (por sessão, limite próprio de 5 em 15 minutos, 2FA ou senha), desvio de protótipo registrado.",
+      "alternatives": [
+        "Senha e código juntos, como dizia o texto do protótipo"
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Sem 2FA, a escrita depende do aioson.com responder (BR-bgr-09)."
+    },
+    {
+      "id": "REVIEW-SHL-003",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Faltavam: concorrência e recuperação da instalação de servidor, conflito de linha alterada na grade, comando rodando quando o prazo acaba, timeout com mensagem, reinstalação com dados preservados, nomes reservados, hosts de usuário na instância hospedada, Redis externo nas formas sem instalação, Play em PostgreSQL anterior a esta feature e o motor MySQL no Debian 12.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/app-database/server-provisioner.ts",
+          "detail": "Linhas 67-68 (nomes de banco de app) e 141-143 (usuários com host '%' na hospedada)."
+        },
+        {
+          "type": "research-cache",
+          "path": "researchs/pacotes-banco-distros-2026/summary.md",
+          "detail": "Versões por distribuição, unit modelo redis-server@.service e ausência de mysql-server no Debian 12."
+        }
+      ],
+      "impact": "O Planner teria de inventar comportamento de produto nesses casos.",
+      "recommendation": "Corrigido: RULE-bgr-23 a 25, BR-bgr-21 a 27, AC-bgr-10, AC-bgr-21, AC-bgr-29, AC-bgr-42, AC-bgr-45.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "A recuperação de uma instalação interrompida no meio do apt depende de o apt ser reexecutável, o que a implementação prova no smoke."
+    },
+    {
+      "id": "REVIEW-SHL-004",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A árvore não cumpria a promessa da seção 4 do briefing (schemas, colunas, chaves e índices); a escrita pelo editor não confirmava em modal, contra a regra status-change-confirmation; abrir uma consulta salva executava na hora e não havia edição do SQL, contra a regra crud-surface-integrity; o protótipo prometia trocar a senha de usuário avulso sem o controle.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "Proposed solution, seção 4: 'árvore de schemas, tabelas, colunas, chaves e índices'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/rules/status-change-confirmation.md",
+          "detail": "Toda edição difícil de reverter confirma em modal do sistema de design."
+        }
+      ],
+      "impact": "Regras do projeto, que estão acima do PRD, seriam violadas, e uma promessa aprovada sumiria.",
+      "recommendation": "Corrigido: AC-bgr-43, RULE-bgr-22 e AC-bgr-09, AC-bgr-13 e AC-bgr-16, com os desvios de protótipo registrados.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Um modal por comando de escrita acrescenta um clique; é o que a regra pede para produção."
+    },
+    {
+      "id": "REVIEW-SHL-005",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "AC-bgr-07 e AC-bgr-12 afirmavam 'sem chegar ao servidor' sem instrumento; AC-bgr-01, AC-bgr-19 e AC-bgr-22 juntavam comportamentos de ondas e superfícies diferentes; AC-bgr-39 não dizia quais ACs valiam na hospedada; duas citações de encaixe estavam erradas.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/systemd/aioson-play-online.service",
+          "detail": "Linha 33: NoNewPrivileges=true (antes citado em install.sh)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "Evidência por espião do driver; AC-bgr-42, 43, 44 e 47 separados; AC-bgr-39 aponta AC-bgr-01 a 18."
+        }
+      ],
+      "impact": "O QA não teria um veredito inequívoco nesses critérios.",
+      "recommendation": "Corrigido.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHL-006",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Propostas que o PRD deixou fora, sem bloquear: transação explícita entre comandos (commit e rollback do desktop), dump antes de DROP TABLE e TRUNCATE, forçar a desinstalação de app sem dump e reautenticação para baixar dump.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "Seção Deferred, com o motivo de cada uma."
+        }
+      ],
+      "impact": "Nenhum na entrega aprovada; voltam se o uso real pedir.",
+      "recommendation": "Reavaliar com o dono depois da Onda 1 em uso.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Baixo."
+    },
+    {
+      "id": "REVIEW-SHL-007",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Nova geração da revisão, aberta porque o briefing e o relatório de refinamento mudaram depois do selo anterior. A diferença foi provada por hash: revertendo só a fonte do PROM-06 (\"conversa direta (dono, 12/out/2026) + D1\" para \"D1 (dono, 12/out/2026)\"), o briefing volta exatamente ao hash selado 9dd9f0a7…; tirando a seção \"Post-apply Corrections\" e restaurando o Applied hash, o relatório volta exatamente a 1f3842d0…. PRD (cf60a440…), contexto do projeto, protótipo e manifesto estão byte a byte iguais. A fonte nova é fiel: a D1 do briefing (linha 81) é a resposta do dono na conversa de 12/out (\"O Play infere e instala\"), e o Locator \"resposta 'Assistente'\" já apontava a conversa; a forma agora é a mesma do PROM-02 e do PROM-05. A cobertura no PRD (PROM-06 para CAP-bgr-assistente-instala, AC-bgr-26 a 28) não muda. O selo anterior deixou passar esse lint (source_promise_source_missing); o feature:trace agora mostra 8 promessas, 11 CAPs e nenhum gap.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "Source Promise Map, linha 459 (PROM-06) e Context, linha 81 (D1). Hash atual 28a982c1…; revertida a célula, 9dd9f0a7… (o hash selado no pacote anterior)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/refinement-report.md",
+          "detail": "Applied hash = 28a982c1… (o briefing atual, regra 3 da review-authority); round 1 e source_hash 22bb58ee… batem com refinement-feedback.applied-round1.json; a seção Post-apply Corrections registra a autorização do dono."
+        },
+        {
+          "type": "command",
+          "command": "aioson feature:trace . --feature=bancos-gerenciados --json",
+          "status": "passed",
+          "detail": "8 promessas, 11 CAPs, gaps []."
+        },
+        {
+          "type": "command",
+          "command": "aioson verify:artifact . --kind=sources --slug=bancos-gerenciados",
+          "status": "passed",
+          "detail": "OK, sem issues; 8 linhas de cobertura."
+        },
+        {
+          "type": "command",
+          "command": "aioson verify:artifact . --kind=prd --slug=bancos-gerenciados",
+          "status": "passed",
+          "detail": "OK: 11 CAPs, 11 linhas de encaixe, 47 ACs, 26 regras e 27 ramos, todos com AC."
+        },
+        {
+          "type": "command",
+          "command": "aioson prototype:check . --feature=bancos-gerenciados --strict",
+          "status": "passed",
+          "detail": "ok, 32/32 interações cobertas, identidade project."
+        }
+      ],
+      "impact": "Nenhuma decisão, promessa, intenção, CAP ou AC mudou; o selo só precisava voltar a apontar os hashes atuais para o Gate C.",
+      "recommendation": "Selar de novo sem tocar no PRD, para não desamarrar o plano (source_prd_sha256 cf60a440…). O @briefing e o @product devem zerar os gaps do feature:trace antes do selo.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum além dos riscos já registrados nos achados anteriores."
+    }
+  ],
+  "completed_at": "2026-10-13T02:13:58.344Z"
+}

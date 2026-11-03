@@ -1,0 +1,2303 @@
+{
+  "schema": 1,
+  "name": "wizard-redis",
+  "feature": "bancos-gerenciados",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-10-13T09:33:33.594Z",
+  "finished_at": "2026-10-13T09:35:12.460Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 9,
+    "bytes": 724639
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`, Ubuntu 22.04 com Redis 6.0 ou Debian 12 com Redis 7.0): o trabalho desta fase provisionado; o marketplace reempacotado (`curl http://localhost:15080/__repack`) com o `que…",
+      "ok": true,
+      "ms": 356,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/login",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 46,
+      "detail": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 8,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 58,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8015,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "goto",
+      "ids": [],
+      "note": "canal Catálogo, sob a identidade do dono",
+      "ok": true,
+      "ms": 113,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/install",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 30,
+      "detail": "css=[data-catalog-slug=\"queue-probe\"] button is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": [],
+      "expected": "visible: css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "index": 7,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "ok": true,
+      "ms": 33,
+      "detail": "click css=[data-catalog-slug=\"queue-probe\"] button",
+      "url": "https://play.127-0-0-1.sslip.io/install",
+      "artifacts": []
+    },
+    {
+      "index": 8,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3017,
+      "detail": "waited 3000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 9,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Instalar queue-probe\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Instalar queue-probe\""
+    },
+    {
+      "index": 10,
+      "do": "fill",
+      "ids": [],
+      "target": "placeholder=app.seudominio.com",
+      "ok": true,
+      "ms": 8,
+      "detail": "filled placeholder=app.seudominio.com with \"queue-probe.127-0-0-1.sslip.io\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 11,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 39,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 12,
+      "do": "wait",
+      "ids": [],
+      "note": "prepare: o .env.example declara REDIS_URL",
+      "ok": true,
+      "ms": 204,
+      "detail": "\"QUEUE_PROBE_TITLE\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 13,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "note": "a etapa de variáveis não pede as URLs do Redis",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → true",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 14,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Continuar\"]",
+      "ok": true,
+      "ms": 36,
+      "detail": "click role=button[name=\"Continuar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 15,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 117,
+      "detail": "css=[data-redis-block][data-redis-plan=\"install\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-block][data-redis-plan=\"install\"]"
+    },
+    {
+      "index": 16,
+      "do": "eval",
+      "ids": [],
+      "note": "Ubuntu com o painel em MariaDB: o PostgreSQL do app pode faltar — instala antes do Redis, um servidor por vez; no Debian com o painel em PostgreSQL, nada a fazer",
+      "ok": true,
+      "ms": 23143,
+      "detail": "eval → done",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "done"
+    },
+    {
+      "index": 17,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → done",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "done"
+    },
+    {
+      "index": 18,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → ok",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "ok"
+    },
+    {
+      "index": 19,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Este app usa Redis, e o Redis cache e Redis fila ainda não está instalado neste Play\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Este app usa Redis, e o Redis cache e Redis fila ainda não está instalado neste Play\""
+    },
+    {
+      "index": 20,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "note": "Continuar desativado até os dois servidores subirem",
+      "ok": true,
+      "ms": 2,
+      "detail": "css=[data-database-action=\"next\"][disabled] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "visible: css=[data-database-action=\"next\"][disabled]"
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"O Redis precisa estar instalado para continuar\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"O Redis precisa estar instalado para continuar\""
+    },
+    {
+      "index": 22,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 88,
+      "detail": "screenshot wizard-redis-step-22-wizard-redis-missing.png",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-22-wizard-redis-missing.png"
+      ]
+    },
+    {
+      "index": 23,
+      "do": "click",
+      "ids": [],
+      "note": "Instalar Redis e continuar: o cache, depois a fila",
+      "target": "css=[data-redis-action=\"install-server\"]",
+      "ok": true,
+      "ms": 27,
+      "detail": "click css=[data-redis-action=\"install-server\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 24,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 308,
+      "detail": "eval → pedido",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "pedido"
+    },
+    {
+      "index": 25,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Instalando o Redis cache neste Play\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Instalando o Redis cache neste Play\""
+    },
+    {
+      "index": 26,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 110,
+      "detail": "screenshot wizard-redis-step-26-wizard-redis-installing.png",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-26-wizard-redis-installing.png"
+      ]
+    },
+    {
+      "index": 27,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 17090,
+      "detail": "eval → managed",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "managed"
+    },
+    {
+      "index": 28,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → managed",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "managed"
+    },
+    {
+      "index": 29,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → managed",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "value": "managed"
+    },
+    {
+      "index": 30,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"O Play cria o usuário queue-probe nos servidores de cache e fila, restrito às chaves queue-probe:*\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"O Play cria o usuário queue-probe nos servidores de cache e fila, restrito às chaves queue-probe:*\""
+    },
+    {
+      "index": 31,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "target": "css=[data-redis-variables]",
+      "ok": true,
+      "ms": 20,
+      "detail": "text of css=[data-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "css=[data-redis-variables] contains \"PROJECT_CACHE_REDIS_URL\""
+    },
+    {
+      "index": 32,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "target": "css=[data-redis-variables]",
+      "ok": true,
+      "ms": 2,
+      "detail": "text of css=[data-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "css=[data-redis-variables] contains \"PROJECT_QUEUE_REDIS_URL\""
+    },
+    {
+      "index": 33,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "target": "css=[data-redis-variables]",
+      "ok": true,
+      "ms": 3,
+      "detail": "text of css=[data-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "css=[data-redis-variables] contains \"PROJECT_REDIS_KEY_PREFIX\""
+    },
+    {
+      "index": 34,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "css=[data-database-action=\"next\"][disabled] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "hidden: css=[data-database-action=\"next\"][disabled]"
+    },
+    {
+      "index": 35,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 92,
+      "detail": "screenshot wizard-redis-step-35-wizard-redis-managed.png",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-35-wizard-redis-managed.png"
+      ]
+    },
+    {
+      "index": 36,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-database-action=\"next\"]",
+      "ok": true,
+      "ms": 32,
+      "detail": "click css=[data-database-action=\"next\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 37,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 114,
+      "detail": "css=[data-step=\"auth-binding\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "visible: css=[data-step=\"auth-binding\"]"
+    },
+    {
+      "index": 38,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Criar vínculo e avançar\"]",
+      "ok": true,
+      "ms": 35,
+      "detail": "click role=button[name=\"Criar vínculo e avançar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 39,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4004,
+      "detail": "waited 4000ms",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 40,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Revisão\" found 2×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"Revisão\""
+    },
+    {
+      "index": 41,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"usuário próprio nos servidores de cache e fila, prefixo queue-probe:\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [],
+      "expected": "page shows \"usuário próprio nos servidores de cache e fila, prefixo queue-probe:\""
+    },
+    {
+      "index": 42,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 92,
+      "detail": "screenshot wizard-redis-step-42-wizard-redis-review.png",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-42-wizard-redis-review.png"
+      ]
+    },
+    {
+      "index": 43,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Instalar agora\"]",
+      "ok": true,
+      "ms": 35,
+      "detail": "click role=button[name=\"Instalar agora\"]",
+      "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+      "artifacts": []
+    },
+    {
+      "index": 44,
+      "do": "wait",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "note": "npm ci, banco, usuário Redis nos dois servidores, migrations, .env, PM2, Caddy",
+      "ok": true,
+      "ms": 8523,
+      "detail": "\"Usuário Redis queue-probe criado, só com as chaves queue-probe:*\" appeared",
+      "url": "https://play.127-0-0-1.sslip.io/install/stream",
+      "artifacts": []
+    },
+    {
+      "index": 45,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "\"Criando o usuário Redis do app nos servidores de cache e fila\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/install/stream",
+      "artifacts": [],
+      "expected": "page shows \"Criando o usuário Redis do app nos servidores de cache e fila\""
+    },
+    {
+      "index": 46,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "note": "o log nomeia o prefixo, nunca a URL com a senha",
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → true",
+      "url": "https://play.127-0-0-1.sslip.io/install/stream",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 47,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 25000,
+      "detail": "waited 25000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 48,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 83,
+      "detail": "screenshot wizard-redis-step-48-wizard-redis-install-stream.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-48-wizard-redis-install-stream.png"
+      ]
+    },
+    {
+      "index": 49,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 143,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": []
+    },
+    {
+      "index": 50,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2004,
+      "detail": "waited 2000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": []
+    },
+    {
+      "index": 51,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-44"
+      ],
+      "ok": true,
+      "ms": 20,
+      "detail": "css=[data-app-redis-card][data-kind=\"managed\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "visible: css=[data-app-redis-card][data-kind=\"managed\"]"
+    },
+    {
+      "index": 52,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-44"
+      ],
+      "target": "css=[data-app-redis-card]",
+      "ok": true,
+      "ms": 20,
+      "detail": "text of css=[data-app-redis-card] (1): \"Redis do appcriado pelo PlayO usuário e o prefixo que o Play criou para este app nos servidores Redis.Prefixoqueue-probe…\"",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "css=[data-app-redis-card] contains \"queue-probe:*\""
+    },
+    {
+      "index": 53,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-44"
+      ],
+      "target": "css=[data-app-redis-card]",
+      "ok": true,
+      "ms": 2,
+      "detail": "text of css=[data-app-redis-card] (1): \"Redis do appcriado pelo PlayO usuário e o prefixo que o Play criou para este app nos servidores Redis.Prefixoqueue-probe…\"",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "css=[data-app-redis-card] contains \"queue-probe (ACL, só o prefixo)\""
+    },
+    {
+      "index": 54,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-44"
+      ],
+      "target": "css=[data-app-redis-card]",
+      "ok": true,
+      "ms": 1,
+      "detail": "text of css=[data-app-redis-card] (1): \"Redis do appcriado pelo PlayO usuário e o prefixo que o Play criou para este app nos servidores Redis.Prefixoqueue-probe…\"",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "css=[data-app-redis-card] contains \"na fila\""
+    },
+    {
+      "index": 55,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-44"
+      ],
+      "target": "css=[data-app-redis-variables]",
+      "ok": true,
+      "ms": 2,
+      "detail": "text of css=[data-app-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "css=[data-app-redis-variables] contains \"PROJECT_REDIS_KEY_PREFIX\""
+    },
+    {
+      "index": 56,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-44"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "css=[data-app-redis-action=\"workbench\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "visible: css=[data-app-redis-action=\"workbench\"]"
+    },
+    {
+      "index": 57,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-44"
+      ],
+      "note": "o card mostra os nomes das variáveis, nunca a URL",
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → true",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 58,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 1,
+      "detail": "eval → ok",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "value": "ok"
+    },
+    {
+      "index": 59,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 86,
+      "detail": "screenshot wizard-redis-step-59-wizard-redis-app-card.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-59-wizard-redis-app-card.png"
+      ]
+    },
+    {
+      "index": 60,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 82,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/queue-probe/env",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/env",
+      "artifacts": []
+    },
+    {
+      "index": 61,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2003,
+      "detail": "waited 2000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/env",
+      "artifacts": []
+    },
+    {
+      "index": 62,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "note": "o editor de variáveis mascara as três URLs; o prefixo fica à vista",
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → mascaradas",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/env",
+      "artifacts": [],
+      "value": "mascaradas"
+    },
+    {
+      "index": 63,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 86,
+      "detail": "screenshot wizard-redis-step-63-wizard-redis-env-editor.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/env",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-63-wizard-redis-env-editor.png"
+      ]
+    },
+    {
+      "index": 64,
+      "do": "goto",
+      "ids": [],
+      "note": "a sonda do app só responde 200 quando o SELECT 1 e o PING das duas conexões Redis passam",
+      "ok": true,
+      "ms": 32,
+      "detail": "navigated to https://queue-probe.127-0-0-1.sslip.io/api/health",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": []
+    },
+    {
+      "index": 65,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 21,
+      "detail": "\"redis\":\"ok\" found 1×",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": [],
+      "expected": "page shows \"redis\":\"ok\""
+    },
+    {
+      "index": 66,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"prefix\":\"queue-probe:\" found 1×",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/api/health",
+      "artifacts": [],
+      "expected": "page shows \"prefix\":\"queue-probe:\""
+    },
+    {
+      "index": 67,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 20,
+      "detail": "navigated to https://queue-probe.127-0-0-1.sslip.io/",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 68,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "note": "o job \"boot\" que o app enfileira ao subir passou pela fila BullMQ do servidor de fila",
+      "ok": true,
+      "ms": 17,
+      "detail": "eval → processado",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "value": "processado"
+    },
+    {
+      "index": 69,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 565,
+      "detail": "eval → completed",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "value": "completed"
+    },
+    {
+      "index": 70,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 18,
+      "detail": "navigated to https://queue-probe.127-0-0-1.sslip.io/",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 71,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 20,
+      "detail": "\"jobs concluídos\" found 1×",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "expected": "page shows \"jobs concluídos\""
+    },
+    {
+      "index": 72,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-30"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "\"queue-probe:bull:jobs\" found 1×",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": [],
+      "expected": "page shows \"queue-probe:bull:jobs\""
+    },
+    {
+      "index": 73,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 76,
+      "detail": "screenshot wizard-redis-step-73-wizard-redis-app-home.png",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-73-wizard-redis-app-home.png"
+      ]
+    },
+    {
+      "index": 74,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 101,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": []
+    },
+    {
+      "index": 75,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2011,
+      "detail": "waited 2000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": []
+    },
+    {
+      "index": 76,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-uninstall-open]",
+      "ok": true,
+      "ms": 53,
+      "detail": "click css=[data-uninstall-open]",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": []
+    },
+    {
+      "index": 77,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-31"
+      ],
+      "ok": true,
+      "ms": 1,
+      "detail": "css=[data-uninstall-redis=\"managed\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "visible: css=[data-uninstall-redis=\"managed\"]"
+    },
+    {
+      "index": 78,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-31"
+      ],
+      "target": "css=[data-uninstall-redis]",
+      "ok": true,
+      "ms": 21,
+      "detail": "text of css=[data-uninstall-redis] (1): \"O Redis do app, prefixo queue-probe:, vai para um dump; depois as chaves e o usuário queue-probe são apagados dos servid…\"",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "css=[data-uninstall-redis] contains \"O Redis do app, prefixo queue-probe:, vai para um dump\""
+    },
+    {
+      "index": 79,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 89,
+      "detail": "screenshot wizard-redis-step-79-wizard-redis-uninstall-confirm.png",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/wizard-redis/wizard-redis-step-79-wizard-redis-uninstall-confirm.png"
+      ]
+    },
+    {
+      "index": 80,
+      "do": "click",
+      "ids": [],
+      "note": "a desinstalação em si fica no roteiro app-redis-uninstall.json, depois das provas de ACL pela linha de comando",
+      "target": "xpath=//*[@data-uninstall-dialog]//button[normalize-space()='Cancelar']",
+      "ok": true,
+      "ms": 33,
+      "detail": "click xpath=//*[@data-uninstall-dialog]//button[normalize-space()='Cancelar']",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": []
+    },
+    {
+      "index": 81,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 2,
+      "detail": "css=[data-uninstall-dialog] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+      "artifacts": [],
+      "expected": "hidden: css=[data-uninstall-dialog]"
+    }
+  ],
+  "ids": {
+    "AC-BGR-30": {
+      "status": "pass",
+      "steps": [
+        13,
+        15,
+        19,
+        20,
+        21,
+        24,
+        25,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        41,
+        44,
+        45,
+        46,
+        62,
+        65,
+        66,
+        68,
+        69,
+        71,
+        72
+      ],
+      "error": null
+    },
+    "AC-BGR-44": {
+      "status": "pass",
+      "steps": [
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57
+      ],
+      "error": null
+    },
+    "AC-BGR-31": {
+      "status": "pass",
+      "steps": [
+        77,
+        78
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/login",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+    "boundary": "",
+    "state": "css=[data-catalog-slug=\"queue-probe\"] button is visible; \"Instalar queue-probe\" found 1×; eval → true; css=[data-redis-block][data-redis-plan=\"install\"] is visible; eval → done; eval → done; eval → ok; \"Este app usa Redis, e o Redis cache e Redis fila ainda não está instalado neste Play\" found 1×; css=[data-database-action=\"next\"][disabled] is visible; \"O Redis precisa estar instalado para continuar\" found 1×; eval → pedido; \"Instalando o Redis cache neste Play\" found 1×; eval → managed; eval → managed; eval → managed; \"O Play cria o usuário queue-probe nos servidores de cache e fila, restrito às chaves queue-probe:*\" found 1×; text of css=[data-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"; text of css=[data-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"; text of css=[data-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"; css=[data-database-action=\"next\"][disabled] is not visible; css=[data-step=\"auth-binding\"] is visible; \"Revisão\" found 2×; \"usuário próprio nos servidores de cache e fila, prefixo queue-probe:\" found 1×; \"Criando o usuário Redis do app nos servidores de cache e fila\" found 1×; eval → true; css=[data-app-redis-card][data-kind=\"managed\"] is visible; text of css=[data-app-redis-card] (1): \"Redis do appcriado pelo PlayO usuário e o prefixo que o Play criou para este app nos servidores Redis.Prefixoqueue-probe…\"; text of css=[data-app-redis-card] (1): \"Redis do appcriado pelo PlayO usuário e o prefixo que o Play criou para este app nos servidores Redis.Prefixoqueue-probe…\"; text of css=[data-app-redis-card] (1): \"Redis do appcriado pelo PlayO usuário e o prefixo que o Play criou para este app nos servidores Redis.Prefixoqueue-probe…\"; text of css=[data-app-redis-variables] (1): \"PROJECT_CACHE_REDIS_URLPROJECT_QUEUE_REDIS_URLREDIS_URLPROJECT_REDIS_KEY_PREFIX\"; css=[data-app-redis-action=\"workbench\"] is visible; eval → true; eval → ok; eval → mascaradas; \"redis\":\"ok\" found 1×; \"prefix\":\"queue-probe:\" found 1×; eval → processado; eval → completed; \"jobs concluídos\" found 1×; \"queue-probe:bull:jobs\" found 1×; css=[data-uninstall-redis=\"managed\"] is visible; text of css=[data-uninstall-redis] (1): \"O Redis do app, prefixo queue-probe:, vai para um dump; depois as chaves e o usuário queue-probe são apagados dos servid…\"; css=[data-uninstall-dialog] is not visible",
+    "visible": "visible: css=[data-catalog-slug=\"queue-probe\"] button; page shows \"Instalar queue-probe\"; visible: css=[data-redis-block][data-redis-plan=\"install\"]; page shows \"Este app usa Redis, e o Redis cache e Redis fila ainda não está instalado neste Play\"; visible: css=[data-database-action=\"next\"][disabled]; page shows \"O Redis precisa estar instalado para continuar\"; page shows \"Instalando o Redis cache neste Play\"; page shows \"O Play cria o usuário queue-probe nos servidores de cache e fila, restrito às chaves queue-probe:*\"; css=[data-redis-variables] contains \"PROJECT_CACHE_REDIS_URL\"; css=[data-redis-variables] contains \"PROJECT_QUEUE_REDIS_URL\"; css=[data-redis-variables] contains \"PROJECT_REDIS_KEY_PREFIX\"; hidden: css=[data-database-action=\"next\"][disabled]; visible: css=[data-step=\"auth-binding\"]; page shows \"Revisão\"; page shows \"usuário próprio nos servidores de cache e fila, prefixo queue-probe:\"; page shows \"Criando o usuário Redis do app nos servidores de cache e fila\"; visible: css=[data-app-redis-card][data-kind=\"managed\"]; css=[data-app-redis-card] contains \"queue-probe:*\"; css=[data-app-redis-card] contains \"queue-probe (ACL, só o prefixo)\"; css=[data-app-redis-card] contains \"na fila\"; css=[data-app-redis-variables] contains \"PROJECT_REDIS_KEY_PREFIX\"; visible: css=[data-app-redis-action=\"workbench\"]; page shows \"redis\":\"ok\"; page shows \"prefix\":\"queue-probe:\"; page shows \"jobs concluídos\"; page shows \"queue-probe:bull:jobs\"; visible: css=[data-uninstall-redis=\"managed\"]; css=[data-uninstall-redis] contains \"O Redis do app, prefixo queue-probe:, vai para um dump\"; hidden: css=[data-uninstall-dialog]"
+  },
+  "console": {
+    "errors": 2,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      }
+    ]
+  },
+  "network": {
+    "requests": 200,
+    "failed": 94,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/5040dd06c4fc74aa.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-4abd9216bfa45b9a.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/85-727619e0c8b4270b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-b35b8a7ea79f14e4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-4eeff324a8348d7e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-8e27a47133e1a163.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/bg-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/5040dd06c4fc74aa.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-4abd9216bfa45b9a.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/85-727619e0c8b4270b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-b35b8a7ea79f14e4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/page-b50efc69c1630c2f.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 303,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/wizard/page-81af6217044a583f.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/wizard",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/install/stream/page-0d4edf7b08cb2fc0.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/api/install/stream",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/install/stream",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-8e27a47133e1a163.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/bg-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/5040dd06c4fc74aa.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-4abd9216bfa45b9a.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4888-a8630241b55de3d3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/3185-568ca616c13b9b6d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9109-604afac7c0ae7e58.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8823-d849be039bf72df6.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-99103d0028f4b856.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/85-727619e0c8b4270b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-b35b8a7ea79f14e4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/logs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/env",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/schedules",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/queues",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/workers",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 404,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe/env",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/5040dd06c4fc74aa.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-4abd9216bfa45b9a.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4888-a8630241b55de3d3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/3185-568ca616c13b9b6d.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9109-604afac7c0ae7e58.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8823-d849be039bf72df6.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/page-99103d0028f4b856.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/%5Bslug%5D/env/page-58bfcf0aef7a7f85.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/85-727619e0c8b4270b.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-b35b8a7ea79f14e4.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/api/health",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/api/notes",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/api/jobs",
+        "status": 202,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/api/jobs/2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/api/jobs/2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/5040dd06c4fc74aa.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/bancos-gerenciados/wizard-redis.json",
+    "sha256": "045ef40f361f88e24f3566242d2b101c86b77ded14b2e04069779f5a0c14f9e3"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/bancos-gerenciados/wizard-redis.json --url=https://play.127-0-0-1.sslip.io --slug=bancos-gerenciados --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

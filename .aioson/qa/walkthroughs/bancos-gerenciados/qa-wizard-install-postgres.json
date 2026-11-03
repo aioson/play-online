@@ -1,0 +1,174 @@
+{
+  "name": "qa-wizard-install-postgres",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA-authored, on the FINAL code. PRE: qa-servers-lifecycle.json uninstalled queue-probe and then the helper's PostgreSQL keeping its data (marker database qa_keep on disk); both Redis servers installed. The Catalog install of queue-probe (PostgreSQL + BullMQ) must install PostgreSQL from the wizard and reuse the preserved data."
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "queue-probe.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "QUEUE_PROBE_TITLE",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "String(Array.from(document.querySelectorAll('main input, main textarea')).filter((e) => /REDIS_URL/.test([e.name, e.id, e.getAttribute('aria-label'), e.placeholder].join(' '))).length)",
+      "equals": "0",
+      "ac": "AC-bgr-30",
+      "note": "the variables step does not ask for the Redis URLs"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Este app usa PostgreSQL, e o PostgreSQL ainda não está instalado neste Play",
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "expect",
+      "disabled": "css=[data-database-action=\"next\"]",
+      "ac": "AC-bgr-26",
+      "note": "Continuar stays off until the server is up"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 60
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"install-server\"]",
+      "ac": [
+        "AC-bgr-26",
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "text": "Pedido ao auxiliar de instalação",
+      "ac": "AC-bgr-21"
+    },
+    {
+      "do": "wait",
+      "text": "/PostgreSQL 14\\.[0-9]+ instalado e no ar/",
+      "timeout": 240000,
+      "ac": "AC-bgr-21"
+    },
+    {
+      "do": "wait",
+      "text": "Um banco novo será criado no PostgreSQL deste Play",
+      "timeout": 30000,
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 80
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-block][data-redis-plan=\"managed\"]",
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"next\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"auth-binding\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar vínculo e avançar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Instalar agora"
+    },
+    {
+      "do": "expect",
+      "text": "novo, no PostgreSQL deste Play (aioson_app_queue_probe)",
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Instalar agora\"]",
+      "ac": [
+        "AC-bgr-26",
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "wait",
+      "text": "Usuário Redis queue-probe criado",
+      "timeout": 240000,
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "wait",
+      "ms": 30000
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "text": "Banco do app"
+    },
+    {
+      "do": "expect",
+      "target": "css=main",
+      "contains": "PostgreSQL deste Play",
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "expect",
+      "target": "css=main",
+      "contains": "1 aplicada · nenhuma pendente",
+      "ac": "AC-bgr-26",
+      "note": "the migrations ran on the new database"
+    },
+    {
+      "do": "expect",
+      "target": "css=main",
+      "contains": "queue-probe (ACL, só o prefixo)",
+      "ac": [
+        "AC-bgr-30",
+        "AC-bgr-44"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "name": "workbench-write-totp",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    { "do": "goto", "url": "/workbench?db=app%3Adb-probe", "note": "PRÉ-CONDIÇÕES: a sessão do painel já aberta neste navegador (o roteiro workbench-write.json acabou de rodar) e o 2FA da instalação ligado com o segredo só de teste JBSWY3DPEHPK3PXP — na bancada, `node bench-totp.mjs on | mysql` dentro do container (o registro de evidência da Fase 2 tem o comando). O código de 6 dígitos sai do relógio do próprio navegador, pelo crypto.subtle." },
+    { "do": "expect", "target": "css=[data-write-seal=\"protected\"]", "contains": "Protegido · só leitura", "ids": ["AC-bgr-07"] },
+    { "do": "click", "target": "css=[data-workbench-action=\"unlock\"]" },
+    { "do": "expect", "visible": "css=[data-reauth-dialog=\"totp\"]", "ids": ["AC-bgr-36"], "note": "com 2FA, o portão pede só o código, conferido no Play" },
+    { "do": "expect", "target": "css=[data-reauth-dialog=\"totp\"]", "contains": "Código do app autenticador", "ids": ["AC-bgr-36"] },
+    { "do": "eval", "expression": "document.querySelector('[data-reauth-dialog]').textContent.includes('senha')", "equals": "false", "ids": ["AC-bgr-36"], "note": "nenhum campo de senha" },
+    { "do": "eval", "expression": "(() => { const el = document.querySelector('[data-reauth-field=\"secret\"]'); return [el.type, el.inputMode, el.autocomplete, el.maxLength].join('|'); })()", "equals": "text|numeric|one-time-code|14", "ids": ["AC-bgr-36"] },
+    { "do": "fill", "target": "css=[data-reauth-field=\"name\"]", "value": "aioson_app_db_probe" },
+    { "do": "fill", "target": "css=[data-reauth-field=\"secret\"]", "value": "000000" },
+    { "do": "click", "target": "css=[data-reauth-submit]" },
+    { "do": "expect", "target": "css=[data-reauth-error=\"invalid\"]", "contains": "Código inválido", "ids": ["AC-bgr-36"] },
+    { "do": "expect", "target": "css=[data-write-seal=\"protected\"]", "contains": "Protegido", "ids": ["AC-bgr-08"], "note": "o código errado não abre nada" },
+    { "do": "eval", "expression": "(async () => { const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = ''; for (const c of 'JBSWY3DPEHPK3PXP') bits += alphabet.indexOf(c).toString(2).padStart(5, '0'); const bytes = new Uint8Array(Math.floor(bits.length / 8)); for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(bits.slice(i * 8, i * 8 + 8), 2); let counter = Math.floor(Date.now() / 30000); const msg = new Uint8Array(8); for (let i = 7; i >= 0; i--) { msg[i] = counter % 256; counter = Math.floor(counter / 256); } const key = await crypto.subtle.importKey('raw', bytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']); const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, msg)); const o = h[19] & 15; const code = (((h[o] & 127) * 16777216) + (h[o + 1] * 65536) + (h[o + 2] * 256) + h[o + 3]) % 1000000; const input = document.querySelector('[data-reauth-field=\"secret\"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, String(code).padStart(6, '0')); input.dispatchEvent(new Event('input', { bubbles: true })); return 'filled'; })()", "equals": "filled", "note": "o código TOTP do momento, como o app autenticador mostraria" },
+    { "do": "click", "target": "css=[data-reauth-submit]" },
+    { "do": "expect", "target": "css=[data-write-seal=\"unlocked\"]", "contains": "Escrita liberada", "ids": ["AC-bgr-08", "AC-bgr-36"] },
+    { "do": "screenshot", "name": "totp-unlocked" },
+    { "do": "click", "target": "css=[data-workbench-action=\"lock\"]" },
+    { "do": "expect", "target": "css=[data-write-seal=\"protected\"]", "contains": "Protegido · só leitura", "ids": ["AC-bgr-08"] }
+  ]
+}

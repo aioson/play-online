@@ -1,0 +1,34 @@
+{
+  "name": "qa-hosted-install-db-probe",
+  "feature": "bancos-gerenciados",
+  "url": "https://cliente.127-0-0-1.sslip.io:8443",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "QA scaffolding on the HOSTED instance (docker/hosting simulation, tenant cliente on play-online:v0.1.0-bgr.1, tenant-db-grant applied): installs db-probe through the Catalog so the workbench has an app database on the Play's own MariaDB (PLAY_DB_ADMIN_URL grant), the database that Play reaches there (AC-bgr-39)."
+    },
+    { "do": "expect", "visible": "css=[data-catalog-slug=\"db-probe\"] button", "timeout": 30000 },
+    { "do": "click", "target": "css=[data-catalog-slug=\"db-probe\"] button" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "fill", "target": "placeholder=app.seudominio.com", "value": "db-probe.cliente.127-0-0-1.sslip.io" },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "text": "DB_PROBE_TITLE", "timeout": 60000 },
+    { "do": "click", "target": "role=button[name=\"Continuar\"]" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "snapshot", "target": "css=main", "max_lines": 60 },
+    { "do": "click", "target": "css=[data-database-action=\"next\"]" },
+    { "do": "expect", "visible": "css=[data-step=\"auth-binding\"]", "timeout": 30000 },
+    { "do": "click", "target": "role=button[name=\"Criar vínculo e avançar\"]" },
+    { "do": "wait", "ms": 5000 },
+    { "do": "snapshot", "target": "css=main", "max_lines": 60 },
+    { "do": "click", "target": "role=button[name=\"Instalar agora\"]" },
+    { "do": "wait", "ms": 90000 },
+    { "do": "goto", "url": "/apps/db-probe" },
+    { "do": "wait", "text": "Banco do app", "timeout": 60000 },
+    { "do": "snapshot", "target": "css=main", "max_lines": 60 }
+  ]
+}

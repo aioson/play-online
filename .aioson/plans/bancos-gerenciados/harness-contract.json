@@ -1,0 +1,64 @@
+{
+  "feature": "bancos-gerenciados",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Os artefatos das oito fases existem (bancada SQL, lacre, visão do servidor, dumps, servidores e auxiliar root, banco do app no servidor instalado, Redis do app, bancada Redis, migrations 0031 a 0035 nos três conjuntos, o smoke e o queue-probe) e os roteiros de navegador são JSON válido",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs');const files=[\\\"apps/core/src/sql-workbench/query-runner.ts\\\",\\\"apps/core/src/sql-workbench/write-grants.ts\\\",\\\"apps/core/src/server-admin/database-admin.ts\\\",\\\"apps/core/src/dumps/dump-service.ts\\\",\\\"apps/core/src/dumps/redis-dump.ts\\\",\\\"apps/core/src/db-servers/server-jobs.ts\\\",\\\"apps/core/src/db-servers/redis-client.ts\\\",\\\"apps/core/src/app-database/server-provisioner.ts\\\",\\\"apps/core/src/app-redis/app-redis-service.ts\\\",\\\"apps/core/src/app-redis/acl-rules.ts\\\",\\\"apps/core/src/redis-workbench/redis-workbench-service.ts\\\",\\\"apps/core/src/redis-workbench/console-policy.ts\\\",\\\"apps/core/src/api/routers/redis-workbench.ts\\\",\\\"apps/core/src/api/routers/app-redis.ts\\\",\\\"scripts/db-helper/aioson-db-helper.sh\\\",\\\"apps/panel/app/(panel)/workbench/page.tsx\\\",\\\"apps/panel/app/(panel)/workbench/server/page.tsx\\\",\\\"apps/panel/app/(panel)/workbench/redis/page.tsx\\\",\\\"apps/panel/components/features/wizard/RedisBlock.tsx\\\",\\\"apps/panel/components/features/AppRedisCard.tsx\\\",\\\"apps/core/scripts/harness-smoke-bancos-gerenciados.mjs\\\",\\\"docker/dev-vps/marketplace/apps/queue-probe/server.mjs\\\"];for(const set of ['migrations','migrations-mysql','migrations-postgresql'])for(const m of [\\\"0031_sql_workbench\\\",\\\"0032_workbench_writes\\\",\\\"0033_server_view_dumps\\\",\\\"0034_database_servers\\\",\\\"0035_app_redis\\\"])files.push('apps/core/prisma/'+set+'/'+m+'/migration.sql');const missing=files.filter((f)=>!fs.existsSync(f));if(missing.length)throw new Error('missing: '+missing.join(', '));const dir='.aioson/qa/walkthroughs/bancos-gerenciados';const scripts=fs.readdirSync(dir).filter((f)=>f.endsWith('.json'));for(const f of scripts)JSON.parse(fs.readFileSync(dir+'/'+f,'utf8'));console.log('files ok:',files.length,'walkthroughs:',scripts.length)\""
+    },
+    {
+      "id": "C2",
+      "description": "Suítes do shared, do core, do painel e do hosting verdes (bancada SQL e Redis, lacre, visão do servidor, dumps, servidores e jobs, banco e Redis do app, assistente, cards e telas)",
+      "assertion": "unit and integration suites pass",
+      "binary": true,
+      "verification": "pnpm test"
+    },
+    {
+      "id": "RG-build",
+      "description": "Tipos e build de produção dos workspaces passam",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "pnpm typecheck && pnpm build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "Migrations do core aplicam do zero até 0035_app_redis em MariaDB e PostgreSQL descartáveis",
+      "assertion": "migrations apply cleanly",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-migrate-fresh.mjs --expect=0035_app_redis"
+    },
+    {
+      "id": "RG-boot",
+      "description": "O core do Play em VPS responde em 127.0.0.1:5181/health de dentro do container e o painel responde 200 em /login pelo Caddy em HTTPS",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-bancos-gerenciados.mjs --part=boot"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "No docker/dev-vps com os servidores Redis instalados pelo Play e o queue-probe (instalado pelo Catálogo se faltar, fila semeada): a bancada Redis (navegar, TTL, apagar com desfazer, esvaziar com dump, console), os roteiros a 360 px (alvos de 44 px, abas, modal com Esc, os dois temas) e o movimento reduzido; a auditoria das ações do Redis, o JSONL 0600, 100% das escritas protegidas recusadas sem liberação (Redis e SQL), 100% das remoções do Redis com dump, o ACL do app negando outro prefixo nos dois servidores e nenhum canário de senha em logs, auditoria ou processos",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-bancos-gerenciados.mjs --part=smoke"
+    },
+    {
+      "id": "C3",
+      "description": "AC-bgr-39 na forma de imagem (PLAY_INSTALL_FORM=image, sem servidores instalados pelo Play): Serviços sem Instalar, a bancada lendo, recusando e escrevendo com liberação sobre o banco que o Play alcança, Dados › Redis vazio sem caminho e o assistente pedindo banco e Redis externos; a forma vps de volta no fim",
+      "assertion": "image form behaves as the release image",
+      "binary": true,
+      "verification": "node apps/core/scripts/harness-smoke-bancos-gerenciados.mjs --part=image"
+    }
+  ]
+}

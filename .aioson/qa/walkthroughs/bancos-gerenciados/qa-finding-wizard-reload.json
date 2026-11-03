@@ -1,0 +1,326 @@
+{
+  "name": "qa-finding-wizard-reload",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "QA-authored. QA-BGR-F2 reproduction, now asserting the CORRECTED behavior (final QA). PRECONDITIONS: after qa-servers-lifecycle.json — queue-probe uninstalled and the PostgreSQL the Play installed removed keeping its data; this script also removes both Redis servers (keeping data), then installs queue-probe again through the wizard, reloading in the middle of each server install. CDP profile signed in as the owner."
+    },
+    {
+      "do": "wait",
+      "ms": 2500,
+      "note": "Serviços streams in: until the swap ends the row exists twice (hidden template)"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-cache\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-cache\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-dialog=\"uninstall\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-cache\"][data-server-state=\"removed\"]",
+      "timeout": 240000
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "wait",
+      "ms": 2500,
+      "note": "Serviços streams in: until the swap ends the row exists twice (hidden template)"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-queue\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-queue\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-dialog=\"uninstall\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-queue\"][data-server-state=\"removed\"]",
+      "timeout": 240000
+    },
+    {
+      "do": "goto",
+      "url": "/install"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "queue-probe.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "QUEUE_PROBE_TITLE",
+      "timeout": 60000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Este app usa PostgreSQL, e o PostgreSQL ainda não está instalado neste Play"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-block][data-redis-plan=\"install\"]",
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"install-server\"]",
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "wait",
+      "text": "Pedido ao auxiliar de instalação",
+      "ac": "AC-bgr-21"
+    },
+    {
+      "do": "reload",
+      "note": "QA-BGR-F2: reload while PostgreSQL installs"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 40000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s === 'running' || s === 'done') return 'seguindo'; if (document.querySelector('[data-database-action=\"install-server\"]')) return 'botao-de-instalar'; await new Promise((r) => setTimeout(r, 300)); } return 'sem-etapa'; })()",
+      "equals": "seguindo",
+      "timeout": 45000,
+      "ac": [
+        "AC-bgr-21",
+        "AC-bgr-26"
+      ],
+      "note": "polled from right after the reload: the install button must never show again, not even while the build downloads"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-database-action=\"install-server\"]",
+      "ac": "AC-bgr-21"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 30
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s === 'done' || s === 'failed') return s; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s === 'done' || s === 'failed') return s; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "done",
+      "timeout": 60000,
+      "ac": [
+        "AC-bgr-21",
+        "AC-bgr-26"
+      ]
+    },
+    {
+      "do": "expect",
+      "text": "Um banco novo será criado no PostgreSQL deste Play",
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "expect",
+      "text": "instalado e no ar",
+      "ac": "AC-bgr-21"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"install-server\"]",
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "wait",
+      "text": "Instalando o Redis cache neste Play",
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "reload",
+      "note": "QA-BGR-F2 for the Redis block: reload while the cache server installs"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 40000; while (Date.now() < end) { const b = document.querySelector('[data-redis-block]'); const s = b?.dataset.redisInstall; if (s === 'running' || s === 'done' || b?.dataset.redisPlan === 'managed') return 'seguindo'; if (document.querySelector('[data-redis-action=\"install-server\"]')) return 'botao-de-instalar'; await new Promise((r) => setTimeout(r, 300)); } return 'sem-etapa'; })()",
+      "equals": "seguindo",
+      "timeout": 45000,
+      "ac": [
+        "AC-bgr-21",
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-redis-action=\"install-server\"]",
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 30
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const b = document.querySelector('[data-redis-block]'); if (b?.dataset.redisPlan === 'managed') return 'managed'; if (b?.dataset.redisInstall === 'failed') return 'failed'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const b = document.querySelector('[data-redis-block]'); if (b?.dataset.redisPlan === 'managed') return 'managed'; if (b?.dataset.redisInstall === 'failed') return 'failed'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const b = document.querySelector('[data-redis-block]'); if (b?.dataset.redisPlan === 'managed') return 'managed'; if (b?.dataset.redisInstall === 'failed') return 'failed'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "managed",
+      "timeout": 60000,
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-database-action=\"next\"][disabled]",
+      "ac": [
+        "AC-bgr-26",
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"next\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"auth-binding\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar vínculo e avançar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "expect",
+      "text": "novo, no PostgreSQL deste Play (aioson_app_queue_probe)",
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Instalar agora\"]"
+    },
+    {
+      "do": "wait",
+      "text": "migration(s) aplicada(s)",
+      "timeout": 240000,
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "wait",
+      "text": "Usuário Redis queue-probe criado, só com as chaves queue-probe:*",
+      "timeout": 120000,
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "wait",
+      "ms": 20000
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"installed_server\"]",
+      "ac": "AC-bgr-26"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-redis-card][data-kind=\"managed\"]",
+      "ac": "AC-bgr-30"
+    },
+    {
+      "do": "goto",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/api/health"
+    },
+    {
+      "do": "expect",
+      "contains": "\"database\":\"ok\"",
+      "ac": "AC-bgr-26"
+    }
+  ]
+}

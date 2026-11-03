@@ -1,0 +1,412 @@
+{
+  "name": "services-servers-debian",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES: bancada vps em Debian 12 com o Play em PostgreSQL (VPS_BASE_IMAGE=debian:12 VPS_PREINSTALL_MARIADB=0 VPS_DB=postgres VPS_IMAGE_TAG=debian12 VPS_STATE=-debian12), provisionada com o install.sh desta feature e vps-simulate; painel reivindicado por dono@simulacao.test (o /firstrun da primeira rodada); MySQL e Redis não instalados. No VPS, /tmp/bgr-mysql-keep.sh watch cria o banco bgr_keep quando o MariaDB sobe."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "wait",
+      "ms": 1500,
+      "note": "o conteúdo suspenso assenta"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-section]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-section][data-install-form=\"vps\"]",
+      "ids": [
+        "AC-bgr-23"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"panel\"]",
+      "contains": "PostgreSQL · servidor do Play",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"panel\"]",
+      "contains": "127.0.0.1:5432 · guarda também o painel e o Auth",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const cell = document.querySelectorAll('[data-server-row=\"panel\"] [role=\"cell\"]')[2].textContent.trim(); return /^1[4-7]\\.\\d+/.test(cell) ? 'versao-do-servidor' : cell; })()",
+      "equals": "versao-do-servidor",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"][data-server-state=\"not_applicable\"]",
+      "contains": "É o servidor do painel; os apps PostgreSQL ganham banco nele.",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"mysql\"][data-server-state=\"not_installed\"]",
+      "contains": "MySQL (MariaDB desta distribuição)",
+      "ids": [
+        "AC-bgr-20"
+      ],
+      "note": "BR-bgr-07: o motor que a distribuição traz"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"mysql\"]",
+      "contains": "pacote mariadb-server (o MySQL desta distribuição)",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-debian-before"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"panel\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"panel\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-panel-note]",
+      "contains": "O painel não para nem desinstala este servidor",
+      "ids": [
+        "AC-bgr-20",
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"mysql\"] [data-server-action=\"install\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"install\"]",
+      "contains": "mariadb-server",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"install\"]",
+      "contains": "só em 127.0.0.1",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"mysql\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"mysql\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"mysql\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"mysql\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"mysql\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"mysql\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"mysql\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const text = document.querySelector('[data-server-row=\"mysql\"] + [data-server-job=\"succeeded\"]').textContent; return /MariaDB 10\\.\\d+\\.\\d+ instalado e no ar/.test(text) ? 'mariadb-no-ar' : text; })()",
+      "equals": "mariadb-no-ar",
+      "ids": [
+        "AC-bgr-21"
+      ],
+      "note": "termina nomeando o motor que roda, com a versão que o servidor informa"
+    },
+    {
+      "do": "screenshot",
+      "name": "services-debian-mysql-installed"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"mysql\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"mysql\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-drawer=\"mysql\"]",
+      "contains": "127.0.0.1:3306 (só local)",
+      "ids": [
+        "AC-bgr-22",
+        "AC-bgr-23"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-drawer=\"mysql\"]",
+      "contains": "mariadb-server",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-credential=\"encrypted\"]",
+      "contains": "credencial cifrada no banco do Play",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-cache\"] [data-server-action=\"install\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-cache\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"redis-cache\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-cache\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"redis-cache\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-cache\"]",
+      "contains": "LRU, sem persistência",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-row=\"redis-cache\"] [role=\"meter\"]",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-cache\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"redis-cache\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"restart-from-drawer\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-dialog=\"restart\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"restart\"]",
+      "contains": "O Redis de cache volta vazio",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-debian-restart-cache"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"restart\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Reiniciando Redis · cache",
+      "timeout": 15000,
+      "note": "o diálogo fecha antes de a gaveta receber o Escape"
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-cache\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 60000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-cache\"] + [data-server-job=\"succeeded\"]",
+      "contains": "Reiniciado.",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"mysql\"] [data-server-action=\"detail\"]",
+      "note": "desinstalar mantendo os dados e reinstalar"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"mysql\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-dialog=\"uninstall\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-server-field=\"keep-data\"]').checked",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"mysql\"][data-server-state=\"removed\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"mysql\"]",
+      "contains": "desinstalado · dados guardados",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"mysql\"] [data-server-action=\"install\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"mysql\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"mysql\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-42"
+      ],
+      "note": "reinstalar volta a usar os dados (o banco bgr_keep é conferido no shell)"
+    },
+    {
+      "do": "screenshot",
+      "name": "services-debian-final"
+    }
+  ]
+}

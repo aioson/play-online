@@ -1,0 +1,442 @@
+{
+  "name": "workbench-read",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` do docker/dev-vps): `vps-sync` + `vps-simulate` com a migration 0031_sql_workbench aplicada, e o `db-probe` 0.1.0 instalado pelo Catálogo (roteiro banco-do-app/catalog-install-database.json), com o banco `aioson_app_db_probe` no MariaDB do Play. O /login não redireciona uma sessão aberta: o roteiro entra de novo a cada replay."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { localStorage.removeItem('aioson.workbench.tabs.v1'); return 'cleared'; })()",
+      "equals": "cleared",
+      "note": "as abas da bancada ficam no localStorage deste navegador; o roteiro parte sem nenhuma"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "abrir-na-bancada-pelo-app: o card do banco ganha o atalho"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-action=\"workbench\"]",
+      "ids": [
+        "AC-bgr-06"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-action=\"workbench\"]"
+    },
+    {
+      "do": "expect",
+      "url": "/workbench?db=app%3Adb-probe",
+      "ids": [
+        "AC-bgr-06"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-origin=\"play_server\"]",
+      "contains": "Servidor do Play · MariaDB",
+      "ids": [
+        "AC-bgr-01"
+      ],
+      "note": "abrir-banco-na-arvore: a origem nomeia o motor e a versão lida do servidor"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-workbench-database=\"app:db-probe\"][aria-current=\"true\"][aria-expanded=\"true\"]",
+      "ids": [
+        "AC-bgr-01",
+        "AC-bgr-06"
+      ],
+      "note": "o banco do app vem selecionado e expandido"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-database=\"app:db-probe\"]",
+      "contains": "app db-probe",
+      "ids": [
+        "AC-bgr-01"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-hidden]",
+      "contains": "aioson_play_online, aioson_auth",
+      "ids": [
+        "AC-bgr-01",
+        "AC-bgr-12"
+      ],
+      "note": "o rodapé diz quais bancos do sistema ficam ocultos"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-workbench-database]')].map((el) => el.getAttribute('data-workbench-database')).filter((key) => /aioson_play_online|aioson_auth/.test(key)).length",
+      "equals": "0",
+      "ids": [
+        "AC-bgr-12"
+      ],
+      "note": "nenhum banco do sistema na árvore"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-write-seal=\"protected\"]",
+      "contains": "Protegido · só leitura",
+      "ids": [
+        "AC-bgr-07"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-workbench-result=\"rows\"]",
+      "ids": [
+        "AC-bgr-06"
+      ],
+      "note": "sem aba do banco, abre uma com a primeira tabela e já mostra as linhas"
+    },
+    {
+      "do": "screenshot",
+      "name": "workbench-open"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-table-toggle=\"app:db-probe|.notes\"]",
+      "note": "expandir a tabela na árvore"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-table-detail=\"notes\"]",
+      "contains": "created_at",
+      "ids": [
+        "AC-bgr-43"
+      ],
+      "note": "colunas (nome, tipo, nulo, padrão)"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-table-detail=\"notes\"]",
+      "contains": "Chave primária",
+      "ids": [
+        "AC-bgr-43"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-table-detail=\"notes\"]",
+      "contains": "Índices",
+      "ids": [
+        "AC-bgr-43"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-table=\"app:db-probe|.notes\"]",
+      "note": "a tabela abre numa aba nova"
+    },
+    {
+      "do": "expect",
+      "min": 2,
+      "target": "css=[role=\"tab\"]",
+      "ids": [
+        "AC-bgr-02"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"rows\"]",
+      "contains": "notes",
+      "ids": [
+        "AC-bgr-03"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT COUNT(*) AS n FROM notes",
+      "note": "executar-sql por Ctrl+Enter"
+    },
+    {
+      "do": "press",
+      "target": "css=[data-workbench-editor]",
+      "key": "Control+Enter"
+    },
+    {
+      "do": "expect",
+      "visible": "css=td[data-col=\"n\"]",
+      "ids": [
+        "AC-bgr-02"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(window.__bgrCount = document.querySelector('td[data-col=\"n\"]').textContent.trim())",
+      "note": "linhas antes da escrita recusada"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "UPDATE notes SET text = 'alterado pela bancada'",
+      "note": "recusar-escrita-protegida"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"refused-write\"]",
+      "contains": "UPDATE recusado: o banco está protegido",
+      "ids": [
+        "AC-bgr-07"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT COUNT(*) AS n FROM notes"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=td[data-col=\"n\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('td[data-col=\"n\"]').textContent.trim() === window.__bgrCount",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-07"
+      ],
+      "note": "contar antes e depois prova que nada mudou"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT * FROM mysql.user",
+      "note": "recusar-banco-do-sistema"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"refused-system\"]",
+      "contains": "Banco do sistema",
+      "ids": [
+        "AC-bgr-12"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "DROP DATABASE aioson_app_db_probe"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"refused-database\"]",
+      "contains": "Visão do servidor",
+      "ids": [
+        "AC-bgr-46"
+      ],
+      "note": "a classe é nomeada e aponta a visão do servidor"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT * FROM notes INTO OUTFILE '/tmp/bancada.txt'"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"refused-file\"]",
+      "contains": "arquivo",
+      "ids": [
+        "AC-bgr-46"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT 1; SELECT 2"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"refused-multiple\"]",
+      "contains": "um comando por vez",
+      "ids": [
+        "AC-bgr-02"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600) SELECT i FROM n",
+      "note": "o resultado passa do limite de linhas"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"rows\"]",
+      "contains": "cortado no limite de 500 linhas",
+      "ids": [
+        "AC-bgr-03"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT SLEEP(60)",
+      "note": "cancelar-consulta"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-workbench-action=\"cancel\"]",
+      "ids": [
+        "AC-bgr-02"
+      ]
+    },
+    {
+      "do": "expect",
+      "disabled": "css=[data-workbench-action=\"run\"]",
+      "ids": [
+        "AC-bgr-02"
+      ],
+      "note": "Executar desativado enquanto a aba roda"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"cancel\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"cancelled\"]",
+      "contains": "Consulta cancelada",
+      "ids": [
+        "AC-bgr-02"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT * FROM tabela_que_nao_existe"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"error\"]",
+      "contains": "tabela_que_nao_existe",
+      "ids": [
+        "AC-bgr-03"
+      ],
+      "note": "o erro do servidor aparece junto ao resultado, com a mensagem dele"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT id, text, created_at FROM notes",
+      "note": "exportar-csv"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-workbench-action=\"csv\"]",
+      "ids": [
+        "AC-bgr-04"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"csv\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 2000,
+      "note": "a auditoria registra db_export (conferido no banco pelo smoke)"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"add-tab\"]"
+    },
+    {
+      "do": "expect",
+      "min": 3,
+      "target": "css=[role=\"tab\"]",
+      "ids": [
+        "AC-bgr-02"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=/^Fechar aba/] >> last"
+    },
+    {
+      "do": "expect",
+      "count": 2,
+      "target": "css=[role=\"tab\"]",
+      "ids": [
+        "AC-bgr-02"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "workbench-final"
+    }
+  ]
+}

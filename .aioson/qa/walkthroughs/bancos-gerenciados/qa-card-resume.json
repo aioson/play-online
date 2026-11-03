@@ -1,0 +1,201 @@
+{
+  "name": "qa-card-resume",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "QA-authored (final QA, AC-bgr-28 + AC-bgr-21 after QA-BGR-F2). PRECONDITION: scratchpad qa-card-precondition.sh ran in aioson-vps — queue-probe is a PostgreSQL app with no database (row, DATABASE_URL, database and role gone), so Serviços can uninstall the PostgreSQL the Play installed (keeping its data). CDP profile signed in as the owner."
+    },
+    {
+      "do": "wait",
+      "ms": 2500,
+      "note": "Serviços streams in: until the swap ends the row exists twice (hidden template)"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"postgresql\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"postgresql\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-dialog=\"uninstall\"]",
+      "ac": "AC-bgr-42"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]",
+      "ac": "AC-bgr-42"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"postgresql\"][data-server-state=\"removed\"]",
+      "timeout": 240000
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-app-database-card]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "Este app usa PostgreSQL, e o PostgreSQL ainda não está instalado neste Play.",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-action=\"create\"]",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-app-database-dialog=\"create\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-confirm=\"create\"]",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 15000; while (Date.now() < end) { if (document.querySelector('[data-app-database-install]')) return 'pedido'; await new Promise((r) => setTimeout(r, 300)); } return 'parado'; })()",
+      "equals": "pedido",
+      "timeout": 20000,
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "reload",
+      "note": "the reload that used to lose the install (same pattern as QA-BGR-F2)"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 20000; while (Date.now() < end) { const box = document.querySelector('[data-app-database-install]'); if (box && /Pedido ao auxiliar de instala/.test(box.innerText)) return 'seguindo'; await new Promise((r) => setTimeout(r, 300)); } return 'sem-progresso'; })()",
+      "equals": "seguindo",
+      "timeout": 25000,
+      "ac": [
+        "AC-bgr-21",
+        "AC-bgr-28"
+      ],
+      "note": "the card shows the running install of PostgreSQL, from the core's status"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=[data-app-database-card]",
+      "max_lines": 30
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 60000; while (Date.now() < end) { const card = document.querySelector('[data-app-database-card]'); if (card && /instalado e no ar/.test(card.innerText)) return 'instalado'; if (card && /falhou|interrompid/i.test(card.innerText)) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "instalado",
+      "timeout": 65000,
+      "ac": [
+        "AC-bgr-21",
+        "AC-bgr-28"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 30000; while (Date.now() < end) { if (document.querySelector('[data-app-database-plan=\"managed_server\"]')) return 'managed'; await new Promise((r) => setTimeout(r, 500)); } return 'sem-plano'; })()",
+      "equals": "managed",
+      "timeout": 35000,
+      "ac": "AC-bgr-28",
+      "note": "it refreshes to the installed server; the click that asked for the database went with the old page, so nothing is created by itself (Dev-recorded deviation)"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"none\"]",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=[data-app-database-card]",
+      "max_lines": 30
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-action=\"create\"]",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-app-database-dialog=\"create\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-confirm=\"create\"]",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "wait",
+      "text": "Banco criado e migrations aplicadas",
+      "timeout": 120000,
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-app-database-card]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"installed_server\"]",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "PostgreSQL deste Play",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/api/health"
+    },
+    {
+      "do": "expect",
+      "contains": "\"database\":\"ok\"",
+      "ac": "AC-bgr-28"
+    },
+    {
+      "do": "expect",
+      "contains": "aioson_app_queue_probe",
+      "ac": "AC-bgr-28"
+    }
+  ]
+}

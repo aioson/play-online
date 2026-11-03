@@ -1,0 +1,143 @@
+{
+  "name": "qa-image-setup",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io:28443",
+  "timeout": 45000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "QA-authored, AC-bgr-39 on the REAL release image: container aioson-play-bgr from play-online:v0.1.0-bgr.1 (docker build of the working tree), its own mariadb:11 (aioson-play-bgr-db) with PLAY_DB_ADMIN_URL like the compose play-image service, on the aioson-play-online network (marketplace simulator + vps Auth). Fresh volumes: the first access claims the Play with the simulator's fixture account."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 10000
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 60
+    },
+    {
+      "do": "expect",
+      "hidden": "role=button[name=/^Instalar/]",
+      "ac": "AC-bgr-39",
+      "note": "the image form installs no server"
+    },
+    {
+      "do": "expect",
+      "target": "css=main",
+      "contains": "VPS",
+      "ac": "AC-bgr-39",
+      "note": "Serviços says installing servers exists only on a VPS"
+    },
+    {
+      "do": "goto",
+      "url": "/install"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "queue-probe.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "QUEUE_PROBE_TITLE",
+      "timeout": 60000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 5000
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 120
+    },
+    {
+      "do": "expect",
+      "hidden": "role=button[name=/^Instalar PostgreSQL/]",
+      "ac": [
+        "AC-bgr-27",
+        "AC-bgr-39"
+      ],
+      "note": "no install offer on the image"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-block]",
+      "ac": "AC-bgr-45"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-block] input[type=password]",
+      "ac": "AC-bgr-45",
+      "note": "the external Redis URL field is masked"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const i = document.querySelector('[data-redis-block] input[type=password]'); return i ? [i.getAttribute('autocomplete'), i.getAttribute('inputmode')].join('|') : 'none'; })()",
+      "equals": "off|url",
+      "ac": "AC-bgr-45"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Cancelar\"]",
+      "note": "cancel the wizard so no install session stays open"
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button"
+    }
+  ]
+}

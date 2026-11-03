@@ -1,0 +1,133 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:c0a9d34d56358dd4519468b753bb8efbd680f332317aa44c67b15726f3fdb18e",
+  "feature_slug": "bancos-gerenciados",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+    "sha256": "22bb58eeef35614a34773441d4d1a4caa95cb30d09cfce10c0c5384aa5c1fd4d"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Duas passadas de autorrevisão. A primeira confirmou que o problema está separado da solução, que a direção fixada pelo dono (D1 a D3) está reconciliada com as decisões do banco-do-app e da refundação e que cada promessa tem PROM. A segunda, imaginando a feature em uso, achou quatro lacunas, já corrigidas no briefing: demanda real não verificada, apt ocupado num VPS novo e reexecução do install.sh, servidor que sobra quando o assistente é cancelado, e a manutenção de duas bancadas. Ficam escolhas do dono (formas de instalação, quem usa a bancada, alcance dos bancos do Play, perfis externos, backup, desinstalação de servidor, cópia _test) para o @refiner levar ao dono antes da aprovação.",
+  "findings": [
+    {
+      "id": "REVIEW-BGR-001",
+      "lens": "assumptions",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O valor das Ondas 1 e 3 supõe que apps do Catálogo usam PostgreSQL ou Redis, e a sessão não verificou o Catálogo.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "## Problem descreve o caminho de um app PostgreSQL/Redis sem citar um app real do Catálogo; ## Open questions 19 registra a verificação."
+        }
+      ],
+      "impact": "Sem demanda comprovada, a Onda 1 pode custar caro (caminho privilegiado, PostgreSQL, Redis) para poucos apps.",
+      "recommendation": "Pergunta 19 [research-able] adicionada: o @refiner conta os apps elegíveis a VPS por provider Prisma e por Redis no .env.example.",
+      "alternatives": [
+        "Começar pela bancada sobre o MariaDB existente (Onda 2) se a demanda por PostgreSQL/Redis for baixa"
+      ],
+      "confidence": "medium",
+      "owner": "refiner",
+      "residual_risk": "Baixo depois da contagem; a direção do dono já pede os três motores."
+    },
+    {
+      "id": "REVIEW-BGR-002",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A instalação pelo painel não tratava o apt ocupado num VPS novo nem a sobrevivência dos servidores quando o install.sh roda de novo como upgrade.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "Linhas 985-1018: o instalador reinstala units a cada execução, que é o caminho documentado de upgrade."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "## Risks 13 e 14 adicionados."
+        }
+      ],
+      "impact": "A primeira instalação de PostgreSQL num VPS recém-criado falharia sem motivo claro, e um upgrade do Play poderia derrubar servidores ou vínculos.",
+      "recommendation": "Riscos 13 e 14 registrados para o @product transformar em critérios de aceite e o @sheldon no desenho do caminho privilegiado.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Depende do desenho do caminho privilegiado (pergunta 2)."
+    },
+    {
+      "id": "REVIEW-BGR-003",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Não estava dito o que acontece com um servidor instalado pelo assistente quando a instalação do app é cancelada ou falha depois.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "## Proposed solution, seção 2: proposta de que o servidor fica e só banco e usuário do app são desfeitos (RULE-bda-06)."
+        }
+      ],
+      "impact": "Sem a regra, o rollback poderia desinstalar um servidor que outro app já usa.",
+      "recommendation": "Proposta registrada como proposta, para o @product confirmar.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Baixo."
+    },
+    {
+      "id": "REVIEW-BGR-004",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Duas implementações da bancada (Rust no desktop, TypeScript no online) com as mesmas travas tendem a divergir.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:\\dev\\aioson-play src-tauri/src/database/protection.rs:1-10 e result.rs:13-16 definem o modo protegido e os limites; o online reimplementa (consolidado em researchs/play-desktop-bancos-gerenciados/summary.md §3)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "## Risks 15 adicionado."
+        }
+      ],
+      "impact": "Uma trava corrigida num Play e esquecida no outro vira falha de segurança.",
+      "recommendation": "Risco 15 registrado; o @product pode exigir um contrato de comportamento comum (limites, lista Redis permitida, regras do modo protegido).",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Médio até existir o contrato comum."
+    },
+    {
+      "id": "REVIEW-BGR-005",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Escolhas do dono ainda abertas mudam o escopo e o risco da feature: formas de instalação no v1, quem usa a bancada e com que reautenticação, alcance dos bancos do Play e do Auth, perfis externos, backup, desinstalação de servidor e cópia _test.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "## Open questions 1, 3, 5, 6, 7, 8 e 13, cada uma com proposta e dono."
+        },
+        {
+          "type": "decision",
+          "detail": "D1 a D3 do dono (12/out/2026) fixaram a direção; estas perguntas são os detalhes que a direção não resolve."
+        }
+      ],
+      "impact": "Sem elas, o PRD não fecha os critérios de segurança da bancada nem o recorte da Onda 1.",
+      "recommendation": "O @refiner leva as perguntas ao dono com as propostas do briefing como padrão antes de briefing:approve.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Médio até as respostas."
+    }
+  ],
+  "completed_at": "2026-10-12T19:40:00.000Z"
+}

@@ -1,0 +1,146 @@
+{
+  "name": "services-install-recovery",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "PRÉ-CONDIÇÕES: Redis · cache e Redis · fila não instalados; sessão do perfil CDP. No VPS, rodando em paralelo: /tmp/bgr-restart-during-install.sh — (a) reinicia só o core quando redis-cache-install chega ao pacote; (b) mata o auxiliar e reinicia o core quando redis-queue-install chega ao pacote (o que um reboot faz)."
+    },
+    {
+      "do": "wait",
+      "ms": 1500,
+      "note": "o conteúdo suspenso chega num template oculto e o React agrupa as revelações: por um instante há duas seções no DOM"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-cache\"][data-server-state=\"not_installed\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-cache\"] [data-server-action=\"install\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-cache\"][data-server-state=\"running\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000,
+      "note": "(a) o core reinicia no meio; o auxiliar segue e o core volta a acompanhá-lo"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-cache\"][data-server-state=\"running\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-cache\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-cache\"] + [data-server-job=\"succeeded\"]",
+      "contains": "instalado e no ar",
+      "ids": [
+        "AC-bgr-21"
+      ],
+      "note": "um reinício só do core não interrompe a instalação"
+    },
+    {
+      "do": "screenshot",
+      "name": "services-recovery-followed"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-queue\"] [data-server-action=\"install\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-queue\"] + [data-server-job=\"interrupted\"]')) return 'interrompida'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "interrompida",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-21"
+      ],
+      "note": "(b) o auxiliar morreu junto com o core: interrompida"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"interrupted\"]",
+      "contains": "A operação foi interrompida por um reinício do Play.",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"interrupted\"] [data-server-action=\"retry\"]",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-recovery-interrupted"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"interrupted\"] [data-server-action=\"retry\"]",
+      "note": "\"Tentar de novo\" relança a mesma operação"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-queue\"][data-server-state=\"running\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-queue\"][data-server-state=\"running\"]')) return 'ok'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"succeeded\"]",
+      "contains": "instalado e no ar",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-recovery-retried"
+    }
+  ]
+}

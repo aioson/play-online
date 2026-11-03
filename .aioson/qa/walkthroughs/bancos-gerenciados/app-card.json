@@ -1,0 +1,154 @@
+{
+  "name": "app-card",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 60000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES: o `db-probe` instalado pelo Catálogo com o banco `aioson_app_db_probe`, todas as migrations da build aplicadas, e UMA migration nova posta na pasta da instalação para o card ter uma pendente: /opt/aioson/play-online/apps/db-probe/prisma/migrations/20261013000000_bench_extra/migration.sql (`CREATE TABLE bench_extra (id INT PRIMARY KEY);`, dono `aioson`). O registro de evidência da Fase 3 tem os comandos."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/apps/db-probe"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "1 pendente",
+      "ids": [
+        "AC-bgr-19"
+      ],
+      "note": "aplicar-migrations: quantas foram aplicadas, e a pendente nomeada"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-pending=\"1\"]",
+      "contains": "20261013000000_bench_extra",
+      "ids": [
+        "AC-bgr-19"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-action=\"workbench\"]",
+      "ids": [
+        "AC-bgr-19"
+      ],
+      "note": "\"Abrir na bancada\" segue no card"
+    },
+    {
+      "do": "screenshot",
+      "name": "card-pending"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-action=\"apply\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-dialog=\"apply\"]",
+      "contains": "20261013000000_bench_extra",
+      "ids": [
+        "AC-bgr-19"
+      ],
+      "note": "o modal nomeia o que vai aplicar"
+    },
+    {
+      "do": "wait",
+      "ms": 800,
+      "note": "o verbo do modal só arma depois de um instante (o clique duplo não confirma)"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-confirm=\"apply\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-outcome=\"success\"]",
+      "contains": "1 migration aplicada",
+      "ids": [
+        "AC-bgr-19"
+      ]
+    },
+    {
+      "do": "goto",
+      "url": "/apps/db-probe"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "nenhuma pendente",
+      "ids": [
+        "AC-bgr-19"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-none-pending]",
+      "contains": "Nenhuma migration pendente",
+      "ids": [
+        "AC-bgr-19"
+      ]
+    },
+    {
+      "do": "expect",
+      "disabled": "css=[data-app-database-action=\"apply\"]",
+      "ids": [
+        "AC-bgr-19"
+      ],
+      "note": "sem pendência, \"Aplicar migrations\" fica desativado"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-action=\"dump\"]",
+      "note": "baixar-dump"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-outcome=\"success\"]",
+      "contains": "Dump gerado: aioson_app_db_probe-",
+      "ids": [
+        "AC-bgr-18"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "/aioson_app_db_probe-\\d{8}-\\d{6}Z\\.sql\\.gz/.test(document.querySelector('[data-app-database-outcome]').textContent)",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-18"
+      ]
+    },
+    {
+      "do": "expect",
+      "url": "/apps/db-probe",
+      "note": "o download não tira a pessoa da página"
+    },
+    {
+      "do": "screenshot",
+      "name": "card-dumped"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:ea8655e5618e8d5f82e5995868ec198ed1af68367d12751cd57a63c115b9b4e0",
+  "feature_slug": "bancos-gerenciados",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+    "sha256": "9dd9f0a746c0dcaf355b050731e924b940af1aa10ae4089bb7e056cf67dd4336"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Revisão do briefing depois da rodada 1 aplicada. Primeira passada: as 17 decisões aceitas estão no Context, nas seções afetadas e nas perguntas resolvidas; as ondas foram reordenadas (bancada primeiro) e o Promise Map acompanha; o G4 foi corrigido. Não sobrou nenhum bloqueio. Segunda passada, com a feature imaginada em uso e o protótipo em mãos: o protótipo existe, tem evidência visual medida (precisão 100/100, 12 rotas) e um roteiro no navegador 144/144 que demonstra PROM-01 a PROM-06. Ficam abertas sem bloquear: a pergunta 20 (@product), as 10 e 11 pesquisáveis (@sheldon), a 14 testável e uma regra que o protótipo explicitou para o Redis, a ser escrita pelo @product.",
+  "findings": [
+    {
+      "id": "REVIEW-REF-005",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "description": "As decisões da rodada 1 estão refletidas no texto canônico do briefing, sem bloqueio pendente.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/refinement-feedback.applied-round1.json",
+          "detail": "17 achados com status accepted e a opção recomendada selecionada; os 6 bloqueantes (F1 a F6) resolvidos."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "Context com a tabela da rodada 1, Themes reordenado, Sources com o Promise Map nas ondas novas, Open questions com as resoluções e a pergunta 20."
+        }
+      ],
+      "impact": "O @product parte de um briefing coerente com as escolhas do dono.",
+      "recommendation": "Nenhuma ação.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Baixo."
+    },
+    {
+      "id": "REVIEW-REF-006",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A superfície visível tem protótipo próprio, com medição e roteiro no navegador.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/prototype-manifest.md",
+          "detail": "verdict pass, craft 4/4, runtime measured, routes 12; 14 consertos da revisão de primeiro contato registrados."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/browser/bancos-gerenciados-prototipo.json",
+          "detail": "Roteiro 144/144, com PROM-01 a PROM-06 em pass."
+        }
+      ],
+      "impact": "O briefing:approve encontra o protótipo e a evidência que exige.",
+      "recommendation": "O dono aprova pelo briefing:approve quando quiser.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "O protótipo é mock; não prova integração com apt, systemd nem servidores reais."
+    },
+    {
+      "id": "REVIEW-REF-007",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "O protótipo estendeu ao Redis o mesmo lacre de escrita da bancada SQL (prefixo digitado e senha antes de apagar chave, mudar TTL ou esvaziar), coerente com a D3, mas o briefing não diz isso com todas as letras.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/prototype.html",
+          "detail": "Rota #/bancada/redis: lacre protegido por prefixo e servidor; botões de apagar, TTL e esvaziar desativados até a liberação; console recusa comandos de escrita no modo protegido."
+        }
+      ],
+      "impact": "Sem uma regra escrita no PRD, a implementação pode tratar o Redis sem a trava que o protótipo mostra.",
+      "recommendation": "O @product escreve uma regra: ações de escrita no Redis pedem a escrita liberada por prefixo e servidor, com o mesmo prazo de 10 minutos.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Baixo, depois da regra no PRD."
+    }
+  ],
+  "completed_at": "2026-10-12T22:20:00.000Z"
+}

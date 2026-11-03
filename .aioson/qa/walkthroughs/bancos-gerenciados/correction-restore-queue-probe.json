@@ -1,0 +1,106 @@
+{
+  "name": "correction-restore-queue-probe",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "Bench restore before correction-reload-resume.json: queue-probe installed again on the servers the Play installed (PostgreSQL, Redis cache and queue up), no install session open. The CDP profile is already signed in."
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "queue-probe.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "QUEUE_PROBE_TITLE",
+      "timeout": 60000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"database\"][data-database-plan=\"managed_server\"]",
+      "timeout": 20000,
+      "ids": ["AC-bgr-26"]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-block][data-redis-plan=\"managed\"]",
+      "ids": ["AC-bgr-30"]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"next\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"auth-binding\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar vínculo e avançar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "expect",
+      "contains": "Revisão"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Instalar agora\"]"
+    },
+    {
+      "do": "wait",
+      "text": "migration(s) aplicada(s)",
+      "timeout": 240000
+    },
+    {
+      "do": "wait",
+      "ms": 30000
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-card][data-kind=\"installed_server\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-redis-card][data-kind=\"managed\"]"
+    }
+  ]
+}

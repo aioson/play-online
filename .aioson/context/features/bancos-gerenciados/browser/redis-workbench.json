@@ -1,0 +1,2422 @@
+{
+  "schema": 1,
+  "name": "redis-workbench",
+  "feature": "bancos-gerenciados",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/153.0.8010.12)",
+    "version": "Chrome/153.0.8010.12"
+  },
+  "started_at": "2026-10-14T06:02:04.679Z",
+  "finished_at": "2026-10-14T06:02:42.055Z",
+  "ok": true,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 6,
+    "bytes": 737747
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` Ubuntu 22.04, Redis 6.0 cache e fila instalados pelo Play): o trabalho desta fase sincronizado; o queue-probe 0.2.1 instalado pelo Catálogo com 2 jobs falhos (POST /api/jo…",
+      "ok": true,
+      "ms": 361,
+      "detail": "navigated to https://queue-probe.127-0-0-1.sslip.io/",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 425,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/login",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "fill",
+      "ids": [],
+      "target": "role=textbox[name=\"Email\"]",
+      "ok": true,
+      "ms": 80,
+      "detail": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "fill",
+      "ids": [],
+      "target": "label=Password",
+      "ok": true,
+      "ms": 21,
+      "detail": "filled label=Password with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 4,
+      "do": "click",
+      "ids": [],
+      "target": "role=button[name=\"Entrar\"]",
+      "ok": true,
+      "ms": 213,
+      "detail": "click role=button[name=\"Entrar\"]",
+      "url": "https://play.127-0-0-1.sslip.io/login",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 8005,
+      "detail": "waited 8000ms",
+      "url": "https://play.127-0-0-1.sslip.io/apps",
+      "artifacts": []
+    },
+    {
+      "index": 6,
+      "do": "goto",
+      "ids": [],
+      "note": "navegar-chaves-redis: o link \"Abrir no Redis\" do card do app",
+      "ok": true,
+      "ms": 202,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/workbench/redis",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 7,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2508,
+      "detail": "waited 2500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 8,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 42,
+      "detail": "css=[data-redis-workbench][data-redis-server=\"cache\"][data-redis-prefix=\"queue-probe:\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-workbench][data-redis-server=\"cache\"][data-redis-prefix=\"queue-probe:\"]"
+    },
+    {
+      "index": 9,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-41"
+      ],
+      "note": "Dados › Redis na barra, marcado",
+      "ok": true,
+      "ms": 6,
+      "detail": "eval → /workbench/redis",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "value": "/workbench/redis"
+    },
+    {
+      "index": 10,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[data-redis-metrics=\"ok\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-metrics=\"ok\"]"
+    },
+    {
+      "index": 11,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "target": "css=[data-redis-metrics]",
+      "ok": true,
+      "ms": 31,
+      "detail": "text of css=[data-redis-metrics] (1): \"Chaves no servidor11 com o prefixo queue-probe:Memória875 KB de 256 MBAcertos no cache100 %desde o último reinício do se…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-metrics] contains \"apaga as menos usadas\""
+    },
+    {
+      "index": 12,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "target": "css=[data-redis-metrics]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of css=[data-redis-metrics] (1): \"Chaves no servidor11 com o prefixo queue-probe:Memória875 KB de 256 MBAcertos no cache100 %desde o último reinício do se…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-metrics] contains \"não grava no disco\""
+    },
+    {
+      "index": 13,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "target": "css=[data-redis-metrics]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of css=[data-redis-metrics] (1): \"Chaves no servidor11 com o prefixo queue-probe:Memória875 KB de 256 MBAcertos no cache100 %desde o último reinício do se…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-metrics] contains \"Acertos no cache\""
+    },
+    {
+      "index": 14,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-redis-key=\"queue-probe:cache:last-visit\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-key=\"queue-probe:cache:last-visit\"]"
+    },
+    {
+      "index": 15,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-key=\"queue-probe:cache:last-visit\"]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click css=[data-redis-key=\"queue-probe:cache:last-visit\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 16,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 116,
+      "detail": "css=[data-redis-detail=\"ok\"][data-redis-detail-key=\"queue-probe:cache:last-visit\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-detail=\"ok\"][data-redis-detail-key=\"queue-probe:cache:last-visit\"]"
+    },
+    {
+      "index": 17,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[data-redis-value=\"string\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-value=\"string\"]"
+    },
+    {
+      "index": 18,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 123,
+      "detail": "screenshot redis-workbench-step-18-redis-cache.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/redis-workbench/redis-workbench-step-18-redis-cache.png"
+      ]
+    },
+    {
+      "index": 19,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-tab=\"queue\"]",
+      "ok": true,
+      "ms": 51,
+      "detail": "click css=[data-redis-tab=\"queue\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 20,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 2501,
+      "detail": "waited 2500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 21,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-redis-workbench][data-redis-server=\"queue\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-workbench][data-redis-server=\"queue\"]"
+    },
+    {
+      "index": 22,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "target": "css=[data-redis-metrics]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-metrics] contains \"3 esperando\""
+    },
+    {
+      "index": 23,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "target": "css=[data-redis-metrics]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-metrics] contains \"2 falharam\""
+    },
+    {
+      "index": 24,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "target": "css=[data-redis-metrics]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-metrics] contains \"nunca apaga sozinho\""
+    },
+    {
+      "index": 25,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "target": "css=[data-redis-metrics]",
+      "ok": true,
+      "ms": 7,
+      "detail": "text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-metrics] contains \"grava no disco a cada segundo (AOF)\""
+    },
+    {
+      "index": 26,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "\"chaves · lidas por SCAN, 200 por vez\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "page shows \"chaves · lidas por SCAN, 200 por vez\""
+    },
+    {
+      "index": 27,
+      "do": "fill",
+      "ids": [],
+      "note": "filtro por texto",
+      "target": "css=[data-redis-filter]",
+      "ok": true,
+      "ms": 18,
+      "detail": "filled css=[data-redis-filter] with \"parada\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 28,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1510,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 29,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "eval → ok",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "value": "ok"
+    },
+    {
+      "index": 30,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 7,
+      "detail": "eval → ok",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "value": "ok"
+    },
+    {
+      "index": 31,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 322,
+      "detail": "eval → ok",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "value": "ok"
+    },
+    {
+      "index": 32,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-key=\"queue-probe:bull:parada:wait\"]",
+      "ok": true,
+      "ms": 62,
+      "detail": "click css=[data-redis-key=\"queue-probe:bull:parada:wait\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 33,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 112,
+      "detail": "css=[data-redis-value=\"list\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-value=\"list\"]"
+    },
+    {
+      "index": 34,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-filter]",
+      "ok": true,
+      "ms": 22,
+      "detail": "filled css=[data-redis-filter] with \"\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 35,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 8,
+      "detail": "eval → ok",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "value": "ok"
+    },
+    {
+      "index": 36,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1511,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 37,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-key=\"queue-probe:bull:jobs:1\"]",
+      "ok": true,
+      "ms": 25,
+      "detail": "click css=[data-redis-key=\"queue-probe:bull:jobs:1\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 38,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-32"
+      ],
+      "ok": true,
+      "ms": 105,
+      "detail": "css=[data-redis-value=\"hash\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-value=\"hash\"]"
+    },
+    {
+      "index": 39,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "note": "sem a escrita liberada, os controles ficam desativados",
+      "ok": true,
+      "ms": 2,
+      "detail": "css=[data-redis-action=\"edit-ttl\"][disabled] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-action=\"edit-ttl\"][disabled]"
+    },
+    {
+      "index": 40,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-redis-action=\"delete-key\"][disabled] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-action=\"delete-key\"][disabled]"
+    },
+    {
+      "index": 41,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-redis-action=\"flush-prefix\"][disabled] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-action=\"flush-prefix\"][disabled]"
+    },
+    {
+      "index": 42,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "\"Apagar e mudar o TTL pedem a escrita liberada no topo.\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "page shows \"Apagar e mudar o TTL pedem a escrita liberada no topo.\""
+    },
+    {
+      "index": 43,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 110,
+      "detail": "screenshot redis-workbench-step-43-redis-queue-protected.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/redis-workbench/redis-workbench-step-43-redis-queue-protected.png"
+      ]
+    },
+    {
+      "index": 44,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled css=[data-redis-console-input] with \"CONFIG GET maxmemory\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 45,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 48,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 46,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1202,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 47,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "note": "console-redis",
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 7,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"(recusado) CONFIG não roda pela bancada.\""
+    },
+    {
+      "index": 48,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 16,
+      "detail": "filled css=[data-redis-console-input] with \"KEYS *\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 49,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 61,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 50,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1201,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 51,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"KEYS não roda pela bancada. Use SCAN.\""
+    },
+    {
+      "index": 52,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled css=[data-redis-console-input] with \"LLEN bull:parada:wait\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 53,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 54,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1210,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 55,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 8,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"(integer) 3\""
+    },
+    {
+      "index": 56,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled css=[data-redis-console-input] with \"TTL queue-probe:bull:jobs:1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 57,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 51,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 58,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1206,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 59,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 3,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"(integer) -1\""
+    },
+    {
+      "index": 60,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled css=[data-redis-console-input] with \"DEL bull:jobs:1\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 61,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 47,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 62,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1200,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 63,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"(recusado) DEL escreve. Libere a escrita no topo para rodar.\""
+    },
+    {
+      "index": 64,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled css=[data-redis-console-input] with \"FLUSHALL\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 65,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 58,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 66,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1207,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 67,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"Abrindo a confirmação de esvaziar o servidor.\""
+    },
+    {
+      "index": 68,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-toasts]",
+      "ok": true,
+      "ms": 2,
+      "detail": "text of css=[data-toasts] (1): \"Libere a escrita antes de esvaziar o servidor.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-toasts] contains \"Libere a escrita antes de esvaziar o servidor.\""
+    },
+    {
+      "index": 69,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 100,
+      "detail": "screenshot redis-workbench-step-69-redis-console-locked.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/redis-workbench/redis-workbench-step-69-redis-console-locked.png"
+      ]
+    },
+    {
+      "index": 70,
+      "do": "click",
+      "ids": [],
+      "note": "liberar a escrita no prefixo e servidor",
+      "target": "css=[data-redis-action=\"unlock\"]",
+      "ok": true,
+      "ms": 38,
+      "detail": "click css=[data-redis-action=\"unlock\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 71,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 115,
+      "detail": "css=[data-reauth-dialog=\"password\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-reauth-dialog=\"password\"]"
+    },
+    {
+      "index": 72,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=dialog[open]",
+      "ok": true,
+      "ms": 5,
+      "detail": "text of css=dialog[open] (1): \"Liberar escrita em queue-probe: no servidor de fila?Por 10 minutos, você pode apagar chaves, mudar TTL, esvaziar o prefi…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=dialog[open] contains \"Liberar escrita em queue-probe: no servidor de fila?\""
+    },
+    {
+      "index": 73,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-reauth-field=\"name\"]",
+      "ok": true,
+      "ms": 12,
+      "detail": "filled css=[data-reauth-field=\"name\"] with \"queue-probe:\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 74,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "ok": true,
+      "ms": 15,
+      "detail": "filled css=[data-reauth-field=\"secret\"] with (masked)",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 75,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-reauth-submit]",
+      "ok": true,
+      "ms": 53,
+      "detail": "click css=[data-reauth-submit]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 76,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-write-seal=\"unlocked\"]",
+      "ok": true,
+      "ms": 121,
+      "detail": "text of css=[data-write-seal=\"unlocked\"] (1): \"Escrita liberadaVocê pode mudar TTL, apagar e esvaziar queue-probe: no servidor de fila. Tudo vai para a auditoria.09:58…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-write-seal=\"unlocked\"] contains \"Escrita liberada\""
+    },
+    {
+      "index": 77,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-toasts]",
+      "ok": true,
+      "ms": 7,
+      "detail": "text of css=[data-toasts] (1): \"Libere a escrita antes de esvaziar o servidor.Escrita liberada em queue-probe: por 10 minutos.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-toasts] contains \"Escrita liberada em queue-probe: por 10 minutos.\""
+    },
+    {
+      "index": 78,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 12,
+      "detail": "filled css=[data-redis-console-input] with \"SET bancada:ttl valor\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 79,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 331,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 80,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1209,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 81,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "note": "escrita no console com a escrita liberada",
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"OK\""
+    },
+    {
+      "index": 82,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1513,
+      "detail": "waited 1500ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 83,
+      "do": "click",
+      "ids": [],
+      "note": "editar-ttl",
+      "target": "css=[data-redis-key=\"queue-probe:bancada:ttl\"]",
+      "ok": true,
+      "ms": 41,
+      "detail": "click css=[data-redis-key=\"queue-probe:bancada:ttl\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 84,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 119,
+      "detail": "css=[data-redis-detail-key=\"queue-probe:bancada:ttl\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-detail-key=\"queue-probe:bancada:ttl\"]"
+    },
+    {
+      "index": 85,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"edit-ttl\"]",
+      "ok": true,
+      "ms": 132,
+      "detail": "click css=[data-redis-action=\"edit-ttl\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 86,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 8,
+      "detail": "css=[data-redis-dialog=\"ttl\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-dialog=\"ttl\"]"
+    },
+    {
+      "index": 87,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 607,
+      "detail": "waited 600ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 88,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-ttl-input]",
+      "ok": true,
+      "ms": 17,
+      "detail": "filled css=[data-redis-ttl-input] with \"0\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 89,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-confirm=\"ttl\"]",
+      "ok": true,
+      "ms": 59,
+      "detail": "click css=[data-redis-confirm=\"ttl\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 90,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-redis-ttl-error]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-ttl-error] (1): \"Use um número inteiro de 1 a 2592000 segundos.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-ttl-error] contains \"Use um número inteiro de 1 a 2592000 segundos.\""
+    },
+    {
+      "index": 91,
+      "do": "eval",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 2,
+      "detail": "eval → true",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "value": "true"
+    },
+    {
+      "index": 92,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-ttl-input]",
+      "ok": true,
+      "ms": 14,
+      "detail": "filled css=[data-redis-ttl-input] with \"3600\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 93,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-confirm=\"ttl\"]",
+      "ok": true,
+      "ms": 52,
+      "detail": "click css=[data-redis-confirm=\"ttl\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 94,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-toasts]",
+      "ok": true,
+      "ms": 123,
+      "detail": "text of css=[data-toasts] (1): \"TTL de queue-probe:bancada:ttl atualizado.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-toasts] contains \"TTL de queue-probe:bancada:ttl atualizado.\""
+    },
+    {
+      "index": 95,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-redis-detail]",
+      "ok": true,
+      "ms": 6,
+      "detail": "text of css=[data-redis-detail] (1): \"queue-probe:bancada:ttlstringTTL3600 s (1 h)Servidorfila · 127.0.0.1:6380valorEditar TTLApagar chave\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-detail] contains \"3600 s\""
+    },
+    {
+      "index": 96,
+      "do": "click",
+      "ids": [],
+      "note": "apagar-chave-com-desfazer",
+      "target": "css=[data-redis-action=\"delete-key\"]",
+      "ok": true,
+      "ms": 43,
+      "detail": "click css=[data-redis-action=\"delete-key\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 97,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-redis-dialog=\"delete\"]",
+      "ok": true,
+      "ms": 9,
+      "detail": "text of css=[data-redis-dialog=\"delete\"] (1): \"Apagar queue-probe:bancada:ttl?A chave some na hora. O valor fica guardado por 10 segundos para você desfazer; depois di…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-dialog=\"delete\"] contains \"O valor fica guardado por 10 segundos\""
+    },
+    {
+      "index": 98,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 611,
+      "detail": "waited 600ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 99,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-confirm=\"delete\"]",
+      "ok": true,
+      "ms": 54,
+      "detail": "click css=[data-redis-confirm=\"delete\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 100,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-toasts]",
+      "ok": true,
+      "ms": 121,
+      "detail": "text of css=[data-toasts] (1): \"TTL de queue-probe:bancada:ttl atualizado.Chave queue-probe:bancada:ttl apagada. O valor fica guardado por 10 s para des…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-toasts] contains \"Chave queue-probe:bancada:ttl apagada. O valor fica guardado por 10 s para desfazer.\""
+    },
+    {
+      "index": 101,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-redis-key=\"queue-probe:bancada:ttl\"] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "hidden: css=[data-redis-key=\"queue-probe:bancada:ttl\"]"
+    },
+    {
+      "index": 102,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 175,
+      "detail": "screenshot redis-workbench-step-102-redis-deleted-undo.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/redis-workbench/redis-workbench-step-102-redis-deleted-undo.png"
+      ]
+    },
+    {
+      "index": 103,
+      "do": "click",
+      "ids": [],
+      "target": "xpath=//*[@data-toasts]//button[normalize-space()='Desfazer']",
+      "ok": true,
+      "ms": 41,
+      "detail": "click xpath=//*[@data-toasts]//button[normalize-space()='Desfazer']",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 104,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-toasts]",
+      "ok": true,
+      "ms": 115,
+      "detail": "text of css=[data-toasts] (1): \"TTL de queue-probe:bancada:ttl atualizado.Chave queue-probe:bancada:ttl de volta.\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-toasts] contains \"Chave queue-probe:bancada:ttl de volta.\""
+    },
+    {
+      "index": 105,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 113,
+      "detail": "css=[data-redis-key=\"queue-probe:bancada:ttl\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-key=\"queue-probe:bancada:ttl\"]"
+    },
+    {
+      "index": 106,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 17,
+      "detail": "filled css=[data-redis-console-input] with \"TTL bancada:ttl\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 107,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 56,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 108,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1215,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 109,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "note": "a chave voltou com o tempo que faltava (35xx s)",
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"(integer) 3\""
+    },
+    {
+      "index": 110,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-console-input]",
+      "ok": true,
+      "ms": 9,
+      "detail": "filled css=[data-redis-console-input] with \"FLUSHALL\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 111,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"console-send\"]",
+      "ok": true,
+      "ms": 50,
+      "detail": "click css=[data-redis-action=\"console-send\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 112,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 1212,
+      "detail": "waited 1200ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 113,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-redis-console-output]",
+      "ok": true,
+      "ms": 4,
+      "detail": "text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-console-output] contains \"Abrindo a confirmação de esvaziar o servidor.\""
+    },
+    {
+      "index": 114,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-34"
+      ],
+      "note": "com a escrita liberada, FLUSHALL abre a confirmação de esvaziar o servidor inteiro",
+      "ok": true,
+      "ms": 2,
+      "detail": "css=[data-redis-dialog=\"flush-server\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-redis-dialog=\"flush-server\"]"
+    },
+    {
+      "index": 115,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33",
+        "AC-BGR-34"
+      ],
+      "target": "css=[data-redis-dialog=\"flush-server\"]",
+      "ok": true,
+      "ms": 3,
+      "detail": "text of css=[data-redis-dialog=\"flush-server\"] (1): \"Esvaziar o servidor de fila inteiro?Apaga as chaves de todos os apps neste servidor, não só de queue-probe:. Jobs espera…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-dialog=\"flush-server\"] contains \"Digite redis-queue para confirmar\""
+    },
+    {
+      "index": 116,
+      "do": "click",
+      "ids": [],
+      "target": "xpath=//*[@data-redis-dialog='flush-server']//button[normalize-space()='Cancelar']",
+      "ok": true,
+      "ms": 50,
+      "detail": "click xpath=//*[@data-redis-dialog='flush-server']//button[normalize-space()='Cancelar']",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 117,
+      "do": "expect",
+      "ids": [],
+      "ok": true,
+      "ms": 3,
+      "detail": "css=[data-redis-dialog=\"flush-server\"] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "hidden: css=[data-redis-dialog=\"flush-server\"]"
+    },
+    {
+      "index": 118,
+      "do": "click",
+      "ids": [],
+      "note": "esvaziar-prefixo-com-dump",
+      "target": "css=[data-redis-action=\"flush-prefix\"]",
+      "ok": true,
+      "ms": 51,
+      "detail": "click css=[data-redis-action=\"flush-prefix\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 119,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-redis-dialog=\"flush-prefix\"]",
+      "ok": true,
+      "ms": 6,
+      "detail": "text of css=[data-redis-dialog=\"flush-prefix\"] (1): \"Esvaziar queue-probe: no servidor de fila?Apaga as 16 chaves do prefixo neste servidor, inclusive 3 jobs esperando e 2 f…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-dialog=\"flush-prefix\"] contains \"Esvaziar queue-probe: no servidor de fila?\""
+    },
+    {
+      "index": 120,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-redis-dialog=\"flush-prefix\"]",
+      "ok": true,
+      "ms": 3,
+      "detail": "text of css=[data-redis-dialog=\"flush-prefix\"] (1): \"Esvaziar queue-probe: no servidor de fila?Apaga as 16 chaves do prefixo neste servidor, inclusive 3 jobs esperando e 2 f…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-dialog=\"flush-prefix\"] contains \"inclusive 3 jobs esperando e 2 falhos\""
+    },
+    {
+      "index": 121,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 613,
+      "detail": "waited 600ms",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 122,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-flush-input]",
+      "ok": true,
+      "ms": 8,
+      "detail": "filled css=[data-redis-flush-input] with \"queue\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 123,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-confirm=\"flush-prefix\"]",
+      "ok": true,
+      "ms": 45,
+      "detail": "click css=[data-redis-confirm=\"flush-prefix\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 124,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-redis-dialog=\"flush-prefix\"]",
+      "ok": true,
+      "ms": 2,
+      "detail": "text of css=[data-redis-dialog=\"flush-prefix\"] (1): \"Esvaziar queue-probe: no servidor de fila?Apaga as 16 chaves do prefixo neste servidor, inclusive 3 jobs esperando e 2 f…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-redis-dialog=\"flush-prefix\"] contains \"O nome não confere. Digite queue-probe:.\""
+    },
+    {
+      "index": 125,
+      "do": "fill",
+      "ids": [],
+      "target": "css=[data-redis-flush-input]",
+      "ok": true,
+      "ms": 11,
+      "detail": "filled css=[data-redis-flush-input] with \"queue-probe:\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 126,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 130,
+      "detail": "screenshot redis-workbench-step-126-redis-flush-prefix.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/redis-workbench/redis-workbench-step-126-redis-flush-prefix.png"
+      ]
+    },
+    {
+      "index": 127,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-confirm=\"flush-prefix\"]",
+      "ok": true,
+      "ms": 51,
+      "detail": "click css=[data-redis-confirm=\"flush-prefix\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 128,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-toasts]",
+      "ok": true,
+      "ms": 114,
+      "detail": "text of css=[data-toasts] (1): \"Chave queue-probe:bancada:ttl de volta.Dump salvo em /opt/aioson/play-online/dumps/queue-probe-queue-20261014-060240Z.js…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-toasts] contains \"Dump salvo em /opt/aioson/play-online/dumps/queue-probe-queue-\""
+    },
+    {
+      "index": 129,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "target": "css=[data-toasts]",
+      "ok": true,
+      "ms": 2,
+      "detail": "text of css=[data-toasts] (1): \"Chave queue-probe:bancada:ttl de volta.Dump salvo em /opt/aioson/play-online/dumps/queue-probe-queue-20261014-060240Z.js…\"",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "css=[data-toasts] contains \"chaves apagadas.\""
+    },
+    {
+      "index": 130,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 4,
+      "detail": "css=[data-redis-key=\"queue-probe:bull:parada:wait\"] is not visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "hidden: css=[data-redis-key=\"queue-probe:bull:parada:wait\"]"
+    },
+    {
+      "index": 131,
+      "do": "screenshot",
+      "ids": [],
+      "ok": true,
+      "ms": 120,
+      "detail": "screenshot redis-workbench-step-131-redis-flushed.png",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [
+        ".aioson/context/features/bancos-gerenciados/browser/redis-workbench/redis-workbench-step-131-redis-flushed.png"
+      ]
+    },
+    {
+      "index": 132,
+      "do": "click",
+      "ids": [],
+      "target": "css=[data-redis-action=\"lock\"]",
+      "ok": true,
+      "ms": 49,
+      "detail": "click css=[data-redis-action=\"lock\"]",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": []
+    },
+    {
+      "index": 133,
+      "do": "expect",
+      "ids": [
+        "AC-BGR-33"
+      ],
+      "ok": true,
+      "ms": 122,
+      "detail": "css=[data-write-seal=\"protected\"] is visible",
+      "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+      "artifacts": [],
+      "expected": "visible: css=[data-write-seal=\"protected\"]"
+    }
+  ],
+  "ids": {
+    "AC-BGR-32": {
+      "status": "pass",
+      "steps": [
+        8,
+        10,
+        11,
+        12,
+        13,
+        14,
+        16,
+        17,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        29,
+        31,
+        33,
+        38
+      ],
+      "error": null
+    },
+    "AC-BGR-41": {
+      "status": "pass",
+      "steps": [
+        9
+      ],
+      "error": null
+    },
+    "AC-BGR-33": {
+      "status": "pass",
+      "steps": [
+        39,
+        40,
+        41,
+        42,
+        71,
+        72,
+        76,
+        77,
+        86,
+        90,
+        91,
+        94,
+        95,
+        97,
+        100,
+        101,
+        104,
+        105,
+        109,
+        115,
+        119,
+        120,
+        124,
+        128,
+        129,
+        130,
+        133
+      ],
+      "error": null
+    },
+    "AC-BGR-34": {
+      "status": "pass",
+      "steps": [
+        47,
+        51,
+        55,
+        59,
+        63,
+        67,
+        68,
+        81,
+        113,
+        114,
+        115
+      ],
+      "error": null
+    }
+  },
+  "smoke": {
+    "entry": "https://queue-probe.127-0-0-1.sslip.io/",
+    "trigger": "filled role=textbox[name=\"Email\"] with \"dono@simulacao.test\"",
+    "boundary": "",
+    "state": "css=[data-redis-workbench][data-redis-server=\"cache\"][data-redis-prefix=\"queue-probe:\"] is visible; eval → /workbench/redis; css=[data-redis-metrics=\"ok\"] is visible; text of css=[data-redis-metrics] (1): \"Chaves no servidor11 com o prefixo queue-probe:Memória875 KB de 256 MBAcertos no cache100 %desde o último reinício do se…\"; text of css=[data-redis-metrics] (1): \"Chaves no servidor11 com o prefixo queue-probe:Memória875 KB de 256 MBAcertos no cache100 %desde o último reinício do se…\"; text of css=[data-redis-metrics] (1): \"Chaves no servidor11 com o prefixo queue-probe:Memória875 KB de 256 MBAcertos no cache100 %desde o último reinício do se…\"; css=[data-redis-key=\"queue-probe:cache:last-visit\"] is visible; css=[data-redis-detail=\"ok\"][data-redis-detail-key=\"queue-probe:cache:last-visit\"] is visible; css=[data-redis-value=\"string\"] is visible; css=[data-redis-workbench][data-redis-server=\"queue\"] is visible; text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"; text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"; text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"; text of css=[data-redis-metrics] (1): \"Chaves no servidor1414 com o prefixo queue-probe:Memória1,0 MB de 256 MBJobs BullMQ3 esperando2 falharamAo bater no teto…\"; \"chaves · lidas por SCAN, 200 por vez\" found 1×; eval → ok; eval → ok; eval → ok; css=[data-redis-value=\"list\"] is visible; eval → ok; css=[data-redis-value=\"hash\"] is visible; css=[data-redis-action=\"edit-ttl\"][disabled] is visible; css=[data-redis-action=\"delete-key\"][disabled] is visible; css=[data-redis-action=\"flush-prefix\"][disabled] is visible; \"Apagar e mudar o TTL pedem a escrita liberada no topo.\" found 1×; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.\"; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; text of css=[data-toasts] (1): \"Libere a escrita antes de esvaziar o servidor.\"; css=[data-reauth-dialog=\"password\"] is visible; text of css=dialog[open] (1): \"Liberar escrita em queue-probe: no servidor de fila?Por 10 minutos, você pode apagar chaves, mudar TTL, esvaziar o prefi…\"; text of css=[data-write-seal=\"unlocked\"] (1): \"Escrita liberadaVocê pode mudar TTL, apagar e esvaziar queue-probe: no servidor de fila. Tudo vai para a auditoria.09:58…\"; text of css=[data-toasts] (1): \"Libere a escrita antes de esvaziar o servidor.Escrita liberada em queue-probe: por 10 minutos.\"; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; css=[data-redis-detail-key=\"queue-probe:bancada:ttl\"] is visible; css=[data-redis-dialog=\"ttl\"] is visible; text of css=[data-redis-ttl-error] (1): \"Use um número inteiro de 1 a 2592000 segundos.\"; eval → true; text of css=[data-toasts] (1): \"TTL de queue-probe:bancada:ttl atualizado.\"; text of css=[data-redis-detail] (1): \"queue-probe:bancada:ttlstringTTL3600 s (1 h)Servidorfila · 127.0.0.1:6380valorEditar TTLApagar chave\"; text of css=[data-redis-dialog=\"delete\"] (1): \"Apagar queue-probe:bancada:ttl?A chave some na hora. O valor fica guardado por 10 segundos para você desfazer; depois di…\"; text of css=[data-toasts] (1): \"TTL de queue-probe:bancada:ttl atualizado.Chave queue-probe:bancada:ttl apagada. O valor fica guardado por 10 s para des…\"; css=[data-redis-key=\"queue-probe:bancada:ttl\"] is not visible; text of css=[data-toasts] (1): \"TTL de queue-probe:bancada:ttl atualizado.Chave queue-probe:bancada:ttl de volta.\"; css=[data-redis-key=\"queue-probe:bancada:ttl\"] is visible; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; text of css=[data-redis-console-output] (1): \"queue-probe:› CONFIG GET maxmemory\n(recusado) CONFIG não roda pela bancada.queue-probe:› KEYS *\n(recusado) KEYS não roda…\"; css=[data-redis-dialog=\"flush-server\"] is visible; text of css=[data-redis-dialog=\"flush-server\"] (1): \"Esvaziar o servidor de fila inteiro?Apaga as chaves de todos os apps neste servidor, não só de queue-probe:. Jobs espera…\"; css=[data-redis-dialog=\"flush-server\"] is not visible; text of css=[data-redis-dialog=\"flush-prefix\"] (1): \"Esvaziar queue-probe: no servidor de fila?Apaga as 16 chaves do prefixo neste servidor, inclusive 3 jobs esperando e 2 f…\"; text of css=[data-redis-dialog=\"flush-prefix\"] (1): \"Esvaziar queue-probe: no servidor de fila?Apaga as 16 chaves do prefixo neste servidor, inclusive 3 jobs esperando e 2 f…\"; text of css=[data-redis-dialog=\"flush-prefix\"] (1): \"Esvaziar queue-probe: no servidor de fila?Apaga as 16 chaves do prefixo neste servidor, inclusive 3 jobs esperando e 2 f…\"; text of css=[data-toasts] (1): \"Chave queue-probe:bancada:ttl de volta.Dump salvo em /opt/aioson/play-online/dumps/queue-probe-queue-20261014-060240Z.js…\"; text of css=[data-toasts] (1): \"Chave queue-probe:bancada:ttl de volta.Dump salvo em /opt/aioson/play-online/dumps/queue-probe-queue-20261014-060240Z.js…\"; css=[data-redis-key=\"queue-probe:bull:parada:wait\"] is not visible; css=[data-write-seal=\"protected\"] is visible",
+    "visible": "visible: css=[data-redis-workbench][data-redis-server=\"cache\"][data-redis-prefix=\"queue-probe:\"]; visible: css=[data-redis-metrics=\"ok\"]; css=[data-redis-metrics] contains \"apaga as menos usadas\"; css=[data-redis-metrics] contains \"não grava no disco\"; css=[data-redis-metrics] contains \"Acertos no cache\"; visible: css=[data-redis-key=\"queue-probe:cache:last-visit\"]; visible: css=[data-redis-detail=\"ok\"][data-redis-detail-key=\"queue-probe:cache:last-visit\"]; visible: css=[data-redis-value=\"string\"]; visible: css=[data-redis-workbench][data-redis-server=\"queue\"]; css=[data-redis-metrics] contains \"3 esperando\"; css=[data-redis-metrics] contains \"2 falharam\"; css=[data-redis-metrics] contains \"nunca apaga sozinho\"; css=[data-redis-metrics] contains \"grava no disco a cada segundo (AOF)\"; page shows \"chaves · lidas por SCAN, 200 por vez\"; visible: css=[data-redis-value=\"list\"]; visible: css=[data-redis-value=\"hash\"]; visible: css=[data-redis-action=\"edit-ttl\"][disabled]; visible: css=[data-redis-action=\"delete-key\"][disabled]; visible: css=[data-redis-action=\"flush-prefix\"][disabled]; page shows \"Apagar e mudar o TTL pedem a escrita liberada no topo.\"; css=[data-redis-console-output] contains \"(recusado) CONFIG não roda pela bancada.\"; css=[data-redis-console-output] contains \"KEYS não roda pela bancada. Use SCAN.\"; css=[data-redis-console-output] contains \"(integer) 3\"; css=[data-redis-console-output] contains \"(integer) -1\"; css=[data-redis-console-output] contains \"(recusado) DEL escreve. Libere a escrita no topo para rodar.\"; css=[data-redis-console-output] contains \"Abrindo a confirmação de esvaziar o servidor.\"; css=[data-toasts] contains \"Libere a escrita antes de esvaziar o servidor.\"; visible: css=[data-reauth-dialog=\"password\"]; css=dialog[open] contains \"Liberar escrita em queue-probe: no servidor de fila?\"; css=[data-write-seal=\"unlocked\"] contains \"Escrita liberada\"; css=[data-toasts] contains \"Escrita liberada em queue-probe: por 10 minutos.\"; css=[data-redis-console-output] contains \"OK\"; visible: css=[data-redis-detail-key=\"queue-probe:bancada:ttl\"]; visible: css=[data-redis-dialog=\"ttl\"]; css=[data-redis-ttl-error] contains \"Use um número inteiro de 1 a 2592000 segundos.\"; css=[data-toasts] contains \"TTL de queue-probe:bancada:ttl atualizado.\"; css=[data-redis-detail] contains \"3600 s\"; css=[data-redis-dialog=\"delete\"] contains \"O valor fica guardado por 10 segundos\"; css=[data-toasts] contains \"Chave queue-probe:bancada:ttl apagada. O valor fica guardado por 10 s para desfazer.\"; hidden: css=[data-redis-key=\"queue-probe:bancada:ttl\"]; css=[data-toasts] contains \"Chave queue-probe:bancada:ttl de volta.\"; visible: css=[data-redis-key=\"queue-probe:bancada:ttl\"]; css=[data-redis-console-output] contains \"(integer) 3\"; css=[data-redis-console-output] contains \"Abrindo a confirmação de esvaziar o servidor.\"; visible: css=[data-redis-dialog=\"flush-server\"]; css=[data-redis-dialog=\"flush-server\"] contains \"Digite redis-queue para confirmar\"; hidden: css=[data-redis-dialog=\"flush-server\"]; css=[data-redis-dialog=\"flush-prefix\"] contains \"Esvaziar queue-probe: no servidor de fila?\"; css=[data-redis-dialog=\"flush-prefix\"] contains \"inclusive 3 jobs esperando e 2 falhos\"; css=[data-redis-dialog=\"flush-prefix\"] contains \"O nome não confere. Digite queue-probe:.\"; css=[data-toasts] contains \"Dump salvo em /opt/aioson/play-online/dumps/queue-probe-queue-\"; css=[data-toasts] contains \"chaves apagadas.\"; hidden: css=[data-redis-key=\"queue-probe:bull:parada:wait\"]; visible: css=[data-write-seal=\"protected\"]"
+  },
+  "console": {
+    "errors": 2,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": [
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      },
+      {
+        "type": "error",
+        "text": "Failed to load resource: the server responded with a status of 404 ()"
+      }
+    ]
+  },
+  "network": {
+    "requests": 109,
+    "failed": 57,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://queue-probe.127-0-0-1.sslip.io/",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/0e05bc0cdc46d63f.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-c70b0533bdbdf887.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8879-a1decf96ee1aeed9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-3ab68320a50d17bc.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/login/page-4eeff324a8348d7e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/login",
+        "status": 303,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/apps/page-8e27a47133e1a163.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/db-probe",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/bg-probe",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps/flow-deck",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/7046362466681f40.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/0e05bc0cdc46d63f.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-c70b0533bdbdf887.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8879-a1decf96ee1aeed9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-3ab68320a50d17bc.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/9532-9b7747707d7b6c70.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/workbench/redis/page-ed3a0684e2c343f9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/bancos-gerenciados/redis-workbench.json",
+    "sha256": "f43e6630a4057a2622202fcc093ec4c4e6202b225da37574e5377812fc0fa4b2"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/bancos-gerenciados/redis-workbench.json --url=https://play.127-0-0-1.sslip.io --slug=bancos-gerenciados --cdp=http://127.0.0.1:9334",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

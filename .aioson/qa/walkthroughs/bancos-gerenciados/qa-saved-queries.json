@@ -1,0 +1,153 @@
+{
+  "name": "qa-saved-queries",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/workbench?db=app%3Adb-probe",
+      "note": "QA-authored (CAP-bgr-consultas-salvas, AC-bgr-13) on the VPS bench. The library row is checked in saved_queries by the QA shell after the run."
+    },
+    {
+      "do": "wait",
+      "text": "Servidor do Play · MariaDB"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "value": "SELECT id, text FROM notes WHERE id <= 3"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Salvar consulta\"]",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "fill",
+      "target": "css=dialog[open] input[type=text]",
+      "value": "",
+      "note": "the dialog suggests the tab name; clear it to test the required name"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[open] button[type=submit]",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "expect",
+      "text": "Dê um nome à consulta.",
+      "ac": "AC-bgr-13",
+      "note": "the required name is refused beside the field"
+    },
+    {
+      "do": "fill",
+      "target": "css=dialog[open] input[type=text]",
+      "value": "qa notas iniciais"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[open] button[type=submit]",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "wait",
+      "text": "Consulta \"qa notas iniciais\" salva."
+    },
+    {
+      "do": "reload",
+      "note": "the library lives in the Play database, not in the page"
+    },
+    {
+      "do": "wait",
+      "text": "Servidor do Play · MariaDB"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Consultas salvas\"]",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-saved-query]"
+    },
+    {
+      "do": "snapshot",
+      "target": "role=dialog",
+      "max_lines": 40
+    },
+    {
+      "do": "expect",
+      "target": "role=dialog",
+      "contains": "qa notas iniciais",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "expect",
+      "target": "role=dialog",
+      "contains": "SELECT id, text FROM notes WHERE id <= 3",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-saved-query-action=\"open\"]",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "expect",
+      "visible": "role=tab[name=/qa notas iniciais/][selected]",
+      "ac": "AC-bgr-13",
+      "note": "Abrir opens a new tab with the SQL, without running it"
+    },
+    {
+      "do": "expect",
+      "text": "Nada executado ainda nesta aba",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Consultas salvas\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-saved-query]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-saved-query-action=\"remove\"]",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "snapshot",
+      "target": "css=body",
+      "max_lines": 30
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Apagar consulta\"]",
+      "ac": "AC-bgr-13"
+    },
+    {
+      "do": "wait",
+      "text": "Consulta \"qa notas iniciais\" apagada."
+    }
+  ]
+}

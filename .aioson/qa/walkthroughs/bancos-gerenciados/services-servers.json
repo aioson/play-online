@@ -1,0 +1,695 @@
+{
+  "name": "services-servers",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` do docker/dev-vps, Ubuntu 22.04 com MariaDB): `vps-provision` com o install.sh desta feature (auxiliar root e 21 sockets), `vps-simulate`, migrations até 0034_database_servers, marketplace no ar, 2FA desligado. PostgreSQL e Redis ainda não instalados pelo painel."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-section]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-section][data-install-form=\"vps\"]",
+      "ids": [
+        "AC-bgr-23"
+      ],
+      "note": "VPS com o auxiliar: nada de \"rode o install.sh de novo\""
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-server-form-note]",
+      "ids": [
+        "AC-bgr-23"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"panel\"]",
+      "contains": "MariaDB · servidor do Play",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"panel\"]",
+      "contains": "guarda também o painel e o Auth",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const cell = document.querySelectorAll('[data-server-row=\"panel\"] [role=\"cell\"]')[2].textContent.trim(); return /^10\\.\\d+\\.\\d+/.test(cell) ? 'versao-do-servidor' : cell; })()",
+      "equals": "versao-do-servidor",
+      "ids": [
+        "AC-bgr-20"
+      ],
+      "note": "a versão vem do servidor (SELECT VERSION()), não de uma tabela"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"panel\"]",
+      "contains": "de dados",
+      "ids": [
+        "AC-bgr-20"
+      ],
+      "note": "bancos de app e dados no servidor do painel"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"mysql\"][data-server-state=\"not_applicable\"]",
+      "contains": "não se aplica",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"mysql\"]",
+      "contains": "O servidor do Play é MariaDB e atende os apps MySQL",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"][data-server-state=\"not_installed\"]",
+      "contains": "não instalado",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"]",
+      "contains": "Apps PostgreSQL usam conexão externa enquanto ele não existir",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-before"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"panel\"] [data-server-action=\"detail\"]",
+      "note": "o servidor do painel: detalhe sem parar nem desinstalar"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"panel\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-panel-note]",
+      "contains": "O painel não para nem desinstala este servidor",
+      "ids": [
+        "AC-bgr-20",
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-server-action=\"uninstall\"], [data-server-action=\"restart-from-drawer\"]').length",
+      "equals": "0",
+      "ids": [
+        "AC-bgr-42"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"logs\"]",
+      "note": "o log recente do MariaDB pelo auxiliar (mariadb-logs)"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-log]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-log]",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-panel-drawer"
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"postgresql\"] [data-server-action=\"install\"]",
+      "note": "instalar-servidor"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"install\"]",
+      "contains": "pacote postgresql da distribuição",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"install\"]",
+      "contains": "só em 127.0.0.1",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"install\"]",
+      "contains": "MB de memória",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-install-modal"
+    },
+    {
+      "do": "wait",
+      "ms": 800,
+      "note": "o verbo do modal só arma depois de um instante"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"postgresql\"] + [data-server-job]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"] + [data-server-job]",
+      "contains": "Pedido ao auxiliar de instalação",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"]",
+      "contains": "instalando",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-installing"
+    },
+    {
+      "do": "reload",
+      "note": "recarregar não cancela (RULE-bgr-23)"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"postgresql\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const s = document.querySelector('[data-server-row=\"postgresql\"]').dataset.serverState; return s === 'installing' || s === 'running' ? 'segue' : s; })()",
+      "equals": "segue",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"postgresql\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"postgresql\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000,
+      "note": "o apt baixa o pacote: até 3 x 55 s"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"postgresql\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"postgresql\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"postgresql\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"postgresql\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"postgresql\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"] + [data-server-job=\"succeeded\"]",
+      "contains": "Gerando a credencial de administrador e guardando cifrada no banco do Play",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"] + [data-server-job=\"succeeded\"]",
+      "contains": "Login de prova",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const text = document.querySelector('[data-server-row=\"postgresql\"] + [data-server-job=\"succeeded\"]').textContent; return /PostgreSQL 1\\d\\.\\d+ instalado e no ar/.test(text) ? 'motor-versao-no-ar' : text; })()",
+      "equals": "motor-versao-no-ar",
+      "ids": [
+        "AC-bgr-21"
+      ],
+      "note": "termina com o motor e a versão que o servidor informa"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"][data-server-state=\"running\"]",
+      "contains": "ativo",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-postgresql-installed"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"postgresql\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"postgresql\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-drawer=\"postgresql\"]",
+      "contains": "127.0.0.1:5432 (só local)",
+      "ids": [
+        "AC-bgr-22",
+        "AC-bgr-23"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-credential=\"encrypted\"]",
+      "contains": "credencial cifrada no banco do Play",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-drawer=\"postgresql\"]",
+      "contains": "/var/lib/postgresql",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"logs\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-log]",
+      "timeout": 30000
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-postgresql-drawer"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"change-password\"]",
+      "note": "trocar a senha de admin pede reautenticação"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-reauth-dialog=\"password\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-reauth-dialog=\"password\"]",
+      "contains": "Os apps não mudam",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "value": "senha-errada",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=[data-reauth-submit]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-reauth-error]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-reauth-dialog=\"password\"]",
+      "ids": [
+        "AC-bgr-22"
+      ],
+      "note": "senha errada: nada chega ao core"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=[data-reauth-submit]"
+    },
+    {
+      "do": "wait",
+      "text": "Senha de admin do PostgreSQL trocada.",
+      "timeout": 30000
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"postgresql\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"postgresql\"]",
+      "contains": "de dados",
+      "ids": [
+        "AC-bgr-22"
+      ],
+      "note": "o uso vem do login com a senha nova"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-queue\"] [data-server-action=\"install\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"install\"]",
+      "contains": "instância fila (6380)",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"install\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job]",
+      "timeout": 15000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-queue\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"redis-queue\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { if (document.querySelector('[data-server-row=\"redis-queue\"][data-server-state=\"running\"]')) return 'ok'; if (document.querySelector('[data-server-row=\"redis-queue\"] + [data-server-job=\"failed\"]')) return 'falhou'; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "ok",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"succeeded\"]",
+      "contains": "instalado e no ar",
+      "ids": [
+        "AC-bgr-21"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"]",
+      "contains": "nunca despeja, AOF a cada segundo",
+      "ids": [
+        "AC-bgr-20"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-row=\"redis-queue\"] [role=\"meter\"]",
+      "ids": [
+        "AC-bgr-20"
+      ],
+      "note": "memória usada contra o teto num medidor"
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-redis-queue"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-queue\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"redis-queue\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"set-maxmemory\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-dialog=\"maxmemory\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"maxmemory\"]",
+      "value": "12.5"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"maxmemory\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-error=\"maxmemory\"]",
+      "contains": "Use um número inteiro de MB.",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-server-field=\"maxmemory\"]').getAttribute('aria-invalid')",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"maxmemory\"]",
+      "value": "0"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"maxmemory\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-error=\"maxmemory\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => /Use um teto entre \\d+ e \\d+ MB\\./.test(document.querySelector('[data-server-error=\"maxmemory\"]').textContent) ? 'limites-junto-ao-campo' : document.querySelector('[data-server-error=\"maxmemory\"]').textContent)()",
+      "equals": "limites-junto-ao-campo",
+      "ids": [
+        "AC-bgr-22"
+      ],
+      "note": "o core recusa e nomeia os dois limites"
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-maxmemory-error"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"maxmemory\"]",
+      "value": "128"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"maxmemory\"]"
+    },
+    {
+      "do": "wait",
+      "text": "agora em 128 MB",
+      "timeout": 30000
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-drawer=\"redis-queue\"]",
+      "contains": "128 MB",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"restart-from-drawer\"]",
+      "note": "reiniciar-servidor"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-dialog=\"restart\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"restart\"]",
+      "contains": "reconectam sozinhos",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-restart-modal"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"restart\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Reiniciando Redis · fila",
+      "timeout": 15000
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"succeeded\"]",
+      "timeout": 60000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-row=\"redis-queue\"] + [data-server-job=\"succeeded\"]",
+      "contains": "Reiniciado.",
+      "ids": [
+        "AC-bgr-22"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-row=\"redis-queue\"] [data-server-action=\"detail\"]"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-server-drawer=\"redis-queue\"]",
+      "timeout": 15000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-drawer=\"redis-queue\"]",
+      "contains": "128 MB",
+      "ids": [
+        "AC-bgr-22"
+      ],
+      "note": "o teto sobrevive ao reinício (RULE-bgr-13)"
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "screenshot",
+      "name": "services-servers-final"
+    }
+  ]
+}

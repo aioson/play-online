@@ -1,0 +1,570 @@
+{
+  "name": "server-view",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` do docker/dev-vps): `vps-sync` com as migrations até 0033_server_view_dumps aplicadas, o `db-probe` instalado pelo Catálogo com o banco `aioson_app_db_probe`, o marketplace no ar (aceita qualquer senha menos `senha-errada`) e o 2FA desligado. Sem banco `relatorios_bi` nem usuário `bi_leitura` no MariaDB do Play."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/workbench"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"server-view\"]",
+      "note": "a Bancada leva à visão do servidor"
+    },
+    {
+      "do": "expect",
+      "url": "/workbench/server"
+    },
+    {
+      "do": "expect",
+      "visible": "css=nav a[aria-current=\"page\"][href=\"/workbench/server\"]",
+      "ids": [
+        "AC-bgr-41"
+      ],
+      "note": "a Visão do servidor acende sozinha, não a Bancada junto"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=nav a[aria-current=\"page\"][href=\"/workbench\"]",
+      "ids": [
+        "AC-bgr-41"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-denied=\"play\"]",
+      "contains": "neste servidor",
+      "ids": [
+        "AC-bgr-14"
+      ],
+      "note": "reautenticar-visao-servidor: permissão negada, só as contagens"
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelectorAll('[data-server-database], [data-server-user]').length",
+      "equals": "0",
+      "ids": [
+        "AC-bgr-14"
+      ],
+      "note": "nada listado antes da confirmação"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-tab=\"play\"]",
+      "contains": "MariaDB do Play",
+      "ids": [
+        "AC-bgr-14"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-hidden]",
+      "contains": "aioson_play_online",
+      "ids": [
+        "AC-bgr-14"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "server-denied"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"unlock\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-reauth-dialog=\"password\"]",
+      "ids": [
+        "AC-bgr-14",
+        "AC-bgr-36"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "value": "senha-errada",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=[data-reauth-submit]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-reauth-error=\"invalid\"]",
+      "contains": "Senha incorreta",
+      "ids": [
+        "AC-bgr-36"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=[data-reauth-submit]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-open=\"play\"]",
+      "ids": [
+        "AC-bgr-14"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Senha confirmada por 10 minutos.",
+      "ids": [
+        "AC-bgr-14"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-countdown]",
+      "ids": [
+        "AC-bgr-14"
+      ],
+      "note": "o contador de 10 minutos"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[role=\"tablist\"] [data-server-section=\"databases\"][aria-selected=\"true\"]",
+      "ids": [
+        "AC-bgr-14"
+      ],
+      "note": "abas por seção, expostas a leitores de tela"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-database=\"aioson_app_db_probe\"]",
+      "contains": "db-probe",
+      "ids": [
+        "AC-bgr-15"
+      ],
+      "note": "bancos com app, tamanho e tabelas"
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('[data-server-database]')].map((el) => el.getAttribute('data-server-database')).filter((name) => /^(aioson_play_online|aioson_auth|mysql|information_schema|performance_schema|sys)$/.test(name)).length",
+      "equals": "0",
+      "ids": [
+        "AC-bgr-14"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "server-open"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"create-database\"]",
+      "note": "criar-banco"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-dialog=\"create-database\"]",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"database-name\"]",
+      "value": "Relatorios"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"create-database\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-error=\"database-name\"]",
+      "contains": "Use só minúsculas, números e _",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"database-name\"]",
+      "value": "aioson_bi"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"create-database\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-error=\"database-name\"]",
+      "contains": "reservado ao sistema",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"database-name\"]",
+      "value": "relatorios_bi"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"create-database\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Banco relatorios_bi criado.",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-database=\"relatorios_bi\"]",
+      "contains": "sem app",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-database=\"aioson_app_db_probe\"] [data-server-action=\"drop-database\"]",
+      "note": "apagar banco de app: recusado, com o caminho"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"app-database\"]",
+      "contains": "é o banco do app db-probe",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-dialog=\"app-database\"] a[href=\"/apps/db-probe\"]",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "press",
+      "target": "css=[data-server-dialog=\"app-database\"]",
+      "key": "Escape"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-section=\"users\"]",
+      "note": "criar-usuario"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-panel=\"users\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-user^=\"aioson_\"]",
+      "contains": "usuário do app db-probe",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"create-user\"]"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"user-name\"]",
+      "value": "bi"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"create-user\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-error=\"user-name\"]",
+      "contains": "Use de 3 a 32 caracteres",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"user-name\"]",
+      "value": "bi_leitura"
+    },
+    {
+      "do": "select",
+      "target": "css=[data-server-field=\"user-database\"]",
+      "value": "relatorios_bi"
+    },
+    {
+      "do": "check",
+      "target": "css=[data-server-field=\"access-read\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"create-user\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"password-once\"]",
+      "contains": "Usuário bi_leitura criado",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const el = document.querySelector('[data-server-field=\"password\"]'); return el.type + '|' + (el.value.length >= 32); })()",
+      "equals": "password|true",
+      "ids": [
+        "AC-bgr-16"
+      ],
+      "note": "a senha gerada aparece uma vez, escondida até revelar"
+    },
+    {
+      "do": "screenshot",
+      "name": "server-password-once"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"password-done\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-user=\"bi_leitura\"]",
+      "contains": "@127.0.0.1",
+      "ids": [
+        "AC-bgr-16"
+      ],
+      "note": "RULE-bgr-25: entra só por localhost e 127.0.0.1"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-user=\"bi_leitura\"]",
+      "contains": "@localhost",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-user=\"bi_leitura\"] [data-server-access=\"read\"]",
+      "contains": "leitura",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-user=\"bi_leitura\"] [data-server-action=\"change-access\"]",
+      "note": "alterar-acesso-usuario"
+    },
+    {
+      "do": "check",
+      "target": "css=[data-server-field=\"access-full\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"change-access\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Acesso de bi_leitura alterado para total.",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-user=\"bi_leitura\"] [data-server-access=\"full\"]",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-user^=\"aioson_\"] [data-server-action=\"change-access\"]",
+      "note": "o usuário do app nunca vira leitura"
+    },
+    {
+      "do": "check",
+      "target": "css=[data-server-field=\"access-read\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"change-access\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-error=\"access\"]",
+      "contains": "precisa de acesso total",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "press",
+      "target": "css=[data-server-field=\"access-read\"]",
+      "key": "Escape"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-user^=\"aioson_\"] [data-server-action=\"drop-user\"]",
+      "note": "apagar usuário de app: recusado"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"app-user\"]",
+      "contains": "é o usuário do app db-probe",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "press",
+      "target": "css=[data-server-dialog=\"app-user\"]",
+      "key": "Escape"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-user=\"bi_leitura\"] [data-server-action=\"drop-user\"]",
+      "note": "apagar-usuario"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-confirm-dialog=\"drop-user\"]",
+      "contains": "Apagar o usuário bi_leitura?",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-confirm-dialog=\"drop-user\"] [data-confirm-action=\"confirm\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Usuário bi_leitura apagado.",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-server-user=\"bi_leitura\"]",
+      "ids": [
+        "AC-bgr-16"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-section=\"databases\"]",
+      "note": "apagar-banco-com-dump"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-database=\"relatorios_bi\"] [data-server-action=\"drop-database\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"drop-database\"]",
+      "contains": "/opt/aioson/play-online/dumps",
+      "ids": [
+        "AC-bgr-15",
+        "AC-bgr-17"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"typed-name\"]",
+      "value": "relatorios"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"drop-database\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-error=\"typed-name\"]",
+      "contains": "O nome não confere. Digite relatorios_bi.",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-server-field=\"typed-name\"]",
+      "value": "relatorios_bi"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"drop-database\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Banco apagado.",
+      "ids": [
+        "AC-bgr-15",
+        "AC-bgr-17"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "/Dump salvo: relatorios_bi-\\d{8}-\\d{6}Z\\.sql\\.gz \\(7 dias\\)/.test(document.querySelector('[data-toasts]').textContent)",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-17"
+      ],
+      "note": "a mensagem final nomeia o arquivo"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-server-database=\"relatorios_bi\"]",
+      "ids": [
+        "AC-bgr-15"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "server-final"
+    }
+  ]
+}

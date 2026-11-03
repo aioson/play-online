@@ -1,0 +1,117 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:d39034ba6faff9b8f21d29249a7aba006c40d27197b2f3cefce2d00c4901fa80",
+  "feature_slug": "bancos-gerenciados",
+  "agent": "product",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/prd-bancos-gerenciados.md",
+    "sha256": "d6b0b8ba946e23aae56dfcd14b6e136b712019ecd918dc35c4c77e54e5298367"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Autorrevisão do PRD em duas passadas. A primeira conferiu: as 8 promessas cobertas (7 required, 1 not_applicable pela D2); as 17 decisões da rodada 1 rastreadas até CAP e AC; os 11 CAPs com encaixe ancorado em arquivo; as 20 regras e os 20 ramos ligados a ACs; e as 32 interações do protótipo ecoadas nos ACs. A pergunta 20, delegada ao @product pelo briefing aprovado, foi decidida com evidência. A segunda passada, com a feature imaginada em uso, retirou um limite inventado (teto do Redis de 64 a 4096 MB, agora derivado do VPS) e registrou duas dependências com risco residual: a reautenticação depende do aioson.com, e o auxiliar root precisa de revisão de segurança. Nenhuma decisão do dono pendente.",
+  "findings": [
+    {
+      "id": "REVIEW-PRD-001",
+      "lens": "assumptions",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O ajuste do teto do Redis tinha um intervalo de 64 a 4096 MB sem fonte.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "AC-bgr-22 agora valida contra a memória já usada pelo servidor e a memória total do VPS."
+        }
+      ],
+      "impact": "Um limite inventado viraria regra de validação sem motivo.",
+      "recommendation": "Mantida a validação derivada do próprio VPS.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-PRD-002",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A pergunta 20 (a bancada nas outras formas de instalação) foi decidida pelo @product, a quem o briefing aprovado a delegou.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "Open questions, item 20: dono @product."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/done/banco-do-app/prd-banco-do-app.md",
+          "detail": "Decisão 6: o Play recebe a credencial de administrador do banco da instância hospedada e da imagem de release."
+        }
+      ],
+      "impact": "A bancada vale nas três formas, e só a instalação de servidores fica restrita ao VPS (AC-bgr-39).",
+      "recommendation": "O @sheldon confere se a superfície de teste em docker/hosting cabe no plano.",
+      "alternatives": [
+        "Bancada só no VPS, escondida nas outras formas"
+      ],
+      "confidence": "medium",
+      "owner": "sheldon",
+      "residual_risk": "Aumenta a superfície de QA em docker/hosting."
+    },
+    {
+      "id": "REVIEW-PRD-003",
+      "lens": "future-state",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "A reautenticação confere a senha no aioson.com, como o login. Com o aioson.com fora, ninguém libera escrita.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/auth-actions.ts",
+          "detail": "loginAction troca as credenciais com o aioson.com (exchangeCredentials, linha 345)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "BR-bgr-09 e AC-bgr-36 falham fechados: a liberação é recusada com o motivo."
+        }
+      ],
+      "impact": "Uma correção urgente durante uma queda do aioson.com volta a exigir SSH.",
+      "recommendation": "Manter o comportamento fechado, coerente com a F5. Se o uso real pedir, avaliar a liberação só pelo código 2FA quando o aioson.com não responde.",
+      "alternatives": [
+        "Aceitar só o código 2FA quando o aioson.com não responde"
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Escrita indisponível durante quedas do aioson.com."
+    },
+    {
+      "id": "REVIEW-PRD-004",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "O auxiliar root por socket e a bancada exposta à internet ampliam a superfície de ataque do painel.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "RULE-bgr-12 (comando fixo, sem parâmetro da requisição) e OQ-bgr-05 (@pentester)."
+        },
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "Linhas 985-996: hoje o core roda sob NoNewPrivileges, e o único privilégio é o reinício do Auth."
+        }
+      ],
+      "impact": "Uma falha no desenho do auxiliar daria root a quem tomar uma sessão do painel.",
+      "recommendation": "O @sheldon e o @planner incluem a revisão do @pentester no plano antes da Onda 2.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Médio até a revisão de segurança."
+    }
+  ],
+  "completed_at": "2026-10-12T23:05:00.000Z"
+}

@@ -1,0 +1,186 @@
+{
+  "name": "qa-a11y-360",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "viewport": {
+    "width": 360,
+    "height": 800
+  },
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/workbench?db=app%3Adb-probe",
+      "note": "QA-authored (AC-bgr-40, AC-bgr-01, AC-bgr-10 at phone width). PRE: VPS session in the dedicated CDP profile; viewport 360 x 800."
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 60
+    },
+    {
+      "do": "eval",
+      "expression": "String(document.documentElement.scrollWidth <= window.innerWidth)",
+      "equals": "true",
+      "ac": "AC-bgr-40",
+      "note": "no horizontal scroll at 360 px"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const els = [...document.querySelectorAll('main button, main [role=tab], main select, main a[href]')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; }); const small = els.filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 30) + ':' + Math.round(e.getBoundingClientRect().height)); return small.length ? small.join(' | ') : 'all>=44'; })()",
+      "equals": "all>=44",
+      "ac": "AC-bgr-40",
+      "note": "44 px targets below 900 px on the workbench"
+    },
+    {
+      "do": "eval",
+      "expression": "String(Boolean(document.querySelector('main select, main [role=combobox]')))",
+      "equals": "true",
+      "ac": "AC-bgr-01",
+      "note": "below 980 px of content the tree becomes a selector"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]",
+      "value": "SELECT id, text FROM notes ORDER BY id LIMIT 3"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Executar\"]",
+      "boundary": "POST /api/workbench/execute -> 200"
+    },
+    {
+      "do": "wait",
+      "text": "primeira (grade)"
+    },
+    {
+      "do": "snapshot",
+      "target": "role=tabpanel",
+      "max_lines": 40
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const t = document.querySelector('main table'); const h = t && t.querySelector('thead'); const editable = t && t.getAttribute('data-editable'); return [t ? getComputedStyle(t).display : 'none', h ? getComputedStyle(h).display : 'none', editable || 'read-only'].join('|'); })()",
+      "equals": "block|none|read-only",
+      "ac": "AC-bgr-10",
+      "note": "below 700 px the grid renders as read-only cards: table as block, header hidden, rows labelled by column, not editable"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Liberar escrita\"]",
+      "ac": "AC-bgr-40"
+    },
+    {
+      "do": "expect",
+      "visible": "role=dialog",
+      "ac": "AC-bgr-40"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const d = document.querySelector('dialog[open]'); return String(Boolean(d && d.contains(document.activeElement))); })()",
+      "equals": "true",
+      "ac": "AC-bgr-40",
+      "note": "focus moves into the modal"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "press",
+      "key": "Tab"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const d = document.querySelector('dialog[open]'); return String(Boolean(d && d.contains(document.activeElement))); })()",
+      "equals": "true",
+      "ac": "AC-bgr-40",
+      "note": "six Tabs later the focus is still trapped in the modal"
+    },
+    {
+      "do": "press",
+      "key": "Escape",
+      "ac": "AC-bgr-40"
+    },
+    {
+      "do": "wait",
+      "ms": 600
+    },
+    {
+      "do": "expect",
+      "hidden": "role=dialog",
+      "ac": "AC-bgr-40",
+      "note": "Esc closes the modal"
+    },
+    {
+      "do": "expect",
+      "target": "role=region[name=\"Bancada\"]",
+      "contains": "Protegido · só leitura",
+      "ac": "AC-bgr-40"
+    },
+    {
+      "do": "goto",
+      "url": "/workbench/server"
+    },
+    {
+      "do": "wait",
+      "text": "Confirme quem é você para abrir a visão do servidor"
+    },
+    {
+      "do": "click",
+      "target": "role=tab[name=\"MariaDB do Play\"]"
+    },
+    {
+      "do": "press",
+      "key": "ArrowRight",
+      "ac": "AC-bgr-40"
+    },
+    {
+      "do": "wait",
+      "ms": 600
+    },
+    {
+      "do": "expect",
+      "visible": "role=tab[name=\"PostgreSQL 14.24\"][selected]",
+      "ac": [
+        "AC-bgr-40",
+        "AC-bgr-14"
+      ],
+      "note": "server tabs are tabs: ArrowRight moves the selection"
+    },
+    {
+      "do": "eval",
+      "expression": "String(document.documentElement.scrollWidth <= window.innerWidth)",
+      "equals": "true",
+      "ac": "AC-bgr-40"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { let n = 0; for (const sheet of document.styleSheets) { let rules; try { rules = sheet.cssRules; } catch { continue; } for (const r of rules) { if (r.media && /prefers-reduced-motion:\\s*reduce/.test(r.media.mediaText)) n += r.cssRules.length; } } return n > 0 ? 'reduced-motion-rules' : 'none'; })()",
+      "equals": "reduced-motion-rules",
+      "ac": "AC-bgr-40",
+      "note": "the served CSS carries prefers-reduced-motion: reduce rules (the stop-frame itself was proven in a raw-CDP tab by the Dev harness)"
+    }
+  ]
+}

@@ -1,0 +1,332 @@
+{
+  "name": "hosted-workbench",
+  "feature": "bancos-gerenciados",
+  "url": "https://cliente.127-0-0-1.sslip.io:8443",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (AC-bgr-39 na instância hospedada; AINDA NÃO RODADO — precisa da imagem de release com esta feature, que não coube no disco da bancada em 2026-10-13): o docker/hosting de pé pela \"Simulação local\" do README (docker-compose.sim.yml, borda em 8443) com PLAY_IMAGE apontando para a imagem de release construída desta árvore; o tenant criado com `play-hosting tenant-create --account-email=cliente@example.com` e `play-hosting tenant-db-grant cliente`; o db-probe instalado no tenant pelo Catálogo (banco aioson_app_db_probe) e o queue-probe NÃO instalado. A instância hospedada roda na forma de imagem (o entrypoint grava PLAY_INSTALL_FORM=image), então os passos são os de release-image-workbench.json. Rodar com: aioson browser:run . --script=.aioson/qa/walkthroughs/bancos-gerenciados/hosted-workbench.json --url=https://cliente.127-0-0-1.sslip.io:8443 --slug=bancos-gerenciados --cdp=<Chromium com --ignore-certificate-errors>."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "expect",
+      "contains": "Esta instalação roda na imagem do Play (ou na instância hospedada): instalar servidores de banco só existe no VPS instalado pelo install.sh.",
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "[...document.querySelectorAll('main button')].some((b) => /^Instalar\\b/.test(b.textContent.trim())) ? 'instalar' : 'ok'",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-39"
+      ],
+      "note": "nenhum \"Instalar\" de servidor na forma de imagem"
+    },
+    {
+      "do": "screenshot",
+      "name": "hosted-services"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { localStorage.removeItem('aioson.workbench.tabs.v1'); return 'ok'; })()",
+      "equals": "ok"
+    },
+    {
+      "do": "goto",
+      "url": "/workbench?db=app%3Adb-probe",
+      "note": "a bancada sobre o banco que o Play alcança aqui"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-workbench-database=\"app:db-probe\"][aria-current=\"true\"]",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-write-seal=\"protected\"]",
+      "contains": "Protegido · só leitura",
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "SELECT COUNT(*) AS n FROM notes"
+    },
+    {
+      "do": "press",
+      "target": "css=[data-workbench-editor]",
+      "key": "Control+Enter"
+    },
+    {
+      "do": "expect",
+      "visible": "css=td[data-col=\"n\"]",
+      "timeout": 15000,
+      "ids": [
+        "AC-bgr-39"
+      ],
+      "note": "lê"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "UPDATE notes SET text = 'forma imagem'"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"refused-write\"]",
+      "contains": "UPDATE recusado: o banco está protegido",
+      "ids": [
+        "AC-bgr-39"
+      ],
+      "note": "recusa sem a liberação"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"unlock\"]"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"name\"]",
+      "value": "aioson_app_db_probe"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=[data-reauth-submit]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-write-seal=\"unlocked\"]",
+      "contains": "Escrita liberada",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-workbench-editor]",
+      "value": "INSERT INTO notes (text) VALUES ('forma imagem')"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"run\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=dialog[open]",
+      "contains": "INSERT",
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-write-confirm-action=\"confirm\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-workbench-result=\"write\"]",
+      "contains": "1 linha alterada em notes",
+      "timeout": 15000,
+      "ids": [
+        "AC-bgr-39"
+      ],
+      "note": "escreve com a liberação"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-action=\"lock\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-write-seal=\"protected\"]",
+      "timeout": 10000
+    },
+    {
+      "do": "screenshot",
+      "name": "hosted-workbench"
+    },
+    {
+      "do": "goto",
+      "url": "/workbench/redis",
+      "note": "Dados › Redis numa instalação sem Redis (AC-bgr-35, BR-bgr-20)"
+    },
+    {
+      "do": "wait",
+      "ms": 2500
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-empty=\"image\"]",
+      "contains": "Esta instância não tem Redis",
+      "ids": [
+        "AC-bgr-35"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Aqui, os apps usam um Redis externo, que a bancada não abre.",
+      "ids": [
+        "AC-bgr-35"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-redis-action=\"services\"]",
+      "ids": [
+        "AC-bgr-35"
+      ],
+      "note": "na imagem não há caminho para instalar"
+    },
+    {
+      "do": "screenshot",
+      "name": "hosted-redis-empty"
+    },
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "o assistente, na forma de imagem, pede banco e Redis externos (RULE-bgr-11, BR-bgr-22)"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "queue-probe.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "QUEUE_PROBE_TITLE",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-database-plan=\"external\"]",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-database-reason=\"image\"]",
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Esta instância não instala servidores de banco, e este app usa PostgreSQL.",
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-summary=\"external\"][data-redis-reason=\"image\"]",
+      "ids": [
+        "AC-bgr-45"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Esta instância não instala o Redis",
+      "ids": [
+        "AC-bgr-45"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-database-action=\"next\"][disabled]",
+      "ids": [
+        "AC-bgr-39"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "hosted-wizard"
+    },
+    {
+      "do": "click",
+      "target": "xpath=//*[@data-database-plan]//button[normalize-space()='Cancelar']"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "eval",
+      "expression": "location.pathname",
+      "equals": "/install"
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+{
+  "name": "qa-servers-lifecycle",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "QA-authored, on the FINAL code (Dev replayed the Phase 4-5 walkthroughs only before Phases 6-8). PRE: VPS session; PostgreSQL 14 and both Redis installed by the helper; queue-probe installed on them; a marker database qa_keep seeded on PostgreSQL by the QA shell (/var/tmp/qa-pg-marker.sh)."
+    },
+    {
+      "do": "wait",
+      "target": "role=table[name=\"Servidores de banco\"]"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Detalhes de PostgreSQL\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]",
+      "ac": "AC-bgr-42"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "snapshot",
+      "target": "css=body",
+      "max_lines": 60
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-dialog=\"apps-bound\"]",
+      "ac": "AC-bgr-42"
+    },
+    {
+      "do": "expect",
+      "text": "PostgreSQL ainda atende apps",
+      "ac": "AC-bgr-42",
+      "note": "uninstall with a linked app is refused, naming the apps"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-server-dialog=\"apps-bound\"]",
+      "contains": "queue-probe",
+      "ac": "AC-bgr-42"
+    },
+    {
+      "do": "press",
+      "key": "Escape"
+    },
+    {
+      "do": "wait",
+      "ms": 800
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "text": "Zona de perigo"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-uninstall-open]",
+      "ac": "AC-bgr-31"
+    },
+    {
+      "do": "wait",
+      "target": "css=[data-uninstall-dialog]"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=[data-uninstall-dialog]",
+      "max_lines": 30
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-redis]",
+      "contains": "queue-probe:",
+      "ac": "AC-bgr-31",
+      "note": "the confirmation names the prefix"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-database=\"installed_server\"]",
+      "contains": "O banco aioson_app_queue_probe e o usuário dele serão apagados do PostgreSQL deste Play, com todos os dados.",
+      "ac": "AC-bgr-42",
+      "note": "QA-BGR-F1 (RULE-bgr-19), flipped in the final QA: the server view sends the owner here, and the confirmation names the database on the server the Play installed"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Digite queue-probe para confirmar:\"]",
+      "value": "queue-probe"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-uninstall-confirm]",
+      "ac": [
+        "AC-bgr-31",
+        "AC-bgr-17"
+      ]
+    },
+    {
+      "do": "wait",
+      "url": "/apps?",
+      "timeout": 180000
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "snapshot",
+      "target": "css=main",
+      "max_lines": 30
+    },
+    {
+      "do": "expect",
+      "text": "/queue-probe desinstalado\\. Dumps salvos antes de apagar .*aioson_app_queue_probe-.+\\.dump.*queue-probe-(cache|queue)-.+\\.jsonl/",
+      "ac": [
+        "AC-bgr-17",
+        "AC-bgr-31"
+      ],
+      "note": "the notice names the database dump and the Redis dumps"
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "wait",
+      "target": "role=table[name=\"Servidores de banco\"]"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Detalhes de PostgreSQL\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-action=\"uninstall\"]",
+      "ac": "AC-bgr-42"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "snapshot",
+      "target": "css=body",
+      "max_lines": 60
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-server-dialog=\"uninstall\"]",
+      "ac": "AC-bgr-42"
+    },
+    {
+      "do": "expect",
+      "text": "Manter os dados",
+      "ac": "AC-bgr-42",
+      "note": "no app left: the modal confirms, keeping the data by default"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-server-confirm=\"uninstall\"]",
+      "ac": [
+        "AC-bgr-42",
+        "AC-bgr-23"
+      ]
+    },
+    {
+      "do": "wait",
+      "text": "desinstalado · dados guardados",
+      "timeout": 240000
+    },
+    {
+      "do": "expect",
+      "target": "role=row[name=/^PostgreSQL/]",
+      "contains": "desinstalado · dados guardados",
+      "ac": "AC-bgr-42"
+    }
+  ]
+}

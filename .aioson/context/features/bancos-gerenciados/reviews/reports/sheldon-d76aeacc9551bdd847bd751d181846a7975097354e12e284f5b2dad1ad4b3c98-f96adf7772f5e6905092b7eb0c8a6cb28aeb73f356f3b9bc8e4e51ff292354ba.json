@@ -1,0 +1,170 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:d76aeacc9551bdd847bd751d181846a7975097354e12e284f5b2dad1ad4b3c98",
+  "feature_slug": "bancos-gerenciados",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-bancos-gerenciados.md",
+    "sha256": "cf60a44057eac1e7857cd7b5084024c2bf0f7ba3f191b5f3cd4f3fb8dbac8f62"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Revisão independente em duas passadas. A independência veio de um revisor de contexto limpo, que conferiu cada linha de encaixe contra o repositório e devolveu 25 achados (3 bloqueantes), e de uma passada própria com pesquisa (researchs/pacotes-banco-distros-2026). Todos foram corrigidos no próprio PRD, dentro das decisões aprovadas. O PRD agora define: com qual usuário a bancada conecta (RULE-bgr-26); a lista de classes de comando do editor (RULE-bgr-21), que fecha o desvio da visão do servidor e do dump; o ajuste de teto e a troca de senha fora do auxiliar root (RULE-bgr-12); a reautenticação pelo texto da F5 (2FA no Play, ou senha), com limite próprio; o escopo da liberação por sessão; a confirmação em modal de toda escrita (regra status-change-confirmation); a concorrência e a recuperação da instalação; a reinstalação com dados preservados; os nomes reservados e os hosts de usuário; o Redis externo nas formas sem instalação; o motor MySQL por distribuição; e as colunas, chaves e índices na árvore. São 47 ACs, 26 regras e 27 ramos, com kind=prd e prototype:check limpos.",
+  "findings": [
+    {
+      "id": "REVIEW-SHL-001",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A bancada não tinha identidade de conexão definida; com a credencial do Play, uma leitura protegida ainda alcançaria LOAD_FILE, INTO OUTFILE, SET GLOBAL ou COPY TO PROGRAM, e o editor com escrita liberada contornaria a visão do servidor (DROP DATABASE, GRANT) e o dump.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "Linha 497: o usuário do Play tem GRANT ALL ON *.* WITH GRANT OPTION, a mesma credencial do canal Repositório."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "RULE-bgr-21 (classes de comando permitidas e sempre recusadas), RULE-bgr-26 (usuário limitado ao banco), AC-bgr-46 (espião do driver + inspeção da credencial)."
+        }
+      ],
+      "impact": "Sem isso, um usuário do painel teria acesso de administrador ao servidor e um caminho para shell, contra a RULE-bgr-17.",
+      "recommendation": "Corrigido no PRD; o @pentester revisa a implementação (OQ-bgr-05).",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "A classificação de comandos é sintática; a garantia real vem do usuário limitado e da transação só de leitura, como no desktop."
+    },
+    {
+      "id": "REVIEW-SHL-002",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A RULE-bgr-12 proibia parâmetro vindo da requisição no auxiliar root, mas o ajuste de teto precisava de um número; o escopo da liberação de escrita e o limite de tentativas da reautenticação eram ambíguos; o PRD exigia senha e código 2FA, enquanto a F5 diz 'a senha (ou o código 2FA, se ativo)'.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/auth-service/restart-trigger.ts",
+          "detail": "Linhas 8-39: o socket de reinício do Auth não lê nada da conexão."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/rate-limit.ts",
+          "detail": "O limite do login conta por e-mail e IP; compartilhá-lo deixaria a reautenticação bloquear o login."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/refinement-feedback.applied-round1.json",
+          "detail": "F5, opção dono-coadmin-reauth: 'pedem a senha (ou o código 2FA, se ativo) de novo'."
+        }
+      ],
+      "impact": "Dois implementadores fariam travas incompatíveis; a leitura literal da F5 tira a dependência do aioson.com para quem usa 2FA.",
+      "recommendation": "Corrigido: RULE-bgr-12 (teto e senha pela conexão de admin), RULE-bgr-04 (por sessão, limite próprio de 5 em 15 minutos, 2FA ou senha), desvio de protótipo registrado.",
+      "alternatives": [
+        "Senha e código juntos, como dizia o texto do protótipo"
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Sem 2FA, a escrita depende do aioson.com responder (BR-bgr-09)."
+    },
+    {
+      "id": "REVIEW-SHL-003",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Faltavam: concorrência e recuperação da instalação de servidor, conflito de linha alterada na grade, comando rodando quando o prazo acaba, timeout com mensagem, reinstalação com dados preservados, nomes reservados, hosts de usuário na instância hospedada, Redis externo nas formas sem instalação, Play em PostgreSQL anterior a esta feature e o motor MySQL no Debian 12.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/app-database/server-provisioner.ts",
+          "detail": "Linhas 67-68 (nomes de banco de app) e 141-143 (usuários com host '%' na hospedada)."
+        },
+        {
+          "type": "research-cache",
+          "path": "researchs/pacotes-banco-distros-2026/summary.md",
+          "detail": "Versões por distribuição, unit modelo redis-server@.service e ausência de mysql-server no Debian 12."
+        }
+      ],
+      "impact": "O Planner teria de inventar comportamento de produto nesses casos.",
+      "recommendation": "Corrigido: RULE-bgr-23 a 25, BR-bgr-21 a 27, AC-bgr-10, AC-bgr-21, AC-bgr-29, AC-bgr-42, AC-bgr-45.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "A recuperação de uma instalação interrompida no meio do apt depende de o apt ser reexecutável, o que a implementação prova no smoke."
+    },
+    {
+      "id": "REVIEW-SHL-004",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A árvore não cumpria a promessa da seção 4 do briefing (schemas, colunas, chaves e índices); a escrita pelo editor não confirmava em modal, contra a regra status-change-confirmation; abrir uma consulta salva executava na hora e não havia edição do SQL, contra a regra crud-surface-integrity; o protótipo prometia trocar a senha de usuário avulso sem o controle.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "Proposed solution, seção 4: 'árvore de schemas, tabelas, colunas, chaves e índices'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/rules/status-change-confirmation.md",
+          "detail": "Toda edição difícil de reverter confirma em modal do sistema de design."
+        }
+      ],
+      "impact": "Regras do projeto, que estão acima do PRD, seriam violadas, e uma promessa aprovada sumiria.",
+      "recommendation": "Corrigido: AC-bgr-43, RULE-bgr-22 e AC-bgr-09, AC-bgr-13 e AC-bgr-16, com os desvios de protótipo registrados.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Um modal por comando de escrita acrescenta um clique; é o que a regra pede para produção."
+    },
+    {
+      "id": "REVIEW-SHL-005",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "AC-bgr-07 e AC-bgr-12 afirmavam 'sem chegar ao servidor' sem instrumento; AC-bgr-01, AC-bgr-19 e AC-bgr-22 juntavam comportamentos de ondas e superfícies diferentes; AC-bgr-39 não dizia quais ACs valiam na hospedada; duas citações de encaixe estavam erradas.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/systemd/aioson-play-online.service",
+          "detail": "Linha 33: NoNewPrivileges=true (antes citado em install.sh)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "Evidência por espião do driver; AC-bgr-42, 43, 44 e 47 separados; AC-bgr-39 aponta AC-bgr-01 a 18."
+        }
+      ],
+      "impact": "O QA não teria um veredito inequívoco nesses critérios.",
+      "recommendation": "Corrigido.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "REVIEW-SHL-006",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Propostas que o PRD deixou fora, sem bloquear: transação explícita entre comandos (commit e rollback do desktop), dump antes de DROP TABLE e TRUNCATE, forçar a desinstalação de app sem dump e reautenticação para baixar dump.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-bancos-gerenciados.md",
+          "detail": "Seção Deferred, com o motivo de cada uma."
+        }
+      ],
+      "impact": "Nenhum na entrega aprovada; voltam se o uso real pedir.",
+      "recommendation": "Reavaliar com o dono depois da Onda 1 em uso.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Baixo."
+    }
+  ],
+  "completed_at": "2026-10-12T23:55:00.000Z"
+}

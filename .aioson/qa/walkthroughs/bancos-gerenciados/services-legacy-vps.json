@@ -1,0 +1,20 @@
+{
+  "name": "services-legacy-vps",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/services",
+      "note": "PRÉ-CONDIÇÃO: no VPS, as sockets do auxiliar paradas (`systemctl stop 'aioson-db-*.socket'`), como num VPS instalado antes desta feature. Sessão do perfil CDP."
+    },
+    { "do": "wait", "ms": 1500, "note": "o conteúdo suspenso assenta" },
+    { "do": "wait", "target": "css=[data-server-section]", "timeout": 30000 },
+    { "do": "expect", "visible": "css=[data-server-section][data-install-form=\"legacy_vps\"]", "ids": ["AC-bgr-23"] },
+    { "do": "expect", "target": "css=[data-server-form-note=\"legacy_vps\"]", "contains": "rode o install.sh de novo para instalar servidores pelo painel", "ids": ["AC-bgr-23"] },
+    { "do": "eval", "expression": "document.querySelectorAll('[data-server-action=\"install\"]').length", "equals": "0", "ids": ["AC-bgr-23"], "note": "no lugar de \"Instalar\"" },
+    { "do": "screenshot", "name": "services-legacy-vps" }
+  ]
+}

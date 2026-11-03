@@ -1,0 +1,20 @@
+{
+  "name": "workbench-write-aioson-down",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    { "do": "goto", "url": "/workbench?db=app%3Adb-probe", "note": "PRÉ-CONDIÇÕES: a sessão do painel já aberta neste navegador, o 2FA desligado e o aioson.com fora do ar (`docker compose -f docker/dev-vps/docker-compose.yml stop marketplace`). BR-bgr-09: sem 2FA, a senha só é conferida no aioson.com; fora do ar, nada é liberado e o portão sugere o 2FA." },
+    { "do": "expect", "target": "css=[data-write-seal=\"protected\"]", "contains": "Protegido · só leitura", "ids": ["AC-bgr-07"] },
+    { "do": "click", "target": "css=[data-workbench-action=\"unlock\"]" },
+    { "do": "expect", "visible": "css=[data-reauth-dialog=\"password\"]", "ids": ["AC-bgr-36"] },
+    { "do": "fill", "target": "css=[data-reauth-field=\"name\"]", "value": "aioson_app_db_probe" },
+    { "do": "fill", "target": "css=[data-reauth-field=\"secret\"]", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "css=[data-reauth-submit]" },
+    { "do": "expect", "target": "css=[data-reauth-error=\"aioson_com_unavailable\"]", "contains": "o aioson.com não respondeu. Nada foi liberado.", "ids": ["AC-bgr-36"] },
+    { "do": "expect", "target": "css=[data-reauth-error=\"aioson_com_unavailable\"]", "contains": "Ative o 2FA", "ids": ["AC-bgr-36"] },
+    { "do": "screenshot", "name": "aioson-down" },
+    { "do": "expect", "target": "css=[data-write-seal=\"protected\"]", "contains": "Protegido", "ids": ["AC-bgr-08"], "note": "nada foi liberado" }
+  ]
+}

@@ -1,0 +1,133 @@
+{
+  "name": "qa-workbench-sql",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 120,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/apps/db-probe",
+      "note": "QA-authored. PRE: session opened by qa-login.json in the dedicated CDP profile; docker/dev-vps `vps` on the working tree (verified by rsync -c), db-probe on the Play MariaDB, queue-probe on the helper's PostgreSQL 14."
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { localStorage.removeItem('aioson.workbench.tabs.v1'); return 'cleared'; })()",
+      "equals": "cleared",
+      "note": "the tab store lives in this browser; start without tabs"
+    },
+    { "do": "reload" },
+    { "do": "click", "target": "css=[data-app-database-action=\"workbench\"]", "ac": "AC-bgr-06" },
+    { "do": "expect", "url": "/workbench?db=app%3Adb-probe", "ac": ["AC-bgr-06", "AC-bgr-19"] },
+    { "do": "wait", "text": "Servidor do Play · MariaDB" },
+    {
+      "do": "expect",
+      "target": "role=complementary[name=\"Bancos que o Play conhece\"]",
+      "contains": "Servidor do Play · MariaDB 10.6.23",
+      "ac": "AC-bgr-01",
+      "note": "origin with engine and the version read from the server"
+    },
+    { "do": "expect", "target": "role=complementary[name=\"Bancos que o Play conhece\"]", "contains": "PostgreSQL · instalado pelo Play", "ac": "AC-bgr-01" },
+    { "do": "expect", "target": "role=complementary[name=\"Bancos que o Play conhece\"]", "contains": "Ocultos: aioson_play_online, aioson_auth", "ac": ["AC-bgr-01", "AC-bgr-12"] },
+    { "do": "expect", "hidden": "role=button[name=/^mysql /]", "ac": "AC-bgr-12", "note": "no system database in the tree" },
+    { "do": "expect", "visible": "role=button[name=\"aioson_app_db_probe app db-probe Protegido\"][expanded]", "ac": ["AC-bgr-01", "AC-bgr-06", "AC-bgr-07"] },
+    { "do": "expect", "visible": "role=tab[name=/notes/][selected]", "ac": "AC-bgr-06", "note": "a tab with the first table opens" },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "Protegido · só leitura", "ac": "AC-bgr-07" },
+
+    { "do": "click", "target": "role=button[name=\"Colunas, chaves e índices de notes\"]", "ac": "AC-bgr-43" },
+    { "do": "wait", "ms": 1500 },
+    { "do": "snapshot", "target": "role=complementary[name=\"Bancos que o Play conhece\"]", "max_lines": 60 },
+    { "do": "expect", "target": "role=complementary[name=\"Bancos que o Play conhece\"]", "contains": "varchar(500)", "ac": "AC-bgr-43" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "SELECT COUNT(*) AS total FROM notes" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "boundary": "POST /api/workbench/execute -> 200", "ac": "AC-bgr-03" },
+    { "do": "wait", "text": "total" },
+    { "do": "snapshot", "target": "role=tabpanel", "max_lines": 60 },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "UPDATE notes SET text = 'qa-protegido' WHERE id = 1" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "boundary": "POST /api/workbench/execute -> 200", "ac": "AC-bgr-07" },
+    { "do": "expect", "text": "/UPDATE recusado: o banco está protegido/", "ac": "AC-bgr-07" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "SELECT user, host FROM mysql.user" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-12" },
+    { "do": "expect", "text": "Banco do sistema", "ac": "AC-bgr-12" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "CREATE DATABASE qa_nao_deve_existir" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-46" },
+    { "do": "wait", "ms": 1500 },
+    { "do": "snapshot", "target": "role=tabpanel", "max_lines": 40 },
+    { "do": "expect", "target": "role=tabpanel", "contains": "Visão do servidor", "ac": "AC-bgr-46", "note": "a database-class command points to the server view" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "SELECT 1; SELECT 2" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-02" },
+    { "do": "wait", "ms": 1500 },
+    { "do": "snapshot", "target": "role=tabpanel", "max_lines": 30 },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "SELECT * FROM notes WHERE id < 0" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-03" },
+    { "do": "expect", "text": "A consulta não trouxe linhas", "ac": "AC-bgr-03" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "SELECT * FROM tabela_que_nao_existe" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-03" },
+    { "do": "expect", "text": "/doesn't exist/", "ac": "AC-bgr-03", "note": "the server's own message beside the result" },
+
+    { "do": "click", "target": "role=button[name=\"Liberar escrita\"]", "ac": "AC-bgr-08" },
+    { "do": "expect", "visible": "role=dialog", "ac": "AC-bgr-08" },
+    { "do": "snapshot", "target": "role=dialog", "max_lines": 40 },
+    { "do": "fill", "target": "label=Digite o nome do banco para confirmar", "value": "aioson_app_errado" },
+    { "do": "fill", "target": "label=Sua senha da conta aioson.com", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Liberar por 10 minutos\"]", "ac": "AC-bgr-08" },
+    { "do": "wait", "ms": 1500 },
+    { "do": "snapshot", "target": "role=dialog", "max_lines": 40 },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "Protegido · só leitura", "ac": "AC-bgr-08", "note": "a wrong name leaves the database protected" },
+
+    { "do": "fill", "target": "label=Digite o nome do banco para confirmar", "value": "aioson_app_db_probe" },
+    { "do": "fill", "target": "label=Sua senha da conta aioson.com", "value": "senha-errada", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Liberar por 10 minutos\"]", "ac": "AC-bgr-36" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "snapshot", "target": "role=dialog", "max_lines": 40 },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "Protegido · só leitura", "ac": ["AC-bgr-08", "AC-bgr-36"], "note": "a wrong password (refused by aioson.com through the login path) leaves it protected" },
+
+    { "do": "fill", "target": "label=Sua senha da conta aioson.com", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Liberar por 10 minutos\"]", "ac": ["AC-bgr-08", "AC-bgr-36"] },
+    { "do": "wait", "text": "Escrita liberada" },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "/Escrita liberada/", "ac": "AC-bgr-08" },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "/(10|9):[0-5][0-9]/", "ac": "AC-bgr-08", "note": "the 10:00 countdown runs" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "UPDATE notes SET text = 'qa-confirmado' WHERE id = 1" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-09" },
+    { "do": "expect", "visible": "role=dialog", "ac": "AC-bgr-09" },
+    { "do": "snapshot", "target": "role=dialog", "max_lines": 30 },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]", "ac": "AC-bgr-09" },
+    { "do": "wait", "ms": 1000 },
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "SELECT text FROM notes WHERE id = 1" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-09" },
+    { "do": "expect", "target": "role=tabpanel", "contains": "primeira (grade)", "ac": "AC-bgr-09", "note": "Cancelar in the modal sent nothing" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "UPDATE notes SET text = 'qa-confirmado' WHERE id = 1" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-09" },
+    { "do": "expect", "visible": "role=dialog", "ac": "AC-bgr-09" },
+    { "do": "click", "target": "css=dialog[open] button:has-text(\"Executar\")", "boundary": "POST /api/workbench/execute -> 200", "ac": "AC-bgr-09" },
+    { "do": "wait", "ms": 2000 },
+    { "do": "snapshot", "target": "role=tabpanel", "max_lines": 30 },
+    { "do": "expect", "target": "role=tabpanel", "contains": "/1 linha/", "ac": "AC-bgr-09" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "UPDATE notes SET text = 'primeira (grade)' WHERE id = 1" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]" },
+    { "do": "click", "target": "css=dialog[open] button:has-text(\"Executar\")" },
+    { "do": "wait", "ms": 2000 },
+
+    { "do": "click", "target": "role=button[name=\"Voltar ao protegido\"]", "ac": "AC-bgr-08" },
+    { "do": "wait", "ms": 1000 },
+    { "do": "expect", "target": "role=region[name=\"Bancada\"]", "contains": "Protegido · só leitura", "ac": "AC-bgr-08" },
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "DELETE FROM notes WHERE id = 1" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-07" },
+    { "do": "expect", "text": "/DELETE recusado: o banco está protegido/", "ac": "AC-bgr-07" },
+
+    { "do": "fill", "target": "role=textbox[name=\"SQL para aioson_app_db_probe\"]", "value": "SELECT id, text FROM notes ORDER BY id" },
+    { "do": "click", "target": "role=button[name=\"Executar\"]", "ac": "AC-bgr-04" },
+    { "do": "wait", "text": "primeira (grade)" },
+    { "do": "click", "target": "role=button[name=\"Exportar CSV\"]", "ac": "AC-bgr-04" },
+    { "do": "wait", "ms": 1500 }
+  ]
+}

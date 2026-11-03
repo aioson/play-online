@@ -1,0 +1,485 @@
+{
+  "name": "wizard-redis",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps`, Ubuntu 22.04 com Redis 6.0 ou Debian 12 com Redis 7.0): o trabalho desta fase provisionado; o marketplace reempacotado (`curl http://localhost:15080/__repack`) com o `queue-probe` 0.2.0 (Prisma/PostgreSQL + BullMQ, REDIS_URL no .env.example); o PostgreSQL do app no painel (Debian) ou instalado na própria etapa (Ubuntu, painel em MariaDB); Redis cache e Redis fila NÃO instalados; nenhum queue-probe instalado."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/install",
+      "note": "canal Catálogo, sob a identidade do dono"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-catalog-slug=\"queue-probe\"] button",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-catalog-slug=\"queue-probe\"] button"
+    },
+    {
+      "do": "wait",
+      "ms": 3000
+    },
+    {
+      "do": "expect",
+      "contains": "Instalar queue-probe"
+    },
+    {
+      "do": "fill",
+      "target": "placeholder=app.seudominio.com",
+      "value": "queue-probe.127-0-0-1.sslip.io"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "wait",
+      "text": "QUEUE_PROBE_TITLE",
+      "timeout": 30000,
+      "note": "prepare: o .env.example declara REDIS_URL"
+    },
+    {
+      "do": "eval",
+      "expression": "!/REDIS_URL|PROJECT_REDIS_KEY_PREFIX/.test(document.body.innerText)",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-30"
+      ],
+      "note": "a etapa de variáveis não pede as URLs do Redis"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Continuar\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-block][data-redis-plan=\"install\"]",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const p = document.querySelector('[data-database-plan]')?.dataset.databasePlan; if (p !== 'install_server') return 'sem-instalar'; const b = document.querySelector('[data-database-action=\"install-server\"]'); if (b && document.querySelector('[data-database-install]')?.dataset.databaseInstall === 'idle') b.click(); const end = Date.now() + 55000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s === 'done' || s === 'failed') return s; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000,
+      "note": "Ubuntu com o painel em MariaDB: o PostgreSQL do app pode faltar — instala antes do Redis, um servidor por vez; no Debian com o painel em PostgreSQL, nada a fazer"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const p = document.querySelector('[data-database-plan]')?.dataset.databasePlan; if (p !== 'install_server') return 'sem-instalar'; const end = Date.now() + 55000; while (Date.now() < end) { const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; if (s === 'done' || s === 'failed') return s; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const p = document.querySelector('[data-database-plan]')?.dataset.databasePlan; const s = document.querySelector('[data-database-install]')?.dataset.databaseInstall; return p !== 'install_server' || s === 'done' ? 'ok' : p + ':' + s; })()",
+      "equals": "ok"
+    },
+    {
+      "do": "expect",
+      "contains": "Este app usa Redis, e o Redis cache e Redis fila ainda não está instalado neste Play",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-database-action=\"next\"][disabled]",
+      "ids": [
+        "AC-bgr-30"
+      ],
+      "note": "Continuar desativado até os dois servidores subirem"
+    },
+    {
+      "do": "expect",
+      "contains": "O Redis precisa estar instalado para continuar",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-missing"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"install-server\"]",
+      "note": "Instalar Redis e continuar: o cache, depois a fila"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 15000; while (Date.now() < end) { const s = document.querySelector('[data-redis-block]')?.dataset.redisInstall; if (s && s !== 'idle') return 'pedido'; await new Promise((r) => setTimeout(r, 300)); } return 'parado'; })()",
+      "equals": "pedido",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Instalando o Redis cache neste Play",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-installing"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const b = document.querySelector('[data-redis-block]'); if (b?.dataset.redisPlan === 'managed' || b?.dataset.redisInstall === 'failed') return b.dataset.redisPlan; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const b = document.querySelector('[data-redis-block]'); if (b?.dataset.redisPlan === 'managed' || b?.dataset.redisInstall === 'failed') return b.dataset.redisPlan; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "timeout": 60000
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 55000; while (Date.now() < end) { const b = document.querySelector('[data-redis-block]'); if (b?.dataset.redisPlan === 'managed' || b?.dataset.redisInstall === 'failed') return b.dataset.redisPlan; await new Promise((r) => setTimeout(r, 1000)); } return 'aguardando'; })()",
+      "equals": "managed",
+      "timeout": 60000,
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "O Play cria o usuário queue-probe nos servidores de cache e fila, restrito às chaves queue-probe:*",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-variables]",
+      "contains": "PROJECT_CACHE_REDIS_URL",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-variables]",
+      "contains": "PROJECT_QUEUE_REDIS_URL",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-variables]",
+      "contains": "PROJECT_REDIS_KEY_PREFIX",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-database-action=\"next\"][disabled]",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-managed"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-database-action=\"next\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-step=\"auth-binding\"]",
+      "timeout": 30000
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Criar vínculo e avançar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 4000
+    },
+    {
+      "do": "expect",
+      "contains": "Revisão"
+    },
+    {
+      "do": "expect",
+      "contains": "usuário próprio nos servidores de cache e fila, prefixo queue-probe:",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-review"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Instalar agora\"]"
+    },
+    {
+      "do": "wait",
+      "text": "Usuário Redis queue-probe criado, só com as chaves queue-probe:*",
+      "timeout": 240000,
+      "ids": [
+        "AC-bgr-30"
+      ],
+      "note": "npm ci, banco, usuário Redis nos dois servidores, migrations, .env, PM2, Caddy"
+    },
+    {
+      "do": "expect",
+      "contains": "Criando o usuário Redis do app nos servidores de cache e fila",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "!/rediss?:\\/\\/[^\\s@]+:[^\\s@]+@/.test(document.body.innerText)",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-30"
+      ],
+      "note": "o log nomeia o prefixo, nunca a URL com a senha"
+    },
+    {
+      "do": "wait",
+      "ms": 25000
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-install-stream"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-redis-card][data-kind=\"managed\"]",
+      "ids": [
+        "AC-bgr-44"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-redis-card]",
+      "contains": "queue-probe:*",
+      "ids": [
+        "AC-bgr-44"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-redis-card]",
+      "contains": "queue-probe (ACL, só o prefixo)",
+      "ids": [
+        "AC-bgr-44"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-redis-card]",
+      "contains": "na fila",
+      "ids": [
+        "AC-bgr-44"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-redis-variables]",
+      "contains": "PROJECT_REDIS_KEY_PREFIX",
+      "ids": [
+        "AC-bgr-44"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-redis-action=\"workbench\"]",
+      "ids": [
+        "AC-bgr-44"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "!/rediss?:\\/\\//.test(document.querySelector('[data-app-redis-card]').innerText)",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-44"
+      ],
+      "note": "o card mostra os nomes das variáveis, nunca a URL"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { document.querySelector('[data-app-redis-card]').scrollIntoView({ block: 'center' }); return 'ok'; })()",
+      "equals": "ok"
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-app-card"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/queue-probe/env"
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const names = ['REDIS_URL', 'PROJECT_CACHE_REDIS_URL', 'PROJECT_QUEUE_REDIS_URL']; const keys = [...document.querySelectorAll('input[type=\"text\"]')].filter((i) => names.includes(i.value)); const prefix = [...document.querySelectorAll('input[type=\"text\"]')].find((i) => i.value === 'PROJECT_REDIS_KEY_PREFIX'); return keys.length === 3 && keys.every((k) => k.nextElementSibling?.type === 'password') && prefix?.nextElementSibling?.type === 'text' ? 'mascaradas' : 'abertas:' + keys.length; })()",
+      "equals": "mascaradas",
+      "ids": [
+        "AC-bgr-30"
+      ],
+      "note": "o editor de variáveis mascara as três URLs; o prefixo fica à vista"
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-env-editor"
+    },
+    {
+      "do": "goto",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/api/health",
+      "note": "a sonda do app só responde 200 quando o SELECT 1 e o PING das duas conexões Redis passam"
+    },
+    {
+      "do": "expect",
+      "contains": "\"redis\":\"ok\"",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "\"prefix\":\"queue-probe:\"",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "goto",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 40000; while (Date.now() < end) { const r = await fetch('/api/notes'); const j = await r.json(); if (j.notes.some((n) => /^job \\S+ processado/.test(n.text))) return 'processado'; await new Promise((s) => setTimeout(s, 1000)); } return 'nada'; })()",
+      "equals": "processado",
+      "timeout": 45000,
+      "ids": [
+        "AC-bgr-30"
+      ],
+      "note": "o job \"boot\" que o app enfileira ao subir passou pela fila BullMQ do servidor de fila"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const r = await fetch('/api/jobs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'do roteiro' }) }); const { id } = await r.json(); const end = Date.now() + 20000; while (Date.now() < end) { const s = await (await fetch('/api/jobs/' + id)).json(); if (s.state === 'completed') return 'completed'; await new Promise((x) => setTimeout(x, 500)); } return 'pendente'; })()",
+      "equals": "completed",
+      "timeout": 25000,
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "goto",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/"
+    },
+    {
+      "do": "expect",
+      "contains": "jobs concluídos",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "queue-probe:bull:jobs",
+      "ids": [
+        "AC-bgr-30"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-app-home"
+    },
+    {
+      "do": "goto",
+      "url": "https://play.127-0-0-1.sslip.io/apps/queue-probe"
+    },
+    {
+      "do": "wait",
+      "ms": 2000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-uninstall-open]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-uninstall-redis=\"managed\"]",
+      "ids": [
+        "AC-bgr-31"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-uninstall-redis]",
+      "contains": "O Redis do app, prefixo queue-probe:, vai para um dump",
+      "ids": [
+        "AC-bgr-31"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "wizard-redis-uninstall-confirm"
+    },
+    {
+      "do": "click",
+      "target": "xpath=//*[@data-uninstall-dialog]//button[normalize-space()='Cancelar']",
+      "note": "a desinstalação em si fica no roteiro app-redis-uninstall.json, depois das provas de ACL pela linha de comando"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-uninstall-dialog]"
+    }
+  ]
+}

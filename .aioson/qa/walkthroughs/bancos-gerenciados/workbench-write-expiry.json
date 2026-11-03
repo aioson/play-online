@@ -1,0 +1,30 @@
+{
+  "name": "workbench-write-expiry",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 80,
+  "steps": [
+    { "do": "goto", "url": "/workbench?db=app%3Adb-probe", "note": "PRÉ-CONDIÇÕES: a sessão do painel já aberta neste navegador, o 2FA desligado, o marketplace no ar e as linhas que o workbench-write.json deixou em notes. O roteiro adianta o relógio DA PÁGINA em 10 min e 5 s (Date.now), como se o prazo tivesse passado; a concessão no core continua a dele e vence sozinha — revogue-a no banco depois do replay se for rodar outro roteiro em seguida." },
+    { "do": "expect", "target": "css=[data-write-seal=\"protected\"]", "contains": "Protegido · só leitura" },
+    { "do": "click", "target": "css=[data-workbench-action=\"unlock\"]" },
+    { "do": "fill", "target": "css=[data-reauth-field=\"name\"]", "value": "aioson_app_db_probe" },
+    { "do": "fill", "target": "css=[data-reauth-field=\"secret\"]", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "css=[data-reauth-submit]" },
+    { "do": "expect", "target": "css=[data-write-seal=\"unlocked\"]", "contains": "Escrita liberada", "ids": ["AC-bgr-08"] },
+    { "do": "fill", "target": "css=[data-workbench-editor]", "value": "SELECT id, text FROM notes ORDER BY id" },
+    { "do": "click", "target": "css=[data-workbench-action=\"run\"]" },
+    { "do": "dblclick", "target": "css=tbody tr:nth-child(1) td[data-col=\"text\"]" },
+    { "do": "fill", "target": "css=[data-workbench-cell-input]", "value": "nunca aplicada" },
+    { "do": "press", "target": "css=[data-workbench-cell-input]", "key": "Enter" },
+    { "do": "expect", "target": "css=[data-workbench-pending]", "contains": "1 alteração pendente", "ids": ["AC-bgr-10"] },
+    { "do": "eval", "expression": "(() => { const real = Date.now.bind(Date); Date.now = () => real() + 605000; return 'advanced'; })()", "equals": "advanced", "note": "o prazo de 10 minutos passa" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "expect", "target": "css=[data-write-seal=\"protected\"]", "contains": "Protegido · só leitura", "ids": ["AC-bgr-08"], "note": "BR-bgr-12: o fim do prazo fecha o lacre sozinho" },
+    { "do": "expect", "target": "css=[data-toasts]", "contains": "O prazo de escrita acabou: aioson_app_db_probe voltou ao protegido. As alterações pendentes foram descartadas.", "ids": ["AC-bgr-08", "AC-bgr-10"] },
+    { "do": "expect", "hidden": "css=[data-workbench-pending]", "ids": ["AC-bgr-10"] },
+    { "do": "expect", "hidden": "css=table[data-editable=\"true\"]", "ids": ["AC-bgr-10"] },
+    { "do": "eval", "expression": "document.querySelector('tbody tr:nth-child(1) td[data-col=\"text\"]').textContent.includes('nunca aplicada')", "equals": "false", "ids": ["AC-bgr-10"], "note": "a pendente sumiu da grade sem ir ao banco" },
+    { "do": "screenshot", "name": "write-expired" }
+  ]
+}

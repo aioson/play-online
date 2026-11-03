@@ -1,0 +1,803 @@
+{
+  "name": "redis-workbench",
+  "feature": "bancos-gerenciados",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "https://queue-probe.127-0-0-1.sslip.io/",
+      "note": "PRÉ-CONDIÇÕES (bancada `vps` Ubuntu 22.04, Redis 6.0 cache e fila instalados pelo Play): o trabalho desta fase sincronizado; o queue-probe 0.2.1 instalado pelo Catálogo com 2 jobs falhos (POST /api/jobs {\"text\":\"falhar …\"}) e 3 esperando na fila \"parada\" (POST /api/jobs/parked). Abrir a página do app grava a chave queue-probe:cache:last-visit no cache."
+    },
+    {
+      "do": "goto",
+      "url": "/login"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "goto",
+      "url": "/workbench/redis?prefix=queue-probe",
+      "note": "navegar-chaves-redis: o link \"Abrir no Redis\" do card do app"
+    },
+    {
+      "do": "wait",
+      "ms": 2500
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-workbench][data-redis-server=\"cache\"][data-redis-prefix=\"queue-probe:\"]",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('nav[aria-label=\"Primary\"] [aria-current]')?.getAttribute('href')",
+      "equals": "/workbench/redis",
+      "ids": [
+        "AC-bgr-41"
+      ],
+      "note": "Dados › Redis na barra, marcado"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-metrics=\"ok\"]",
+      "timeout": 15000,
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-metrics]",
+      "contains": "apaga as menos usadas",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-metrics]",
+      "contains": "não grava no disco",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-metrics]",
+      "contains": "Acertos no cache",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-key=\"queue-probe:cache:last-visit\"]",
+      "timeout": 15000,
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-key=\"queue-probe:cache:last-visit\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-detail=\"ok\"][data-redis-detail-key=\"queue-probe:cache:last-visit\"]",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-value=\"string\"]",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "redis-cache"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-tab=\"queue\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 2500
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-workbench][data-redis-server=\"queue\"]",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-metrics]",
+      "contains": "3 esperando",
+      "timeout": 15000,
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-metrics]",
+      "contains": "2 falharam",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-metrics]",
+      "contains": "nunca apaga sozinho",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-metrics]",
+      "contains": "grava no disco a cada segundo (AOF)",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "chaves · lidas por SCAN, 200 por vez",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-filter]",
+      "value": "parada",
+      "note": "filtro por texto"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const keys = [...document.querySelectorAll('[data-redis-key]')].map((b) => b.dataset.redisKey); return keys.length > 0 && keys.every((k) => k.includes('parada')) ? 'ok' : keys.join(','); })()",
+      "equals": "ok",
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const s = document.querySelector('[data-redis-type]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, 'list'); s.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; })()",
+      "equals": "ok"
+    },
+    {
+      "do": "eval",
+      "expression": "(async () => { const end = Date.now() + 8000; let got = ''; while (Date.now() < end) { got = [...document.querySelectorAll('[data-redis-key]')].map((b) => b.dataset.redisKey).join(','); if (got === 'queue-probe:bull:parada:wait') return 'ok'; await new Promise((r) => setTimeout(r, 300)); } return got; })()",
+      "equals": "ok",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-key=\"queue-probe:bull:parada:wait\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-value=\"list\"]",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-filter]",
+      "value": ""
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const s = document.querySelector('[data-redis-type]'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, ''); s.dispatchEvent(new Event('change', { bubbles: true })); return 'ok'; })()",
+      "equals": "ok"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-key=\"queue-probe:bull:jobs:1\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-value=\"hash\"]",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-32"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-action=\"edit-ttl\"][disabled]",
+      "ids": [
+        "AC-bgr-33"
+      ],
+      "note": "sem a escrita liberada, os controles ficam desativados"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-action=\"delete-key\"][disabled]",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-action=\"flush-prefix\"][disabled]",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "contains": "Apagar e mudar o TTL pedem a escrita liberada no topo.",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "redis-queue-protected"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "CONFIG GET maxmemory"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "(recusado) CONFIG não roda pela bancada.",
+      "ids": [
+        "AC-bgr-34"
+      ],
+      "note": "console-redis"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "KEYS *"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "KEYS não roda pela bancada. Use SCAN.",
+      "ids": [
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "LLEN bull:parada:wait"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "(integer) 3",
+      "ids": [
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "TTL queue-probe:bull:jobs:1"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "(integer) -1",
+      "ids": [
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "DEL bull:jobs:1"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "(recusado) DEL escreve. Libere a escrita no topo para rodar.",
+      "ids": [
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "FLUSHALL"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "Abrindo a confirmação de esvaziar o servidor.",
+      "ids": [
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Libere a escrita antes de esvaziar o servidor.",
+      "ids": [
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "redis-console-locked"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"unlock\"]",
+      "note": "liberar a escrita no prefixo e servidor"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-reauth-dialog=\"password\"]",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=dialog[open]",
+      "contains": "Liberar escrita em queue-probe: no servidor de fila?",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"name\"]",
+      "value": "queue-probe:"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-reauth-field=\"secret\"]",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=[data-reauth-submit]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-write-seal=\"unlocked\"]",
+      "contains": "Escrita liberada",
+      "timeout": 20000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Escrita liberada em queue-probe: por 10 minutos.",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "SET bancada:ttl valor"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "OK",
+      "ids": [
+        "AC-bgr-34"
+      ],
+      "note": "escrita no console com a escrita liberada"
+    },
+    {
+      "do": "wait",
+      "ms": 1500
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-key=\"queue-probe:bancada:ttl\"]",
+      "note": "editar-ttl"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-detail-key=\"queue-probe:bancada:ttl\"]",
+      "timeout": 10000
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"edit-ttl\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-dialog=\"ttl\"]",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "wait",
+      "ms": 600
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-ttl-input]",
+      "value": "0"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-confirm=\"ttl\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-ttl-error]",
+      "contains": "Use um número inteiro de 1 a 2592000 segundos.",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('[data-redis-ttl-input]').getAttribute('aria-invalid')",
+      "equals": "true",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-ttl-input]",
+      "value": "3600"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-confirm=\"ttl\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "TTL de queue-probe:bancada:ttl atualizado.",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-detail]",
+      "contains": "3600 s",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"delete-key\"]",
+      "note": "apagar-chave-com-desfazer"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-dialog=\"delete\"]",
+      "contains": "O valor fica guardado por 10 segundos",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "wait",
+      "ms": 600
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-confirm=\"delete\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Chave queue-probe:bancada:ttl apagada. O valor fica guardado por 10 s para desfazer.",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-redis-key=\"queue-probe:bancada:ttl\"]",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "redis-deleted-undo"
+    },
+    {
+      "do": "click",
+      "target": "xpath=//*[@data-toasts]//button[normalize-space()='Desfazer']"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Chave queue-probe:bancada:ttl de volta.",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-key=\"queue-probe:bancada:ttl\"]",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "TTL bancada:ttl"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "(integer) 3",
+      "ids": [
+        "AC-bgr-33"
+      ],
+      "note": "a chave voltou com o tempo que faltava (35xx s)"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-console-input]",
+      "value": "FLUSHALL"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"console-send\"]"
+    },
+    {
+      "do": "wait",
+      "ms": 1200
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-console-output]",
+      "contains": "Abrindo a confirmação de esvaziar o servidor.",
+      "ids": [
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-redis-dialog=\"flush-server\"]",
+      "ids": [
+        "AC-bgr-34"
+      ],
+      "note": "com a escrita liberada, FLUSHALL abre a confirmação de esvaziar o servidor inteiro"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-dialog=\"flush-server\"]",
+      "contains": "Digite redis-queue para confirmar",
+      "ids": [
+        "AC-bgr-33",
+        "AC-bgr-34"
+      ]
+    },
+    {
+      "do": "click",
+      "target": "xpath=//*[@data-redis-dialog='flush-server']//button[normalize-space()='Cancelar']"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-redis-dialog=\"flush-server\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"flush-prefix\"]",
+      "note": "esvaziar-prefixo-com-dump"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-dialog=\"flush-prefix\"]",
+      "contains": "Esvaziar queue-probe: no servidor de fila?",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-dialog=\"flush-prefix\"]",
+      "contains": "inclusive 3 jobs esperando e 2 falhos",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "wait",
+      "ms": 600
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-flush-input]",
+      "value": "queue"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-confirm=\"flush-prefix\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-redis-dialog=\"flush-prefix\"]",
+      "contains": "O nome não confere. Digite queue-probe:.",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-redis-flush-input]",
+      "value": "queue-probe:"
+    },
+    {
+      "do": "screenshot",
+      "name": "redis-flush-prefix"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-confirm=\"flush-prefix\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "Dump salvo em /opt/aioson/play-online/dumps/queue-probe-queue-",
+      "timeout": 30000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-toasts]",
+      "contains": "chaves apagadas.",
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-redis-key=\"queue-probe:bull:parada:wait\"]",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    },
+    {
+      "do": "screenshot",
+      "name": "redis-flushed"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-redis-action=\"lock\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-write-seal=\"protected\"]",
+      "timeout": 10000,
+      "ids": [
+        "AC-bgr-33"
+      ]
+    }
+  ]
+}
