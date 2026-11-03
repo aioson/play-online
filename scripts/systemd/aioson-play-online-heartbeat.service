@@ -1,0 +1,25 @@
+# AIOSON Play Online — one heartbeat (CAP-pv-heartbeat, AC-pv-01).
+# Started by aioson-play-online-heartbeat.timer once a minute. Calls
+# `play-online heartbeat --source system`, which posts the beat to the core
+# with the internal auth header; when the core does not answer the CLI records
+# a `core_unreachable` beat straight in the DB and exits 1.
+#
+# Repair: sudo bash /opt/aioson/play-online-src/scripts/install.sh --repair-heartbeat
+
+[Unit]
+Description=AIOSON Play Online — heartbeat
+After=network-online.target aioson-play-online.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=aioson
+Group=aioson
+WorkingDirectory=/opt/aioson/play-online
+EnvironmentFile=/opt/aioson/play-online/.env
+# A beat that has not finished in 50 s would overlap the next one.
+TimeoutStartSec=50s
+ExecStart=/usr/bin/node /opt/aioson/play-online-src/apps/core/dist/cli/index.js heartbeat --source system
+
+StandardOutput=journal
+StandardError=journal

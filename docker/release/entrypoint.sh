@@ -21,13 +21,22 @@
 #   PLAY_CHANNELS            catalog | catalog,repository
 #   PLAY_EDGE_TARGET         FQDN da borda; liga o emissor interno e desliga o
 #                            redirect para HTTPS (quem termina TLS é a borda)
-#   PLAY_PROBE_TOKEN         habilita GET /api/health (>= 32 chars)
+#   PLAY_PROBE_TOKEN         habilita GET /api/health e POST /api/heartbeat
+#                            (>= 32 chars)
+#   PLAY_HEARTBEAT_SOURCE    quem bate o Marca-passo; padrão `operator` (o
+#                            reconciliador do hosting bate a cada minuto e a
+#                            imagem não traz timer próprio)
 #   PLAY_FREE_APP_QUOTA      inteiro >= 0
 #   PLAY_RELEASE_VERSION     gravada na imagem pelo build; sobrescrevível
 #   PLAY_PROVISION_TOKEN     uso único; NUNCA gravado no .env
 #   AIOSON_AUTH_URL          origem pública do aioson-auth desta instalação
 #   AIOSON_AUTH_INTERNAL_URL loopback do aioson-auth, quando existir um
 #   GITHUB_CLIENT_ID/SECRET  canal Repositório
+#   PLAY_DB_ADMIN_URL        mysql://root:…@host:porta/ do mesmo servidor do
+#                            DATABASE_URL; concede ao usuário do Play a
+#                            administração do servidor, para o Catálogo criar o
+#                            banco de cada app. Usada só no boot; NUNCA gravada
+#                            no .env nem herdada pelos processos
 #
 # Estado do tenant (RULE-cloud-08) vive em dois caminhos e no banco: monte um
 # volume em `/opt/aioson/play-online` e outro em `/var/lib/caddy` e a instância
@@ -111,6 +120,9 @@ write_env() {
   fi
 
   upsert_env_var INTERNAL_API_SECRET        "$secret"
+  # bancos-gerenciados (RULE-bgr-11): the image (release and hosted instance)
+  # installs no database server; the panel offers the external connection.
+  upsert_env_var PLAY_INSTALL_FORM          image
   upsert_env_var DATABASE_URL               "$DATABASE_URL"
   upsert_env_var DATABASE_PROVIDER          "$DATABASE_PROVIDER"
   upsert_env_var AIOSON_PLAY_ONLINE_ROOT    "$ROOT"
@@ -121,6 +133,14 @@ write_env() {
   upsert_env_var CADDY_STATE_DIR            "${CADDY_STATE_DIR:-/var/lib/caddy/.local/share/caddy}"
   upsert_env_var LOG_LEVEL                  "${LOG_LEVEL:-info}"
   upsert_env_var PLAY_RELEASE_VERSION       "${PLAY_RELEASE_VERSION:-0.0.0-dev}"
+
+  # Num container quem bate o Marca-passo é o operador (play-vivo,
+  # CAP-pv-hosted-heartbeat): o painel mostra "a batida vem do operador" e não
+  # oferece o comando de reparo do VPS. Valor explícito vence; o já gravado no
+  # .env sobrevive a um restart sem a variável.
+  local heartbeat_source
+  heartbeat_source="${PLAY_HEARTBEAT_SOURCE:-$(read_env_var PLAY_HEARTBEAT_SOURCE)}"
+  upsert_env_var PLAY_HEARTBEAT_SOURCE      "${heartbeat_source:-operator}"
 
   upsert_env_var_if_set AIOSON_COM_URL           "${AIOSON_COM_URL:-}"
   upsert_env_var_if_set AIOSON_AUTH_URL          "${AIOSON_AUTH_URL:-}"
@@ -173,6 +193,65 @@ wait_for_database() {
     sleep 2
   done
   fail 'the database never accepted a connection — check DATABASE_URL and that the server is up'
+}
+
+# banco-do-app (decisão 6 do dono, AC-bda-13) — com `PLAY_DB_ADMIN_URL`, o
+# usuário do `DATABASE_URL` passa a administrar o próprio servidor de banco e o
+# Catálogo cria nele o banco de cada app. A credencial de administrador serve só
+# a este passo: sai da URL pelo ambiente (nunca por argumento), chega ao cliente
+# `mariadb` por `MYSQL_PWD` (nenhuma linha de comando a carrega), não entra no
+# `.env` e deixa o ambiente antes do `pm2-runtime`, então nenhum processo do Play
+# a herda. Sem ela, vale o que o usuário do Play já pode: sem permissão, o
+# Catálogo oferece a conexão externa (BR-bda-04). Uma concessão que falha é um
+# aviso, não um boot quebrado — o Play sobe no mesmo estado de sem a variável.
+#
+# Roda antes dos processos por um motivo do MariaDB: uma permissão global não
+# alcança uma sessão que já estava aberta, e o core abre as dele ao subir.
+grant_database_admin() {
+  [ -n "${PLAY_DB_ADMIN_URL:-}" ] || return 0
+  log 'granting the Play database user the administration of its server (PLAY_DB_ADMIN_URL)'
+
+  local fields admin_user admin_host admin_port play_user
+  if ! fields="$(node -e '
+      const admin = new URL(process.env.PLAY_DB_ADMIN_URL);
+      const play = new URL(process.env.DATABASE_URL);
+      const isMysql = (url) => url.protocol === "mysql:" || url.protocol === "mariadb:";
+      if (!isMysql(admin) || !isMysql(play)) process.exit(2);
+      const portOf = (url) => url.port || "3306";
+      if (admin.hostname !== play.hostname || portOf(admin) !== portOf(play)) process.exit(3);
+      process.stdout.write([decodeURIComponent(admin.username), admin.hostname, portOf(admin), decodeURIComponent(play.username)].join("\t"));
+    ' 2>/dev/null)"; then
+    warn 'PLAY_DB_ADMIN_URL must be a mysql:// URL of the same server and port as DATABASE_URL — no grant; the Catálogo offers the external connection'
+    return 0
+  fi
+  IFS=$'\t' read -r admin_user admin_host admin_port play_user <<< "$fields"
+  if ! [[ "$play_user" =~ ^[A-Za-z0-9_.-]+$ && "$admin_user" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+    warn 'the database user names are not plain identifiers — no grant'
+    return 0
+  fi
+
+  local admin_password hosts host sql=''
+  admin_password="$(node -e 'process.stdout.write(decodeURIComponent(new URL(process.env.PLAY_DB_ADMIN_URL).password))')"
+  if ! hosts="$(MYSQL_PWD="$admin_password" mariadb -h "$admin_host" -P "$admin_port" -u "$admin_user" -N -B \
+      -e "SELECT Host FROM mysql.user WHERE User = '${play_user}'" 2>/dev/null)"; then
+    warn 'could not read the Play database user with PLAY_DB_ADMIN_URL (check the credential) — no grant'
+    return 0
+  fi
+  while IFS= read -r host; do
+    [[ "$host" =~ ^[A-Za-z0-9_.:%-]+$ ]] || continue
+    sql+="GRANT ALL PRIVILEGES ON *.* TO '${play_user}'@'${host}' WITH GRANT OPTION; "
+  done <<< "$hosts"
+  if [ -z "$sql" ]; then
+    warn "the server has no account for ${play_user} — no grant"
+    return 0
+  fi
+
+  local out
+  if out="$(MYSQL_PWD="$admin_password" mariadb -h "$admin_host" -P "$admin_port" -u "$admin_user" -e "$sql" 2>&1)"; then
+    log "the Play database user ${play_user} administers its server — the Catálogo creates each app's database there"
+  else
+    warn "the grant failed — the Catálogo offers the external connection: ${out}"
+  fi
 }
 
 run_migrations() {
@@ -589,6 +668,10 @@ log "  health probe=${probe}  provisioning token=${claim}"
 
 write_env
 wait_for_database
+grant_database_admin
+# A credencial de administrador morre aqui: nada abaixo — nem o `pm2-runtime`,
+# nem os processos que ele sobe — a herda (banco-do-app, RULE-bda-04).
+unset PLAY_DB_ADMIN_URL
 run_migrations
 write_caddy_config
 

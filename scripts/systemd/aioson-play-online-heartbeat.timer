@@ -1,0 +1,20 @@
+# AIOSON Play Online — heartbeat timer (CAP-pv-heartbeat, AC-pv-01).
+# Fires aioson-play-online-heartbeat.service at second 0 of every minute. Each
+# beat lets the core run whatever background work is due (system tasks, app
+# schedules) and records the beat the Marca-passo screen shows.
+#
+# Persistent=false on purpose: after a downtime the core itself counts the
+# missed minutes and decides what to recover and what to skip; systemd must not
+# replay a burst of stale beats on boot.
+
+[Unit]
+Description=AIOSON Play Online — heartbeat every minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=1s
+Persistent=false
+Unit=aioson-play-online-heartbeat.service
+
+[Install]
+WantedBy=timers.target

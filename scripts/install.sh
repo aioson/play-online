@@ -23,6 +23,11 @@
 #   --caddy-binary <path>        skip download and copy a pre-built binary from here
 #   --skip-caddy                 do not install Caddy (panel-only mode; Phase 2 features disabled)
 #   --skip-deps                  skip apt installs (assume Node/pnpm/PM2/DB already present)
+#   --repair-heartbeat           only (re)install the heartbeat timer and service, then exit.
+#                                Pass the same --root/--src/--user as the original install.
+#   --repair-db-helper           only (re)install the database servers helper, its
+#                                sockets and units, then exit. Pass the same
+#                                --db/--src/--user as the original install.
 #   --provision-token <t>        claim this install for a customer with an aioson.com
 #                                provisioning token — no browser first run. Single use.
 #                                Also read from PLAY_PROVISION_TOKEN, which keeps the
@@ -34,6 +39,10 @@
 #   --probe-token <t>            bearer for the authenticated health probe on
 #                                /api/health (>= 32 chars). Writes PLAY_PROBE_TOKEN;
 #                                absent = the probe stays off and answers 401.
+#   --ai-gateway-url <url>       the AI gateway of the operator that serves platform
+#                                AI to installed apps, e.g. https://ia.aioson.com.
+#                                https:// only. Writes PLAY_AI_GATEWAY_URL; absent =
+#                                DEFAULT_AI_GATEWAY_URL when set, else no platform AI.
 #   --help
 #
 # Idempotency: every step is safe to re-run. The script detects an existing
@@ -50,6 +59,8 @@ REPO_URL="https://github.com/aioson/play-online.git"
 USER_NAME="aioson"
 PORT="5181"
 SKIP_DEPS="0"
+REPAIR_HEARTBEAT="0"
+REPAIR_DB_HELPER="0"
 CADDY_RELEASE="caddy-v2.7.6"
 CADDY_BINARY=""
 SKIP_CADDY="0"
@@ -80,6 +91,14 @@ CHANNELS=""
 EDGE_TARGET=""
 PROBE_TOKEN=""
 
+# gateway-ia-central (OQ-3, IF-gic-09). O gateway de IA que um Play num VPS
+# usa para a IA da plataforma dos apps instalados. `DEFAULT_AI_GATEWAY_URL` é o
+# da edição oficial e fica vazio até o hostname oficial ser registrado — até lá,
+# um VPS só recebe IA com `--ai-gateway-url`. Vazio nos dois é o comportamento
+# de hoje: nenhum app recebe `PLAY_AI_*`.
+DEFAULT_AI_GATEWAY_URL=""
+AI_GATEWAY_URL=""
+
 # ---------- arg parsing ----------
 usage() {
   sed -n 's/^# \{0,1\}//p' "$0" | sed -n '/^AIOSON Play Online/,/^Idempotency/p'
@@ -95,6 +114,8 @@ while [[ $# -gt 0 ]]; do
     --user)       USER_NAME="$2"; shift 2 ;;
     --port)       PORT="$2";      shift 2 ;;
     --skip-deps)  SKIP_DEPS="1";  shift   ;;
+    --repair-heartbeat) REPAIR_HEARTBEAT="1"; shift ;;
+    --repair-db-helper) REPAIR_DB_HELPER="1"; shift ;;
     --caddy-release) CADDY_RELEASE="$2"; shift 2 ;;
     --caddy-binary)  CADDY_BINARY="$2";  shift 2 ;;
     --skip-caddy)    SKIP_CADDY="1";     shift   ;;
@@ -107,6 +128,7 @@ while [[ $# -gt 0 ]]; do
     --channels)   CHANNELS="$2";     shift 2 ;;
     --edge-target) EDGE_TARGET="$2"; shift 2 ;;
     --probe-token) PROBE_TOKEN="$2"; shift 2 ;;
+    --ai-gateway-url) AI_GATEWAY_URL="$2"; shift 2 ;;
     --help|-h)    usage; exit 0 ;;
     *) echo "[install] unknown argument: $1" >&2; usage >&2; exit 2 ;;
   esac
@@ -139,6 +161,16 @@ if [[ -n "$PROBE_TOKEN" ]] && (( ${#PROBE_TOKEN} < 32 )); then
   echo "[install] --probe-token must have at least 32 characters" >&2
   exit 2
 fi
+
+# AC-gic-32: o endereço do gateway atravessa a internet levando a credencial
+# de cada app, então só `https://` — e só a origem, sem caminho: é ela que o
+# aioson.com põe na prova de posse como destinatário.
+AI_GATEWAY_URL="${AI_GATEWAY_URL:-$DEFAULT_AI_GATEWAY_URL}"
+if [[ -n "$AI_GATEWAY_URL" ]] && ! [[ "$AI_GATEWAY_URL" =~ ^https://[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?/?$ ]]; then
+  echo "[install] --ai-gateway-url must be an https:// origin such as https://ia.aioson.com (got: $AI_GATEWAY_URL)" >&2
+  exit 2
+fi
+AI_GATEWAY_URL="${AI_GATEWAY_URL%/}"
 
 # O token viaja num corpo JSON montado por concatenação mais adiante. Em vez de
 # escapar, recusamos o que não é um token: os formatos que o aioson.com emite
@@ -237,22 +269,45 @@ ensure_database() {
     log "--skip-deps: assuming $DB server already running"
     return
   fi
+  # The server decides, not the client: `mariadb` and `psql` are client
+  # binaries, and a VPS can have them without the server (ensure_db_clients
+  # installs both clients; the dev-vps image ships them).
   case "$DB" in
     mariadb)
-      if ! have mariadb; then
+      if ! have mariadbd && ! have mysqld; then
         log "installing MariaDB 10.11 server"
         apt_install mariadb-server mariadb-client
       fi
       systemctl enable --now mariadb
       ;;
     postgres)
-      if ! have psql; then
+      if ! package_installed postgresql; then
         log "installing PostgreSQL 15"
         apt_install postgresql postgresql-client
       fi
       systemctl enable --now postgresql
       ;;
   esac
+}
+
+package_installed() {
+  dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q 'install ok installed'
+}
+
+# bancos-gerenciados (CAP-bgr-dump, RULE-bgr-08): the dump before a removal and
+# "Baixar dump" use the engines' own tools — `mysqldump` and `pg_dump` — on
+# whichever engine the panel runs, so both clients are always there.
+ensure_db_clients() {
+  if [[ "$SKIP_DEPS" == "1" ]]; then
+    return
+  fi
+  local missing=()
+  have mysqldump || missing+=(mariadb-client)
+  have pg_dump || missing+=(postgresql-client)
+  if (( ${#missing[@]} > 0 )); then
+    log "installing database clients for the dumps: ${missing[*]}"
+    apt_install "${missing[@]}"
+  fi
 }
 
 ensure_user() {
@@ -390,6 +445,10 @@ ensure_filesystem() {
   mkdir -p "$SRC"
   mkdir -p /var/log/aioson-play-online
   chown -R "$USER_NAME:$USER_NAME" "$ROOT" "$SRC" /var/log/aioson-play-online
+  # bancos-gerenciados (RULE-bgr-08): the dumps are readable by the service user only.
+  mkdir -p "$ROOT/dumps"
+  chown "$USER_NAME:$USER_NAME" "$ROOT/dumps"
+  chmod 0700 "$ROOT/dumps"
   # The port-allocator looks here by default — same directory used by tests.
   install -d -m 1777 /var/lock || true
 }
@@ -440,10 +499,26 @@ copy_next_standalone_assets() {
 build_source() {
   log "pnpm install + build (workspace-wide)"
   sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm install --frozen-lockfile --silent"
-  sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm --filter @aioson-play-online/core prisma:generate"
+  # the client follows the panel's own engine: schema.prisma is MySQL
+  local generate=prisma:generate
+  [[ "$DB" == "postgres" ]] && generate=prisma:generate:postgres
+  sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm --filter @aioson-play-online/core $generate"
+  # `pnpm build` is workspace-wide and the hosting app compiles against its own
+  # generated client — the same step docker/release/Dockerfile runs.
+  sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm --filter @aioson-play-online/hosting prisma:generate"
   sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm build"
   copy_next_standalone_assets panel
   copy_next_standalone_assets portal
+}
+
+# bancos-gerenciados (BR-bgr-21, AC-bgr-29): on a Play whose own database is
+# PostgreSQL, the role the core connects with creates each app's role and
+# database (CREATEDB CREATEROLE, never superuser). Every run, so a Play
+# installed before this version gets it by running install.sh again.
+ensure_postgres_app_privileges() {
+  [[ "$DB" == "postgres" ]] || return 0
+  log "granting CREATEDB CREATEROLE to the PostgreSQL role aioson (app databases)"
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -q -c "ALTER ROLE aioson CREATEDB CREATEROLE"
 }
 
 ensure_database_role() {
@@ -482,8 +557,10 @@ BEGIN
 END
 \$\$;
 SQL
-      sudo -u postgres psql -v ON_ERROR_STOP=1 \
-        -c "SELECT 'CREATE DATABASE aioson_play_online OWNER aioson' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aioson_play_online')\gexec"
+      # \gexec runs from psql's input only, never inside -c
+      sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
+SELECT 'CREATE DATABASE aioson_play_online OWNER aioson' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aioson_play_online')\gexec
+SQL
       DB_URL="postgresql://aioson:${pwd}@127.0.0.1:5432/aioson_play_online"
       ;;
   esac
@@ -592,6 +669,13 @@ write_cloud_env() {
     upsert_env_var PLAY_PROBE_TOKEN "$PROBE_TOKEN"
     log "PLAY_PROBE_TOKEN written — /api/health probe enabled"
   fi
+  # gateway-ia-central: o endereço sozinho, sem token de tenant, é o que põe o
+  # core no modo VPS — a credencial de cada app sai de uma prova de posse que o
+  # painel pede ao aioson.com com a sessão do dono.
+  if [[ -n "$AI_GATEWAY_URL" ]]; then
+    upsert_env_var PLAY_AI_GATEWAY_URL "$AI_GATEWAY_URL"
+    log "PLAY_AI_GATEWAY_URL=$AI_GATEWAY_URL"
+  fi
 }
 
 run_migrations() {
@@ -627,6 +711,60 @@ install_systemd_units() {
   fi
 
   systemctl daemon-reload
+}
+
+# CAP-pv-heartbeat (AC-pv-01, AC-pv-02). O marca-passo é um timer do systemd que
+# chama `play-online heartbeat --source system` a cada minuto; é ele que faz o
+# trabalho de fundo andar. Sem o timer ativo o Play fica parado em silêncio, então
+# a instalação para aqui com o comando de reparo em vez de seguir sem ele.
+# `install` sobrescreve e `enable` é idempotente: re-rodar não duplica a entrada.
+systemd_quote() {
+  local value="$1"
+  value="${value//\\/\\\\}"
+  value="${value//\"/\\\"}"
+  printf '"%s"' "$value"
+}
+
+heartbeat_repair_command() {
+  local install_script
+  printf -v install_script '%q' "$SRC/scripts/install.sh"
+  local cmd="sudo bash $install_script --repair-heartbeat"
+  [[ "$ROOT" == "/opt/aioson/play-online" ]]    || printf -v cmd '%s --root %q' "$cmd" "$ROOT"
+  [[ "$SRC" == "/opt/aioson/play-online-src" ]] || printf -v cmd '%s --src %q' "$cmd" "$SRC"
+  [[ "$USER_NAME" == "aioson" ]]               || printf -v cmd '%s --user %q' "$cmd" "$USER_NAME"
+  printf '%s' "$cmd"
+}
+
+install_heartbeat_timer() {
+  log "installing heartbeat timer (every minute)"
+  local timer="/etc/systemd/system/aioson-play-online-heartbeat.timer"
+  local service="/etc/systemd/system/aioson-play-online-heartbeat.service"
+  local unit
+  local systemd_root systemd_env systemd_exec
+  systemd_root="$(systemd_quote "$ROOT")"
+  systemd_env="$(systemd_quote "$ROOT/.env")"
+  systemd_exec="$(systemd_quote "$SRC/apps/core/dist/cli/index.js")"
+  for unit in aioson-play-online-heartbeat.timer aioson-play-online-heartbeat.service; do
+    [[ -f "$SRC/scripts/systemd/$unit" ]]       || fail "heartbeat unit $SRC/scripts/systemd/$unit not found — update the source tree, then run: $(heartbeat_repair_command)"
+  done
+  install -m 0644 "$SRC/scripts/systemd/aioson-play-online-heartbeat.timer"   "$timer"
+  install -m 0644 "$SRC/scripts/systemd/aioson-play-online-heartbeat.service" "$service"
+
+  if [[ "$ROOT" != "/opt/aioson/play-online" ]] || [[ "$SRC" != "/opt/aioson/play-online-src" ]]; then
+    sed -i \
+      -e "s|^WorkingDirectory=/opt/aioson/play-online$|WorkingDirectory=$systemd_root|" \
+      -e "s|^EnvironmentFile=/opt/aioson/play-online/\\.env$|EnvironmentFile=$systemd_env|" \
+      -e "s|^ExecStart=/usr/bin/node /opt/aioson/play-online-src/apps/core/dist/cli/index\\.js heartbeat --source system$|ExecStart=/usr/bin/node $systemd_exec heartbeat --source system|" \
+      "$service"
+  fi
+  if [[ "$USER_NAME" != "aioson" ]]; then
+    sed -i       -e "s|^User=aioson|User=$USER_NAME|"       -e "s|^Group=aioson|Group=$USER_NAME|"       "$service"
+  fi
+
+  systemctl daemon-reload     || fail "systemctl daemon-reload failed — the heartbeat is not scheduled. Fix systemd, then run: $(heartbeat_repair_command)"
+  systemctl enable --now aioson-play-online-heartbeat.timer     || fail "could not enable aioson-play-online-heartbeat.timer — the heartbeat is not scheduled. Run: $(heartbeat_repair_command)"
+  systemctl is-active --quiet aioson-play-online-heartbeat.timer     || fail "aioson-play-online-heartbeat.timer is not active — background work will not run. Check 'systemctl status aioson-play-online-heartbeat.timer', then run: $(heartbeat_repair_command)"
+  log "✔ heartbeat timer active (systemctl list-timers aioson-play-online-heartbeat.timer)"
 }
 
 # O daemon do PM2 pode ter sido substituido entre execucoes do instalador (troca
@@ -666,10 +804,20 @@ configure_pm2_startup() {
   fi
 }
 
+# `enable --now` não reinicia um serviço que já está de pé. Re-rodar o
+# instalador é o caminho de upgrade, então core, Auth, painel e portal ficavam
+# no processo antigo depois do build novo — e o painel servia HTML que pede
+# chunks de `/_next/static` que o build apagou. Restart também sobe o que
+# estava parado, então serve à primeira instalação igual.
+enable_and_restart() {
+  systemctl enable "$1"
+  systemctl restart "$1"
+}
+
 enable_services() {
   log "enabling + starting services"
   systemctl enable --now aioson-play-online-resurrect.service
-  systemctl enable --now aioson-play-online.service
+  enable_and_restart aioson-play-online.service
 }
 
 smoke() {
@@ -723,8 +871,10 @@ ensure_auth_database() {
       ;;
     postgres)
       log "creating PostgreSQL database aioson_auth"
-      sudo -u postgres psql -v ON_ERROR_STOP=1 \
-        -c "SELECT 'CREATE DATABASE aioson_auth OWNER aioson' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aioson_auth')\gexec"
+      # \gexec runs from psql's input only, never inside -c
+      sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
+SELECT 'CREATE DATABASE aioson_auth OWNER aioson' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'aioson_auth')\gexec
+SQL
       ;;
   esac
 }
@@ -878,7 +1028,7 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  systemctl enable --now aioson-auth.service
+  enable_and_restart aioson-auth.service
 }
 
 # O painel reinicia o Auth pela página de Serviços, e o core roda como
@@ -924,6 +1074,85 @@ install_auth_restart_units() {
   else
     warn "aioson-auth-restart.socket is not active — restarting the Auth from the panel will report 'restart unavailable'"
   fi
+}
+
+# bancos-gerenciados (CAP-bgr-servidores, RULE-bgr-12, AC-bgr-23, AC-bgr-24):
+# the core never runs as root. Installing, restarting and removing database
+# servers goes through one root helper copied out of the service user's tree,
+# one socket per operation from the helper's own fixed list, the operation
+# fixed in the unit and nothing read from the connection. Re-running the
+# installer rewrites the helper and the units and touches no installed server,
+# credential or data.
+readonly DB_HELPER=/usr/local/lib/aioson/aioson-db-helper
+
+db_helper_unit_socket() {
+  local op="$1"
+  cat <<EOF
+[Unit]
+Description=AIOSON Play Online — database servers helper: ${op}
+Documentation=file://${SRC}/scripts/systemd/README.md
+
+[Socket]
+ListenStream=/run/aioson/db-helper/${op}.sock
+SocketUser=${USER_NAME}
+SocketGroup=${USER_NAME}
+SocketMode=0600
+DirectoryMode=0750
+Accept=yes
+MaxConnections=1
+# a stopped socket leaves no file: the panel then asks for install.sh again
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target
+EOF
+}
+
+db_helper_unit_service() {
+  local op="$1"
+  cat <<EOF
+[Unit]
+Description=AIOSON Play Online — database servers helper: ${op}
+Documentation=file://${SRC}/scripts/systemd/README.md
+
+[Service]
+Type=oneshot
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+ExecStart=${DB_HELPER} ${op}
+TimeoutStartSec=15min
+PrivateTmp=true
+ProtectHome=true
+EOF
+}
+
+install_db_helper() {
+  log "installing the database servers helper and its sockets"
+  install -d -m 0755 -o root -g root /usr/local/lib/aioson /etc/aioson
+  install -m 0755 -o root -g root "$SRC/scripts/db-helper/aioson-db-helper.sh" "$DB_HELPER"
+  local panel_engine=mariadb
+  [[ "$DB" == "postgres" ]] && panel_engine=postgresql
+  printf 'PANEL_ENGINE=%s\nSERVICE_USER=%s\n' "$panel_engine" "$USER_NAME" > /etc/aioson/play-online.conf
+  chown root:root /etc/aioson/play-online.conf
+  chmod 0644 /etc/aioson/play-online.conf
+  printf 'd /run/aioson/db-helper 0750 root %s -\n' "$USER_NAME" > /etc/tmpfiles.d/aioson-db-helper.conf
+  systemd-tmpfiles --create /etc/tmpfiles.d/aioson-db-helper.conf >/dev/null 2>&1 || install -d -m 0750 -o root -g "$USER_NAME" /run/aioson/db-helper
+
+  local op count=0
+  while IFS= read -r op; do
+    db_helper_unit_socket "$op" > "/etc/systemd/system/aioson-db-${op}.socket"
+    db_helper_unit_service "$op" > "/etc/systemd/system/aioson-db-${op}@.service"
+    chmod 0644 "/etc/systemd/system/aioson-db-${op}.socket" "/etc/systemd/system/aioson-db-${op}@.service"
+    count=$((count + 1))
+  done < <("$DB_HELPER" --list)
+  systemctl daemon-reload
+  while IFS= read -r op; do
+    systemctl enable "aioson-db-${op}.socket" >/dev/null 2>&1 || true
+    # restart, not only enable --now: a socket from an older version must re-read its unit.
+    systemctl restart "aioson-db-${op}.socket" || warn "aioson-db-${op}.socket did not start"
+  done < <("$DB_HELPER" --list)
+  log "✔ ${count} database helper sockets under /run/aioson/db-helper (panel engine: ${panel_engine})"
 }
 
 setup_caddy_auth_route() {
@@ -1065,7 +1294,7 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  systemctl enable --now aioson-portal.service
+  enable_and_restart aioson-portal.service
 }
 
 install_panel_systemd() {
@@ -1092,7 +1321,7 @@ NoNewPrivileges=true
 WantedBy=multi-user.target
 EOF
   systemctl daemon-reload
-  systemctl enable --now aioson-panel.service
+  enable_and_restart aioson-panel.service
 }
 
 # Publica uma rota do Caddy pelo `@id` dela, sem duplicar e sem trocá-la de
@@ -1322,6 +1551,22 @@ smoke_portal() {
 
 # ---------- run ----------
 need_root "$@"
+
+# AC-pv-04: o comando de reparo da tela Marca-passo só reinstala o timer.
+if [[ "$REPAIR_HEARTBEAT" == "1" ]]; then
+  log "AIOSON Play Online — repairing the heartbeat  root=$ROOT  src=$SRC  user=$USER_NAME"
+  install_heartbeat_timer
+  exit 0
+fi
+
+# bancos-gerenciados: the bench (vps-simulate) re-reads the helper and its
+# units from the synced tree without re-running the whole installer.
+if [[ "$REPAIR_DB_HELPER" == "1" ]]; then
+  log "AIOSON Play Online — repairing the database servers helper  db=$DB  src=$SRC  user=$USER_NAME"
+  install_db_helper
+  exit 0
+fi
+
 log "AIOSON Play Online installer"
 log "  db=$DB  root=$ROOT  src=$SRC  release=$RELEASE  user=$USER_NAME  port=$PORT"
 log "  caddy=$([[ "$SKIP_CADDY" == 1 ]] && echo skip || echo "$CADDY_RELEASE")"
@@ -1335,12 +1580,14 @@ ensure_node
 ensure_pnpm
 ensure_pm2
 ensure_database
+ensure_db_clients
 ensure_user
 ensure_caddy_user
 ensure_filesystem
 clone_or_update_source
 build_source
 ensure_database_role
+ensure_postgres_app_privileges
 write_env
 write_cloud_env
 run_migrations
@@ -1352,6 +1599,7 @@ configure_pm2_startup
 restore_pm2_processes
 enable_services
 smoke
+install_heartbeat_timer
 
 # Phase 8 — aioson-auth as built-in service
 clone_or_update_auth
@@ -1360,6 +1608,7 @@ write_auth_env
 setup_auth_prisma
 install_auth_systemd
 install_auth_restart_units
+install_db_helper
 setup_caddy_auth_route
 backfill_auth_env
 grant_caddy_state_access

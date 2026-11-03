@@ -17,11 +17,12 @@ jobs:
           bash -n scripts/install.sh
           bash -n scripts/uninstall.sh
           bash -n scripts/caddy-build/build.sh
+          bash -n scripts/db-helper/aioson-db-helper.sh
       - name: shellcheck
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y shellcheck
-          shellcheck -S warning scripts/install.sh scripts/uninstall.sh scripts/caddy-build/build.sh
+          shellcheck -S warning scripts/install.sh scripts/uninstall.sh scripts/caddy-build/build.sh scripts/db-helper/aioson-db-helper.sh
 
       - name: systemd-analyze verify
         # Lint the unit files we ship — catches typos in directives without
@@ -30,7 +31,21 @@ jobs:
           systemd-analyze --no-pager verify scripts/systemd/aioson-play-online.service || true
           systemd-analyze --no-pager verify scripts/systemd/aioson-play-online-resurrect.service || true
           systemd-analyze --no-pager verify scripts/systemd/caddy.service || true
+          systemd-analyze --no-pager verify scripts/systemd/aioson-play-online-heartbeat.service || true
+          systemd-analyze --no-pager verify scripts/systemd/aioson-play-online-heartbeat.timer || true
 
+      - name: Heartbeat units (CAP-pv-heartbeat)
+        # `verify` above is advisory (the ExecStart binary is not on the
+        # runner); these directives are the contract and must not drift.
+        run: |
+          grep -qx 'OnCalendar=*-*-* *:*:00' scripts/systemd/aioson-play-online-heartbeat.timer
+          grep -qx 'Persistent=false' scripts/systemd/aioson-play-online-heartbeat.timer
+          grep -qx 'WantedBy=timers.target' scripts/systemd/aioson-play-online-heartbeat.timer
+          grep -qx 'Type=oneshot' scripts/systemd/aioson-play-online-heartbeat.service
+          grep -qx 'TimeoutStartSec=50s' scripts/systemd/aioson-play-online-heartbeat.service
+          grep -q '^ExecStart=.* heartbeat --source system$' scripts/systemd/aioson-play-online-heartbeat.service
+          grep -qx 'install_heartbeat_timer' scripts/install.sh
+          grep -q 'aioson-play-online-heartbeat.timer aioson-play-online-heartbeat.service' scripts/uninstall.sh
   typecheck:
     name: Typecheck + Build (workspace-wide)
     runs-on: ubuntu-22.04
@@ -140,6 +155,33 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 30
+      # bancos-gerenciados: the workbench runs against both engines it opens.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pgpw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
+      # bancos-gerenciados: the dumps are restored with the runner's own tools,
+      # whose pg_dump (Ubuntu 22.04) is 14 — the version the Play installs there.
+      postgres14:
+        image: postgres:14
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pgpw
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v4
 
@@ -185,6 +227,60 @@ jobs:
           E2E_DB: '1'
           DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_e2e
         run: pnpm vitest run tests/e2e/caddy-fallback.test.ts
+
+      - name: Run E2E test (play-vivo — background runs survive a core restart)
+        # Same MariaDB service. A slow run is interrupted by a restart and the
+        # boot recovery closes it instead of leaving it running forever.
+        working-directory: apps/core
+        env:
+          E2E_DB: '1'
+          DATABASE_URL: mysql://play:playpw@127.0.0.1:3306/play_online_e2e
+        run: pnpm vitest run tests/e2e/background-restart.test.ts
+
+      - name: Run E2E tests (bancos-gerenciados — SQL workbench on MariaDB and PostgreSQL)
+        # The administrator URLs only create each test database and its limited
+        # user; the workbench connects with that user (RULE-bgr-26).
+        working-directory: apps/core
+        env:
+          E2E_DB: '1'
+          DATABASE_URL: mysql://root:rootpw@127.0.0.1:3306/mysql
+          E2E_POSTGRES_URL: postgresql://postgres:pgpw@127.0.0.1:5432/postgres
+        run: pnpm vitest run tests/e2e/sql-workbench-*.test.ts
+
+      - name: Run E2E tests (bancos-gerenciados — server view, dumps restored by the engines' tools)
+        # The server view creates and drops real databases and users; each dump
+        # is restored with mysql / pg_restore. pg_dump 14 against Postgres 16
+        # proves the client_version cause.
+        working-directory: apps/core
+        env:
+          E2E_DB: '1'
+          DATABASE_URL: mysql://root:rootpw@127.0.0.1:3306/mysql
+          E2E_POSTGRES_URL: postgresql://postgres:pgpw@127.0.0.1:5432/postgres
+          E2E_DUMP_MYSQL_URL: mysql://root:rootpw@127.0.0.1:3306/mysql
+          E2E_DUMP_POSTGRES_URL: postgresql://postgres:pgpw@127.0.0.1:5433/postgres
+          E2E_DUMP_POSTGRES_NEWER_URL: postgresql://postgres:pgpw@127.0.0.1:5432/postgres
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y mariadb-client postgresql-client
+          pnpm vitest run tests/e2e/server-admin-engines.test.ts tests/e2e/dumps-engines.test.ts
+
+      - name: Run E2E tests (bancos-gerenciados — the app Redis user and the Redis workbench on Redis 7 and 6.0)
+        # Service containers take no command and ACL SAVE needs an ACL file, so
+        # both servers start here with one; 6.0 is the Redis of Ubuntu 22.04.
+        working-directory: apps/core
+        env:
+          E2E_DB: '1'
+          E2E_REDIS_URL: redis://default:adminpw@127.0.0.1:6379
+          E2E_REDIS6_URL: redis://default:adminpw@127.0.0.1:6380
+        run: |
+          docker run -d --name redis7 -p 127.0.0.1:6379:6379 redis:7-alpine \
+            sh -c "printf 'user default on >adminpw ~* &* +@all\n' > /data/users.acl && exec redis-server --aclfile /data/users.acl"
+          docker run -d --name redis6 -p 127.0.0.1:6380:6379 redis:6.0-alpine \
+            sh -c "printf 'user default on >adminpw ~* +@all\n' > /data/users.acl && exec redis-server --aclfile /data/users.acl"
+          for name in redis7 redis6; do
+            timeout 60 bash -c "until docker exec $name redis-cli --user default --pass adminpw --no-auth-warning ping | grep -q PONG; do sleep 1; done"
+          done
+          pnpm vitest run tests/e2e/app-redis-acl.test.ts tests/e2e/redis-workbench-engine.test.ts
 
       - name: Kill PM2 daemon (cleanup)
         if: always()

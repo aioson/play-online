@@ -68,6 +68,7 @@ ENV DATABASE_URL=mysql://placeholder:placeholder@127.0.0.1:3306/placeholder
 # O cliente do diretório de tenants (`apps/hosting`) é gerado num caminho
 # próprio do workspace; sem ele `pnpm build` compila o `server-boot` do modo
 # hospedagem contra um import inexistente.
+ENV npm_config_workspace_concurrency=1
 RUN pnpm --filter @aioson-play-online/core prisma:generate \
  && pnpm --filter @aioson-play-online/hosting prisma:generate \
  && pnpm build
@@ -109,12 +110,14 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # dependência nativa precisa do node-gyp ali, em tempo de execução.
 # `mariadb-client` é o ping com que o entrypoint espera o banco; `jq` monta a
 # config do Caddy a partir do stub; `curl` publica as rotas na admin API e faz o
-# smoke; `git` serve ao canal Repositório.
+# smoke; `git` serve ao canal Repositório. `mariadb-client` e `postgresql-client`
+# trazem o `mysqldump` e o `pg_dump` dos dumps antes de uma remoção e do "Baixar
+# dump" (bancos-gerenciados, RULE-bgr-08).
 RUN apt-get update -qq \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl jq git openssl procps tar \
       python3 make g++ \
-      mariadb-client \
+      mariadb-client postgresql-client \
  && rm -rf /var/lib/apt/lists/*
 
 # PM2 pinado na major 5, a mesma de `scripts/install.sh` e do

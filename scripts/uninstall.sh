@@ -57,6 +57,7 @@ fi
 if [[ "$YES" != "1" ]]; then
   echo
   echo "This will REMOVE:"
+  echo "  - heartbeat: aioson-play-online-heartbeat.timer + aioson-play-online-heartbeat.service"
   echo "  - systemd units: aioson-play-online.service + aioson-play-online-resurrect.service"
   echo "  - Auth restart units: aioson-auth-restart.socket + aioson-auth-restart@.service"
   echo "  - PM2 startup unit (pm2-${USER_NAME}.service)"
@@ -70,6 +71,17 @@ if [[ "$YES" != "1" ]]; then
   exit 2
 fi
 
+# 0. Heartbeat first (AC-pv-48): once the timer is gone nothing calls the Play
+# every minute, so no beat lands while the rest is being torn down.
+for unit in aioson-play-online-heartbeat.timer aioson-play-online-heartbeat.service; do
+  if systemctl list-unit-files | grep -q "^$unit"; then
+    log "disabling $unit"
+    systemctl disable --now "$unit" || true
+  fi
+  rm -f "/etc/systemd/system/$unit"
+done
+systemctl daemon-reload || true
+
 # 1. Stop + disable services.
 for unit in aioson-play-online.service aioson-play-online-resurrect.service aioson-auth-restart.socket; do
   if systemctl list-unit-files | grep -q "^$unit"; then
@@ -81,6 +93,21 @@ done
 # The template behind the socket has no instance of its own to stop; the file
 # goes with the socket. The sudoers rule older installers wrote goes too.
 rm -f /etc/systemd/system/aioson-auth-restart@.service /etc/sudoers.d/aioson-auth-restart
+
+# bancos-gerenciados (CAP-bgr-servidores): the database servers helper — its
+# sockets, units, script and configuration. The servers the panel installed
+# (PostgreSQL, MySQL, Redis) and their data stay: they are packages of the
+# system now, and removing them is the owner's call.
+for socket in /etc/systemd/system/aioson-db-*.socket; do
+  [[ -e "$socket" ]] || continue
+  unit="$(basename "$socket")"
+  systemctl disable --now "$unit" >/dev/null 2>&1 || true
+  rm -f "$socket" "/etc/systemd/system/${unit%.socket}@.service"
+done
+rm -f /usr/local/lib/aioson/aioson-db-helper /etc/aioson/play-online.conf /etc/tmpfiles.d/aioson-db-helper.conf
+rm -rf /run/aioson/db-helper
+rmdir /usr/local/lib/aioson /etc/aioson 2>/dev/null || true
+log "kept: database servers installed from the panel and their data (remove them with apt if you no longer want them)"
 
 # 1.5 Caddy teardown (skipped with --keep-caddy).
 if [[ "$KEEP_CADDY" != "1" ]]; then

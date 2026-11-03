@@ -460,6 +460,69 @@ Import-Certificate -FilePath .\aioson-caddy-root.crt -CertStoreLocation Cert:\Lo
   mostra como perguntar ao banco antes de gastar tentativa.
 </p>
 
+<h3>As três contas do workspace</h3>
+
+<p>
+  O dono não é mais o único que entra. Desde a
+  <strong>licença por workspace</strong>, um membro <code>OWNER</code> ou
+  <code>ADMIN</code> do workspace vinculado entra como
+  <strong>co-administrador</strong>, com a própria conta. O marketplace simulado
+  semeia um workspace (<code>ws-local</code>, “Workspace local”) com três
+  contas, e é com elas que os roteiros deste tutorial rodam:
+</p>
+
+<div class="scroll">
+<table>
+  <tr><th>E-mail</th><th>Senha</th><th>Papel no <code>ws-local</code></th><th>Entra no painel?</th></tr>
+  <tr>
+    <td><code>dono@simulacao.test</code></td><td><code>simulacao-2026</code></td>
+    <td>OWNER</td><td>sim — e é quem reivindica o VPS no FirstRun</td>
+  </tr>
+  <tr>
+    <td><code>admin@simulacao.test</code></td><td><code>simulacao-2026</code></td>
+    <td>ADMIN</td><td>sim, como co-administrador</td>
+  </tr>
+  <tr>
+    <td><code>func@simulacao.test</code></td><td><code>simulacao-2026</code></td>
+    <td>MEMBER</td><td>não — usa os apps pagos da empresa, não o painel</td>
+  </tr>
+</table>
+</div>
+
+<p>
+  A senha continua sendo enfeite: o simulado aceita qualquer uma. O que muda
+  entre as três linhas é <strong>o e-mail</strong>, porque é dele que sai a
+  identidade e é o papel no workspace que decide quem passa da porta.
+</p>
+
+<p>
+  Duas condições precisam valer para o co-administrador entrar, e as duas são do
+  produto, não do ambiente: a instalação precisa estar
+  <strong>vinculada</strong> a um workspace (FirstRun › Vincular Workspace, ou
+  Configurações › Workspace), e a conta precisa ser OWNER ou ADMIN
+  <em>desse</em> workspace. Qualquer outra conta é recusada antes de existir
+  sessão, e a recusa fica na auditoria. Trocar as contas semeadas é possível pela
+  variável <code>MARKETPLACE_WORKSPACES</code> do serviço
+  <code>marketplace</code> — o formato está no
+  <code>docker/dev-vps/README.md</code>.
+</p>
+
+<p>
+  Dentro do painel, o co-administrador vê o mesmo que o dono, com uma exceção:
+  <strong>Configurações › Sessões do painel</strong> não aparece para ele. Esse
+  card lista as sessões vivas e corta qualquer uma delas, e essa alavanca é do
+  dono da instalação. O resto de Configurações — identidade da instalação,
+  aparência, workspace vinculado, contagens, runtime — abre normalmente.
+</p>
+
+<p class="muted">
+  O simulado guarda workspaces e instalações <strong>em memória</strong>. Um
+  <code>docker compose restart marketplace</code> apaga o registro da instalação
+  do lado dele, e aí o co-administrador passa a ser recusado até o vínculo ser
+  refeito — o dono continua entrando normalmente, porque ele é conferido pela
+  linha local. Se o login do co-administrador parar do nada, é quase sempre isso.
+</p>
+
 <h3>O que acontece quando você clica em Entrar</h3>
 
 <div class="diagram">
