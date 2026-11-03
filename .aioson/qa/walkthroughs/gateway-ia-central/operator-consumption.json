@@ -1,0 +1,113 @@
+{
+  "name": "operator-consumption",
+  "feature": "gateway-ia-central",
+  "url": "https://play.127-0-0-1.sslip.io:18443",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 80,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES (bancada da Fase 3/4 do gateway-ia-central): (1) docker/hosting com hosting-api e hosting-ai na imagem desta feature, HOSTING_ADMIN_SURFACE=true e as migrations 202609100001/202609100002 aplicadas; (2) docker/dev-vps com o play-image na mesma imagem, PLAY_AI_GATEWAY_URL=https://ia.127-0-0-1.sslip.io e a superfície administrativa do painel ligada (HOSTING_ADMIN_SURFACE=true, HOSTING_API_URL=http://hosting-api:5191, HOSTING_API_KEY) — o painel deste Play faz o papel do painel do operador na bancada; (3) o free-deck instalado nesse Play com a IA da plataforma (credencial pac2) e assinatura ativa para a conta do dono. O /login não redireciona uma sessão aberta, então o roteiro sempre entra de novo e pode ser repetido no mesmo perfil do navegador (CDP)."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente.imagem@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]",
+      "note": "a credencial é trocada com o marketplace simulado (AIOSON_COM_URL), pelo caminho de produção"
+    },
+    { "do": "wait", "ms": 8000 },
+    {
+      "do": "goto",
+      "url": "/settings/llm",
+      "note": "Configurações › Conexões LLM do operador; a seção Consumo fica abaixo das conexões, sem item novo de menu (AC-gic-22)"
+    },
+    { "do": "expect", "url": "/settings/llm" },
+    { "do": "expect", "text": "Consumo", "exact": true, "ids": ["AC-gic-19"] },
+    {
+      "do": "expect",
+      "contains": "cliente.imagem@simulacao.test",
+      "ids": ["AC-gic-19"],
+      "note": "o e-mail do cliente veio da prova de posse — o operador da edição oficial vende o app (D9)"
+    },
+    {
+      "do": "expect",
+      "contains": "VPS · 01a07b4b-0026-7418-8c45-f6f79f309504",
+      "ids": ["AC-gic-19"],
+      "note": "a instalação aparece como VPS, identificada pelo aioson_play_id"
+    },
+    { "do": "expect", "contains": "Franquia", "ids": ["AC-gic-19"] },
+    { "do": "expect", "contains": "Entregas pendentes", "ids": ["AC-gic-19"] },
+    { "do": "snapshot", "note": "a linha por (conta, app) com instalações, franquia, extras, pendentes, último uso e estado em texto" },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Pausar IA de cliente.imagem@simulacao.test em free-deck\"]",
+      "ids": ["AC-gic-21"]
+    },
+    {
+      "do": "expect",
+      "text": "Pausar IA — cliente.imagem@simulacao.test · free-deck",
+      "ids": ["AC-gic-21"],
+      "note": "o modal diz quem e o quê, e a consequência antes do verbo"
+    },
+    { "do": "expect", "contains": "É reversível", "ids": ["AC-gic-21"] },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Cancelar\"]",
+      "ids": ["AC-gic-21"],
+      "note": "cancelar não muda nada"
+    },
+    { "do": "wait", "ms": 1000 },
+    {
+      "do": "expect",
+      "target": "role=button[name=\"Pausar IA de cliente.imagem@simulacao.test em free-deck\"]",
+      "count": 1,
+      "ids": ["AC-gic-21"],
+      "note": "depois de cancelar, a linha segue ativa: o botão ainda é Pausar"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Pausar IA de cliente.imagem@simulacao.test em free-deck\"]",
+      "ids": ["AC-gic-18"]
+    },
+    {
+      "do": "wait",
+      "ms": 800,
+      "note": "o verbo do modal só arma 400 ms depois de o diálogo abrir (CONFIRM_ARM_MS): um clique mais cedo é ignorado de propósito, contra o duplo clique que confirmaria sem ler"
+    },
+    {
+      "do": "click",
+      "target": "xpath=//button[@data-usage-confirm='pause']",
+      "ids": ["AC-gic-18"],
+      "note": "o verbo do modal; o gancho data-usage-confirm evita casar com o botão da linha, que tem o mesmo nome"
+    },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "role=button[name=\"Retomar IA de cliente.imagem@simulacao.test em free-deck\"]",
+      "count": 1,
+      "ids": ["AC-gic-18"],
+      "note": "pausado: o gateway passa a responder operator_suspended a este (conta, app), sem mexer no saldo"
+    },
+    { "do": "expect", "contains": "Pausada", "ids": ["AC-gic-18", "AC-gic-21"], "note": "estado em texto, não só em cor" },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Retomar IA de cliente.imagem@simulacao.test em free-deck\"]",
+      "ids": ["AC-gic-18"]
+    },
+    { "do": "expect", "text": "Retomar IA — cliente.imagem@simulacao.test · free-deck", "ids": ["AC-gic-21"] },
+    { "do": "wait", "ms": 800, "note": "o verbo arma 400 ms depois de o diálogo abrir" },
+    { "do": "click", "target": "xpath=//button[@data-usage-confirm='resume']", "ids": ["AC-gic-18"] },
+    { "do": "wait", "ms": 3000 },
+    {
+      "do": "expect",
+      "target": "role=button[name=\"Pausar IA de cliente.imagem@simulacao.test em free-deck\"]",
+      "count": 1,
+      "ids": ["AC-gic-18"],
+      "note": "retomado: a linha volta a Ativa com a mesma franquia e os mesmos extras"
+    },
+    { "do": "snapshot" }
+  ]
+}

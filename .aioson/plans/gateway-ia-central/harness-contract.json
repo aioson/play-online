@@ -1,0 +1,71 @@
+{
+  "feature": "gateway-ia-central",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Os artefatos das três fases existem nos três repositórios e os roteiros de navegador são JSON válido",
+      "assertion": "all files exist and parse",
+      "binary": true,
+      "verification": "node -e \"const fs=require('node:fs');const files=['apps/hosting/prisma/migrations/202609100001_ai_metering_control/migration.sql','apps/hosting/prisma/migrations/202609100002_ai_public_claims/migration.sql','apps/core/prisma/migrations/0025_ai_platform_revocation/migration.sql','apps/core/prisma/migrations-mysql/0025_ai_platform_revocation/migration.sql','apps/core/prisma/migrations-postgresql/0025_ai_platform_revocation/migration.sql','apps/hosting/src/llm/ai-credential.ts','apps/hosting/src/llm/proof-verifier.ts','apps/hosting/src/llm/ownership-revalidator.ts','apps/hosting/src/api/public-ai-server.ts','apps/hosting/src/api/public-ai-boot.ts','apps/core/src/ai-platform/revocation.ts','apps/core/src/ai-platform/status.ts','apps/panel/components/features/AiUsageSection.tsx','apps/panel/components/features/AiPlatformCard.tsx','apps/panel/lib/ai-gateway-proof.ts','docker/dev-vps/marketplace/ai-gateway.mjs','C:/dev/aioson-com/lib/ai-gateway-proofs.ts','C:/dev/aioson-com/prisma/migrations/20260910120000_play_ai_gateway_link/migration.sql','C:/dev/sistems/atentimento-pwa/tests/play-gateway-reasons.test.mjs'];const missing=files.filter((f)=>!fs.existsSync(f));if(missing.length)throw new Error('missing: '+missing.join(', '));const dir='.aioson/qa/walkthroughs/gateway-ia-central';const scripts=fs.readdirSync(dir);if(scripts.length<2)throw new Error('expected two walkthroughs');for(const f of scripts)JSON.parse(fs.readFileSync(dir+'/'+f,'utf8'));console.log('files ok:',files.length,'walkthroughs:',scripts.length)\""
+    },
+    {
+      "id": "C2",
+      "description": "Tipos: os quatro workspaces e o aioson-com compilam sem erro",
+      "assertion": "typecheck exits 0",
+      "binary": true,
+      "verification": "pnpm typecheck && node C:/dev/aioson-com/node_modules/typescript/bin/tsc --noEmit -p C:/dev/aioson-com"
+    },
+    {
+      "id": "C3",
+      "description": "Suítes do hosting, do core e do painel verdes (matriz, limites, ledger, prova, superfície pública, revalidação, revogação, cartão e Consumo)",
+      "assertion": "unit and integration suites pass",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/hosting test && pnpm --filter @aioson-play-online/core test && pnpm --filter @aioson-play-online/panel test"
+    },
+    {
+      "id": "C4",
+      "description": "Lado aioson-com (prova de posse e revalidação) e lado atendimento (motivos novos do gateway e reservationId) verdes",
+      "assertion": "cross-repository focused suites pass",
+      "binary": true,
+      "verification": "npm --prefix C:/dev/aioson-com run test -- tests/ai-gateway-proofs.test.ts tests/ai-gateway-revalidate-route.test.ts && node --test C:/dev/sistems/atentimento-pwa/tests/play-gateway-reasons.test.mjs"
+    },
+    {
+      "id": "RG-build",
+      "description": "Build de produção dos workspaces passa",
+      "assertion": "build exits 0",
+      "binary": true,
+      "verification": "pnpm build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "Migrations aplicam do zero: hosting 202609090001/202609100001/202609100002 num MariaDB descartável com o esquema conferido; aioson-com 20260910120000 levando o esquema anterior ao atual (migrate diff vazio — o histórico do aioson.com não aplica do zero, achado anterior à feature); core 0001..0025 do zero em MariaDB e Postgres descartáveis",
+      "assertion": "migrations apply cleanly",
+      "binary": true,
+      "verification": "node apps/hosting/scripts/harness-migrate-fresh.mjs --aioson-com=C:/dev/aioson-com && node apps/core/scripts/harness-migrate-fresh.mjs"
+    },
+    {
+      "id": "RG-boot",
+      "description": "hosting-api, hosting-ai e o core do Play em VPS sobem e respondem; o hosting-ai sem as variáveis da superfície pública não sobe e nomeia cada uma (AC-gic-33)",
+      "assertion": "app boots and responds",
+      "binary": true,
+      "verification": "node apps/hosting/scripts/harness-boot.mjs"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "No stack real (docker/hosting com hosting-ai + docker/dev-vps em modo VPS, Chromium com CDP em 9222): pela internet o gateway só expõe as rotas de app e só em HTTPS; o operador vê o Play em VPS no Consumo e pausa/retoma com confirmação; o dono reconecta a IA pelo cartão com prova de posse e volta a Ativa",
+      "assertion": "core happy-path e2e passes",
+      "binary": true,
+      "verification": "node apps/hosting/scripts/harness-public-probe.mjs && aioson browser:run . --script=.aioson/qa/walkthroughs/gateway-ia-central/operator-consumption.json --url=https://play.127-0-0-1.sslip.io:18443 --slug=gateway-ia-central --cdp=http://127.0.0.1:9222 && node apps/hosting/scripts/harness-public-probe.mjs --prepare-card=free-deck && aioson browser:run . --script=.aioson/qa/walkthroughs/gateway-ia-central/ai-platform-card.json --url=https://play.127-0-0-1.sslip.io:18443 --slug=gateway-ia-central --cdp=http://127.0.0.1:9222"
+    }
+  ]
+}

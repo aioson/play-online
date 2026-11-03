@@ -1,0 +1,189 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:bc9da225f7a0bf9f2a8b2481da40fe1064aad4984b36ceeedfbc48d098bf1760",
+  "feature_slug": "gateway-ia-central",
+  "agent": "product",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/prd-gateway-ia-central.md",
+    "sha256": "d97f43756a8eedd76ae08b36fcfca4d2d7c614111357eb37ac52c9ab6548f874"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Framing self-review in two passes. Pass 1 found the cross-repo dependencies implicit; pass 2 (operating the finished feature) found three failure paths without behavior: double charge during rollout, aioson.com outage at revalidation, and an orphan credential after a failed revocation. All four were repaired in the PRD before handoff. The VPS credential-extraction risk and the operator-equals-seller assumption are recorded as accepted or deferred with their owners. The prototype waiver is an owner decision.",
+  "findings": [
+    {
+      "id": "REVIEW-PRD-001",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The MVP depended on an aioson-com change (ownership proof) and possibly an atentimento-pwa change, but both were only implied inside fit rows and open questions.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "MVP scope now carries 'Dependências fora deste repositório': aioson-com mandatory, atentimento-pwa conditional on OQ-4."
+        }
+      ],
+      "impact": "Planner could sequence phases as if the feature were single-repo and discover the blocking dependency late.",
+      "recommendation": "Keep the dependency section; Planner orders the aioson-com proof before the VPS issuance phase.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "aioson-com delivery pace gates CAP-gic-remote-access."
+    },
+    {
+      "id": "REVIEW-PRD-002",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Enforcing metering inside the gateway could double-charge hosted clients whose published atendimento already reserves explicitly before generating, if the gateway ships before the app is updated.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/hosting/src/llm/gateway.ts",
+          "detail": "AiGateway.handle checks canGenerate but never reserves; the debit only happens through /ai/usage/reserve."
+        },
+        {
+          "type": "decision",
+          "detail": "C:/dev/sistems/atentimento-pwa/lib/squad-processor.ts reserves one unit before calling generate (published app behavior)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "Added RULE-gic-12 and extended AC-gic-09 to replay the published atendimento call sequence."
+        }
+      ],
+      "impact": "Paying hosted clients would lose half their allowance on rollout day.",
+      "recommendation": "Planner ships the metering change compatible with the published atendimento or releases both together.",
+      "alternatives": [
+        "Gateway holds a unit only when generate carries no live reservation reference",
+        "Require the reservation reference and release the atendimento update first"
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Mechanism choice stays open in OQ-4; AC-gic-09 is the acceptance guard."
+    },
+    {
+      "id": "REVIEW-PRD-003",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Ownership revalidation against aioson.com had no behavior for an aioson.com outage; a fail-closed reading would cut AI for every VPS client whenever aioson.com is down.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/done/play-online-cloud/prd-play-online-cloud.md",
+          "detail": "Precedent: hosted instances keep serving while the hosting mode is down."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "Added RULE-gic-13, BR-gic-10 and AC-gic-27; BR-gic-01 and AC-gic-03 now cover aioson.com unreachable at install."
+        }
+      ],
+      "impact": "A core outage would have become a platform-wide AI outage.",
+      "recommendation": "Only an explicit aioson.com answer (removed or transferred installation) revokes; transport failures retry.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "During a long aioson.com outage, a removed installation keeps AI until the next successful revalidation."
+    },
+    {
+      "id": "REVIEW-PRD-004",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A revocation that failed during uninstall left an orphan credential valid indefinitely, because nothing retried it and the installation itself stays registered.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/uninstall.ts",
+          "detail": "LifecycleUninstall records partial failures per step and continues; no revocation step exists today."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-09 and AC-gic-16 now require the revocation to be retried until the gateway confirms."
+        }
+      ],
+      "impact": "A copied credential from an uninstalled app would keep consuming the account allowance.",
+      "recommendation": "Keep retry-until-confirmed; the operator pause (AC-gic-18) remains the manual override.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Consumption between the failed revocation and the confirmed retry still counts against the account."
+    },
+    {
+      "id": "REVIEW-PRD-005",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "On a VPS the owner controls the app environment and can use the credential outside the app. This is inherent to serving AI to a machine the operator does not control.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "Owner chose on 2026-09-10 the central gateway for hosted and VPS Plays (D-eco-1 = A); every VPS option shares this property."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "Recorded as D6 and in Out of scope, bounded by allowance, extras, rate limit, per-operation caps and operator pause."
+        }
+      ],
+      "impact": "A subscribed client can spend their own allowance on prompts unrelated to customer service.",
+      "recommendation": "Accept as bounded; revisit only if abuse appears in the operator consumption list.",
+      "alternatives": [
+        "Bind credentials to a device key (mTLS), out of scope for this slice"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Operator LLM cost per client can exceed the value of its allowance for heavy prompts, since cost telemetry (G7) is deferred."
+    },
+    {
+      "id": "REVIEW-PRD-006",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The slice assumes the gateway operator is also the seller of the AI-enabled apps, because the aioson.com grants feed is scoped to the calling seller.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com/app/api/apps/ai/grants/route.ts lists grants with sellerAccountId = caller; AI extras checkout points to a single BUSINESS_KIT_URL in lib/ai-credit-grants.ts."
+        }
+      ],
+      "impact": "A third-party operator hosting another seller's AI app would never see that app's grants.",
+      "recommendation": "Keep multi-operator out of scope (G11); reopen with D-eco-2.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Only the official edition gets working AI allowances in this slice."
+    },
+    {
+      "id": "REVIEW-PRD-007",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "description": "The classifier recommended a prototype for two visible surfaces; the PRD had resolved prototype none on its own.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "Owner answered 2026-09-10: 'Seguir sem protótipo (Recomendado)'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "Prototype contract and D7 record the waiver; AC-gic-19..AC-gic-25 carry the states, confirmation modal, keyboard, text-not-color and i18n constraints."
+        }
+      ],
+      "impact": "Table layout details are decided during development instead of before review.",
+      "recommendation": "Dev follows the existing card and table components and the project identity.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "user",
+      "residual_risk": "Minor visual rework may surface at QA."
+    }
+  ],
+  "completed_at": "2026-09-10T19:30:00.000Z"
+}

@@ -1,0 +1,70 @@
+{
+  "name": "ai-platform-card",
+  "feature": "gateway-ia-central",
+  "url": "https://play.127-0-0-1.sslip.io:18443",
+  "timeout": 30000,
+  "boundary_wait": 15000,
+  "snapshot_lines": 60,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "PRÉ-CONDIÇÕES: a bancada de operator-consumption.json (docker/hosting com hosting-ai + docker/dev-vps com o play-image em modo VPS: PLAY_AI_GATEWAY_URL=https://ia.127-0-0-1.sslip.io, sem token de tenant, confiando na CA da borda), o free-deck instalado com a IA da plataforma e assinatura ativa, e a credencial dele revogada no gateway sem mexer no .env — o cartão fica em \"Sem credencial\". Para revogar, dentro do container do Play: ler PLAY_AI_CREDENTIAL de /opt/aioson/play-online/apps/free-deck/.env e fazer POST {credential} em https://ia.127-0-0-1.sslip.io/ai/credentials/revoke. O /login não redireciona uma sessão aberta: o roteiro entra de novo a cada replay."
+    },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "cliente.imagem@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 8000 },
+    { "do": "goto", "url": "/apps/free-deck", "note": "o detalhe do app instalado; o cartão fica ao lado do vínculo com o Auth" },
+    { "do": "expect", "text": "IA da plataforma", "exact": true, "ids": ["AC-gic-23"] },
+    { "do": "expect", "contains": "Sem credencial", "ids": ["AC-gic-23"] },
+    {
+      "do": "expect",
+      "contains": "Este app ainda não tem a credencial da IA da plataforma",
+      "ids": ["AC-gic-23"],
+      "note": "o estado vem com a causa em texto"
+    },
+    {
+      "do": "eval",
+      "expression": "['pac1.', 'pac2.', 'ia.127-0-0-1.sslip.io', 'hosting-api'].some((needle) => document.body.innerText.includes(needle))",
+      "equals": "false",
+      "ids": ["AC-gic-23"],
+      "note": "nenhuma credencial nem endereço do gateway aparece na tela do dono (RULE-gic-01)"
+    },
+    { "do": "click", "target": "role=button[name=\"Reconectar IA\"]", "ids": ["AC-gic-24"] },
+    { "do": "wait", "ms": 800, "note": "o verbo do modal arma 400 ms depois de o diálogo abrir" },
+    { "do": "expect", "text": "Reconectar IA — free-deck", "ids": ["AC-gic-24"] },
+    { "do": "expect", "contains": "reinicia o app com ela", "ids": ["AC-gic-24"], "note": "o modal avisa o reinício antes do verbo" },
+    { "do": "click", "target": "role=button[name=\"Cancelar\"]", "ids": ["AC-gic-24"] },
+    { "do": "wait", "ms": 1000 },
+    {
+      "do": "expect",
+      "contains": "Sem credencial",
+      "ids": ["AC-gic-24"],
+      "note": "cancelar não pede nada ao fornecedor e não reinicia o app"
+    },
+    { "do": "click", "target": "role=button[name=\"Reconectar IA\"]", "ids": ["AC-gic-24"] },
+    { "do": "wait", "ms": 800 },
+    {
+      "do": "click",
+      "target": "xpath=//button[@data-ai-platform-confirm]",
+      "ids": ["AC-gic-24", "AC-gic-07"],
+      "note": "num VPS o painel pede ao aioson.com a prova de posse com a sessão do dono e manda só a prova ao core; o core a troca por uma pac2 no gateway público e reinicia o app"
+    },
+    {
+      "do": "wait",
+      "text": "IA reconectada",
+      "timeout": 60000,
+      "ids": ["AC-gic-24"]
+    },
+    { "do": "expect", "contains": "O app foi reiniciado com a credencial nova", "ids": ["AC-gic-24"] },
+    { "do": "expect", "contains": "Ativa", "ids": ["AC-gic-24", "AC-gic-01"], "note": "de volta a Ativa, sem reinstalar" },
+    {
+      "do": "eval",
+      "expression": "['pac1.', 'pac2.', 'ia.127-0-0-1.sslip.io', 'hosting-api'].some((needle) => document.body.innerText.includes(needle))",
+      "equals": "false",
+      "ids": ["AC-gic-23"]
+    },
+    { "do": "snapshot" }
+  ]
+}

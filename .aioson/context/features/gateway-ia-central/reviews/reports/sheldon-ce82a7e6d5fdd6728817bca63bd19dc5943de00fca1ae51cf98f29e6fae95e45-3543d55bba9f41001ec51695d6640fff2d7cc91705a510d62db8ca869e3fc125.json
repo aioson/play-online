@@ -1,0 +1,487 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:ce82a7e6d5fdd6728817bca63bd19dc5943de00fca1ae51cf98f29e6fae95e45",
+  "feature_slug": "gateway-ia-central",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-gateway-ia-central.md",
+    "sha256": "a97e309747307485618518662363cc0b1ef482178d7dd211a5b6b9bc1662a65c"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent two-pass review, with a fresh-context adversarial reviewer checking every fit row against the code of three repos. Seven findings would have forced Planner to invent product behavior or violated .aioson/rules/security-baseline.md: proof replay across operators, undefined revalidation, no state x route semantics, unauthenticated VPS revocation with endless retry, AC-gic-05 contradicting the new rules, missing SEC-SBD-08/01 limits and no source for the account e-mail. All were repaired in place with stable IDs (RULE-gic-14..22, BR-gic-11..14, AC-gic-28..34, card state table, state x route matrix). Nine warnings on ambiguity, verifiability and citations were repaired as well. Two opportunities stay deferred. Classification stays MEDIUM; kind=prd and prototype:check are clean.",
+  "findings": [
+    {
+      "id": "SHD-001",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The ownership proof had no audience, single-use or app binding. Any holder could replay it to another operator's gateway within its lifetime, and each re-mint would retire the victim's working credential.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/hosting/src/llm/gateway.ts",
+          "detail": "issueAiCredential upserts per (tenant, app) and retires the previous credential."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-15 (single-use, operator audience, app, max lifetime, registered operators only), BR-gic-11 and AC-gic-06 now cover seven cases including wrong audience and reuse."
+        }
+      ],
+      "impact": "A third-party operator could spend or deny another account's AI.",
+      "recommendation": "Keep the audience-bound single-use proof as a hard dependency on aioson-com.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Depends on aioson-com implementing the operator registry correctly."
+    },
+    {
+      "id": "SHD-002",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Revalidation had no definition of lost ownership, no authorization model and no bound; aioson-com has no transfer path, only status and owner.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com/prisma/schema.prisma AiosonPlayInstallation carries status (default active) and ownerUserId; no transfer route exists."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-13 defines loss as status not active or owner mismatch, window configurable with a 24 h ceiling; aioson-com answers only the audience operator; AC-gic-17 tests the ceiling."
+        }
+      ],
+      "impact": "Two implementers would have built incompatible revalidation, and an open endpoint would allow ownership enumeration.",
+      "recommendation": "Planner picks the default window under the ceiling (OQ-1).",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "During a long aioson.com outage a removed installation keeps AI until revalidation succeeds (RULE-gic-13 by design)."
+    },
+    {
+      "id": "SHD-003",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Revocation, pause, inactive subscription and rate limit did not say which routes they cover, and today /ai/usage/* checks only the HMAC.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/hosting/src/api/server.ts",
+          "detail": "claimsOf in the /ai/usage/* handlers verifies the HMAC and never consults the credential registry."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "Normative state x route matrix (RULE-gic-14), D8 (settle/release/balance keep serving under pause, inactive subscription or rate limit), AC-gic-28 covering all 30 cells."
+        }
+      ],
+      "impact": "Revoked credentials could keep reading and settling; pause semantics for past deliveries were undefined.",
+      "recommendation": "Keep D8: pausing stops new AI, never forgets receipts.",
+      "alternatives": [
+        "Block settle while paused, at the cost of units held forever"
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None beyond the matrix itself."
+    },
+    {
+      "id": "SHD-004",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Nothing authenticated a VPS revocation (DELETE requires pts1), the directory removal deletes the credential, and revoking a missing row throws, so 'retry until confirmed' never ended.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/uninstall.ts",
+          "detail": "rm_install_dir removes the app directory holding the .env with PLAY_AI_CREDENTIAL; no revocation step exists."
+        },
+        {
+          "type": "code",
+          "path": "apps/hosting/src/llm/gateway.ts",
+          "detail": "revokeAiCredential uses update, which fails for a missing row."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-09 now revokes by presenting the credential itself, treats not-found or already-revoked as confirmation, retries up to 24 h then gives up with an audit entry; also covers failed or cancelled installs (BR-gic-12, BR-gic-14, AC-gic-16)."
+        }
+      ],
+      "impact": "Orphan credentials would stay valid and the retry loop would spin forever.",
+      "recommendation": "Planner captures the credential before removing the directory.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "After 24 h without confirmation only the operator pause stops the orphan credential."
+    },
+    {
+      "id": "SHD-005",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "AC-gic-05 promised hosted calls 'as before' while RULE-gic-04/06/07 change hosted behavior, and the existing tests build the gateway without a ledger, so the regression evidence could not catch it.",
+      "evidence": [
+        {
+          "type": "test",
+          "path": "apps/hosting/tests/llm-gateway.test.ts",
+          "detail": "The gateway under test is built without the usage dependency.",
+          "command": "pnpm --filter @aioson-play-online/hosting test",
+          "status": "not_run"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-08 and AC-gic-05 now keep the hosted issuance path and apply the new rules to both paths; RULE-gic-04 and AC-gic-08 make a gateway without ledger refuse generate."
+        }
+      ],
+      "impact": "QA would have approved a regression suite that never exercised metering.",
+      "recommendation": "Run the hosted regression with the ledger wired.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "qa",
+      "residual_risk": "None once AC-gic-05 evidence runs with the ledger."
+    },
+    {
+      "id": "SHD-006",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The PRD violated .aioson/rules/security-baseline.md: the auth-adjacent issuance endpoint had no per-IP and per-identifier limit or uniform errors (SEC-SBD-08), and input limits were not declared (SEC-SBD-01); re-issuing a credential would also reset a per-credential rate limit.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/rules/security-baseline.md",
+          "detail": "SEC-SBD-08 requires per-IP and per-identifier limits, uniform errors and backoff; SEC-SBD-01 requires declared server-side limits with negative tests."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-15, RULE-gic-16, AC-gic-15 keyed by (installation, app) and surviving re-issue, AC-gic-30 and AC-gic-31."
+        }
+      ],
+      "impact": "A rule outranking the PRD would have failed at QA.",
+      "recommendation": "Planner sets default limit values (OQ-2).",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Limit values are still to be chosen."
+    },
+    {
+      "id": "SHD-007",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The operator list promised the account e-mail, but VPS credentials carry only an account id and no table stores e-mail outside hosted tenants; choosing the source moves personal data to the operator.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/hosting/prisma/migrations/0001_tenant_directory/migration.sql",
+          "detail": "Only hosted tenants store the account e-mail."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "D9 and AC-gic-19: e-mail from the tenant directory (hosted) or from the aioson.com proof only when the target operator is the app seller; otherwise the account id is shown."
+        }
+      ],
+      "impact": "A spoofable body field or an unconditional claim would leak e-mails to non-seller operators.",
+      "recommendation": "Keep D9; the owner can override it before Planner.",
+      "alternatives": [
+        "Always show account id plus installation label, never e-mail"
+      ],
+      "confidence": "medium",
+      "owner": "user",
+      "residual_risk": "Privacy trade-off applied as a default, surfaced to the owner at handoff."
+    },
+    {
+      "id": "SHD-008",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Row granularity was undefined while balance and pause are per (account, app) and location is per credential; the registry is unique per (tenant, app) and VPS has no tenant.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/hosting/prisma/migrations/202609090001_app_ai_service/migration.sql",
+          "detail": "app_ai_credentials requires tenant_slug and is unique on (tenant_slug, app_slug)."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-18 (one credential per installation and app), AC-gic-19 (one row per account and app listing installations), AC-gic-34."
+        }
+      ],
+      "impact": "Re-issuing on one VPS could have killed another installation of the same account.",
+      "recommendation": "Planner adapts the registry key.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Registry migration must keep hosted credentials valid (RULE-gic-08)."
+    },
+    {
+      "id": "SHD-009",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Owner card states did not match between AC-gic-23 and AC-gic-24, lacked exhausted, left 'não vinculada' undefined, offered restart where it could not help, and would show 'sem assinatura' for apps without AI.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "New 'Estados do cartão' table maps each state to its cause and action; the card appears only for apps the operator serves; 'Verificar de novo' replaces restart when the credential exists; 'Assine' reuses the catalog subscribe_url."
+        }
+      ],
+      "impact": "Dev would have invented state mapping and the owner would restart apps for no reason.",
+      "recommendation": "Use the table as the single source for the card copy.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None."
+    },
+    {
+      "id": "SHD-010",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "New denial reasons were missing from the gateway type and the app contract doc, and the published atendimento maps unknown reasons to unavailable, so the 'IA pausada pelo fornecedor' flow depended on an unlisted change.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/hosting/src/llm/gateway.ts",
+          "detail": "GatewayDenialReason has no operator_suspended or rate_limited."
+        },
+        {
+          "type": "decision",
+          "detail": "C:/dev/sistems/atentimento-pwa/lib/ai-usage.ts maps unknown reasons to unavailable."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "Dependencies list the atentimento-pwa change and the contract doc update; the matrix note fixes HTTP statuses (429 for rate_limited)."
+        }
+      ],
+      "impact": "Clients would see a generic error instead of the paused state.",
+      "recommendation": "Ship the atendimento mapping in the same wave.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Cross-repo release coordination."
+    },
+    {
+      "id": "SHD-011",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "D4 claimed third-party apps stay out 'without a new rule', which only held by accident of the per-seller feed and inactive default balances.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com/app/api/apps/ai/grants/route.ts scopes grants to the calling seller; IF-04 asks for a per-installation feed."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-17 (operator-declared app list, entitlement only from this operator's feed), BR-gic-13, AC-gic-29; D4 rewritten."
+        }
+      ],
+      "impact": "The operator would pay LLM cost for other sellers' apps as soon as the feed changed.",
+      "recommendation": "Keep the list as operator configuration in this slice.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "No UI to edit the list (explicitly out of scope)."
+    },
+    {
+      "id": "SHD-012",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Issuance runs inside the wizard advance with no timeout, the owner token is absent at advance, and failed or cancelled installs leave live credentials.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/install-wizard/wizard-router.ts",
+          "detail": "requestAiCredential fetch has no timeout and runs before the install pipeline."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/install-wizard/install-runner.ts",
+          "detail": "A failed or cancelled install does not revoke an issued credential."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-21, RULE-gic-22, AC-gic-03 with a hanging server case, BR-gic-12."
+        }
+      ],
+      "impact": "A hanging internet dependency would stall installs.",
+      "recommendation": "Planner fetches the proof while the owner session is present.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "None beyond choosing the timeout value."
+    },
+    {
+      "id": "SHD-013",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Internet exposure hardening was unstated: the edge serves port 80 without redirect, the hosting API shares a process with the Docker socket, pts1 never expires, hosted pac1 become internet-usable, and both derive from a key that accepts 16 characters.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "docker/hosting/edge.json",
+          "detail": "Port 80 is served without an HTTPS redirect."
+        },
+        {
+          "type": "artifact",
+          "path": "docker/hosting/docker-compose.yml",
+          "detail": "hosting-api mounts the Docker socket and has no published port today."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-19, AC-gic-02, AC-gic-32, D6 extended to hosted owners, OQ-6 on a dedicated signing root."
+        }
+      ],
+      "impact": "Credentials could leak over plain HTTP, and the public surface could reach lifecycle capabilities.",
+      "recommendation": "Planner decides the process topology that satisfies RULE-gic-19.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Signing-root change is a Planner decision with a migration constraint."
+    },
+    {
+      "id": "SHD-014",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "RULE-gic-12 named a single atendimento version in use, while VPS installations stay on whatever version they installed.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "RULE-gic-12 and AC-gic-09 now cover every published atendimento version that already uses the gateway."
+        }
+      ],
+      "impact": "Older VPS installs would be double-charged.",
+      "recommendation": "Replay each published call sequence in the integration test.",
+      "alternatives": [
+        "Define a minimum app version and refuse older ones"
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "None."
+    },
+    {
+      "id": "SHD-015",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Several ACs could not distinguish success from failure: unbounded revalidation window, a fixed-minute rate window, the MVP 'item 1 not without item 2' line with no AC, inspection-only secret checks, and 'cinco casos' listing four.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "AC-gic-17 ceiling, AC-gic-15 configurable window, AC-gic-33 for the MVP gate, canary values in AC-gic-07/20/32, seven explicit cases in AC-gic-06."
+        }
+      ],
+      "impact": "QA would have had to guess thresholds.",
+      "recommendation": "None further.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "qa",
+      "residual_risk": "None."
+    },
+    {
+      "id": "SHD-016",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Citations and wording drifted: RULE-gic-01 cited RULE-cloud-05 (isolation), RULE-gic-02 read RULE-cloud-06 loosely, RULE-gic-13 lacked RULE-cloud-07, and 'Conexões LLM › Consumo' contradicted 'no new navigation'.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/done/play-online-cloud/prd-play-online-cloud.md",
+          "detail": "RULE-cloud-05 is instance isolation; RULE-cloud-07 is instances serving while hosting is down; the Vision states anyone can operate the component."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "Sources corrected; Consumo is a section of the existing screen with no new menu item."
+        }
+      ],
+      "impact": "Traceability only.",
+      "recommendation": "None further.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None."
+    },
+    {
+      "id": "SHD-017",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Opportunity adopted: the owner card in 'Sem assinatura do app' reuses the catalog subscribe_url, closing the gap in the approved 'install before subscribing' flow where the owner had no path to subscribe.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/play-online-vps-catalog.md",
+          "detail": "Catalog rows already carry subscribe_url for PAID apps."
+        }
+      ],
+      "impact": "Removes a dead end in an approved flow at almost no cost.",
+      "recommendation": "Keep.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None."
+    },
+    {
+      "id": "SHD-018",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Opportunity deferred: notify the operator when a client exhausts the allowance or keeps hitting the rate limit, instead of relying on the operator opening the Consumo section.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-gateway-ia-central.md",
+          "detail": "CAP-gic-operator-usage gives a pull-only view."
+        }
+      ],
+      "impact": "Operator reacts later to abuse or churn signals.",
+      "recommendation": "Revisit after the first weeks of real consumption data.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Abuse detection stays manual in this slice."
+    },
+    {
+      "id": "SHD-019",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The aioson-com dependency grew from 'issue a proof' to an operator registry, single-use audience-bound proofs, uniform refusals, audience-scoped revalidation and conditional e-mail claims; CAP-gic-remote-access for VPS cannot ship before it.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-com has no operator registry and no transfer path; lib/product-entitlements.ts offers the Ed25519 signing mechanism to reuse."
+        }
+      ],
+      "impact": "Delivery pace of the VPS path depends on another repository.",
+      "recommendation": "Planner sequences the aioson-com phase first and keeps the hosted-path hardening independent of it.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Cross-repo schedule risk."
+    }
+  ],
+  "completed_at": "2026-09-10T21:00:00.000Z"
+}
