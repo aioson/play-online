@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { ensureDockerNetwork } from '../../docker/network.js';
 import { DockerResourceSnapshotReader } from '../../maintenance/resource-snapshot.js';
+import { AppIsolationService } from '../../app-runtime/migration-service.js';
 import { actorAuditMetadata, protectedProcedure, requireActorUserId, router } from '../trpc.js';
 
 const enableInput = z.object({
@@ -15,13 +16,21 @@ const enableInput = z.object({
 });
 
 export const runtimesRouter = router({
+  isolationStatus: protectedProcedure.query(({ ctx }) => new AppIsolationService(ctx.services).status()),
+  isolationResume: protectedProcedure.mutation(async ({ ctx }) => {
+    const result = await new AppIsolationService(ctx.services).resume();
+    if (result.ready) await ctx.services.resurrect.resurrect({ actorUserId: requireActorUserId(ctx) });
+    return result;
+  }),
   dockerHealth: protectedProcedure
     .input(dockerRuntimeHealthInputSchema)
     .query(async ({ ctx, input }) => {
       return ctx.services.dockerRuntime.check({
         networkName: input.networkName,
         volumeRoot: input.volumeRoot,
-        caddyAdminUrl: ctx.services.caddy ? 'http://127.0.0.1:2019/config/' : undefined,
+        // Caddy's local admin is a private Unix socket. The authenticated
+        // installation health probe checks it through the normal admin client.
+        caddyAdminUrl: undefined,
       });
     }),
 

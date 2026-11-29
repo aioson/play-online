@@ -2,14 +2,8 @@
 //
 // Os quatro processos que um VPS instalado tem como units do systemd
 // (`aioson-play-online.service`, `aioson-panel.service`, `aioson-portal.service`
-// e `caddy.service`) aqui são processos do PM2 — e do **mesmo** daemon PM2 em
-// que os apps instalados vivem.
-//
-// Esse compartilhamento não é economia: o core fala com o PM2 pelo IPC do
-// pacote `pm2` (`apps/core/src/pm2-wrapper/client.ts`), e o cliente encontra o
-// daemon pelo `PM2_HOME`. Com dois daemons, o core instalaria apps num
-// supervisor que ninguém observa e o `pm2 list` do container mostraria metade
-// do sistema. O `PM2_HOME` é fixado no Dockerfile, uma vez, para todos.
+// e `caddy.service`) use the private platform supervisor. Installed apps use
+// the root broker's separate supervisor and always cross the setpriv boundary.
 
 const SRC = '/opt/aioson/play-online-src';
 const ROOT = process.env.AIOSON_PLAY_ONLINE_ROOT || '/opt/aioson/play-online';
@@ -24,6 +18,7 @@ const PORTAL_PORT = process.env.PORTAL_PORT || '3100';
 // Os limites que o produto já usa para os apps instalados (AC-RC-06). Painel e
 // portal são Next em produção e cabem com folga; o core é uma API Fastify.
 const DEFAULT_MAX_MEMORY = '512M';
+const RESTART_POLICY = { restart_delay: 2000, min_uptime: 5000, max_restarts: 15 };
 
 /**
  * O servidor standalone do Next lê `HOSTNAME` para decidir onde ligar.
@@ -43,9 +38,27 @@ const NEXT_BIND_ADDRESS = '0.0.0.0';
 module.exports = {
   apps: [
     {
+      name: 'app-runtime',
+      ...RESTART_POLICY,
+      exec_mode: 'fork',
+      script: '/usr/local/lib/aioson/app-runtime/broker.cjs',
+      args: ['--root', ROOT],
+      cwd: '/',
+      instances: 1,
+      autorestart: true,
+      env: { NODE_OPTIONS: '', LD_PRELOAD: '' },
+    },
+    {
       // A API interna em 127.0.0.1:5181 — o mesmo `dist/api/server-boot.js` que
       // o unit do systemd executa num VPS.
       name: 'core-api',
+      ...RESTART_POLICY,
+      exec_mode: 'fork',
+      out_file: `${ROOT}/logs/platform/core-api-out.log`,
+      error_file: `${ROOT}/logs/platform/core-api-error.log`,
+      uid: 'aioson',
+      gid: 'aioson',
+      env: { HOME: `${ROOT}/.platform-home` },
       script: `${SRC}/apps/core/dist/api/server-boot.js`,
       cwd: ROOT,
       instances: 1,
@@ -56,12 +69,18 @@ module.exports = {
     },
     {
       name: 'panel',
+      ...RESTART_POLICY,
+      exec_mode: 'fork',
+      out_file: `${ROOT}/logs/platform/panel-out.log`,
+      error_file: `${ROOT}/logs/platform/panel-error.log`,
+      uid: 'aioson',
+      gid: 'aioson',
       script: `${SRC}/apps/panel/.next/standalone/apps/panel/server.js`,
       // O `cwd` é o diretório do bundle standalone, não o do código-fonte: é ao
       // lado do `server.js` que o Next procura `.next/static` e `public/`, que a
       // imagem copia para lá em tempo de build.
       cwd: `${SRC}/apps/panel/.next/standalone/apps/panel`,
-      env: { PORT: PANEL_PORT, HOSTNAME: NEXT_BIND_ADDRESS },
+      env: { PORT: PANEL_PORT, HOSTNAME: NEXT_BIND_ADDRESS, HOME: `${ROOT}/.platform-home` },
       instances: 1,
       autorestart: true,
       max_memory_restart: DEFAULT_MAX_MEMORY,
@@ -70,9 +89,15 @@ module.exports = {
     },
     {
       name: 'portal',
+      ...RESTART_POLICY,
+      exec_mode: 'fork',
+      out_file: `${ROOT}/logs/platform/portal-out.log`,
+      error_file: `${ROOT}/logs/platform/portal-error.log`,
+      uid: 'aioson',
+      gid: 'aioson',
       script: `${SRC}/apps/portal/.next/standalone/apps/portal/server.js`,
       cwd: `${SRC}/apps/portal/.next/standalone/apps/portal`,
-      env: { PORT: PORTAL_PORT, HOSTNAME: NEXT_BIND_ADDRESS },
+      env: { PORT: PORTAL_PORT, HOSTNAME: NEXT_BIND_ADDRESS, HOME: `${ROOT}/.platform-home` },
       instances: 1,
       autorestart: true,
       max_memory_restart: DEFAULT_MAX_MEMORY,
@@ -81,6 +106,9 @@ module.exports = {
     },
     {
       name: 'caddy',
+      ...RESTART_POLICY,
+      uid: 'caddy',
+      gid: 'aioson',
       script: '/usr/local/bin/caddy',
       // Binário nativo: sem isto o PM2 tentaria executá-lo com o Node.
       interpreter: 'none',

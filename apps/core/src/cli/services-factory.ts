@@ -2,14 +2,16 @@ import { PrismaClient } from '@prisma/client';
 
 import { buildServices, type AppServices, type BuildServicesOptions } from '../api/services.js';
 import { HttpCaddyAdminClient } from '../caddy/index.js';
-import { createPm2Client } from '../pm2-wrapper/client.js';
+import { AppRuntimeClient } from '../app-runtime/client.js';
+import { AppRuntimePm2Client } from '../app-runtime/pm2-client.js';
+import { IsolatedScriptRunner } from '../app-runtime/script-runner.js';
+import { AppEnvironmentStore, IsolatedTarExtractor } from '../app-runtime/environment.js';
 import type { CliConfig } from './config.js';
 import { LocalSourceDownloader } from './runners/local-source-downloader.js';
 import { TarExtractor } from './runners/tar-extractor.js';
 
-// Builds the production services bundle for the CLI: real Prisma + real PM2
-// daemon + local-source Downloader (Phase 5 will add HTTPS marketplace) +
-// tar-based Extractor + (Phase 2) Caddy admin client.
+// CLI and API share this composition. App execution and filesystem access go
+// through the isolated broker; the core never connects to privileged PM2 IPC.
 
 export interface CliServicesHandle {
   services: AppServices;
@@ -21,9 +23,23 @@ export async function buildCliServices(config: CliConfig): Promise<CliServicesHa
   const prisma = new PrismaClient({
     datasourceUrl: config.databaseUrl,
   });
-  const pm2 = await createPm2Client();
+  const runtime = new AppRuntimeClient({
+    root: config.installRoot,
+    socketPath: process.env['AIOSON_APP_RUNTIME_SOCKET'],
+    resolveApp: async (slug) => {
+      const app = await prisma.app.findUnique({ where: { slug }, select: { id: true, slug: true } });
+      return app ? { appId: app.id.toString(), slug: app.slug } : null;
+    },
+  });
+  const pm2 = new AppRuntimePm2Client(runtime);
 
-  const services = buildServices(buildCliServicesOptions(config, { prisma, pm2Client: pm2 }));
+  const services = buildServices({
+    ...buildCliServicesOptions(config, { prisma, pm2Client: pm2 }),
+    runtime,
+    scripts: new IsolatedScriptRunner(runtime),
+    envWriter: new AppEnvironmentStore(runtime),
+    extractor: new IsolatedTarExtractor(runtime),
+  });
 
   return {
     services,
@@ -40,6 +56,7 @@ export function buildCliServicesOptions(
   clients: Pick<BuildServicesOptions, 'prisma' | 'pm2Client'>,
 ): BuildServicesOptions {
   const buildOpts: BuildServicesOptions = {
+    internalApiSecret: config.internalApiSecret,
     prisma: clients.prisma,
     pm2Client: clients.pm2Client,
     installRoot: config.installRoot,

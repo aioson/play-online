@@ -12,8 +12,8 @@
 
 [Unit]
 Description=AIOSON Play Online — internal API
-After=network-online.target mariadb.service postgresql.service caddy.service
-Wants=network-online.target caddy.service
+After=network-online.target mariadb.service postgresql.service caddy.service aioson-app-runtime.service
+Wants=network-online.target caddy.service aioson-app-runtime.service
 
 [Service]
 Type=simple
@@ -21,6 +21,7 @@ User=aioson
 Group=aioson
 WorkingDirectory=/opt/aioson/play-online
 EnvironmentFile=/opt/aioson/play-online/.env
+Environment=HOME=/opt/aioson/play-online/.platform-home
 
 # Run the compiled API bootstrap. `dist/api/server-boot.js` loads the .env,
 # wires production services and boots Fastify + tRPC (server.js only exports).

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { PendingDeliveryStore } from '../../delivery/pending-delivery-store.js';
+import { openGitHubToken } from '../../lifecycle/github-token-crypto.js';
 import { protectedProcedure, router } from '../trpc.js';
 import type { Context } from '../trpc.js';
 
@@ -37,16 +38,38 @@ function pendingDeliveryStore(ctx: Context): PendingDeliveryStore {
  * VPS, and the Projects channel publishes a checksum-verified artifact instead
  * of pulling the branch. The guard that enforces it lives at the call site.
  */
-async function resolveGitCredentials(ctx: Context): Promise<{
+async function resolveGitCredentials(ctx: Context, slug: string): Promise<{
   accessToken?: string;
   sshKeyPath?: string;
 }> {
-  const ghConn = await ctx.services.prisma.gitHubConnection.findFirst();
-  const accessToken = ghConn?.accessToken;
+  // The pull really uses this token now (SF-canal-repositorio-08). First the account
+  // that installed the app, which is the one that sees its repository; when it is
+  // gone, the account the owner chose, the same rule as the panel's
+  // `getGitHubAccessToken`. Never an account picked by accident (SF-canal-repositorio-12).
+  const app = await ctx.services.prisma.app.findUnique({ where: { slug }, select: { manifestSnapshot: true } });
+  const installedBy = (app?.manifestSnapshot as { githubLogin?: unknown } | null | undefined)?.githubLogin;
+  const installer =
+    typeof installedBy === 'string'
+      ? await ctx.services.prisma.gitHubConnection.findFirst({ where: { githubLogin: installedBy } })
+      : null;
+  const ghConn =
+    installer ??
+    (await ctx.services.prisma.gitHubConnection.findFirst({
+      where: { isActive: true },
+      orderBy: { connectedAt: 'desc' },
+    }));
+  const accessToken = ghConn ? openGitHubToken(ghConn.accessToken, process.env.INTERNAL_API_SECRET) : null;
   if (accessToken) return { accessToken };
   if (!ctx.services.sshKeyManager) return {};
-  const keyInfo = await ctx.services.sshKeyManager.ensureKeyPair(ctx.services.installRoot);
-  return { sshKeyPath: keyInfo.keyPath };
+  try {
+    const keyInfo = await ctx.services.sshKeyManager.ensureKeyPair(ctx.services.installRoot);
+    return { sshKeyPath: keyInfo.keyPath };
+  } catch (err) {
+    // No account and no way to make a key (no `ssh-keygen` on this host): a public
+    // repository still pulls, and a private one ends in the deploy's own git error.
+    console.warn(`[deploy] no SSH key: ${err instanceof Error ? err.message : String(err)}`);
+    return {};
+  }
 }
 
 export const deployRouter = router({
@@ -58,7 +81,7 @@ export const deployRouter = router({
         return { ok: false as const, errorMessage: 'deploy service not configured' };
       }
 
-      const credentials = await resolveGitCredentials(ctx);
+      const credentials = await resolveGitCredentials(ctx, input.slug);
 
       return deploy.deploy({
         slug: input.slug,

@@ -25,7 +25,7 @@ import {
 } from './connection-tester.js';
 import { detectDatabaseRequirement, type DatabaseRequirement } from './database-requirement.js';
 import { readAppliedMigrations, type AppliedMigrationsReader } from './applied-migrations.js';
-import { migrationFolders, pendingMigrations, runAppMigrations } from './migration-runner.js';
+import { isolatedMigrationFolders, pendingMigrations, runAppMigrations } from './migration-runner.js';
 import {
   NameConflictError,
   planNames,
@@ -182,6 +182,7 @@ export type UninstallDatabaseOutcome =
   | { kind: 'none'; removed: false };
 
 export interface AppDatabaseServiceDeps {
+  runtime?: import('../app-runtime/client.js').AppRuntimeClient;
   prisma: PrismaClient;
   provisioner: PlayServerProvisioner;
   audit: AuditLogger;
@@ -336,6 +337,106 @@ export class AppDatabaseService {
   }
 
   /**
+   * The database of a Repository install (SF-canal-repositorio-07): the plan of
+   * "Criar banco", with a user that may only touch this database. `null` when
+   * the Play cannot hold it here; the app page offers the owner the rest. A name
+   * already taken is an error, never a database reused in silence.
+   */
+  async provisionForRepository(input: { appId: bigint; slug: string; installDir: string; actorUserId: string }): Promise<{ databaseUrl: string } | null> {
+    const files = await readInstalledFiles(input.installDir, this.deps.envWriter, this.deps.runtime);
+    const requirement = detectDatabaseRequirement({ prismaSchema: files.schema, envExample: files.envExample });
+    const decision = await this.decidePlan(requirement.needed ? requirement : { ...requirement, needed: true });
+    if (decision.plan !== 'play_server' && decision.plan !== 'managed_server') return null;
+    const target = await this.target({ plan: decision.plan, ...(decision.serverKey ? { serverKey: decision.serverKey } : {}) });
+    const provisioned = await this.provision({ appId: input.appId, slug: input.slug, actorUserId: input.actorUserId, trigger: 'repository_install' }, target);
+    return { databaseUrl: provisioned.databaseUrl };
+  }
+
+  /**
+   * A Repository install from before SF-canal-repositorio-07: `app_<slug>` with the
+   * Play's own user and password in the app's `.env`. The app gets a user that may
+   * only touch that database, and the data stays. MySQL and MariaDB only: on
+   * PostgreSQL the tables belong to the Play's role, and moving them needs a
+   * connection to that database, which this one is not.
+   */
+  async adoptRepositoryDatabase(input: { slug: string; actorUserId: string }): Promise<{ adopted: boolean }> {
+    const app = await this.findApp(input.slug);
+    const play = this.playTarget();
+    if (!app?.repositoryDatabase || !play || play.provider === 'postgresql') return { adopted: false };
+
+    // Only the very credential that channel wrote. The same name on another server,
+    // or a user the owner set, is the owner's connection: never overwritten.
+    const envPath = join(app.installDir, '.env');
+    const env = (await readEnvFile(envPath, this.deps.envWriter).catch(() => null))?.values ?? {};
+    const url = env['DATABASE_URL'] ?? '';
+    if (databaseNameOf(url) !== app.repositoryDatabase || !this.deps.provisioner.usesPlayCredential(url)) return { adopted: false };
+
+    const capability = await this.deps.provisioner.checkPlayServerCapability();
+    if (!capability.available) return { adopted: false };
+
+    const names = { database: app.repositoryDatabase, username: planNames(app.slug, capability.engine).username };
+    // This .env still holds the Play's password, so an earlier boot died halfway: a
+    // user or a row may be left over from it, and neither is in use.
+    await this.deps.prisma.appDatabase.deleteMany({ where: { appId: app.id } });
+    await this.deps.provisioner.dropUser(names.username);
+    const created = await this.deps.provisioner.createUserForDatabase(names);
+    let row: { id: bigint } | null = null;
+    try {
+      row = await this.deps.prisma.appDatabase.create({
+        data: {
+          appId: app.id,
+          kind: 'play_server',
+          engine: created.engine,
+          databaseName: names.database,
+          username: names.username,
+          host: created.host,
+          port: created.port,
+        },
+        select: { id: true },
+      });
+      await this.requireEnvWriter().write({ path: envPath, values: { ...env, DATABASE_URL: created.databaseUrl } });
+    } catch (err) {
+      // The app keeps working as it was, and the next boot tries again. The user
+      // goes, the database stays: it holds the app's data.
+      if (row) await this.deps.prisma.appDatabase.delete({ where: { id: row.id } }).catch(() => undefined);
+      await this.deps.provisioner.dropUser(names.username).catch(() => undefined);
+      throw err;
+    }
+    this.deps.audit.log({
+      appId: app.id,
+      appSlug: app.slug,
+      action: 'app_database_create',
+      actorUserId: input.actorUserId,
+      result: 'success',
+      metadata: { database: names.database, engine: created.engine, kind: 'play_server', trigger: 'repository_adoption' },
+    });
+    return { adopted: true };
+  }
+
+  /**
+   * `_` is a wildcard in a database-level grant, so every user created before the
+   * name was escaped also reached the databases its name matches: the user of
+   * `foo-bar` reached `aioson_app_fooxbar`. Runs at boot, and finds nothing the next time.
+   */
+  async narrowDatabaseGrants(): Promise<number> {
+    const rows = await this.deps.prisma.appDatabase.findMany({
+      where: { kind: { in: ['play_server', 'installed_server'] } },
+      select: { kind: true, engine: true, databaseName: true, username: true },
+    });
+    let narrowed = 0;
+    for (const row of rows) {
+      if (row.engine === 'postgresql') continue;
+      try {
+        const provisioner = row.kind === 'installed_server' ? await this.requireServers().provisioner(serverKeyOf(row.engine)) : this.deps.provisioner;
+        if (await provisioner.narrowGrant({ database: row.databaseName, username: row.username })) narrowed += 1;
+      } catch {
+        // A server that is down now: the next boot tries again.
+      }
+    }
+    return narrowed;
+  }
+
+  /**
    * Records the external connection an install received (kind `external`): the
    * app page shows it, and the uninstall knows never to drop it (RULE-bda-07).
    * Nothing is created on any server.
@@ -371,9 +472,9 @@ export class AppDatabaseService {
   async status(slug: string): Promise<AppDatabaseStatus | null> {
     const app = await this.findApp(slug);
     if (!app) return null;
-    const files = await readInstalledFiles(app.installDir);
+    const files = await readInstalledFiles(app.installDir, this.deps.envWriter, this.deps.runtime);
     const requirement = detectDatabaseRequirement({ prismaSchema: files.schema, envExample: files.envExample });
-    const hasMigrations = files.schema !== null && migrationsPresent(app.installDir);
+    const hasMigrations = files.schema !== null && await migrationsPresent(app.installDir, this.deps.runtime);
     const found = await this.currentDatabase(app, files.env);
     if (found) {
       const migrations = hasMigrations ? await this.migrationState(app, files.env, found) : null;
@@ -441,7 +542,7 @@ export class AppDatabaseService {
     }
 
     const envPath = join(app.installDir, '.env');
-    const nextEnv = { ...((await readEnvFile(envPath))?.values ?? {}), DATABASE_URL: provisioned.databaseUrl };
+    const nextEnv = { ...((await readEnvFile(envPath, this.deps.envWriter))?.values ?? {}), DATABASE_URL: provisioned.databaseUrl };
     const migrated = await this.migrate(app, nextEnv, input.actorUserId, provisioned.databaseName);
     if (!migrated.ok) {
       await provisioned.remove().catch(() => undefined);
@@ -464,7 +565,7 @@ export class AppDatabaseService {
   async applyMigrations(input: { slug: string; actorUserId: string }): Promise<AppDatabaseChangeResult> {
     const app = await this.findApp(input.slug);
     if (!app) return { ok: false, reason: 'not_found', message: `app '${input.slug}' not found` };
-    const env = (await readEnvFile(join(app.installDir, '.env')))?.values ?? {};
+    const env = (await readEnvFile(join(app.installDir, '.env'), this.deps.envWriter))?.values ?? {};
     const databaseUrl = env['DATABASE_URL'];
     if (!databaseUrl) return { ok: false, reason: 'no_database', message: 'this app has no DATABASE_URL' };
     if (!existsSync(join(app.installDir, 'prisma', 'schema.prisma'))) {
@@ -484,7 +585,7 @@ export class AppDatabaseService {
     if (!app) return 'not_found';
     const status = await this.status(input.slug);
     if (!status?.canConnectExternal) return 'not_offered';
-    const files = await readInstalledFiles(app.installDir);
+    const files = await readInstalledFiles(app.installDir, this.deps.envWriter, this.deps.runtime);
     const requirement = detectDatabaseRequirement({ prismaSchema: files.schema, envExample: files.envExample });
     return this.testExternalConnection(input.url, { appEngine: requirement.engine, rateKey: `app:${app.slug}` });
   }
@@ -504,7 +605,7 @@ export class AppDatabaseService {
     if (!status?.canConnectExternal) {
       return { ok: false, reason: 'play_server_available', message: "the Play's own server serves this app; create its database instead" };
     }
-    const files = await readInstalledFiles(app.installDir);
+    const files = await readInstalledFiles(app.installDir, this.deps.envWriter, this.deps.runtime);
     const requirement = detectDatabaseRequirement({ prismaSchema: files.schema, envExample: files.envExample });
     const tested = await this.testExternalConnection(input.url, { appEngine: requirement.engine, rateKey: `app:${app.slug}` });
     if (!tested.ok) return { ok: false, reason: tested.reason, message: `database connection test failed: ${tested.reason}` };
@@ -538,7 +639,7 @@ export class AppDatabaseService {
   async registerUnrecorded(input: { slug: string; actorUserId: string }): Promise<AppDatabaseChangeResult> {
     const app = await this.findApp(input.slug);
     if (!app) return { ok: false, reason: 'not_found', message: `app '${input.slug}' not found` };
-    const files = await readInstalledFiles(app.installDir);
+    const files = await readInstalledFiles(app.installDir, this.deps.envWriter, this.deps.runtime);
     const found = await this.currentDatabase(app, files.env);
     const url = files.env['DATABASE_URL'];
     if (!found || !url) return { ok: false, reason: 'no_database', message: 'this app has no DATABASE_URL' };
@@ -603,7 +704,7 @@ export class AppDatabaseService {
       await this.removeRepositoryDatabase(input, app.repositoryDatabase);
       return { kind: 'play_server', name: app.repositoryDatabase, removed: true, dumpFiles };
     }
-    const env = app ? ((await readEnvFile(join(app.installDir, '.env')).catch(() => null))?.values ?? {}) : {};
+    const env = app ? ((await readEnvFile(join(app.installDir, '.env'), this.deps.envWriter).catch(() => null))?.values ?? {}) : {};
     const connection = unrecordedConnection(env);
     return connection ? { kind: 'external', name: connection.name, removed: false } : { kind: 'none', removed: false };
   }
@@ -634,7 +735,7 @@ export class AppDatabaseService {
     if (!url) return null;
     const applied = await (this.deps.readAppliedMigrations ?? readAppliedMigrations)(url);
     if (applied === null) return null;
-    return { appliedCount: applied.length, pendingMigrations: pendingMigrations(migrationFolders(app.installDir), applied) };
+    return { appliedCount: applied.length, pendingMigrations: pendingMigrations(await isolatedMigrationFolders(app.installDir, this.deps.runtime), applied) };
   }
 
   /** A container database is reached from the core on the loopback port it publishes, not its internal name. */
@@ -1047,17 +1148,25 @@ export class DatabaseDumpFailedError extends Error {
 }
 
 /** The files of an installed build the card reads: schema, `.env.example` and the live `.env`. */
-async function readInstalledFiles(installDir: string): Promise<{ schema: string | null; envExample: string | null; env: Record<string, string> }> {
-  const read = (path: string) => readFile(path, 'utf8').catch(() => null);
+async function readInstalledFiles(installDir: string, envWriter?: EnvWriter, runtime?: import('../app-runtime/client.js').AppRuntimeClient): Promise<{ schema: string | null; envExample: string | null; env: Record<string, string> }> {
+  const read = async (path: string) => {
+    if (!runtime) return readFile(path, 'utf8').catch(() => null);
+    const scope = await runtime.scope(path);
+    return await runtime.file(scope.app, 'exists', scope.path) ? runtime.file<string>(scope.app, 'read', scope.path) : null;
+  };
   const [schema, envExample, env] = await Promise.all([
     read(join(installDir, 'prisma', 'schema.prisma')),
     read(join(installDir, '.env.example')),
-    readEnvFile(join(installDir, '.env')).catch(() => null),
+    readEnvFile(join(installDir, '.env'), envWriter).catch(() => null),
   ]);
   return { schema, envExample, env: env?.values ?? {} };
 }
 
-function migrationsPresent(installDir: string): boolean {
+async function migrationsPresent(installDir: string, runtime?: import('../app-runtime/client.js').AppRuntimeClient): Promise<boolean> {
+  if (runtime) {
+    const { app } = await runtime.scope(installDir);
+    return await runtime.file<boolean>(app, 'exists', 'prisma/migrations') && (await runtime.file<string[]>(app, 'list', 'prisma/migrations')).length > 0;
+  }
   try {
     return readdirSync(join(installDir, 'prisma', 'migrations'), { withFileTypes: true }).some((entry) => entry.isDirectory());
   } catch {

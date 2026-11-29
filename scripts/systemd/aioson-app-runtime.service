@@ -1,0 +1,19 @@
+[Unit]
+Description=AIOSON isolated app runtime broker
+After=network.target caddy.service
+Before=aioson-play-online.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+UMask=0077
+Environment=PATH=/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/node /usr/local/lib/aioson/app-runtime/broker.cjs --root /opt/aioson/play-online
+Restart=on-failure
+RestartSec=3
+KillMode=control-group
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

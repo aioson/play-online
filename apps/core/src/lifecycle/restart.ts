@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 
 import type { AuditLogger } from '../audit/index.js';
+import { readEcosystem } from '../pm2-wrapper/ecosystem-builder.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 import { probeHealth } from './healthcheck.js';
 import {
@@ -30,7 +31,10 @@ export interface RestartDeps {
    * `start` brings up only the app.
    */
   workers?: AppWorkerControl;
-  /** Root of `ecosystem/` and `logs/` — enables the default worker control. */
+  /**
+   * Root of `ecosystem/` and `logs/` — enables the default worker control and
+   * lets `start` bring a stopped app up from its ecosystem.
+   */
   installRoot?: string;
 }
 
@@ -184,7 +188,7 @@ export class LifecycleRestart {
 
   async start(input: RestartInput): Promise<RestartResult> {
     return this.doAction('start', input, async () => {
-      await this.deps.pm2.restart(input.slug);
+      await this.startFromEcosystem(input.slug);
       const metadata = await this.startWorkers(input.slug);
       await this.deps.prisma.app.update({
         where: { slug: input.slug },
@@ -192,6 +196,23 @@ export class LifecycleRestart {
       });
       return metadata;
     });
+  }
+
+  /**
+   * SF-canal-repositorio-02 — `pm2 restart` reuses the environment of the first
+   * start, so an app stopped during an upgrade would come back with the Play's
+   * secrets: the boot repair (`repair-installed-apps.ts`) never starts a stopped
+   * app. Only a start from the ecosystem rereads it.
+   */
+  private async startFromEcosystem(slug: string): Promise<void> {
+    const { installRoot } = this.deps;
+    const env = installRoot ? readEcosystem(installRoot, slug)?.apps[0]?.env : undefined;
+    if (!installRoot || !env) {
+      await this.deps.pm2.restart(slug);
+      return;
+    }
+    const applied = await this.deps.pm2.applyEnv({ slug, rootDir: installRoot, env });
+    if (!applied.ok) throw new Error(applied.errorMessage);
   }
 
   /**

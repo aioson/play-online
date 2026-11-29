@@ -1,5 +1,6 @@
 import { normalizeDnsName } from '../install-wizard/index.js';
 import type { AppServices } from './services.js';
+import type { RuntimeStatus } from '../app-runtime/client.js';
 
 // play-online-cloud Phase 2 (CAP-cloud-health-version, AC-cloud-14, IF-cloud-05)
 // — what an installation answers to an authenticated probe: which version it is
@@ -28,6 +29,7 @@ export interface InstallationHealth {
   components: Record<HealthComponent, ComponentHealth>;
   /** Active app hostnames plus the panel's own, lowercase and sorted. */
   hostnames: string[];
+  isolation?: RuntimeStatus;
 }
 
 /** IF-cloud-07: no `PLAY_RELEASE_VERSION` and no installation row yet. */
@@ -53,7 +55,7 @@ const FINISHED_WIZARD_STEPS = ['done', 'cancelled', 'error'] as const;
  * aggregator is a reader, so it never receives the lifecycle orchestrators it
  * has no business calling.
  */
-export type InstallationHealthDeps = Pick<AppServices, 'prisma' | 'pm2' | 'caddy' | 'authService'>;
+export type InstallationHealthDeps = Pick<AppServices, 'prisma' | 'pm2' | 'caddy' | 'authService' | 'runtime'>;
 
 /** Everything the database answers, or null when it did not answer at all. */
 interface DatabaseFacts {
@@ -70,6 +72,7 @@ export async function buildInstallationHealth(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<InstallationHealth> {
   const facts = await readDatabaseFacts(services.prisma);
+  const isolation = services.runtime ? await services.runtime.status().catch(() => ({ version: 1, ready: false, phase: 'unavailable', reasons: ['runtime_unavailable'], apps: [] } satisfies RuntimeStatus)) : undefined;
 
   const [pm2, caddy, authService] = await Promise.all([
     probePm2(services.pm2, facts?.runningSlugs ?? null),
@@ -84,7 +87,8 @@ export async function buildInstallationHealth(
     // through an install. "Unknown" must not read as "safe to stop" for the
     // suspend gate (BR-cloud-17), so it reads as busy and `database: 'down'`
     // tells the caller why.
-    busy: facts ? facts.busy : true,
+    busy: (facts ? facts.busy : true) || !!(isolation && (!isolation.ready || isolation.operations?.length)),
+    ...(isolation ? { isolation } : {}),
     components: {
       database: facts ? 'ok' : 'down',
       pm2,

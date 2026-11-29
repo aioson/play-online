@@ -58,7 +58,6 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps apps
-COPY scripts scripts
 
 # `prisma generate` valida o bloco datasource, então a variável precisa existir
 # — não precisa apontar para banco nenhum, e nada aqui conecta. Mesmo valor de
@@ -68,10 +67,16 @@ ENV DATABASE_URL=mysql://placeholder:placeholder@127.0.0.1:3306/placeholder
 # O cliente do diretório de tenants (`apps/hosting`) é gerado num caminho
 # próprio do workspace; sem ele `pnpm build` compila o `server-boot` do modo
 # hospedagem contra um import inexistente.
-ENV npm_config_workspace_concurrency=1
+ENV npm_config_workspace_concurrency=1 \
+    CIRCLE_NODE_TOTAL=2 \
+    NODE_OPTIONS=--max-old-space-size=1536
 RUN pnpm --filter @aioson-play-online/core prisma:generate \
  && pnpm --filter @aioson-play-online/hosting prisma:generate \
  && pnpm build
+
+# Runtime helpers do not affect TypeScript or Next compilation. Keeping their
+# copy after build avoids refetching fonts for a broker-only correction.
+COPY scripts scripts
 
 # `output: 'standalone'` do Next produz um server.js que serve apenas o que está
 # ao lado dele: `.next/static` e `public/` continuam fora do bundle, e o Next
@@ -115,7 +120,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # dump" (bancos-gerenciados, RULE-bgr-08).
 RUN apt-get update -qq \
  && apt-get install -y --no-install-recommends \
-      ca-certificates curl jq git openssl procps tar \
+      ca-certificates curl jq git openssl procps tar util-linux passwd acl \
       python3 make g++ \
       mariadb-client postgresql-client \
  && rm -rf /var/lib/apt/lists/*
@@ -156,7 +161,11 @@ COPY --from=builder /opt/aioson/play-online-src /opt/aioson/play-online-src
 COPY LICENSE /opt/aioson/play-online-src/LICENSE
 
 COPY docker/release/entrypoint.sh        /usr/local/bin/play-entrypoint
-COPY docker/release/ecosystem.config.cjs /opt/aioson/play-online/ecosystem.config.cjs
+COPY docker/release/ecosystem.config.cjs /usr/local/lib/aioson/platform.config.cjs
+COPY scripts/app-runtime /usr/local/lib/aioson/app-runtime
+RUN groupadd --system aioson && useradd --system --gid aioson --no-create-home --home-dir /opt/aioson/play-online --shell /usr/sbin/nologin aioson \
+ && groupadd --system caddy && useradd --system --gid caddy --no-create-home --home-dir /var/lib/caddy --shell /usr/sbin/nologin caddy \
+ && chmod -R go-w /usr/local/lib/aioson
 RUN chmod +x /usr/local/bin/play-entrypoint
 
 # A versão gravada na imagem (AC-cloud-14). É daqui que
@@ -167,19 +176,17 @@ ARG PLAY_RELEASE_VERSION=0.0.0-dev
 ARG PLAY_RELEASE_REVISION=unknown
 ENV PLAY_RELEASE_VERSION=${PLAY_RELEASE_VERSION}
 
-# Um único PM2_HOME para todos: o daemon que o `pm2-runtime` do entrypoint sobe e
-# o `pm2.connect()` do core (`apps/core/src/pm2-wrapper/client.ts`) precisam ser
-# o mesmo processo, senão o core instala apps num daemon que ninguém
-# supervisiona. Mesmo diretório que `pm2 startup --hp "$ROOT"` usa no VPS.
-ENV PM2_HOME=/opt/aioson/play-online/.pm2 \
+# Platform and app supervisors have separate root-private control directories.
+ENV PM2_HOME=/opt/aioson/play-online/.runtime-control/platform-pm2 \
     AIOSON_PLAY_ONLINE_ROOT=/opt/aioson/play-online \
     INTERNAL_API_PORT=5181 \
     PANEL_PORT=3003 \
     PORTAL_PORT=3100 \
-    CADDY_ADMIN_URL=http://127.0.0.1:2019 \
+    CADDY_ADMIN_URL=unix:///run/aioson/caddy/admin.sock \
     CADDY_STATE_DIR=/var/lib/caddy/.local/share/caddy
 
 LABEL org.opencontainers.image.title="AIOSON Play Online" \
+      org.aioson.runtime-isolation.protocol="1" \
       org.opencontainers.image.description="Painel admin opensource para publicar apps AIOSON em VPS via PM2 + Caddy." \
       org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.source="https://github.com/aioson/play-online" \

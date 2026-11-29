@@ -404,7 +404,7 @@ describe('PaaS router auth gating', () => {
 });
 
 describe('runtimes router', () => {
-  it('returns Docker runtime health through the service boundary (AC-dip-002, AC-dip-PM-02)', async () => {
+  it('returns Docker runtime health independently from the private Caddy admin probe (AC-dip-002, AC-dip-PM-02, AC-CRP-03)', async () => {
     const services = makeServicesStub();
     const caller = appRouter.createCaller(makeCtx(true, services));
 
@@ -414,7 +414,7 @@ describe('runtimes router', () => {
     expect(services.dockerRuntime.check).toHaveBeenCalledWith({
       networkName: 'aioson-play-online',
       volumeRoot: '/opt/aioson/play-online/docker-volumes',
-      caddyAdminUrl: 'http://127.0.0.1:2019/config/',
+      caddyAdminUrl: undefined,
     });
   });
 

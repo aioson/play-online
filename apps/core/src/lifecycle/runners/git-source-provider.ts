@@ -1,5 +1,18 @@
 import type { ScriptRunner } from '../ports.js';
 
+// SF-canal-repositorio-08 — a token in the URL stayed in `.git/config`, within
+// reach of the app. Git asks this helper instead: it answers only for github.com
+// (SF-canal-repositorio-03), and the value exists only in the env of the command.
+// A `-c` before the subcommand is never persisted. `apps/panel/lib/install-actions.ts`
+// holds the same recipe until the Repository install moves here (SF-11).
+export const GIT_TOKEN_ENV = 'AIOSON_GIT_TOKEN';
+export const GITHUB_CREDENTIAL_ARGS: readonly string[] = [
+  '-c',
+  'credential.helper=',
+  '-c',
+  `credential.https://github.com.helper=!f() { test "$1" = get && printf 'username=x-access-token\npassword=%s\n' "$${GIT_TOKEN_ENV}"; }; f`,
+];
+
 export interface GitCloneInput {
   repoUrl: string;
   branch: string;
@@ -30,14 +43,13 @@ export class GitSourceProvider implements GitSourceProviderLike {
   constructor(private readonly scripts: ScriptRunner) {}
 
   async clone(input: GitCloneInput): Promise<GitResult> {
-    const env = this.authEnv(input);
-    const cloneUrl = this.resolveUrl(input.repoUrl, input.accessToken);
+    const auth = this.auth(input);
 
     const result = await this.scripts.run({
       cwd: '.',
       command: 'git',
-      args: ['clone', '--branch', input.branch, '--single-branch', '--depth', '1', cloneUrl, input.targetDir],
-      env,
+      args: [...auth.args, 'clone', '--branch', input.branch, '--single-branch', '--depth', '1', input.repoUrl, input.targetDir],
+      env: auth.env,
       timeoutMs: 120_000,
     });
     if (result.exitCode !== 0) {
@@ -48,15 +60,15 @@ export class GitSourceProvider implements GitSourceProviderLike {
   }
 
   async pull(input: GitPullInput): Promise<GitResult> {
-    const env = this.authEnv(input);
+    const auth = this.auth(input);
 
     const beforeHash = await this.getCommitHash(input.targetDir);
 
     const result = await this.scripts.run({
       cwd: input.targetDir,
       command: 'git',
-      args: ['pull', 'origin', input.branch, '--ff-only'],
-      env,
+      args: [...auth.args, 'pull', 'origin', input.branch, '--ff-only'],
+      env: auth.env,
       timeoutMs: 120_000,
     });
     if (result.exitCode !== 0) {
@@ -95,22 +107,16 @@ export class GitSourceProvider implements GitSourceProviderLike {
     return result.stdout.trim().slice(0, 40);
   }
 
-  private resolveUrl(repoUrl: string, accessToken?: string): string {
-    if (accessToken && repoUrl.startsWith('https://')) {
-      const url = new URL(repoUrl);
-      url.username = 'x-access-token';
-      url.password = accessToken;
-      return url.toString();
-    }
-    return repoUrl;
-  }
-
-  private authEnv(input: { sshKeyPath?: string; accessToken?: string }): Record<string, string> {
+  private auth(input: { sshKeyPath?: string; accessToken?: string }): { args: readonly string[]; env: Record<string, string> } {
     if (input.sshKeyPath) {
       return {
-        GIT_SSH_COMMAND: `ssh -i ${input.sshKeyPath} -o StrictHostKeyChecking=accept-new -o BatchMode=yes`,
+        args: [],
+        env: { GIT_SSH_COMMAND: `ssh -i ${input.sshKeyPath} -o StrictHostKeyChecking=accept-new -o BatchMode=yes` },
       };
     }
-    return {};
+    if (input.accessToken) {
+      return { args: GITHUB_CREDENTIAL_ARGS, env: { [GIT_TOKEN_ENV]: input.accessToken, GIT_TERMINAL_PROMPT: '0' } };
+    }
+    return { args: [], env: {} };
   }
 }

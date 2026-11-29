@@ -715,9 +715,9 @@ describe('GET /api/github/callback under channel configuration (AC-cloud-06)', (
       new NextRequest('https://play.example.com/api/github/callback'),
     );
 
-    // Sem `code` o callback devolve o redirect de erro — a rota existe.
+    // Sem `state` o callback devolve o redirect de erro — a rota existe.
     expect(response.status).toBe(307);
-    expect(response.headers.get('location')).toContain('/install?error=no_code');
+    expect(response.headers.get('location')).toBe('/repository?error=oauth_state_invalid');
   });
 });
 

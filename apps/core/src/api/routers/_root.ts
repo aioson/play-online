@@ -14,6 +14,7 @@ import { backgroundRouter } from './background.js';
 import { backgroundRunsRouter } from './background-runs.js';
 import { certsRouter } from './certs.js';
 import { deployRouter } from './deploy.js';
+import { repositoryInstallRouter } from './repository-install.js';
 import { deploymentsRouter } from './deployments.js';
 import { databasesRouter } from './databases.js';
 import { domainsRouter } from './domains.js';
@@ -50,6 +51,8 @@ export const appRouter = router({
   certs: certsRouter,
   installWizard: installWizardRouter,
   deploy: deployRouter,
+  // SF-canal-repositorio-07, -11: what the panel's Repository install asks of the core.
+  repositoryInstall: repositoryInstallRouter,
   deployments: deploymentsRouter,
   databases: databasesRouter,
   domains: domainsRouter,

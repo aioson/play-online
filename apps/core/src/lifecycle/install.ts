@@ -5,6 +5,7 @@ import type { PrismaClient } from '@prisma/client';
 
 import type { ProvisionedAppDatabase } from '../app-database/app-database-service.js';
 import { redactDatabaseSecrets, runAppMigrations } from '../app-database/migration-runner.js';
+import { isReservedAppSlug } from '../pm2-wrapper/ecosystem-builder.js';
 import { engineLabel, type PlayDatabaseTarget } from '../app-database/server-provisioner.js';
 import type { ProvisionedAppRedis } from '../app-redis/app-redis-service.js';
 import { parseManifest, ManifestError, type ParsedManifest } from './manifest.js';
@@ -97,6 +98,7 @@ export interface InstallProgressEvent {
 // daemon.
 
 export interface InstallDeps {
+  runtime?: import('../app-runtime/client.js').AppRuntimeClient;
   prisma: PrismaClient;
   portAllocator: PortAllocatorLike;
   pm2: Pm2AppWrapper;
@@ -233,6 +235,8 @@ export class LifecycleInstall {
     const rollback = new RollbackStack();
     let currentStep: InstallStep = 'validate_manifest';
     let appId: bigint | null = null;
+    let runtimeReleased = true;
+    let appRowDeleted = false;
     let slug = 'unknown';
     // Nothing exists yet while this holds: a failure is `fail`, not `partial`.
     let preflightOnly = true;
@@ -245,6 +249,7 @@ export class LifecycleInstall {
       currentStep = 'validate_manifest';
       const manifest = parseManifest(input.manifest);
       slug = manifest.parsed.slug;
+      if (isReservedAppSlug(slug)) throw new Error(`the app name '${slug}' is reserved`);
       const installDir = join(input.installRoot, 'apps', slug);
 
       // banco-do-app (BR-bda-11, AC-bda-03): a database or user already named
@@ -304,9 +309,14 @@ export class LifecycleInstall {
       });
       appId = app.id;
       rollback.push('delete_app_row', async () => {
+        if (!runtimeReleased) {
+          await this.deps.prisma.app.update({ where: { id: app.id }, data: { status: 'error' } });
+          return;
+        }
         // CASCADE removes app_ports, app_runtimes; install_audit_log keeps
         // app_id NULL with app_slug snapshot (BR-RC-04).
-        await this.deps.prisma.app.delete({ where: { id: app.id } }).catch(() => undefined);
+        await this.deps.prisma.app.delete({ where: { id: app.id } });
+        appRowDeleted = true;
       });
 
       // Step 2.5 — play-vivo (AC-pv-24, AC-pv-26): the declared background work
@@ -357,10 +367,19 @@ export class LifecycleInstall {
 
       // Step 6 — extract tarball into install_dir.
       currentStep = 'extract';
+      if (this.deps.runtime) {
+        const runtime = this.deps.runtime;
+        runtimeReleased = false;
+        // Prepare can allocate an identity before tar reports a corrupt
+        // archive. Register cleanup first so retry can reserve a new id.
+        rollback.push('rm_install_dir', async () => {
+          try { await runtime.request('purge', {}, { appId: app.id.toString(), slug }, { timeoutMs: 60000 }); }
+          catch (error) { if ((error as { code?: string }).code !== 'unknown_app') throw error; }
+          runtimeReleased = true;
+        });
+      }
       await this.deps.extractor.extract({ tarballPath, targetDir: installDir });
-      rollback.push('rm_install_dir', async () => {
-        await rm(installDir, { recursive: true, force: true }).catch(() => undefined);
-      });
+      if (!this.deps.runtime) rollback.push('rm_install_dir', async () => { await rm(installDir, { recursive: true, force: true }); });
 
       // Step 7 — npm ci (gated on package.json existence, not on the `start`
       // script — apps may run via a custom pm2Script and have no `start`).
@@ -691,7 +710,7 @@ export class LifecycleInstall {
       // key and lose the row; the slug snapshot carries the identity, as in
       // the uninstall.
       this.deps.audit.log({
-        appId: rb.ran.includes('delete_app_row') ? null : appId,
+        appId: appRowDeleted ? null : appId,
         appSlug: slug,
         action: 'install',
         actorUserId: input.actorUserId,
@@ -699,6 +718,7 @@ export class LifecycleInstall {
         errorMessage,
         metadata: {
           failed_step: currentStep,
+          runtime_cleanup_pending: !runtimeReleased,
           rolled_back: rb.ran,
           rollback_errors: rb.errors.map((e) => ({
             name: e.name,

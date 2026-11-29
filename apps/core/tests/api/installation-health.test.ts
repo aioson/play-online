@@ -101,6 +101,20 @@ function health(services: AppServices, env: NodeJS.ProcessEnv = {}) {
 }
 
 describe('installations.health (AC-cloud-14)', () => {
+  it('AC-CRP-11 AC-CRP-16: an answering management API reports blocked protection explicitly', async () => {
+    const services = makeServices();
+    services.runtime = { status: vi.fn().mockResolvedValue({ version: 1, ready: false, controlReady: false, phase: 'migration_pending', reasons: ['migration_pending'], apps: [{ appId: '1', slug: 'legacy', phase: 'failed', reason: 'intent_conflict' }] }) } as never;
+    const result = await appRouter.createCaller(makeCtx(services)).installations.health();
+    expect(result.busy).toBe(true);
+    expect(result.components.database).toBe('ok');
+    expect(result.isolation).toMatchObject({ ready: false, phase: 'migration_pending' });
+    expect(result.isolation?.apps[0]).toMatchObject({ slug: 'legacy', reason: 'intent_conflict' });
+  });
+  it('AC-CRP-17: a lifecycle lease keeps the installation busy independently of installer rows', async () => {
+    const services = makeServices();
+    services.runtime = { status: vi.fn().mockResolvedValue({ version: 1, ready: true, phase: 'protected', reasons: [], apps: [], operations: [{ slug: 'alpha', purpose: 'mutation', jobs: 1, recovered: false }] }) } as never;
+    expect((await health(services)).busy).toBe(true);
+  });
   beforeEach(() => {
     vi.clearAllMocks();
   });

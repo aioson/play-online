@@ -85,6 +85,8 @@ export interface AppDatabaseProvisioner {
   detectConflict(names: AppDatabaseNames): Promise<string | null>;
   createDatabaseAndUser(names: AppDatabaseNames): Promise<CreatedAppDatabase>;
   dropDatabaseAndUser(names: AppDatabaseNames): Promise<void>;
+  /** Replaces a grant whose `_` works as a wildcard. `false` when there was none. */
+  narrowGrant(names: AppDatabaseNames): Promise<boolean>;
 }
 
 /** A database or user with the name the Play would give the app already exists (BR-bda-11). */
@@ -254,6 +256,79 @@ export class AdminProvisioner implements AppDatabaseProvisioner {
     });
   }
 
+  /**
+   * A user that may only touch a database that already exists (SF-canal-repositorio-07).
+   * MySQL and MariaDB only. Stops when the user name is taken.
+   */
+  async createUserForDatabase(names: AppDatabaseNames): Promise<CreatedAppDatabase> {
+    if (this.target.engine === 'postgresql') throw new Error('createUserForDatabase is for MySQL and MariaDB');
+    assertIdentifier(names.database, MAX_DATABASE_NAME);
+    assertIdentifier(names.username, MAX_USER_NAME);
+    const password = this.generatePassword();
+    if (!PASSWORD.test(password)) throw new Error('refusing a generated password outside base64url');
+
+    return this.with(async (client) => {
+      const users = await client.query('SELECT COUNT(*) AS n FROM mysql.user WHERE User = ?', [names.username]);
+      if (countOf(users) > 0) throw new NameConflictError(names.username);
+      const hosts = userHostsFor(this.target.host);
+      const created: string[] = [];
+      const granted = await grantName(client, names.database);
+      try {
+        for (const host of hosts) {
+          await client.execute(`CREATE USER '${names.username}'@'${host}' IDENTIFIED BY '${password}'`);
+          created.push(host);
+        }
+        for (const host of hosts) {
+          await client.execute(`GRANT ALL PRIVILEGES ON \`${granted}\`.* TO '${names.username}'@'${host}'`);
+        }
+      } catch (err) {
+        for (const host of created) {
+          await client.execute(`DROP USER IF EXISTS '${names.username}'@'${host}'`).catch(() => undefined);
+        }
+        throw new Error(`could not create the app's database user: ${redact(errorMessage(err), password)}`);
+      }
+      return {
+        names,
+        engine: this.target.engine,
+        host: this.target.host,
+        port: this.target.port,
+        password,
+        databaseUrl: `mysql://${names.username}:${password}@${this.target.host}:${this.target.port}/${names.database}`,
+      };
+    });
+  }
+
+  /**
+   * The new grant first, then the old one goes: the app never loses its own database.
+   * Idempotent: an escaped grant no longer reads as the plain name.
+   */
+  async narrowGrant(names: AppDatabaseNames): Promise<boolean> {
+    if (this.target.engine === 'postgresql') return false;
+    assertIdentifier(names.database, MAX_DATABASE_NAME);
+    assertIdentifier(names.username, MAX_USER_NAME);
+    return this.with(async (client) => {
+      const granted = await grantName(client, names.database);
+      if (granted === names.database) return false;
+      const rows = await client.query('SELECT Host AS host, Db AS db FROM mysql.db WHERE User = ?', [names.username]);
+      let narrowed = false;
+      for (const row of rows) {
+        const host = String(row.host ?? '');
+        if (String(row.db ?? '') !== names.database || !/^[A-Za-z0-9_.:%-]+$/.test(host)) continue;
+        await client.execute(`GRANT ALL PRIVILEGES ON \`${granted}\`.* TO '${names.username}'@'${host}'`);
+        await client.execute(`REVOKE ALL PRIVILEGES ON \`${names.database}\`.* FROM '${names.username}'@'${host}'`);
+        narrowed = true;
+      }
+      return narrowed;
+    });
+  }
+
+  /** Drops only the user, on MySQL and MariaDB, leaving its database and data. Idempotent. */
+  async dropUser(username: string): Promise<void> {
+    if (this.target.engine === 'postgresql') throw new Error('dropUser is for MySQL and MariaDB');
+    assertIdentifier(username, MAX_USER_NAME);
+    await this.with((client) => mysqlDropUser(client, username));
+  }
+
   /** Drops the database and its user (every host of it on MySQL). Idempotent. */
   async dropDatabaseAndUser(names: AppDatabaseNames): Promise<void> {
     assertIdentifier(names.database, this.target.engine === 'postgresql' ? MAX_POSTGRES_NAME : MAX_DATABASE_NAME);
@@ -281,8 +356,20 @@ async function mysqlConflict(client: ServerAdminClient, names: AppDatabaseNames)
   return null;
 }
 
+/**
+ * The name as a database-level grant must spell it. `_` and `%` are wildcards there,
+ * and names here always carry `_`: unescaped, the user of `aioson_app_foo_bar` also
+ * reaches `aioson_app_fooxbar`. MySQL 8 with `partial_revokes` reads the name literally,
+ * and a backslash would then name nothing.
+ */
+async function grantName(client: ServerAdminClient, database: string): Promise<string> {
+  const rows = await client.query('SELECT @@global.partial_revokes AS literal').catch(() => [] as Array<Record<string, unknown>>);
+  return Number(rows[0]?.literal) === 1 ? database : database.replace(/_/g, '\\_');
+}
+
 async function mysqlCreate(client: ServerAdminClient, names: AppDatabaseNames, password: string, hosts: string[]): Promise<void> {
   const created = { database: false, hosts: [] as string[] };
+  const granted = await grantName(client, names.database);
   try {
     await client.execute(`CREATE DATABASE \`${names.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     created.database = true;
@@ -291,7 +378,7 @@ async function mysqlCreate(client: ServerAdminClient, names: AppDatabaseNames, p
       created.hosts.push(host);
     }
     for (const host of hosts) {
-      await client.execute(`GRANT ALL PRIVILEGES ON \`${names.database}\`.* TO '${names.username}'@'${host}'`);
+      await client.execute(`GRANT ALL PRIVILEGES ON \`${granted}\`.* TO '${names.username}'@'${host}'`);
     }
   } catch (err) {
     for (const host of created.hosts) {
@@ -304,13 +391,17 @@ async function mysqlCreate(client: ServerAdminClient, names: AppDatabaseNames, p
 
 async function mysqlDrop(client: ServerAdminClient, names: AppDatabaseNames): Promise<void> {
   await client.execute(`DROP DATABASE IF EXISTS \`${names.database}\``);
-  const rows = await client.query('SELECT Host AS host FROM mysql.user WHERE User = ?', [names.username]);
+  await mysqlDropUser(client, names.username);
+}
+
+async function mysqlDropUser(client: ServerAdminClient, username: string): Promise<void> {
+  const rows = await client.query('SELECT Host AS host FROM mysql.user WHERE User = ?', [username]);
   for (const row of rows) {
     const host = String(row.host ?? '');
     // `mysql.user` is the server's own table; the value is still checked
     // before it enters a statement.
     if (!/^[A-Za-z0-9_.:%-]+$/.test(host)) continue;
-    await client.execute(`DROP USER IF EXISTS '${names.username}'@'${host}'`);
+    await client.execute(`DROP USER IF EXISTS '${username}'@'${host}'`);
   }
 }
 
@@ -363,12 +454,22 @@ export interface PlayServerProvisionerOptions {
   generatePassword?: () => string;
 }
 
+function safeParseUrl(url: string | undefined): URL | null {
+  try {
+    return url ? new URL(url) : null;
+  } catch {
+    return null;
+  }
+}
+
 export class PlayServerProvisioner implements AppDatabaseProvisioner {
+  private readonly playDatabaseUrl: string | undefined;
   private readonly sql: SqlClientLike;
   private readonly target: PlayDatabaseTarget | null;
   private readonly generatePassword: () => string;
 
   constructor(opts: PlayServerProvisionerOptions) {
+    this.playDatabaseUrl = opts.playDatabaseUrl;
     this.sql = opts.sql;
     this.target = parseDatabaseTarget(opts.playDatabaseUrl);
     this.generatePassword = opts.generatePassword ?? (() => randomBytes(32).toString('base64url'));
@@ -412,6 +513,29 @@ export class PlayServerProvisioner implements AppDatabaseProvisioner {
   /** The app's database and user on the Play's own server (RULE-bda-03). */
   async createDatabaseAndUser(names: AppDatabaseNames): Promise<CreatedAppDatabase> {
     return (await this.admin()).createDatabaseAndUser(names);
+  }
+
+  /** A user for a database that already exists on the Play's server. */
+  async createUserForDatabase(names: AppDatabaseNames): Promise<CreatedAppDatabase> {
+    return (await this.admin()).createUserForDatabase(names);
+  }
+
+  /** See `AdminProvisioner.narrowGrant`. */
+  async narrowGrant(names: AppDatabaseNames): Promise<boolean> {
+    return (await this.admin()).narrowGrant(names);
+  }
+
+  /** Whether a URL carries the same server and user as the Play's own connection. */
+  usesPlayCredential(url: string): boolean {
+    const own = safeParseUrl(this.playDatabaseUrl);
+    const other = safeParseUrl(url);
+    if (!own || !other) return false;
+    return own.hostname === other.hostname && own.port === other.port && own.username === other.username;
+  }
+
+  /** Drops only the user, leaving its database and data. Idempotent. */
+  async dropUser(username: string): Promise<void> {
+    return (await this.admin()).dropUser(username);
   }
 
   /** Drops the database and its user. Idempotent. */

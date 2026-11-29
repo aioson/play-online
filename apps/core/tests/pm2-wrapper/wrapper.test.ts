@@ -426,7 +426,7 @@ describe('Pm2AppWrapper — workers do app (CAP-pv-app-workers, AC-pv-37)', () =
     expect(client.stop).toHaveBeenCalledWith('bg-probe.worker.probe-worker');
   });
 
-  it('applyEnv religa só os workers que estavam no ar', async () => {
+  it('AC-CRP-10: applyEnv religa só os workers que estavam no ar', async () => {
     const port = await pickFreePort();
     const client = makeMockClient({
       startEcosystem: vi.fn().mockImplementation(async () => {
@@ -527,5 +527,27 @@ describe('Pm2Client — barramento, only e memória (CAP-pv-app-workers)', () =>
     ]);
     off();
     expect(bus.off).toHaveBeenCalledWith('process:event', handlers[0]);
+  });
+});
+
+// A repository named `all` would have reached `pm2 stop all` on a failed install; on the
+// real daemon, `pm2 stop default` stops every process too (bench/qa-review-claims.sh).
+describe('names PM2 reads as every process', () => {
+  it.each(['all', 'default'])('%s never reaches the daemon, on any path', async (slug) => {
+    const client = makeMockClient();
+    const wrapper = new Pm2AppWrapper({ client });
+
+    await expect(wrapper.stop(slug)).rejects.toThrow(/every process/);
+    await expect(wrapper.restart(slug)).rejects.toThrow(/every process/);
+    await expect(wrapper.remove(slug)).rejects.toThrow(/every process/);
+    await expect(wrapper.applyEnv({ slug, rootDir: '/nowhere', env: {} })).rejects.toThrow(/every process/);
+    await expect(
+      wrapper.start({ slug, port: 3301, rootDir: '/nowhere', ecosystem: { cwd: '/nowhere', script: 'npm', args: ['start'], env: {} } }),
+    ).rejects.toThrow(/every process/);
+
+    expect(client.stop).not.toHaveBeenCalled();
+    expect(client.restart).not.toHaveBeenCalled();
+    expect(client.delete).not.toHaveBeenCalled();
+    expect(client.startEcosystem).not.toHaveBeenCalled();
   });
 });

@@ -195,7 +195,7 @@ const baseInput = {
 };
 
 describe('LifecycleInstall — happy path', () => {
-  it('persists rows, allocates port, starts pm2, marks running, and audits success', async () => {
+  it('AC-CRP-07: persists rows, allocates port, starts pm2, marks running, and audits success', async () => {
     const { port } = await startHealthyServer();
     const installRoot = mkdtempSync(join(tmpdir(), 'root-'));
 
@@ -549,6 +549,17 @@ describe('LifecycleInstall — rollback paths', () => {
     expect(auditAdapter.events[0]).toMatchObject({ result: 'fail', action: 'install' });
   });
 
+  // `pm2 stop all` and `pm2 stop default` act on every process of the daemon, and the
+  // release image shares that daemon with the Play's own processes.
+  it.each(['all', 'default', 'panel', 'portal', 'caddy', 'core-api'])('refuses the reserved name %s before anything exists', async (slug) => {
+    const { deps, prisma } = makeDeps();
+    const result = await new LifecycleInstall(deps).install({ ...baseInput, manifest: { slug, version: '1.0.0' }, installRoot });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.failedStep).toBe('validate_manifest');
+    expect(prisma.apps.size).toBe(0);
+  });
+
   it('rolls back the apps row when download fails', async () => {
     const { deps, prisma, auditAdapter } = makeDeps({
       downloader: { download: vi.fn().mockRejectedValue(new Error('404')) },
@@ -575,6 +586,27 @@ describe('LifecycleInstall — rollback paths', () => {
     if (result.ok) return;
     expect(result.failedStep).toBe('extract');
     expect(result.rolledBack).toEqual(['delete_tarball', 'delete_app_row']);
+  });
+
+  it('AC-CRP-07 AC-CRP-13: retires a runtime allocated by a failed extraction before deleting its row', async () => {
+    const { deps, prisma } = makeDeps({ extractor: { extract: vi.fn().mockRejectedValue(new Error('corrupt archive')) } });
+    const request = vi.fn(async () => { expect(prisma.apps.size).toBe(1); return true; });
+    const result = await new LifecycleInstall({ ...deps, runtime: { request } as never }).install({ ...baseInput, installRoot });
+    expect(result.ok).toBe(false);
+    expect(request).toHaveBeenCalledWith('purge', {}, { appId: '1', slug: 'demo' }, { timeoutMs: 60000 });
+    expect(prisma.apps.size).toBe(0);
+    expect(result.ok || result.rolledBack).toContain('rm_install_dir');
+  });
+
+  it('AC-CRP-13: failed runtime cleanup retains the installation record for recovery', async () => {
+    const { deps, prisma, auditAdapter } = makeDeps({ extractor: { extract: vi.fn().mockRejectedValue(new Error('corrupt archive')) } });
+    const request = vi.fn().mockRejectedValue(Object.assign(new Error('app_processes_remaining'), { code: 'app_processes_remaining' }));
+    const result = await new LifecycleInstall({ ...deps, runtime: { request } as never }).install({ ...baseInput, installRoot });
+    expect(result.ok).toBe(false);
+    expect(prisma.apps.get(1n)?.status).toBe('error');
+    expect(prisma.app.delete).not.toHaveBeenCalled();
+    await deps.audit.flush();
+    expect(auditAdapter.events[0].metadata).toMatchObject({ runtime_cleanup_pending: true });
   });
 
   it('rolls back install_dir + tarball + apps when npm ci fails', async () => {

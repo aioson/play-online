@@ -13,6 +13,7 @@ import {
 } from '../delivery/artifact-fetcher.js';
 
 export interface DeployDeps {
+  workers?: import('./restart.js').AppWorkerControl;
   prisma: PrismaClient;
   pm2: Pm2AppWrapper;
   audit: AuditLogger;
@@ -232,6 +233,7 @@ export class DeployPipeline {
       // Step 6 — pm2 restart
       currentStep = 'pm2_restart';
       await this.deps.pm2.restart(input.slug);
+      await this.deps.workers?.startWorkers(input.slug);
 
       // Step 7 — healthcheck
       currentStep = 'healthcheck';
@@ -344,6 +346,7 @@ export class DeployPipeline {
             args: ['checkout', oldCommitHash],
           }).catch(() => undefined);
           await this.deps.pm2.restart(input.slug).catch(() => undefined);
+          await this.deps.workers?.startWorkers(input.slug).catch(() => undefined);
         }
       }
 

@@ -32,7 +32,6 @@ import {
   getSession,
   getSessionOptions,
   requireSessionId,
-  SESSION_COOKIE_NAME,
   SESSION_TTL_SECONDS,
 } from '../../lib/session.js';
 
@@ -60,8 +59,7 @@ describe('panel session options', () => {
 
     const options = getSessionOptions();
 
-    expect(options.cookieName).toBe(SESSION_COOKIE_NAME);
-    expect(options.password).toBe(STRONG_SECRET);
+    expect(options.cookieName).toBe('aioson_panel_session');
     expect(options.cookieOptions).toMatchObject({
       httpOnly: true,
       sameSite: 'lax',
@@ -72,17 +70,35 @@ describe('panel session options', () => {
     expect(options.cookieOptions).not.toHaveProperty('domain');
   });
 
-  it('enables Secure and shared apex domain in production', () => {
+  // SF-canal-repositorio-19, plan decision 13: an installed app is served under the
+  // same apex, so a cookie with Domain=.<apex> goes to every app, on every visit.
+  it('stays on the panel host in production, whatever the apex domain', () => {
     vi.stubEnv('INTERNAL_API_SECRET', STRONG_SECRET);
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('PLAY_ONLINE_DOMAIN', 'example.com');
 
-    expect(getSessionOptions().cookieOptions).toMatchObject({
+    const options = getSessionOptions();
+
+    expect(options.cookieOptions).toMatchObject({
       httpOnly: true,
       sameSite: 'lax',
       secure: true,
-      domain: '.example.com',
+      path: '/',
     });
+    expect(options.cookieOptions).not.toHaveProperty('domain');
+    // The browser refuses this prefix with a Domain, and no sibling can set it.
+    expect(options.cookieName).toBe('__Host-aioson_panel_session');
+  });
+
+  it('does not seal with the internal secret, so a cookie captured before the fix opens nothing', () => {
+    vi.stubEnv('INTERNAL_API_SECRET', STRONG_SECRET);
+
+    const { password } = getSessionOptions();
+
+    expect(password).not.toBe(STRONG_SECRET);
+    expect(String(password).length).toBeGreaterThanOrEqual(32);
+    vi.stubEnv('INTERNAL_API_SECRET', `${STRONG_SECRET}x`);
+    expect(getSessionOptions().password).not.toBe(password);
   });
 });
 
@@ -104,7 +120,7 @@ describe('panel session gate', () => {
     expect(mocks.getIronSession).toHaveBeenCalledTimes(1);
     expect(mocks.getIronSession).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ cookieName: SESSION_COOKIE_NAME }),
+      expect.objectContaining({ cookieName: 'aioson_panel_session' }),
     );
   });
 

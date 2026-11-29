@@ -23,7 +23,8 @@ export interface ParsedEnv {
   order: string[];
 }
 
-export async function readEnvFile(path: string): Promise<ParsedEnv | null> {
+export async function readEnvFile(path: string, reader?: { read?(path: string): Promise<ParsedEnv | null> }): Promise<ParsedEnv | null> {
+  if (reader?.read) return reader.read(path);
   try {
     await stat(path);
   } catch {

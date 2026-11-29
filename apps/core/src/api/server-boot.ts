@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { ensureSystemSchedules } from '../background/system-tasks.js';
 import { loadCliConfig } from '../cli/config.js';
 import { buildCliServices } from '../cli/services-factory.js';
+import { AppIsolationService } from '../app-runtime/migration-service.js';
 import { startApiServer } from './server.js';
 
 // Entry executável da API interna — alvo do systemd unit e do boot local.
@@ -55,6 +57,22 @@ async function main(): Promise<void> {
     sharedSecret: config.internalApiSecret,
     port: config.internalApiPort,
   });
+
+  // Management liveness is independent of the execution barrier. Only trusted
+  // metadata/file preparation can run while migration is pending.
+  void (async () => {
+    const isolation = new AppIsolationService(services);
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const before = await isolation.status();
+      if (before.reasons.some((reason) => ['runtime_unavailable', 'caddy_unavailable'].includes(reason))) { await delay(1000, undefined, { ref: false }); continue; }
+      const status = await isolation.resume();
+      if (!status.ready) { console.warn(`[server-boot] isolation blocked: ${status.reasons.join(',')}`); return; }
+      const restored = await services.resurrect.resurrect({ actorUserId: 'system' });
+      if (!restored.ok) console.warn(`[server-boot] ${restored.errorMessage}`);
+      return;
+    }
+    console.warn('[server-boot] isolation preparation pending; use isolation status/resume');
+  })().catch(() => console.warn('[server-boot] isolation preparation pending; use isolation status/resume'));
 
   let closing = false;
   const close = async (signal: string) => {

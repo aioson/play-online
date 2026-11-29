@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { loadCliConfig } from '../../src/cli/config.js';
+import { serialize } from '../../src/lifecycle/runners/env-writer.js';
 
 const ORIG_ENV = { ...process.env };
 
@@ -50,6 +51,11 @@ describe('loadCliConfig', () => {
     expect(loadCliConfig({ root }).databaseProvider).toBe('postgresql');
   });
 
+  it('AC-CRP-03: upgrades the old local Caddy TCP setting to the protected Unix socket', () => {
+    writeFileSync(join(root, '.env'), 'INTERNAL_API_SECRET=x\nDATABASE_URL=mysql://x\nCADDY_ADMIN_URL=http://127.0.0.1:2019\n');
+    expect(loadCliConfig({ root }).caddyAdminUrl).toBe('unix:///run/aioson/caddy/admin.sock');
+  });
+
   it('honors explicit DATABASE_PROVIDER override', () => {
     writeFileSync(
       join(root, '.env'),
@@ -86,5 +92,19 @@ describe('loadCliConfig', () => {
       ].join('\n'),
     );
     expect(loadCliConfig({ root }).internalApiSecret).toBe('quoted secret');
+  });
+
+  it('AC-CRP-12 AC-CRP-16: reads the preserved root secret without expanding a literal backslash-n', () => {
+    writeFileSync(join(root, '.env'), serialize({ INTERNAL_API_SECRET: 'literal\\node\\new', DATABASE_URL: 'mysql://owner:private@db/play' }));
+    expect(loadCliConfig({ root }).internalApiSecret).toBe('literal\\node\\new');
+  });
+
+  it('AC-CRP-16: invalid provider diagnostics never print credential-bearing URL fragments', () => {
+    writeFileSync(join(root, '.env'), 'INTERNAL_API_SECRET=x\nDATABASE_URL=bad://u:private@db/play\n');
+    let message = '';
+    try { loadCliConfig({ root }); } catch (error) { message = (error as Error).message; }
+    expect(message).toContain('DATABASE_PROVIDER');
+    expect(message).not.toContain('private');
+    expect(message).not.toContain('bad://');
   });
 });

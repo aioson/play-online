@@ -1,4 +1,7 @@
 import { join } from 'node:path';
+import type { AppRuntimeClient } from '../app-runtime/client.js';
+import { RepositorySource } from '../app-runtime/repository-source.js';
+import { protectLifecycleServices } from '../app-runtime/operation-guard.js';
 
 import type { PrismaClient } from '@prisma/client';
 
@@ -65,6 +68,7 @@ import {
   type SessionStoreLike,
 } from '../install-wizard/index.js';
 import { DeployPipeline } from '../lifecycle/deploy.js';
+import { RepositoryInstall } from '../lifecycle/repository-install.js';
 import { GitSourceProvider } from '../lifecycle/runners/git-source-provider.js';
 import { SshKeyManager } from '../ssh/index.js';
 import {
@@ -157,6 +161,8 @@ export interface BackgroundServices {
 }
 
 export interface AppServices {
+  /** Finite, scoped privileged boundary; absent only in injected unit compositions. */
+  runtime?: AppRuntimeClient;
   prisma: PrismaClient;
   audit: AuditLogger;
   retentionCron: RetentionCron;
@@ -164,6 +170,7 @@ export interface AppServices {
   portAllocator: PortAllocator;
   install: LifecycleInstall;
   uninstall: LifecycleUninstall;
+  repositoryInstall: RepositoryInstall;
   restart: LifecycleRestart;
   update: LifecycleUpdate;
   resurrect: LifecycleResurrect;
@@ -248,6 +255,8 @@ export interface SqlWorkbenchServices {
 }
 
 export interface BuildServicesOptions {
+  internalApiSecret?: string;
+  runtime?: AppRuntimeClient;
   prisma: PrismaClient;
   /** Inject the PM2 client (real or fake). Production wires createPm2Client(). */
   pm2Client: Pm2ClientLike;
@@ -392,6 +401,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   // servers the Play installs, which the app database also uses.
   const dbServers = buildDbServers({ prisma: opts.prisma, audit, dumps, playServer, playDatabaseUrl });
   const appDatabases = new AppDatabaseService({
+    runtime: opts.runtime,
     servers: managedServersOf(dbServers),
     prisma: opts.prisma,
     provisioner: playServer,
@@ -424,6 +434,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   };
 
   const install = new LifecycleInstall({
+    runtime: opts.runtime,
     prisma: opts.prisma,
     portAllocator,
     pm2,
@@ -445,6 +456,8 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   const aiRevocationWorker = new PendingAiRevocationWorker({ store: aiRevocationStore, audit });
 
   const uninstall = new LifecycleUninstall({
+    runtime: opts.runtime,
+    envWriter,
     prisma: opts.prisma,
     pm2,
     audit,
@@ -453,6 +466,25 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     appRedis,
     ...(caddyLifecycleDeps ? { caddy: caddyLifecycleDeps } : {}),
   });
+  const gitProvider = opts.runtime ? new RepositorySource(opts.runtime, async (slug) => {
+    const app = await opts.prisma.app.findUnique({ where: { slug }, select: { gitRepoUrl: true, gitBranch: true, gitLastCommit: true } });
+    if (!app?.gitRepoUrl) throw new Error('app has no repository');
+    return { repoUrl: app.gitRepoUrl, branch: app.gitBranch ?? 'main', commit: app.gitLastCommit };
+  }) : new GitSourceProvider(scripts);
+  const repositoryInstall = new RepositoryInstall({
+    git: gitProvider,
+    runtime: opts.runtime,
+    scripts,
+    envWriter,
+    background: lifecycleBackground,
+    instanceSecret: opts.internalApiSecret,
+    prisma: opts.prisma,
+    pm2,
+    ports: portAllocator,
+    appDatabases,
+    uninstall,
+    installRoot: opts.installRoot,
+  });
   const workerSupervisor = new WorkerSupervisor({
     prisma: opts.prisma,
     pm2,
@@ -460,8 +492,16 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     installRoot: opts.installRoot,
     ...(opts.now ? { now: opts.now } : {}),
   });
-  const restart = new LifecycleRestart({ prisma: opts.prisma, pm2, audit, workers: workerSupervisor });
+  const restart = new LifecycleRestart({
+    prisma: opts.prisma,
+    pm2,
+    audit,
+    workers: workerSupervisor,
+    installRoot: opts.installRoot,
+  });
   const update = new LifecycleUpdate({
+    workers: workerSupervisor,
+    runtime: opts.runtime,
     prisma: opts.prisma,
     pm2,
     audit,
@@ -471,21 +511,21 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     envWriter,
     background: lifecycleBackground,
   });
-  const resurrect = new LifecycleResurrect({ prisma: opts.prisma, pm2, audit });
+  const resurrect = new LifecycleResurrect({ prisma: opts.prisma, pm2, audit, runtime: opts.runtime });
 
   const wizardSessionStore = new PrismaWizardSessionStore(opts.prisma);
   const wizardLogEmitter = new PrismaLogEmitter(opts.prisma);
 
   const sshKeyManager = new SshKeyManager(opts.prisma);
-  const gitProvider = new GitSourceProvider(scripts);
   // project-deploy-channel (CAP-pdc-staged-deploy) — the two sources the deploy
   // pipeline publishes from. `git` is the Repository channel; `artifacts` is the
   // Projects channel, which downloads the build aioson.com serves and verifies
   // its checksum before extracting (RULE-pdc-09, AC-pdc-14). Without this
   // second one wired here, `publishPending` refuses every delivery at
   // `artifact_fetch` and the channel cannot publish at all.
-  const artifactFetcher = new ArtifactFetcher({ extractor: opts.extractor });
+  const artifactFetcher = new ArtifactFetcher({ extractor: opts.extractor, runtime: opts.runtime });
   const deploy = new DeployPipeline({
+    workers: workerSupervisor,
     prisma: opts.prisma,
     pm2,
     audit,
@@ -504,7 +544,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   const authService = new AuthServiceMonitor({
     publicUrl: opts.authPublicUrl ?? authInternalUrl,
     internalUrl: authInternalUrl,
-    scripts,
+    scripts: new ExecFileScriptRunner(),
     restartTrigger:
       opts.authRestartTrigger ??
       new SocketRestartTrigger({
@@ -515,6 +555,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   });
 
   const background = buildBackgroundServices({
+    runtime: opts.runtime,
     prisma: opts.prisma,
     caddy,
     auditRetention: retentionPolicy,
@@ -531,7 +572,12 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
 
   const sqlWorkbench = buildSqlWorkbench({ prisma: opts.prisma, audit, playServer, playDatabaseUrl, drivers: opts.workbenchDrivers });
 
+  if (opts.runtime) {
+    protectLifecycleServices(opts.runtime, { pm2, install, uninstall, restart, update, deploy, workerSupervisor, appDatabases });
+  }
+
   return {
+    ...(opts.runtime ? { runtime: opts.runtime } : {}),
     prisma: opts.prisma,
     audit,
     retentionCron,
@@ -539,6 +585,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     portAllocator,
     install,
     uninstall,
+    repositoryInstall,
     restart,
     update,
     resurrect,
@@ -656,6 +703,7 @@ function playUserOf(url: string | undefined): string | null {
 }
 
 interface BackgroundWireOptions {
+  runtime?: AppRuntimeClient;
   prisma: PrismaClient;
   caddy: CaddyServices | null;
   auditRetention: SystemTaskDeps['auditRetention'];
@@ -694,7 +742,14 @@ function buildBackgroundServices(opts: BackgroundWireOptions): BackgroundService
     dumpsRetention: opts.dumps,
     now,
   };
-  const appSecrets = new AppSecretReader({ resolveEnvPath: prismaEnvPathResolver(opts.prisma) });
+  const runtime = opts.runtime;
+  const appSecrets = new AppSecretReader({
+    resolveEnvPath: prismaEnvPathResolver(opts.prisma),
+    ...(runtime ? { fs: {
+      stat: async (path: string) => { const scope = await runtime.scope(path); return runtime.file<{ mtimeMs: number; size: number }>(scope.app, 'stat', scope.path); },
+      readFile: async (path: string) => { const scope = await runtime.scope(path); return runtime.file<string>(scope.app, 'read', scope.path); },
+    } } : {}),
+  });
   const appRouteCaller = new AppRouteCaller({
     resolvePort: prismaAppPortResolver(opts.prisma),
     secrets: appSecrets,

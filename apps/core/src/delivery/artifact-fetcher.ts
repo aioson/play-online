@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { cp, mkdir, rename, rm, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as WebReadableStream } from 'node:stream/web';
@@ -96,6 +96,7 @@ export interface ArtifactFetcherLike {
 }
 
 export interface ArtifactFetcherDeps {
+  runtime?: import('../app-runtime/client.js').AppRuntimeClient;
   extractor: Extractor;
   /** Injected for tests; production uses the global `fetch`. */
   http?: typeof fetch;
@@ -116,6 +117,7 @@ export class ArtifactFetcher implements ArtifactFetcherLike {
    * extractor and leaves nothing behind (AC-pdc-14).
    */
   async fetch(input: ArtifactFetchInput): Promise<ArtifactFetchResult> {
+    input = { ...input, tarballPath: this.privateTarball(input.tarballPath) };
     if (!input.artifactUrl || !input.artifactSha256) {
       return {
         ok: false,
@@ -175,7 +177,7 @@ export class ArtifactFetcher implements ArtifactFetcherLike {
         targetDir: input.stagingDir,
       });
     } catch (err) {
-      await rm(input.stagingDir, { recursive: true, force: true }).catch(() => undefined);
+      await this.removeDirectory(input.stagingDir).catch(() => undefined);
       return {
         ok: false,
         reason: 'extract_failed',
@@ -202,6 +204,19 @@ export class ArtifactFetcher implements ArtifactFetcherLike {
     installDir: string;
     carryOver?: string[];
   }): Promise<ArtifactActivation> {
+    const runtime = this.deps.runtime;
+    if (runtime) {
+      const live = await runtime.scope(input.installDir);
+      const stage = await runtime.scope(input.stagingDir);
+      if (live.app.appId !== stage.app.appId || live.path !== '.') throw new Error('artifact scope mismatch');
+      const previousDir = `${input.installDir}.previous-${Date.now()}`;
+      const backup = await runtime.scope(previousDir);
+      await runtime.file(live.app, 'activate', stage.path, { destination: backup.path });
+      const activation = { installDir: input.installDir, previousDir };
+      try { await this.carryOver(previousDir, input.installDir, input.carryOver ?? CARRY_OVER_ENTRIES); }
+      catch (error) { await this.restore(activation); throw error; }
+      return activation;
+    }
     const live = await stat(input.installDir).catch(() => null);
     let previousDir: string | null = null;
 
@@ -239,6 +254,11 @@ export class ArtifactFetcher implements ArtifactFetcherLike {
   /** Puts the replaced version back where PM2 expects it. */
   async restore(activation: ArtifactActivation): Promise<void> {
     if (!activation.previousDir) return;
+    if (this.deps.runtime) {
+      const backup = await this.deps.runtime.scope(activation.previousDir);
+      await this.deps.runtime.file(backup.app, 'restore', backup.path);
+      return;
+    }
     await rm(activation.installDir, { recursive: true, force: true });
     await rename(activation.previousDir, activation.installDir);
   }
@@ -246,12 +266,12 @@ export class ArtifactFetcher implements ArtifactFetcherLike {
   async discard(
     input: Partial<ArtifactWorkPaths> & { previousDir?: string | null },
   ): Promise<void> {
-    if (input.tarballPath) await rm(input.tarballPath, { force: true }).catch(() => undefined);
+    if (input.tarballPath) await rm(this.privateTarball(input.tarballPath), { force: true }).catch(() => undefined);
     if (input.stagingDir) {
-      await rm(input.stagingDir, { recursive: true, force: true }).catch(() => undefined);
+      await this.removeDirectory(input.stagingDir).catch(() => undefined);
     }
     if (input.previousDir) {
-      await rm(input.previousDir, { recursive: true, force: true }).catch(() => undefined);
+      await this.removeDirectory(input.previousDir).catch(() => undefined);
     }
   }
 
@@ -261,6 +281,18 @@ export class ArtifactFetcher implements ArtifactFetcherLike {
    * `.env` keeps it, so the dev can change the file deliberately.
    */
   private async carryOver(previousDir: string, installDir: string, entries: string[]): Promise<void> {
+    const runtime = this.deps.runtime;
+    if (runtime) {
+      for (const entry of entries) {
+        const from = await runtime.scope(join(previousDir, entry));
+        const to = await runtime.scope(join(installDir, entry));
+        if (from.app.appId !== to.app.appId) throw new Error('artifact scope mismatch');
+        if (await runtime.file(from.app, 'exists', from.path) && !await runtime.file(to.app, 'exists', to.path)) {
+          await runtime.file(from.app, 'copy', from.path, { destination: to.path });
+        }
+      }
+      return;
+    }
     for (const entry of entries) {
       const from = join(previousDir, entry);
       const to = join(installDir, entry);
@@ -270,6 +302,18 @@ export class ArtifactFetcher implements ArtifactFetcherLike {
       if (alreadyShipped) continue;
       await cp(from, to, { recursive: true });
     }
+  }
+
+  private privateTarball(path: string): string {
+    if (!this.deps.runtime) return path;
+    if (resolve(dirname(path)) === resolve(join(this.deps.runtime.root, 'tarballs')) && /^delivery-[a-f0-9]{64}\.tgz$/.test(basename(path))) return path;
+    return join(this.deps.runtime.root, 'tarballs', `delivery-${createHash('sha256').update(path).digest('hex')}.tgz`);
+  }
+
+  private async removeDirectory(path: string): Promise<void> {
+    if (!this.deps.runtime) { await rm(path, { recursive: true, force: true }); return; }
+    const scope = await this.deps.runtime.scope(path);
+    await this.deps.runtime.file(scope.app, 'remove', scope.path);
   }
 
   private async download(url: URL, tarballPath: string): Promise<{ sha256: string; bytes: number }> {

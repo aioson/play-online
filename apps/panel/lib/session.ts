@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { getIronSession, type IronSession, type SessionOptions } from 'iron-session';
 import { redirect } from 'next/navigation';
@@ -13,8 +14,9 @@ import { redirect } from 'next/navigation';
 //   sameSite=lax — Server Actions origin check + cross-tab navigation OK
 //   secure    — HTTPS only em produção (NODE_ENV=production)
 //   maxAge    — 30 days (renovado a cada login)
-//   domain    — when PLAY_ONLINE_DOMAIN is set, cookie uses `.domain.com`
-//               so login on play.domain.com works on app.domain.com (SSO)
+//   no domain — only the panel's host (plan decision 13). Installed apps are
+//               served under the same apex: `Domain=.apex` handed the owner's
+//               session to every app, on every visit (SF-canal-repositorio-19).
 
 export interface PanelSessionData {
   /** Empty until login; set to OwnerSession.sessionId after auth-actions.ts loginAction. */
@@ -23,7 +25,7 @@ export interface PanelSessionData {
   installSessionId?: string;
 }
 
-const SESSION_COOKIE_NAME = 'aioson_session';
+const SESSION_COOKIE_NAME = 'aioson_panel_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
 
 export function getSessionOptions(): SessionOptions {
@@ -34,18 +36,19 @@ export function getSessionOptions(): SessionOptions {
         'install.sh generates a 32-byte base64url secret; verify $ROOT/.env.',
     );
   }
-  const domain = process.env.PLAY_ONLINE_DOMAIN;
+  const secure = process.env.NODE_ENV === 'production';
 
   return {
-    cookieName: SESSION_COOKIE_NAME,
-    password: secret,
+    // `__Host-` makes the browser enforce it: no Domain, and no sibling can set it.
+    cookieName: secure ? `__Host-${SESSION_COOKIE_NAME}` : SESSION_COOKIE_NAME,
+    // Derived, so a cookie an app captured while it still received them opens nothing.
+    password: createHash('sha256').update(`aioson-panel-session-v2:${secret}`).digest('hex'),
     cookieOptions: {
       httpOnly: true,
       sameSite: 'lax' as const,
-      secure: process.env.NODE_ENV === 'production',
+      secure,
       path: '/',
       maxAge: SESSION_TTL_SECONDS,
-      ...(domain ? { domain: `.${domain}` } : {}),
     },
   };
 }

@@ -11,12 +11,13 @@ import { engineOfUrl } from './database-requirement.js';
 //   points at.
 
 /**
- * The database the Repository channel created for the app. That channel
- * (`installFromGitHub` in `apps/panel/lib/install-actions.ts`) creates
- * `app_<slug>` on the Play's own server through the Play's own connection and
- * records the name only in the manifest snapshot of that install. Only that
- * record, on a Repository install, naming exactly what that channel names the
- * slug, counts — and never for the Play's own database.
+ * The database the Repository channel created for the app before
+ * SF-canal-repositorio-07: `app_<slug>` on the Play's own server, through the
+ * Play's own connection, with the name recorded only in the manifest snapshot of
+ * that install. A boot gives it a user of its own and a row
+ * (`adoptRepositoryDatabase`); until then, only that record, on a Repository
+ * install, naming exactly what that channel named the slug, counts — and never
+ * for the Play's own database.
  */
 export function repositoryDatabaseOf(
   app: { slug: string; installSource: string; manifestSnapshot: unknown },

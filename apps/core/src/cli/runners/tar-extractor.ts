@@ -31,7 +31,7 @@ export class TarExtractor implements Extractor {
   }
 }
 
-async function detectStripComponents(tarballPath: string): Promise<number> {
+export async function detectStripComponents(tarballPath: string): Promise<number> {
   // Strip only when every entry sits inside a single shared top-level
   // directory. A flat tarball (single file like "fresh.txt" with no slash)
   // returns 0 — there is nothing to strip even though the "first segment"

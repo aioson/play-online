@@ -75,4 +75,5 @@ export interface EnvWriteInput {
 
 export interface EnvWriter {
   write(input: EnvWriteInput): Promise<void>;
+  read?(path: string): Promise<import('./runners/env-reader.js').ParsedEnv | null>;
 }

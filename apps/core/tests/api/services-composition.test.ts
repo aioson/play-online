@@ -6,6 +6,7 @@ import { DeployPipeline } from '../../src/lifecycle/deploy.js';
 import type { ArtifactFetcherLike } from '../../src/delivery/artifact-fetcher.js';
 import type { Pm2ClientLike } from '../../src/pm2-wrapper/index.js';
 import type { Downloader, Extractor } from '../../src/lifecycle/index.js';
+import { AppRuntimeClient } from '../../src/app-runtime/client.js';
 
 // QA-PDC-05 — the defect this file exists to prevent.
 //
@@ -33,8 +34,9 @@ const noopDownloader: Downloader = {
  * while `caddyAdmin` is omitted. That is what lets the composition be asserted
  * without a database.
  */
-function composeServices() {
+function composeServices(runtime?: AppRuntimeClient) {
   return buildServices({
+    runtime,
     prisma: {} as unknown as PrismaClient,
     pm2Client: {} as unknown as Pm2ClientLike,
     installRoot: '/opt/aioson/play-online',
@@ -42,6 +44,11 @@ function composeServices() {
     extractor: noopExtractor,
   });
 }
+
+it('AC-CRP-09: all isolated lifecycle methods compose before the API can start', () => {
+  const runtime = new AppRuntimeClient({ root: '/opt/aioson/play-online', resolveApp: async () => null });
+  expect(() => composeServices(runtime)).not.toThrow();
+});
 
 /** The pipeline keeps its dependencies private; the composition is the subject. */
 function deployDeps(deploy: DeployPipeline): { artifacts?: ArtifactFetcherLike; git?: unknown } {
@@ -73,6 +80,17 @@ describe('service composition — deploy pipeline (QA-PDC-05)', () => {
     // The two channels share one pipeline (deploy.ts). Wiring the artifact
     // source must not displace the git one.
     expect(deployDeps(composeServices().deploy as DeployPipeline).git).toBeDefined();
+  });
+});
+
+// SF-canal-repositorio-02 — the same class of defect: without `installRoot`,
+// `LifecycleRestart.start` falls back to `pm2 restart` without a sound, and a
+// stopped app comes back with the environment of its first start.
+describe('service composition — starting a stopped app', () => {
+  it('gives the restart lifecycle the install root', () => {
+    const { deps } = composeServices().restart as unknown as { deps: { installRoot?: string } };
+
+    expect(deps.installRoot).toBe('/opt/aioson/play-online');
   });
 });
 

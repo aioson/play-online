@@ -81,6 +81,11 @@ export function tenantCaddyVolumeName(slug: string): string {
   return `${tenantContainerName(slug)}-caddy`;
 }
 
+/** Root admission journal is outside the formerly root-writable app volume. */
+export function tenantIsolationVolumeName(slug: string): string {
+  return `aioson-isolation-${createHash('sha256').update(tenantDataVolumeName(slug)).digest('hex').slice(0, 24)}`;
+}
+
 export function tenantDbVolumeName(slug: string): string {
   return `${tenantContainerName(slug)}-db`;
 }
@@ -859,6 +864,9 @@ export class TenantProvisioner {
     stack.push(`remove volume ${dataVolume}`, () => this.removeVolume(dataVolume));
     await this.createVolume(caddyVolume);
     stack.push(`remove volume ${caddyVolume}`, () => this.removeVolume(caddyVolume));
+    const isolationVolume = tenantIsolationVolumeName(slug);
+    await this.createVolume(isolationVolume);
+    stack.push(`remove volume ${isolationVolume}`, () => this.removeVolume(isolationVolume));
 
     await this.runDocker([
       'run', '-d',
@@ -877,6 +885,7 @@ export class TenantProvisioner {
       }),
       '-v', `${dataVolume}:/opt/aioson/play-online`,
       '-v', `${caddyVolume}:/var/lib/caddy`,
+      '-v', `${isolationVolume}:/var/lib/aioson-app-runtime`,
       this.config.releaseImage,
     ]);
     stack.push(`remove container ${container}`, () => this.removeContainer(container));

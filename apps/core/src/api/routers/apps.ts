@@ -329,7 +329,7 @@ export const appsRouter = router({
           });
         }
         const envPath = join(app.installDir, '.env');
-        const parsed = await readEnvFile(envPath);
+        const parsed = await readEnvFile(envPath, ctx.services.envWriter);
         // play-vivo (AC-pv-27, RULE-pv-13): the background secret is the
         // Play's, not a setting of the owner's — the panel never sees it.
         const fields = parsed
@@ -364,6 +364,7 @@ export const appsRouter = router({
         }),
       )
       .mutation(async ({ ctx, input }) => {
+        const execute = async () => {
         const app = await ctx.services.prisma.app.findUnique({
           where: { slug: input.slug },
           select: {
@@ -384,7 +385,7 @@ export const appsRouter = router({
         // play-vivo (AC-pv-27): the form never carries the background secret
         // (env.get omits it), so a full overwrite would erase it. The secret
         // in the current file wins over anything the form sends under its name.
-        const current = await readEnvFile(envPath).catch(() => null);
+        const current = await readEnvFile(envPath, ctx.services.envWriter).catch(() => null);
         const currentSecret = current?.values[PLAY_BACKGROUND_SECRET];
         const ownerValues = Object.fromEntries(
           Object.entries(input.values).filter(([key]) => key !== PLAY_BACKGROUND_SECRET),
@@ -448,6 +449,8 @@ export const appsRouter = router({
           restarted,
           ...(restartError ? { restartError } : {}),
         };
+        };
+        return ctx.services.runtime ? ctx.services.runtime.operations.run(input.slug, execute) : execute();
       }),
   }),
 
@@ -506,79 +509,6 @@ export const appsRouter = router({
         throw new TRPCError({ code: 'NOT_FOUND', message: `app '${input.slug}' not found` });
       }
       return result;
-    }),
-
-  installFromGitHub: protectedProcedure
-    .input(
-      z.object({
-        repoUrl: z.string().min(1),
-        branch: z.string().min(1).default('main'),
-        slug,
-        actorUserId: z.string().min(1),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const { sshKeyManager } = ctx.services;
-      if (!sshKeyManager) {
-        throw new TRPCError({
-          code: 'PRECONDITION_FAILED',
-          message: 'SSH key manager not configured',
-        });
-      }
-
-      const keyInfo = await sshKeyManager.ensureKeyPair(ctx.services.installRoot);
-      const gitProvider = new (await import('../../lifecycle/runners/git-source-provider.js')).GitSourceProvider(
-        new (await import('../../lifecycle/runners/script-runner.js')).ExecFileScriptRunner(),
-      );
-
-      const installDir = join(ctx.services.installRoot, 'apps', input.slug);
-
-      const gitResult = await gitProvider.clone({
-        repoUrl: input.repoUrl,
-        branch: input.branch,
-        targetDir: installDir,
-        sshKeyPath: keyInfo.keyPath,
-      });
-
-      const app = await ctx.services.prisma.app.create({
-        data: {
-          slug: input.slug,
-          version: gitResult.commitHash.slice(0, 7),
-          manifestSchemaVersion: '2.0',
-          installDir,
-          manifestSnapshot: { slug: input.slug, git: true },
-          status: 'stopped',
-          installSource: 'github',
-          gitRepoUrl: input.repoUrl,
-          gitBranch: input.branch,
-          gitLastCommit: gitResult.commitHash,
-        },
-      });
-
-      await ctx.services.prisma.appRuntime.create({
-        data: { appId: app.id, crashState: 'ok', restartCount60s: 0 },
-      });
-
-      ctx.services.audit.log({
-        appId: app.id,
-        appSlug: input.slug,
-        action: 'install',
-        actorUserId: input.actorUserId,
-        result: 'success',
-        metadata: {
-          install_source: 'github',
-          repo_url: input.repoUrl,
-          branch: input.branch,
-          commit: gitResult.commitHash,
-        },
-      });
-
-      return {
-        ok: true as const,
-        appId: app.id.toString(),
-        slug: input.slug,
-        commitHash: gitResult.commitHash,
-      };
     }),
 
   update: protectedProcedure.input(updateInput).mutation(async ({ ctx, input }) => {
@@ -670,7 +600,7 @@ export const appsRouter = router({
       // Preserva o .env atual — update reescreve o arquivo com o que recebe.
       // Com ele vai o `DATABASE_URL` do app: a versão nova migra o mesmo banco
       // (banco-do-app, AC-bda-14).
-      const parsedEnv = await readEnvFile(join(app.installDir, '.env')).catch(() => null);
+      const parsedEnv = await readEnvFile(join(app.installDir, '.env'), ctx.services.envWriter).catch(() => null);
       const env = parsedEnv?.values ?? {};
 
       // banco-do-app (BR-bda-12, AC-bda-14): uma versão cujas migrations pedem

@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Rocket, GitCommit, Clock, CheckCircle, XCircle, Loader2 } from 'lucide-react';
 import { Button } from '../ui/button.js';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card.js';
+import { useTranslations } from 'next-intl';
+import { BackgroundConfirmDialog } from './background/BackgroundConfirmDialog.js';
 
 export interface DeployLogEntry {
   id: string;
@@ -52,20 +54,23 @@ export function DeploySection({
   channelOwnsPublication = false,
 }: DeploySectionProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setPending] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const t = useTranslations('apps.actions');
 
   const handleDeploy = () => {
+    setConfirming(false);
     setResult(null);
-    startTransition(async () => {
-      const res = await deployAction(slug);
+    setPending(true);
+    void deployAction(slug).then((res) => {
       if (res.ok) {
         setResult({ ok: true, message: `Deploy concluído: ${res.commitHash?.slice(0, 7)}` });
       } else {
         setResult({ ok: false, message: res.errorMessage ?? 'Deploy falhou' });
       }
-      router.refresh();
-    });
+    }).catch(() => setResult({ ok: false, message: t('actionFailed') }))
+      .finally(() => { setPending(false); router.refresh(); });
   };
 
   return (
@@ -77,7 +82,7 @@ export function DeploySection({
               showed two cards called Deploy with no way to tell them apart. */}
           <CardTitle className="text-base">Repositório</CardTitle>
           {!channelOwnsPublication && (
-            <Button onClick={handleDeploy} disabled={isPending} size="sm">
+            <Button onClick={() => setConfirming(true)} disabled={isPending} size="sm">
               {isPending ? (
                 <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> Deploying...</>
               ) : (
@@ -87,6 +92,15 @@ export function DeploySection({
           )}
         </div>
       </CardHeader>
+      <BackgroundConfirmDialog
+        open={confirming}
+        title={t('confirm.deploy.title', { slug })}
+        consequence={t('confirm.deploy.consequence')}
+        confirmLabel={t('confirm.deploy.label')}
+        pending={isPending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={handleDeploy}
+      />
       <CardContent className="space-y-4">
         {/* The missing button has to read as a decision, not as a gap — the
             same reason AC-pdc-13 makes the role block say what it is. */}

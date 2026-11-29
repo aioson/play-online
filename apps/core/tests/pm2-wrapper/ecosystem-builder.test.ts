@@ -1,8 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ExecFileScriptRunner } from '../../src/lifecycle/runners/script-runner.js';
 import {
   PLAY_ONLY_ENV_KEYS,
   buildEcosystem,
@@ -147,7 +149,7 @@ describe('Play-only keys never reach the app process', () => {
   it('AC-bda-08: an app without a database gets empty values, which win over the inherited ones', () => {
     const eco = buildEcosystem(baseInput, '/opt/aioson/play-online');
     expect(eco.apps[0].env).toMatchObject({ DATABASE_URL: '', PLAY_DB_ADMIN_URL: '' });
-    expect(PLAY_ONLY_ENV_KEYS).toEqual(['DATABASE_URL', 'PLAY_DB_ADMIN_URL']);
+    expect(PLAY_ONLY_ENV_KEYS).toEqual(expect.arrayContaining(['DATABASE_URL', 'PLAY_DB_ADMIN_URL']));
   });
 
   it("AC-bda-08: an app's own DATABASE_URL is kept; the administrator URL never is", () => {
@@ -180,6 +182,83 @@ describe('Play-only keys never reach the app process', () => {
     const env = { FOO: 'bar' };
     shadowPlayOnlyEnv(env);
     expect(env).toEqual({ FOO: 'bar' });
+  });
+});
+
+// SF-canal-repositorio-02 — every Play secret stays out of an app's processes,
+// on both paths: the PM2 ecosystem and the commands the core runs for an app.
+describe('the Play secrets never reach an app', () => {
+  const PLAY_SECRETS = [
+    'INTERNAL_API_SECRET',
+    'GITHUB_CLIENT_SECRET',
+    'DELIVERY_WEBHOOK_SECRET',
+    'PLAY_TENANT_SERVICE_TOKEN',
+    'PLAY_PROBE_TOKEN',
+    'PLAY_PROVISION_TOKEN',
+    'HOSTING_API_KEY',
+  ] as const;
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('lists every secret as Play-only', () => {
+    expect(PLAY_ONLY_ENV_KEYS).toEqual(expect.arrayContaining([...PLAY_SECRETS]));
+  });
+
+  // The next secret an installer starts writing must fail here, instead of
+  // reaching every app until someone runs a probe (QA F2b).
+  it('covers every secret-shaped key the installers write to the root .env', () => {
+    const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+    const installSh = readFileSync(join(repoRoot, 'scripts/install.sh'), 'utf8');
+    const entrypoint = readFileSync(join(repoRoot, 'docker/release/entrypoint.sh'), 'utf8');
+    const written = new Set<string>();
+    for (const source of [installSh, entrypoint]) {
+      for (const match of source.matchAll(/upsert_env_var(?:_if_set)?\s+([A-Z][A-Z0-9_]+)/g)) written.add(match[1]!);
+    }
+    const heredoc = /cat > "\$ROOT\/\.env" <<EOF\n([\s\S]*?)\nEOF/.exec(installSh)?.[1] ?? '';
+    for (const match of heredoc.matchAll(/^([A-Z][A-Z0-9_]+)=/gm)) written.add(match[1]!);
+
+    // The extraction itself is what could rot: both sources must still be read.
+    expect(written).toContain('INTERNAL_API_SECRET');
+    expect(written).toContain('PLAY_PROBE_TOKEN');
+    expect(written).toContain('PLAY_RELEASE_VERSION');
+
+    const secretShaped = [...written].filter((key) => /SECRET|TOKEN|PASSWORD|CREDENTIAL|_KEY$|^DATABASE_URL$/.test(key));
+    expect(secretShaped.length).toBeGreaterThan(0);
+    expect(PLAY_ONLY_ENV_KEYS).toEqual(expect.arrayContaining(secretShaped));
+  });
+
+  it('shadows them with empty values in the ecosystem, which win over what PM2 inherits', () => {
+    const eco = buildEcosystem(baseInput, '/opt/aioson/play-online');
+    for (const key of PLAY_SECRETS) expect(eco.apps[0].env[key]).toBe('');
+  });
+
+  it("keeps a value that is the app's own", () => {
+    const eco = buildEcosystem(
+      { ...baseInput, env: { ...baseInput.env, GITHUB_CLIENT_SECRET: 'of-the-app' } },
+      '/opt/aioson/play-online',
+    );
+    expect(eco.apps[0].env.GITHUB_CLIENT_SECRET).toBe('of-the-app');
+  });
+
+  it('a real child process run for an app sees none of them', async () => {
+    for (const key of PLAY_SECRETS) vi.stubEnv(key, `marker-${key}`);
+    vi.stubEnv('RUNNER_MARKER', 'inherited');
+
+    const result = await new ExecFileScriptRunner().run({
+      cwd: process.cwd(),
+      command: process.execPath,
+      args: [
+        '-e',
+        `process.stdout.write(JSON.stringify(Object.fromEntries(${JSON.stringify([...PLAY_SECRETS, 'RUNNER_MARKER'])}.map((k) => [k, process.env[k] ?? null]))))`,
+      ],
+    });
+
+    expect(result.exitCode).toBe(0);
+    const received = JSON.parse(result.stdout) as Record<string, string | null>;
+    for (const key of PLAY_SECRETS) expect(received[key]).toBeNull();
+    expect(received.RUNNER_MARKER).toBe('inherited');
   });
 });
 

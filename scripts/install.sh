@@ -65,7 +65,7 @@ CADDY_RELEASE="caddy-v2.7.6"
 CADDY_BINARY=""
 SKIP_CADDY="0"
 CADDY_RELEASE_BASE_URL="https://github.com/aioson/play-online/releases/download"
-CADDY_ADMIN_URL="http://127.0.0.1:2019"
+CADDY_ADMIN_URL="unix:///run/aioson/caddy/admin.sock"
 CADDY_STATE_DIR="/var/lib/caddy/.local/share/caddy"
 AUTH_SRC="/opt/aioson/auth-service"
 AUTH_REPO="https://github.com/aioson/auth.git"
@@ -203,7 +203,7 @@ ensure_apt_basics() {
   if [[ "$SKIP_DEPS" == "1" ]]; then return; fi
   log "apt-get update + base packages"
   apt-get update -qq
-  apt_install ca-certificates curl gnupg git build-essential openssl
+  apt_install ca-certificates curl gnupg git build-essential openssl util-linux acl
 }
 
 ensure_node() {
@@ -247,10 +247,10 @@ ensure_pm2() {
     else
       # Nao corrigimos sozinhos: trocar a major aqui derrubaria os apps que
       # estao no ar agora, que e exatamente o dano que o pin evita. Migrar e
-      # ato deliberado, com `pm2 resurrect` depois.
+      # ato deliberado; a restauracao usa apenas os perfis protegidos.
       warn "pm2 $installed is installed but this release targets PM2 ${PM2_MAJOR}.x"
       warn "  keeping it; switching majors replaces the daemon and empties the process list"
-      warn "  to migrate: npm install -g pm2@${PM2_MAJOR} && sudo -u $USER_NAME pm2 resurrect"
+      warn "  after a deliberate PM2 upgrade, use the Play isolation --status/--resume commands; never replay a legacy dump"
     fi
   else
     if [[ "$SKIP_DEPS" == "1" ]]; then fail "--skip-deps set but pm2 is missing"; fi
@@ -316,7 +316,7 @@ ensure_user() {
     return
   fi
   log "creating system user $USER_NAME"
-  useradd --system --create-home --shell /bin/bash --home-dir "$ROOT" "$USER_NAME"
+  useradd --system --create-home --shell /usr/sbin/nologin --home-dir "$ROOT" "$USER_NAME"
 }
 
 ensure_caddy_user() {
@@ -418,25 +418,72 @@ ensure_caddy_binary() {
 
 ensure_caddy_config() {
   if [[ "$SKIP_CADDY" == "1" ]]; then return; fi
+  # Shutdown writes autosave. Stop before replacing either admin address.
+  systemctl stop caddy.service 2>/dev/null || true
   # O stub não pode carregar chave de documentação: o parser JSON do Caddy é
   # estrito e aborta o boot inteiro com `unknown field "..."`. O que aquele
   # arquivo faz está documentado no cabeçalho de scripts/systemd/caddy.service.
   log "writing Caddy stub config + data dirs"
-  install -d -m 0755 -o caddy -g caddy /etc/caddy /var/lib/caddy /var/log/caddy
+  node "$SRC/scripts/app-runtime/upgrade.cjs" protect-caddy --root "$ROOT" --service-user "$USER_NAME"
   if [[ -f /etc/caddy/caddy.json ]]; then
     log "/etc/caddy/caddy.json already exists — preserving"
-    return
+  else
+    install -m 0640 -o caddy -g "$USER_NAME" \
+      "$SRC/scripts/caddy.json.stub" /etc/caddy/caddy.json
   fi
-  install -m 0644 -o caddy -g caddy \
-    "$SRC/scripts/caddy.json.stub" /etc/caddy/caddy.json
+  install -d -m 0751 -o root -g root /run/aioson
+  install -d -m 2750 -o caddy -g "$USER_NAME" /run/aioson/caddy
+  printf 'd /run/aioson 0751 root root -\nd /run/aioson/caddy 2750 caddy %s -\n' "$USER_NAME" > /etc/tmpfiles.d/aioson-app-runtime.conf
+  # --resume reads autosave before the stub. Both must retain the same boundary.
+  node - /etc/caddy/caddy.json /var/lib/caddy/.config/caddy/autosave.json <<'NODE'
+const fs = require('node:fs');
+for (const file of process.argv.slice(2)) {
+  if (!fs.existsSync(file)) continue;
+  if (!fs.lstatSync(file).isFile()) throw new Error('unsafe Caddy config');
+  const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+  config.admin = { ...config.admin, listen: 'unix//run/aioson/caddy/admin.sock|0660' };
+  fs.writeFileSync(file, JSON.stringify(config));
+}
+NODE
 }
 
 install_caddy_systemd() {
   if [[ "$SKIP_CADDY" == "1" ]]; then return; fi
   log "installing caddy.service"
   install -m 0644 "$SRC/scripts/systemd/caddy.service" /etc/systemd/system/
+  sed -i -e "s|^SupplementaryGroups=aioson$|SupplementaryGroups=$USER_NAME|" -e "s|-g aioson |-g $USER_NAME |" /etc/systemd/system/caddy.service
   systemctl daemon-reload
-  systemctl enable --now caddy.service
+  systemctl enable caddy.service
+  systemctl restart caddy.service
+}
+
+clear_isolation_barrier() {
+  local scope dropin
+  sync -f "/etc/systemd/system/${1}.service"
+  for scope in /run /etc; do
+    dropin="$scope/systemd/system/${1}.service.d/90-aioson-isolation.conf"
+    if [[ -f "$dropin" && ! -L "$dropin" && "$(stat -c %u "$dropin")" == 0 ]]; then
+      rm -- "$dropin"
+      sync -f "$(dirname "$dropin")"
+    fi
+  done
+}
+
+install_app_runtime() {
+  log "installing the isolated app runtime"
+  command -v setpriv >/dev/null || fail 'util-linux setpriv is required for app isolation'
+  install -d -m 0755 -o root -g root /usr/local/lib/aioson/app-runtime
+  install -m 0644 -o root -g root "$SRC"/scripts/app-runtime/*.cjs /usr/local/lib/aioson/app-runtime/
+  node /usr/local/lib/aioson/app-runtime/broker.cjs --initialize --root "$ROOT" --source "$SRC" --service-user "$USER_NAME"
+  install -m 0644 "$SRC/scripts/systemd/aioson-app-runtime.service" /etc/systemd/system/
+  sed -i "s|/opt/aioson/play-online|$ROOT|g" /etc/systemd/system/aioson-app-runtime.service
+  upsert_env_var CADDY_ADMIN_URL "$CADDY_ADMIN_URL"
+  clear_isolation_barrier aioson-app-runtime
+  clear_isolation_barrier aioson-play-online
+  clear_isolation_barrier aioson-play-online-resurrect
+  systemctl daemon-reload
+  systemctl enable aioson-app-runtime.service
+  systemctl restart aioson-app-runtime.service
 }
 
 ensure_filesystem() {
@@ -444,7 +491,10 @@ ensure_filesystem() {
   mkdir -p "$ROOT" "$ROOT/apps" "$ROOT/ecosystem" "$ROOT/logs" "$ROOT/tarballs" "$ROOT/locks"
   mkdir -p "$SRC"
   mkdir -p /var/log/aioson-play-online
-  chown -R "$USER_NAME:$USER_NAME" "$ROOT" "$SRC" /var/log/aioson-play-online
+  chown -R "$USER_NAME:$USER_NAME" "$SRC" /var/log/aioson-play-online
+  for directory in ecosystem logs tarballs locks; do
+    install -d -m 0700 -o "$USER_NAME" -g "$USER_NAME" "$ROOT/$directory"
+  done
   # bancos-gerenciados (RULE-bgr-08): the dumps are readable by the service user only.
   mkdir -p "$ROOT/dumps"
   chown "$USER_NAME:$USER_NAME" "$ROOT/dumps"
@@ -454,6 +504,7 @@ ensure_filesystem() {
 }
 
 clone_or_update_source() {
+  if [[ "${ISOLATION_SOURCE_STAGED:-0}" == "1" ]]; then return; fi
   if [[ -d "$SRC/.git" ]]; then
     log "updating existing source tree at $SRC (ref=$RELEASE)"
     sudo -u "$USER_NAME" git -C "$SRC" fetch --all --tags --quiet
@@ -466,6 +517,30 @@ clone_or_update_source() {
     log "cloning $REPO_URL@$RELEASE into $SRC"
     sudo -u "$USER_NAME" git clone --quiet --branch "$RELEASE" "$REPO_URL" "$SRC"
   fi
+}
+
+# New code is fetched outside the legacy user's writable tree. Busy admission
+# returns before filesystem ownership, dependency upgrades or service changes.
+admit_legacy_upgrade() {
+  [[ -f "$ROOT/.env" ]] || return
+  [[ -d "$ROOT/apps" ]] || return
+  command -v node >/dev/null || fail 'install Node before the first isolated upgrade'
+  command -v setpriv >/dev/null || fail 'install util-linux before the first isolated upgrade'
+  local parent stage backup
+  parent="$(dirname "$SRC")"
+  [[ "$(stat -c %u "$parent")" == 0 ]] || fail 'source parent must be root-owned for upgrade admission'
+  [[ $(( 8#$(stat -c %a "$parent") & 0022 )) == 0 ]] || fail 'source parent must not be group/other writable'
+  stage="$(mktemp -d "$parent/.aioson-new-source.XXXXXXXX")"
+  chmod 0700 "$stage"
+  env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/root GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+    git -c core.hooksPath=/dev/null clone --quiet --no-hardlinks --branch "$RELEASE" "$REPO_URL" "$stage"
+  if ! node "$stage/scripts/app-runtime/upgrade.cjs" native --root "$ROOT" --source "$stage" --service-user "$USER_NAME"; then
+    fail "upgrade admission pending; legacy state preserved. New source: $stage; root journal: /var/lib/aioson-app-runtime"
+  fi
+  backup="$parent/.aioson-legacy-source.$(date +%s)"
+  if [[ -e "$SRC" ]]; then mv -- "$SRC" "$backup"; chown root:root "$backup"; chmod 0700 "$backup"; fi
+  mv -- "$stage" "$SRC"
+  ISOLATION_SOURCE_STAGED=1
 }
 
 # `output: 'standalone'` do Next produz um server.js que serve apenas o que está
@@ -496,17 +571,22 @@ copy_next_standalone_assets() {
   log "  $app: static assets copied into the standalone bundle"
 }
 
+as_platform_user() {
+  install -d -m 0700 -o "$USER_NAME" -g "$USER_NAME" "$ROOT/.platform-home"
+  sudo -u "$USER_NAME" env -i HOME="$ROOT/.platform-home" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 DATABASE_URL="$DB_URL" GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null CIRCLE_NODE_TOTAL=2 NODE_OPTIONS=--max-old-space-size=1536 "$@"
+}
+
 build_source() {
   log "pnpm install + build (workspace-wide)"
-  sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm install --frozen-lockfile --silent"
+  as_platform_user bash --noprofile --norc -c "cd '$SRC' && pnpm install --frozen-lockfile --silent"
   # the client follows the panel's own engine: schema.prisma is MySQL
   local generate=prisma:generate
   [[ "$DB" == "postgres" ]] && generate=prisma:generate:postgres
-  sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm --filter @aioson-play-online/core $generate"
+  as_platform_user bash --noprofile --norc -c "cd '$SRC' && pnpm --filter @aioson-play-online/core $generate"
   # `pnpm build` is workspace-wide and the hosting app compiles against its own
   # generated client — the same step docker/release/Dockerfile runs.
-  sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm --filter @aioson-play-online/hosting prisma:generate"
-  sudo -u "$USER_NAME" bash -lc "cd '$SRC' && pnpm build"
+  as_platform_user bash --noprofile --norc -c "cd '$SRC' && pnpm --filter @aioson-play-online/hosting prisma:generate"
+  as_platform_user bash --noprofile --norc -c "cd '$SRC' && pnpm build"
   copy_next_standalone_assets panel
   copy_next_standalone_assets portal
 }
@@ -519,6 +599,7 @@ ensure_postgres_app_privileges() {
   [[ "$DB" == "postgres" ]] || return 0
   log "granting CREATEDB CREATEROLE to the PostgreSQL role aioson (app databases)"
   sudo -u postgres psql -v ON_ERROR_STOP=1 -q -c "ALTER ROLE aioson CREATEDB CREATEROLE"
+  sudo -u postgres psql -v ON_ERROR_STOP=1 -q -c "GRANT pg_read_all_stats TO aioson"
 }
 
 ensure_database_role() {
@@ -685,8 +766,8 @@ run_migrations() {
     mariadb)  script="prisma:migrate:deploy:mysql"    ;;
     postgres) script="prisma:migrate:deploy:postgres" ;;
   esac
-  sudo -u "$USER_NAME" bash -lc \
-    "cd '$SRC/apps/core' && DATABASE_URL='$DB_URL' pnpm $script"
+  as_platform_user bash --noprofile --norc -c \
+    "cd '$SRC/apps/core' && pnpm $script"
 }
 
 install_systemd_units() {
@@ -761,47 +842,11 @@ install_heartbeat_timer() {
     sed -i       -e "s|^User=aioson|User=$USER_NAME|"       -e "s|^Group=aioson|Group=$USER_NAME|"       "$service"
   fi
 
+  clear_isolation_barrier aioson-play-online-heartbeat
   systemctl daemon-reload     || fail "systemctl daemon-reload failed — the heartbeat is not scheduled. Fix systemd, then run: $(heartbeat_repair_command)"
   systemctl enable --now aioson-play-online-heartbeat.timer     || fail "could not enable aioson-play-online-heartbeat.timer — the heartbeat is not scheduled. Run: $(heartbeat_repair_command)"
   systemctl is-active --quiet aioson-play-online-heartbeat.timer     || fail "aioson-play-online-heartbeat.timer is not active — background work will not run. Check 'systemctl status aioson-play-online-heartbeat.timer', then run: $(heartbeat_repair_command)"
   log "✔ heartbeat timer active (systemctl list-timers aioson-play-online-heartbeat.timer)"
-}
-
-# O daemon do PM2 pode ter sido substituido entre execucoes do instalador (troca
-# de major, `pm2 update`, ou o proprio `pm2 install pm2-logrotate`). Quando isso
-# acontece ele volta sem processo nenhum, enquanto o banco e o Caddy continuam
-# apontando para apps que deveriam estar no ar.
-#
-# O dump existe porque o Pm2AppWrapper grava a cada mudanca na lista (AC-RC-15).
-# Se ha dump e a lista esta vazia, replay: e o que separa "os apps somem no
-# upgrade" de "os apps voltam sozinhos".
-restore_pm2_processes() {
-  local dump="$ROOT/.pm2/dump.pm2"
-  [[ -f "$dump" ]] || return 0
-
-  local listed
-  listed="$(sudo -u "$USER_NAME" pm2 jlist 2>/dev/null | tr -d '[:space:]')"
-  if [[ "$listed" != "[]" ]]; then
-    return 0
-  fi
-
-  warn "pm2 has no processes but $dump exists — replaying it"
-  sudo -u "$USER_NAME" pm2 resurrect >/dev/null 2>&1 \
-    || warn "pm2 resurrect failed — check 'sudo -u $USER_NAME pm2 resurrect'"
-}
-
-configure_pm2_startup() {
-  log "registering pm2 systemd startup unit"
-  # pm2 startup prints the privileged command that wires PM2 into systemd
-  # for the target user; we capture and execute it.
-  local cmd
-  cmd="$(pm2 startup systemd -u "$USER_NAME" --hp "$ROOT" | grep -E '^sudo ' || true)"
-  if [[ -n "$cmd" ]]; then
-    log "running: $cmd"
-    eval "$cmd"
-  else
-    warn "pm2 startup produced no install command — check 'pm2 startup' manually"
-  fi
 }
 
 # `enable --now` não reinicia um serviço que já está de pé. Re-rodar o
@@ -836,20 +881,36 @@ smoke() {
 # ---------- aioson-auth (Phase 8 — built-in auth service) ----------
 
 clone_or_update_auth() {
-  if [[ -d "$AUTH_SRC/.git" ]]; then
-    log "updating aioson-auth source at $AUTH_SRC"
-    sudo -u "$USER_NAME" git -C "$AUTH_SRC" pull --ff-only --quiet 2>/dev/null || true
-  else
-    log "cloning aioson-auth into $AUTH_SRC"
-    mkdir -p "$AUTH_SRC"
-    chown "$USER_NAME:$USER_NAME" "$AUTH_SRC"
-    sudo -u "$USER_NAME" git clone --quiet --depth 1 "$AUTH_REPO" "$AUTH_SRC"
+  local parent stage backup
+  [[ ! -L "$AUTH_SRC" ]] || fail 'Auth source must not be a symlink'
+  AUTH_SRC="$(realpath -m -- "$AUTH_SRC")"
+  [[ "$AUTH_SRC" != / && "$AUTH_SRC" != "$ROOT" && "$AUTH_SRC" != "$SRC" ]] || fail 'unsafe Auth source path'
+  case "$ROOT/" in "$AUTH_SRC/"*) fail 'Auth source must not contain the runtime';; esac
+  case "$SRC/" in "$AUTH_SRC/"*) fail 'Auth source must not contain the platform source';; esac
+  case "$AUTH_SRC/" in "$ROOT/"*|"$SRC/"*) fail 'Auth source must be separate from runtime and platform source';; esac
+  parent="$(dirname "$AUTH_SRC")"
+  [[ "$(stat -c %u "$parent")" == 0 ]] || fail 'Auth source parent must be root-owned'
+  [[ $(( 8#$(stat -c %a "$parent") & 0022 )) == 0 ]] || fail 'Auth source parent must not be writable by other users'
+  stage="$(mktemp -d "$parent/.aioson-new-auth.XXXXXXXX")"
+  env -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/root GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null \
+    git -c core.hooksPath=/dev/null clone --quiet --no-hardlinks --depth 1 "$AUTH_REPO" "$stage"
+  if [[ -f "$AUTH_SRC/.env" || -L "$AUTH_SRC/.env" ]]; then
+    node /usr/local/lib/aioson/app-runtime/upgrade.cjs copy-platform-env "$AUTH_SRC/.env" "$stage/.env" "$USER_NAME"
   fi
+  if [[ -e "$AUTH_SRC" ]]; then
+    backup="$parent/.aioson-legacy-auth.$(date +%s)"
+    mv -- "$AUTH_SRC" "$backup"
+    chown root:root "$backup"
+    chmod 0700 "$backup"
+  fi
+  mv -- "$stage" "$AUTH_SRC"
+  chown -R "$USER_NAME:$USER_NAME" "$AUTH_SRC"
+  chmod -R o-w "$AUTH_SRC"
 }
 
 build_auth() {
   log "building aioson-auth"
-  sudo -u "$USER_NAME" bash -lc "cd '$AUTH_SRC' && npm ci --silent && npm run build 2>/dev/null || npm run build:server 2>/dev/null || true"
+  as_platform_user bash --noprofile --norc -c "cd '$AUTH_SRC' && npm ci --silent && npm run build 2>/dev/null || npm run build:server 2>/dev/null || true"
 }
 
 # O aioson-auth guarda contas, sessões e permissões dos apps publicados. Isso
@@ -996,9 +1057,9 @@ setup_auth_prisma() {
   # `migrate deploy` não vale num VPS MySQL/Postgres — `db push` aplica o
   # schema gerado direto, que é o caminho suportado enquanto não houver
   # migrations por provider.
-  sudo -u "$USER_NAME" bash -lc "
+  as_platform_user bash --noprofile --norc -c "
     cd '$AUTH_SRC' &&
-    set -a && . ./.env && set +a &&
+    while IFS= read -r -d '' entry; do export \"\$entry\"; done < <(node /usr/local/lib/aioson/app-runtime/upgrade.cjs platform-env .env) &&
     npm run db:build-schema >/dev/null 2>&1 &&
     npx prisma generate >/dev/null 2>&1 &&
     { npx prisma migrate deploy >/dev/null 2>&1 || npx prisma db push --skip-generate >/dev/null 2>&1; }
@@ -1019,6 +1080,7 @@ User=$USER_NAME
 Group=$USER_NAME
 WorkingDirectory=$AUTH_SRC
 EnvironmentFile=$AUTH_SRC/.env
+Environment=HOME=$ROOT/.platform-home
 ExecStart=$(which node) $AUTH_SRC/dist/server/server.js
 Restart=on-failure
 RestartSec=5
@@ -1027,6 +1089,7 @@ NoNewPrivileges=true
 [Install]
 WantedBy=multi-user.target
 EOF
+  clear_isolation_barrier aioson-auth
   systemctl daemon-reload
   enable_and_restart aioson-auth.service
 }
@@ -1284,6 +1347,7 @@ User=$USER_NAME
 Group=$USER_NAME
 WorkingDirectory=$SRC/apps/portal
 EnvironmentFile=$ROOT/.env
+Environment=HOME=$ROOT/.platform-home
 Environment=PORT=$PORTAL_PORT
 ExecStart=$(which node) $SRC/apps/portal/.next/standalone/apps/portal/server.js
 Restart=on-failure
@@ -1293,6 +1357,7 @@ NoNewPrivileges=true
 [Install]
 WantedBy=multi-user.target
 EOF
+  clear_isolation_barrier aioson-portal
   systemctl daemon-reload
   enable_and_restart aioson-portal.service
 }
@@ -1311,6 +1376,7 @@ User=$USER_NAME
 Group=$USER_NAME
 WorkingDirectory=$SRC/apps/panel
 EnvironmentFile=$ROOT/.env
+Environment=HOME=$ROOT/.platform-home
 Environment=PORT=$PANEL_PORT
 ExecStart=$(which node) $SRC/apps/panel/.next/standalone/apps/panel/server.js
 Restart=on-failure
@@ -1320,6 +1386,7 @@ NoNewPrivileges=true
 [Install]
 WantedBy=multi-user.target
 EOF
+  clear_isolation_barrier aioson-panel
   systemctl daemon-reload
   enable_and_restart aioson-panel.service
 }
@@ -1341,7 +1408,7 @@ publish_caddy_route() {
   local code
 
   code="$(curl -s -o /dev/null -w '%{http_code}' -X PATCH \
-    "http://127.0.0.1:2019/id/${route_id}" \
+    --unix-socket /run/aioson/caddy/admin.sock "http://127.0.0.1/id/${route_id}" \
     -H 'Content-Type: application/json' -d "$payload" 2>/dev/null || echo 000)"
   if [[ "$code" == "200" ]]; then
     log "  route ${label} updated in place"
@@ -1349,7 +1416,7 @@ publish_caddy_route() {
   fi
 
   code="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
-    "http://127.0.0.1:2019/config/apps/http/servers/srv0/routes" \
+    --unix-socket /run/aioson/caddy/admin.sock "http://127.0.0.1/config/apps/http/servers/srv0/routes" \
     -H 'Content-Type: application/json' -d "$payload" 2>/dev/null || echo 000)"
   if [[ "$code" == "200" ]]; then
     log "  route ${label} added"
@@ -1373,7 +1440,7 @@ setup_caddy_full_routing() {
   # custa uma chamada e remove a dependência do que sobrou da execução anterior.
   local listen_code
   listen_code="$(curl -s -o /dev/null -w '%{http_code}' -X PATCH \
-    "http://127.0.0.1:2019/config/apps/http/servers/srv0/listen" \
+    --unix-socket /run/aioson/caddy/admin.sock "http://127.0.0.1/config/apps/http/servers/srv0/listen" \
     -H 'Content-Type: application/json' -d '[":80",":443"]' 2>/dev/null || echo 000)"
   if [[ "$listen_code" == "200" ]]; then
     log "  listeners :80 and :443 asserted"
@@ -1574,6 +1641,7 @@ log "  domain=${PLAY_DOMAIN:-<not set>}"
 log "  channels=${CHANNELS:-catalog,repository (default)}  edge-target=${EDGE_TARGET:-<none, public IP>}"
 log "  health probe=$([[ -n "$PROBE_TOKEN" ]] && echo enabled || echo off)  provisioning token=$([[ -n "$PROVISION_TOKEN" ]] && echo present || echo none)"
 
+admit_legacy_upgrade
 check_port_conflicts
 ensure_apt_basics
 ensure_node
@@ -1586,6 +1654,7 @@ ensure_caddy_user
 ensure_filesystem
 clone_or_update_source
 build_source
+node "$SRC/scripts/app-runtime/upgrade.cjs" seal-source --source "$SRC" --service-user "$USER_NAME"
 ensure_database_role
 ensure_postgres_app_privileges
 write_env
@@ -1595,8 +1664,7 @@ ensure_caddy_binary
 ensure_caddy_config
 install_caddy_systemd
 install_systemd_units
-configure_pm2_startup
-restore_pm2_processes
+install_app_runtime
 enable_services
 smoke
 install_heartbeat_timer
@@ -1604,6 +1672,7 @@ install_heartbeat_timer
 # Phase 8 — aioson-auth as built-in service
 clone_or_update_auth
 build_auth
+node "$SRC/scripts/app-runtime/upgrade.cjs" seal-source --source "$AUTH_SRC" --service-user "$USER_NAME"
 write_auth_env
 setup_auth_prisma
 install_auth_systemd
@@ -1622,7 +1691,11 @@ setup_caddy_full_routing
 smoke_portal
 claim_provisioning_token
 
-log "✔ install complete."
+if ! as_platform_user node "$SRC/apps/core/dist/cli/index.js" isolation --status --json; then
+  warn 'management services installed; app isolation is pending. Apps remain blocked. Inspect isolation --status and resume the recorded upgrade; do not restore a legacy PM2 dump.'
+  exit 2
+fi
+log "✔ install complete; app isolation ready."
 log "  core API: 127.0.0.1:$PORT"
 log "  panel:    127.0.0.1:$PANEL_PORT${PLAY_DOMAIN:+ (https://play.${PLAY_DOMAIN})}"
 log "  portal:   127.0.0.1:$PORTAL_PORT${PLAY_DOMAIN:+ (https://${PLAY_DOMAIN})}"

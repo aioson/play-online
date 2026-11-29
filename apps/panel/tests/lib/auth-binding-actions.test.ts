@@ -218,6 +218,10 @@ function setAuthBindingCalls() {
   return mocks.state.calls.filter((c) => c.procedure === 'apps.setAuthBinding');
 }
 
+function finishCalls() {
+  return mocks.state.calls.filter((call) => call.procedure === 'repositoryInstall.finish');
+}
+
 function writtenEnv(): string {
   const entry = Object.entries(mocks.state.writtenFiles).find(([path]) => path.endsWith('/.env'));
   return entry?.[1] ?? '';
@@ -239,7 +243,12 @@ describe('repository install: auth binding step (CAP-ase-app-binding)', () => {
     mocks.state.manifestJson = null;
     mocks.state.writtenFiles = {};
     mocks.state.calls = [];
-    mocks.state.resultsByProcedure = {};
+    // The core registers and starts the app (SF-canal-repositorio-07, -11).
+    mocks.state.resultsByProcedure = {
+      'repositoryInstall.begin': { ok: true, data: { appId: '1', lease: 'install-lease', commit: COMMIT, facts: { requiresAuthEmbedded: false, name: null } } },
+      'repositoryInstall.finish': { ok: true, data: { ready: true } },
+      'repositoryInstall.abort': { ok: true, data: { ok: true } },
+    };
     mocks.state.audits = [];
     mocks.state.createdApps = [];
   });
@@ -267,19 +276,15 @@ describe('repository install: auth binding step (CAP-ase-app-binding)', () => {
     // Repositório ainda sem domínio: origem vazia, status `origin_pending`.
     expect(body['allowed_origins']).toEqual([]);
 
-    // O .env do app traz os dois valores, não vazios.
-    const env = writtenEnv();
-    expect(env).toMatch(/^VITE_AIOSON_AUTH_URL=.+$/m);
-    expect(env).toContain(`VITE_AIOSON_AUTH_URL=${AUTH_URL}`);
-    expect(env).toContain(`VITE_AIOSON_AUTH_BINDING_ID=${BINDING_ID}`);
-
-    // Persistência via core + auditoria do install com o vínculo.
-    expect(setAuthBindingCalls()).toEqual([
+    // The core owns environment IO and persistence under the install lease.
+    // The real runtime smoke checks the resulting private app environment.
+    expect(finishCalls()).toEqual([
       {
-        procedure: 'apps.setAuthBinding',
-        input: { slug: 'flow-deck', bindingId: BINDING_ID, status: 'origin_pending' },
+        procedure: 'repositoryInstall.finish',
+        input: { slug: 'flow-deck', lease: 'install-lease', actorUserId: 'usr_owner', bindingId: BINDING_ID, bindingStatus: 'origin_pending', authUrl: AUTH_URL },
       },
     ]);
+    expect(mocks.writeFile).not.toHaveBeenCalled();
     const audit = mocks.state.audits.at(-1)!.data;
     expect(audit['result']).toBe('success');
     expect((audit['metadata'] as Record<string, unknown>)['authBinding']).toBe('origin_pending');
@@ -296,7 +301,7 @@ describe('repository install: auth binding step (CAP-ase-app-binding)', () => {
     );
     expect(bodies).toHaveLength(2);
     expect(bodies[1]).toEqual(bodies[0]);
-    const persisted = setAuthBindingCalls();
+    const persisted = finishCalls();
     expect(persisted).toHaveLength(2);
     expect(persisted[1]).toEqual(persisted[0]);
   });
@@ -321,16 +326,19 @@ describe('repository install: auth binding step (CAP-ase-app-binding)', () => {
     // Nada foi instalado nem persistido depois da falha.
     expect(mocks.state.createdApps).toHaveLength(0);
     expect(setAuthBindingCalls()).toHaveLength(0);
+    expect(finishCalls()).toHaveLength(0);
+    expect(mocks.state.calls).toContainEqual({ procedure: 'repositoryInstall.abort', input: { slug: 'flow-deck', lease: 'install-lease', actorUserId: 'usr_owner' } });
     expect(writtenEnv()).toBe('');
 
     // A auditoria registra a falha no passo certo.
     const audit = mocks.state.audits.at(-1)!.data;
-    expect(audit['result']).toBe('partial');
+    expect(audit['result']).toBe('fail');
     expect(String(audit['errorMessage'])).toContain('[auth_binding]');
   });
 
   it('AC-ase-13: requires_auth_embedded in the repo manifest skips the binding and keeps the embedded contract', async () => {
     mocks.state.manifestJson = JSON.stringify({ slug: 'flow-deck', requires_auth_embedded: true });
+    mocks.state.resultsByProcedure['repositoryInstall.begin'] = { ok: true, data: { appId: '1', lease: 'install-lease', commit: COMMIT, facts: { requiresAuthEmbedded: true, name: null } } };
 
     const result = await runInstall();
     expect(result).toEqual({ ok: true });
@@ -341,10 +349,10 @@ describe('repository install: auth binding step (CAP-ase-app-binding)', () => {
     expect(writtenEnv()).not.toContain('VITE_AIOSON_AUTH_URL');
 
     // O contrato embedded persiste no registro do app.
-    expect(setAuthBindingCalls()).toEqual([
+    expect(finishCalls()).toEqual([
       {
-        procedure: 'apps.setAuthBinding',
-        input: { slug: 'flow-deck', bindingId: null, status: 'embedded' },
+        procedure: 'repositoryInstall.finish',
+        input: { slug: 'flow-deck', lease: 'install-lease', actorUserId: 'usr_owner', bindingId: null, bindingStatus: 'embedded', authUrl: AUTH_URL },
       },
     ]);
   });

@@ -287,6 +287,55 @@
         "generic_secret_assignment"
       ],
       "reason": "confirmed false positive: lines 206, 292 and 392 assign the output of new_password at run time on the target VPS; no literal value is committed"
+    },
+    {
+      "path": "apps/core/src/lifecycle/runners/git-source-provider.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 8 names the environment variable AIOSON_GIT_TOKEN; it holds no value"
+    },
+    {
+      "path": "apps/core/tests/app-runtime/migration.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 13 and 26-28 are synthetic fixture values and env var names (MYSQL_PWD, PGPASSWORD) for the migration serializer test"
+    },
+    {
+      "path": "apps/core/tests/app-runtime/peer-isolation.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 15 is a mocked PM2 row whose SECRET is the literal 'never expose' used to prove it is redacted"
+    },
+    {
+      "path": "apps/core/tests/cli/config.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 90 and 98 write synthetic INTERNAL_API_SECRET values into a temp .env to test the parser"
+    },
+    {
+      "path": "apps/core/tests/pm2-wrapper/ecosystem-builder.test.ts",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 239 passes the synthetic GITHUB_CLIENT_SECRET 'of-the-app' to prove the builder strips it"
+    },
+    {
+      "path": "scripts/testing/app-isolation-smoke.mjs",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: lines 282 and 349 set PGPASSWORD/MYSQL_PWD from the bench database URL decoded at run time; no literal value"
+    },
+    {
+      "path": "scripts/testing/app-isolation-upgrade-stack.mjs",
+      "rules": [
+        "generic_secret_assignment"
+      ],
+      "reason": "confirmed false positive: line 41 is the bench sentinel 'crp-platform-sentinel' and line 118 reads the password from the bench database URL at run time"
     }
   ]
 }

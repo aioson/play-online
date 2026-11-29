@@ -22,6 +22,15 @@ USER_NAME="${USER_NAME:-aioson}"
 TARGET="${1:-all}"
 
 [[ -d "$SRC" ]] || fail "$SRC não existe — rode 'vps-provision' primeiro"
+ROOT="${ROOT:-/opt/aioson/play-online}"
+if [[ -f "$ROOT/.env" ]]; then
+  [[ -f "$ROOT/.runtime-control/state.json" && "$(stat -c %u "$ROOT/.runtime-control/state.json")" == 0 ]] \
+    || fail 'first isolated upgrade requires install.sh with a fresh trusted source; sync preserves development dependencies'
+  # Source arrives from the operator's read-only worktree, outside the old
+  # service groups. The same frozen admission used by install.sh runs first.
+  node "$REPO_MOUNT/scripts/app-runtime/upgrade.cjs" native --root "$ROOT" --source "$SRC" --service-user "$USER_NAME" \
+    || fail 'isolation admission pending; source was not synchronized'
+fi
 
 log "copiando $REPO_MOUNT → $SRC"
 # --delete só dentro do que é rastreado: node_modules, dist e .next do VPS são
@@ -33,10 +42,15 @@ rsync -a --delete \
   --exclude '.next' \
   --exclude '.local-runtime' \
   --exclude '.aioson' \
+  --exclude '.env' \
+  --exclude '.env.local' \
+  --exclude '.env.production' \
   "$REPO_MOUNT/" "$SRC/"
 chown -R "$USER_NAME:$USER_NAME" "$SRC"
+chmod -R o-w "$SRC"
+find "$SRC" -type f -name '.env*' ! -name '.env.example' -exec chmod 0600 {} +
 
-as_user() { sudo -u "$USER_NAME" bash -lc "cd '$SRC' && $1"; }
+as_user() { sudo -u "$USER_NAME" env HOME="$ROOT/.platform-home" bash --noprofile --norc -c "cd '$SRC' && $1"; }
 
 # `output: 'standalone'` do Next produz um server.js que serve só o que está ao
 # lado dele: `.next/static` e `public/` ficam fora do bundle e precisam ser
@@ -113,6 +127,12 @@ case "$TARGET" in
 esac
 
 log "reiniciando: $services"
+install -d -m 0755 -o root -g root /usr/local/lib/aioson/app-runtime
+install -m 0644 -o root -g root "$REPO_MOUNT"/scripts/app-runtime/*.cjs /usr/local/lib/aioson/app-runtime/
+node /usr/local/lib/aioson/app-runtime/broker.cjs --initialize --root "$ROOT" --source "$SRC" --service-user "$USER_NAME"
+install -m 0644 "$SRC/scripts/systemd/aioson-app-runtime.service" /etc/systemd/system/
+systemctl daemon-reload
+systemctl restart aioson-app-runtime.service
 # shellcheck disable=SC2086
 systemctl restart $services
 

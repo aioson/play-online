@@ -9,7 +9,12 @@ import { AuditLogger, type AuditAdapter } from '../../src/audit/logger.js';
 import type { AuditEvent } from '../../src/audit/types.js';
 import { Pm2AppWrapper } from '../../src/pm2-wrapper/wrapper.js';
 import type { Pm2ClientLike, Pm2Process } from '../../src/pm2-wrapper/client.js';
-import { buildEcosystem, readEcosystem, writeEcosystem } from '../../src/pm2-wrapper/ecosystem-builder.js';
+import {
+  PLAY_ONLY_ENV_KEYS,
+  buildEcosystem,
+  readEcosystem,
+  writeEcosystem,
+} from '../../src/pm2-wrapper/ecosystem-builder.js';
 
 class FakePrisma {
   apps = new Map<string, { id: bigint; slug: string; status: string }>();
@@ -294,10 +299,10 @@ describe('LifecycleRestart — workers do app (CAP-pv-app-workers, AC-pv-37)', (
     const result = await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
 
     expect(result.ok).toBe(true);
-    expect(pm2Client.restart).toHaveBeenCalledWith('demo');
     const calls = vi.mocked(pm2Client.startEcosystem).mock.calls;
-    expect(calls).toHaveLength(1);
-    expect(calls[0]![0].only).toEqual(['demo.worker.probe']);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]![0].only).toBeUndefined();
+    expect(calls[1]![0].only).toEqual(['demo.worker.probe']);
     // Todos os declarados ficam no ecosystem, prontos para o "Religar".
     expect(readEcosystem(installRoot, 'demo')!.apps.map((app) => app.name)).toEqual([
       'demo',
@@ -329,11 +334,58 @@ describe('LifecycleRestart — workers do app (CAP-pv-app-workers, AC-pv-37)', (
     expect(vi.mocked(pm2Client.startEcosystem).mock.calls[0]![0].only).toEqual(['demo.worker.probe']);
   });
 
-  it('app sem workers declarados não toca no ecosystem', async () => {
+  it('app sem ecosystem segue pelo pm2 restart', async () => {
     const { restart, pm2Client } = setup('stopped');
     const result = await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
     expect(result.ok).toBe(true);
+    expect(pm2Client.restart).toHaveBeenCalledWith('demo');
     expect(pm2Client.startEcosystem).not.toHaveBeenCalled();
+  });
+
+  // SF-canal-repositorio-02 — `pm2 restart` reusa o ambiente do primeiro start, e o
+  // reparo do boot não sobe app parado. Só o start pelo ecosystem tira o segredo.
+  describe('subir um app parado depois do upgrade', () => {
+    it('relê o ecosystem, sem reusar o ambiente do processo antigo', async () => {
+      const { installRoot, restart, pm2Client } = setup('stopped');
+      writeAppEcosystem(installRoot);
+
+      const result = await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
+
+      expect(result.ok).toBe(true);
+      expect(pm2Client.restart).not.toHaveBeenCalled();
+      expect(vi.mocked(pm2Client.startEcosystem).mock.calls[0]![0].config).toBe(
+        join(installRoot, 'ecosystem', 'demo.config.js'),
+      );
+    });
+
+    it('sobe sem as chaves do Play mesmo com um ecosystem anterior à correção', async () => {
+      const { installRoot, restart } = setup('stopped');
+      const eco = buildEcosystem({ slug: 'demo', cwd: installRoot, script: 'node', env: {} }, installRoot);
+      eco.apps[0]!.env = { PORT: '3300', OWN: 'kept' };
+      writeEcosystem(installRoot, 'demo', eco);
+
+      await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
+
+      const env = readEcosystem(installRoot, 'demo')!.apps[0]!.env!;
+      for (const key of PLAY_ONLY_ENV_KEYS) expect(env[key]).toBe('');
+      expect(env).toMatchObject({ PORT: '3300', OWN: 'kept' });
+    });
+
+    it('não marca o app como no ar quando o PM2 recusa o start', async () => {
+      const pm2Client = makePm2Client({
+        startEcosystem: vi.fn().mockRejectedValue(new Error('pm2 unreachable')),
+      });
+      const { installRoot, prisma, restart, auditAdapter, audit } = setup('stopped', pm2Client);
+      writeAppEcosystem(installRoot);
+
+      const result = await restart.start({ slug: 'demo', actorUserId: 'usr_1' });
+
+      expect(result.ok).toBe(false);
+      expect(result.errorMessage).toBe('pm2 unreachable');
+      expect(prisma.apps.get('demo')?.status).toBe('stopped');
+      await audit.flush();
+      expect(auditAdapter.events[0]).toMatchObject({ action: 'start', result: 'fail' });
+    });
   });
 
   it('worker que não sobe deixa o app no ar e o resultado parcial na auditoria', async () => {

@@ -48,7 +48,8 @@ ROOT="${AIOSON_PLAY_ONLINE_ROOT:-/opt/aioson/play-online}"
 SRC="/opt/aioson/play-online-src"
 ENV_FILE="$ROOT/.env"
 CADDY_CONFIG="/etc/caddy/caddy.json"
-CADDY_ADMIN="${CADDY_ADMIN_URL:-http://127.0.0.1:2019}"
+CADDY_ADMIN='http://127.0.0.1'
+export CADDY_ADMIN_URL='unix:///run/aioson/caddy/admin.sock'
 PANEL_PORT="${PANEL_PORT:-3003}"
 PORTAL_PORT="${PORTAL_PORT:-3100}"
 INTERNAL_API_PORT="${INTERNAL_API_PORT:-5181}"
@@ -129,7 +130,7 @@ write_env() {
   upsert_env_var INTERNAL_API_PORT          "$INTERNAL_API_PORT"
   upsert_env_var PANEL_PORT                 "$PANEL_PORT"
   upsert_env_var PORTAL_PORT                "$PORTAL_PORT"
-  upsert_env_var CADDY_ADMIN_URL            "$CADDY_ADMIN"
+  upsert_env_var CADDY_ADMIN_URL            "$CADDY_ADMIN_URL"
   upsert_env_var CADDY_STATE_DIR            "${CADDY_STATE_DIR:-/var/lib/caddy/.local/share/caddy}"
   upsert_env_var LOG_LEVEL                  "${LOG_LEVEL:-info}"
   upsert_env_var PLAY_RELEASE_VERSION       "${PLAY_RELEASE_VERSION:-0.0.0-dev}"
@@ -294,6 +295,7 @@ run_migrations() {
 #
 # Sem borda o comportamento é o do VPS: ACME de verdade e redirect automático.
 write_caddy_config() {
+  node /usr/local/lib/aioson/app-runtime/upgrade.cjs protect-caddy --root "$ROOT" --service-user aioson
   local stub="$SRC/scripts/caddy.json.stub"
   [ -f "$stub" ] || fail "caddy stub not found at $stub"
 
@@ -306,12 +308,23 @@ write_caddy_config() {
     log 'writing Caddy config for direct exposure (ACME issuer, automatic redirects)'
     cp "$stub" "$CADDY_CONFIG"
   fi
+  local autosave=/var/lib/caddy/.config/caddy/autosave.json
+  if [ -f "$autosave" ]; then
+    jq '.admin.listen = "unix//run/aioson/caddy/admin.sock|0660"' "$autosave" > "$autosave.isolation"
+    chown caddy:aioson "$autosave.isolation"
+    chmod 0640 "$autosave.isolation"
+    mv "$autosave.isolation" "$autosave"
+  fi
+  chown caddy:aioson "$CADDY_CONFIG"
+  chmod 0640 "$CADDY_CONFIG"
 }
+
+caddy_curl() { curl --unix-socket /run/aioson/caddy/admin.sock "$@"; }
 
 caddy_admin_ready() {
   local i
   for i in $(seq 1 60); do
-    if curl -fsS "${CADDY_ADMIN}/config/" > /dev/null 2>&1; then
+    if caddy_curl -fsS "${CADDY_ADMIN}/config/" > /dev/null 2>&1; then
       return 0
     fi
     sleep 1
@@ -321,11 +334,11 @@ caddy_admin_ready() {
 
 caddy_patch() {
   local path="$1" body="$2" label="$3" code
-  code="$(curl -s -o /dev/null -w '%{http_code}' -X PATCH \
+  code="$(caddy_curl -s -o /dev/null -w '%{http_code}' -X PATCH \
     "${CADDY_ADMIN}/config/${path}" \
     -H 'Content-Type: application/json' -d "$body" 2>/dev/null)" || code='000'
   if [ "$code" != '200' ]; then
-    code="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+    code="$(caddy_curl -s -o /dev/null -w '%{http_code}' -X POST \
       "${CADDY_ADMIN}/config/${path}" \
       -H 'Content-Type: application/json' -d "$body" 2>/dev/null)" || code='000'
   fi
@@ -343,7 +356,7 @@ caddy_patch() {
 publish_caddy_route() {
   local route_id="$1" payload="$2" label="$3" code
 
-  code="$(curl -s -o /dev/null -w '%{http_code}' -X PATCH \
+  code="$(caddy_curl -s -o /dev/null -w '%{http_code}' -X PATCH \
     "${CADDY_ADMIN}/id/${route_id}" \
     -H 'Content-Type: application/json' -d "$payload" 2>/dev/null)" || code='000'
   if [ "$code" = '200' ]; then
@@ -351,7 +364,7 @@ publish_caddy_route() {
     return 0
   fi
 
-  code="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+  code="$(caddy_curl -s -o /dev/null -w '%{http_code}' -X POST \
     "${CADDY_ADMIN}/config/apps/http/servers/srv0/routes" \
     -H 'Content-Type: application/json' -d "$payload" 2>/dev/null)" || code='000'
   if [ "$code" = '200' ]; then
@@ -482,48 +495,10 @@ wait_for_core() {
 # PM2. Um app que o dono parou de propósito está `stopped` no banco e não pode
 # voltar sozinho só porque o container reiniciou.
 restore_installed_apps() {
-  local secret slugs slug file restored=0
-  secret="$(read_env_var INTERNAL_API_SECRET)"
-  [ -n "$secret" ] || return 0
-
-  # `{"status":"running"}` percent-encoded — o formato de entrada de uma query
-  # tRPC por GET, o mesmo que `apps/panel/lib/internal-api.ts` monta.
-  # `|| slugs=""`: `post_boot` roda em segundo plano herdando `set -euo pipefail`,
-  # e um curl que estoure os 20 s num host carregado faria a atribuição falhar e
-  # encerraria o subshell — pulando `claim_provisioning_token` sem nenhum aviso.
-  # Sem a lista o boot segue: os apps não voltam agora (o reconciliador da
-  # Fase 4 e o próximo restart tentam de novo), mas o token é reivindicado.
-  slugs="$(curl -s --max-time 20 -H "x-internal-auth: $secret" \
-    "http://127.0.0.1:${INTERNAL_API_PORT}/trpc/apps.list?input=%7B%22status%22%3A%22running%22%7D" \
-    2>/dev/null | tr ',' '\n' | sed -n 's/.*"slug":"\([^"]*\)".*/\1/p')" || slugs=""
-  if [ -z "$slugs" ]; then
-    warn "could not list running apps from the core within 20s — nothing restored this boot"
-    return 0
-  fi
-
-  for slug in $slugs; do
-    # Já está no daemon: o boot normal, em que ninguém reiniciou nada.
-    if pm2 describe "$slug" > /dev/null 2>&1; then continue; fi
-
-    file="$ROOT/ecosystem/${slug}.config.js"
-    if [ ! -f "$file" ]; then
-      warn "app ${slug} is 'running' in the database but has no ecosystem file at ${file}"
-      continue
-    fi
-    if pm2 start "$file" > /dev/null 2>&1; then
-      log "  restored ${slug}"
-      restored=$((restored + 1))
-    else
-      warn "could not restore ${slug} — check 'pm2 logs ${slug}'"
-    fi
-  done
-
-  if [ "$restored" -gt 0 ]; then
-    # O dump é o que o `pm2 resurrect` de um VPS lê. Mantê-lo em dia aqui custa
-    # uma chamada e evita divergência entre os dois caminhos de entrega.
-    pm2 save > /dev/null 2>&1 || warn 'pm2 save failed after restoring apps'
-    log "restored ${restored} installed app(s) into the process manager"
-  fi
+  # Core boot owns protected restoration. /health alone never authorizes code.
+  setpriv --reuid=aioson --regid=aioson --clear-groups --no-new-privs -- \
+    node "$SRC/apps/core/dist/cli/index.js" isolation resume --root "$ROOT" --json \
+    || warn 'isolation remains blocked; inspect isolation status'
 }
 
 # ---------------------------------------------------------------------------
@@ -666,6 +641,10 @@ if [ -n "${PLAY_PROBE_TOKEN:-}" ]; then probe='enabled'; else probe='off'; fi
 if [ -n "${PLAY_PROVISION_TOKEN:-}" ]; then claim='present'; else claim='none'; fi
 log "  health probe=${probe}  provisioning token=${claim}"
 
+# A legacy volume needs external frozen admission before any mutation. Starting
+# a new container against it is management recovery, never an implicit upgrade.
+printf '{}' | node /usr/local/lib/aioson/app-runtime/upgrade.cjs release-boot-check \
+  || fail 'app volume requires external admission; preserve and mount /var/lib/aioson-app-runtime when replacing a protected container'
 write_env
 wait_for_database
 grant_database_admin
@@ -674,6 +653,10 @@ grant_database_admin
 unset PLAY_DB_ADMIN_URL
 run_migrations
 write_caddy_config
+chown aioson:aioson "$ENV_FILE"
+chmod 0600 "$ENV_FILE"
+node /usr/local/lib/aioson/app-runtime/broker.cjs --initialize --root "$ROOT" --service-user aioson
+printf '{}' | node /usr/local/lib/aioson/app-runtime/upgrade.cjs release-boot-mark
 
 # O ambiente do `.env` é o que painel, portal e core recebem: no VPS quem faz
 # isso é o `EnvironmentFile` dos units; aqui é este laço — o `pm2-runtime` herda
@@ -686,25 +669,18 @@ write_caddy_config
 # aspas do arquivo, e uma senha de banco com um cifrão viraria outra senha — ou
 # um comando. `read` não expande nada.
 export_env_file() {
-  local key value
-  while IFS='=' read -r key value; do
-    # Comentário, linha vazia ou qualquer coisa que não seja um identificador de
-    # ambiente. A guarda não é zelo: `export 'uma frase=x'` falha, e sob
-    # `set -e` derrubaria o boot inteiro por causa de uma linha solta no .env.
-    case "$key" in
-      ''|[0-9]*|*[!A-Za-z0-9_]*) continue ;;
-    esac
-    # Paridade com o parser do core (`apps/core/src/cli/config.ts`), que aceita o
-    # valor entre aspas.
-    case "$value" in
-      \"*\") value="${value#\"}"; value="${value%\"}" ;;
-    esac
-    export "$key=$value"
-  done < "$ENV_FILE"
+  local entry exports="$ROOT/.runtime-control/platform.environment"
+  install -m 0600 /dev/null "$exports"
+  node /usr/local/lib/aioson/app-runtime/upgrade.cjs platform-env "$ENV_FILE" > "$exports"
+  while IFS= read -r -d '' entry; do export "$entry"; done < "$exports"
+  rm -- "$exports"
 }
 export_env_file
+export PM2_HOME="$ROOT/.runtime-control/platform-pm2"
+export HOME="$ROOT/.runtime-control/platform-pm2"
+unset NODE_OPTIONS NODE_PATH NODE_EXTRA_CA_CERTS LD_PRELOAD LD_LIBRARY_PATH BASH_ENV ENV
 
 post_boot &
 
 log 'starting the process manager'
-exec pm2-runtime start "$ROOT/ecosystem.config.cjs"
+exec pm2-runtime start /usr/local/lib/aioson/platform.config.cjs

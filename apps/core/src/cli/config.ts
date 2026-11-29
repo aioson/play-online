@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseEnv } from '../lifecycle/runners/env-reader.js';
 
 // CLI config loader. Reads /opt/aioson/play-online/.env (or override) using a
 // minimal parser — we control the file format end-to-end (lifecycle/runners/
@@ -11,10 +12,8 @@ export interface CliConfig {
   databaseUrl: string;
   databaseProvider: 'mysql' | 'postgresql';
   /**
-   * Caddy admin API URL. Default http://127.0.0.1:2019 (the install.sh
-   * boots Caddy with admin bound there). Set to an empty string to
-   * disable Caddy wiring — useful for `play-online list/status/install`
-   * on hosts that haven't installed Caddy yet.
+   * Local Caddy admin Unix socket, or an explicitly configured remote edge.
+   * An empty address disables route management; it never weakens app isolation.
    */
   caddyAdminUrl: string;
   /**
@@ -34,7 +33,7 @@ export interface CliConfig {
 }
 
 const DEFAULT_ROOT = '/opt/aioson/play-online';
-const DEFAULT_CADDY_ADMIN_URL = 'http://127.0.0.1:2019';
+const DEFAULT_CADDY_ADMIN_URL = 'unix:///run/aioson/caddy/admin.sock';
 const DEFAULT_INTERNAL_API_PORT = 5181;
 
 export function loadCliConfig(opts: {
@@ -50,7 +49,9 @@ export function loadCliConfig(opts: {
   const internalApiSecret = required(merged, 'INTERNAL_API_SECRET');
   const databaseUrl = required(merged, 'DATABASE_URL');
   const databaseProvider = pickProvider(databaseUrl, merged.DATABASE_PROVIDER);
-  const caddyAdminUrl = merged.CADDY_ADMIN_URL ?? DEFAULT_CADDY_ADMIN_URL;
+  const configuredCaddy = merged.CADDY_ADMIN_URL ?? DEFAULT_CADDY_ADMIN_URL;
+  const caddyAdminUrl = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):2019\/?$/.test(configuredCaddy)
+    ? DEFAULT_CADDY_ADMIN_URL : configuredCaddy;
   const caddyStateDir = merged.CADDY_STATE_DIR ?? '';
   const internalApiPort = Number(merged.INTERNAL_API_PORT ?? '') || DEFAULT_INTERNAL_API_PORT;
 
@@ -67,28 +68,7 @@ export function loadCliConfig(opts: {
 
 function parseEnvFile(path: string): Record<string, string> {
   if (!existsSync(path)) return {};
-  const raw = readFileSync(path, 'utf8');
-  const out: Record<string, string> = {};
-  for (const line of raw.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eq = trimmed.indexOf('=');
-    if (eq <= 0) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = unescape(value.slice(1, -1));
-    }
-    out[key] = value;
-  }
-  return out;
-}
-
-function unescape(s: string): string {
-  return s.replace(/\\n/g, '\n').replace(/\\"/g, '"').replace(/\\\\/g, '\\');
+  return parseEnv(readFileSync(path, 'utf8')).values;
 }
 
 function processEnvNonEmpty(): Record<string, string> {
@@ -114,6 +94,6 @@ function pickProvider(url: string, explicit?: string): 'mysql' | 'postgresql' {
   if (url.startsWith('mysql://') || url.startsWith('mysql2://')) return 'mysql';
   if (url.startsWith('postgres://') || url.startsWith('postgresql://')) return 'postgresql';
   throw new Error(
-    `Cannot infer DATABASE_PROVIDER from DATABASE_URL='${url.slice(0, 20)}…'. Set DATABASE_PROVIDER=mysql|postgresql explicitly.`,
+    'Cannot infer DATABASE_PROVIDER. Set DATABASE_PROVIDER=mysql|postgresql explicitly.',
   );
 }

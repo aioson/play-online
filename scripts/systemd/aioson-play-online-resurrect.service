@@ -1,12 +1,11 @@
 # AIOSON Play Online — boot resurrect (AC-RC-15).
-# One-shot at boot: replays PM2's saved process list and reconciles any apps
-# left in 'installing' from the previous crash to 'error'. Runs BEFORE the
-# main API so the panel sees a consistent state on first connect.
+# Optional one-shot at boot: restores protected profiles from current DB
+# intentions. The API also performs this idempotent step after preparation.
 
 [Unit]
 Description=AIOSON Play Online — boot resurrect
-After=network-online.target mariadb.service postgresql.service
-Wants=network-online.target
+After=network-online.target mariadb.service postgresql.service aioson-app-runtime.service
+Wants=network-online.target aioson-app-runtime.service
 Before=aioson-play-online.service
 
 [Service]
@@ -15,10 +14,10 @@ User=aioson
 Group=aioson
 WorkingDirectory=/opt/aioson/play-online
 EnvironmentFile=/opt/aioson/play-online/.env
+Environment=HOME=/opt/aioson/play-online/.platform-home
 
-# Calls `play-online resurrect --actor system` which runs `pm2 resurrect`
-# AND reconciles the DB. Exit non-zero only when the DB reconciliation fails
-# — pm2 resurrect errors are reported but don't abort boot.
+# No saved PM2 dump is executed. Missing readiness returns a blocked result;
+# management boot remains independent and can prepare/retry the restoration.
 ExecStart=/usr/bin/node /opt/aioson/play-online-src/apps/core/dist/cli/index.js resurrect --actor system
 
 StandardOutput=journal

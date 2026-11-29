@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { resolveChannelConfig } from '../../../lib/channel-config.js';
 import { getSession } from '../../../lib/session.js';
 import { getGitHubConnections, getActiveGitHubConnection, listGitHubRepos } from '../../../lib/github-client.js';
+import { githubCallbackUrl } from '../../../lib/github-oauth.js';
 import { GitHubRepoList } from '../../../components/features/GitHubRepoList.js';
 import { GitHubConnectButton } from '../../../components/features/GitHubConnectButton.js';
 import { GitHubAccountSwitcher } from '../../../components/features/GitHubAccountSwitcher.js';
@@ -57,13 +58,8 @@ export default async function RepositoryPage({
   const activeConnection = await getActiveGitHubConnection();
   const repos = activeConnection ? await listGitHubRepos(activeConnection.login) : [];
 
-  const playDomain = process.env.PLAY_ONLINE_DOMAIN;
-  const callbackBase = playDomain
-    ? `https://play.${playDomain}`
-    : 'http://localhost:3003';
-  const oauthUrl = GITHUB_CLIENT_ID
-    ? `https://github.com/login/oauth/authorize?client_id=${GITHUB_CLIENT_ID}&scope=repo&redirect_uri=${encodeURIComponent(`${callbackBase}/api/github/callback`)}`
-    : null;
+  // A rota de início grava o `state` do OAuth e leva ao GitHub (SF-canal-repositorio-05).
+  const oauthUrl = GITHUB_CLIENT_ID ? '/api/github/connect' : null;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -74,7 +70,7 @@ export default async function RepositoryPage({
 
       {params.error && (
         <div className="rounded-sm border border-danger/30 bg-danger/5 p-3 text-sm text-danger">
-          {t('error', { message: params.error })}
+          {params.error === 'oauth_state_invalid' ? t('stateInvalid') : t('error', { message: params.error })}
         </div>
       )}
 
@@ -97,7 +93,7 @@ export default async function RepositoryPage({
       {connections.length === 0 ? (
         <GitHubConnectButton
           oauthUrl={oauthUrl}
-          callbackUrl={`${callbackBase}/api/github/callback`}
+          callbackUrl={githubCallbackUrl()}
           envPath={`${process.env.AIOSON_PLAY_ONLINE_ROOT ?? '/opt/aioson/play-online'}/.env`}
         />
       ) : activeConnection ? (

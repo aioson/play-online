@@ -1,6 +1,6 @@
 'use client';
 
-import { useTransition, useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Play, Square, RotateCw, FileText, Settings as SettingsIcon } from 'lucide-react';
 import Link from 'next/link';
@@ -11,6 +11,12 @@ import {
   restartAppAction,
 } from '../../lib/app-actions.js';
 import type { AppStatusCardStatus } from './AppStatusCard.js';
+import { BackgroundConfirmDialog } from './background/BackgroundConfirmDialog.js';
+
+export type AppLifecycleAction = 'start' | 'stop' | 'restart';
+export function appActionConfirmCopy(action: AppLifecycleAction, slug: string, t: (key: string, values?: Record<string, string>) => string) {
+  return { title: t(`confirm.${action}.title`, { slug }), consequence: t(`confirm.${action}.consequence`), confirmLabel: t(action), destructive: action === 'stop' };
+}
 
 // Phase 3 (panel-ui-core, slice 32) — per-app actions.
 // AC-PUC-07: Start, Stop, Restart, View Logs, Edit .env, Uninstall.
@@ -30,8 +36,9 @@ export interface AppActionsMenuProps {
 
 export function AppActionsMenu({ slug, status }: AppActionsMenuProps) {
   const t = useTranslations('apps.actions');
-  const [isPending, startTransition] = useTransition();
+  const [isPending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<AppLifecycleAction | null>(null);
 
   const canStart = status === 'stopped' || status === 'error';
   const canStop = status === 'running';
@@ -41,12 +48,11 @@ export function AppActionsMenu({ slug, status }: AppActionsMenuProps) {
     action: (slug: string) => Promise<{ ok: boolean; errorMessage?: string }>,
   ) => {
     setError(null);
-    startTransition(async () => {
-      const result = await action(slug);
-      if (!result.ok) {
-        setError(result.errorMessage ?? t('actionFailed'));
-      }
-    });
+    setPending(true);
+    void action(slug)
+      .then((result) => { if (!result.ok) setError(result.errorMessage ?? t('actionFailed')); })
+      .catch(() => setError(t('actionFailed')))
+      .finally(() => setPending(false));
   };
 
   return (
@@ -56,7 +62,7 @@ export function AppActionsMenu({ slug, status }: AppActionsMenuProps) {
           variant="outline"
           size="sm"
           disabled={!canStart || isPending}
-          onClick={() => fire(startAppAction)}
+          onClick={() => setConfirmation('start')}
         >
           <Play className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
           {t('start')}
@@ -65,7 +71,7 @@ export function AppActionsMenu({ slug, status }: AppActionsMenuProps) {
           variant="outline"
           size="sm"
           disabled={!canStop || isPending}
-          onClick={() => fire(stopAppAction)}
+          onClick={() => setConfirmation('stop')}
         >
           <Square className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
           {t('stop')}
@@ -74,7 +80,7 @@ export function AppActionsMenu({ slug, status }: AppActionsMenuProps) {
           variant="outline"
           size="sm"
           disabled={!canRestart || isPending}
-          onClick={() => fire(restartAppAction)}
+          onClick={() => setConfirmation('restart')}
         >
           <RotateCw className="mr-2 h-3.5 w-3.5" aria-hidden="true" />
           {t('restart')}
@@ -92,6 +98,19 @@ export function AppActionsMenu({ slug, status }: AppActionsMenuProps) {
           </Button>
         </Link>
       </div>
+      {confirmation && (
+        <BackgroundConfirmDialog
+          open
+          {...appActionConfirmCopy(confirmation, slug, t)}
+          pending={isPending}
+          onCancel={() => setConfirmation(null)}
+          onConfirm={() => {
+            const action = { start: startAppAction, stop: stopAppAction, restart: restartAppAction }[confirmation];
+            setConfirmation(null);
+            fire(action);
+          }}
+        />
+      )}
       {error && (
         <p className="text-sm text-danger" role="alert">
           {error}

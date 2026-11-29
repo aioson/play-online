@@ -9,6 +9,7 @@ import {
   writeEcosystem,
   type EcosystemAppInput,
   type EcosystemWorkerInput,
+  isPm2GroupSelector,
 } from './ecosystem-builder.js';
 import { CrashPolicy, type RestartOutcome } from './crash-policy.js';
 import type { Pm2ClientLike, Pm2Process, Pm2ProcessEventListener } from './client.js';
@@ -60,6 +61,13 @@ export interface Pm2AppWrapperOptions {
   crashPolicy?: CrashPolicy;
 }
 
+/** A slug PM2 would read as every process must never reach it, on any path. */
+function assertSingleProcess(slug: string): void {
+  if (isPm2GroupSelector(slug)) {
+    throw new Error(`refusing '${slug}': PM2 reads this name as every process of the daemon`);
+  }
+}
+
 export class Pm2AppWrapper {
   private readonly client: Pm2ClientLike;
   private readonly crashPolicy: CrashPolicy;
@@ -70,6 +78,7 @@ export class Pm2AppWrapper {
   }
 
   async start(input: StartInput): Promise<StartResult> {
+    assertSingleProcess(input.slug);
     if (this.crashPolicy.isInCrashLoop(input.slug)) {
       throw new Error(`Cannot start '${input.slug}' — currently in crash_loop. Reset first.`);
     }
@@ -129,6 +138,7 @@ export class Pm2AppWrapper {
     port?: number;
     readyTimeoutMs?: number;
   }): Promise<{ ok: boolean; ready?: boolean; errorMessage?: string }> {
+    assertSingleProcess(input.slug);
     const ecosystemPath = rewriteEcosystemEnv(input.rootDir, input.slug, input.env);
     if (!ecosystemPath) {
       return {
@@ -143,7 +153,7 @@ export class Pm2AppWrapper {
     const online = (await this.workerProcesses(input.slug))
       .filter((worker) => worker.process.status === 'online')
       .map((worker) => worker.name);
-    await this.client.stop(input.slug).catch(() => undefined);
+    await this.client.stop(input.slug);
     for (const name of online) {
       await this.client.stop(workerProcessName(input.slug, name)).catch(() => undefined);
     }
@@ -167,6 +177,7 @@ export class Pm2AppWrapper {
 
   /** Para o app e todos os seus workers (AC-pv-37: parar o app para o worker). */
   async stop(slug: string): Promise<void> {
+    assertSingleProcess(slug);
     try {
       await this.client.stop(slug);
     } finally {
@@ -180,12 +191,14 @@ export class Pm2AppWrapper {
   }
 
   async restart(slug: string): Promise<void> {
+    assertSingleProcess(slug);
     await this.client.restart(slug);
     await this.persist();
   }
 
   /** Remove from PM2 entirely — the app and its workers. Used by the uninstall lifecycle. */
   async remove(slug: string): Promise<void> {
+    assertSingleProcess(slug);
     const workers = await this.workerProcesses(slug);
     await this.client.delete(slug);
     for (const worker of workers) {

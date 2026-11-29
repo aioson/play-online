@@ -24,6 +24,8 @@ import { readEnvFile } from './runners/env-reader.js';
 // best-effort posture — Caddy failures don't abort the DB delete.
 
 export interface UninstallDeps {
+  runtime?: import('../app-runtime/client.js').AppRuntimeClient;
+  envWriter?: import('./ports.js').EnvWriter;
   prisma: PrismaClient;
   pm2: Pm2AppWrapper;
   audit: AuditLogger;
@@ -65,7 +67,7 @@ export interface UninstallSuccess {
 export interface UninstallFailure {
   ok: false;
   slug: string;
-  reason: 'app_not_found' | 'db_delete_failed' | 'database_remove_failed' | 'database_dump_failed' | 'redis_remove_failed' | 'redis_dump_failed';
+  reason: 'app_not_found' | 'db_delete_failed' | 'database_remove_failed' | 'database_dump_failed' | 'redis_remove_failed' | 'redis_dump_failed' | 'runtime_failed';
   errorMessage?: string;
   /** bancos-gerenciados (BR-bgr-27): why the dump before the removal failed — disk full, server unreachable, … */
   dumpCause?: DumpCause;
@@ -129,6 +131,7 @@ export class LifecycleUninstall {
       await this.deps.pm2.stop(slug);
       ranSteps.push('pm2_stop');
     } catch (err) {
+      if (this.deps.runtime) return { ok: false, slug, reason: 'runtime_failed', errorMessage: describe(err) };
       partialFailures.push({ step: 'pm2_stop', error: describe(err) });
     }
 
@@ -150,6 +153,7 @@ export class LifecycleUninstall {
       await this.deps.pm2.remove(slug);
       ranSteps.push('pm2_remove');
     } catch (err) {
+      if (this.deps.runtime) return { ok: false, slug, reason: 'runtime_failed', errorMessage: describe(err) };
       partialFailures.push({ step: 'pm2_remove', error: describe(err) });
     }
 
@@ -220,9 +224,11 @@ export class LifecycleUninstall {
 
     // 4. rm -rf install_dir
     try {
-      await rm(app.installDir, { recursive: true, force: true });
+      if (this.deps.runtime) await this.deps.runtime.request('purge', {}, await this.deps.runtime.app(slug), { timeoutMs: 60000 });
+      else await rm(app.installDir, { recursive: true, force: true });
       ranSteps.push('rm_install_dir');
     } catch (err) {
+      if (this.deps.runtime) return { ok: false, slug, reason: 'runtime_failed', errorMessage: describe(err) };
       partialFailures.push({ step: 'rm_install_dir', error: describe(err) });
     }
 
@@ -369,7 +375,7 @@ export class LifecycleUninstall {
   ): Promise<void> {
     if (!this.deps.aiRevoker) return;
     try {
-      const env = await readEnvFile(join(installDir, '.env'));
+      const env = await readEnvFile(join(installDir, '.env'), this.deps.envWriter);
       const credential = env?.values.PLAY_AI_CREDENTIAL;
       const gatewayUrl = env?.values.PLAY_AI_GATEWAY_URL;
       // An app that never received platform AI has nothing to revoke; the

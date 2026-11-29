@@ -6,6 +6,8 @@
 // Architecture decision (architecture-aioson-play-online.md): use the pm2 npm
 // IPC API, not `pm2` shelled out — overhead + parsing.
 
+import { PLAY_ONLY_ENV_KEYS } from './ecosystem-builder.js';
+
 export interface Pm2StartOptions {
   /** Path to the ecosystem .config.js — PM2 reads `apps[]` from it. */
   config: string;
@@ -25,6 +27,11 @@ export interface Pm2Process {
   unstableRestarts: number;
   /** Resident memory reported by PM2 (`monit.memory`); absent when PM2 did not report it. */
   memoryBytes?: number;
+  /**
+   * The Play-only keys with a value in this process's environment. Names only:
+   * this object reaches the panel, and the values are the Play's secrets.
+   */
+  playOnlyEnvKeys?: string[];
 }
 
 /**
@@ -105,11 +112,14 @@ interface RawPm2Process {
     status?: Pm2Process['status'];
     restart_time?: number;
     unstable_restarts?: number;
+    /** PM2 flattens the process environment into `pm2_env`. */
+    [envKey: string]: unknown;
   };
   monit?: { memory?: number; cpu?: number };
 }
 
-function adapt(raw: RawPm2Process): Pm2Process {
+export function adapt(raw: RawPm2Process): Pm2Process {
+  const playOnlyEnvKeys = PLAY_ONLY_ENV_KEYS.filter((key) => Boolean(raw.pm2_env?.[key]));
   return {
     name: raw.name ?? '',
     pmId: raw.pm_id ?? -1,
@@ -117,6 +127,7 @@ function adapt(raw: RawPm2Process): Pm2Process {
     restartTime: raw.pm2_env?.restart_time ?? 0,
     unstableRestarts: raw.pm2_env?.unstable_restarts ?? 0,
     ...(typeof raw.monit?.memory === 'number' ? { memoryBytes: raw.monit.memory } : {}),
+    ...(playOnlyEnvKeys.length > 0 ? { playOnlyEnvKeys } : {}),
   };
 }
 

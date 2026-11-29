@@ -1,4 +1,5 @@
 import { prisma } from './db.js';
+import { openGitHubToken } from './github-token.js';
 
 export interface GitHubRepo {
   id: number;
@@ -52,7 +53,7 @@ export async function getGitHubAccessToken(login?: string): Promise<string | nul
   const conn = login
     ? await prisma.gitHubConnection.findFirst({ where: { githubLogin: login } })
     : await prisma.gitHubConnection.findFirst({ where: { isActive: true }, orderBy: { connectedAt: 'desc' } });
-  return conn?.accessToken ?? null;
+  return conn ? openGitHubToken(conn.accessToken) : null;
 }
 
 export async function switchActiveAccount(login: string): Promise<void> {

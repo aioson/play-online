@@ -2,18 +2,10 @@ import type { PrismaClient } from '@prisma/client';
 
 import type { AuditLogger } from '../audit/index.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
+import type { AppRuntimeClient } from '../app-runtime/client.js';
 
-// AC-RC-15 + edge case "VPS reboot during install":
-//   1. Run `pm2 resurrect` to replay the saved process list.
-//   2. Walk every apps row whose status was 'installing' or 'running' at the
-//      moment of the crash. If PM2 doesn't know about it now, transition to
-//      'error'. Apps with status 'stopped' / 'error' / 'uninstalling' stay
-//      put — the operator already saw whatever happened.
-//   3. Emit one audit row per status transition with metadata
-//      `boot_reconciliation: true`.
-//
-// PM2's resurrect functionality is not exposed by the npm IPC API — we shell
-// out to the pm2 binary instead. The runner is injectable for tests.
+// Production restoration uses current DB intentions and protected profiles.
+// The explicit injected runner below remains for legacy contract fixtures.
 
 export type ResurrectRunner = () => Promise<{ exitCode: number; stderr: string }>;
 
@@ -21,8 +13,9 @@ export interface ResurrectDeps {
   prisma: PrismaClient;
   pm2: Pm2AppWrapper;
   audit: AuditLogger;
-  /** Defaults to invoking `pm2 resurrect` via execFile. */
+  /** Explicit adapter for isolated legacy unit fixtures only. Never a production default. */
   runResurrect?: ResurrectRunner;
+  runtime?: AppRuntimeClient;
 }
 
 export interface ResurrectInput {
@@ -40,13 +33,15 @@ export interface ResurrectResult {
 }
 
 export class LifecycleResurrect {
-  private readonly runResurrect: ResurrectRunner;
+  private readonly runResurrect?: ResurrectRunner;
 
   constructor(private readonly deps: ResurrectDeps) {
-    this.runResurrect = deps.runResurrect ?? defaultResurrectRunner;
+    this.runResurrect = deps.runResurrect;
   }
 
   async resurrect(input: ResurrectInput): Promise<ResurrectResult> {
+    if (this.deps.runtime) return this.restoreProtected();
+    if (!this.runResurrect) return { ok: false, resurrectedCount: 0, reconciledToError: [], online: [], errorMessage: 'runtime_not_ready' };
     // 1. Replay PM2's saved process list.
     let resurrectError: string | undefined;
     try {
@@ -126,18 +121,33 @@ export class LifecycleResurrect {
       errorMessage: resurrectError,
     };
   }
-}
 
-async function defaultResurrectRunner(): Promise<{ exitCode: number; stderr: string }> {
-  const { execFile } = await import('node:child_process');
-  return new Promise((resolve) => {
-    execFile('pm2', ['resurrect'], (err, _stdout, stderr) => {
-      resolve({
-        exitCode: err && 'code' in err && typeof err.code === 'number' ? err.code : err ? 1 : 0,
-        stderr: String(stderr ?? ''),
-      });
-    });
-  });
+  private async restoreProtected(): Promise<ResurrectResult> {
+    const runtime = this.deps.runtime!;
+    const result: ResurrectResult = { ok: false, resurrectedCount: 0, reconciledToError: [], online: [] };
+    const status = await runtime.status().catch(() => null);
+    if (!status?.ready) return { ...result, errorMessage: 'runtime_not_ready' };
+    const apps = await this.deps.prisma.app.findMany({ where: { status: 'running' }, select: { id: true, slug: true, status: true } });
+    const failed: string[] = [];
+    for (const app of apps) {
+      try {
+        await runtime.operations.run(app.slug, async () => {
+          const current = await this.deps.prisma.app.findUnique({ where: { id: app.id }, select: { status: true } });
+          if (current?.status !== 'running') return;
+          const workers = await this.deps.prisma.backgroundWorker.findMany({ where: { appId: app.id }, orderBy: { declaredOrder: 'asc' } });
+          const intended = [app.slug, ...workers.filter((row) => row.desiredState === 'running' && row.state !== 'crash_loop' && row.stateReason !== 'crash_loop').map((row) => `${app.slug}.worker.${row.name}`)];
+          const names: string[] = [];
+          for (const name of intended) if ((await this.deps.pm2.describe(name))?.status !== 'online') names.push(name);
+          if (names.length) await runtime.request('start', { names }, await runtime.app(app.slug));
+          result.online.push(app.slug);
+        });
+      } catch { failed.push(app.slug); }
+    }
+    result.resurrectedCount = result.online.length;
+    result.ok = failed.length === 0;
+    if (failed.length) result.errorMessage = `protected_restore_failed:${failed.join(',')}`;
+    return result;
+  }
 }
 
 function truncate(s: string): string {

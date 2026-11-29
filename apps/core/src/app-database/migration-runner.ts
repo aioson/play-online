@@ -108,6 +108,16 @@ export function migrationFolders(installDir: string): string[] {
     .sort();
 }
 
+export async function isolatedMigrationFolders(installDir: string, runtime?: import('../app-runtime/client.js').AppRuntimeClient): Promise<string[]> {
+  if (!runtime) return migrationFolders(installDir);
+  const { app } = await runtime.scope(installDir);
+  if (!await runtime.file<boolean>(app, 'exists', 'prisma/migrations')) return [];
+  const names = await runtime.file<string[]>(app, 'list', 'prisma/migrations');
+  const folders: string[] = [];
+  for (const name of names) if (await runtime.file<boolean>(app, 'exists', `prisma/migrations/${name}/migration.sql`)) folders.push(name);
+  return folders.sort();
+}
+
 /** The folders with no finished, not rolled back row in `_prisma_migrations`. */
 export function pendingMigrations(folders: readonly string[], applied: readonly string[]): string[] {
   const done = new Set(applied);

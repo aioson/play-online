@@ -9,6 +9,8 @@ export class FakeMysqlServer implements SqlClientLike {
   databases = new Set<string>(['aioson_play_online', 'mysql', 'information_schema']);
   users = new Set<string>(['aioson@localhost']);
   grants: Array<{ user: string; database: string }> = [];
+  /** The name as each grant spelled it: `_` unescaped is a wildcard on a real server. */
+  grantNames: Array<{ user: string; name: string; host: string }> = [];
   statements: string[] = [];
   version = '10.11.6-MariaDB-0+deb12u1';
   ownGrants = ["GRANT ALL PRIVILEGES ON *.* TO `aioson`@`localhost` IDENTIFIED BY PASSWORD '*ABC' WITH GRANT OPTION"];
@@ -25,6 +27,9 @@ export class FakeMysqlServer implements SqlClientLike {
     if (/^SELECT COUNT\(\*\) AS n FROM mysql\.user/.test(query)) {
       const count = [...this.users].filter((u) => u.split('@')[0] === values[0]).length;
       return [{ n: BigInt(count) }] as T;
+    }
+    if (/^SELECT Host AS host, Db AS db FROM mysql\.db/.test(query)) {
+      return this.grantNames.filter((g) => g.user === values[0]).map((g) => ({ host: g.host, db: g.name })) as T;
     }
     if (/^SELECT Host AS host FROM mysql\.user/.test(query)) {
       return [...this.users].filter((u) => u.split('@')[0] === values[0]).map((u) => ({ host: u.split('@')[1] })) as T;
@@ -45,7 +50,11 @@ export class FakeMysqlServer implements SqlClientLike {
       if (this.users.has(key)) throw new Error('user exists');
       this.users.add(key);
     } else if ((match = /^GRANT ALL PRIVILEGES ON `([^`]+)`\.\* TO '([^']+)'@'([^']+)'/.exec(query))) {
-      this.grants.push({ user: `${match[2]}@${match[3]}`, database: match[1]! });
+      this.grants.push({ user: `${match[2]}@${match[3]}`, database: match[1]!.replace(/\\_/g, '_') });
+      this.grantNames.push({ user: match[2]!, name: match[1]!, host: match[3]! });
+    } else if ((match = /^REVOKE ALL PRIVILEGES ON `([^`]+)`\.\* FROM '([^']+)'@'([^']+)'/.exec(query))) {
+      const revoked = match;
+      this.grantNames = this.grantNames.filter((g) => !(g.user === revoked[2] && g.host === revoked[3] && g.name === revoked[1]));
     } else if ((match = /^DROP DATABASE IF EXISTS `([^`]+)`/.exec(query))) {
       this.databases.delete(match[1]!);
     } else if ((match = /^DROP USER IF EXISTS '([^']+)'@'([^']+)'/.exec(query))) {

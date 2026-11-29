@@ -2,11 +2,10 @@ import { Flags } from '@oclif/core';
 
 import { BaseCommand } from '../base.js';
 
-// AC-RC-15: invoked by the systemd unit at boot to replay PM2's saved
-// process list and reconcile apps rows stuck in 'installing' at crash time.
+// AC-RC-15, AC-CRP-14: restore current intentions through protected profiles.
 
 export default class Resurrect extends BaseCommand {
-  static override description = 'Replay PM2 saved process list and reconcile apps left in "installing" by a crash/reboot';
+  static override description = 'Restore intended app processes only after isolation is ready';
 
   static override flags = {
     ...BaseCommand.baseFlags,
@@ -24,12 +23,11 @@ export default class Resurrect extends BaseCommand {
     });
 
     if (!result.ok && !flags.json) {
-      this.log(`⚠ pm2 resurrect: ${result.errorMessage ?? 'failed'}`);
-      this.log('  (DB reconciliation ran anyway — see below)');
+      this.log(`⚠ protected restoration: ${result.errorMessage ?? 'failed'}`);
     }
 
     const lines = [
-      `✔ resurrect complete`,
+      result.ok ? '✔ protected restoration complete' : '⚠ protected restoration blocked',
       `  pm2 online       : ${result.online.length} (${result.online.join(', ') || '-'})`,
       `  reconciled→error : ${result.reconciledToError.length} (${result.reconciledToError.join(', ') || '-'})`,
     ];

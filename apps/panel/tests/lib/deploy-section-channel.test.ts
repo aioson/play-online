@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import React, { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { NextIntlClientProvider } from 'next-intl';
+import messages from '../../i18n/messages/pt-BR.json';
 
 // QA-PDC-07 — the defect this file exists to prevent.
 //
@@ -42,7 +44,7 @@ const baseProps = {
 
 function render(channelOwnsPublication: boolean) {
   return renderToStaticMarkup(
-    createElement(DeploySection, { ...baseProps, channelOwnsPublication }),
+    createElement(NextIntlClientProvider, { locale: 'pt-BR', timeZone: 'America/Sao_Paulo', messages, children: createElement(DeploySection, { ...baseProps, channelOwnsPublication }) }),
   );
 }
 

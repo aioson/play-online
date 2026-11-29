@@ -27,6 +27,8 @@ import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 // surface is narrower because we can lean on the filesystem rename.
 
 export interface UpdateDeps {
+  workers?: import('./restart.js').AppWorkerControl;
+  runtime?: import('../app-runtime/client.js').AppRuntimeClient;
   prisma: PrismaClient;
   pm2: Pm2AppWrapper;
   audit: AuditLogger;
@@ -151,18 +153,25 @@ export class LifecycleUpdate {
 
       // 3 — pm2 stop
       currentStep = 'pm2_stop';
-      await this.deps.pm2.stop(slug).catch(() => undefined); // best-effort
+      if (this.deps.runtime) await this.deps.pm2.stop(slug);
+      else await this.deps.pm2.stop(slug).catch(() => undefined);
       rollback.push('pm2_start_old', async () => {
-        await this.deps.pm2.restart(slug).catch(() => undefined);
+        await this.deps.pm2.restart(slug);
+        await this.deps.workers?.startWorkers(slug);
       });
 
       // 4 — backup current install_dir
       currentStep = 'backup_install_dir';
-      if (await pathExists(backupDir)) {
+      if (this.deps.runtime) {
+        const scope = await this.deps.runtime.scope(backupDir);
+        if (await this.deps.runtime.file(scope.app, 'exists', scope.path)) await this.deps.runtime.file(scope.app, 'remove', scope.path);
+        await this.deps.runtime.file(scope.app, 'snapshot', scope.path);
+        rollback.push('restore_backup', async () => { await this.deps.runtime!.file(scope.app, 'restore', scope.path); });
+      } else if (await pathExists(backupDir)) {
         // Leftover from a prior aborted update — clean it.
         await rm(backupDir, { recursive: true, force: true });
       }
-      if (await pathExists(installDir)) {
+      if (!this.deps.runtime && await pathExists(installDir)) {
         await rename(installDir, backupDir);
         rollback.push('restore_backup', async () => {
           await rm(installDir, { recursive: true, force: true }).catch(() => undefined);
@@ -234,7 +243,7 @@ export class LifecycleUpdate {
       currentStep = 'write_env';
       if (this.deps.background) {
         if (!input.env[PLAY_BACKGROUND_SECRET]) {
-          const previousEnv = await readEnvFile(join(backupDir, '.env')).catch(() => null);
+          const previousEnv = await readEnvFile(join(backupDir, '.env'), this.deps.envWriter).catch(() => null);
           input.env[PLAY_BACKGROUND_SECRET] =
             previousEnv?.values[PLAY_BACKGROUND_SECRET] || generateBackgroundSecret(slug);
         }
@@ -284,6 +293,7 @@ export class LifecycleUpdate {
           previous: previousDeclarations(app.manifestSnapshot),
         });
       }
+      await this.deps.workers?.startWorkers(slug);
       await this.deps.prisma.app.update({
         where: { id: app.id },
         data: {
@@ -294,7 +304,10 @@ export class LifecycleUpdate {
           lastStartedAt: new Date(),
         },
       });
-      await rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
+      if (this.deps.runtime) {
+        const scope = await this.deps.runtime.scope(backupDir);
+        await this.deps.runtime.file(scope.app, 'remove', scope.path);
+      } else await rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
 
       rollback.commit();
       this.deps.audit.log({

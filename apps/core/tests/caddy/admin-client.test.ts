@@ -1,4 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createServer } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import {
   CaddyApiError,
   CaddyUnreachableError,
@@ -13,6 +17,35 @@ interface RecordedCall {
   body?: unknown;
   contentType?: string;
 }
+
+it('AC-CRP-03: owner route management uses the Unix socket and never TCP', async () => {
+  const socketPath = process.platform === 'win32' ? `\\\\.\\pipe\\caddy-${randomUUID()}` : join(tmpdir(), `caddy-${randomUUID()}.sock`);
+  const requests: string[] = [];
+  const server = createServer((req, res) => {
+    requests.push(`${req.method} ${req.url}`);
+    if (req.headers.host !== '127.0.0.1') { res.statusCode = 403; res.end('host not allowed'); return; }
+    res.end('{"@id":"route-1","handle":[]}');
+  });
+  await new Promise<void>((done) => server.listen(socketPath, done));
+  try {
+    const client = new HttpCaddyAdminClient({ baseURL: `unix://${socketPath}` });
+    await expect(client.getRoute('route-1')).resolves.toMatchObject({ '@id': 'route-1' });
+    await client.deleteRoute('route-1');
+    expect(requests).toEqual(['GET /id/route-1', 'DELETE /id/route-1']);
+  } finally { await new Promise<void>((done) => server.close(() => done())); }
+});
+
+it('AC-CRP-03: a fresh empty Caddy router accepts its first owner route', async () => {
+  const calls: string[] = [];
+  const client = new HttpCaddyAdminClient({ fetch: async (url, init) => {
+    calls.push(`${init?.method} ${url}`);
+    return calls.length === 1
+      ? new Response('{"error":"array index out of bounds: 0"}', { status: 500 })
+      : new Response('{}');
+  } });
+  await expect(client.postRoute({ '@id': 'first', handle: [] })).resolves.toEqual({ routeId: 'first' });
+  expect(calls).toEqual(['PUT http://127.0.0.1/config/apps/http/servers/srv0/routes/0', 'POST http://127.0.0.1/config/apps/http/servers/srv0/routes']);
+});
 
 interface MockOptions {
   status?: number;
@@ -79,6 +112,7 @@ function makeFetch(opts: MockOptions): {
 function makeClient(opts: MockOptions, clientOpts: { timeoutMs?: number } = {}) {
   const { fetch, calls } = makeFetch(opts);
   const client = new HttpCaddyAdminClient({
+    baseURL: 'http://127.0.0.1:2019',
     fetch,
     timeoutMs: clientOpts.timeoutMs ?? 5_000,
   });

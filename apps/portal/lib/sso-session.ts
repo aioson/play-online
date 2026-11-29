@@ -1,4 +1,5 @@
 import { cookies } from 'next/headers';
+import { PORTAL_TOKEN_COOKIE } from './sso-cookies.js';
 
 export interface SsoUser {
   name: string;
@@ -8,7 +9,7 @@ export interface SsoUser {
 
 export async function getSsoUser(): Promise<SsoUser> {
   const store = await cookies();
-  const token = store.get('aioson_sso_token')?.value;
+  const token = store.get(PORTAL_TOKEN_COOKIE)?.value;
 
   if (!token) {
     return { name: 'Admin', authenticated: false };

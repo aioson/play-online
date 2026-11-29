@@ -1,3 +1,4 @@
+import { request as httpRequest } from 'node:http';
 import type { CaddyRoute, CaddyRouteMatch, CaddyRouteHandler } from './types.js';
 
 export type { CaddyRoute, CaddyRouteMatch, CaddyRouteHandler };
@@ -31,7 +32,7 @@ export interface CaddyAdminClient {
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 export interface HttpCaddyAdminClientOptions {
-  /** Default: http://127.0.0.1:2019 (admin API bind, never exposed externally). */
+  /** Default: unix:///run/aioson/caddy/admin.sock; HTTP is an explicit remote transport. */
   baseURL?: string;
   /** Server name used by postRoute when opts.server is absent. Default 'srv0'. */
   defaultServer?: string;
@@ -77,10 +78,12 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
   private readonly doFetch: FetchLike;
 
   constructor(opts: HttpCaddyAdminClientOptions = {}) {
-    this.baseURL = (opts.baseURL ?? 'http://127.0.0.1:2019').replace(/\/+$/, '');
+    const address = opts.baseURL ?? 'unix:///run/aioson/caddy/admin.sock';
+    const socketPath = address.startsWith('unix://') ? address.slice(7) : undefined;
+    this.baseURL = socketPath ? 'http://127.0.0.1' : address.replace(/\/+$/, '');
     this.defaultServer = opts.defaultServer ?? 'srv0';
     this.timeoutMs = opts.timeoutMs ?? 5_000;
-    this.doFetch = opts.fetch ?? ((input, init) => globalThis.fetch(input, init));
+    this.doFetch = opts.fetch ?? (socketPath ? unixFetch(socketPath) : ((input, init) => globalThis.fetch(input, init)));
   }
 
   async postRoute(
@@ -97,7 +100,14 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
     // catch-all answers the app's own hostname. Caddy's PUT on an array index
     // inserts and shifts, putting every app route ahead of it. QA-FINDING-08.
     const path = `/config/apps/http/servers/${encodeURIComponent(server)}/routes/0`;
-    const res = await this.request('PUT', path, route);
+    let res: Response;
+    try { res = await this.request('PUT', path, route); }
+    catch (error) {
+      // Caddy 2.7 rejects index insertion into a zero-length array. There is
+      // no catch-all to precede in that state, so initialize the collection.
+      if (!(error instanceof CaddyApiError) || error.status !== 500 || !error.body.includes('array index out of bounds: 0')) throw error;
+      res = await this.request('POST', path.slice(0, -2), route);
+    }
     await discardBody(res);
     return { routeId: route['@id'] };
   }
@@ -213,6 +223,26 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
       clearTimeout(timer);
     }
   }
+}
+
+/** Same HTTP protocol over a filesystem permission boundary. No TCP fallback. */
+function unixFetch(socketPath: string): FetchLike {
+  return async (input, init) => new Promise<Response>((resolve, reject) => {
+    const url = new URL(input);
+    const request = httpRequest({ socketPath, path: url.pathname + url.search, method: init?.method ?? 'GET', headers: { host: url.host, ...init?.headers as Record<string, string> }, signal: init?.signal ?? undefined }, (response) => {
+      const chunks: Buffer[] = [];
+      let bytes = 0;
+      response.on('data', (chunk: Buffer) => {
+        bytes += chunk.length;
+        if (bytes > 16 * 1024 * 1024) { response.destroy(new Error('Caddy response too large')); return; }
+        chunks.push(chunk);
+      });
+      response.once('error', reject);
+      response.once('end', () => resolve(new Response(bytes ? Buffer.concat(chunks).toString('utf8') : null, { status: response.statusCode ?? 500 })));
+    });
+    request.once('error', reject);
+    request.end(typeof init?.body === 'string' ? init.body : undefined);
+  });
 }
 
 // Narrow on purpose: only Caddy's traversal error for an absent ancestor
