@@ -1,0 +1,160 @@
+name: Release — Play Online for a VPS of the person
+
+# play-desktop-vps-bridge (CAP-pdvb-release, AC-pdvb-08, RULE-pdvb-14, F3, F4).
+#
+# A tag `v*` builds the images of `docker/vps/` (core with the Play API, panel,
+# portal, proxy) and the Auth from `aioson/auth`, pushes them to
+# ghcr.io/aioson pinned by digest, assembles `install.sh` with those digests
+# and the measured lists (`scripts/release/build-release.mjs`), and publishes
+# in `aioson/play-online-releases`:
+#
+#   install.sh, install.sh.sha256, play-online-manifest.json (contract §1),
+#   images.json
+#
+# A tag with a `-` (`v0.2.0-rc.1`) is a prerelease: `releases/latest` — what
+# installed VPS read for updates — never points at it, and it may carry lists
+# still unmeasured for some system. A tag without `-` is public: the build
+# refuses unmeasured lists (`--public`).
+#
+# The hosting mode keeps `release-image.yml` (F18); both run on a `v*` tag.
+#
+# Owner prerequisites (plan, before Phase 3):
+#   - this repository at aioson/play-online, and aioson/play-online-releases;
+#   - the GHCR packages play-online-{core,panel,portal,proxy,auth} and mariadb
+#     public (the check step below fails while any needs a login);
+#   - the secret RELEASES_TOKEN (contents: write on aioson/play-online-releases);
+#   - the Auth code at `vars.AUTH_REPOSITORY` (default aioson/auth); a private
+#     one also needs the secret AUTH_REPOSITORY_TOKEN.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (no leading v). Manual runs build and check only; they never publish.'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release-vps-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io/aioson
+  RELEASES_REPOSITORY: aioson/play-online-releases
+
+jobs:
+  release:
+    name: Build, pin and publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve the version
+        id: version
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            publish=true
+          else
+            version="${{ inputs.version }}"
+            publish=false
+          fi
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "not a release version: $version"; exit 1; }
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          {
+            echo "version=$version"
+            echo "tag=v$version"
+            echo "publish=$publish"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Check out the Auth
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.AUTH_REPOSITORY || 'aioson/auth' }}
+          token: ${{ secrets.AUTH_REPOSITORY_TOKEN || github.token }}
+          path: .release/auth-src
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the images and the release
+        run: |
+          set -euo pipefail
+          public_flag=()
+          [[ "${{ steps.version.outputs.prerelease }}" == "false" ]] && public_flag=(--public)
+          node scripts/release/build-release.mjs \
+            --version "${{ steps.version.outputs.version }}" \
+            --registry "$REGISTRY" \
+            --auth-src .release/auth-src \
+            --out dist/release \
+            --installer-url "https://github.com/${RELEASES_REPOSITORY}/releases/download/${{ steps.version.outputs.tag }}/install.sh" \
+            "${public_flag[@]}"
+
+      - name: Check the installer and its sha256
+        run: |
+          set -euo pipefail
+          cd dist/release
+          sha256sum -c install.sh.sha256
+          bash -n install.sh
+          ! grep -q $'\r' install.sh
+          node -e "const m=require('./play-online-manifest.json'); if (m.schema!==1) process.exit(1); console.log(m.version, m.installer.sha256)"
+
+      # RULE-pdvb-14: a clean VPS downloads every pinned image without a login.
+      - name: Every pinned image is anonymous
+        run: |
+          set -euo pipefail
+          docker logout ghcr.io
+          missing=0
+          for ref in $(node -e "for (const r of Object.values(require('./dist/release/images.json'))) console.log(r)"); do
+            if docker manifest inspect "$ref" >/dev/null 2>&1; then
+              echo "anonymous ok: $ref"
+            else
+              echo "::error::needs a login (make the GHCR package public): ${ref%%@*}"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: play-online-release-${{ steps.version.outputs.version }}
+          path: dist/release
+          retention-days: 30
+
+      - name: Publish in aioson/play-online-releases
+        if: steps.version.outputs.publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: ${{ env.RELEASES_REPOSITORY }}
+          token: ${{ secrets.RELEASES_TOKEN }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Play Online ${{ steps.version.outputs.tag }}
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          make_latest: ${{ steps.version.outputs.prerelease == 'true' && 'false' || 'true' }}
+          files: |
+            dist/release/install.sh
+            dist/release/install.sh.sha256
+            dist/release/play-online-manifest.json
+            dist/release/images.json
+          fail_on_unmatched_files: true

@@ -1,11 +1,19 @@
 import { resolve4, resolveCname } from 'node:dns/promises';
 
+import { isCloudflareIp } from './cloudflare-ranges.js';
+
 export type DnsResult = 'resolved' | 'wrong_ip' | 'unresolved';
 
 export interface DnsProbeResult {
   status: DnsResult;
   resolvedIps: string[];
   expectedIp: string;
+  /**
+   * play-desktop-vps-bridge (AC-pdvb-36): the record answers only with
+   * Cloudflare's proxy addresses (orange cloud). It counts as pointed — the VPS
+   * IP sits behind Cloudflare and never shows in DNS.
+   */
+  proxied: boolean;
 }
 
 export interface DnsProbeOptions {
@@ -27,18 +35,22 @@ export async function probeDns(
   try {
     resolvedIps = await withTimeout(doResolve(hostname), timeoutMs);
   } catch {
-    return { status: 'unresolved', resolvedIps: [], expectedIp: vpsPublicIp };
+    return { status: 'unresolved', resolvedIps: [], expectedIp: vpsPublicIp, proxied: false };
   }
 
   if (resolvedIps.length === 0) {
-    return { status: 'unresolved', resolvedIps: [], expectedIp: vpsPublicIp };
+    return { status: 'unresolved', resolvedIps: [], expectedIp: vpsPublicIp, proxied: false };
   }
 
   const match = resolvedIps.some((ip) => ip === vpsPublicIp);
+  // Every answer has to be Cloudflare's: one stray address beside them is a
+  // record pointing somewhere else, and the person has to see it.
+  const proxied = !match && resolvedIps.every(isCloudflareIp);
   return {
-    status: match ? 'resolved' : 'wrong_ip',
+    status: match || proxied ? 'resolved' : 'wrong_ip',
     resolvedIps,
     expectedIp: vpsPublicIp,
+    proxied,
   };
 }
 

@@ -19,12 +19,15 @@ import { AppRedisCard } from '../../../../components/features/AppRedisCard.js';
 import { DeployChannelCard } from '../../../../components/features/DeployChannelCard.js';
 import { AuthBindingCard } from '../../../../components/features/AuthBindingCard.js';
 import { AiPlatformCard } from '../../../../components/features/AiPlatformCard.js';
+import { AppOriginBadge } from '../../../../components/features/AppOriginBadge.js';
+import { PlayOriginNotice } from '../../../../components/features/PlayOriginNotice.js';
 import { getAiPlatformStatus } from '../../../../lib/ai-platform-actions.js';
 import type { AuthBindingStatus } from '../../../../lib/install-actions.js';
 // From `lib/`, never from the card: the card is a `'use client'` module, and
 // calling one of its exports during this server render throws at runtime
 // (`Attempted to call resolveAppChannelCards() from the server`).
 import {
+  appOriginKey,
   resolveAppChannelCards,
   type AppInstallSource,
 } from '../../../../lib/app-channel-cards.js';
@@ -75,6 +78,7 @@ export default async function AppDetailPage({
     getTranslations('apps.detail'),
   ]);
   const tBackground = await getTranslations('background.tabs');
+  const tOrigin = await getTranslations('apps.origin');
 
   if (!app) notFound();
 
@@ -184,7 +188,10 @@ export default async function AppDetailPage({
               <ArrowLeft className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
               {t('backToApps')}
             </Link>
-            <h1 className="mt-1 text-2xl font-semibold">{app.slug}</h1>
+            <h1 className="mt-1 flex items-center gap-2 text-2xl font-semibold">
+              {app.slug}
+              <AppOriginBadge origin={appOriginKey(app.installSource)} label={tOrigin(appOriginKey(app.installSource))} />
+            </h1>
             <p className="text-sm text-muted">
               {t('statusLine', { version: app.version, status: app.status })}
             </p>
@@ -193,6 +200,18 @@ export default async function AppDetailPage({
             {t('idLabel', { id: app.id.toString() })}
           </code>
         </header>
+
+        {/* play-desktop-vps-bridge (AC-pdvb-34): the versions of an app "Do
+            Play" come from the Play desktop; variables, domain and limits
+            stay editable below. */}
+        {app.installSource === 'play' && (
+          <PlayOriginNotice
+            title={t('playNotice.title')}
+            body={t('playNotice.body')}
+            projectLabel={app.projectLabel}
+            projectLabelCaption={t('playNotice.projectLabel')}
+          />
+        )}
 
         <Card>
           <CardHeader>

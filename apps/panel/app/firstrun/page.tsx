@@ -1,8 +1,9 @@
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { AuthForm } from '../../components/features/AuthForm.js';
 import { firstRunAction } from '../../lib/auth-actions.js';
 import { prisma } from '../../lib/db.js';
+import { firstRunEnabled } from '../../lib/first-run-gate.js';
 import { PrismaInstallationStore } from '../../lib/installation-store.js';
 
 // Phase 3 (panel-ui-core, slice 30) — FirstRun page.
@@ -10,6 +11,8 @@ import { PrismaInstallationStore } from '../../lib/installation-store.js';
 // firstRunAction → cria Installation + OwnerSession + cookie; redirect /apps.
 // Já claimed → redirect /login (operator entra via login flow normal).
 export default async function FirstRunPage() {
+  // RULE-pdvb-19: an install bound by a delivery code never has a first run.
+  if (!firstRunEnabled()) notFound();
   const installations = new PrismaInstallationStore(prisma);
   const installation = await installations.get();
   if (installation) redirect('/login?claimed=1');

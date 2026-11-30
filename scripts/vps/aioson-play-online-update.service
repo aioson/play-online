@@ -1,0 +1,11 @@
+# play-desktop-vps-bridge (CAP-pdvb-self-update) — runs on the host, outside
+# every container, so the core and the Play API can be swapped.
+[Unit]
+Description=AIOSON Play Online - run the asked update
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/aioson-play-online self-update --request /var/lib/aioson-play-online/update/request.json
+TimeoutStartSec=45min

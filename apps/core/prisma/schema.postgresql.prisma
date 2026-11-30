@@ -47,6 +47,8 @@ enum AppPortKind {
 enum AppInstallSource {
   marketplace
   github
+  /// play-desktop-vps-bridge (CAP-pdvb-do-play-channel): published by the Play desktop.
+  play
 }
 
 enum CrashState {
@@ -399,6 +401,14 @@ model Installation {
   // da máquina (RULE-lpw-07).
   projectId String? @map("project_id") @db.VarChar(64)
 
+  // play-desktop-vps-bridge (CAP-pdvb-domains, CAP-pdvb-panel-access): the
+  // addresses of the platform, each NULL until the person chooses it. A VPS
+  // installed by the Play has none: nothing of the platform takes a domain
+  // before it is asked for.
+  panelHost  String? @map("panel_host") @db.VarChar(255)
+  authHost   String? @map("auth_host") @db.VarChar(255)
+  portalHost String? @map("portal_host") @db.VarChar(255)
+
   recoveryCodes PanelRecoveryCode[]
 
   @@map("installations")
@@ -479,6 +489,12 @@ model App {
   /// means nobody ever asked — every app installed before this feature.
   /// The credential itself lives only in the app's `.env`, never here.
   aiPlatformState       String?            @map("ai_platform_state") @db.VarChar(32)
+  /// play-desktop-vps-bridge (CAP-pdvb-do-play-channel): the Play project an
+  /// app "Do Play" belongs to (`draft:{uuid}`) and the label the Play shows.
+  /// The same key on the same VPS is a new version of the same app. NULL for
+  /// the Catálogo and the Repositório.
+  projectKey            String?            @unique @map("project_key") @db.VarChar(80)
+  projectLabel          String?            @map("project_label") @db.VarChar(120)
   isSiteApp            Boolean          @default(false) @map("is_site_app")
   widgetEnabled         Boolean          @default(true) @map("widget_enabled")
   displayOrder          Int              @default(0) @map("display_order")

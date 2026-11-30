@@ -340,6 +340,11 @@
         "keysSummary": "{cache} in the cache · {queue} in the queue",
         "external": "External Redis at {host}",
         "openWorkbench": "Open in Redis"
+      },
+      "playNotice": {
+        "title": "This app's versions come from Play desktop",
+        "body": "A new version is published from Play desktop, in this app's project. Here you adjust the variables, the domain and the limits, and they keep applying to the next versions.",
+        "projectLabel": "Project in Play"
       }
     },
     "actions": {
@@ -350,10 +355,23 @@
       "editEnv": "Edit .env",
       "actionFailed": "action failed",
       "confirm": {
-        "start": { "title": "Start {slug}?", "consequence": "The app and enabled workers will run again. You can stop them later." },
-        "stop": { "title": "Stop {slug}?", "consequence": "The app and its workers will stop. Data will be preserved and you can start the app again." },
-        "restart": { "title": "Restart {slug}?", "consequence": "The app and enabled workers will restart. Access will be unavailable briefly." },
-        "deploy": { "title": "Redeploy {slug}?", "consequence": "The repository version will be installed and the app will restart. Migrations may change the database; check your backup before continuing.", "label": "Redeploy" }
+        "start": {
+          "title": "Start {slug}?",
+          "consequence": "The app and enabled workers will run again. You can stop them later."
+        },
+        "stop": {
+          "title": "Stop {slug}?",
+          "consequence": "The app and its workers will stop. Data will be preserved and you can start the app again."
+        },
+        "restart": {
+          "title": "Restart {slug}?",
+          "consequence": "The app and enabled workers will restart. Access will be unavailable briefly."
+        },
+        "deploy": {
+          "title": "Redeploy {slug}?",
+          "consequence": "The repository version will be installed and the app will restart. Migrations may change the database; check your backup before continuing.",
+          "label": "Redeploy"
+        }
       }
     },
     "uninstall": {
@@ -510,7 +528,12 @@
         "rejected": "The Auth refused the request. Check that the owner of this installation is the one signed in."
       }
     },
-    "uninstallNotice": "{slug} uninstalled. Dumps written before deleting (the app database and Redis): {files} (7 days, in /opt/aioson/play-online/dumps)."
+    "uninstallNotice": "{slug} uninstalled. Dumps written before deleting (the app database and Redis): {files} (7 days, in /opt/aioson/play-online/dumps).",
+    "origin": {
+      "play": "From Play",
+      "marketplace": "Catalog",
+      "github": "Repository"
+    }
   },
   "domains": {
     "title": "Domains",
@@ -571,7 +594,15 @@
         "appHasNoPort": "This app has no port allocated — start it before connecting the domain.",
         "revalidate": "Revalidate",
         "checking": "Checking…",
-        "connect": "Connect domain"
+        "connect": "Connect domain",
+        "hostnameHint": "Use a name like shop.yourdomain.com.",
+        "invalid": {
+          "empty": "Type the domain — use a name like shop.yourdomain.com.",
+          "format": "Invalid domain — use a name like shop.yourdomain.com (letters, digits and hyphens, with dots between the parts).",
+          "localhost": ".localhost domains do not open on the internet — use a name like shop.yourdomain.com.",
+          "ip": "Use a site name, not an IP — for example shop.yourdomain.com."
+        },
+        "proxied": "Pointed through Cloudflare (proxy on). For the first certificate, keep the grey cloud (proxy off) until HTTPS is active."
       },
       "step3": {
         "title": "HTTPS",
@@ -583,7 +614,7 @@
         "checkNow": "Check now"
       },
       "errors": {
-        "hostnameTaken": "{hostname} is already bound to another app.",
+        "hostnameTaken": "{hostname} is already the address of another app or of the platform. Whoever has it keeps it; choose another one.",
         "bindFailed": "could not connect the domain",
         "retryFailed": "could not force issuance right now"
       },
@@ -1372,6 +1403,53 @@
       "resurrectNote": "Boot-time service runs this automatically; manual override only.",
       "uninstall": "Uninstall Play Online",
       "uninstallNote": "Destructive — see scripts/uninstall.sh for --keep-db / --keep-caddy flags."
+    },
+    "platformAddresses": {
+      "title": "Platform addresses",
+      "description": "Nothing of the platform takes a domain before you ask: the root and the subdomains belong to your sites. The Auth and the portal only exist once you choose an address for each one here.",
+      "auth": {
+        "label": "Auth (embedded login of the apps)",
+        "explain": "The Auth only exists with a chosen address. It runs apart from the panel and keeps answering even with the panel closed on the internet, so apps with embedded login keep working.",
+        "placeholder": "auth.yourdomain.com",
+        "starting": "Starting the Auth… this can take a few minutes."
+      },
+      "portal": {
+        "label": "Portal",
+        "explain": "The portal only exists with a chosen address. Without one, no portal container runs on this VPS.",
+        "placeholder": "portal.yourdomain.com",
+        "starting": "Starting the portal… this can take a few minutes."
+      },
+      "formatHint": "Use a site name, like {example}. Point its A record at this VPS before saving.",
+      "none": "No address — not running.",
+      "state": {
+        "running": "running",
+        "stopped": "stopped",
+        "tls": "HTTPS active",
+        "tlsPending": "certificate not issued yet"
+      },
+      "save": "Save address",
+      "change": "Change address",
+      "remove": "Remove address",
+      "removing": "Removing…",
+      "removeTitle": "Remove the address {host}?",
+      "removeConsequence": {
+        "auth": "The Auth goes offline and apps with embedded login can no longer sign in. The accounts are kept: choosing an address again brings back the same accounts.",
+        "portal": "The portal goes offline at this address. You can choose an address again whenever you want."
+      },
+      "invalid": {
+        "empty": "Type the address — use a name like auth.yourdomain.com.",
+        "format": "Invalid address — use a name like auth.yourdomain.com (letters, digits and hyphens, with dots between the parts).",
+        "localhost": ".localhost addresses do not open on the internet — use a name like auth.yourdomain.com.",
+        "ip": "Use a site name, not an IP — for example auth.yourdomain.com."
+      },
+      "errors": {
+        "host_invalid": "{host} is not a public site name — use a name like auth.yourdomain.com.",
+        "host_in_use": "{host} is already the address of an app or of another part of the platform. Whoever has it keeps it; choose another one.",
+        "image_missing": "This Play Online version does not carry the image of this service. Update Play Online and try again.",
+        "start_failed": "The service did not come up at this address. Nothing changed; try again in a few minutes.",
+        "unavailable": "This installation does not manage platform addresses.",
+        "unknown": "The address could not be saved right now. Try again."
+      }
     }
   },
   "background": {

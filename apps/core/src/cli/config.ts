@@ -30,7 +30,16 @@ export interface CliConfig {
    * desktop ocupa 5181).
    */
   internalApiPort: number;
+  /**
+   * play-desktop-vps-bridge (D2, F18): which engine runs the apps. `pm2` is
+   * the default and what the hosting image keeps; the VPS installer writes
+   * `docker` (RULE-pdvb-18).
+   */
+  runtimeEngine: RuntimeEngine;
 }
+
+export const RUNTIME_ENGINES = ['pm2', 'docker'] as const;
+export type RuntimeEngine = (typeof RUNTIME_ENGINES)[number];
 
 const DEFAULT_ROOT = '/opt/aioson/play-online';
 const DEFAULT_CADDY_ADMIN_URL = 'unix:///run/aioson/caddy/admin.sock';
@@ -54,6 +63,7 @@ export function loadCliConfig(opts: {
     ? DEFAULT_CADDY_ADMIN_URL : configuredCaddy;
   const caddyStateDir = merged.CADDY_STATE_DIR ?? '';
   const internalApiPort = Number(merged.INTERNAL_API_PORT ?? '') || DEFAULT_INTERNAL_API_PORT;
+  const runtimeEngine = pickRuntimeEngine(merged.AIOSON_RUNTIME_ENGINE);
 
   return {
     installRoot,
@@ -63,7 +73,15 @@ export function loadCliConfig(opts: {
     caddyAdminUrl,
     caddyStateDir,
     internalApiPort,
+    runtimeEngine,
   };
+}
+
+/** An unknown engine is a typo in the .env, never a reason to fall back to PM2. */
+function pickRuntimeEngine(value: string | undefined): RuntimeEngine {
+  if (value === undefined || value === '') return 'pm2';
+  if ((RUNTIME_ENGINES as readonly string[]).includes(value)) return value as RuntimeEngine;
+  throw new Error(`AIOSON_RUNTIME_ENGINE must be one of ${RUNTIME_ENGINES.join(', ')} (got '${value}').`);
 }
 
 function parseEnvFile(path: string): Record<string, string> {

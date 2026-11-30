@@ -3,8 +3,21 @@ export interface DockerCommandResult {
   stderr: string;
 }
 
+export interface DockerRunOptions {
+  timeoutMs?: number;
+  /** Extra environment for the `docker` CLI: the values behind `-e NAME` flags. */
+  env?: Record<string, string>;
+  /** Written to the CLI's stdin (a build context tar, a dump to restore). */
+  input?: string | Buffer;
+  /** Every chunk the CLI prints, as it prints it (the build log). */
+  onOutput?: (chunk: string) => void;
+  maxBuffer?: number;
+}
+
 export interface DockerCommandRunner {
-  run(args: string[], opts?: { timeoutMs?: number }): Promise<DockerCommandResult>;
+  run(args: string[], opts?: DockerRunOptions): Promise<DockerCommandResult>;
+  /** The CLI's stdout, byte for byte, into a file (a dump, a copied SQLite); stderr comes back. */
+  runToFile?(args: string[], file: string, opts?: DockerRunOptions): Promise<{ bytes: number; stderr: string }>;
 }
 
 export type DockerHealthComponent =

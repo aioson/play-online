@@ -104,6 +104,11 @@ export interface ProbeState {
   status?: DnsProbeStatus;
   resolvedValues?: string[];
   expected?: ProbeExpectation;
+  /**
+   * play-desktop-vps-bridge (AC-pdvb-36): every A record is a Cloudflare proxy
+   * address (orange cloud) — the core counts it as pointed (`resolved`).
+   */
+  proxied?: boolean;
   errorMessage?: string;
 }
 
@@ -124,6 +129,7 @@ export async function probeHostnameAction(
     status: DnsProbeStatus;
     resolvedValues: string[];
     expected: ProbeExpectation;
+    proxied?: boolean;
   }>('domains.probe', { hostname, expected });
 
   if (!result.ok) {
@@ -134,6 +140,8 @@ export async function probeHostnameAction(
     status: result.data.status,
     resolvedValues: result.data.resolvedValues,
     expected: result.data.expected,
+    // Only the A-record probe answers it; the CNAME probe of the edge mode does not.
+    ...(result.data.proxied !== undefined ? { proxied: result.data.proxied === true } : {}),
   };
 }
 
@@ -275,7 +283,10 @@ export interface BindDomainState {
   ok: boolean;
   certStatus?: string;
   errorMessage?: string;
-  /** Set when the hostname is already bound elsewhere. */
+  /**
+   * Set when the hostname is already another app's or the platform's address
+   * (BR-pdvb-22): the bind is refused and the other one keeps it.
+   */
   conflict?: boolean;
   /** Resultado do envio da origem ao Auth (CAP-ase-origin-sync). */
   originSync?: OriginSyncState;

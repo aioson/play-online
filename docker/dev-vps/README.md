@@ -918,3 +918,57 @@ dono" que a tela de setup exercita.
 
 **`privileged: true`.** systemd exige. Ambiente local descartável apenas —
 nunca num host compartilhado.
+
+## Bancada Plain OS (play-desktop-vps-bridge)
+
+Uma VPS de entrada como a hospedagem entrega: Ubuntu 24.04 com systemd, sshd e
+root com senha, sem Docker, sem banco e sem PM2. A bancada acima já vem com
+MariaDB e PM2 e seria recusada como servidor sujo; esta é a que o instalador
+conduzido pelo Play desktop aceita. O próprio instalador instala o Docker Engine
+lá dentro (Docker em Docker), por isso o contêiner é privilegiado e o
+`/var/lib/docker` mora num volume.
+
+| Contêiner | Papel |
+|---|---|
+| `aioson-plain-os` | a VPS (`vps-bench` na rede da bancada, SSH em `127.0.0.1:2222`) |
+| `aioson-play-desktop` | o computador da pessoa: `ssh` com senha ou com a chave do Play, túneis `ssh -L` e a varredura de portas de fora |
+| `aioson-bench-registry` | o registro local para onde o `build-release.mjs` publica (`127.0.0.1:5000`) |
+| `aioson-plain-registry-port` | `127.0.0.1:5000` dentro da VPS, repassado ao registro: as referências fixadas são `localhost:5000/...@sha256:...` e a conferência de servidor limpo só vê uma escuta no loopback |
+| `aioson-bench-releases` | serve `dist/bench-release` (instalador e manifesto) em `http://bench-releases:8080` |
+
+O simulador do aioson.com é o `aioson-marketplace` do `docker-compose.yml`
+(rede externa `aioson-play-online`, `127.0.0.1:15080` no host); ele emite o
+código de entrega e o painel o troca na etapa "Ligando à sua conta".
+
+```bash
+docker compose -f docker/dev-vps/docker-compose.plain.yml up -d --build
+
+# mede a VPS limpa, constrói core, painel e proxy de docker/vps/, publica no
+# registro local, monta o instalador e o manifesto em dist/bench-release
+node scripts/testing/vps-bridge-bench.mjs --scenario=build
+
+# RG-migrate: o `migrate` da imagem do core contra MariaDB e PostgreSQL novos
+node scripts/testing/vps-bridge-bench.mjs --scenario=migrate
+
+# a instalação conduzida do §3, com a sessão derrubada no meio (RG-boot)
+node scripts/testing/vps-bridge-bench.mjs --scenario=install
+
+# GET /status pelo túnel com e sem a credencial (RG-smoke)
+node scripts/testing/vps-bridge-bench.mjs --scenario=api
+
+# falhas: depois do docker, dpkg travado, sistema e servidor fora da lista,
+# código vencido e marca de outra conta, cada uma com o código do §6
+node scripts/testing/vps-bridge-bench.mjs --scenario=resume
+
+# proteção: varredura completa, bloqueio de quem erra a senha, chave e túneis
+node scripts/testing/vps-bridge-bench.mjs --scenario=protect
+```
+
+Cada cenário recria a VPS do zero quando precisa de uma limpa (`install`,
+`resume`, `build`); `api` e `protect` leem a VPS que o `install` deixou. A
+evidência fica em `.aioson/qa/walkthroughs/play-desktop-vps-bridge/bench/`.
+
+As listas da release da bancada (`dist/bench-release/lists.json`) são as do
+`scripts/release/measured-lists.json` com os pacotes e serviços medidos nesta
+imagem limpa. Elas servem só à bancada: uma release pública (`--public`) recusa
+listas que não foram medidas numa VPS real de cada sistema.

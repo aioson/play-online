@@ -7,6 +7,7 @@ import { AppsAutoRefresh } from '../../../components/features/AppsAutoRefresh.js
 import { PUBLISH_CHANNELS } from '../../../lib/nav-items.js';
 import { resolveChannelConfig } from '../../../lib/channel-config.js';
 import { uninstallNotice } from '../../../lib/uninstall-notice.js';
+import { appOriginKey } from '../../../lib/app-channel-cards.js';
 
 // Refoundation Phase 1 (AC-refound-01) — o dashboard apresenta exatamente
 // duas entradas de publicação: "Instalar do Catálogo" (build publicado no
@@ -82,6 +83,7 @@ export default async function AppsPage({ searchParams }: { searchParams?: Promis
               status: app.status,
               port: app.ports[0]?.port ?? null,
               domain: app.domains[0]?.hostname ?? null,
+              installSource: app.installSource,
             }))}
           />
         )}
@@ -123,10 +125,11 @@ async function ChannelPicker({ repositoryEnabled }: { repositoryEnabled: boolean
 type AppTile = Pick<
   React.ComponentProps<typeof AppLauncherTile>,
   'slug' | 'version' | 'status' | 'port' | 'domain'
->;
+> & { installSource: string };
 
 async function AppsGrid({ apps }: { apps: AppTile[] }) {
   const t = await getTranslations('apps.channels');
+  const tOrigin = await getTranslations('apps.origin');
   return (
     <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
       {apps.map((app) => (
@@ -137,6 +140,8 @@ async function AppsGrid({ apps }: { apps: AppTile[] }) {
           status={app.status}
           port={app.port}
           domain={app.domain}
+          origin={appOriginKey(app.installSource)}
+          originLabel={tOrigin(appOriginKey(app.installSource))}
         />
       ))}
 

@@ -1,0 +1,255 @@
+#!/usr/bin/env bash
+# aioson-play-online — the host CLI of a Play Online VPS (play-desktop-vps-bridge).
+#
+#   aioson-play-online apply-secrets --secrets-file <path>
+#       Applies what the Play desktop wrote for this VPS (contract §3 item 4):
+#       the reserve password becomes root's, the Play's public key goes into
+#       /root/.ssh/authorized_keys marked `aioson-play-desktop:<vps id>` (the
+#       previous marked line goes away), and the API credential is kept only as
+#       its sha256 where the Play API checks it. Then the file is deleted.
+#
+#   aioson-play-online reconnect --secrets-file <path>
+#       "Reconectar" (contract §5): on a VPS with the mark, swaps the marked
+#       key line (the previous computer stops getting in), the API credential
+#       and the reserve password, deletes the file and prints one line
+#       {"ok":true,"owner_user_id":"..."}. Nothing is reinstalled, no app stops.
+#
+#   aioson-play-online self-update --request <path>
+#       Runs the update the Play asked through the Play API (POST /update): the
+#       manifest again, the installer of that version checked by its sha256,
+#       then that installer in update mode. The aioson-play-online-update.path
+#       unit calls it when the request appears.
+#
+# Nothing here prints a secret (§7): the values go to chpasswd through stdin
+# and to files, never to an argument or to the output.
+#
+# The installer writes this file to /usr/local/sbin/aioson-play-online.
+
+set -euo pipefail
+umask 077
+
+: "${AIOSON_SSH_DIR:=/root/.ssh}"
+: "${AIOSON_ETC_DIR:=/etc/aioson-play-online}"
+
+die() {
+  printf 'aioson-play-online: %s\n' "$1" >&2
+  exit "${2:-1}"
+}
+
+usage() {
+  sed -n 's/^# \{0,1\}//p' "$0" | sed -n '/^aioson-play-online —/,/^Nothing here/p' | sed '$d'
+}
+
+# Reads KEY=value lines into the variables below; any other key is refused.
+read_secrets_file() {
+  local file="$1" mode line key value
+  [[ -f "$file" ]] || die "secrets file $file is missing"
+  mode="$(stat -c '%a' "$file")"
+  [[ "$mode" == "600" ]] || die "secrets file must have mode 600 (has $mode)"
+  SECRET_PASSWORD=""
+  SECRET_KEY=""
+  SECRET_CREDENTIAL=""
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%$'\r'}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    key="${line%%=*}"
+    value="${line#*=}"
+    case "$key" in
+      PLAY_RESERVE_PASSWORD) SECRET_PASSWORD="$value" ;;
+      PLAY_PUBLIC_KEY) SECRET_KEY="$value" ;;
+      PLAY_API_CREDENTIAL) SECRET_CREDENTIAL="$value" ;;
+      PROVISION_TOKEN) ;;
+      *) die "unexpected line in the secrets file ($key)" ;;
+    esac
+  done < "$file"
+  # 24 characters in groups of 4 by the Play; anything printable without
+  # spaces is accepted, so a hyphenated or plain form both work.
+  [[ "$SECRET_PASSWORD" =~ ^[[:graph:]]{16,128}$ ]] || die "PLAY_RESERVE_PASSWORD is missing or malformed"
+  [[ "$SECRET_KEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/]+={0,2}\ aioson-play-desktop:[A-Za-z0-9._-]+$ ]] \
+    || die "PLAY_PUBLIC_KEY must be 'ssh-ed25519 <key> aioson-play-desktop:<vps id>'"
+  [[ "$SECRET_CREDENTIAL" =~ ^[0-9a-f]{64}$ ]] || die "PLAY_API_CREDENTIAL must be 64 lowercase hex characters"
+}
+
+apply_password() {
+  printf 'root:%s\n' "$SECRET_PASSWORD" | chpasswd || die "chpasswd refused the reserve password"
+}
+
+# The marked line is replaced, so the key of a previous computer stops working.
+apply_key() {
+  local keys="$AIOSON_SSH_DIR/authorized_keys" tmp
+  install -d -m 0700 "$AIOSON_SSH_DIR"
+  [[ -f "$keys" ]] || install -m 0600 /dev/null "$keys"
+  tmp="$(mktemp "$keys.XXXXXX")"
+  grep -v ' aioson-play-desktop:' "$keys" > "$tmp" || true
+  printf '%s\n' "$SECRET_KEY" >> "$tmp"
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$keys"
+}
+
+apply_credential() {
+  local dir="$AIOSON_ETC_DIR/play-api" tmp
+  install -d -m 0755 "$AIOSON_ETC_DIR"
+  install -d -m 0700 "$dir"
+  tmp="$(mktemp "$dir/credential.sha256.XXXXXX")"
+  printf '%s' "$SECRET_CREDENTIAL" | sha256sum | awk '{print $1}' > "$tmp"
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$dir/credential.sha256"
+}
+
+cmd_apply_secrets() {
+  local file=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --secrets-file) file="${2:-}"; shift 2 ;;
+      *) die "unknown argument: $1" 2 ;;
+    esac
+  done
+  [[ -n "$file" ]] || die "apply-secrets needs --secrets-file" 2
+  read_secrets_file "$file"
+  apply_password
+  apply_key
+  apply_credential
+  rm -f -- "$file"
+  printf 'secrets applied\n'
+}
+
+# The owner the mark names, or nothing.
+mark_owner() {
+  local mark="$AIOSON_ETC_DIR/install.json"
+  [[ -f "$mark" ]] || return 1
+  sed -n 's/.*"owner_user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$mark" | head -n 1
+}
+
+cmd_reconnect() {
+  local file="" owner
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --secrets-file) file="${2:-}"; shift 2 ;;
+      *) die "unknown argument: $1" 2 ;;
+    esac
+  done
+  [[ -n "$file" ]] || die "reconnect needs --secrets-file" 2
+  owner="$(mark_owner)" || true
+  if [[ -z "$owner" ]]; then
+    rm -f -- "$file"
+    printf '{"ok":false,"code":"unknown","detail":"this VPS has no Play Online mark"}\n'
+    exit 1
+  fi
+  # The key and the credential first: once they are swapped, the previous
+  # computer is out even if the password step fails.
+  read_secrets_file "$file"
+  apply_key
+  apply_credential
+  apply_password
+  rm -f -- "$file"
+  printf '{"ok":true,"owner_user_id":"%s"}\n' "$owner"
+}
+
+# --- self-update (Phase 6, CAP-pdvb-self-update) ---------------------------
+
+: "${AIOSON_ROOT:=/opt/aioson/play-online}"
+: "${AIOSON_STATE_DIR:=/var/lib/aioson-play-online}"
+
+# Closes the operation failed before the installer ran: nothing changed, so it
+# is rolled back by definition. The format is the core's OperationStore.
+op_fail_before_install() {
+  local op="$1" code="$2" from="$3"
+  python3 - "$AIOSON_STATE_DIR/operations" "$op" "$code" "$from" <<'PY'
+import json, os, sys, tempfile, datetime
+folder, op_id, code, version = sys.argv[1:5]
+path = os.path.join(folder, op_id + ".json")
+try:
+    with open(path) as handle:
+        record = json.load(handle)
+except OSError:
+    sys.exit(0)
+record["state"] = "failed"
+record["result"] = {"rolled_back": True, "version": version, "code": code}
+first = True
+for step in record["steps"]:
+    if step["state"] in ("pending", "running"):
+        step["state"] = "failed" if first else "skipped"
+        step["reason_code"] = code if first else None
+        first = False
+record["updated_at"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+fd, temp = tempfile.mkstemp(dir=folder, prefix="." + op_id + ".", suffix=".tmp")
+with os.fdopen(fd, "w") as handle:
+    json.dump(record, handle, indent=2)
+os.chmod(temp, 0o640)
+os.replace(temp, path)
+lock = os.path.join(folder, "lock.json")
+try:
+    with open(lock) as handle:
+        holder = json.load(handle).get("operation_id")
+    if holder == op_id:
+        os.remove(lock)
+except (OSError, ValueError):
+    pass
+PY
+}
+
+# Reads one field of a JSON file (a request, a manifest) with python3.
+json_field() {
+  python3 - "$1" "$2" <<'PY'
+import json, sys
+value = json.load(open(sys.argv[1]))
+for key in sys.argv[2].split("."):
+    value = value.get(key) if isinstance(value, dict) else None
+print("" if value is None else value)
+PY
+}
+
+cmd_self_update() {
+  local request=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --request) request="${2:-}"; shift 2 ;;
+      *) die "unknown argument: $1" 2 ;;
+    esac
+  done
+  [[ -n "$request" ]] || die "self-update needs --request" 2
+  [[ -f "$request" ]] || { printf 'no update asked\n'; return 0; }
+  local op version from url dir manifest installer_url expected installer got
+  op="$(json_field "$request" operation_id)"
+  version="$(json_field "$request" version)"
+  from="$(json_field "$request" from_version)"
+  url="$(json_field "$request" manifest_url)"
+  [[ -n "$url" ]] || url="$(sed -n 's/^PLAY_RELEASE_MANIFEST_URL=//p' "$AIOSON_ROOT/.env" | head -n 1)"
+  rm -f -- "$request"
+  [[ "$op" =~ ^[a-z0-9-]{8,64}$ && -n "$version" && -n "$url" ]] || die "the update request is incomplete"
+  dir="$AIOSON_STATE_DIR/update"
+  install -d -m 0750 "$dir"
+  manifest="$dir/manifest-$op.json"
+  if ! curl -fsSL --max-time 60 -o "$manifest" "$url"; then
+    op_fail_before_install "$op" network_unreachable "$from"; die "the release manifest did not download"
+  fi
+  if [[ "$(json_field "$manifest" version)" != "$version" ]]; then
+    op_fail_before_install "$op" update_failed_rolled_back "$from"; die "the manifest no longer offers $version"
+  fi
+  installer_url="$(json_field "$manifest" installer.url)"
+  expected="$(json_field "$manifest" installer.sha256)"
+  installer="$dir/install-$version.sh"
+  if ! curl -fsSL --max-time 300 -o "$installer" "$installer_url"; then
+    op_fail_before_install "$op" network_unreachable "$from"; die "the installer of $version did not download"
+  fi
+  got="$(sha256sum "$installer" | awk '{print $1}')"
+  if [[ "$got" != "$expected" ]]; then
+    rm -f -- "$installer"
+    op_fail_before_install "$op" installer_checksum_mismatch "$from"; die "the installer of $version is not the one the manifest names"
+  fi
+  bash "$installer" --update --operation "$op"
+}
+
+main() {
+  local command="${1:-}"
+  [[ $# -gt 0 ]] && shift
+  case "$command" in
+    apply-secrets) cmd_apply_secrets "$@" ;;
+    reconnect) cmd_reconnect "$@" ;;
+    self-update) cmd_self_update "$@" ;;
+    -h|--help|help|'') usage ;;
+    *) die "unknown command: $command" 2 ;;
+  esac
+}
+
+main "$@"

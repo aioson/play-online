@@ -19,14 +19,23 @@ import type { RuntimeStatus } from '../app-runtime/client.js';
 
 export type ComponentHealth = 'ok' | 'degraded' | 'down';
 
-export type HealthComponent = 'database' | 'pm2' | 'caddy' | 'auth_service';
+export type HealthComponent = 'database' | 'pm2' | 'docker' | 'caddy' | 'auth_service';
+
+/**
+ * play-desktop-vps-bridge (D2): the engine the apps run on. A Docker installation
+ * reports `docker` and the `docker` component where a PM2 one reports `pm2` — never both,
+ * because only one of them runs apps (RULE-pdvb-18).
+ */
+export type HealthEngine = 'pm2' | 'docker';
 
 export interface InstallationHealth {
   version: string;
   aiosonPlayId: string | null;
+  /** Present on the Docker engine only; a PM2 answer stays the shape the hosting probe reads today. */
+  engine?: HealthEngine;
   /** True while an app install is in flight — the suspend gate of BR-cloud-17. */
   busy: boolean;
-  components: Record<HealthComponent, ComponentHealth>;
+  components: Partial<Record<HealthComponent, ComponentHealth>>;
   /** Active app hostnames plus the panel's own, lowercase and sorted. */
   hostnames: string[];
   isolation?: RuntimeStatus;
@@ -55,7 +64,10 @@ const FINISHED_WIZARD_STEPS = ['done', 'cancelled', 'error'] as const;
  * aggregator is a reader, so it never receives the lifecycle orchestrators it
  * has no business calling.
  */
-export type InstallationHealthDeps = Pick<AppServices, 'prisma' | 'pm2' | 'caddy' | 'authService' | 'runtime'>;
+export type InstallationHealthDeps = Pick<AppServices, 'prisma' | 'pm2' | 'caddy' | 'authService' | 'runtime'>
+  & Partial<Pick<AppServices, 'dockerRunner'>>;
+
+const RUNTIME_ENGINE_ENV = 'AIOSON_RUNTIME_ENGINE';
 
 /** Everything the database answers, or null when it did not answer at all. */
 interface DatabaseFacts {
@@ -72,6 +84,7 @@ export async function buildInstallationHealth(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<InstallationHealth> {
   const facts = await readDatabaseFacts(services.prisma);
+  if (env[RUNTIME_ENGINE_ENV] === 'docker') return buildDockerHealth(services, env, facts);
   const isolation = services.runtime ? await services.runtime.status().catch(() => ({ version: 1, ready: false, phase: 'unavailable', reasons: ['runtime_unavailable'], apps: [] } satisfies RuntimeStatus)) : undefined;
 
   const [pm2, caddy, authService] = await Promise.all([
@@ -99,8 +112,44 @@ export async function buildInstallationHealth(
   };
 }
 
+/**
+ * The Docker engine (play-desktop-vps-bridge): no PM2 and no app-runtime
+ * broker, so neither is probed; the daemon the core drives through the socket
+ * is. The app processes are measured against the daemon from Phase 2 on, when
+ * the engine runs them.
+ */
+async function buildDockerHealth(
+  services: InstallationHealthDeps,
+  env: NodeJS.ProcessEnv,
+  facts: DatabaseFacts | null,
+): Promise<InstallationHealth> {
+  const [docker, caddy, authService] = await Promise.all([
+    probeDocker(services.dockerRunner),
+    probeCaddy(services.caddy),
+    probeAuthService(services.authService),
+  ]);
+  return {
+    version: resolveVersion(env, facts?.installedVersion ?? null),
+    aiosonPlayId: facts?.aiosonPlayId ?? null,
+    engine: 'docker',
+    busy: facts ? facts.busy : true,
+    components: { database: facts ? 'ok' : 'down', docker, caddy, auth_service: authService },
+    hostnames: collectHostnames(facts?.hostnames ?? [], env),
+  };
+}
+
+async function probeDocker(runner: InstallationHealthDeps['dockerRunner']): Promise<ComponentHealth> {
+  if (!runner) return 'down';
+  try {
+    const result = await runner.run(['version', '--format', '{{.Server.Version}}'], { timeoutMs: 10_000 });
+    return result.stdout.trim() ? 'ok' : 'degraded';
+  } catch {
+    return 'down';
+  }
+}
+
 /** `PLAY_RELEASE_VERSION` wins because it is what the release artifact stamped. */
-function resolveVersion(env: NodeJS.ProcessEnv, installedVersion: string | null): string {
+export function resolveVersion(env: NodeJS.ProcessEnv, installedVersion: string | null): string {
   const fromEnv = env[RELEASE_VERSION_ENV]?.trim();
   if (fromEnv) return fromEnv;
   return installedVersion?.trim() || DEV_VERSION;

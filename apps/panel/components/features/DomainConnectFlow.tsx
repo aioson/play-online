@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useId, useState, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, Copy, RefreshCw, ShieldAlert, ShieldCheck } from 'lucide-react';
 
 import { Button } from '../ui/button.js';
+import { validateSiteHost, type SiteHostInvalidReason } from '../../lib/host-format.js';
 import { DnsStatusBadge, type DnsStatus } from './wizard/DnsStatusBadge.js';
 import {
   bindDomainAction,
@@ -30,6 +31,14 @@ import {
 // bind conclui no Caddy mas a origem não chega ao Auth, o guia mostra "origem
 // não registrada no Auth" com "tentar de novo"; o aviso some quando o reenvio
 // sincroniza.
+//
+// play-desktop-vps-bridge (CAP-pdvb-domains, AC-pdvb-36, BR-pdvb-22) — o erro
+// do domínio fica junto do campo, com o formato esperado
+// (`form-fields-masks-and-validation`), em vez de um aviso solto no topo: o
+// formato é conferido ao sair do campo e antes de consultar ou conectar, e um
+// domínio que já é de outro app ou da plataforma é recusado ali mesmo — quem já
+// tem o endereço continua com ele. Um registro que só responde com IPs da
+// Cloudflare (proxy ligado) conta como apontado, e o guia diz isso.
 
 export interface DomainAppOption {
   slug: string;
@@ -48,16 +57,27 @@ export interface DomainConnectFlowProps {
 
 type Phase = 'dns' | 'bound';
 
+/** O que o campo de domínio diz junto dele. */
+export type HostnameFieldError =
+  | { kind: 'invalid'; reason: SiteHostInvalidReason }
+  | { kind: 'taken'; hostname: string };
+
+export interface ProbeView {
+  status: DnsProbeStatus | null;
+  resolvedValues: string[];
+  proxied: boolean;
+}
+
+const EMPTY_PROBE: ProbeView = { status: null, resolvedValues: [], proxied: false };
+
 /** Estado do guia: destino → hostname/app → probe → bind → acompanhamento. */
 function useDomainConnect(apps: DomainAppOption[], target: DomainTargetMode) {
   const t = useTranslations('domains.connect');
   const [ip, setIp] = useState(target.kind === 'ip' ? (target.detectedIp ?? '') : '');
   const [slug, setSlug] = useState(apps[0]?.slug ?? '');
   const [hostname, setHostnameState] = useState('');
-  const [probe, setProbe] = useState<{ status: DnsProbeStatus | null; resolvedValues: string[] }>({
-    status: null,
-    resolvedValues: [],
-  });
+  const [probe, setProbe] = useState<ProbeView>(EMPTY_PROBE);
+  const [hostnameError, setHostnameError] = useState<HostnameFieldError | null>(null);
   const [phase, setPhase] = useState<Phase>('dns');
   const [certStatus, setCertStatus] = useState<string | null>(null);
   const [originPending, setOriginPending] = useState(false);
@@ -65,7 +85,16 @@ function useDomainConnect(apps: DomainAppOption[], target: DomainTargetMode) {
   const [isPending, startTransition] = useTransition();
 
   const selectedApp = apps.find((a) => a.slug === slug) ?? null;
-  const normalizedHostname = () => hostname.trim().toLowerCase();
+  /** O formato, conferido antes de qualquer chamada; o erro fica junto do campo. */
+  const checkHostname = (): string | null => {
+    const result = validateSiteHost(hostname);
+    if (!result.ok) {
+      setHostnameError({ kind: 'invalid', reason: result.reason });
+      return null;
+    }
+    setHostnameError(null);
+    return result.host;
+  };
   const expected = () =>
     target.kind === 'cname'
       ? ({ kind: 'cname', value: target.target } as const)
@@ -79,7 +108,12 @@ function useDomainConnect(apps: DomainAppOption[], target: DomainTargetMode) {
     hostname,
     setHostname: (value: string) => {
       setHostnameState(value);
-      setProbe({ status: null, resolvedValues: [] });
+      setProbe(EMPTY_PROBE);
+      setHostnameError(null);
+    },
+    hostnameError,
+    checkHostnameOnBlur: () => {
+      if (hostname.trim() !== '') checkHostname();
     },
     probe,
     selectedApp,
@@ -89,8 +123,10 @@ function useDomainConnect(apps: DomainAppOption[], target: DomainTargetMode) {
     isPending,
     runProbe: () => {
       setError(null);
+      const host = checkHostname();
+      if (!host) return;
       startTransition(async () => {
-        const result = await probeHostnameAction(normalizedHostname(), expected());
+        const result = await probeHostnameAction(host, expected());
         if (!result.ok) {
           setError(result.errorMessage ?? t('probeFailed'));
           return;
@@ -98,20 +134,21 @@ function useDomainConnect(apps: DomainAppOption[], target: DomainTargetMode) {
         setProbe({
           status: result.status ?? null,
           resolvedValues: result.resolvedValues ?? [],
+          proxied: result.proxied === true,
         });
       });
     },
     runBind: () => {
       if (!selectedApp?.port) return;
       setError(null);
+      const host = checkHostname();
+      if (!host) return;
       startTransition(async () => {
-        const result = await bindDomainAction(slug, normalizedHostname(), selectedApp.port!);
+        const result = await bindDomainAction(slug, host, selectedApp.port!);
         if (!result.ok) {
-          setError(
-            result.conflict
-              ? t('errors.hostnameTaken', { hostname: normalizedHostname() })
-              : (result.errorMessage ?? t('errors.bindFailed')),
-          );
+          // BR-pdvb-22: o domínio de outro app ou da plataforma é dito junto do campo.
+          if (result.conflict) setHostnameError({ kind: 'taken', hostname: host });
+          else setError(result.errorMessage ?? t('errors.bindFailed'));
           return;
         }
         setCertStatus(result.certStatus ?? 'pending');
@@ -167,6 +204,8 @@ export function DomainConnectFlow({ apps, target }: DomainConnectFlowProps) {
         expectedValue={edgeMode ? target.target : flow.ip}
         edgeMode={edgeMode}
         probe={flow.probe}
+        hostnameError={flow.hostnameError}
+        onHostnameBlur={flow.checkHostnameOnBlur}
         selectedApp={flow.selectedApp}
         isPending={flow.isPending}
         alreadyBound={flow.phase === 'bound'}
@@ -392,6 +431,8 @@ function ValidatePropagationStep({
   expectedValue,
   edgeMode,
   probe,
+  hostnameError,
+  onHostnameBlur,
   selectedApp,
   isPending,
   alreadyBound,
@@ -406,7 +447,9 @@ function ValidatePropagationStep({
   /** IP digitado no modo IP; destino da borda no modo CNAME. */
   expectedValue: string;
   edgeMode: boolean;
-  probe: { status: DnsProbeStatus | null; resolvedValues: string[] };
+  probe: ProbeView;
+  hostnameError: HostnameFieldError | null;
+  onHostnameBlur: () => void;
   selectedApp: DomainAppOption | null;
   isPending: boolean;
   alreadyBound: boolean;
@@ -417,7 +460,14 @@ function ValidatePropagationStep({
 }) {
   const t = useTranslations('domains.connect');
   const canProbe = expectedValue.trim() !== '' && hostname.trim() !== '';
-  const canBind = probe.status === 'resolved' && selectedApp?.port != null;
+  const canBind = probe.status === 'resolved' && selectedApp?.port != null && hostnameError === null;
+  const hintId = useId();
+  const errorId = useId();
+  const hostnameErrorText = hostnameError
+    ? hostnameError.kind === 'invalid'
+      ? t(`step2.invalid.${hostnameError.reason}`)
+      : t('errors.hostnameTaken', { hostname: hostnameError.hostname })
+    : null;
 
   return (
     <StepCard step={2} title={t('step2.title')} body={t('step2.body')}>
@@ -431,10 +481,19 @@ function ValidatePropagationStep({
           maxLength={253}
           value={hostname}
           onChange={(e) => onHostnameChange(e.target.value.trim().toLowerCase())}
+          onBlur={onHostnameBlur}
           placeholder={t('step2.hostnamePlaceholder')}
-          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+          className="block w-full rounded border border-border bg-bg px-3 py-2 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus aria-[invalid=true]:border-danger"
           aria-label={t('step2.hostnameLabel')}
+          aria-invalid={hostnameError ? true : undefined}
+          aria-describedby={hostnameError ? `${hintId} ${errorId}` : hintId}
         />
+        <span id={hintId} className="mt-1 block text-xs text-muted">{t('step2.hostnameHint')}</span>
+        {hostnameErrorText && (
+          <span id={errorId} className="mt-1 block text-xs text-danger" role="alert" data-hostname-error={hostnameError?.kind}>
+            {hostnameErrorText}
+          </span>
+        )}
       </label>
 
       <label className="block text-sm">
@@ -467,6 +526,9 @@ function ValidatePropagationStep({
           resolvedIps={probe.resolvedValues}
           expectedIp={expectedValue}
         />
+      )}
+      {!edgeMode && probe.status === 'resolved' && probe.proxied && (
+        <p className="text-xs text-muted" data-probe-proxied="true">{t('step2.proxied')}</p>
       )}
 
       <div className="flex flex-wrap gap-2">

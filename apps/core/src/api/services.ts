@@ -61,6 +61,23 @@ import {
 } from '../cert-jobs/index.js';
 import { ArtifactFetcher } from '../delivery/artifact-fetcher.js';
 import { DockerClient, DockerRuntimeChecker, type DockerCommandRunner } from '../docker/index.js';
+import { MetricsHistory, ProcHostMetricsReader, type HostMetricsReader } from '../maintenance/metrics-history.js';
+import { ReleaseManifestReader } from '../maintenance/release-manifest.js';
+import type { PlayDesktopServices, PlayDockerServices } from './routers/play-desktop.js';
+import { AppImageBuilder } from '../docker/app-image.js';
+import { DockerBackingServices } from '../docker/app-backing-services.js';
+import { DockerAppEngine } from '../docker/app-engine.js';
+import { ContainerScriptRunner } from '../docker/container-script-runner.js';
+import { DockerStateReconciler } from '../docker/state-reconciler.js';
+import { probeHealth } from '../lifecycle/healthcheck.js';
+import { holdVpsLock, OperationStore } from '../operations/operation-store.js';
+import { AppsView } from '../play-channel/apps-view.js';
+import { PlayChannel } from '../play-channel/publish.js';
+import { AppRemoval } from '../play-channel/remove.js';
+import { routePlayAppsToEngine } from '../play-channel/panel-actions.js';
+import { AppDomains } from '../play-channel/domain.js';
+import { PanelInternet } from '../caddy/panel-internet.js';
+import { PlatformAddresses, platformHostOwner } from '../caddy/platform-addresses.js';
 import {
   PrismaLogEmitter,
   PrismaWizardSessionStore,
@@ -243,6 +260,8 @@ export interface AppServices {
   serverView: ServerView;
   /** bancos-gerenciados Phase 4 — the database servers of Serviços (CAP-bgr-servidores). */
   dbServers: DbServersServices;
+  /** play-desktop-vps-bridge (CAP-pdvb-tunnel-api): the facts behind the Play's `GET /status`. */
+  playDesktop: PlayDesktopServices;
 }
 
 export interface SqlWorkbenchServices {
@@ -327,6 +346,18 @@ export interface BuildServicesOptions {
    * no app command may reach. Defaults to `process.env.DATABASE_URL`.
    */
   playDatabaseUrl?: string;
+  /**
+   * play-desktop-vps-bridge — the platform state directory on the VPS
+   * (`/var/lib/aioson-play-online`): the metrics history, and the operations
+   * from Phase 2. Defaults to `AIOSON_PLAY_STATE_DIR`, then that path.
+   */
+  playStateDir?: string;
+  /** The release manifest the Play Online consults for `update` (`PLAY_RELEASE_MANIFEST_URL`). */
+  releaseManifestUrl?: string;
+  /** Test override for the VPS disk and memory reader. */
+  hostMetrics?: HostMetricsReader;
+  /** play-desktop-vps-bridge — `AIOSON_RUNTIME_ENGINE`: `docker` composes the Docker engine of the apps. */
+  runtimeEngine?: 'pm2' | 'docker';
   /**
    * play-vivo — what the heartbeat status needs to tell the owner: the
    * `PLAY_HEARTBEAT_SOURCE` (`operator` = hosted) and the paths of the
@@ -576,6 +607,21 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     protectLifecycleServices(opts.runtime, { pm2, install, uninstall, restart, update, deploy, workerSupervisor, appDatabases });
   }
 
+  const playDesktop = buildPlayDesktopServices(opts, { audit, portAllocator, dockerRunner, caddy });
+  // RULE-pdvb-22: on a VPS of the Play, the panel's installs, updates and
+  // removals share the VPS lock with the Play's publications.
+  if (playDesktop.docker) {
+    const { operations } = playDesktop.docker;
+    holdVpsLock(operations, install, [{ name: 'install', kind: 'install' }]);
+    holdVpsLock(operations, update, [{ name: 'update', kind: 'app_update' }]);
+    holdVpsLock(operations, uninstall, [{ name: 'uninstall', kind: 'remove' }]);
+    if (deploy) holdVpsLock(operations, deploy, [{ name: 'deploy', kind: 'app_update' }]);
+    // An app "Do Play" runs in a container: the panel's start, stop, restart
+    // and saved variables reach the Docker engine instead of PM2.
+    const { apps, channel, reconciler } = playDesktop.docker;
+    routePlayAppsToEngine({ prisma: opts.prisma, audit, apps, channel, clearCrash: (slug) => reconciler.clear(slug) }, { restart, pm2 });
+  }
+
   return {
     ...(opts.runtime ? { runtime: opts.runtime } : {}),
     prisma: opts.prisma,
@@ -610,7 +656,98 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     dumps,
     serverView: buildServerView({ prisma: opts.prisma, audit, playServer, playDatabaseUrl, dumps, grants: sqlWorkbench.grants, dbServers }),
     dbServers,
+    playDesktop,
   };
+}
+
+/** play-desktop-vps-bridge (CAP-pdvb-tunnel-api, AC-pdvb-21). */
+function buildPlayDesktopServices(
+  opts: BuildServicesOptions,
+  shared: PlayDockerShared,
+): PlayDesktopServices {
+  const stateDir = opts.playStateDir ?? process.env['AIOSON_PLAY_STATE_DIR'] ?? '/var/lib/aioson-play-online';
+  const manifestUrl = opts.releaseManifestUrl ?? process.env['PLAY_RELEASE_MANIFEST_URL'];
+  const host = opts.hostMetrics ?? new ProcHostMetricsReader({ diskPath: opts.installRoot });
+  return {
+    stateDir,
+    docker: opts.runtimeEngine === 'docker' ? buildPlayDockerServices(opts, shared, stateDir, host) : null,
+    metrics: new MetricsHistory({ file: join(stateDir, 'metrics', 'history.json') }),
+    host,
+    releases: new ReleaseManifestReader({
+      ...(manifestUrl ? { url: manifestUrl } : {}),
+      onRefused: (reason) => console.warn(`[play-desktop] ${reason}`),
+    }),
+  };
+}
+
+/**
+ * play-desktop-vps-bridge (CAP-pdvb-engine, CAP-pdvb-do-play-channel) — the
+ * Docker engine of a VPS installed by the Play desktop: the apps' containers,
+ * the reconciler of their crashes, the operation store and the "Do Play" channel.
+ */
+interface PlayDockerShared {
+  audit: AuditLogger;
+  portAllocator: PortAllocator;
+  dockerRunner: DockerCommandRunner;
+  caddy: CaddyServices | null;
+}
+
+function buildPlayDockerServices(
+  opts: BuildServicesOptions,
+  shared: PlayDockerShared,
+  stateDir: string,
+  host: HostMetricsReader,
+): PlayDockerServices {
+  const reconciler = new DockerStateReconciler({ docker: shared.dockerRunner, prisma: opts.prisma, audit: shared.audit });
+  const engine = new DockerAppEngine(shared.dockerRunner, { isCrashed: (slug) => reconciler.isCrashed(slug) });
+  const operations = new OperationStore(join(stateDir, 'operations'));
+  const channel = new PlayChannel({
+    prisma: opts.prisma,
+    audit: shared.audit,
+    operations,
+    engine,
+    images: new AppImageBuilder(shared.dockerRunner),
+    backing: new DockerBackingServices(shared.dockerRunner),
+    scripts: new ContainerScriptRunner(shared.dockerRunner),
+    ports: shared.portAllocator,
+    host,
+    installRoot: opts.installRoot,
+    stateDir,
+    clearCrash: (slug) => reconciler.clear(slug),
+    // The port answering is the health; a status from /api/health is the app's call.
+    probeHealth: async (port) => (await probeHealth(port, { timeoutMs: 30_000 })).lastStatus !== undefined,
+    // BR-pdvb-16: the precheck lists `auth_address` missing until one is chosen.
+    authAddress: async () => (await opts.prisma.installation.findFirst({ select: { authHost: true } }))?.authHost ?? null,
+  });
+  const apps = new AppsView({ prisma: opts.prisma, engine, installRoot: opts.installRoot, stateDir });
+  const caddy = shared.caddy;
+  const removal = new AppRemoval({
+    prisma: opts.prisma,
+    docker: shared.dockerRunner,
+    audit: shared.audit,
+    operations,
+    stateDir,
+    installRoot: opts.installRoot,
+    ...(caddy ? { unbindDomain: async (slug: string, hostname: string) => { await caddy.proxy.unbind({ slug, hostname, actorUserId: 'play-desktop' }); } } : {}),
+  });
+  const domains = caddy ? new AppDomains({ prisma: opts.prisma, proxy: caddy.proxy, certJobs: caddy.certJobStore }) : null;
+  const panelInternet = caddy
+    ? new PanelInternet({ prisma: opts.prisma, admin: caddy.admin, certificates: resolveCertLister(caddy.admin, opts.caddyStateDir) })
+    : null;
+  // AC-pdvb-37: the Auth and the portal, born only with a chosen address.
+  const databaseUrl = opts.playDatabaseUrl ?? process.env['DATABASE_URL'];
+  const platformAddresses = caddy && databaseUrl
+    ? new PlatformAddresses({
+        prisma: opts.prisma,
+        admin: caddy.admin,
+        docker: shared.dockerRunner,
+        images: { auth: process.env['PLAY_IMAGE_AUTH'] || null, portal: process.env['PLAY_IMAGE_PORTAL'] || null },
+        root: opts.installRoot,
+        databaseUrl,
+        certificates: resolveCertLister(caddy.admin, opts.caddyStateDir),
+      })
+    : null;
+  return { channel, apps, operations, reconciler, removal, domains, panelInternet, platformAddresses };
 }
 
 /**
@@ -876,6 +1013,8 @@ function buildCaddyServices(opts: CaddyWireOptions): CaddyServices {
     hostnameLock,
     audit: opts.audit,
     certJobStore, // BR-CP-05 — unbind cancels pending cert-jobs (C-01 slice 26).
+    // BR-pdvb-22: a site never takes the panel's, the Auth's or the portal's address.
+    reservedHost: (hostname) => platformHostOwner(opts.prisma, hostname),
   });
 
   const slugForApp = async (appId: bigint | null): Promise<string | null> => {

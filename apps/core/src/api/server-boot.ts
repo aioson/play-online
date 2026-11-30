@@ -6,6 +6,7 @@ import { ensureSystemSchedules } from '../background/system-tasks.js';
 import { loadCliConfig } from '../cli/config.js';
 import { buildCliServices } from '../cli/services-factory.js';
 import { AppIsolationService } from '../app-runtime/migration-service.js';
+import { METRICS_SAMPLE_INTERVAL_MS } from '../maintenance/metrics-history.js';
 import { startApiServer } from './server.js';
 
 // Entry executável da API interna — alvo do systemd unit e do boot local.
@@ -35,6 +36,10 @@ async function main(): Promise<void> {
   const config = loadCliConfig({ root: resolveRoot() });
   const { services, shutdown } = await buildCliServices(config);
   const { background } = services;
+  // play-desktop-vps-bridge (D2, RULE-pdvb-18): on the Docker engine there is
+  // no PM2 bus and no app-runtime broker to wait for; the apps reach the
+  // engine from Phase 2 on.
+  const dockerEngine = config.runtimeEngine === 'docker';
 
   await ensureSystemSchedules(services.prisma, { certificates: background.certificates });
   const recovered = await background.engine.recoverInterrupted();
@@ -50,7 +55,19 @@ async function main(): Promise<void> {
     console.warn(`[server-boot] database servers: ${err instanceof Error ? err.message : String(err)}`);
   });
   // Crash-loop of the declared workers (AC-pv-38): the PM2 bus feeds the policy.
-  await services.workerSupervisor.watch();
+  if (!dockerEngine) await services.workerSupervisor.watch();
+  // play-desktop-vps-bridge (RULE-pdvb-21, BR-pdvb-23): the apps' containers
+  // report their falls to the crash policy, and an operation this core was
+  // running when it went down ends failed, releasing the VPS lock.
+  const docker = services.playDesktop.docker;
+  if (docker) {
+    const orphaned = await docker.operations.recoverOrphans().catch((err: unknown) => {
+      console.warn(`[server-boot] operations: ${err instanceof Error ? err.message : String(err)}`);
+      return [] as string[];
+    });
+    if (orphaned.length > 0) console.warn(`[server-boot] operations cut by the restart closed failed: ${orphaned.join(', ')}`);
+    docker.reconciler.watch();
+  }
 
   const fastify = await startApiServer({
     services,
@@ -58,9 +75,20 @@ async function main(): Promise<void> {
     port: config.internalApiPort,
   });
 
+  // AC-pdvb-21: one sample an hour keeps the 7-day history of the Play's
+  // GET /status filled even when nobody asks for it.
+  const sampler = dockerEngine
+    ? setInterval(() => {
+        void services.playDesktop.host.read()
+          .then((current) => services.playDesktop.metrics.record(current))
+          .catch((err: unknown) => console.warn(`[server-boot] metrics sample: ${err instanceof Error ? err.message : String(err)}`));
+      }, METRICS_SAMPLE_INTERVAL_MS)
+    : null;
+  sampler?.unref();
+
   // Management liveness is independent of the execution barrier. Only trusted
   // metadata/file preparation can run while migration is pending.
-  void (async () => {
+  if (!dockerEngine) void (async () => {
     const isolation = new AppIsolationService(services);
     for (let attempt = 0; attempt < 30; attempt++) {
       const before = await isolation.status();
@@ -79,6 +107,8 @@ async function main(): Promise<void> {
     if (closing) return;
     closing = true;
     fastify.log.info({ signal }, 'shutting down internal API');
+    if (sampler) clearInterval(sampler);
+    docker?.reconciler.close();
     // Stop taking beats first, then let the runs in flight close their row.
     await fastify.close();
     await background.engine.waitForIdle();

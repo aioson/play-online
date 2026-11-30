@@ -35,10 +35,7 @@ export async function buildCliServices(config: CliConfig): Promise<CliServicesHa
 
   const services = buildServices({
     ...buildCliServicesOptions(config, { prisma, pm2Client: pm2 }),
-    runtime,
-    scripts: new IsolatedScriptRunner(runtime),
-    envWriter: new AppEnvironmentStore(runtime),
-    extractor: new IsolatedTarExtractor(runtime),
+    ...isolatedRuntimeOptions(config, runtime),
   });
 
   return {
@@ -47,6 +44,22 @@ export async function buildCliServices(config: CliConfig): Promise<CliServicesHa
       pm2.disconnect();
       await prisma.$disconnect();
     },
+  };
+}
+
+/**
+ * The PM2 apps' broker (SF-10): every app operation takes its lease and the
+ * app's files are written through it. play-desktop-vps-bridge (F13): on a VPS
+ * of the Play the apps are containers and no broker runs; the container is
+ * the isolation, so none of this is composed there.
+ */
+export function isolatedRuntimeOptions(config: Pick<CliConfig, 'runtimeEngine'>, runtime: AppRuntimeClient): Partial<BuildServicesOptions> {
+  if (config.runtimeEngine === 'docker') return {};
+  return {
+    runtime,
+    scripts: new IsolatedScriptRunner(runtime),
+    envWriter: new AppEnvironmentStore(runtime),
+    extractor: new IsolatedTarExtractor(runtime),
   };
 }
 
@@ -71,6 +84,8 @@ export function buildCliServicesOptions(
     // services.ts fell back to process.env and then 5181, so an override that
     // lived only in .env gave apps the wrong core URL.
     corePort: config.internalApiPort,
+    // play-desktop-vps-bridge (CAP-pdvb-engine): the apps' engine of this VPS.
+    runtimeEngine: config.runtimeEngine,
   };
 
   // auth-servico-embarcado Phase 1: both URLs come from the `.env` that

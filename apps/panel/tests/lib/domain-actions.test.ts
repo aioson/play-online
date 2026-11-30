@@ -724,10 +724,10 @@ describe('GET /api/github/callback under channel configuration (AC-cloud-06)', (
 // PROM-11 / métrica "onboarding completável sem SSH": o estado vazio é o estado
 // default de uma VPS nova, então é justamente ali que o painel não pode mandar
 // o operador para a CLI.
-describe('AC-refound-04: os estados vazios de domínio apontam para o guia, não para a CLI', () => {
+describe('AC-refound-04: the empty domain states point to the guide, not to the CLI', () => {
   const locales = ['pt-BR', 'en'] as const;
 
-  it.each(locales)('%s: o CTA primário de Domínios abre o guia assistido', async (locale) => {
+  it.each(locales)('%s: the primary CTA of Domains opens the guided flow', async (locale) => {
     const messages = (await import(`../../i18n/messages/${locale}.json`)).default;
 
     expect(messages.domains.empty.primaryCta).toBe(messages.domains.connectCta);
@@ -737,7 +737,7 @@ describe('AC-refound-04: os estados vazios de domínio apontam para o guia, não
     expect(messages.domains.empty.body).not.toMatch(/domain-add/);
   });
 
-  it.each(locales)('%s: o detalhe do app oferece conectar domínio em vez do comando', async (locale) => {
+  it.each(locales)('%s: the app detail offers connecting a domain instead of the command', async (locale) => {
     const messages = (await import(`../../i18n/messages/${locale}.json`)).default;
 
     expect(messages.apps.detail.domains.connectCta).toBe(messages.domains.connectCta);
@@ -751,7 +751,7 @@ describe('AC-refound-04: os estados vazios de domínio apontam para o guia, não
 // o painel envia, não numa reconstrução do componente. O que muda entre os dois
 // modos é o registro pedido (CNAME para a borda × A para este VPS) e quem emite
 // o certificado; o modo IP tem que continuar idêntico ao de hoje (AC-refound-04).
-describe('AC-cloud-07: o guia de domínio renderiza os dois modos', () => {
+describe('AC-cloud-07: the domain guide renders both modes', () => {
   let flow: typeof import('../../components/features/DomainConnectFlow.js');
 
   beforeAll(async () => {
@@ -766,7 +766,7 @@ describe('AC-cloud-07: o guia de domínio renderiza os dois modos', () => {
   const render = (target: import('../../components/features/DomainConnectFlow.js').DomainTargetMode) =>
     renderToStaticMarkup(createElement(flow.DomainConnectFlow, { apps, target }));
 
-  it('modo borda: pede um CNAME para o destino e nunca um IP', () => {
+  it('edge mode: asks for a CNAME to the target and never an IP', () => {
     const markup = render({ kind: 'cname', target: 'edge.aioson.com' });
 
     expect(markup).toContain('domains.connect.edge.step1.title');
@@ -780,14 +780,14 @@ describe('AC-cloud-07: o guia de domínio renderiza os dois modos', () => {
     expect(markup).not.toContain('domains.connect.step1.detectionFailed');
   });
 
-  it('modo borda: o passo 3 diz que quem emite o certificado é a borda', () => {
+  it('edge mode: step 3 says the edge issues the certificate', () => {
     const markup = render({ kind: 'cname', target: 'edge.aioson.com' });
 
     expect(markup).toContain('domains.connect.edge.step3.body');
     expect(markup).not.toContain('domains.connect.step3.body');
   });
 
-  it('AC-refound-04 intacto: sem borda o guia segue no registro A com o IP detectado', () => {
+  it('AC-refound-04 unchanged: without an edge the guide stays on the A record with the detected IP', () => {
     const markup = render({ kind: 'ip', detectedIp: '203.0.113.10' });
 
     expect(markup).toContain('domains.connect.step1.ipLabel');
@@ -798,7 +798,7 @@ describe('AC-cloud-07: o guia de domínio renderiza os dois modos', () => {
     expect(markup).not.toContain('domains.connect.edge.');
   });
 
-  it('BR-refound-08 intacto: detecção falha continua abrindo a entrada manual do IP', () => {
+  it('BR-refound-08 unchanged: a failed detection still opens the manual IP entry', () => {
     const markup = render({ kind: 'ip', detectedIp: null });
 
     expect(markup).toContain('domains.connect.step1.detectionFailed');
@@ -819,5 +819,83 @@ describe('AC-cloud-07: o guia de domínio renderiza os dois modos', () => {
     expect(edge.probe.wrongTarget).toContain('{expected}');
     expect(edge.probe.unresolved).toBeTruthy();
     expect(messages.domains.connect.targetFailed).toContain('{message}');
+  });
+
+  it('AC-pdvb-36: the hostname field shows the expected format beside it and is described by it', () => {
+    const markup = render({ kind: 'ip', detectedIp: '203.0.113.10' });
+
+    expect(markup).toContain('domains.connect.step2.hostnameHint');
+    const hintId = /<span id="([^"]+)"[^>]*>domains\.connect\.step2\.hostnameHint/.exec(markup)?.[1];
+    expect(hintId).toBeTruthy();
+    expect(markup).toContain(`aria-describedby="${hintId}"`);
+    // Nothing typed yet: no error and no invalid mark.
+    expect(markup).not.toContain('aria-invalid');
+    expect(markup).not.toContain('data-hostname-error');
+  });
+
+  it.each(['pt-BR', 'en'] as const)('%s: AC-pdvb-36 the inline errors name the expected format', async (locale) => {
+    const messages = (await import(`../../i18n/messages/${locale}.json`)).default;
+    const connect = messages.domains.connect;
+    const example = locale === 'pt-BR' ? 'loja.seudominio.com.br' : 'shop.yourdomain.com';
+
+    expect(connect.step2.hostnameHint).toContain(example);
+    for (const reason of ['empty', 'format', 'localhost', 'ip']) {
+      expect(connect.step2.invalid[reason], reason).toContain(example);
+    }
+    expect(connect.step2.proxied).toContain('Cloudflare');
+    // BR-pdvb-22: the other app (or the platform) keeps the address.
+    expect(connect.errors.hostnameTaken).toContain('{hostname}');
+  });
+});
+
+describe('play-desktop-vps-bridge: probe through Cloudflare and taken hosts (AC-pdvb-36, BR-pdvb-22)', () => {
+  beforeEach(resetState);
+
+  it('AC-pdvb-36: a record on Cloudflare proxy IPs comes back resolved and proxied', async () => {
+    const expectedIp = { kind: 'ip', value: '200.234.218.14' } as const;
+    mocks.state.result = {
+      ok: true,
+      data: {
+        hostname: 'loja.exemplo.com.br',
+        status: 'resolved',
+        resolvedValues: ['104.21.32.1', '172.67.140.20'],
+        expected: expectedIp,
+        proxied: true,
+      },
+    };
+    await expect(probeHostnameAction('loja.exemplo.com.br', expectedIp)).resolves.toEqual({
+      ok: true,
+      status: 'resolved',
+      resolvedValues: ['104.21.32.1', '172.67.140.20'],
+      expected: expectedIp,
+      proxied: true,
+    });
+  });
+
+  it('AC-pdvb-36: DNS on another IP is wrong_ip and never proxied', async () => {
+    const expectedIp = { kind: 'ip', value: '200.234.218.14' } as const;
+    mocks.state.result = {
+      ok: true,
+      data: { hostname: 'loja.exemplo.com.br', status: 'wrong_ip', resolvedValues: ['198.51.100.7'], expected: expectedIp, proxied: false },
+    };
+    await expect(probeHostnameAction('loja.exemplo.com.br', expectedIp)).resolves.toMatchObject({
+      ok: true,
+      status: 'wrong_ip',
+      expected: expectedIp,
+      proxied: false,
+    });
+  });
+
+  it("BR-pdvb-22: a host that is the platform's address is a conflict, and nothing is revalidated", async () => {
+    mocks.state.result = {
+      ok: false,
+      errorMessage: "hostname 'auth.exemplo.com' is the address of the platform's auth",
+      code: 'CONFLICT',
+    };
+    await expect(bindDomainAction('demo-app', 'auth.exemplo.com', 3310)).resolves.toMatchObject({
+      ok: false,
+      conflict: true,
+    });
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 });

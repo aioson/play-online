@@ -50,6 +50,19 @@
 
 set -euo pipefail
 
+# play-desktop-vps-bridge (CAP-pdvb-driven-install) — `--driven-by-play` runs
+# the Docker engine install the Play desktop drives, and nothing below this
+# block. From the tree the block is read from `scripts/vps/`; the installer a
+# release publishes carries it inline, with the image digests and the measured
+# lists pinned (`scripts/release/build-release.mjs`). The PM2 installer below
+# stays the manual path until the manual install moves to the Docker engine.
+# @@docker-engine:begin
+if [[ " $* " == *" --driven-by-play "* || " $* " == *" --update "* ]]; then
+  # shellcheck source=scripts/vps/install-docker-engine.sh
+  source "$(dirname "${BASH_SOURCE[0]}")/vps/install-docker-engine.sh"
+fi
+# @@docker-engine:end
+
 # ---------- defaults ----------
 DB="mariadb"
 ROOT="/opt/aioson/play-online"

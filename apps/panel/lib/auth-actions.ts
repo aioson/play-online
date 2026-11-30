@@ -9,6 +9,7 @@ import { HttpAiosonComClient, type AiosonComClient } from './aioson-com-client.j
 import { PrismaPanelAuditEmitter } from './audit-emit.js';
 import { encryptBearer } from './crypto.js';
 import { prisma } from './db.js';
+import { firstRunEnabled } from './first-run-gate.js';
 import {
   PrismaInstallationStore,
   type InstallationStoreLike,
@@ -74,6 +75,10 @@ export async function firstRunAction(
   _prev: AuthActionState,
   formData: FormData,
 ): Promise<AuthActionState> {
+  // RULE-pdvb-19: the action refuses with the screen, so a forged post finds nothing either.
+  if (!firstRunEnabled()) {
+    return { ok: false, reason: 'first_run_disabled', errorMessage: 'first run is off on this installation' };
+  }
   const parsed = credentialsSchema.safeParse({
     email: formData.get('email'),
     password: formData.get('password'),

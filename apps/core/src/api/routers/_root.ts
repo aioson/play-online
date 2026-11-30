@@ -26,6 +26,8 @@ import { servicesRouter } from './services.js';
 import { sqlWorkbenchRouter } from './sql-workbench.js';
 import { serverViewRouter } from './server-view.js';
 import { dbServersRouter } from './db-servers.js';
+import { playDesktopRouter } from './play-desktop.js';
+import { platformAddressesRouter } from './platform-addresses.js';
 
 // Phase 1 slice 8: apps + installations + audit.
 // Phase 2 slice 20: proxy + certs.
@@ -76,6 +78,9 @@ export const appRouter = router({
   serverView: serverViewRouter,
   // bancos-gerenciados (CAP-bgr-servidores): the database servers of Serviços.
   dbServers: dbServersRouter,
+  // play-desktop-vps-bridge (CAP-pdvb-tunnel-api): what the Play API asks of the core.
+  playDesktop: playDesktopRouter,
+  platformAddresses: platformAddressesRouter,
 });
 
 export type AppRouter = typeof appRouter;

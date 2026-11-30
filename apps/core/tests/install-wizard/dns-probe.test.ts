@@ -51,6 +51,16 @@ describe('probeDns', () => {
     });
     expect(result.status).toBe('unresolved');
   });
+
+  it('AC-pdvb-36: a record on the VPS IP is pointed and not proxied', async () => {
+    const result = await probeDns('app.example.com', VPS_IP, { resolver: async () => [VPS_IP] });
+    expect(result).toMatchObject({ status: 'resolved', proxied: false });
+  });
+
+  it('AC-pdvb-36: DNS on another IP stays wrong_ip with the expected IP', async () => {
+    const result = await probeDns('app.example.com', VPS_IP, { resolver: async () => ['198.51.100.7'] });
+    expect(result).toMatchObject({ status: 'wrong_ip', expectedIp: VPS_IP, proxied: false });
+  });
 });
 
 // play-online-cloud Phase 2 (CAP-cloud-managed-hint, AC-cloud-07) — the edge

@@ -131,6 +131,8 @@ export const domainsRouter = router({
         status: result.status,
         resolvedValues: result.resolvedIps,
         expected: { kind: 'ip' as const, value: result.expectedIp },
+        // AC-pdvb-36: pointed through Cloudflare with the proxy on.
+        proxied: result.proxied,
       };
     }),
 

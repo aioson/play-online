@@ -86,6 +86,11 @@ export interface CaddyProxyOptions {
    * Optional for back-compat with pre-Phase-2 wiring and isolated tests.
    */
   certJobStore?: CertJobStoreLike;
+  /**
+   * play-desktop-vps-bridge (BR-pdvb-22, RULE-pdvb-15): the platform address
+   * a host already is (panel, Auth, portal), or null. A site never takes it.
+   */
+  reservedHost?: (hostname: string) => Promise<string | null>;
 }
 
 // FQDN regex (RFC 1035, lowercase). Mirrors the requirements doc:
@@ -99,6 +104,7 @@ export class CaddyProxy {
   private readonly hostnameLock: HostnameLock;
   private readonly audit: AuditLoggerLike;
   private readonly certJobStore: CertJobStoreLike | null;
+  private readonly reservedHost: ((hostname: string) => Promise<string | null>) | null;
 
   constructor(opts: CaddyProxyOptions) {
     this.admin = opts.admin;
@@ -107,6 +113,7 @@ export class CaddyProxy {
     this.hostnameLock = opts.hostnameLock;
     this.audit = opts.audit;
     this.certJobStore = opts.certJobStore ?? null;
+    this.reservedHost = opts.reservedHost ?? null;
   }
 
   async bind(input: BindInput): Promise<BindResult> {
@@ -163,6 +170,21 @@ export class CaddyProxy {
             existing_app_domain_id: String(existing.id),
             same_app: sameApp,
           },
+        });
+        return { ok: false, reason: 'hostname_taken', errorMessage };
+      }
+
+      const platform = this.reservedHost ? await this.reservedHost(hostname) : null;
+      if (platform) {
+        const errorMessage = `hostname '${hostname}' is the address of the platform's ${platform}`;
+        this.audit.log({
+          appId: app.id,
+          appSlug: input.slug,
+          action: 'domain_bind',
+          actorUserId: input.actorUserId,
+          result: 'fail',
+          errorMessage,
+          metadata: { reason: 'hostname_taken', hostname, platform },
         });
         return { ok: false, reason: 'hostname_taken', errorMessage };
       }

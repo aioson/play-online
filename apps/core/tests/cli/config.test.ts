@@ -108,3 +108,29 @@ describe('loadCliConfig', () => {
     expect(message).not.toContain('bad://');
   });
 });
+
+// play-desktop-vps-bridge (D2, F18): the engine is `pm2` unless the .env says
+// `docker`, and a typo is an error, never a silent PM2.
+describe('AIOSON_RUNTIME_ENGINE', () => {
+  it('defaults to pm2, reads docker, refuses anything else', async () => {
+    const { mkdtempSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { loadCliConfig } = await import('../../src/cli/config.js');
+    const root = mkdtempSync(join(tmpdir(), 'engine-'));
+    const base = 'INTERNAL_API_SECRET=s\nDATABASE_URL=mysql://u:p@127.0.0.1:3306/play\n';
+    const saved = process.env.AIOSON_RUNTIME_ENGINE;
+    delete process.env.AIOSON_RUNTIME_ENGINE;
+    try {
+      writeFileSync(join(root, '.env'), base);
+      expect(loadCliConfig({ root }).runtimeEngine).toBe('pm2');
+      writeFileSync(join(root, '.env'), `${base}AIOSON_RUNTIME_ENGINE=docker\n`);
+      expect(loadCliConfig({ root }).runtimeEngine).toBe('docker');
+      writeFileSync(join(root, '.env'), `${base}AIOSON_RUNTIME_ENGINE=dokcer\n`);
+      expect(() => loadCliConfig({ root })).toThrow(/AIOSON_RUNTIME_ENGINE must be one of pm2, docker/);
+    } finally {
+      if (saved === undefined) delete process.env.AIOSON_RUNTIME_ENGINE;
+      else process.env.AIOSON_RUNTIME_ENGINE = saved;
+    }
+  });
+});

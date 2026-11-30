@@ -15,8 +15,12 @@
 // client/server boundary only exists once the built server renders the page.
 // Keeping this pure and directive-free is what lets both sides import it.
 
-/** How the app reached this installation; the two channels are exclusive. */
-export type AppInstallSource = 'github' | 'marketplace';
+/**
+ * How the app reached this installation; the channels are exclusive.
+ * play-desktop-vps-bridge (CAP-pdvb-panel-channel-view): `play` is the "Do
+ * Play" channel — its versions come from the Play desktop.
+ */
+export type AppInstallSource = 'github' | 'marketplace' | 'play';
 
 export interface AppChannelCards {
   /** Repository channel: pending deliveries and publication. */
@@ -27,10 +31,17 @@ export interface AppChannelCards {
 
 /**
  * RULE-pdc-10: Deploy and Update own opposite channels, so a marketplace app
- * keeps Update and never gains Deploy.
+ * keeps Update and never gains Deploy. AC-pdvb-34: a "Do Play" app has
+ * neither — a new version is published from the Play desktop, never here.
  */
 export function resolveAppChannelCards(installSource: AppInstallSource): AppChannelCards {
+  if (installSource === 'play') return { showDeploy: false, showUpdate: false };
   return installSource === 'github'
     ? { showDeploy: true, showUpdate: false }
     : { showDeploy: false, showUpdate: true };
+}
+
+/** The origin badge of an app, by the message key under `apps.origin`. */
+export function appOriginKey(installSource: string): 'play' | 'marketplace' | 'github' {
+  return installSource === 'play' || installSource === 'github' ? installSource : 'marketplace';
 }

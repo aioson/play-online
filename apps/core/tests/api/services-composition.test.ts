@@ -1,3 +1,7 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 import type { PrismaClient } from '@prisma/client';
 
@@ -7,6 +11,8 @@ import type { ArtifactFetcherLike } from '../../src/delivery/artifact-fetcher.js
 import type { Pm2ClientLike } from '../../src/pm2-wrapper/index.js';
 import type { Downloader, Extractor } from '../../src/lifecycle/index.js';
 import { AppRuntimeClient } from '../../src/app-runtime/client.js';
+import { OperationBusyError } from '../../src/operations/operation-store.js';
+import { isolatedRuntimeOptions } from '../../src/cli/services-factory.js';
 
 // QA-PDC-05 — the defect this file exists to prevent.
 //
@@ -132,5 +138,108 @@ describe('service composition — the app database on uninstall (AC-bda-12)', ()
     expect(uninstallDeps.appDatabases, 'uninstall would leave the database the Play created behind').toBe(services.appDatabases);
     expect(installDeps.appDatabases).toBe(services.appDatabases);
     expect(appDatabaseDeps.dockerRunner, 'a container database would survive its app').toBe(services.dockerRunner);
+  });
+});
+
+// play-desktop-vps-bridge (CAP-pdvb-tunnel-api) — the same class: the facts of
+// the Play's GET /status are composed here, not only in their unit tests.
+describe('service composition — the Play desktop status', () => {
+  it('builds the metrics history, the host reader and the release manifest reader', () => {
+    const { playDesktop } = composeServices();
+    expect(typeof playDesktop.metrics.record).toBe('function');
+    expect(typeof playDesktop.metrics.summarize).toBe('function');
+    expect(typeof playDesktop.host.read).toBe('function');
+    expect(typeof playDesktop.releases.updateFor).toBe('function');
+  });
+});
+
+// play-desktop-vps-bridge (CAP-pdvb-engine, CAP-pdvb-do-play-channel,
+// RULE-pdvb-22) — on a VPS of the Play the composition mounts the Docker
+// engine, its reconciler, the operation store and the "Do Play" channel, and
+// the panel's installs take the same VPS lock as a publication.
+describe('service composition — the Docker engine of a VPS of the Play', () => {
+  function composeDocker() {
+    const stateDir = mkdtempSync(join(tmpdir(), 'play-state-'));
+    const services = buildServices({
+      prisma: {} as unknown as PrismaClient,
+      pm2Client: {} as unknown as Pm2ClientLike,
+      installRoot: '/opt/aioson/play-online',
+      downloader: noopDownloader,
+      extractor: noopExtractor,
+      runtimeEngine: 'docker',
+      playStateDir: stateDir,
+    });
+    return { services, stateDir };
+  }
+
+  it('mounts the engine, the reconciler, the operations, the channel and the apps view', () => {
+    const docker = composeDocker().services.playDesktop.docker;
+    expect(docker).not.toBeNull();
+    expect(typeof docker!.channel.publish).toBe('function');
+    expect(typeof docker!.channel.precheck).toBe('function');
+    expect(typeof docker!.apps.list).toBe('function');
+    expect(typeof docker!.reconciler.watch).toBe('function');
+    expect(typeof docker!.operations.begin).toBe('function');
+  });
+
+  it('AC-pdvb-37 with the proxy, the platform addresses and the domains are mounted', () => {
+    const services = buildServices({
+      prisma: {} as unknown as PrismaClient,
+      pm2Client: {} as unknown as Pm2ClientLike,
+      installRoot: '/opt/aioson/play-online',
+      downloader: noopDownloader,
+      extractor: noopExtractor,
+      runtimeEngine: 'docker',
+      playStateDir: mkdtempSync(join(tmpdir(), 'play-state-')),
+      caddyAdmin: {} as never,
+      playDatabaseUrl: 'mysql://aioson:x@127.0.0.1:3306/aioson_play_online',
+    });
+    const docker = services.playDesktop.docker!;
+    expect(typeof docker.platformAddresses?.set).toBe('function');
+    expect(typeof docker.platformAddresses?.clear).toBe('function');
+    expect(typeof docker.domains?.set).toBe('function');
+  });
+
+  it('without the proxy there are no platform addresses to put', () => {
+    expect(composeDocker().services.playDesktop.docker!.platformAddresses).toBeNull();
+  });
+
+  it('the PM2 mode mounts none of it', () => {
+    const services = composeServices();
+    expect(services.playDesktop.docker).toBeNull();
+    expect(Object.prototype.hasOwnProperty.call(services.restart, 'restart')).toBe(false);
+  });
+
+  it('AC-pdvb-34 the panel actions of the lifecycle are routed for the apps "Do Play"', () => {
+    const { services } = composeDocker();
+    for (const name of ['start', 'stop', 'restart']) expect(Object.prototype.hasOwnProperty.call(services.restart, name), name).toBe(true);
+    expect(Object.prototype.hasOwnProperty.call(services.pm2, 'applyEnv')).toBe(true);
+  });
+
+  it('AC-pdvb-25 an install started in the panel during a publication is operation_busy', async () => {
+    const { services } = composeDocker();
+    const operations = services.playDesktop.docker!.operations;
+    const publication = await operations.begin({ kind: 'publish', steps: [{ id: 'receive', name: 'receive' }] });
+    await expect(services.install.install({ manifest: {}, actorUserId: 'u' } as never)).rejects.toBeInstanceOf(OperationBusyError);
+    await expect(services.uninstall.uninstall({ slug: 'loja', actorUserId: 'u' } as never)).rejects.toBeInstanceOf(OperationBusyError);
+    await operations.succeed(publication.id);
+    expect(await operations.running()).toBeNull();
+  });
+});
+
+// play-desktop-vps-bridge (F13, AC-pdvb-34) — a VPS of the Play runs no PM2
+// broker: composing it there made every panel call that asks it for a lease
+// (the saved variables of an app) fail with "app runtime: unavailable".
+describe('service composition — the PM2 broker only where PM2 runs the apps', () => {
+  const runtime = new AppRuntimeClient({ root: '/opt/aioson/play-online', resolveApp: async () => null });
+
+  it('the PM2 mode composes the broker, its script runner, env writer and extractor', () => {
+    const options = isolatedRuntimeOptions({ runtimeEngine: 'pm2' }, runtime);
+    expect(options.runtime).toBe(runtime);
+    expect(Object.keys(options).sort()).toEqual(['envWriter', 'extractor', 'runtime', 'scripts']);
+  });
+
+  it('AC-pdvb-34 the docker mode composes none of it', () => {
+    expect(isolatedRuntimeOptions({ runtimeEngine: 'docker' }, runtime)).toEqual({});
   });
 });

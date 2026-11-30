@@ -160,7 +160,7 @@ interface Harness {
   cleanup: () => void;
 }
 
-function makeHarness(opts: { apps?: Array<[string, bigint]> } = {}): Harness {
+function makeHarness(opts: { apps?: Array<[string, bigint]>; reserved?: Record<string, string> } = {}): Harness {
   const apps = opts.apps ?? [['demo', 10n]];
   const slugById = new Map<bigint, string>(apps.map(([s, i]) => [i, s]));
   const slugMap = new Map<string, bigint>(apps);
@@ -174,6 +174,7 @@ function makeHarness(opts: { apps?: Array<[string, bigint]> } = {}): Harness {
     appLookup: new StaticAppLookup(slugMap),
     hostnameLock: new HostnameLock({ lockDir: dir, staleMs: 5_000 }),
     audit,
+    ...(opts.reserved ? { reservedHost: async (hostname: string) => opts.reserved![hostname] ?? null } : {}),
   });
   return {
     proxy,
@@ -278,6 +279,19 @@ describe('CaddyProxy.bind', () => {
       result: 'fail',
       metadata: expect.objectContaining({ reason: 'hostname_taken' }),
     });
+  });
+
+  it('BR-pdvb-22: the address of the platform (panel, Auth, portal) is hostname_taken for a site', async () => {
+    const reserved = makeHarness({ reserved: { 'auth.example.com': 'auth' } });
+    try {
+      const result = await reserved.proxy.bind({ slug: 'demo', hostname: 'auth.example.com', port: 3300, actorUserId: 'usr_owner' });
+      expect(result).toMatchObject({ ok: false, reason: 'hostname_taken' });
+      expect(reserved.admin.posted).toHaveLength(0);
+      expect(reserved.store.snapshot()).toHaveLength(0);
+      expect(reserved.audit.events.at(-1)).toMatchObject({ result: 'fail', metadata: expect.objectContaining({ reason: 'hostname_taken', platform: 'auth' }) });
+    } finally {
+      reserved.cleanup();
+    }
   });
 
   it('wraps CaddyUnreachableError as caddy_unreachable and does not persist a row', async () => {

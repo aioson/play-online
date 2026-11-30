@@ -18,11 +18,16 @@ jobs:
           bash -n scripts/uninstall.sh
           bash -n scripts/caddy-build/build.sh
           bash -n scripts/db-helper/aioson-db-helper.sh
+          bash -n scripts/vps/install-docker-engine.sh
+          bash -n scripts/vps/aioson-play-online
+          sh -n docker/vps/core-entrypoint.sh
       - name: shellcheck
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y shellcheck
           shellcheck -S warning scripts/install.sh scripts/uninstall.sh scripts/caddy-build/build.sh scripts/db-helper/aioson-db-helper.sh
+          # play-desktop-vps-bridge: the Docker engine block, the host CLI and the core image entrypoint.
+          shellcheck -S warning -x scripts/vps/install-docker-engine.sh scripts/vps/aioson-play-online docker/vps/core-entrypoint.sh
 
       - name: systemd-analyze verify
         # Lint the unit files we ship — catches typos in directives without

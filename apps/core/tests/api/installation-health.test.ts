@@ -260,3 +260,36 @@ describe('installations.health (AC-cloud-14)', () => {
     expect(result.hostnames).toEqual(['a.example.com', 'b.example.com', 'play.example.com']);
   });
 });
+
+// play-desktop-vps-bridge (D2, RULE-pdvb-18): a VPS on the Docker engine reports
+// the daemon the core drives, never PM2 nor the app-runtime broker.
+describe('installations.health on the Docker engine', () => {
+  it('reports engine docker with the docker component in place of pm2', async () => {
+    const services = makeServices({ pm2Down: true });
+    services.runtime = { status: vi.fn().mockRejectedValue(new Error('no broker on the Docker engine')) } as never;
+    (services as unknown as { dockerRunner: unknown }).dockerRunner = {
+      run: vi.fn().mockResolvedValue({ stdout: '28.0.4\n', stderr: '' }),
+    };
+    const result = await health(services, { AIOSON_RUNTIME_ENGINE: 'docker', PLAY_RELEASE_VERSION: '1.5.0' });
+    expect(result.engine).toBe('docker');
+    expect(result.components).toEqual({ database: 'ok', docker: 'ok', caddy: 'ok', auth_service: 'ok' });
+    expect(result).not.toHaveProperty('isolation');
+    expect(result.busy).toBe(false);
+  });
+
+  it('reports docker down when the daemon does not answer', async () => {
+    const services = makeServices();
+    (services as unknown as { dockerRunner: unknown }).dockerRunner = {
+      run: vi.fn().mockRejectedValue(new Error('Cannot connect to the Docker daemon')),
+    };
+    const result = await health(services, { AIOSON_RUNTIME_ENGINE: 'docker' });
+    expect(result.components.docker).toBe('down');
+  });
+
+  it('keeps the PM2 answer without an engine field', async () => {
+    const result = await health(makeServices(), {});
+    expect(result).not.toHaveProperty('engine');
+    expect(result.components).toHaveProperty('pm2');
+    expect(result.components).not.toHaveProperty('docker');
+  });
+});

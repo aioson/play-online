@@ -135,8 +135,26 @@ describe('domains onboarding queries', () => {
       status: 'resolved',
       resolvedValues: ['198.51.100.7'],
       expected: { kind: 'ip', value: '198.51.100.7' },
+      proxied: false,
     });
     expect(hoisted.resolve4).toHaveBeenCalledWith('app.example.com');
+  });
+
+  it('AC-pdvb-36: the probe answers resolved and proxied for Cloudflare IPs with the proxy on', async () => {
+    hoisted.resolve4.mockResolvedValue(['104.21.32.1', '172.67.140.20']);
+
+    await expect(
+      appRouter.createCaller(makeCtx()).domains.probe({
+        hostname: 'loja.example.com',
+        expected: { kind: 'ip', value: '198.51.100.7' },
+      }),
+    ).resolves.toEqual({
+      hostname: 'loja.example.com',
+      status: 'resolved',
+      resolvedValues: ['104.21.32.1', '172.67.140.20'],
+      expected: { kind: 'ip', value: '198.51.100.7' },
+      proxied: true,
+    });
   });
 
   it('AC-refound-04: probe reports wrong_ip so the guide can tell the client to fix the record', async () => {

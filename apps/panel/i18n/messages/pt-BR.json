@@ -340,6 +340,11 @@
         "keysSummary": "{cache} no cache · {queue} na fila",
         "external": "Redis externo em {host}",
         "openWorkbench": "Abrir no Redis"
+      },
+      "playNotice": {
+        "title": "As versões deste app vêm do Play desktop",
+        "body": "Uma versão nova é publicada pelo Play desktop, no projeto deste app. Aqui você ajusta as variáveis, o domínio e os limites, e eles continuam valendo nas próximas versões.",
+        "projectLabel": "Projeto no Play"
       }
     },
     "actions": {
@@ -350,10 +355,23 @@
       "editEnv": "Editar .env",
       "actionFailed": "ação falhou",
       "confirm": {
-        "start": { "title": "Iniciar {slug}?", "consequence": "O app e os workers habilitados voltarão a executar. Você poderá pará-los depois." },
-        "stop": { "title": "Parar {slug}?", "consequence": "O app e seus workers serão interrompidos. Os dados serão preservados e você poderá iniciar o app novamente." },
-        "restart": { "title": "Reiniciar {slug}?", "consequence": "O app e os workers habilitados serão reiniciados. O acesso ficará indisponível por alguns instantes." },
-        "deploy": { "title": "Publicar novamente {slug}?", "consequence": "A versão do repositório será instalada e o app será reiniciado. Migrations podem alterar o banco; confira seu backup antes de continuar.", "label": "Publicar novamente" }
+        "start": {
+          "title": "Iniciar {slug}?",
+          "consequence": "O app e os workers habilitados voltarão a executar. Você poderá pará-los depois."
+        },
+        "stop": {
+          "title": "Parar {slug}?",
+          "consequence": "O app e seus workers serão interrompidos. Os dados serão preservados e você poderá iniciar o app novamente."
+        },
+        "restart": {
+          "title": "Reiniciar {slug}?",
+          "consequence": "O app e os workers habilitados serão reiniciados. O acesso ficará indisponível por alguns instantes."
+        },
+        "deploy": {
+          "title": "Publicar novamente {slug}?",
+          "consequence": "A versão do repositório será instalada e o app será reiniciado. Migrations podem alterar o banco; confira seu backup antes de continuar.",
+          "label": "Publicar novamente"
+        }
       }
     },
     "uninstall": {
@@ -510,7 +528,12 @@
         "rejected": "O Auth recusou o pedido. Confira se o dono desta instalação é quem está conectado."
       }
     },
-    "uninstallNotice": "{slug} desinstalado. Dumps salvos antes de apagar (banco e Redis do app): {files} (7 dias, em /opt/aioson/play-online/dumps)."
+    "uninstallNotice": "{slug} desinstalado. Dumps salvos antes de apagar (banco e Redis do app): {files} (7 dias, em /opt/aioson/play-online/dumps).",
+    "origin": {
+      "play": "Do Play",
+      "marketplace": "Catálogo",
+      "github": "Repositório"
+    }
   },
   "domains": {
     "title": "Domínios",
@@ -571,7 +594,15 @@
         "appHasNoPort": "Este app não tem porta alocada — inicie o app antes de conectar o domínio.",
         "revalidate": "Revalidar",
         "checking": "Consultando…",
-        "connect": "Conectar domínio"
+        "connect": "Conectar domínio",
+        "hostnameHint": "Use um nome como loja.seudominio.com.br.",
+        "invalid": {
+          "empty": "Digite o domínio — use um nome como loja.seudominio.com.br.",
+          "format": "Domínio inválido — use um nome como loja.seudominio.com.br (letras, números e hífens, com ponto entre as partes).",
+          "localhost": "Domínios .localhost não abrem na internet — use um nome como loja.seudominio.com.br.",
+          "ip": "Use um nome de site, não um IP — por exemplo loja.seudominio.com.br."
+        },
+        "proxied": "Apontado pela Cloudflare (proxy ligado). Na primeira emissão do certificado, deixe a nuvem cinza (proxy desligado) até o HTTPS ficar ativo."
       },
       "step3": {
         "title": "HTTPS",
@@ -583,7 +614,7 @@
         "checkNow": "Verificar agora"
       },
       "errors": {
-        "hostnameTaken": "{hostname} já está vinculado a outro app.",
+        "hostnameTaken": "{hostname} já é o endereço de outro app ou da plataforma. Quem já tem o endereço continua com ele; escolha outro.",
         "bindFailed": "não foi possível conectar o domínio",
         "retryFailed": "não foi possível forçar a emissão agora"
       },
@@ -1372,6 +1403,53 @@
       "resurrectNote": "Serviço de boot já faz isso; manual override apenas.",
       "uninstall": "Desinstalar Play Online",
       "uninstallNote": "Destrutivo — veja scripts/uninstall.sh para flags --keep-db / --keep-caddy."
+    },
+    "platformAddresses": {
+      "title": "Endereços da plataforma",
+      "description": "Nada da plataforma ocupa um domínio antes de você pedir: a raiz e os subdomínios são dos seus sites. O Auth e o portal só passam a existir quando você escolhe o endereço de cada um aqui.",
+      "auth": {
+        "label": "Auth (login embarcado dos apps)",
+        "explain": "O Auth só existe com um endereço escolhido. Ele roda separado do painel e continua respondendo mesmo com o painel fechado na internet, então os apps com login embarcado seguem funcionando.",
+        "placeholder": "auth.seudominio.com.br",
+        "starting": "Iniciando o Auth… pode levar alguns minutos."
+      },
+      "portal": {
+        "label": "Portal",
+        "explain": "O portal só existe com um endereço escolhido. Sem endereço, nenhum contêiner do portal roda nesta VPS.",
+        "placeholder": "portal.seudominio.com.br",
+        "starting": "Iniciando o portal… pode levar alguns minutos."
+      },
+      "formatHint": "Use um nome de site, como {example}. Aponte o registro A dele para esta VPS antes de salvar.",
+      "none": "Sem endereço — não está rodando.",
+      "state": {
+        "running": "no ar",
+        "stopped": "parado",
+        "tls": "HTTPS ativo",
+        "tlsPending": "certificado ainda não emitido"
+      },
+      "save": "Salvar endereço",
+      "change": "Trocar endereço",
+      "remove": "Remover endereço",
+      "removing": "Removendo…",
+      "removeTitle": "Remover o endereço {host}?",
+      "removeConsequence": {
+        "auth": "O Auth sai do ar e os apps com login embarcado deixam de entrar. As contas ficam guardadas: escolher um endereço de novo traz as mesmas contas.",
+        "portal": "O portal sai do ar neste endereço. Você pode escolher um endereço de novo quando quiser."
+      },
+      "invalid": {
+        "empty": "Digite o endereço — use um nome como auth.seudominio.com.br.",
+        "format": "Endereço inválido — use um nome como auth.seudominio.com.br (letras, números e hífens, com ponto entre as partes).",
+        "localhost": "Endereços .localhost não abrem na internet — use um nome como auth.seudominio.com.br.",
+        "ip": "Use um nome de site, não um IP — por exemplo auth.seudominio.com.br."
+      },
+      "errors": {
+        "host_invalid": "{host} não é um nome de site público — use um nome como auth.seudominio.com.br.",
+        "host_in_use": "{host} já é o endereço de um app ou de outra parte da plataforma. Quem já tem o endereço continua com ele; escolha outro.",
+        "image_missing": "Esta versão do Play Online não traz a imagem deste serviço. Atualize o Play Online e tente de novo.",
+        "start_failed": "O serviço não subiu neste endereço. Nada mudou; tente de novo em alguns minutos.",
+        "unavailable": "Esta instalação não gerencia endereços da plataforma.",
+        "unknown": "Não foi possível salvar o endereço agora. Tente de novo."
+      }
     }
   },
   "background": {

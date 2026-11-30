@@ -3,12 +3,17 @@
 import { ExternalLink, Settings } from 'lucide-react';
 import Link from 'next/link';
 
+import { AppOriginBadge, type AppOrigin } from './AppOriginBadge.js';
+
 export interface AppLauncherTileProps {
   slug: string;
   version: string;
   status: 'installing' | 'running' | 'stopped' | 'error' | 'uninstalling';
   domain: string | null;
   port: number | null;
+  /** play-desktop-vps-bridge (AC-pdvb-34): where the app came from, with its translated label. */
+  origin?: AppOrigin;
+  originLabel?: string;
 }
 
 const STATUS_DOT: Record<string, string> = {
@@ -27,7 +32,7 @@ const STATUS_LABEL: Record<string, string> = {
   error: 'Erro',
 };
 
-export function AppLauncherTile({ slug, version, status, domain, port }: AppLauncherTileProps) {
+export function AppLauncherTile({ slug, version, status, domain, port, origin, originLabel }: AppLauncherTileProps) {
   const appUrl = domain
     ? `https://${domain}`
     : port
@@ -67,6 +72,11 @@ export function AppLauncherTile({ slug, version, status, domain, port }: AppLaun
 
       {/* App name */}
       <h3 className="mt-3 max-w-full truncate text-sm font-semibold">{slug}</h3>
+      {origin && originLabel && (
+        <span className="mt-1">
+          <AppOriginBadge origin={origin} label={originLabel} />
+        </span>
+      )}
 
       {/* URL */}
       {displayUrl && (

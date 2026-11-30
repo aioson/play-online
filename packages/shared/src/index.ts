@@ -80,3 +80,6 @@ export * from './paas/index.js';
 
 // play-vivo — schedule expressions for the background engine (cron / every / IANA zone).
 export * from './background/cron.js';
+
+// play-desktop-vps-bridge — the contract with the Play desktop (manifest, mark, status, tunnel API).
+export * from './play-contract/index.js';

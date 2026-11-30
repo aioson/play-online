@@ -18,6 +18,8 @@ import { fetchLinkedWorkspace, type LinkedWorkspace } from '../../../lib/aioson-
 import { aiosonComBaseUrl, resolveOwnerBearer } from '../../../lib/owner-bearer.js';
 import { getAppearance } from '../../../lib/theme.js';
 import { resolveChannelConfig } from '../../../lib/channel-config.js';
+import { PlatformAddressesCard } from '../../../components/features/PlatformAddressesCard.js';
+import { getPlatformAddressesAction } from '../../../lib/platform-address-actions.js';
 
 // Phase 3 (panel-ui-core, slice 35) — Settings.
 // Architect Phase 3 round 2: Settings started **read-only in v1** (operator
@@ -53,6 +55,10 @@ export default async function SettingsPage() {
   // não uma rota perdida: até esta correção a leitura redirecionava do corpo
   // da página e levava o co-administrador inteiro embora.
   const panelSessions = await listPanelSessionsForOwner();
+
+  // play-desktop-vps-bridge (AC-pdvb-37): the Auth and portal addresses — only
+  // on a VPS of the Docker engine, and only for the owner.
+  const platformAddresses = await getPlatformAddressesAction();
 
   // Uma leitura só de `/members` para os dois cards abaixo: o de Workspace
   // mostra os membros, e o de sessões usa o mesmo mapa para dizer de quem é
@@ -141,6 +147,8 @@ export default async function SettingsPage() {
           />
         </CardContent>
       </Card>
+
+      <PlatformAddressesCard state={platformAddresses} />
 
       <WorkspaceCard
         projectId={installation?.projectId ?? null}
