@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
+  CADDY_ADMIN_TIMEOUT_MS,
   CaddyApiError,
   CaddyUnreachableError,
   HttpCaddyAdminClient,
@@ -45,6 +46,22 @@ it('AC-CRP-03: a fresh empty Caddy router accepts its first owner route', async 
   } });
   await expect(client.postRoute({ '@id': 'first', handle: [] })).resolves.toEqual({ routeId: 'first' });
   expect(calls).toEqual(['PUT http://127.0.0.1/config/apps/http/servers/srv0/routes/0', 'POST http://127.0.0.1/config/apps/http/servers/srv0/routes']);
+});
+
+it('waits out a Caddy that a build pushed into swap: 6 s is inside the default timeout, 11 s is not', async () => {
+  vi.useFakeTimers();
+  try {
+    const slow = (ms: number) => new HttpCaddyAdminClient({ fetch: (_url, init) => new Promise<Response>((done, fail) => {
+      const timer = setTimeout(() => done(new Response('{}')), ms);
+      init?.signal?.addEventListener('abort', () => { clearTimeout(timer); fail(Object.assign(new Error('aborted'), { name: 'AbortError' })); });
+    }) });
+    const answered = slow(6_000).postRoute({ '@id': 'swapped', handle: [] });
+    await vi.advanceTimersByTimeAsync(6_000);
+    await expect(answered).resolves.toEqual({ routeId: 'swapped' });
+    const gaveUp = slow(11_000).postRoute({ '@id': 'swapped', handle: [] }).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(CADDY_ADMIN_TIMEOUT_MS);
+    expect(await gaveUp).toBeInstanceOf(CaddyUnreachableError);
+  } finally { vi.useRealTimers(); }
 });
 
 interface MockOptions {

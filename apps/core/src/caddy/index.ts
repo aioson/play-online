@@ -10,6 +10,7 @@ export type {
   HttpCaddyAdminClientOptions,
 } from './admin-client.js';
 export {
+  CADDY_ADMIN_TIMEOUT_MS,
   CaddyApiError,
   CaddyUnreachableError,
   HttpCaddyAdminClient,

@@ -36,11 +36,19 @@ export interface HttpCaddyAdminClientOptions {
   baseURL?: string;
   /** Server name used by postRoute when opts.server is absent. Default 'srv0'. */
   defaultServer?: string;
-  /** Per-request timeout in ms. Default 5000. */
+  /** Per-request timeout in ms. Default CADDY_ADMIN_TIMEOUT_MS. */
   timeoutMs?: number;
   /** Injectable fetch (defaults to globalThis.fetch — Node 22+). */
   fetch?: FetchLike;
 }
+
+/**
+ * 10 s, not 5: on a 1 GB VPS an app build pushes Caddy into swap, and the
+ * first admin call after it took 5 s to answer on the owner's test VPS
+ * (play-desktop-vps-bridge, 2026-11-30) — the domain PUT gave up a second too
+ * early. It stays under the 12 s the Play Desktop waits for that PUT.
+ */
+export const CADDY_ADMIN_TIMEOUT_MS = 10_000;
 
 export class CaddyUnreachableError extends Error {
   readonly url: string;
@@ -82,7 +90,7 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
     const socketPath = address.startsWith('unix://') ? address.slice(7) : undefined;
     this.baseURL = socketPath ? 'http://127.0.0.1' : address.replace(/\/+$/, '');
     this.defaultServer = opts.defaultServer ?? 'srv0';
-    this.timeoutMs = opts.timeoutMs ?? 5_000;
+    this.timeoutMs = opts.timeoutMs ?? CADDY_ADMIN_TIMEOUT_MS;
     this.doFetch = opts.fetch ?? (socketPath ? unixFetch(socketPath) : ((input, init) => globalThis.fetch(input, init)));
   }
 

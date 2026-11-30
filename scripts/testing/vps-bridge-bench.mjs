@@ -1091,11 +1091,16 @@ async function scenarioRealDomain() {
   const certOf = (host, connectTo) => sh('sh', ['-c', `echo | openssl s_client -servername ${host} -connect ${connectTo}:443 2>/dev/null | openssl x509 -noout -issuer -subject -dates`]).stdout.trim();
 
   // AC-pdvb-44: publish, put the domain, wait for the site with HTTPS.
+  // --domain-only: the app is already published; only the domain is put again
+  // (a retry after a failed PUT, timed from the PUT).
+  const domainOnly = Boolean(args['domain-only']);
   const t0 = Date.now();
-  const first = publish(KEYS.pnpm, 'pnpm-1.0.0', 'Notas pnpm');
-  const firstOp = first.code === '200' ? await waitOperation(secrets, first.body.operation_id) : null;
-  evidence.publish = { code: first.code, body: first.body, steps: stepsOf(firstOp), seconds: Math.round((Date.now() - t0) / 1000) };
-  check('the app is published "Do Play" on the real VPS', firstOp?.state === 'succeeded', `${first.code} ${stepsOf(firstOp)} in ${evidence.publish.seconds} s`);
+  if (!domainOnly) {
+    const first = publish(KEYS.pnpm, 'pnpm-1.0.0', 'Notas pnpm');
+    const firstOp = first.code === '200' ? await waitOperation(secrets, first.body.operation_id) : null;
+    evidence.publish = { code: first.code, body: first.body, steps: stepsOf(firstOp), seconds: Math.round((Date.now() - t0) / 1000) };
+    check('the app is published "Do Play" on the real VPS', firstOp?.state === 'succeeded', `${first.code} ${stepsOf(firstOp)} in ${evidence.publish.seconds} s`);
+  }
   const put = playApi(secrets, 'PUT', '/apps/notas-pnpm/domain', { json: { host: direct } });
   evidence.put = put;
   check(`PUT /apps/notas-pnpm/domain ${direct}`, put.code === '200' && put.body?.host === direct, `${put.code} ${JSON.stringify(put.body)}`);
@@ -1104,9 +1109,15 @@ async function scenarioRealDomain() {
   const total = Math.round((Date.now() - t0) / 1000);
   evidence.publishToHttpsSeconds = total;
   check(`AC-pdvb-44 the site opens by its domain with a valid certificate (${direct})`, https.ok, `${https.last} after ${https.seconds} s from the PUT; ${total} s from the publish; ${evidence.https.certificate.replace(/\n/g, ' | ')}`);
-  const http = sh('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '-m', '20', `http://${direct}/api/health`]).stdout.trim();
+  // Caddy answers an unmatched host with an empty 200: the size tells the app apart.
+  const http = sh('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code} %{size_download} bytes %{redirect_url}', '-m', '20', `http://${direct}/api/health`]).stdout.trim();
   evidence.http = http;
-  check('the same domain over HTTP reaches the app (recorded)', true, `http://${direct}/api/health → ${http}`);
+  check('the same domain over HTTP (recorded)', true, `http://${direct}/api/health → ${http}`);
+  if (domainOnly) {
+    saveEvidence('real-domain-only-evidence.json', evidence);
+    finish('real-domain');
+    return;
+  }
 
   // Pergunta 3: behind Cloudflare's proxy with "Always Use HTTPS".
   const second = publish(KEYS.yarn, 'yarn-1.0.0', 'Agenda yarn');

@@ -94,12 +94,7 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(15 older Agent Trail entries, 2026-11-28 to 2026-11-29, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 5, 7, 8. Read it for an earlier phase's evidence, verdict or decision.)_
-
-<!-- sha256:7a2c03df2257c34d6b9d56ffe7bb07eca7670958ad72e630ded9fb4444bc1ea1 -->
-**2026-11-29T21:11:22.862Z** | @dev | _Agent Trail_
-
-Phase 2 defect found on the bench and fixed (AC-pdvb-22, AC-pdvb-34, RULE-pdvb-07): in docker mode the panel's Iniciar/Parar/Reiniciar and 'Salvar .env' of an app Do Play went to the PM2 lifecycle and failed with 'app runtime: unavailable' (walkthrough step showed it under the actions; tRPC apps.restart reproduced it). Fix: apps/core/src/play-channel/panel-actions.ts (routePlayAppsToEngine, mounted in buildServices docker mode) sends start/stop/restart of an installSource=play app to AppsView.action (audited) and pm2.applyEnv to the new PlayChannel.applyEnv, which recreates the container from the image online with the saved env, the memory limit and the data volumes. Same pass: the publication rollback (health/start failure) brought the previous version back without its memory limit and data volumes; PlayChannel.startVersion is now the single path for publish, rollback and applyEnv. Also: AppRemover renamed AppRemoval (rules:check HIGH, 'remover' read as Portuguese); ENV_NAME and nameOf deduplicated. Tests: tests/play-channel/panel-actions.test.ts (new), publish.test.ts (rollback limit+volumes, applyEnv), services-composition (docker routing).
+_(16 older Agent Trail entries, 2026-11-28 to 2026-11-29, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 5, 7, 8. Read it for an earlier phase's evidence, verdict or decision.)_
 
 <!-- sha256:d3f698dc68a52cb1f7f5c74c596334e525b87d936539ba77b28914c270a191b1 -->
 **2026-11-29T21:23:48.250Z** | @dev | _Agent Trail_
@@ -135,6 +130,11 @@ Phase 3 code + bench done, external part pending (see dev-state). Bench build 4/
 **2026-11-30T15:12:30.409Z** | @dev | _Agent Trail_
 
 2026-11-30 phase 3 real VPS (Locaweb 200.234.218.14, 1 GB + 1 GB swap partition), rc.1: (1) VPS reset to the pristine 2026-11-29 measurement without reinstalling the OS (real-vps/reset-test-vps.sh; only Ubuntu's own kernel updates differ); measured-lists.json provider = Locaweb (AC-pdvb-09). (2) First install refused 'server not clean' on Ubuntu kernel updates (linux-*-6.8.0-151): fixed in install-docker-engine.sh (dk_kernel_family: a newer ABI of a base kernel family is base); test added; Desktop clean_check.rs still exact-match (OBS-a1b285). (3) Install succeeded 23.4 min (prepare 35s, docker 3m48s, download 15m24s, protect ~3m, account 38s, verify ~30s); platform uses 566/957 MB; GET /status 200 with credential, 401 without. (4) Publish refused resources_low (370 MB free RAM < 600): free swap now counts (owner decision ~1 GB with swap); test added. (5) Cloudflare online.aioson.com orange cloud + Always Use HTTPS: HTTP 301 to https, but /.well-known/acme-challenge/ passes through to the origin (200), so HTTP-01 can work. Next: v0.1.0-rc.2 with both fixes, reset, full timed run (install + publish + domains, AC-pdvb-44) and Pergunta 3. Download step dominates: core image 1.39 GB carries the whole build tree (slimming candidate).
+
+<!-- sha256:85a63148c9701bef4ccd613c342fa6ce5625a12df619cdbb3be397482d5b8fa9 -->
+**2026-11-30T18:17:44.643Z** | @dev | _Agent Trail_
+
+2026-11-30 rc.2 on the real VPS (Locaweb 1 GB, pristine after reset, kernel 6.8.0-151): release-vps v0.1.0-rc.2 green, install.sh sha256 349d862b…, images by digest (evidence release-rc2/). real-vps 8/8 in 23.2 min (prepare 54 s, docker ~3.5 min, download ~13 min, protect ~3 min, account ~1 min, verify). Kernel-update fix and swap fix confirmed live (publish 118 s, no resources_low). real-domain 6/8: the first PUT /apps/notas-pnpm/domain → 503 'Caddy admin unreachable (timeout)' — after the build the VPS had 224 MB in swap, Caddy logged the PUT 4.4 s after the core got it and answered 1 s later, over the 5 s admin timeout. Fix: CADDY_ADMIN_TIMEOUT_MS 10 s (under the Desktop's 12 s for that PUT), test with fake timers (6 s passes, 11 s gives up). Retry of the PUT with --domain-only: HTTPS valid in 16 s. AC-pdvb-44 sum (bench, from launch): 23.2 + 2.0 + 0.3 ≈ 25.5 min ≤ 30, pending rc.3 to remove the retry. Pergunta 3 PASS: online.aioson.com behind the orange cloud + Always Use HTTPS + Full (strict) issued over http-01 in 10 s, edge 200, http 301→https; forced renewal (renewal_window_ratio 0.9999 + proxy restart) renewed in 5.2 s with a new serial, policy restored (release-rc2/pergunta3-renewal.md). Note: direct-domain http:// serves the app (srv0 listens on :80 and :443, so no auto redirect) — recorded, not judged.
 
 ## Revision Requests
 
