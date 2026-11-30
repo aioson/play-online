@@ -1,0 +1,568 @@
+[
+  {
+    "id": "F1",
+    "section_id": "problem",
+    "category": "gap",
+    "severity": "high",
+    "blocking": true,
+    "text": "O painel e o portal já escutam em todas as interfaces, e o SRC-001 §2 diz o contrário ('sem --domain, deixa o painel só em 127.0.0.1:3003'). A unit do painel gravada pelo instalador só define PORT (scripts/install.sh, install_panel_systemd, l.1365-1388), e o servidor standalone do Next liga em 0.0.0.0 quando HOSTNAME não vem. A imagem de release fixa 0.0.0.0 de propósito (docker/release/ecosystem.config.cjs:36, NEXT_BIND_ADDRESS). Sem firewall, o painel responde em <ip>:3003. Na ordem de etapas do contrato (download, protect, account), o painel sobe antes do firewall e antes de ser ligado à conta, e o /firstrun fica aberto para quem chegar primeiro nessa janela. Com Docker, a documentação do Docker sobre filtragem de pacotes diz que portas publicadas passam por fora das regras do UFW. Então o Risco 2 é uma restrição conhecida, e não uma dúvida.",
+    "recommendation": "O PRD exige que tudo, menos o proxy em 80 e 443, escute ou seja publicado só em 127.0.0.1, e que a instalação seja ligada à conta antes de o painel escutar. O Risco 2 passa a ser restrição conhecida, e a Pergunta 10 fica só com a prova pela varredura externa. O briefing registra que o SRC-001 §2 está errado sobre o estado atual.",
+    "evidence_refs": ["scripts/install.sh", "docker/release/ecosystem.config.cjs", "plans/play-desktop-vps-bridge/requirements-from-play-desktop.md"]
+  },
+  {
+    "id": "F2",
+    "section_id": "proposed-solution",
+    "category": "ambiguity",
+    "severity": "high",
+    "blocking": false,
+    "text": "O código Docker congelado é quase todo esqueleto, e o briefing, as opções e o scout exageram o aproveitamento. apps/core/src/docker/containers.ts e image-prune.ts têm 4 linhas cada, só interfaces. volumes.ts confere uma pasta local, não volumes do Docker. builders/dockerfile.ts roda docker build sobre um Dockerfile que já existe e não escreve nenhum. builders/nixpacks.ts nunca chama o Nixpacks. docker/client.ts chama a CLI docker por execFile, e não o socket do Engine. Só database-services/provisioner.ts e docker/runtime-checks.ts fazem trabalho real. Não há branch nem tag de congelamento (a F2 da refundação pedia uma). A opção B perde ponto por 'chamar uma CLI com argumentos montados a partir do pacote', que é exatamente o que o cliente reaproveitado da A faz.",
+    "recommendation": "O aproveitamento passa a ser descrito como 'o provisionador de bancos, as conferências de runtime e esqueletos'. O esforço da opção A sobe para alto, e a comparação entre A e B fica nos eixos que de fato separam as duas: fonte única de verdade no banco do painel, API de admin do Caddy e ausência de arquivo Compose divergente. O scout deixa de marcar a limpeza de imagens como 'Observado'.",
+    "evidence_refs": ["apps/core/src/docker/containers.ts", "apps/core/src/docker/image-prune.ts", "apps/core/src/docker/client.ts", "apps/core/src/builders/dockerfile.ts", "apps/core/src/builders/nixpacks.ts", "apps/core/src/database-services/provisioner.ts", ".aioson/briefings/play-desktop-vps-bridge/solution-options.md"]
+  },
+  {
+    "id": "F3",
+    "section_id": "sources",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O manifesto da versão (SRC-002 §1) não tem PROM, e o caminho de release nunca rodou. O contrato diz que, sem uma cópia boa do manifesto, nada começa. Nenhuma PROM promete publicar o play-online-manifest.json no endereço fixo, com o instalador e o sha256 dele. Nenhuma promete medir base_packages nos quatro sistemas, hosting_agents e as listas allowed_*, nem um instalador que funcione como arquivo único. GET /data e PUT /apps/{id}/domain também ficaram sem PROM. O repositório não tem nenhuma tag, então o release-image.yml nunca publicou imagem, e a frase do Tema 2 'Hoje a imagem vai para o GHCR' não é verdade. O origin deste repositório está numa conta pessoal, e não na organização aioson. O install.sh aponta para github.com/aioson/play-online, para os releases do Caddy e para github.com/aioson/auth.git, nenhum conferido. Um pacote novo no GHCR costuma nascer privado.",
+    "question": "Onde as releases do Play Online vão morar, para o Play desktop baixar o manifesto, o instalador e as imagens?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "org-aioson",
+        "label": "Organização aioson no GitHub",
+        "description": "Criar os repositórios que o contrato e o instalador já supõem (aioson/play-online e aioson/play-online-releases), com as imagens públicas no GHCR.",
+        "impact": "O contrato não muda. Exige criar a organização ou os repositórios e deixar os pacotes do GHCR públicos para baixar sem login.",
+        "recommended": true,
+        "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", "scripts/install.sh"]
+      },
+      {
+        "id": "repositorio-atual",
+        "label": "Publicar do repositório atual",
+        "description": "As releases saem do repositório onde o código já está, e o endereço do manifesto no contrato e os endereços no instalador mudam para ele.",
+        "impact": "Não precisa de organização nova, mas muda o contrato dos dois lados e expõe o endereço da conta pessoal no produto.",
+        "recommended": false,
+        "evidence_refs": [".github/workflows/release-image.yml"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "Nos dois casos, o briefing ganha uma PROM para o manifesto da versão e outras para GET /data e PUT /apps/{id}/domain, e a Pergunta 9 vira esta decisão.",
+    "evidence_refs": [".github/workflows/release-image.yml", "scripts/install.sh", "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md"]
+  },
+  {
+    "id": "F4",
+    "section_id": "themes",
+    "category": "gap",
+    "severity": "high",
+    "blocking": true,
+    "text": "A atualização do Play Online (PROM-18) não tem quem a conduza, e as imagens não ficam fixadas. Na opção A, a API mora no contêiner do core, e o POST /update troca esse mesmo contêiner. Ninguém responde quem faz a troca e a volta, quem atende o GET /operations/{id} enquanto o core é substituído, nem o que fora dos contêineres a atualização também muda: firewall, units do systemd e o comando aioson-play-online reconnect do lado do servidor. Hoje a CLI se chama play-online (apps/core/package.json:11). O manifesto só fixa o sha256 do instalador, e as imagens seriam baixadas por uma tag que pode mudar.",
+    "recommendation": "O PRD promete o que se vê: o andamento da atualização continua legível enquanto o core é trocado; a volta restaura as imagens anteriores e a cópia do banco do painel; as peças fora dos contêineres também são atualizadas; e as imagens de cada versão são fixadas por digest no instalador daquela versão. O mecanismo fica com o @planner. O candidato mais simples é rodar o instalador da versão nova em modo de atualização pelo systemd-run, como na instalação, gravando a situação num arquivo do servidor que a API lê.",
+    "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", "apps/core/package.json", ".aioson/briefings/play-desktop-vps-bridge/solution-options.md"]
+  },
+  {
+    "id": "F5",
+    "section_id": "open-questions",
+    "category": "risk",
+    "severity": "high",
+    "blocking": true,
+    "text": "A Pergunta 18 parte de uma premissa errada, e abrir o painel pelo túnel vaza a sessão. Em produção, o cookie da sessão é __Host-, Secure e sem Domain (apps/panel/lib/session.ts:39-49), e não Domain=<host-exato>. Cookies não são separados por porta. Assim, o cookie da sessão da VPS em 127.0.0.1 vai para todo servidor local em 127.0.0.1, inclusive os apps da pessoa que o Play roda no computador, e dois túneis de VPS sobrescrevem a sessão um do outro. Também não está provado que o navegador ou o webview do Play guarda um cookie Secure ou __Host- em http://127.0.0.1:<porta>.",
+    "question": "Como o Play desktop separa a sessão do painel de cada VPS no computador da pessoa?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "nome-localhost-por-vps",
+        "label": "Um nome .localhost por VPS",
+        "description": "O Play abre o painel de cada VPS em http://<vps>.localhost:<porta>. O nome resolve para o loopback, e cada VPS ganha um host próprio para os cookies.",
+        "impact": "Isola a sessão por VPS e dos apps locais. Muda o contrato: o Play passa a usar esse nome. Falta provar no webview real do Play que ele aceita cookie Secure em .localhost.",
+        "recommended": true,
+        "evidence_refs": ["apps/panel/lib/session.ts"]
+      },
+      {
+        "id": "endereco-127-por-vps",
+        "label": "Um endereço 127.x por VPS",
+        "description": "Cada túnel liga num endereço de loopback diferente (127.0.0.2, 127.0.0.3...), e o host do cookie muda junto.",
+        "impact": "Também isola, sem depender de resolução de nome. Muda o contrato. Falta provar no Windows e no webview que o cookie Secure é aceito num IP de loopback sem TLS.",
+        "recommended": false,
+        "evidence_refs": ["apps/panel/lib/session.ts"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "Nos dois casos, a Pergunta 18 vira requisito de segurança com prova no navegador real do Play.",
+    "evidence_refs": ["apps/panel/lib/session.ts", "apps/panel/lib/auth-actions.ts"]
+  },
+  {
+    "id": "F6",
+    "section_id": "risks",
+    "category": "gap",
+    "severity": "high",
+    "blocking": true,
+    "text": "A lista de mudanças no contrato que o Risco 6 manda levar cedo ao vps-server-setup está incompleta e não bate com o scout. O Risco 6 cita as Perguntas 1, 2, 11 e 12, e a recomendação do scout cita 1, 3, 4 e 11, sem a 2. Faltam nas duas: códigos de erro, marca de instalação incompleta, desinstalação, digest das imagens e o significado das métricas de 7 dias. A Proposed solution promete que 'toda recusa devolve um código do §6', mas o §6 não tem código para seed recusado depois da primeira publicação, DNS errado ou host inválido, conflito de nome do app, disco ou memória insuficientes na hora de publicar, nem para o que o app precisa e a VPS não atende. O GET /status pede change_7d_mb, avg_7d_mb e update.version, e o core não tem hoje quem colha métricas nem histórico. O Play Online também teria de buscar o manifesto sozinho. Nada disso está em Identified gaps.",
+    "recommendation": "O briefing ganha uma lista única de mudanças no contrato, com a origem de cada uma: o formato do pacote, a forma de needs, as variáveis do app, a regra do seed, os códigos de erro novos, a marca de instalação incompleta, a desinstalação, o digest das imagens, a separação da sessão por VPS (F5) e o significado das métricas. A lista vai ao vps-server-setup antes de ele construir a publicação, o Risco 6 e o scout passam a citá-la, e Identified gaps ganha a coleta de métricas e a busca do manifesto pelo Play Online.",
+    "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", ".aioson/briefings/play-desktop-vps-bridge/expansion-scout.md"]
+  },
+  {
+    "id": "F7",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "O formato do pacote 'Do Play' decide onde a imagem é construída e quanto pesa na memória da VPS (Pergunta 1, Risco 5). O POST /publish recebe um artifact sem formato definido. O canal Catálogo já instala um pacote baixado e roda a instalação de dependências e o build no servidor (porta, .env, npm ci/build; refundação l.67). Uma dependência nativa compilada no Windows não roda no Linux, então a instalação de dependências fica na VPS em qualquer caso.",
+    "question": "O que o Play desktop manda para a VPS ao publicar?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "mesmo-pacote-do-catalogo",
+        "label": "O mesmo pacote do Catálogo",
+        "description": "Código com lockfile e manifesto, no formato que o Catálogo já instala. A VPS constrói a imagem num contêiner de build.",
+        "impact": "Um caminho de instalação só para Catálogo e 'Do Play'. A construção pesa na memória da VPS, e a medição da Pergunta 8 diz se cabe numa VPS de 2 GB.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-online-refoundation/briefings.md"]
+      },
+      {
+        "id": "saida-ja-construida",
+        "label": "Saída já construída",
+        "description": "O Play desktop roda o build no computador e manda a saída com o lockfile. A VPS só instala as dependências de produção.",
+        "impact": "VPS mais leve e publicação mais rápida. O Play desktop ganha um build por projeto, e o Catálogo e o 'Do Play' passam a ter caminhos diferentes.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md"]
+  },
+  {
+    "id": "F8",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "Com a raiz e os subdomínios reservados para os sites da pessoa (PROM-25), o Auth embarcado e o portal ficam sem endereço (Pergunta 3). O Auth é publicado em auth.dominio.com, e um login nele vale para apps em subdomínios e em domínios diferentes da mesma VPS (prd-auth-servico-embarcado, CAP-ase-sso-multidomain). O portal é apps/portal, servido na raiz. Se o Auth morar sob o subdomínio do painel, e o painel ficar fechado na internet (PROM-28), todo app com login embarcado para de funcionar.",
+    "question": "Onde ficam o Auth embarcado e o portal numa VPS governada pelo Play desktop?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "enderecos-sob-demanda",
+        "label": "Endereços sob demanda",
+        "description": "O painel ganha o subdomínio dele só quando é aberto. O Auth ganha um subdomínio próprio só quando um app pede login embarcado, com o nome escolhido pela pessoa e sem depender do painel estar aberto. O portal só existe se a pessoa escolher um endereço para ele.",
+        "impact": "Respeita a regra de que os subdomínios são da pessoa e mantém os apps com login funcionando com o painel fechado. Cada endereço precisa de certificado próprio.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/prd-auth-servico-embarcado.md"]
+      },
+      {
+        "id": "tudo-sob-o-painel",
+        "label": "Tudo sob o subdomínio do painel",
+        "description": "Painel, portal e Auth moram no único subdomínio da plataforma, separados por caminho.",
+        "impact": "Leitura literal do SRC-001 §8. Obriga a abrir o painel na internet sempre que algum app usar login embarcado.",
+        "recommended": false,
+        "evidence_refs": ["plans/play-desktop-vps-bridge/requirements-from-play-desktop.md"]
+      },
+      {
+        "id": "auth-reservado",
+        "label": "Manter auth. reservado",
+        "description": "O subdomínio auth. continua sempre da plataforma, como exceção, e o portal sai das instalações feitas pelo Play.",
+        "impact": "Muda pouco o que existe. Tira da pessoa um subdomínio e descarta o portal nessas instalações.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/prd-auth-servico-embarcado.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/prd-auth-servico-embarcado.md"]
+  },
+  {
+    "id": "F9",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A Pergunta 5 trata como pesquisa um fato que o dono sabe, e ela decide se a migração para Docker entra no núcleo. Além das VPS com PM2, a migração alcançaria os bancos em contêiner criados antes do bancos-gerenciados (F11 dele), os bancos do sistema criados pelo db-helper, quem roda a imagem de release (que tem PM2 dentro do contêiner) e as instâncias do modo hospedagem.",
+    "question": "Hoje existe alguma VPS de cliente, instância hospedada ou instalação com a imagem de release em uso real, com dados que precisam ser preservados?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "nada-em-uso-real",
+        "label": "Não, nada em uso real",
+        "description": "Só há bancadas e testes. A migração não se aplica, e uma instalação antiga é refeita do zero com Docker.",
+        "impact": "O escopo fica menor. O PRD registra que instalação com PM2 não é migrada.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/prd-play-online-refoundation.md"]
+      },
+      {
+        "id": "ha-uso-real",
+        "label": "Sim, há uso real",
+        "description": "Existe pelo menos uma instalação com dados de cliente. A migração do PM2 e dos bancos do sistema para contêineres entra no núcleo.",
+        "impact": "Acrescenta uma migração com cópia e volta, e a prova dela numa instalação real.",
+        "recommended": false,
+        "evidence_refs": ["scripts/db-helper/aioson-db-helper.sh", "apps/core/src/app-database/app-database-service.ts"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "Pergunta de fato: nenhuma opção é recomendada, e só o dono sabe a resposta.",
+    "evidence_refs": [".aioson/briefings/bancos-gerenciados/briefings.md"]
+  },
+  {
+    "id": "F10",
+    "section_id": "themes",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": true,
+    "text": "A D2 diz 'único motor', mas o briefing não leva a decisão até o fim. Os canais Catálogo e Repositório continuam no painel (solution-options, mapa comum), e nada diz se os apps deles vão para contêiner nesta feature. Se não forem, dois motores dividem a mesma VPS, com dois alocadores de porta, duas políticas de limite e reinício, e o Caddy roteando para os dois. A estratégia I1 supõe que todo app é do Play e tem manifesto, e o Repositório constrói a partir do git. Também falta dizer se a instalação manual com Docker protege o servidor, grava a marca do §2 e mantém o /firstrun. Sem marca, uma VPS instalada à mão nunca passa para o Play: a conferência de VPS limpa recusa o docker-ce, e o 'Reconectar' exige a marca.",
+    "question": "Quais canais vão para contêiner nesta feature?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "todos-os-canais",
+        "label": "Os três canais",
+        "description": "Catálogo, Repositório e 'Do Play' passam a rodar em contêiner nesta feature. A instalação manual também protege o servidor e grava a marca com installed_by: manual, e o /firstrun só existe nela quando não há código de entrega.",
+        "impact": "Um motor só desde o início, como a D2 pede. A feature cresce: a I1 precisa cobrir também apps do Repositório.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/play-desktop-vps-bridge/solution-options.md", "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md"]
+      },
+      {
+        "id": "do-play-primeiro",
+        "label": "Só o 'Do Play' agora",
+        "description": "Esta feature põe em contêiner só o canal 'Do Play'. Catálogo e Repositório migram numa feature seguinte, e a convivência de dois motores na mesma VPS é aceita por um tempo.",
+        "impact": "Entrega antes para o Play desktop. Carrega dois motores até a feature seguinte, o que contraria a D2 enquanto durar.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-desktop-vps-bridge/briefings.md"]
+  },
+  {
+    "id": "F11",
+    "section_id": "context",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "A lista do que vira imagem deixa o Auth e o portal de fora. O install.sh clona e constrói o Auth a partir de github.com/aioson/auth.git (AUTH_REPO, clone_or_update_auth) e constrói o portal. A imagem de release não traz o Auth. A D1, a PROM-02 e a PROM-08 só falam em painel e core. Instalar a partir de imagens prontas exige uma imagem do Auth, com pipeline própria a partir de outro repositório. O registro operacional do projeto anota que a árvore de trabalho desse repositório se perdeu em 24/10/2026.",
+    "recommendation": "A PROM-02 e a PROM-08 passam a incluir o Auth e o portal como imagens. O briefing registra a pipeline de imagem do Auth como dependência de outro repositório, e o estado desse repositório como risco.",
+    "evidence_refs": ["scripts/install.sh", "docker/release/Dockerfile"]
+  },
+  {
+    "id": "F12",
+    "section_id": "context",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Algumas evidências do estado atual estão erradas ou misturam o que está no git com trabalho não commitado. (1) O socket 0660 do admin do Caddy (scripts/caddy.json.stub:2-3) só existe na árvore de trabalho, e o HEAD tem 127.0.0.1:2019. O install.sh de 1.704 linhas também é a árvore, e o HEAD tem 1.631. (2) Não estão no git o broker root por socket Unix com identidade por app (scripts/app-runtime/broker.cjs, /run/aioson/app-runtime.sock) nem apps/core/src/app-runtime/, que são a correção de SF-10 em andamento no canal-repositorio. O Problem diz 'mesmo usuário do sistema', que descreve o HEAD. A D2 aposenta esse isolamento feito para o PM2, e o padrão do broker é a mitigação natural do Risco 1 (socket do Docker equivale a root). (3) O A1 está mal descrito. O defeito era a chamada do painel sair sem Bearer e falhar em silêncio (.aioson/context/remediation-play-online-vps.md:249-262), e não uma rota aberta. O commit 760a35e (06/09) refez os vínculos com o Bearer do dono e as origens. (4) A tabela de decisões do dono é creditada ao SRC-001, mas está no SRC-003, que ficou metadata_only. 'Só ele cria e atualiza apps' só aparece no SRC-003, e o briefing restringiu a frase a 'desse canal'.",
+    "recommendation": "Marcar cada afirmação como HEAD ou árvore de trabalho. Citar o broker como candidato de mitigação do Risco 1 e acrescentar à Pergunta 17 que a D2 se sobrepõe ao isolamento em andamento. Trocar o A1, na PROM-30, no Tema 8 e no Risco 3, por 'conferir o fechamento do A1 no QA do auth-servico-embarcado'. Creditar as decisões às seções do SRC-001 que as trazem (§3, §4, §5, §8, §9, §10) e trocar 'só ele cria e atualiza apps desse canal' por 'o Play desktop lê e publica; o Play Online nunca chama o Play' (SRC-001 §4, SRC-002 §4).",
+    "evidence_refs": ["scripts/caddy.json.stub", "scripts/app-runtime/broker.cjs", ".aioson/context/remediation-play-online-vps.md", "plans/play-desktop-vps-bridge/requirements-from-play-desktop.md"]
+  },
+  {
+    "id": "F13",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "high",
+    "blocking": false,
+    "text": "Pergunta 17: bancos-gerenciados, canal-repositorio, play-vivo e play-online-refoundation estão in_progress e supõem PM2 e bancos instalados no sistema. O canal-repositorio está construindo agora um isolamento para o PM2 (broker root, identidade por app; ver F12) que a D2 aposenta. Isto não impede o PRD, mas decide a ordem do plano e quanto trabalho é refeito.",
+    "question": "Como seguem as features em andamento que supõem PM2?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "so-seguranca-agora",
+        "label": "Só segurança agora",
+        "description": "Nenhum trabalho novo sobre o PM2. Fecham-se só as pendências de segurança, que valem nos dois motores (SF-10, segredo do webhook, fechamento do A1). O resto pausa até o motor Docker existir.",
+        "impact": "Menos retrabalho. As features pausadas ficam paradas mais tempo.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/features.md"]
+      },
+      {
+        "id": "terminar-e-migrar",
+        "label": "Terminar e migrar depois",
+        "description": "Cada feature termina no motor atual, e tudo migra de uma vez quando o motor Docker chegar.",
+        "impact": "Entrega o que já está perto do fim, mas boa parte será refeita na migração.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/features.md"]
+  },
+  {
+    "id": "F14",
+    "section_id": "open-questions",
+    "category": "gap",
+    "severity": "high",
+    "blocking": false,
+    "text": "A forma de recuperar uma instalação pela metade, sugerida no scout, contradiz o contrato. O scout diz que o instalador reconhece a própria instalação incompleta pelo status.json. Mas o SRC-002 §3 item 3 manda o Play apagar o status.json antes de todo lançamento, e o Play desktop faz isso também nas novas tentativas (C:/dev/aioson-play/src-tauri/src/vps/install.rs:158). Ele também regrava o secrets.env inteiro a cada tentativa, com código de entrega novo se o anterior foi gasto (install_run.rs:263-297, 376-404). O scripts/uninstall.sh já existe no mundo PM2, então a Pergunta 14 não parte do zero.",
+    "question": "Como a pessoa recupera uma instalação que parou depois de o Docker ser instalado?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "marca-de-instalacao-incompleta",
+        "label": "Marca de instalação incompleta",
+        "description": "O instalador guarda o próprio andamento fora do status.json e grava uma marca de instalação incompleta, que a conferência de VPS limpa do Play aceita. Os segredos são aplicados de novo a cada tentativa, mesmo nas etapas que a retomada pula. O uninstall é refeito para o Docker.",
+        "impact": "'Tentar de novo' funciona mesmo se o Play perder o estado local. Muda o contrato dos dois lados.",
+        "recommended": true,
+        "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", "scripts/uninstall.sh"]
+      },
+      {
+        "id": "reinstalar-no-provedor",
+        "label": "Reinstalar a VPS no provedor",
+        "description": "Uma instalação pela metade só se resolve reinstalando a VPS no painel da hospedagem, e o Play explica como.",
+        "impact": "Sem mudança no contrato. A pessoa perde o que tinha na VPS e depende do painel do provedor.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-desktop-vps-bridge/expansion-scout.md"]
+  },
+  {
+    "id": "F15",
+    "section_id": "themes",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O Tema 9 cita a RULE-lpw-09 como a mesma fronteira, mas a regra também diz que, no Play Online, o direito ao app é conferido na instalação e na atualização, com códigos de recusa próprios (prd-licenca-por-workspace.md:98). Falta dizer se uma publicação 'Do Play' conta como instalação ou atualização sujeita a essa conferência. Se contar, ela precisa de uma chamada ao aioson.com e de um código no §6. Se não contar, um projeto derivado de um app pago do Catálogo pode entrar pelo 'Do Play' sem a conferência de licença.",
+    "question": "A publicação 'Do Play' confere direito de app no aioson.com?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "so-projetos-do-play",
+        "label": "Não; só projetos do Play",
+        "description": "O 'Do Play' só aceita projetos criados no Play (project_key draft:<uuid>), sem conferir direito de app aqui. A conferência do plano Pro fica no Play desktop, e a regra de direito do Catálogo continua só para o Catálogo.",
+        "impact": "Sem chamada nova ao aioson.com. O Play desktop precisa impedir que um app pago do Catálogo vire projeto publicável.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/done/licenca-por-workspace/prd-licenca-por-workspace.md"]
+      },
+      {
+        "id": "conferir-tambem",
+        "label": "Sim; conferir também",
+        "description": "Toda publicação 'Do Play' também confere o direito no aioson.com, como o Catálogo faz.",
+        "impact": "Fecha o desvio do lado do servidor. Acrescenta uma chamada, um código no §6 e uma dependência do aioson.com na hora de publicar.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/done/licenca-por-workspace/prd-licenca-por-workspace.md"]
+  },
+  {
+    "id": "F16",
+    "section_id": "sources",
+    "category": "ambiguity",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O seed está mal classificado. O contrato é a autoridade (SRC-002, 'o original manda'), e o SRC-001 §0 diz que este pacote o implementa. O contrato já fixa seed: true só na primeira publicação daquele app. A PROM-21 deixou esse limite de fora, e a Pergunta 12 é, na prática, uma proposta de mudar o contrato, e não uma decisão aberta da v1.",
+    "question": "Como fica a regra do seed na primeira entrega?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "como-no-contrato",
+        "label": "Como no contrato",
+        "description": "O seed roda só na primeira publicação de cada app. 'Antes de entrar em produção' fica registrado como mudança de contrato adiada.",
+        "impact": "Nada muda no contrato. Quem já publicou sem dados de teste não consegue mais pedi-los.",
+        "recommended": true,
+        "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md"]
+      },
+      {
+        "id": "ate-ter-dominio",
+        "label": "Até o app ter domínio",
+        "description": "O seed é aceito enquanto o app ainda não tem domínio, uma definição observável de 'antes de entrar em produção', como o dono disse.",
+        "impact": "Mais fiel à fala do dono. Muda o contrato dos dois lados, e rodar o seed sobre dados já existentes precisa de regra própria.",
+        "recommended": false,
+        "evidence_refs": ["plans/play-desktop-vps-bridge/requirements-from-play-desktop.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "Nos dois casos, a PROM-21 passa a trazer o limite escolhido.",
+    "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md"]
+  },
+  {
+    "id": "F17",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 11: o meta do POST /publish não traz as variáveis próprias do app, como chaves de pagamento ou de e-mail, e sem elas o app não passa na conferência de saúde. O dono decidiu que as configurações avançadas ficam no painel.",
+    "question": "Onde a pessoa define as variáveis de produção de um app 'Do Play'?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "painel-com-aviso-do-play",
+        "label": "No painel, com aviso do Play",
+        "description": "O painel guarda as variáveis de produção. Antes de publicar, a lista do que o app precisa avisa quais variáveis do .env.example estão faltando, e o Play abre o painel pelo túnel. Uma publicação nova nunca apaga o que foi ajustado no painel.",
+        "impact": "Segue a decisão do dono. A pessoa passa pelo painel na primeira vez, e as chaves de teste do computador não vão parar na VPS.",
+        "recommended": true,
+        "evidence_refs": ["plans/play-desktop-vps-bridge/requirements-from-play-desktop.md"]
+      },
+      {
+        "id": "enviadas-pelo-play",
+        "label": "Enviadas pelo Play",
+        "description": "O Play desktop manda as variáveis na publicação, a partir do cofre dele.",
+        "impact": "Menos passos para a pessoa. Muda o contrato, leva segredos por mais um caminho, e o painel e o Play podem divergir.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "primeira-pelo-play",
+        "label": "Na primeira vez pelo Play",
+        "description": "O Play manda as variáveis só na primeira publicação. Depois, o painel passa a mandar nelas.",
+        "impact": "Primeira publicação mais simples. Duas regras para explicar, e a mudança de contrato continua.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": ["researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md"]
+  },
+  {
+    "id": "F18",
+    "section_id": "open-questions",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 4: no modo hospedagem (play-online-cloud), o Play roda num contêiner sem acesso ao Docker, e o provisionador do hosting cria contêineres ao lado dele, como o MariaDB (apps/hosting/src/provisioner.ts, citado em bancos-gerenciados l.70). Na D2, o dono deixou o destino com o @product.",
+    "question": "O que acontece com o modo hospedagem nesta feature?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "fora-desta-feature",
+        "label": "Fica fora desta feature",
+        "description": "O modo hospedagem continua no motor atual até uma feature própria, e o PRD registra isso como exceção temporária à D2.",
+        "impact": "Esta feature não cresce. Dois motores convivem no produto, mas não na mesma máquina.",
+        "recommended": true,
+        "evidence_refs": [".aioson/briefings/bancos-gerenciados/briefings.md"]
+      },
+      {
+        "id": "conteineres-ao-lado",
+        "label": "Contêineres ao lado",
+        "description": "O provisionador do hosting passa a criar os contêineres dos apps de cada instância, como já faz com o MariaDB.",
+        "impact": "Um motor só em todo o produto. A feature cresce para o hosting e para o isolamento entre clientes.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/bancos-gerenciados/briefings.md"]
+      },
+      {
+        "id": "aposentar",
+        "label": "Aposentar",
+        "description": "O modo hospedagem é encerrado.",
+        "impact": "Menos superfície para manter. Desfaz uma feature entregue em 08/09.",
+        "recommended": false,
+        "evidence_refs": [".aioson/context/features.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/features.md"]
+  },
+  {
+    "id": "F19",
+    "section_id": "proposed-solution",
+    "category": "scope-suggestion",
+    "severity": "medium",
+    "blocking": false,
+    "text": "Pergunta 13 e o scout: manter a versão anterior do app no ar até a nova passar na conferência de saúde evita que uma publicação que falha derrube o site. O custo é dobrar a memória do app por alguns segundos numa VPS pequena. O contrato já tem app_failed_to_start, e a troca de rota pela API de admin do Caddy é barata.",
+    "question": "Como uma versão nova do app entra no ar?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "anterior-ate-a-nova-passar",
+        "label": "A anterior fica até a nova passar",
+        "description": "O contêiner novo sobe ao lado, passa na conferência de saúde, o proxy troca, e o antigo sai.",
+        "impact": "Uma publicação que falha não derruba o site. Depende da medição de memória da Pergunta 8 caber.",
+        "recommended": false,
+        "evidence_refs": [".aioson/briefings/play-desktop-vps-bridge/expansion-scout.md"]
+      },
+      {
+        "id": "parar-e-subir",
+        "label": "Parar e subir, com volta",
+        "description": "O contêiner antigo para, o novo sobe, e se a conferência falhar a imagem anterior volta sozinha.",
+        "impact": "Sem memória dobrada. O site fica fora do ar durante a troca e durante a volta.",
+        "recommended": false,
+        "evidence_refs": []
+      },
+      {
+        "id": "decidir-apos-medicao",
+        "label": "Decidir depois da medição",
+        "description": "O escopo fica como está: a publicação instala com conferência de saúde (PROM-20), e a forma da troca é decidida quando a medição de memória da Pergunta 8 existir.",
+        "impact": "Não compromete escopo sem saber se cabe. A forma da troca fica em aberto no PRD.",
+        "recommended": true,
+        "defers": true,
+        "evidence_refs": [".aioson/briefings/play-desktop-vps-bridge/briefings.md"]
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-desktop-vps-bridge/expansion-scout.md"]
+  },
+  {
+    "id": "F20",
+    "section_id": "identified-gaps",
+    "category": "gap",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O critério de sucesso não foi discutido, e o briefing só lista candidatos. Sem um critério, o QA não tem como dizer quando a ponte está pronta para leigos.",
+    "question": "Quais medidas dizem que a ponte está pronta?",
+    "selection_mode": "multiple",
+    "options": [
+      {
+        "id": "ttp-30-min",
+        "label": "Do Conectar ao site em 30 min",
+        "description": "Numa VPS de entrada, o tempo do 'Conectar' até o site abrir pelo domínio fica dentro do TTP de 30 minutos já fixado no projeto.",
+        "impact": "Mede a promessa principal. Exige uma VPS real.",
+        "recommended": true,
+        "evidence_refs": ["CLAUDE.md"]
+      },
+      {
+        "id": "sqlite-tres-atualizacoes",
+        "label": "SQLite sobrevive a 3 atualizações",
+        "description": "Um app com SQLite é publicado e atualizado três vezes, e os dados continuam lá.",
+        "impact": "Prova a promessa de dados, que é a perda mais cara.",
+        "recommended": true,
+        "evidence_refs": []
+      },
+      {
+        "id": "varredura-22-80-443",
+        "label": "Varredura externa só com 22, 80 e 443",
+        "description": "Uma varredura de portas de fora da VPS encontra só 22, 80 e 443 abertas, com apps, bancos e painel rodando.",
+        "impact": "Prova a proteção e o isolamento das portas dos contêineres (F1).",
+        "recommended": true,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/briefings/play-desktop-vps-bridge/briefings.md"]
+  },
+  {
+    "id": "F21",
+    "section_id": "identified-gaps",
+    "category": "pending-decision",
+    "severity": "medium",
+    "blocking": false,
+    "text": "O protótipo está sem decisão, e a aprovação recusa enquanto isso durar. As telas que a pessoa usa (conectar, instalar, publicar, Cloudflare) são do Play desktop, e o protótipo do vps-server-setup já está aprovado (C:/dev/aioson-play/.aioson/briefings/vps-server-setup/prototype-manifest.md, status: approved). Deste lado, as mudanças visíveis caem em telas que já existem: a origem 'Do Play' na lista e no detalhe do app, o painel fechado até haver domínio e o primeiro acesso sem /firstrun. Essas telas seguem .aioson/context/identity.md e as peles do painel.",
+    "question": "Este lado precisa de protótipo próprio?",
+    "selection_mode": "single",
+    "options": [
+      {
+        "id": "prototipo-nao-se-aplica",
+        "label": "Não se aplica deste lado",
+        "description": "O briefing registra prototype: not_applicable, com a evidência de que as telas da pessoa estão no protótipo aprovado do vps-server-setup e de que as mudanças daqui reusam telas existentes sob identity.md.",
+        "impact": "Libera a aprovação sem protótipo. As mudanças nas telas do painel ficam descritas no PRD e conferidas no QA contra as telas atuais.",
+        "recommended": true,
+        "evidence_refs": [".aioson/context/identity.md"]
+      },
+      {
+        "id": "prototipo-das-mudancas",
+        "label": "Protótipo das mudanças do painel",
+        "description": "O @refiner faz um protótipo curto das telas do painel que mudam: lista e detalhe do app com origem 'Do Play', painel fechado e primeiro acesso.",
+        "impact": "As mudanças visíveis ficam fixadas antes do PRD. Custa uma rodada de protótipo.",
+        "recommended": false,
+        "evidence_refs": []
+      }
+    ],
+    "selected_option_ids": [],
+    "rationale": "",
+    "evidence_refs": [".aioson/context/identity.md"]
+  }
+]

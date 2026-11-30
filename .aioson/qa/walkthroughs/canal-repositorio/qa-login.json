@@ -1,0 +1,16 @@
+{
+  "name": "qa-login",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    { "do": "goto", "url": "/login", "note": "QA scaffolding: opens a session in the dedicated CDP profile with the docker/dev-vps marketplace simulator's fixture account (not a real credential)." },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "wait", "ms": 6000 },
+    { "do": "goto", "url": "/repository" },
+    { "do": "expect", "url": "/repository" },
+    { "do": "snapshot", "max_lines": 40 }
+  ]
+}

@@ -1,0 +1,176 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:f5c3fbd3d72d0d294a6b512ec7f11a066a09a19f076f37bd1360dfafd0b975d6",
+  "feature_slug": "loja-e-operacao-no-vps",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+    "sha256": "bd3f25825aa4865788e38a85b296b25be1444638d419775502e1183567e537fe"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Enquadramento utilizável para o @refiner, sem bloqueio estrutural. Restam decisões do dono sobre isolamento, licença e suporte, e uma pesquisa sobre o pacote protegido que pode mudar a primeira etapa.",
+  "findings": [
+    {
+      "id": "REVIEW-LOJA-001",
+      "lens": "problem",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A contagem de 34 de 35 apps fora do VPS vem da pasta local e poderia ser lida como a situação da loja publicada.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Problema 1 e Pergunta 15 agora declaram o limite da medição."
+        },
+        {
+          "type": "code",
+          "path": "packages/shared/src/manifest/validator.ts",
+          "detail": "canInstallOnVps recusa manifest v1 e targets sem vps a partir da linha 108."
+        }
+      ],
+      "impact": "Sem essa ressalva, a dimensão do problema pareceria mais certa do que está.",
+      "recommendation": "Manter a ressalva e medir a loja publicada no refinamento.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "A proporção na loja publicada continua desconhecida."
+    },
+    {
+      "id": "REVIEW-LOJA-002",
+      "lens": "assumptions",
+      "status": "open",
+      "severity": "warning",
+      "description": "A direção recomendada supõe que um app publicado pela rota nova pode rodar num VPS, e isso não foi provado.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Problema 2, Risco 3 e Pergunta 2."
+        },
+        {
+          "type": "decision",
+          "detail": "aioson-com lib/store-runtime não usa vpsEligible; aioson-play commit 25340b07 substituiu o ZIP pelo pacote protegido em 01/11/2026; nenhuma menção ao formato em apps e packages deste repositório."
+        }
+      ],
+      "impact": "Se o pacote depender do runtime do desktop, a primeira etapa precisa de um formato para VPS e fica bem mais cara.",
+      "recommendation": "Ler lib/store-runtime e app_package no refinamento, antes do PRD.",
+      "alternatives": [
+        "Publicar um segundo artefato só para VPS."
+      ],
+      "confidence": "medium",
+      "owner": "refiner",
+      "residual_risk": "A estimativa da opção C pode mudar."
+    },
+    {
+      "id": "REVIEW-LOJA-003",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Abrir a loja por padrão aumenta o código de terceiros rodando com o mesmo usuário do painel.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Risco 1 e Pergunta 1."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/security-findings-canal-repositorio.json",
+          "detail": "SF-canal-repositorio-10 registra o usuário único do sistema, pendente de prova em runtime."
+        }
+      ],
+      "impact": "Um app malicioso instalado pelo Catálogo poderia ler o .env raiz e assumir o painel.",
+      "recommendation": "Isolar antes de abrir para terceiros, permitindo abrir já para apps oficiais e do próprio workspace.",
+      "alternatives": [
+        "Abrir a todos e aceitar o risco com revisão de publicação."
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Sem isolamento, a abertura depende da confiança nos publicadores."
+    },
+    {
+      "id": "REVIEW-LOJA-004",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O padrão ligado cria duas situações sem regra: a licença de um app pago no VPS e o dev desligar o VPS numa versão nova.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Tema 1 e Perguntas 16 e 17."
+        }
+      ],
+      "impact": "Sem regra, um app vendido para o desktop pode ser instalado no VPS, e um cliente pode ficar sem caminho de atualização.",
+      "recommendation": "Decidir a licença antes do PRD e manter a versão instalada funcionando quando o dev desligar o VPS.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Impacto comercial não medido."
+    },
+    {
+      "id": "REVIEW-LOJA-005",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Não está definido quem dá suporte quando um app da loja quebra no VPS do cliente.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Risco 2."
+        }
+      ],
+      "impact": "O cliente tende a culpar o Play, e o custo de suporte cai sobre quem não publicou o app.",
+      "recommendation": "Definir a responsabilidade junto com a verificação de compatibilidade.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Custo de suporte pode crescer com a abertura."
+    },
+    {
+      "id": "REVIEW-LOJA-006",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "As melhorias de operação poderiam virar paridade com o Dokploy.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Tema 7 e PROM-10 listam o que não trazer; a opção C entrega por etapas utilizáveis sozinhas."
+        }
+      ],
+      "impact": "Paridade por lista afastaria o produto da âncora de dois canais.",
+      "recommendation": "Manter as exclusões; o @product pode cortar qualquer etapa.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "O escopo total da opção C segue grande, por isso as etapas."
+    },
+    {
+      "id": "REVIEW-LOJA-007",
+      "lens": "user-value",
+      "status": "open",
+      "severity": "warning",
+      "description": "A meta de sucesso ainda não foi definida.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Lacuna de critério de sucesso e Pergunta 14."
+        }
+      ],
+      "impact": "Sem meta, não há como saber se abrir a loja cumpriu a promessa.",
+      "recommendation": "Escolher uma meta no refinamento entre os candidatos listados.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Priorização entre etapas fica sem critério objetivo."
+    }
+  ],
+  "completed_at": "2026-11-03T23:23:50.277Z"
+}

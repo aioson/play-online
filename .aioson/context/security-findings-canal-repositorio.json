@@ -1,0 +1,2397 @@
+{
+  "version": 2,
+  "feature_slug": "canal-repositorio",
+  "generated_at": "2026-11-03T23:05:20.233Z",
+  "review_contract": {
+    "review_id": "pentester-canal-repositorio-2026-11-03T22-58-39-309Z",
+    "run_id": "2026-11-03T22-58-39-309Z",
+    "scope_mode": "on_demand",
+    "runtime_mode": "local_static",
+    "target_mode": "app_target",
+    "target_profiles": [
+      "web",
+      "service"
+    ],
+    "scope_target": "paths",
+    "target_scope": "Canal Repositório: apps/panel/lib/install-actions.ts, apps/panel/lib/github-actions.ts, apps/panel/app/api/github/callback/route.ts, apps/panel/lib/github-client.ts, apps/panel/middleware.ts, apps/core/src/api/routers/apps.ts, apps/core/src/api/routers/deploy.ts, apps/core/src/lifecycle/deploy.ts, apps/core/src/lifecycle/runners/git-source-provider.ts, apps/core/src/lifecycle/runners/script-runner.ts, apps/core/src/pm2-wrapper/ecosystem-builder.ts, scripts/install.sh",
+    "report_mode": "none",
+    "review_depth": "focused",
+    "assurance_level": "ASVS-L2",
+    "allowed_targets": [
+      "workspace local",
+      "fixtures de teste",
+      "127.0.0.1"
+    ],
+    "forbidden_targets": [
+      "github.com",
+      "hosts públicos",
+      "qualquer VPS real"
+    ],
+    "attack_surfaces": [
+      "app_target_recon_attack_surface",
+      "app_target_config_deployment",
+      "app_target_ownership_idor",
+      "app_target_auth_rate_limit",
+      "app_target_session_csrf",
+      "app_target_injection_xss",
+      "app_target_secrets_crypto",
+      "app_target_insecure_design_race",
+      "app_target_integrity_supply_chain",
+      "app_target_logging_monitoring",
+      "app_target_error_exception",
+      "app_target_ssrf",
+      "app_target_api_realtime"
+    ],
+    "standards": [
+      {
+        "id": "owasp-top-10",
+        "version": "2025",
+        "source": "https://owasp.org/Top10/",
+        "checked_at": "2026-11-03T23:05:20.233Z"
+      }
+    ],
+    "tools": [
+      "leitura de código",
+      "vitest",
+      "git local"
+    ],
+    "authentication_mode": "none",
+    "identity_roles": [],
+    "evidence_policy": "safe-proof-only",
+    "findings_artifact_path": ".aioson/context/security-findings-canal-repositorio.json"
+  },
+  "allowed_fix_paths": [
+    "apps/panel/lib/install-actions.ts",
+    "apps/panel/app/api/github/callback/route.ts",
+    "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+    "apps/core/tests/pm2-wrapper/ecosystem-builder.test.ts",
+    "apps/panel/tests/lib/repository-channel-security.test.ts"
+  ],
+  "threat_surfaces": [
+    {
+      "id": "TS-01",
+      "type": "trust_boundary",
+      "title": "Código do app instalado contra segredos do painel",
+      "verification_status": "verified_static",
+      "evidence_refs": [
+        "SF-canal-repositorio-01",
+        "SF-canal-repositorio-02",
+        "SF-canal-repositorio-07",
+        "SF-canal-repositorio-08",
+        "SF-canal-repositorio-10"
+      ],
+      "findings": [
+        "SF-canal-repositorio-01",
+        "SF-canal-repositorio-02",
+        "SF-canal-repositorio-07",
+        "SF-canal-repositorio-08",
+        "SF-canal-repositorio-10"
+      ]
+    },
+    {
+      "id": "TS-02",
+      "type": "entry_point",
+      "title": "Entradas do fluxo OAuth e das ações de conexão",
+      "verification_status": "verified_static",
+      "evidence_refs": [
+        "SF-canal-repositorio-04",
+        "SF-canal-repositorio-05",
+        "SF-canal-repositorio-06"
+      ],
+      "findings": [
+        "SF-canal-repositorio-04",
+        "SF-canal-repositorio-05",
+        "SF-canal-repositorio-06"
+      ]
+    },
+    {
+      "id": "TS-03",
+      "type": "data_flow",
+      "title": "Token do GitHub do callback ao transporte Git",
+      "verification_status": "verified_static",
+      "evidence_refs": [
+        "SF-canal-repositorio-03",
+        "SF-canal-repositorio-08",
+        "SF-canal-repositorio-09",
+        "SF-canal-repositorio-12"
+      ],
+      "findings": [
+        "SF-canal-repositorio-03",
+        "SF-canal-repositorio-08",
+        "SF-canal-repositorio-09",
+        "SF-canal-repositorio-12"
+      ]
+    }
+  ],
+  "coverage": [
+    {
+      "control_id": "A01:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Broken Access Control",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/app/api/github/callback/route.ts",
+        "apps/panel/lib/github-actions.ts",
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Checagem de sessão rastreada em cada entrada do canal; installFromGitHub tem, callback e github-actions não"
+      ],
+      "surface_ids": [
+        "app_target_ownership_idor",
+        "TS-02"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-03",
+        "SF-canal-repositorio-04",
+        "SF-canal-repositorio-06",
+        "SF-canal-repositorio-07",
+        "SF-canal-repositorio-12"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A02:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Security Misconfiguration",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+        "scripts/install.sh",
+        "scripts/systemd/aioson-play-online.service"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Ambiente dos serviços e usuário de execução lidos no instalador"
+      ],
+      "surface_ids": [
+        "app_target_config_deployment"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-01",
+        "SF-canal-repositorio-02",
+        "SF-canal-repositorio-10",
+        "SF-canal-repositorio-13"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A03:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Software Supply Chain Failures",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_integrity_supply_chain"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Nenhuma análise de dependências foi rodada nesta passagem. Instalar código de um repositório é a função do canal; o risco foi tratado pela fronteira de ambiente.",
+      "limitations": [
+        "Sem SCA"
+      ]
+    },
+    {
+      "control_id": "A04:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Cryptographic Failures",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/app/api/github/callback/route.ts",
+        "apps/core/prisma/schema.prisma"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Ciclo do token do GitHub rastreado do callback ao clone"
+      ],
+      "surface_ids": [
+        "app_target_secrets_crypto",
+        "TS-03"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-02",
+        "SF-canal-repositorio-03",
+        "SF-canal-repositorio-08",
+        "SF-canal-repositorio-09"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A05:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Injection",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Argumentos do git rastreados até o execFile; slug passa por regex e checagem de relative"
+      ],
+      "surface_ids": [
+        "app_target_injection_xss"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-14",
+        "SF-canal-repositorio-15"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A06:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Insecure Design",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Fronteira entre o app e o painel rastreada"
+      ],
+      "surface_ids": [
+        "app_target_insecure_design_race",
+        "TS-01"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-07",
+        "SF-canal-repositorio-10",
+        "SF-canal-repositorio-17",
+        "SF-canal-repositorio-18"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A07:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Authentication Failures",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/app/api/github/callback/route.ts",
+        "apps/panel/middleware.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Fluxo OAuth lido por inteiro; sem sessão e sem state"
+      ],
+      "surface_ids": [
+        "app_target_auth_rate_limit"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-04",
+        "SF-canal-repositorio-05"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A08:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Software or Data Integrity Failures",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_integrity_supply_chain"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "O canal Repositório não verifica artefato por desenho, e o caminho assinado de /api/deliveries ficou fora deste escopo.",
+      "limitations": []
+    },
+    {
+      "control_id": "A09:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Security Logging and Alerting Failures",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Auditoria da instalação lida; o token não entra nela, mas o repoUrl bruto entra"
+      ],
+      "surface_ids": [
+        "app_target_logging_monitoring"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-11",
+        "SF-canal-repositorio-16"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "A10:2025",
+      "standard": "OWASP Top 10:2025",
+      "title": "Mishandling of Exceptional Conditions",
+      "status": "not_tested",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "sanitizeCommandError remove o token das mensagens"
+      ],
+      "surface_ids": [
+        "app_target_error_exception"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Limpeza após falha parcial não foi forçada em execução real. O bench docker/dev-vps não estava no ar e o escopo é estático.",
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-INFO",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Information Gathering",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/api/routers/apps.ts",
+        "apps/panel/components/features/GitHubInstallForm.tsx"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "Entradas do canal inventariadas: action, callback, router deploy e router apps"
+      ],
+      "surface_ids": [
+        "app_target_recon_attack_surface"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-18"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-CONF",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Configuration and Deployment",
+      "status": "finding",
+      "tested_paths": [
+        "scripts/install.sh"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_config_deployment"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-10",
+        "SF-canal-repositorio-13"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-IDNT",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Identity Management",
+      "status": "not_applicable",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [],
+      "finding_ids": [],
+      "not_applicable_reason": "O canal não cria contas. A identidade do painel vem da sessão do dono, tratada em outra feature.",
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-ATHN",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Authentication",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/app/api/github/callback/route.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_auth_rate_limit"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-04"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-ATHZ",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Authorization",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/github-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_ownership_idor"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-06"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": [
+        "Sem segunda identidade para testar co-administrador"
+      ]
+    },
+    {
+      "control_id": "WSTG-SESS",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Session Management",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/app/api/github/callback/route.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_session_csrf"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-05"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-INPV",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Input Validation",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_injection_xss"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-14",
+        "SF-canal-repositorio-15"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-ERRH",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Error Handling",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_error_exception"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "O bench docker/dev-vps não estava no ar e o escopo é estático.",
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-CRYP",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Cryptography",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/prisma/schema.prisma"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_secrets_crypto"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-09"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-BUSL",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Business Logic",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_insecure_design_race"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-17"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-CLNT",
+      "standard": "OWASP WSTG v4.2",
+      "title": "Client-side",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Sem navegador nesta passagem. O bench docker/dev-vps não estava no ar e o escopo é estático.",
+      "limitations": []
+    },
+    {
+      "control_id": "WSTG-APIT",
+      "standard": "OWASP WSTG v4.2",
+      "title": "API Testing",
+      "status": "not_tested",
+      "tested_paths": [
+        "apps/core/src/api/routers/deploy.ts",
+        "apps/core/src/api/routers/apps.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Routers lidos, mas sem chamadas reais. O bench docker/dev-vps não estava no ar e o escopo é estático.",
+      "limitations": []
+    },
+    {
+      "control_id": "API1:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Object Level Authorization",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_ownership_idor"
+      ],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Sem segunda identidade disponível.",
+      "limitations": []
+    },
+    {
+      "control_id": "API2:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Authentication",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/app/api/github/callback/route.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_api_realtime"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-04"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API3:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Object Property Level Authorization",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Sem segunda identidade disponível.",
+      "limitations": []
+    },
+    {
+      "control_id": "API4:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Unrestricted Resource Consumption",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Limites do callback não foram exercitados. O bench docker/dev-vps não estava no ar e o escopo é estático.",
+      "limitations": []
+    },
+    {
+      "control_id": "API5:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Broken Function Level Authorization",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/github-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_ownership_idor"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-06"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API6:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Unrestricted Access to Sensitive Business Flows",
+      "status": "not_tested",
+      "tested_paths": [],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "O bench docker/dev-vps não estava no ar e o escopo é estático.",
+      "limitations": []
+    },
+    {
+      "control_id": "API7:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Server Side Request Forgery",
+      "status": "finding",
+      "tested_paths": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_ssrf"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-14"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API8:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Security Misconfiguration",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/pm2-wrapper/ecosystem-builder.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_config_deployment"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-02",
+        "SF-canal-repositorio-10"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API9:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Improper Inventory Management",
+      "status": "finding",
+      "tested_paths": [
+        "apps/core/src/api/routers/apps.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [],
+      "surface_ids": [
+        "app_target_recon_attack_surface"
+      ],
+      "finding_ids": [
+        "SF-canal-repositorio-18"
+      ],
+      "not_applicable_reason": null,
+      "not_tested_reason": null,
+      "limitations": []
+    },
+    {
+      "control_id": "API10:2023",
+      "standard": "OWASP API Security Top 10:2023",
+      "title": "Unsafe Consumption of APIs",
+      "status": "not_tested",
+      "tested_paths": [
+        "apps/panel/app/api/github/callback/route.ts"
+      ],
+      "tested_endpoints": [],
+      "evidence": [
+        "A resposta de /user do GitHub é aceita sem validar o status"
+      ],
+      "surface_ids": [],
+      "finding_ids": [],
+      "not_applicable_reason": null,
+      "not_tested_reason": "Falhas da API do GitHub não foram simuladas nesta passagem. O bench docker/dev-vps não estava no ar e o escopo é estático.",
+      "limitations": []
+    }
+  ],
+  "findings": [
+    {
+      "id": "SF-canal-repositorio-01",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_secrets_crypto",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "pentester",
+      "title": "Scripts de instalação e o app do canal Repositório herdam o ambiente inteiro do painel",
+      "hypothesis": "Todo comando de build e o processo do app recebem process.env do painel, que carrega os segredos do arquivo .env raiz.",
+      "preconditions": [
+        "Sessão válida no painel",
+        "Um repositório com script de instalação ou o próprio app em execução"
+      ],
+      "reproduction_steps": [
+        "Definir um marcador sintético em INTERNAL_API_SECRET no teste",
+        "Executar installFromGitHub com o executor simulado",
+        "Inspecionar o env entregue a cada comando e ao spawn do app"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:282 runCommand usa { ...process.env, ...env }",
+        "apps/panel/lib/install-actions.ts:305 startAppProcess usa { ...process.env, ...env, PORT }",
+        "scripts/install.sh:1313 o serviço do painel carrega EnvironmentFile=$ROOT/.env",
+        "apps/panel/lib/auth-actions.ts:595 confirma INTERNAL_API_SECRET no ambiente do painel"
+      ],
+      "impact": "Código de terceiros (dependência npm, script de postinstall ou o próprio app) lê o segredo raiz, do qual derivam sessões e cifragem, e o client secret do GitHub.",
+      "attack_path": "Dependência maliciosa no repositório instalado -> lê process.env durante npm install -> obtém INTERNAL_API_SECRET -> chama a API interna em 127.0.0.1 como o painel.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Entregar aos processos filhos apenas uma allowlist de variáveis de ferramenta, mais as do próprio app.",
+      "owasp_top_10_ids": [
+        "A02:2025",
+        "A04:2025"
+      ],
+      "cwe_ids": [
+        "CWE-668"
+      ],
+      "remediation": {
+        "status": "applied_pending_qa",
+        "summary": "Os processos filhos da instalação pelo Repositório agora recebem uma allowlist de variáveis de ferramenta, mais as do próprio app. O git clone também passou a usar esse ambiente, com GIT_TERMINAL_PROMPT=0.",
+        "changed_paths": [
+          "apps/panel/lib/install-actions.ts",
+          "apps/panel/tests/lib/repository-channel-security.test.ts"
+        ],
+        "tests": [
+          "pnpm --filter ./apps/panel test — PASS, 1168 testes",
+          "pnpm typecheck — PASS"
+        ],
+        "reprobe": [
+          "Com a versão vulnerável de install-actions.ts o teste falha; com a correção, nenhum comando de build, git ou spawn do app recebe INTERNAL_API_SECRET, GITHUB_CLIENT_SECRET, DELIVERY_WEBHOOK_SECRET ou DATABASE_URL do painel, e PATH continua presente."
+        ]
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:18:15.414Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Revalidado depois do pacote, com instalação pelo botão real.",
+        "evidence": [
+          "qa-recheck-install: os três estágios da sonda sem nenhuma chave da lista, agora com AIOSON_GIT_TOKEN, PLAY_PROVISION_TOKEN e HOSTING_API_KEY incluídas. PATH, HOME e PORT presentes.",
+          "bench/env-crosscheck.mjs compara os nomes recebidos com todas as chaves do .env raiz: só DATABASE_URL (a do app, SF-07) e NODE_EXTRA_CA_CERTS."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-02",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_secrets_crypto",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "INTERNAL_API_SECRET chega a apps e comandos do core, inclusive do Catálogo",
+      "hypothesis": "A lista PLAY_ONLY_ENV_KEYS só cobre DATABASE_URL e PLAY_DB_ADMIN_URL, e o resto do ambiente do core passa para PM2 e para os comandos dos apps.",
+      "preconditions": [
+        "Um app instalado por qualquer canal"
+      ],
+      "reproduction_steps": [
+        "Definir um marcador sintético em INTERNAL_API_SECRET",
+        "Rodar um processo filho real por ExecFileScriptRunner",
+        "Conferir se o filho enxerga a variável"
+      ],
+      "evidence": [
+        "apps/core/src/pm2-wrapper/ecosystem-builder.ts:91 PLAY_ONLY_ENV_KEYS com duas chaves",
+        "apps/core/src/pm2-wrapper/ecosystem-builder.ts:96-103 comentário registra que o PM2 herda o ambiente de quem chama pm2.start",
+        "apps/core/src/lifecycle/runners/script-runner.ts:29-33 inheritedEnv só remove essas chaves",
+        "scripts/systemd/aioson-play-online.service:23 o core carrega o .env raiz"
+      ],
+      "impact": "Todo app, inclusive os de terceiros do Catálogo, recebe a credencial que autentica a API interna do painel.",
+      "attack_path": "App instalado -> lê process.env -> usa INTERNAL_API_SECRET no header interno -> chama 127.0.0.1:5181 com poder de administrador do painel.",
+      "affected_artifacts": [
+        "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+        "apps/core/src/lifecycle/runners/script-runner.ts"
+      ],
+      "suggested_fix": "Incluir os segredos do Play na lista e fazê-los valer também no shadow do ecosystem. A médio prazo, trocar a lista negativa por allowlist.",
+      "owasp_top_10_ids": [
+        "A02:2025",
+        "A04:2025"
+      ],
+      "cwe_ids": [
+        "CWE-668"
+      ],
+      "remediation": {
+        "status": "applied_pending_qa",
+        "summary": "INTERNAL_API_SECRET, GITHUB_CLIENT_SECRET, DELIVERY_WEBHOOK_SECRET e PLAY_TENANT_SERVICE_TOKEN entraram em PLAY_ONLY_ENV_KEYS. Saem dos comandos que o core roda para um app e ficam vazios no ecosystem do PM2, preservando um valor próprio do app. A correção vale também para o Catálogo.",
+        "changed_paths": [
+          "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+          "apps/core/tests/pm2-wrapper/ecosystem-builder.test.ts"
+        ],
+        "tests": [
+          "pnpm --filter ./apps/core test — PASS, 1741 testes e 54 pulados",
+          "pnpm typecheck — PASS"
+        ],
+        "reprobe": [
+          "Processo filho real por ExecFileScriptRunner: com a versão vulnerável ele recebia os marcadores sintéticos; com a correção recebe null para os quatro e continua herdando as demais variáveis.",
+          "Ecosystem gerado contém os quatro valores vazios. O efeito num daemon PM2 real não foi exercitado: bench fora do ar, fica para o QA."
+        ]
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:18:15.414Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução refeita com processos mais fiéis que os do pacote: cada um herda o .env raiz inteiro, com o ecosystem antigo no disco.",
+        "evidence": [
+          "bench/qa-old-process.sh upgrade. Antes: INTERNAL_API_SECRET, GITHUB_CLIENT_SECRET, DELIVERY_WEBHOOK_SECRET e PLAY_PROBE_TOKEN iguais à raiz em flow-deck, bg-probe, no worker e em db-probe.",
+          "Depois do restart do core: EMPTY nos processos no ar, com pids novos. Dois novos registros de auditoria só com nomes de chave, 0 linhas com o valor do segredo. db-probe, parado pelo dono, segue parado.",
+          "Segundo boot: mesmos pids e 0 registros novos. apps.restart segue EMPTY. apps.start em db-probe: EMPTY, DATABASE_URL própria preservada e http=200.",
+          "Cruzamento completo: 17 chaves do .env raiz chegam aos apps, nenhuma delas é segredo (portas, URLs internas, domínio, versão, GITHUB_CLIENT_ID). No npm ci do executor do core, os segredos seguem ABSENT.",
+          "Reboot real (docker restart): os 4 processos do PM2 sobem EMPTY e http=200.",
+          "Worker mantido parado pelo dono segue parado depois de stop + start do app e volta EMPTY quando religado. Botões reais Parar, Iniciar e Reiniciar em flow-deck: qa-recheck-lifecycle 12/12."
+        ],
+        "limits": [
+          "HOSTING_API_KEY e PLAY_PROVISION_TOKEN só têm prova unitária: nenhum bench hospedado. A correção foi escrita nesta mesma sessão de QA, por isso a reprodução não reaproveitou o roteiro do @dev."
+        ]
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": ".aioson/context/qa-report-canal-repositorio.md#correction-packet",
+        "summary": "F2a: no boot, o core reescreve o ecosystem de cada app e faz stop + start dos que ainda carregam uma chave Play-only, por lista de nomes vinda do PM2. F2b: PLAY_PROBE_TOKEN, PLAY_PROVISION_TOKEN e HOSTING_API_KEY entraram em PLAY_ONLY_ENV_KEYS, e um teste cruza a lista com o que os instaladores gravam. App parado durante o upgrade: LifecycleRestart.start deixou de usar pm2 restart, que devolvia o ambiente antigo, e agora sobe pelo ecosystem.",
+        "changed_paths": [
+          "apps/core/src/lifecycle/repair-installed-apps.ts",
+          "apps/core/src/api/server-boot.ts",
+          "apps/core/src/pm2-wrapper/client.ts",
+          "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+          "apps/core/tests/lifecycle/repair-installed-apps.test.ts",
+          "apps/core/tests/pm2-wrapper/ecosystem-builder.test.ts",
+          "apps/core/src/lifecycle/restart.ts",
+          "apps/core/src/api/services.ts",
+          "apps/core/tests/lifecycle/restart.test.ts",
+          "apps/core/tests/api/services-composition.test.ts"
+        ],
+        "evidence": [
+          "Bench antes: bg-probe e o worker com INTERNAL_API_SECRET=SAME_AS_ROOT. Depois do primeiro boot: EMPTY nos dois, apps em 200, auditoria com o nome da chave.",
+          "flow-deck e db-probe não reiniciaram: mesmo pid.",
+          "Segundo boot: nenhuma linha nova de auditoria e mesmo pid. apps.restart depois do upgrade: segue EMPTY.",
+          "pm2 delete db-probe + apps.env.set com restart: PLAY_PROBE_TOKEN=EMPTY, com a chave no .env raiz.",
+          "App parado no upgrade, com bench/stopped-leak.sh e valor sintético. Antes da correção: o boot não mexe no app parado e apps.start devolve o processo com pm2_env.INTERNAL_API_SECRET=SET e OWN_VALUE no ambiente real. Depois: EMPTY em db-probe, em bg-probe e no worker, com http=200 e status running; um segundo boot mantém os mesmos pids.",
+          "Ciclo normal em flow-deck, app limpo: stop derruba a porta, start volta a 200 com o PORT do ecosystem, restart responde ok. apps.restart em db-probe e bg-probe segue EMPTY.",
+          "Reboot real, com docker restart do container: os serviços de boot religam os 4 processos, todos com EMPTY e http=200."
+        ],
+        "limits": [
+          "App do canal Repositório fica fora do PM2 e sem ecosystem (SF-11): o reparo não alcança o processo dele.",
+          "HOSTING_API_KEY e PLAY_PROVISION_TOKEN só têm prova unitária: nenhum bench hospedado foi usado.",
+          "SF-10 segue aberto: um app hostil ainda lê o .env raiz.",
+          "A API do core foi chamada como o painel chama; o botão do painel não foi clicado. Nada no painel mudou nesta parte."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-03",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_secrets_crypto",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "pentester",
+      "title": "Token do GitHub do dono é enviado a qualquer host https informado no repoUrl",
+      "hypothesis": "injectToken coloca o token na URL de qualquer endereço https, e a Server Action aceita repoUrl livre mesmo que a tela só ofereça repositórios do GitHub.",
+      "preconditions": [
+        "Sessão válida no painel, inclusive de co-administrador",
+        "Um GitHub conectado pelo dono"
+      ],
+      "reproduction_steps": [
+        "Chamar installFromGitHub com host sintético diferente de github.com",
+        "Inspecionar a URL entregue ao git clone no executor simulado"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:495-497 injectToken só testa o prefixo https://",
+        "apps/panel/lib/install-actions.ts:71 a URL com token vai para o git clone",
+        "apps/panel/components/features/GitHubRepoList.tsx:44 a tela só monta URLs de github.com, mas o servidor não impõe isso"
+      ],
+      "impact": "O token tem escopo repo. Quem o recebe acessa todos os repositórios privados do dono.",
+      "attack_path": "Co-administrador ou URL enganosa -> repoUrl aponta para servidor do atacante -> git envia o token na autenticação -> atacante lê os repositórios privados do dono.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Injetar o token apenas quando o host for exatamente github.com.",
+      "owasp_top_10_ids": [
+        "A01:2025",
+        "A04:2025"
+      ],
+      "cwe_ids": [
+        "CWE-522"
+      ],
+      "remediation": {
+        "status": "applied_pending_qa",
+        "summary": "injectToken só coloca o token quando o protocolo é https e o host é exatamente github.com. Valores com formato de opção, espaço ou caractere de controle são recusados antes do git, e o clone usa o separador --.",
+        "changed_paths": [
+          "apps/panel/lib/install-actions.ts",
+          "apps/panel/tests/lib/repository-channel-security.test.ts"
+        ],
+        "tests": [
+          "pnpm --filter ./apps/panel test — PASS, 1168 testes",
+          "pnpm typecheck — PASS"
+        ],
+        "reprobe": [
+          "Com a versão vulnerável o teste falha; com a correção o token não aparece nos argumentos do git para host diferente, subdomínio parecido, github.com no caminho, github.com no userinfo, outra porta ou http, e continua aparecendo para github.com."
+        ]
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:18:15.414Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Revalidado com o helper novo, inclusive um caso que o parser do painel classifica errado.",
+        "evidence": [
+          "bench/qa-hostile-install.sh: evil.test só auth none. github.com@evil.test e github.com\\@evil.test chegam com senha vazia (sha e3b0c44298fc, o sha da string vazia), sem token. Isso fecha o limite do primeiro relatório.",
+          "No caso da barra invertida, o painel entende host=github.com e o git conecta em evil.test. Quem segura é o helper restrito pelo próprio git: o token não sai.",
+          "10 URLs em git credential fill real: responde só para github.com (com variação de caixa e :443); mudo para evil.test, sufixo, subdomínio, api.github.com, :8443 e http.",
+          "Nenhuma resposta do painel contém o token."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-04",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_auth_rate_limit",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "pentester",
+      "title": "Callback OAuth do GitHub grava a conexão ativa sem exigir sessão do dono",
+      "hypothesis": "GET /api/github/callback troca o code e grava a conta como ativa para qualquer requisição anônima.",
+      "preconditions": [
+        "Canal Repositório ligado",
+        "Um code válido obtido pelo atacante no mesmo OAuth App"
+      ],
+      "reproduction_steps": [
+        "Chamar o handler sem cookie de sessão, com code sintético e fetch simulado",
+        "Verificar se houve troca de token e escrita em github_connections"
+      ],
+      "evidence": [
+        "apps/panel/app/api/github/callback/route.ts:8-23 nenhuma checagem de sessão",
+        "apps/panel/app/api/github/callback/route.ts:65-81 desativa as outras contas e grava a nova como ativa",
+        "apps/panel/middleware.ts:6-22 o middleware só trata idioma, e o matcher exclui /api",
+        "apps/panel/app/api/dumps/download/route.ts:18-21 rota vizinha aplica o padrão correto"
+      ],
+      "impact": "Sem entrar no painel, um atacante troca a conta GitHub ativa pela dele. A lista de repositórios e as instalações seguintes passam a usar a conta dele.",
+      "attack_path": "Atacante autoriza o OAuth App na própria conta -> entrega o code ao callback sem sessão -> conta dele vira a ativa -> dono instala um repositório listado -> código do atacante roda no VPS.",
+      "affected_artifacts": [
+        "apps/panel/app/api/github/callback/route.ts"
+      ],
+      "affected_endpoints": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:3003/api/github/callback"
+        }
+      ],
+      "suggested_fix": "Exigir sessão ativa do dono antes de ler o code, como em apps/panel/app/api/dumps/download/route.ts.",
+      "owasp_top_10_ids": [
+        "A01:2025",
+        "A07:2025"
+      ],
+      "cwe_ids": [
+        "CWE-306"
+      ],
+      "remediation": {
+        "status": "applied_pending_qa",
+        "summary": "O callback OAuth exige sessão ativa do dono antes de ler o code, no mesmo padrão de apps/panel/app/api/dumps/download/route.ts. Sem ela, redireciona para /login.",
+        "changed_paths": [
+          "apps/panel/app/api/github/callback/route.ts",
+          "apps/panel/tests/lib/repository-channel-security.test.ts"
+        ],
+        "tests": [
+          "pnpm --filter ./apps/panel test — PASS, 1168 testes",
+          "pnpm typecheck — PASS"
+        ],
+        "reprobe": [
+          "Handler real chamado com NextRequest: com a versão vulnerável ele trocava o code e gravava a conexão sem sessão; com a correção, sem cookie ou com sessão expirada, redireciona para /login sem chamar o GitHub nem gravar nada. Com o dono, grava normalmente.",
+          "O retorno real do GitHub com o cookie no host do painel não foi exercitado: bench fora do ar, fica para o QA."
+        ]
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:18:15.414Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Revalidado, inclusive com sessão real expirada no banco.",
+        "evidence": [
+          "bench/qa-oauth-matrix.sh, anônimo: callback e connect respondem 307 para /login, com 0 trocas no GitHub.",
+          "bench/qa-expired-session.sh: cookie real com a sessão expirada no banco, 0 trocas e contas inalteradas."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-05",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "review",
+      "safe_to_reproduce": true,
+      "surface": "app_target_session_csrf",
+      "severity": "medium",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Fluxo OAuth do GitHub não usa o parâmetro state",
+      "hypothesis": "Mesmo com sessão exigida, um link com code do atacante aberto pelo dono logado vincula a conta do atacante.",
+      "preconditions": [
+        "Dono logado abre um link preparado",
+        "O cookie SameSite=Lax acompanha a navegação de topo"
+      ],
+      "reproduction_steps": [
+        "Conferir que o link de autorização não leva state",
+        "Conferir que o callback não compara nenhum state"
+      ],
+      "evidence": [
+        "apps/panel/app/(panel)/repository/page.tsx:65 link de autorização sem state",
+        "apps/panel/app/api/github/callback/route.ts:16 só lê code"
+      ],
+      "impact": "Vínculo forçado da conta do atacante mesmo depois da checagem de sessão de SF-canal-repositorio-04.",
+      "affected_artifacts": [
+        "apps/panel/app/(panel)/repository/page.tsx",
+        "apps/panel/app/api/github/callback/route.ts"
+      ],
+      "suggested_fix": "Gerar state aleatório numa rota própria, guardá-lo em cookie HttpOnly de curta duração e exigir igualdade no callback.",
+      "owasp_top_10_ids": [
+        "A07:2025"
+      ],
+      "cwe_ids": [
+        "CWE-352"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Exige uma rota nova de início do OAuth e mudança na página, fora do teto de 3 arquivos. Próxima ação: @dev cria a rota, grava o state e compara no callback."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:18:15.414Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução do pacote refeita no navegador real e ampliada com uma matriz hostil.",
+        "evidence": [
+          "qa-recheck-oauth 23/23: o retorno do dono grava qa-owner; o link com code do atacante e o link com state próprio do atacante são recusados, com aviso na tela. fake.log: 1 authorize e 1 troca, só do dono.",
+          "Matriz com a sessão do dono: replay, state errado do mesmo tamanho, state certo depois de uma recusa, sem state, state curto, state multibyte e sem cookie: todos recusados com 0 trocas, sem erro 500.",
+          "Cookie: HttpOnly, Secure, SameSite=lax, Path=/api/github, Max-Age=600, sem Domain, state de 64 hex. O dono que nega no GitHub volta com error=no_code."
+        ]
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": ".aioson/context/qa-report-canal-repositorio.md#correction-packet",
+        "summary": "O link de conexão passa por /api/github/connect, que grava um state aleatório em cookie HttpOnly, SameSite=Lax, com escopo /api/github e 10 minutos. O callback compara em tempo constante antes de ler o code, e o cookie só serve uma vez.",
+        "changed_paths": [
+          "apps/panel/lib/github-oauth.ts",
+          "apps/panel/app/api/github/connect/route.ts",
+          "apps/panel/app/api/github/callback/route.ts",
+          "apps/panel/app/(panel)/repository/page.tsx",
+          "apps/panel/i18n/messages/pt-BR.json",
+          "apps/panel/i18n/messages/en.json",
+          "apps/panel/tests/lib/repository-channel-security.test.ts"
+        ],
+        "evidence": [
+          "dev-oauth-state.json: 17/17. O retorno cross-site do dono grava qa-owner; o link preparado em outro site com code=attacker-1 é recusado, com aviso na tela.",
+          "fake.log: um oauthExchange por rodada, do dono. O code do atacante não chegou ao token endpoint."
+        ],
+        "limits": [
+          "O GitHub real não foi contatado: o bench usa o servidor falso, que ecoa o state como o GitHub."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-06",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "review",
+      "safe_to_reproduce": true,
+      "surface": "app_target_ownership_idor",
+      "severity": "medium",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Ações de desconectar e trocar conta do GitHub rodam sem checagem de sessão",
+      "hypothesis": "disconnectGitHubAction e switchGitHubAccountAction são Server Actions públicas e não verificam quem chama.",
+      "preconditions": [
+        "Conhecer o id da Server Action, presente no bundle do cliente da página",
+        "Conhecer o login da conta"
+      ],
+      "reproduction_steps": [
+        "Chamar a action em teste sem sessão",
+        "Observar a chamada a disconnectGitHub"
+      ],
+      "evidence": [
+        "apps/panel/lib/github-actions.ts:6-20 nenhuma chamada a getSession",
+        "apps/panel/lib/background-actions.ts:15-27 outras actions aplicam requireOwner"
+      ],
+      "impact": "Um anônimo que conheça o id da action remove ou troca a conexão GitHub e interrompe os deploys. Não obtém o token.",
+      "affected_artifacts": [
+        "apps/panel/lib/github-actions.ts"
+      ],
+      "suggested_fix": "Chamar requireOwner no início das duas actions.",
+      "owasp_top_10_ids": [
+        "A01:2025"
+      ],
+      "cwe_ids": [
+        "CWE-306"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "A correção tem duas linhas, mas o arquivo excederia o teto de 3 arquivos de comportamento, ocupado pelos achados altos. Próxima ação: @dev adiciona requireOwner e um teste negativo."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:18:15.414Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução do pacote refeita, e os controles reais do dono seguem funcionando.",
+        "evidence": [
+          "bench/qa-actions-anon.sh: POST sem cookie e com cookie forjado, troca e desconexão: 303 para /login, contas inalteradas. Antes da correção, o mesmo POST trocava e apagava contas.",
+          "bench/qa-expired-session.sh: com a sessão expirada, o mesmo resultado.",
+          "qa-recheck-accounts 15/15: o dono troca de conta e desconecta pelos botões reais."
+        ],
+        "limits": [
+          "Uma só identidade: co-administrador contra dono segue sem teste."
+        ]
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": ".aioson/context/qa-report-canal-repositorio.md#correction-packet",
+        "summary": "disconnectGitHubAction e switchGitHubAccountAction exigem sessão ativa do dono antes de tocar em qualquer conta.",
+        "changed_paths": [
+          "apps/panel/lib/github-actions.ts",
+          "apps/panel/tests/lib/repository-channel-security.test.ts"
+        ],
+        "evidence": [
+          "Reprodução do pacote, curl anônimo com $ACTION_ID_: troca e desconexão terminam em 303 para /login, e github_connections não muda."
+        ],
+        "limits": [
+          "Uma só identidade: co-administrador contra dono segue sem teste."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-07",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_insecure_design_race",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "App do canal Repositório recebe o usuário e a senha do banco do próprio Play",
+      "hypothesis": "createAppDatabase reaproveita as credenciais do painel na DATABASE_URL gravada no .env do app.",
+      "preconditions": [
+        "Instalação pelo canal Repositório com banco criado pelo Play"
+      ],
+      "reproduction_steps": [
+        "Instalar um repositório sintético no bench",
+        "Comparar o usuário da DATABASE_URL do app com o do .env raiz, sem imprimir a senha"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:361 a URL do app usa parsed.user e parsed.password do DATABASE_URL do Play",
+        "apps/panel/lib/install-actions.ts:131-132 grava no .env do app",
+        "apps/core/src/app-database/server-provisioner.ts é o caminho com credencial por app usado pelo Catálogo"
+      ],
+      "impact": "O app alcança o banco do painel, incluindo github_connections, sessões e os bancos dos outros apps.",
+      "attack_path": "App instalado -> lê DATABASE_URL -> conecta ao servidor com o usuário do Play -> lê o token do GitHub e as sessões do painel.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Provisionar o banco pelo mesmo serviço do Catálogo, com usuário próprio por app.",
+      "owasp_top_10_ids": [
+        "A01:2025",
+        "A06:2025"
+      ],
+      "cwe_ids": [
+        "CWE-269"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Exige levar a instalação do Repositório para o pipeline do core e migrar apps existentes. Próxima ação: @dev unifica com o provisionamento de banco-do-app."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução refeita com instalação nova e com um app real do código antigo.",
+        "evidence": [
+          "bench/qa-app-state.sh, nos dois casos: sameUserAsPlay=no, samePasswordAsPlay=no, SELECT em github_connections e owner_sessions negado com ERROR 1142, show databases lista só o banco do app.",
+          "App antigo adotado no boot com o banco app_crp_probe preservado, linha em app_databases e .env sem a senha do Play.",
+          "Desinstalar remove o banco e o usuário do app.",
+          "bench/qa-review-regressions.sh: o mesmo nome de banco em outro servidor não é tocado (.env intacto, 0 usuários criados). Boot que morreu no meio da adoção: conclui com o dado do dono preservado (valor 7), e desinstalar remove banco e usuário."
+        ],
+        "limits": [
+          "PostgreSQL: a adoção do banco antigo é só para MySQL e MariaDB. Instalação nova em PostgreSQL usa o caminho normal, sem prova de bench.",
+          "A senha do banco do Play que os apps antigos receberam não foi trocada: decisão do dono."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "O painel pede ao core o banco do app: usuário e senha próprios, com acesso só àquele banco. No boot, um app antigo ganha usuário próprio para o banco que já tem, sem perder dados.",
+        "changed_paths": [
+          "apps/core/src/lifecycle/repository-install.ts",
+          "apps/core/src/app-database/app-database-service.ts",
+          "apps/core/src/app-database/server-provisioner.ts",
+          "apps/core/src/lifecycle/repair-installed-apps.ts",
+          "apps/panel/lib/install-actions.ts",
+          "apps/core/tests/app-database/repository-database.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-08",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_secrets_crypto",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Token do GitHub fica gravado no .git/config do app, ao alcance do próprio app",
+      "hypothesis": "O clone usa a URL com token e nada a remove depois, e o redeploy depende disso porque pull ignora accessToken.",
+      "preconditions": [
+        "Instalação de repositório https com GitHub conectado"
+      ],
+      "reproduction_steps": [
+        "Clonar um repositório local sintético com a URL gerada",
+        "Ler remote.origin.url sem imprimir o valor",
+        "Conferir que o código não chama remote set-url"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:71-75 clone com a URL contendo o token",
+        "busca por set-url em apps/panel/lib e apps/core/src/lifecycle não retorna resultado",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts:50-61 pull recebe accessToken e não o usa"
+      ],
+      "impact": "Qualquer script do repositório lê o token do dono no próprio diretório e acessa todos os repositórios privados dele.",
+      "attack_path": "Script de postinstall -> lê .git/config -> extrai o token -> usa na API do GitHub fora do VPS.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts"
+      ],
+      "suggested_fix": "Autenticar clone e pull por GIT_CONFIG_COUNT com http.extraHeader restrito a github.com, sem escrever o token no remoto.",
+      "owasp_top_10_ids": [
+        "A04:2025"
+      ],
+      "cwe_ids": [
+        "CWE-522"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Exige alterar git-source-provider e o pull, além dos apps já instalados, o que excede o teto. Próxima ação: @dev troca o transporte do token e limpa os remotos existentes."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:18:15.414Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução do pacote refeita com instalação real e redeploy real.",
+        "evidence": [
+          "Instalação pelo botão real: remote sem credencial, 0 arquivos com o token em .git e no diretório inteiro, github.com recebeu x-access-token com sha 0ff0a618f9ee, igual ao token ativo. AIOSON_GIT_TOKEN ausente do processo do app.",
+          "Redeploy com uma conta inativa de id menor e connected_at mais novo: o git enviou o sha da conta ativa (a ressalva do SF-12), o pull fez fast-forward e o remote seguiu limpo.",
+          "Remote plantado com o token: limpo no boot, auditoria sem o token, e o segundo boot não mexe."
+        ],
+        "limits": [
+          "Um app antigo cuja conta foi reconectada tem no remote um token diferente do gravado, então a conta não é reconhecida no boot e a redeploy usa a ativa. Tornar ativa a conta certa resolve."
+        ]
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": ".aioson/context/qa-report-canal-repositorio.md#correction-packet",
+        "summary": "O token saiu da URL. O git pede a credencial a um helper passado por -c e restrito a https://github.com, e o valor só existe no ambiente do comando. No boot, o core tira a credencial dos remotos já gravados. deploy.trigger passou a usar a conta ativa, a ressalva do SF-12.",
+        "changed_paths": [
+          "apps/panel/lib/install-actions.ts",
+          "apps/core/src/lifecycle/runners/git-source-provider.ts",
+          "apps/core/src/lifecycle/repair-installed-apps.ts",
+          "apps/core/src/api/routers/deploy.ts",
+          "apps/core/tests/lifecycle/git-source-provider.test.ts",
+          "apps/core/tests/api/deploy-credentials.test.ts"
+        ],
+        "evidence": [
+          "Instalação real de crp-fixed: remote sem credencial, 0 arquivos de .git com o token, github.com recebeu x-access-token com o sha do token do dono, evil.test só auth none, e o app sem AIOSON_GIT_TOKEN no ambiente.",
+          "Redeploy com uma conta inativa de id menor: o git enviou o sha da conta ativa, e o remote seguiu limpo.",
+          "Remote plantado com o token: limpo no boot seguinte, com auditoria sem a URL. git credential fill real: responde só para github.com, e fica mudo para outro host, subdomínio, porta e http."
+        ],
+        "limits": [
+          "SF-07 e SF-10 seguem abertos: o token continua alcançável no banco do Play e no ambiente do comando git enquanto ele roda.",
+          "Redeploy de um repositório de outra conta falha se a conta ativa não tiver acesso. Antes valia o token gravado na instalação."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-09",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "review",
+      "safe_to_reproduce": true,
+      "surface": "app_target_secrets_crypto",
+      "severity": "medium",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Token do GitHub fica em texto puro no banco, com escopo repo",
+      "hypothesis": "github_connections guarda o token sem cifragem, ao contrário do Bearer do dono.",
+      "preconditions": [
+        "Acesso de leitura ao banco ou a um dump"
+      ],
+      "reproduction_steps": [
+        "Conferir a coluna no schema e a gravação direta no callback"
+      ],
+      "evidence": [
+        "apps/core/prisma/schema.prisma:1209 accessToken String",
+        "apps/panel/app/api/github/callback/route.ts:70 grava o valor recebido",
+        "apps/panel/lib/crypto.ts:21 registra que um dump do banco sozinho não deve vazar o Bearer"
+      ],
+      "impact": "Um dump do banco expõe acesso total aos repositórios do dono. Um OAuth App não oferece escopo por repositório.",
+      "affected_artifacts": [
+        "apps/core/prisma/schema.prisma",
+        "apps/panel/app/api/github/callback/route.ts",
+        "apps/panel/lib/github-client.ts",
+        "apps/core/src/api/routers/deploy.ts"
+      ],
+      "suggested_fix": "Cifrar em repouso com a chave derivada que o painel já usa. Avaliar GitHub App com escopo por repositório.",
+      "owasp_top_10_ids": [
+        "A04:2025"
+      ],
+      "cwe_ids": [
+        "CWE-312"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Exige migrar dados existentes e tocar leitores no painel e no core. Trocar para GitHub App é decisão de arquitetura. Próxima ação: @dev cifra a coluna, @planner avalia o GitHub App."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Conferido no banco do bench, com a conexão seguindo funcional.",
+        "evidence": [
+          "access_token com prefixo v1. e clear=0, cifrado no boot; o painel lista os repositórios, e a redeploy autentica com o sha do token do dono.",
+          "Fixture compartilhada: o que um lado cifra o outro abre."
+        ],
+        "limits": [
+          "Sem a separação do SF-10, a chave segue no .env ao alcance de um app hostil. Protege o dump do banco, não o host. Cabe em VARCHAR(255) até cerca de 158 bytes de token."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "O token fica cifrado com AES-256-GCM, com chave derivada do INTERNAL_API_SECRET. O painel cifra ao conectar, e o boot do core cifra os já gravados.",
+        "changed_paths": [
+          "apps/core/src/lifecycle/github-token-crypto.ts",
+          "apps/panel/lib/github-token.ts",
+          "apps/panel/app/api/github/callback/route.ts",
+          "apps/panel/lib/github-client.ts",
+          "apps/core/src/api/routers/deploy.ts",
+          "apps/core/src/lifecycle/repair-installed-apps.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-10",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_config_deployment",
+      "severity": "high",
+      "status": "open",
+      "recommended_owner": "planner",
+      "title": "Apps, core e painel rodam com o mesmo usuário do sistema operacional",
+      "hypothesis": "Sem usuário por app, qualquer app instalado lê o .env raiz e os arquivos dos outros apps, mesmo depois de limpar as variáveis de ambiente.",
+      "preconditions": [
+        "Um app instalado por qualquer canal num VPS real"
+      ],
+      "reproduction_steps": [
+        "No bench, listar o usuário dos processos do core, do painel e de um app",
+        "Testar com test -r se o usuário do app lê o .env raiz, sem imprimir o conteúdo"
+      ],
+      "evidence": [
+        "scripts/install.sh:624-625 o .env raiz é 0600 do mesmo usuário",
+        "scripts/install.sh:798 pm2 startup com esse usuário",
+        "scripts/install.sh:1310 o painel com User=$USER_NAME",
+        "scripts/systemd/aioson-play-online.service:20 o core com User=aioson"
+      ],
+      "impact": "Um app executa como a mesma conta do Play e lê seu .env e os ambientes do core/painel, recuperando o segredo interno e a URL do banco. O admin do Caddy também está acessível sem autenticação. Confirmado no VPS local em 2026-11-06.",
+      "affected_artifacts": [
+        "scripts/install.sh",
+        "scripts/systemd/aioson-play-online.service",
+        "apps/core/src/pm2-wrapper/ecosystem-builder.ts"
+      ],
+      "suggested_fix": "Rodar cada app com usuário próprio do sistema, ou em sandbox systemd ou container, e tirar o .env raiz do alcance dele.",
+      "owasp_top_10_ids": [
+        "A02:2025",
+        "A06:2025"
+      ],
+      "cwe_ids": [
+        "CWE-250"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Decisão de arquitetura, com impacto em instalador e PM2, fora do escopo de correção. Prova de runtime pendente porque o bench não estava no ar. Próxima ação: @planner define o isolamento e @qa confirma no bench."
+      },
+      "attack_path": "App instalado -> lê /opt/aioson/play-online/.env ou /proc/<pid do painel>/environ, porque roda com o mesmo usuário aioson -> obtém INTERNAL_API_SECRET -> chama 127.0.0.1:5181 com x-internal-auth como o painel.",
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-06T19:28:05.797Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 3,
+        "outcome": "Aberta/alta: reproduzida em sessão independente, sem alteração do produto. Decisão de arquitetura pendente; risco não aceito.",
+        "evidence": [
+          "Sonda independente executada como aioson, no diretório do app db-probe: UID 999 igual ao do app/core/painel.",
+          ".env raiz 0600 do UID 999 legível, com INTERNAL_API_SECRET e DATABASE_URL presentes; somente booleanos registrados.",
+          "/proc do core e painel legível com INTERNAL_API_SECRET presente; admin do Caddy 200 sem autenticação; app 200.",
+          ".aioson/context/features/canal-repositorio/qa-independent-isolation-2026-11-06.json"
+        ],
+        "reproduction_command": "docker exec --user aioson --workdir /opt/aioson/play-online/apps/db-probe aioson-vps node /var/tmp/qa-independent-isolation.mjs",
+        "limits": [
+          "Execução com a mesma identidade do app; nenhuma dependência hostil instalada.",
+          "Não comprova build integral do working tree no VPS; comprova a fronteira de identidade/permissões, também presente no instalador atual."
+        ]
+      },
+      "qa_adjudication_history": [
+        {
+          "adjudicated_at": "2026-11-04T04:46:11.61Z",
+          "report": ".aioson/context/qa-report-canal-repositorio.md",
+          "pass": 2,
+          "outcome": "Aberta: precisa de decisão de arquitetura do dono. Reconfirmada depois de todas as correções.",
+          "evidence": [
+            "A sonda rodando como app segue com rootEnvReadable:true e processWithSecretReadable:true.",
+            "O usuário do app alcança o admin do Caddy sem autenticação: status 200 em 127.0.0.1:2019/config/.",
+            "Com o .env raiz, um app hostil recupera INTERNAL_API_SECRET e a DATABASE_URL do Play. As correções desta rodada fecham os caminhos acidentais, não este."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "SF-canal-repositorio-11",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "review",
+      "safe_to_reproduce": true,
+      "surface": "app_target_logging_monitoring",
+      "severity": "medium",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "App do canal Repositório roda fora do PM2, sem logs, e pode sobreviver à desinstalação",
+      "hypothesis": "O processo solto não é conhecido pelo PM2, então as paradas do ciclo de vida não o alcançam.",
+      "preconditions": [
+        "App instalado pelo canal Repositório no bench"
+      ],
+      "reproduction_steps": [
+        "Instalar um repositório sintético",
+        "Desinstalar pelo painel",
+        "Verificar se a porta do app ainda responde"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:303-310 spawn detached com stdio ignore",
+        "apps/panel/lib/install-actions.ts:213 pm2ProcessId falso",
+        "apps/core/src/lifecycle/uninstall.ts:129 e 150 só chamam pm2.stop e pm2.remove",
+        "apps/core/src/lifecycle/deploy.ts:234 redeploy chama pm2.restart"
+      ],
+      "impact": "Sem logs nem supervisão, e com possível processo removido do painel seguindo em execução com seus segredos.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/lifecycle/uninstall.ts",
+        "apps/core/src/lifecycle/deploy.ts"
+      ],
+      "suggested_fix": "Levar a instalação do Repositório para o wrapper de PM2 do core, com ecosystem próprio.",
+      "owasp_top_10_ids": [
+        "A09:2025"
+      ],
+      "cwe_ids": [
+        "CWE-778"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Mudança de pipeline, sem prova de runtime nesta passagem. Próxima ação: @dev leva a instalação para o core e @qa confirma a parada no bench."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução refeita: tudo que antes não alcançava o app agora alcança.",
+        "evidence": [
+          "bench/qa-repository-lifecycle.sh: parar derruba a porta; redeploy ok:true com HEAD no commit novo e processo novo; desinstalar: porta 000, linha, diretório, processo, banco e usuário somem, 0 processos com cwd no app.",
+          "Reboot real: running e 200. Antes: error e 000.",
+          "App real do código antigo adotado no boot, com o processo destacado parado antes do start.",
+          "bench/qa-review-regressions.sh: app antigo marcado stopped com processo vivo segue servindo, sob PM2. Instalação em andamento não é tocada: processo vivo, status installing."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "O core sobe o app no PM2, com ecosystem e logs. No boot, um app antigo destacado é parado e trazido para o PM2.",
+        "changed_paths": [
+          "apps/core/src/lifecycle/repository-install.ts",
+          "apps/core/src/api/routers/repository-install.ts",
+          "apps/core/src/lifecycle/repair-installed-apps.ts",
+          "apps/panel/lib/install-actions.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-12",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "note",
+      "safe_to_reproduce": true,
+      "surface": "app_target_secrets_crypto",
+      "severity": "low",
+      "status": "false_positive",
+      "recommended_owner": "dev",
+      "title": "Redeploy pega a primeira conexão do GitHub, ignorando a conta ativa",
+      "hypothesis": "resolveGitCredentials usa findFirst sem filtro.",
+      "preconditions": [
+        "Mais de uma conta conectada"
+      ],
+      "reproduction_steps": [
+        "Conectar duas contas em fixture",
+        "Conferir qual token resolveGitCredentials devolve"
+      ],
+      "evidence": [
+        "apps/core/src/api/routers/deploy.ts:44 findFirst sem where",
+        "apps/panel/lib/github-client.ts:54 o painel filtra por isActive"
+      ],
+      "impact": "Credencial da conta errada no redeploy.",
+      "affected_artifacts": [
+        "apps/core/src/api/routers/deploy.ts"
+      ],
+      "suggested_fix": "Filtrar por isActive, como o painel faz.",
+      "owasp_top_10_ids": [
+        "A01:2025"
+      ],
+      "cwe_ids": [
+        "CWE-841"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Fora do teto. Próxima ação: @dev adiciona o filtro e um teste."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-03T23:44:02.345Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "outcome": "O impacto alegado não acontece hoje: o token escolhido pelo findFirst nunca chega ao git.",
+        "evidence": [
+          "Na redeploy real, findFirst devolvia qa-attacker e o git enviou 0ff0a618f9ee, o token de qa-owner gravado em .git/config.",
+          "GitSourceProvider.pull recebe accessToken e authEnv o ignora (git-source-provider.ts:50-61 e 108-115).",
+          "Ressalva: a correção do SF-08 fará o pull usar o token. Nesse momento, findFirst precisa filtrar por isActive; isso está no pacote de correção.",
+          "Passagem 2: a ressalva foi cumprida e foi além. A redeploy usa a conta que instalou o app (manifest_snapshot.githubLogin) e, sem ela, a conta ativa. bench/qa-account-per-app.sh: com outra conta ativa, o git enviou o sha da instaladora; desconectada, o da ativa."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-13",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "note",
+      "safe_to_reproduce": true,
+      "surface": "app_target_config_deployment",
+      "severity": "low",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Caminho de desenvolvimento fixo como fallback de produção",
+      "hypothesis": "Sem AIOSON_PLAY_ONLINE_ROOT, a instalação usa um caminho de Windows de desenvolvimento.",
+      "preconditions": [
+        "Variável ausente no ambiente"
+      ],
+      "reproduction_steps": [
+        "Conferir o fallback na linha indicada"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:59 fallback para C:/dev/aioson-play-online/.local-runtime"
+      ],
+      "impact": "Falhar seria melhor do que instalar num caminho inesperado.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Falhar quando a variável faltar.",
+      "owasp_top_10_ids": [
+        "A02:2025"
+      ],
+      "cwe_ids": [
+        "CWE-1188"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "O ambiente de desenvolvimento depende desse fallback. Próxima ação: @dev decide como mantê-lo só fora de produção."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Conferido no código.",
+        "evidence": [
+          "grep local-runtime em apps/panel/lib e apps/core/src: 0."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "O diretório da instalação vem do core; o caminho de desenvolvimento saiu.",
+        "changed_paths": [
+          "apps/panel/lib/install-actions.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-14",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "review",
+      "safe_to_reproduce": true,
+      "surface": "app_target_ssrf",
+      "severity": "medium",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "imported_from": "SF-aioson-play-online-11",
+      "title": "repoUrl sem allowlist de esquema e de host no servidor",
+      "hypothesis": "Importado da revisão anterior. Ainda aceita file: e hosts internos. A hipótese de RCE por transporte ext não se confirmou.",
+      "preconditions": [
+        "Sessão válida no painel"
+      ],
+      "reproduction_steps": [
+        "Chamar a action com um esquema não https em teste",
+        "Conferir se o valor chega ao git"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:36-40 repoUrl sem validação de esquema",
+        "apps/core/src/api/routers/apps.ts:514 zod só com min(1)",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts:39 clone sem separador",
+        "probe local em 2026-11-03: o git recusou o transporte ext com \"transport not allowed\" na configuração padrão"
+      ],
+      "impact": "Clone de caminho local do servidor ou de host interno por quem já tem sessão.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/api/routers/apps.ts",
+        "apps/core/src/lifecycle/runners/git-source-provider.ts"
+      ],
+      "suggested_fix": "Allowlist de esquema e host, separador -- no core e GIT_ALLOW_PROTOCOL nos dois executores.",
+      "owasp_top_10_ids": [
+        "A05:2025"
+      ],
+      "cwe_ids": [
+        "CWE-88",
+        "CWE-918"
+      ],
+      "api_top_10_ids": [
+        "API7:2023"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Esta passagem fechou a injeção de opções no painel. O restante toca o contrato tRPC, e barrar file: quebra a receita de bench do canal, o que exige decisão. Próxima ação: @dev define a allowlist com uma exceção explícita para o bench."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução refeita.",
+        "evidence": [
+          "bench/qa-hostile-install.sh: file://, http://, ext:: e os sósias de github.com recusados antes do core e do git, 0 arquivos marcadores. bench/qa-port-race.sh: o core responde 400 a uma URL de outro host."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "Só https://github.com/<dono>/<repo>, no painel e de novo no core.",
+        "changed_paths": [
+          "apps/panel/lib/install-actions.ts",
+          "apps/core/src/lifecycle/repository-install.ts",
+          "apps/core/src/api/routers/repository-install.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-15",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "note",
+      "safe_to_reproduce": true,
+      "surface": "app_target_injection_xss",
+      "severity": "low",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "imported_from": "SF-aioson-play-online-13",
+      "title": "Instalação usa exec com shell e spawn com shell:true",
+      "hypothesis": "Importado da revisão anterior. Os comandos são fixos, então é endurecimento, não injeção.",
+      "preconditions": [
+        "Nenhuma entrada do usuário alcança esses comandos hoje"
+      ],
+      "reproduction_steps": [
+        "Conferir os comandos fixos nas linhas indicadas"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:195 startScript fixo",
+        "apps/panel/lib/install-actions.ts:283 execAsync",
+        "apps/panel/lib/install-actions.ts:308 shell: true"
+      ],
+      "impact": "Baixo enquanto os comandos forem fixos.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Trocar por execFile e spawn com argumentos explícitos.",
+      "owasp_top_10_ids": [
+        "A05:2025"
+      ],
+      "cwe_ids": [
+        "CWE-78"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Baixo risco, e some quando a instalação for para o core. Próxima ação: @dev, junto com SF-canal-repositorio-11."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Conferido no código e em teste.",
+        "evidence": [
+          "grep spawn e exec( em install-actions.ts: 0. repository-channel-security.test.ts confere shell:false fora do Windows."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "execFile sem shell no VPS, e o start pelo PM2. O shell só fica no Windows de desenvolvimento, onde o npm é .cmd.",
+        "changed_paths": [
+          "apps/panel/lib/install-actions.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-16",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "note",
+      "safe_to_reproduce": true,
+      "surface": "app_target_logging_monitoring",
+      "severity": "low",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "imported_from": "SF-aioson-play-online-14",
+      "title": "repoUrl é gravado bruto no registro do app e na auditoria",
+      "hypothesis": "Importado da revisão anterior. Um userinfo informado pelo usuário vai para o banco e para os logs de auditoria.",
+      "preconditions": [
+        "repoUrl com credencial embutida"
+      ],
+      "reproduction_steps": [
+        "Conferir a gravação nas linhas indicadas"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:167 gitRepoUrl",
+        "apps/panel/lib/install-actions.ts:224 metadata de auditoria",
+        "apps/core/src/api/routers/apps.ts:552 e 570 no core"
+      ],
+      "impact": "Credencial informada pelo usuário persistida em texto puro.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts",
+        "apps/core/src/api/routers/apps.ts"
+      ],
+      "suggested_fix": "Remover o userinfo antes de persistir e de auditar.",
+      "owasp_top_10_ids": [
+        "A09:2025"
+      ],
+      "cwe_ids": [
+        "CWE-532"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Depende do normalizador da allowlist de SF-canal-repositorio-14. Próxima ação: @dev, no mesmo pacote."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução refeita para o caminho novo; linha antiga por teste unitário.",
+        "evidence": [
+          "https://user:pass@... é recusada antes do git. repair-installed-apps.test.ts: git_repo_url antigo perde a credencial."
+        ],
+        "limits": [
+          "Linhas antigas de install_audit_log.metadata foram mantidas como histórico."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "URL com credencial recusada, e linha antiga limpa no boot.",
+        "changed_paths": [
+          "apps/panel/lib/install-actions.ts",
+          "apps/core/src/lifecycle/repair-installed-apps.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-17",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "note",
+      "safe_to_reproduce": true,
+      "surface": "app_target_insecure_design_race",
+      "severity": "low",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "imported_from": "SF-aioson-play-online-15",
+      "title": "Alocação de porta tem janela entre leitura e reserva",
+      "hypothesis": "Importado da revisão anterior. Duas instalações simultâneas podem escolher a mesma porta.",
+      "preconditions": [
+        "Duas instalações concorrentes"
+      ],
+      "reproduction_steps": [
+        "Conferir a leitura e a gravação tardia nas linhas indicadas"
+      ],
+      "evidence": [
+        "apps/panel/lib/install-actions.ts:375-380 allocatePort sem reserva",
+        "apps/panel/lib/install-actions.ts:173-175 gravação tardia da porta"
+      ],
+      "impact": "Falha de instalação. O core já tem PortAllocator com trava, que não é usado aqui.",
+      "affected_artifacts": [
+        "apps/panel/lib/install-actions.ts"
+      ],
+      "suggested_fix": "Usar o PortAllocator do core.",
+      "owasp_top_10_ids": [
+        "A06:2025"
+      ],
+      "cwe_ids": [
+        "CWE-367"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Resolve-se ao levar a instalação para o core. Próxima ação: @dev, junto com SF-canal-repositorio-11."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Corrida forçada no bench.",
+        "evidence": [
+          "bench/qa-port-race.sh: 8 registros simultâneos, 8 portas distintas; mesmo slug ao mesmo tempo, um 409 e um 200."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "Linha e porta reservadas no core, sob o lock do alocador, antes do clone.",
+        "changed_paths": [
+          "apps/core/src/lifecycle/repository-install.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-18",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "note",
+      "safe_to_reproduce": true,
+      "surface": "app_target_recon_attack_surface",
+      "severity": "low",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Segunda implementação de instalação sem chamador continua exposta",
+      "hypothesis": "apps.installFromGitHub no core e GitHubInstallForm no painel não têm uso, mas seguem disponíveis e sem as correções.",
+      "preconditions": [
+        "Posse do segredo interno, no caso do router"
+      ],
+      "reproduction_steps": [
+        "Buscar os chamadores no painel"
+      ],
+      "evidence": [
+        "apps/core/src/api/routers/apps.ts:511 procedure sem chamador no painel",
+        "apps/panel/components/features/GitHubInstallForm.tsx sem importadores"
+      ],
+      "impact": "Duas rotas para a mesma operação. Uma correção pode ficar só em uma delas.",
+      "affected_artifacts": [
+        "apps/core/src/api/routers/apps.ts",
+        "apps/panel/components/features/GitHubInstallForm.tsx"
+      ],
+      "suggested_fix": "Manter uma única implementação, a do core.",
+      "owasp_top_10_ids": [
+        "A06:2025"
+      ],
+      "api_top_10_ids": [
+        "API9:2023"
+      ],
+      "cwe_ids": [
+        "CWE-1164"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Remoção faz parte da unificação do pipeline. Próxima ação: @dev, junto com SF-canal-repositorio-11."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Conferido no core real.",
+        "evidence": [
+          "apps.installFromGitHub responde 404. GitHubInstallForm.tsx não existe mais."
+        ],
+        "limits": [
+          "GitSourceProvider.clone ficou sem chamador em produção, com testes. Não é exposto."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "Rota e formulário sem chamador removidos.",
+        "changed_paths": [
+          "apps/core/src/api/routers/apps.ts",
+          "apps/panel/components/features/GitHubInstallForm.tsx"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-19",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "block",
+      "safe_to_reproduce": true,
+      "surface": "app_target_session_csrf",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Cookie de sessão do painel vai para todo app servido sob o mesmo domínio",
+      "hypothesis": "Com PLAY_ONLINE_DOMAIN definido, o painel grava aioson_session com Domain=.<dominio>, e o navegador o envia a todo subdomínio, inclusive aos apps instalados.",
+      "preconditions": [
+        "PLAY_ONLINE_DOMAIN definido",
+        "Dono logado abre qualquer app servido sob esse domínio"
+      ],
+      "reproduction_steps": [
+        "qa-recheck-sibling: com o dono logado, abrir um site sob o mesmo domínio",
+        "Repetir o cookie recebido contra /repository"
+      ],
+      "evidence": [
+        "apps/panel/lib/session.ts:48 grava domain=.<PLAY_ONLINE_DOMAIN>; Network.getCookies mostra aioson_session para flow-deck, crp-probe e auth.",
+        "O site irmão recebeu aioson_locale e aioson_session. Repetir o valor recebido em /repository devolve 200 com o e-mail e os repositórios do dono; sem cookie, 307 para /login.",
+        ".aioson/plans/aioson-play-online/manifest.md:47, decisão 13: Domain=<host-exato>, sem dot prefix, para evitar vazamento entre apps. O código contraria essa decisão desde a fase 8, e nada fora do painel lê esse cookie."
+      ],
+      "impact": "Qualquer app instalado recebe a sessão do dono em cada visita e pode agir como dono do painel, sem ler arquivo nenhum. Isolar o processo (SF-10) não fecha isto.",
+      "affected_artifacts": [
+        "apps/panel/lib/session.ts",
+        "apps/portal/app/sso/callback/route.ts"
+      ],
+      "suggested_fix": "Cookie só do host do painel, com o prefixo __Host-; apagar o cookie antigo no navegador; derivar a chave de selagem para matar valores já capturados. Mesmo tratamento para aioson_sso_token e aioson_sso_refresh do portal.",
+      "owasp_top_10_ids": [
+        "A07:2025"
+      ],
+      "cwe_ids": [
+        "CWE-1275",
+        "CWE-284"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Achado do @qa na revalidação do pacote; correção com o @dev."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução refeita de ponta a ponta.",
+        "evidence": [
+          "qa-recheck-sibling: o site irmão recebe só aioson_locale. Antes recebia aioson_session, e repetir o valor abria o painel como dono.",
+          "O valor capturado antes da correção responde 307 para /login, com o nome antigo ou o novo.",
+          "Navegador: __Host-aioson_panel_session em play.<domínio>, HttpOnly, Secure; aioson_session apagado com Domain e Max-Age=0.",
+          "Portal: aioson_portal_token e aioson_portal_refresh sem Domain; os nomes antigos são apagados.",
+          "Portal: return_to com outro host, //, barra invertida, tab e quebra de linha termina em /dashboard. O redirect aberto do callback fechou junto."
+        ],
+        "limits": [
+          "Todo mundo precisa entrar de novo uma vez depois do upgrade."
+        ],
+        "independence": "Correção e verificação na mesma sessão, com revisor independente do diff."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "source": "autorização do dono para seguir até o fim, sem pausa",
+        "summary": "Sessão só no host do painel, com prefixo __Host- e chave de selagem derivada; o cookie antigo é apagado. O state do OAuth e os cookies do portal seguem a mesma regra.",
+        "changed_paths": [
+          "apps/panel/lib/session.ts",
+          "apps/panel/middleware.ts",
+          "apps/panel/lib/github-oauth.ts",
+          "apps/portal/app/sso/callback/route.ts",
+          "apps/portal/middleware.ts",
+          "apps/portal/lib/sso-cookies.ts",
+          "apps/portal/lib/sso-session.ts",
+          "apps/panel/tests/lib/session-cookie-scope.test.ts"
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-20",
+      "feature_slug": "canal-repositorio",
+      "recommended_gate_status": "review",
+      "safe_to_reproduce": true,
+      "surface": "app_target_session_csrf",
+      "severity": "low",
+      "status": "open",
+      "recommended_owner": "dev",
+      "title": "A guarda do portal aceita qualquer cookie, sem validar o token",
+      "hypothesis": "apps/portal/middleware.ts só confere se o cookie existe, e /sso/callback grava o token que vier na URL.",
+      "preconditions": [
+        "AIOSON_AUTH_URL definido"
+      ],
+      "reproduction_steps": [
+        "GET /dashboard no portal com Cookie: aioson_portal_token=a.b.c"
+      ],
+      "evidence": [
+        "Responde 200, sem cookie responde 307 para o Auth.",
+        "O portal só expõe o que /api/portal/widgets já expõe sem login, por isso a severidade baixa."
+      ],
+      "impact": "Quem forja o cookie vê o painel do portal, sem nenhuma ação privilegiada.",
+      "affected_artifacts": [
+        "apps/portal/middleware.ts",
+        "apps/portal/app/sso/callback/route.ts",
+        "apps/portal/lib/sso-session.ts"
+      ],
+      "suggested_fix": "Verificar a assinatura do JWT do Auth antes de aceitar o token.",
+      "owasp_top_10_ids": [
+        "A07:2025"
+      ],
+      "cwe_ids": [
+        "CWE-345"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Achado do @qa, fora do escopo do canal. Decisão do dono."
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T04:46:11.61Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Confirmado no bench; não bloqueia.",
+        "evidence": [
+          "curl real no portal do bench."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-21",
+      "feature_slug": "canal-repositorio",
+      "safe_to_reproduce": true,
+      "recommended_gate_status": "block",
+      "surface": "app_target_session_csrf",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "O GRANT do banco do app usa _ como curinga e alcança o banco de outro app",
+      "hypothesis": "Em GRANT por banco, _ e % são curingas. Os nomes têm sempre _, então o usuário de aioson_app_foo_bar também alcança aioson_app_fooxbar.",
+      "preconditions": [
+        "Dois apps cujos nomes de banco casam com o padrão, como foo-bar e fooxbar",
+        "MySQL ou MariaDB"
+      ],
+      "reproduction_steps": [
+        "bench/qa-review-claims.sh",
+        "bench/qa-grants.sh setup e check"
+      ],
+      "evidence": [
+        "MariaDB real: o usuário com GRANT em qa_foo_bar leu qa_fooxbar (valor 42); com o nome escapado, ERROR 1142.",
+        "Usuário real de db-probe, com o grant antigo: leu o banco vizinho aioson_app_dbxprobe; depois do boot, ERROR 1142, e o próprio banco segue funcionando."
+      ],
+      "impact": "Um app lê, altera e apaga o banco de outro app cujo nome case com o padrão. Atinge todo app com banco gerenciado, não só o canal Repositório. Anterior a esta revisão.",
+      "affected_artifacts": [
+        "apps/core/src/app-database/server-provisioner.ts",
+        "apps/core/src/app-database/app-database-service.ts",
+        "apps/core/src/lifecycle/repair-installed-apps.ts"
+      ],
+      "suggested_fix": "Escapar o nome no GRANT e trocar no boot os grants já existentes, com o novo no lugar antes de revogar o antigo.",
+      "owasp_top_10_ids": [
+        "A01:2025"
+      ],
+      "cwe_ids": [
+        "CWE-863"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Achado do revisor independente; correção com o @dev."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "summary": "grantName escapa _ (fora do MySQL 8 com partial_revokes, que lê o nome literalmente). narrowDatabaseGrants troca no boot os grants antigos, com o novo antes de revogar.",
+        "changed_paths": [
+          "apps/core/src/app-database/server-provisioner.ts",
+          "apps/core/src/app-database/app-database-service.ts",
+          "apps/core/src/lifecycle/repair-installed-apps.ts",
+          "apps/core/tests/app-database/repository-database.test.ts"
+        ]
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T05:16:41.352Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução feita no servidor real, antes e depois.",
+        "evidence": [
+          "bench/qa-grants.sh: antes leu o vizinho; depois ERROR 1142, próprio banco ok, show databases só com o dele, db-probe em 200. Log: 1 database grants narrowed; o boot seguinte não mexe."
+        ],
+        "limits": [
+          "MySQL 8 com partial_revokes não foi exercitado: só MariaDB no bench.",
+          "PostgreSQL não tem este problema: o banco pertence ao papel do app."
+        ]
+      }
+    },
+    {
+      "id": "SF-canal-repositorio-22",
+      "feature_slug": "canal-repositorio",
+      "safe_to_reproduce": true,
+      "recommended_gate_status": "block",
+      "surface": "app_target_session_csrf",
+      "severity": "high",
+      "status": "fixed",
+      "recommended_owner": "dev",
+      "title": "Um app chamado all ou default age sobre todos os processos do PM2",
+      "hypothesis": "O nome do repositório vira o slug. pm2 stop all e pm2 stop default agem sobre todo o daemon, e a imagem de release divide o daemon com panel, portal, caddy e core-api.",
+      "preconditions": [
+        "Repositório ou app do Catálogo com um desses nomes"
+      ],
+      "reproduction_steps": [
+        "bench/qa-review-claims.sh",
+        "bench/qa-review-regressions.sh, parte 1"
+      ],
+      "evidence": [
+        "PM2 real: pm2 stop default parou todos os apps do bench.",
+        "Código: uma instalação com falha, ao desfazer, chamaria pm2.stop e pm2.delete com esse nome."
+      ],
+      "impact": "Uma instalação com falha para e apaga todos os apps. Na imagem de release, um repositório chamado portal reinicia o processo do Play com o ambiente do app.",
+      "affected_artifacts": [
+        "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+        "apps/core/src/pm2-wrapper/wrapper.ts",
+        "apps/core/src/lifecycle/repository-install.ts",
+        "apps/core/src/lifecycle/install.ts",
+        "apps/core/src/lifecycle/repair-installed-apps.ts"
+      ],
+      "suggested_fix": "Recusar os nomes em toda instalação nova, recusar all e default no wrapper em qualquer caminho, e não tocar no processo de linhas antigas com esses nomes.",
+      "owasp_top_10_ids": [
+        "A04:2025"
+      ],
+      "cwe_ids": [
+        "CWE-20"
+      ],
+      "remediation": {
+        "status": "deferred",
+        "summary": "Achado do revisor independente; correção com o @dev."
+      },
+      "dev_correction": {
+        "status": "applied_pending_qa",
+        "corrected_at": "2026-11-04",
+        "summary": "isReservedAppSlug em register e no install do Catálogo; assertSingleProcess no wrapper; o reparo do boot não toca no processo de uma linha antiga reservada e a marca como failed.",
+        "changed_paths": [
+          "apps/core/src/pm2-wrapper/ecosystem-builder.ts",
+          "apps/core/src/pm2-wrapper/wrapper.ts",
+          "apps/core/src/lifecycle/repository-install.ts",
+          "apps/core/src/lifecycle/install.ts",
+          "apps/core/src/lifecycle/repair-installed-apps.ts"
+        ]
+      },
+      "qa_adjudication": {
+        "adjudicated_at": "2026-11-04T05:16:41.352Z",
+        "report": ".aioson/context/qa-report-canal-repositorio.md",
+        "pass": 2,
+        "outcome": "Reprodução refeita no core e no PM2 reais.",
+        "evidence": [
+          "bench/qa-review-regressions.sh: all, default, panel, portal, caddy e core-api recusados pelo botão e pelo core direto, 0 linhas criadas, PM2 intacto.",
+          "Linha antiga chamada portal num boot real: PIDs iguais, 1 failed no log."
+        ],
+        "limits": [
+          "A imagem de release não foi exercitada: o nome portal foi recusado no VPS.",
+          "Um app de Catálogo já instalado com nome reservado segue sem reparo de ambiente, e aparece como failed em todo boot até ser reinstalado."
+        ]
+      }
+    }
+  ],
+  "limitations": [
+    "Os números de linha nas evidências referem-se ao commit 99f58e5, anterior às correções deste pacote.",
+    "Revisão estática com testes locais: o bench docker/dev-vps não estava no ar, então nada foi exercitado num VPS.",
+    "Uma única identidade: o papel de co-administrador não foi testado contra o dono.",
+    "Revisão focada no canal Repositório; não audita o painel inteiro.",
+    "Cobertura do pentester segue incompleta (11 linhas not_tested). O @qa adjudicou os achados, não ampliou a cobertura.",
+    "Na segunda passagem do @qa, o GitHub real foi contatado por engano, depois que um docker restart apagou o redirecionamento do /etc/hosts: o painel e uma redeploy usaram o token sintético gho_qa_owner-1 no repositório inexistente acme/crp-probe. Nenhuma credencial real existia no bench.",
+    "A revisão independente do diff foi feita em duas rodadas por um agente sem o contexto desta sessão: 10 pontos, 9 com correção e prova no bench, 1 como limite.",
+    "PLAY_EDGE_TARGET com o canal Repositório: o painel responde no apex e em play., mas o callback do GitHub sempre vai para play.; quem conectar pelo apex cai em /login. Usar o host play. resolve. O ambiente hospedado é só Catálogo.",
+    "2026-11-06: revalidação independente limitada a SF-10, com 172 testes de regressão; demais achados conservam evidência anterior. Sem aprovação integral do canal ou Gate D."
+  ],
+  "report_bundle": null,
+  "qa_review": {
+    "adjudicated_at": "2026-11-06T19:28:05.797Z",
+    "report": ".aioson/context/qa-report-canal-repositorio.md",
+    "pass": 3,
+    "verdict": "fail",
+    "fixed": [
+      "SF-canal-repositorio-01",
+      "SF-canal-repositorio-02",
+      "SF-canal-repositorio-03",
+      "SF-canal-repositorio-04",
+      "SF-canal-repositorio-05",
+      "SF-canal-repositorio-06",
+      "SF-canal-repositorio-07",
+      "SF-canal-repositorio-08",
+      "SF-canal-repositorio-09",
+      "SF-canal-repositorio-11",
+      "SF-canal-repositorio-13",
+      "SF-canal-repositorio-14",
+      "SF-canal-repositorio-15",
+      "SF-canal-repositorio-16",
+      "SF-canal-repositorio-17",
+      "SF-canal-repositorio-18",
+      "SF-canal-repositorio-19",
+      "SF-canal-repositorio-21",
+      "SF-canal-repositorio-22"
+    ],
+    "false_positive": [
+      "SF-canal-repositorio-12"
+    ],
+    "blocking_open": [
+      "SF-canal-repositorio-10"
+    ],
+    "open": [
+      "SF-canal-repositorio-10",
+      "SF-canal-repositorio-20"
+    ],
+    "revalidated_findings": [
+      "SF-canal-repositorio-10"
+    ],
+    "scope": "Revalidação independente de SF-10 e regressão focada (172 testes). Demais estados/evidências históricos, preservados sem nova aprovação integral."
+  },
+  "dev_corrections": {
+    "source": ".aioson/context/qa-report-canal-repositorio.md#correction-packet",
+    "corrected_at": "2026-11-04",
+    "status": "applied_pending_qa",
+    "scope": [
+      "QA-CRP-F1",
+      "SF-canal-repositorio-02",
+      "SF-canal-repositorio-05",
+      "SF-canal-repositorio-06",
+      "SF-canal-repositorio-08",
+      "QA-CRP-F2",
+      "SF-canal-repositorio-11",
+      "SF-canal-repositorio-13",
+      "SF-canal-repositorio-14",
+      "SF-canal-repositorio-15",
+      "SF-canal-repositorio-16",
+      "SF-canal-repositorio-17",
+      "SF-canal-repositorio-18",
+      "SF-canal-repositorio-19",
+      "SF-canal-repositorio-07",
+      "SF-canal-repositorio-09"
+    ],
+    "verification": {
+      "commands": [
+        "pnpm typecheck: PASS em shared, portal, core, panel e hosting",
+        "pnpm --filter ./apps/panel test: 1221 passaram",
+        "pnpm --filter ./apps/core test: 1874 passaram e 54 pulados",
+        "aioson rules:check . --changed: RULES=OK"
+      ],
+      "walkthrough": ".aioson/qa/walkthroughs/canal-repositorio/dev-oauth-state.json: 17/17 no bench, com o GitHub falso",
+      "stopped_app": ".aioson/qa/walkthroughs/canal-repositorio/bench/stopped-leak.sh"
+    },
+    "QA-CRP-F1": {
+      "summary": "O callback responde com Location relativo, sem depender do endereço de bind nem de cabeçalho de proxy, e termina em /repository, a tela que mostra a conexão e o erro. Desde a refundação, /install é o Catálogo e ignorava esses parâmetros.",
+      "changed_paths": [
+        "apps/panel/lib/github-oauth.ts",
+        "apps/panel/app/api/github/callback/route.ts",
+        "apps/panel/tests/lib/repository-channel-security.test.ts",
+        "apps/panel/tests/lib/domain-actions.test.ts"
+      ],
+      "evidence": [
+        "Reprodução do pacote: antes location=https://0.0.0.0:3003/login; depois Location: /login, que o curl resolve para https://play.127-0-0-1.sslip.io/login.",
+        "dev-oauth-state.json passos 4 e 5: o retorno cross-site termina em /repository, com a mensagem de conta conectada."
+      ],
+      "limits": [
+        "A imagem de release não foi exercitada; o Location relativo independe do endereço de bind dela.",
+        "As actions de trocar e desconectar conta seguem redirecionando para /install, o que não faz parte do pacote."
+      ]
+    },
+    "repair_at_boot": "apps/core/src/lifecycle/repair-installed-apps.ts roda uma vez por boot depois de a API subir. Na primeira subida após o upgrade, reinicia só os apps que ainda carregam uma chave Play-only."
+  },
+  "qa_review_history": [
+    {
+      "adjudicated_at": "2026-11-06T19:28:05.797Z",
+      "report": ".aioson/context/qa-report-canal-repositorio.md",
+      "pass": 3,
+      "verdict": "fail",
+      "fixed": [
+        "SF-canal-repositorio-01",
+        "SF-canal-repositorio-02",
+        "SF-canal-repositorio-03",
+        "SF-canal-repositorio-04",
+        "SF-canal-repositorio-05",
+        "SF-canal-repositorio-06",
+        "SF-canal-repositorio-07",
+        "SF-canal-repositorio-08",
+        "SF-canal-repositorio-09",
+        "SF-canal-repositorio-11",
+        "SF-canal-repositorio-13",
+        "SF-canal-repositorio-14",
+        "SF-canal-repositorio-15",
+        "SF-canal-repositorio-16",
+        "SF-canal-repositorio-17",
+        "SF-canal-repositorio-18",
+        "SF-canal-repositorio-19",
+        "SF-canal-repositorio-21",
+        "SF-canal-repositorio-22"
+      ],
+      "false_positive": [
+        "SF-canal-repositorio-12"
+      ],
+      "blocking_open": [
+        "SF-canal-repositorio-10"
+      ],
+      "open": [
+        "SF-canal-repositorio-10",
+        "SF-canal-repositorio-20"
+      ],
+      "revalidated_findings": [
+        "SF-canal-repositorio-10"
+      ],
+      "scope": "Revalidação independente de SF-10 e regressão focada (172 testes). Demais estados/evidências históricos, preservados sem nova aprovação integral."
+    }
+  ]
+}

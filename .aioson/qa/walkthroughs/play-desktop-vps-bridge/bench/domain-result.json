@@ -1,0 +1,97 @@
+{
+  "scenario": "domain",
+  "at": "2026-11-30T02:11:24.010Z",
+  "version": "0.1.0-bench.1",
+  "results": [
+    {
+      "name": "AC-pdvb-37 the installed VPS has no Auth, no portal and no platform route",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "AC-pdvb-36 PUT /apps/{id}/domain puts the host, normalized, and routes it to the app",
+      "ok": true,
+      "detail": "200 {\"schema\":1,\"host\":\"loja.pdvb.test\",\"tls\":false} route={\"@id\":\"play-online-loja-pg-8670be68a921\",\"handle\":[{\"handler\":\"headers\",\"response\":{\"set\":{\"Referrer-Policy\":[\"strict-origin-when-cross-origin\"],\"Strict-Transport-Security\":[\"max-age=31536000; includ"
+    },
+    {
+      "name": "AC-pdvb-36 the proxy sends the host to the app, and only that host",
+      "ok": true,
+      "detail": "200 / unknown host: 308 https://ninguem.pdvb.test/api/health"
+    },
+    {
+      "name": "the same host on the same app answers as it is",
+      "ok": true,
+      "detail": "200 {\"schema\":1,\"host\":\"loja.pdvb.test\",\"tls\":false}"
+    },
+    {
+      "name": "BR-pdvb-22 a host of another app is host_in_use (409) and the other app keeps it",
+      "ok": true,
+      "detail": "409 {\"schema\":1,\"code\":\"host_in_use\",\"detail\":\"hostname 'loja.pdvb.test' is already bound to another app\"} owner={\"host\":\"loja.pdvb.test\",\"tls\":false} other=null"
+    },
+    {
+      "name": "a host that is not a site name is host_invalid (400)",
+      "ok": true,
+      "detail": "400 {\"schema\":1,\"code\":\"host_invalid\",\"detail\":\"invalid hostname: must match FQDN regex (RFC 1035, lowercase)\"}"
+    },
+    {
+      "name": "AC-pdvb-36 DNS on Cloudflare IPs with the proxy on counts as pointed",
+      "ok": true,
+      "detail": "{\"result\":{\"data\":{\"hostname\":\"www.cloudflare.com\",\"status\":\"resolved\",\"resolvedValues\":[\"104.16.123.96\",\"104.16.124.96\"],\"expected\":{\"kind\":\"ip\",\"value\":\"203.0.113.10\"},\"proxied\":true}}}"
+    },
+    {
+      "name": "AC-pdvb-36 DNS on another IP stays wrong_ip with the expected IP",
+      "ok": true,
+      "detail": "{\"result\":{\"data\":{\"hostname\":\"dns.google\",\"status\":\"wrong_ip\",\"resolvedValues\":[\"8.8.4.4\",\"8.8.8.8\"],\"expected\":{\"kind\":\"ip\",\"value\":\"203.0.113.10\"},\"proxied\":false}}}"
+    },
+    {
+      "name": "BR-pdvb-16 the precheck lists auth_address missing before an Auth address exists",
+      "ok": true,
+      "detail": "200 {\"kind\":\"auth_address\",\"name\":\"auth\",\"source\":\"manifest\",\"state\":\"missing\"}"
+    },
+    {
+      "name": "AC-pdvb-37 choosing the Auth address starts its container",
+      "ok": true,
+      "detail": "{\"result\":{\"data\":{\"ok\":true,\"kind\":\"auth\",\"host\":\"auth.pdvb.test\",\"running\":true}}} (29s)"
+    },
+    {
+      "name": "RULE-pdvb-01 the Auth listens on the loopback only and answers /health",
+      "ok": true,
+      "detail": "listen=127.0.0.1:3001 health=200"
+    },
+    {
+      "name": "AC-pdvb-37 the Auth host routes to the Auth while the panel stays closed",
+      "ok": true,
+      "detail": "{\"@id\":\"aioson-auth-route\",\"handle\":[{\"handler\":\"headers\",\"response\":{\"set\":{\"Referrer-Policy\":[\"strict-origin-when-cross-origin\"],\"Strict-Transport-Security\":[\"max-age=31536000; includeSubDomains\"],\""
+    },
+    {
+      "name": "BR-pdvb-16 with the Auth address the precheck lists auth_address exists",
+      "ok": true,
+      "detail": "{\"kind\":\"auth_address\",\"name\":\"auth.pdvb.test\",\"source\":\"manifest\",\"state\":\"exists\"}"
+    },
+    {
+      "name": "BR-pdvb-22 an app on the Auth host and the portal on an app host are host_in_use",
+      "ok": true,
+      "detail": "409 {\"schema\":1,\"code\":\"host_in_use\",\"detail\":\"hostname 'auth.pdvb.test' is the address of the platform's auth\"} host_in_use: 'loja.pdvb.test' is the address of an app"
+    },
+    {
+      "name": "AC-pdvb-37 choosing the portal address starts the portal on the loopback",
+      "ok": true,
+      "detail": "{\"result\":{\"data\":{\"ok\":true,\"kind\":\"portal\",\"host\":\"pdvb.test\",\"running\":true}}} http=200 listen=127.0.0.1:3100"
+    },
+    {
+      "name": "the state shows both addresses running",
+      "ok": true,
+      "detail": "{\"available\":true,\"auth\":{\"host\":\"auth.pdvb.test\",\"running\":true,\"tls\":false},\"portal\":{\"host\":\"pdvb.test\",\"running\":true,\"tls\":false},\"panelHost\":null}"
+    },
+    {
+      "name": "removing the addresses takes the containers and the routes away",
+      "ok": true,
+      "detail": " [\"play-online-loja-pg-8670be68a921\"]"
+    },
+    {
+      "name": "the Auth data stays (auth.env 0600, aioson_auth) for the next address",
+      "ok": true,
+      "detail": "600 aioson_auth"
+    }
+  ]
+}

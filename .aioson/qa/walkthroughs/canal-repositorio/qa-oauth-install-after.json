@@ -1,0 +1,22 @@
+{
+  "name": "qa-oauth-install-after",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 58000,
+  "steps": [
+    { "do": "goto", "url": "/repository", "note": "Bench only (bench/setup-bench.sh): github.com resolves to a fake inside the container; the real GitHub is never reached. The CDP profile is signed in with the simulator fixture. installFromGitHub's action id comes from bench/action-ids.mjs and changes with each build." },
+    { "do": "click", "target": "css=a[href*=\"login/oauth/authorize\"]", "ac": "SF-canal-repositorio-04", "note": "The real connect link: browser -> github.com (fake) -> 302 cross-site -> /api/github/callback with the Lax cookie." },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/install", "ac": "QA-CRP-F1", "note": "FAILS until QA-CRP-F1 is fixed: the callback redirects to https://0.0.0.0:3003/install and the owner lands on a browser error." },
+    { "do": "goto", "url": "/repository" },
+    { "do": "expect", "text": "Repositórios de @qa-owner", "ac": "SF-canal-repositorio-04", "note": "State: the connection was written with the owner's session, on the real cross-site return." },
+    { "do": "eval", "name": "evil", "ac": "SF-canal-repositorio-03", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'https://evil.test/acme/crp-probe.git', branch: 'main', slug: 'crp-evil' }]) }).then(async (r) => (await r.text()).slice(-200))" },
+    { "do": "eval", "name": "lookalike", "ac": "SF-canal-repositorio-03", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'https://github.com@evil.test/acme/crp-probe.git', branch: 'main', slug: 'crp-lookalike' }]) }).then(async (r) => (await r.text()).slice(-80))" },
+    { "do": "eval", "name": "github", "ac": "SF-canal-repositorio-01", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'https://github.com/acme/crp-probe.git', branch: 'main', slug: 'crp-fixed' }]) }).then(async (r) => (await r.text()).slice(-80))" },
+    { "do": "goto", "url": "https://github.com/qa/attacker-link?to=https%3A%2F%2Fplay.127-0-0-1.sslip.io%2Fapi%2Fgithub%2Fcallback%3Fcode%3Dattacker-1", "ac": "SF-canal-repositorio-05", "note": "A link prepared by someone else, opened by the signed-in owner on another site." },
+    { "do": "click", "target": "css=#go", "ac": "SF-canal-repositorio-05" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "goto", "url": "/repository" },
+    { "do": "snapshot", "max_lines": 80, "name": "after-attacker", "note": "SF-05 still open: the prepared link makes the attacker's account the active one." }
+  ]
+}

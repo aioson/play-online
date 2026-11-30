@@ -1,0 +1,299 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:1518adaf3b81518db5240bdee2ca41bd692aaa70017fb94b41956e33d67f70ee",
+  "feature_slug": "play-desktop-vps-bridge",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-play-desktop-vps-bridge.md",
+    "sha256": "f44d3e5bf2fe3f925dc235e585c07c393a768be8727f69d049c13e6a7e7f03bc"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Revisão independente em duas passadas. A autoridade do round 1 foi conferida (hashes, 21 decisões accepted, seleções válidas) e as 18 linhas de Current System Fit foram reabertas no código. O PRD foi reparado no lugar: PROM-35 deixou de ser rebaixado sem aprovação, a desinstalação da F14 ganhou AC, a pergunta do dono sobre tornar o projeto privado ganhou resposta, e foram fechados casos de falha e de borda que dois implementadores resolveriam de formas diferentes (códigos do instalador, retomada contra a própria conferência, remoção que apagaria o SQLite, volta sem o banco do Auth, certificado do painel, trava de operação, reinício da VPS, acesso da instalação manual). kind=prd e kind=sources medem limpo. Restam propostas adiadas, sem bloqueio.",
+  "findings": [
+    {
+      "id": "SHELDON-PDVB-01",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "PROM-35 era required no briefing aprovado e o PRD o marcava not_applicable sem aprovação do dono citada; verify:artifact kind=sources falhava com source_required_promise_downgraded_without_user_approval.",
+      "evidence": [
+        {"type": "command", "command": "aioson verify:artifact . --kind=sources --slug=play-desktop-vps-bridge", "status": "passed", "detail": "Falhava antes do reparo; passa depois, sem issues."},
+        {"type": "artifact", "path": ".aioson/briefings/play-desktop-vps-bridge/briefings.md", "detail": "Source Promise Map, PROM-35 (D3), estado required."}
+      ],
+      "impact": "Uma promessa aprovada sairia do rastro e o Planner não veria o lado da fronteira D3 que é deste PRD.",
+      "recommendation": "PROM-35 passa a required, mapeado às CAPs do lado deste PRD (motor, API, dados persistentes, domínios, atualização), com o lado do loja em Out of scope.",
+      "alternatives": ["Manter not_applicable e citar a decisão do dono: rejeitado, porque a D3 decide a fronteira, não o rebaixamento da promessa."],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "SHELDON-PDVB-02",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A opção escolhida na F14 diz que o uninstall é refeito para o Docker, e o item 7 da lista de contrato repete isso, mas nenhuma AC provava a desinstalação.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/briefings/play-desktop-vps-bridge/refinement-feedback.applied-round1.json", "detail": "F14, opção marca-de-instalacao-incompleta: 'O uninstall é refeito para o Docker.'"},
+        {"type": "code", "path": "scripts/uninstall.sh", "detail": "Desinstalação atual é do mundo PM2 (pm2 kill, unidades systemd, árvore de código)."}
+      ],
+      "impact": "Uma decisão binding ficaria sem prova no QA, e uma VPS desinstalada poderia continuar suja para o instalador (BR-pdvb-05), sem caminho para reinstalar.",
+      "recommendation": "AC-pdvb-49: desinstalação no motor Docker remove contêineres, imagens, redes, volumes, unidades, proxy e as duas marcas, e deixa a VPS aceita para uma instalação nova.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "O mecanismo para a VPS voltar a ser aceita (remover pacotes ou reconhecer a própria marca) fica com o @planner."
+    },
+    {
+      "id": "SHELDON-PDVB-03",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "As notas do dono nas F7 e F9 perguntam se o Play Online precisa virar privado. Nenhum artefato respondeu, e o PRD só afirmava que o código continua público.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/briefings/play-desktop-vps-bridge/refinement-feedback.applied-round1.json", "detail": "Notas das F7 e F9; F3 escolheu imagens públicas no GHCR."},
+        {"type": "artifact", "path": "CLAUDE.md", "detail": "Licença AGPL-3.0-only, cláusula §13."}
+      ],
+      "impact": "O dono poderia fechar o repositório ou as imagens e quebrar o download anônimo do AC-pdvb-08, achando que isso protege o painel.",
+      "recommendation": "Resposta registrada em Decisões do dono: não precisa ser privado. A proteção vem do loopback, do túnel e do login; o Pro é conferido no Play desktop; imagem privada exigiria token em cada VPS; fechar o código seria trocar a licença.",
+      "alternatives": ["Abrir uma pergunta bloqueante ao dono: rejeitado, porque a F3 já escolheu imagens públicas e a evidência responde."],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Se o dono quiser trocar a licença, é uma decisão nova, fora deste PRD."
+    },
+    {
+      "id": "SHELDON-PDVB-04",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O fit de CAP-pdvb-panel-channel-view dizia que não há conceito de origem, mas App.installSource existe com marketplace e github, e o detalhe escolhe por ele um de dois cartões exclusivos (RULE-pdc-10).",
+      "evidence": [
+        {"type": "code", "path": "apps/core/prisma/schema.prisma", "detail": "enum AppInstallSource { marketplace github }; App.installSource."},
+        {"type": "code", "path": "apps/panel/lib/app-channel-cards.ts", "detail": "resolveAppChannelCards devolve showDeploy para github e showUpdate para o resto."}
+      ],
+      "impact": "Um terceiro valor cairia no ramo marketplace e mostraria 'Atualizar' do Catálogo num app 'Do Play', contradizendo AC-pdvb-34.",
+      "recommendation": "Fit reescrito com a evidência real; AC-pdvb-34 exige que nenhum dos dois cartões apareça num app 'Do Play' e que os textos novos existam em pt-BR e en.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "SHELDON-PDVB-05",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O código app_name_conflict estava na lista de contrato sem caso definido, e um host válido já usado por outro app não tinha resposta na API.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/briefings/play-desktop-vps-bridge/briefings.md", "detail": "Tema 11, item 5: conflito de nome do app."},
+        {"type": "code", "path": "apps/panel/lib/domain-actions.ts", "detail": "O painel já trata host ligado a outro lugar como conflito (l.278-308)."}
+      ],
+      "impact": "Dois implementadores divergiriam entre recusar, renomear ou tomar o host de outro app.",
+      "recommendation": "BR-pdvb-21 (app_name_conflict antes de construir) e BR-pdvb-22 (host_in_use, o outro app mantém o host), com host_in_use acrescentado ao item 5 da lista de contrato.",
+      "alternatives": ["Reusar host_invalid para host em uso: rejeitado, porque o texto do Play diria que o host está errado."],
+      "confidence": "medium",
+      "owner": "sheldon",
+      "residual_risk": "host_in_use precisa entrar no contrato do vps-server-setup junto com os outros códigos (Open question 5)."
+    },
+    {
+      "id": "SHELDON-PDVB-06",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O instalador tinha só os códigos de sistema, arquitetura e servidor sujo. memory_low, disk_low, apt_locked e os outros códigos de passo do §6 não tinham caso, e a retomada esbarraria na própria conferência de servidor limpo, já que o Docker da tentativa anterior é pacote proibido.",
+      "evidence": [
+        {"type": "artifact", "path": "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", "detail": "§1 forbidden.containers inclui docker-ce; §3 item 5 cita memory_low e disk_low; §6 lista apt_locked, apt_failed, docker_failed, image_pull_failed, firewall_failed, health_failed."}
+      ],
+      "impact": "Numa VPS nova o apt costuma estar ocupado no primeiro boot; sem o código, o Play mostraria 'unknown'. Sem a exceção da marca incompleta, o 'Tentar de novo' da F14 seria recusado pelo próprio instalador.",
+      "recommendation": "BR-pdvb-20 e AC-pdvb-14 para memória e disco; AC-pdvb-46 para os códigos de cada passo; AC-pdvb-11 exige que a conferência na retomada aceite o que a marca incompleta registra e recuse o resto. AC-pdvb-10 ganhou o --log-file com modo 0600 e o status.json por renomeação.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "A duração da espera pelo apt fica com o @planner."
+    },
+    {
+      "id": "SHELDON-PDVB-07",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "AC-pdvb-26 removia os volumes do app e copiava só 'o banco'. No motor novo o SQLite mora no volume, então remover um app com SQLite apagaria o banco sem cópia, e uma cópia que falha não tinha comportamento.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/lifecycle/uninstall.ts", "detail": "dumpFiles e redis_dump_files antes de remover (RULE-bgr-08); não há SQLite em volume hoje."},
+        {"type": "artifact", "path": ".aioson/context/prd-play-desktop-vps-bridge.md", "detail": "CAP-pdvb-persistent-data põe o SQLite no volume."}
+      ],
+      "impact": "Perda de dados do cliente na remoção, contra PROM-17.",
+      "recommendation": "RULE-pdvb-10 e AC-pdvb-26: a cópia inclui PostgreSQL, MySQL, Redis e o SQLite; app sem banco devolve backup_path null; cópia que falha não apaga nada (BR-pdvb-25); o modal diz que as outras pastas de dados são apagadas.",
+      "alternatives": ["Copiar também as pastas de dados declaradas: adiado (SHELDON-PDVB-15), porque pode encher o disco de uma VPS pequena e vai além do 'banco' prometido."],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Uploads em pastas de dados são apagados na remoção, com aviso no modal."
+    },
+    {
+      "id": "SHELDON-PDVB-08",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A volta de uma atualização restaurava só o banco do painel, mas o Auth tem o banco aioson_auth no mesmo servidor e também é atualizado.",
+      "evidence": [
+        {"type": "code", "path": "scripts/install.sh", "detail": "ensure_auth_database cria aioson_auth; auth_db_url deriva do DB_URL do painel."}
+      ],
+      "impact": "Uma volta depois de o Auth migrar deixaria o Auth antigo sobre um banco novo, e os logins dos apps quebrariam.",
+      "recommendation": "RULE-pdvb-11, fit e AC-pdvb-28 copiam e restauram os dois bancos da plataforma.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "SHELDON-PDVB-09",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "AC-pdvb-27 exigia que a sonda contínua não registrasse queda durante a atualização, mas trocar o contêiner do proxy corta conexões por um instante, então o QA reprovaria toda versão que muda o proxy ou o Dev inventaria arquitetura para evitar isso.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/context/prd-play-desktop-vps-bridge.md", "detail": "CAP-pdvb-engine: o Caddy em contêiner escuta 80 e 443."}
+      ],
+      "impact": "Um critério que não se cumpre vira falha permanente de QA ou exceção silenciosa.",
+      "recommendation": "AC-pdvb-27 separa o que a promessa exige (nenhum contêiner de app parado ou recriado, sem queda quando o proxy não muda) do corte medido na troca do proxy; Open question 9 dá ao @planner a forma de troca e a regra de só trocar o proxy quando o digest muda.",
+      "alternatives": ["Manter o critério estrito: rejeitado, porque não tem como ser cumprido com um proxy só."],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "O dono deve saber que uma atualização que troca o proxy pode cortar conexões por um instante."
+    },
+    {
+      "id": "SHELDON-PDVB-10",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Abrir o painel na internet exige certificado válido para o host, mas nada pedia o certificado antes de existir uma rota, então POST /panel/internet responderia certificate_missing para sempre.",
+      "evidence": [
+        {"type": "artifact", "path": "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", "detail": "§4: abrir exige certificado válido para host."}
+      ],
+      "impact": "O fluxo 5 não teria como terminar.",
+      "recommendation": "BR-pdvb-15, AC-pdvb-39 e fluxo 5: o primeiro pedido recusa com certificate_missing, pede o certificado sem servir o painel, e um novo pedido abre. O contrato não muda.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "SHELDON-PDVB-11",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A instalação manual (F10) oferece o /firstrun, mas com o painel só no loopback ninguém de fora o alcança, e sem Play desktop não havia como abrir o painel na internet. Hoje o --domain do install.sh abre play.{domínio} já na instalação.",
+      "evidence": [
+        {"type": "code", "path": "scripts/install.sh", "detail": "--domain (HEAD l.122) e a rota aioson-panel-route em play.${PLAY_DOMAIN} (HEAD l.1386-1397)."}
+      ],
+      "impact": "A instalação manual entregaria um painel que nunca pode ser aberto na internet, contra PROM-28 para esse ator.",
+      "recommendation": "AC-pdvb-16: o instalador termina com o comando ssh -L exato, e o /firstrun não responde de fora. AC-pdvb-47: um comando da CLI abre e fecha o painel com as regras do /panel/internet.",
+      "alternatives": ["Manter o --domain abrindo o painel na instalação: rejeitado, porque contradiz F8 (endereço só quando a pessoa abre) e exige certificado antes de existir."],
+      "confidence": "medium",
+      "owner": "sheldon",
+      "residual_risk": "O nome do comando da CLI fica com o @planner."
+    },
+    {
+      "id": "SHELDON-PDVB-12",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "operation_busy não dizia o alcance da trava, uma operação cortada por reinício ficaria running para sempre, o estado de GET /apps podia vir só do banco, e o reinício da VPS não tinha critério, embora o motor substitua o resurrect do PM2.",
+      "evidence": [
+        {"type": "code", "path": "scripts/uninstall.sh", "detail": "aioson-play-online-resurrect.service religa os apps hoje."},
+        {"type": "artifact", "path": ".aioson/briefings/play-desktop-vps-bridge/expansion-scout.md", "detail": "Reconciliação do estado: contêiner morto por falta de memória fica running."}
+      ],
+      "impact": "Uma trava presa bloquearia a VPS inteira; um app morto apareceria no ar; um reboot do provedor deixaria os sites fora.",
+      "recommendation": "RULE-pdvb-21 (estado vem dos contêineres) e RULE-pdvb-22 (trava da VPS inteira, ações rápidas de outro app livres); BR-pdvb-23 e AC-pdvb-25 para a operação cortada; AC-pdvb-22 com contêiner morto por fora, project_label e app_not_found; BR-pdvb-26 e AC-pdvb-48 para o reinício.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "sheldon",
+      "residual_risk": "O alcance da trava é inferência sobre o texto do §6; o @planner confirma ao acertar o contrato."
+    },
+    {
+      "id": "SHELDON-PDVB-13",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Três pontos que dois implementadores resolveriam de formas diferentes: o bloqueio por senha errada 'sem travar o Play', que contradizia o login com a chave a partir do mesmo endereço; as métricas de 7 dias logo depois da instalação; e qual banco criar quando o app aceita mais de um.",
+      "evidence": [
+        {"type": "artifact", "path": "plans/play-desktop-vps-bridge/requirements-from-play-desktop.md", "detail": "§3 bloqueio sem travar o Play; §6 database.supported_drivers do app-config.yaml."}
+      ],
+      "impact": "Critérios contraditórios ou sem valor definido para o caso de borda.",
+      "recommendation": "AC-pdvb-18: bloqueio por tempo limitado, e o uso normal do Play nunca conta; AC-pdvb-21: período disponível e valores iniciais; BR-pdvb-24 e AC-pdvb-30: Prisma, depois vínculo do Play, depois o primeiro driver.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "sheldon",
+      "residual_risk": "Nenhum."
+    },
+    {
+      "id": "SHELDON-PDVB-14",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "O isolamento do AC-pdvb-43 não cobria a API interna 5181, o painel 3003, o banco da plataforma nem o contêiner de build, que roda scripts de dependências do app; e a lista de features pausadas pela F13 deixava de fora project-deploy-channel, gateway-ia-central e o caso do auth-servico-embarcado.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/api/server.ts", "detail": "API interna em 127.0.0.1:5181."},
+        {"type": "artifact", "path": ".aioson/context/features.md", "detail": "Features in_progress e qa_failed em 29/11/2026."}
+      ],
+      "impact": "Um app ou um postinstall malicioso alcançaria o controle da VPS; uma feature fora da lista continuaria crescendo sobre o PM2.",
+      "recommendation": "AC-pdvb-43 cobre as quatro superfícies e o contêiner de build; Open question 6 lista as features pelo features.md e deixa de ser decisão.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "O registro da pausa em cada feature continua pendente com o dono."
+    },
+    {
+      "id": "SHELDON-PDVB-15",
+      "lens": "failure-modes",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Proposta: na remoção de um app, copiar também as pastas de dados declaradas (uploads), além dos bancos.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/context/prd-play-desktop-vps-bridge.md", "detail": "RULE-pdvb-10 e AC-pdvb-26 copiam só os bancos e avisam que as pastas são apagadas."}
+      ],
+      "impact": "Hoje a pessoa perde os uploads ao remover um app, com aviso no modal.",
+      "recommendation": "Fica fora do escopo exigido até o dono decidir; a medição de disco da Open question 2 diz se cabe.",
+      "alternatives": ["Copiar só quando há disco livre suficiente.", "Manter como está, com o aviso no modal."],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Perda de uploads numa remoção confirmada."
+    },
+    {
+      "id": "SHELDON-PDVB-16",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Proposta: atualizar uma instalação manual sem o Play desktop, por um comando da CLI com as mesmas regras do POST /update. Hoje a atualização só existe pelo Play.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/context/prd-play-desktop-vps-bridge.md", "detail": "CAP-pdvb-self-update tem como gatilho o Play desktop; F10 mantém a instalação manual."}
+      ],
+      "impact": "Quem instala à mão fica numa versão até reinstalar.",
+      "recommendation": "Adiado até o dono decidir; a forma mais barata reaproveita a operação de atualização que esta feature já constrói.",
+      "alternatives": ["Atualizar pelo instalador da versão nova em modo atualização."],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Instalações manuais ficam sem atualização na primeira entrega."
+    },
+    {
+      "id": "SHELDON-PDVB-17",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "A fonte do comando de seed não está definida: o core não tem seed hoje e o contrato só diz seed: true. O PRD tem 68 KB, acima do orçamento de 48 KB.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/lifecycle/install.ts", "detail": "Sem passo de seed; só migrations."},
+        {"type": "command", "command": "aioson verify:artifact . --kind=prd --slug=play-desktop-vps-bridge", "status": "passed", "detail": "OK, com aviso de tamanho de 68.4 KB."}
+      ],
+      "impact": "O Dev escolheria uma fonte de seed diferente da do Play desktop; cada agente lê 18k tokens.",
+      "recommendation": "Open question 8 com o @planner e o vps-server-setup; o tamanho fica como aviso, sem cortar decisões, CAPs ou ACs.",
+      "alternatives": [],
+      "confidence": "medium",
+      "owner": "planner",
+      "residual_risk": "Seed depende do acerto no contrato."
+    }
+  ],
+  "completed_at": "2026-11-29T05:58:00.000Z"
+}

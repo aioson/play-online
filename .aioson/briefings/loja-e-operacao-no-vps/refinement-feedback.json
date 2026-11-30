@@ -1,0 +1,759 @@
+{
+  "schema_version": "1.2",
+  "briefing_slug": "loja-e-operacao-no-vps",
+  "source_briefing_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+  "source_hash": "bd3f25825aa4865788e38a85b296b25be1444638d419775502e1183567e537fe",
+  "review_generated_at": "2026-11-04T00:35:31.362Z",
+  "last_modified_at": "2026-11-04T00:35:31.362Z",
+  "export_method": "manual-save",
+  "round": 1,
+  "sections": [
+    {
+      "id": "context",
+      "title": "Context",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "**Gatilho.** Em 03/11/2026 o dono contou que usa o Dokploy e pediu uma análise do Play Online à luz dele. No meio da análise, definiu o que pode ser diferente aqui: \"ser mais democrático por ter que ser compatível com o aioson-play para apps da loja do play poderem ser instalados e poder ser de forma mais fácil criar os bancos, redis, etc\".\n\n**Âncora vigente.** A refundação de 01/09/2026 fixou a Option E: dois canais de entrada, Play desktop como IDE, e gestão \"igual aos outros softwares que fazem isso, porém somente para os projetos do Play\" (PROM-10 de `play-online-refoundation`). Este briefing trabalha dentro dessa âncora. A PaaS genérica `dokploy-inspired-paas` continua pausada, e seu código Docker segue sem função: `apps/core/src/deploy-queue/queue.ts:103-121` só roda `docker build` e marca o serviço como `running`.\n\n**Leitura sobre o Dokploy.** Ele entra como referência de operação do dia a dia. Como base de código, teria três custos medidos em 03/11/2026: cerca de 60 alertas de segurança desde julho de 2025, muitos de injeção de comando; uma parte em `/proprietary`, que exige acordo comercial para produção; e execução em Docker Swarm e Traefik, enquanto os apps da loja rodam aqui em PM2 e Caddy, sem container. Essa leitura foi apresentada ao dono e não foi contestada; a Pergunta 13 pede a confirmação.\n\n**Fora deste briefing.** O commit do trabalho acumulado já foi feito. A correção de segurança do canal Repositório segue em `security-findings-canal-repositorio.json`, com `@qa` e `@dev`, e este briefing depende dela sem repetir o que ela trata.",
+      "original_hash": "0f5f97c94bbee72591425d7a684de7971170983c05cb0432446b7d164f0d5637",
+      "current_text": "**Gatilho.** Em 03/11/2026 o dono contou que usa o Dokploy e pediu uma análise do Play Online à luz dele. No meio da análise, definiu o que pode ser diferente aqui: \"ser mais democrático por ter que ser compatível com o aioson-play para apps da loja do play poderem ser instalados e poder ser de forma mais fácil criar os bancos, redis, etc\".\n\n**Âncora vigente.** A refundação de 01/09/2026 fixou a Option E: dois canais de entrada, Play desktop como IDE, e gestão \"igual aos outros softwares que fazem isso, porém somente para os projetos do Play\" (PROM-10 de `play-online-refoundation`). Este briefing trabalha dentro dessa âncora. A PaaS genérica `dokploy-inspired-paas` continua pausada, e seu código Docker segue sem função: `apps/core/src/deploy-queue/queue.ts:103-121` só roda `docker build` e marca o serviço como `running`.\n\n**Leitura sobre o Dokploy.** Ele entra como referência de operação do dia a dia. Como base de código, teria três custos medidos em 03/11/2026: cerca de 60 alertas de segurança desde julho de 2025, muitos de injeção de comando; uma parte em `/proprietary`, que exige acordo comercial para produção; e execução em Docker Swarm e Traefik, enquanto os apps da loja rodam aqui em PM2 e Caddy, sem container. Essa leitura foi apresentada ao dono e não foi contestada; a Pergunta 13 pede a confirmação.\n\n**Fora deste briefing.** O commit do trabalho acumulado já foi feito. A correção de segurança do canal Repositório segue em `security-findings-canal-repositorio.json`, com `@qa` e `@dev`, e este briefing depende dela sem repetir o que ela trata.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "problem",
+      "title": "Problem",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "**JTBD do dono do negócio ou agência:**\n\n> Quando publico um app pelo Play desktop, quero que ele apareça no Online do meu cliente e instale com o banco e o Redis de que precisa, sem ninguém entender de Docker ou proxy, para que entregar um app no VPS seja tão simples quanto publicá-lo na loja.\n\n**JTBD do cliente final que opera o painel:**\n\n> Quando um app meu falha ou preciso atualizá-lo, quero saber disso sem abrir o painel por acaso e ter certeza de que meus dados continuam lá, para não depender de SSH nem de chamar o desenvolvedor.\n\n**O que não funciona hoje, com medição de 03/11/2026:**\n\n1. **A loja quase não chega ao Online pelo manifest.** Dos 35 apps em `C:\\dev\\playapps`, 34 não declaram `manifest_schema_version` e só `aioson-crm` declara `targets: [\"vps\"]`. `canInstallOnVps` recusa os demais (`packages/shared/src/manifest/validator.ts:108`). A busca no código do desktop não encontra `manifest_schema_version`, `vps_partial` nem `requires_auth_embedded`. A contagem é da pasta local, não da loja publicada.\n2. **A rota nova de publicação fecha mais a porta.** Desde 01/11/2026 o desktop publica pelo \"pacote protegido\" (`aioson-play` `25340b07`), que substituiu o ZIP. No `aioson-com`, `lib/store-runtime` não usa `vpsEligible`, campo que o Catálogo VPS exige (`lib/subscriber-catalog/vps-catalog.ts:45`). O Play Online não tem nenhuma menção a esse formato em `apps` nem em `packages`.\n3. **Atualizar pode apagar dados do app.** A atualização move a pasta do app para um backup, instala do zero e descarta o backup se der certo (`apps/core/src/lifecycle/update.ts:20-23`); o `.env` é o que volta. Não existe forma de declarar uma pasta persistente. 12 dos 35 apps têm uma pasta `data/`, e 5 dos 11 com Prisma usam SQLite. Se esses arquivos ficam na pasta do app em produção é hipótese a testar (Pergunta 7).\n4. **O backup depende de alguém lembrar.** Existe dump manual e cópia de segurança antes de remover, ambos locais e por 7 dias (`apps/core/src/dumps/dump-service.ts`). Não há agendamento, destino externo nem restauração pelo painel.\n5. **Falha só aparece para quem abre o painel.** A busca por Slack, Discord, Telegram e SMTP não encontra canal de aviso no core nem no painel. A verificação de saúde roda só na instalação, na atualização e no deploy, segundo a auditoria de código de 03/11/2026.\n6. **O canal Repositório não acompanha o push.** Não há deploy no push nem rollback manual, e o rollback automático só age em falha.\n\n**Solução de contorno atual:** editar o `manifest.json` à mão e republicar, entrar por SSH para copiar dados, e descobrir falhas abrindo o painel.\n\n**O que só este produto pode resolver.** O Dokploy não tem loja com direito por app, não infere o banco a partir do app e não conhece o Play desktop. A dor acima está na ponte entre esses três repositórios, e por isso uma lista de recursos de PaaS não a resolve.",
+      "original_hash": "860bdff3d5d23dfa039c149e4be5701fe9c558390d9877e145321f7908a902ee",
+      "current_text": "**JTBD do dono do negócio ou agência:**\n\n> Quando publico um app pelo Play desktop, quero que ele apareça no Online do meu cliente e instale com o banco e o Redis de que precisa, sem ninguém entender de Docker ou proxy, para que entregar um app no VPS seja tão simples quanto publicá-lo na loja.\n\n**JTBD do cliente final que opera o painel:**\n\n> Quando um app meu falha ou preciso atualizá-lo, quero saber disso sem abrir o painel por acaso e ter certeza de que meus dados continuam lá, para não depender de SSH nem de chamar o desenvolvedor.\n\n**O que não funciona hoje, com medição de 03/11/2026:**\n\n1. **A loja quase não chega ao Online pelo manifest.** Dos 35 apps em `C:\\dev\\playapps`, 34 não declaram `manifest_schema_version` e só `aioson-crm` declara `targets: [\"vps\"]`. `canInstallOnVps` recusa os demais (`packages/shared/src/manifest/validator.ts:108`). A busca no código do desktop não encontra `manifest_schema_version`, `vps_partial` nem `requires_auth_embedded`. A contagem é da pasta local, não da loja publicada.\n2. **A rota nova de publicação fecha mais a porta.** Desde 01/11/2026 o desktop publica pelo \"pacote protegido\" (`aioson-play` `25340b07`), que substituiu o ZIP. No `aioson-com`, `lib/store-runtime` não usa `vpsEligible`, campo que o Catálogo VPS exige (`lib/subscriber-catalog/vps-catalog.ts:45`). O Play Online não tem nenhuma menção a esse formato em `apps` nem em `packages`.\n3. **Atualizar pode apagar dados do app.** A atualização move a pasta do app para um backup, instala do zero e descarta o backup se der certo (`apps/core/src/lifecycle/update.ts:20-23`); o `.env` é o que volta. Não existe forma de declarar uma pasta persistente. 12 dos 35 apps têm uma pasta `data/`, e 5 dos 11 com Prisma usam SQLite. Se esses arquivos ficam na pasta do app em produção é hipótese a testar (Pergunta 7).\n4. **O backup depende de alguém lembrar.** Existe dump manual e cópia de segurança antes de remover, ambos locais e por 7 dias (`apps/core/src/dumps/dump-service.ts`). Não há agendamento, destino externo nem restauração pelo painel.\n5. **Falha só aparece para quem abre o painel.** A busca por Slack, Discord, Telegram e SMTP não encontra canal de aviso no core nem no painel. A verificação de saúde roda só na instalação, na atualização e no deploy, segundo a auditoria de código de 03/11/2026.\n6. **O canal Repositório não acompanha o push.** Não há deploy no push nem rollback manual, e o rollback automático só age em falha.\n\n**Solução de contorno atual:** editar o `manifest.json` à mão e republicar, entrar por SSH para copiar dados, e descobrir falhas abrindo o painel.\n\n**O que só este produto pode resolver.** O Dokploy não tem loja com direito por app, não infere o banco a partir do app e não conhece o Play desktop. A dor acima está na ponte entre esses três repositórios, e por isso uma lista de recursos de PaaS não a resolve.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "proposed-solution",
+      "title": "Proposed solution",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "**Princípio.** O app declara o que precisa, e o Play resolve o resto. Quem instala não escolhe motor, porta nem proxy. Essa regra já vale para banco e Redis em `bancos-gerenciados`, e este briefing a estende à publicação e à operação.\n\n**Direção recomendada: opção C de `solution-options.md`, em três etapas.** Nenhuma opção está aprovada aqui; `@product` decide.\n\n1. **A porta e os dados.** Todo app publicado na loja vai para o Online por padrão, depois de uma verificação automática de compatibilidade e com opção de desligar. A atualização preserva os dados do app.\n2. **Rede de segurança.** Backup agendado com destino externo e restauração pelo painel, avisos fora do painel e verificação contínua de saúde.\n3. **Ritmo de entrega.** Deploy no push e rollback manual no canal Repositório.\n\n**Formas alternativas mantidas à vista:** A, só a porta da loja; B, só operação; D, usar o Dokploy como motor por baixo. A comparação está em `solution-options.md`, e as possibilidades mais fortes estão em `expansion-scout.md`:\n\n- um relatório de compatibilidade que o desktop mostra antes de publicar;\n- uma convenção de pasta persistente;\n- uma simulação de restauração para provar que o backup funciona;\n- um único evento de falha que alimenta tanto o aviso quanto o histórico.\n\n**Promessas da superfície que seguem para o PRD:** toda recusa de instalação diz qual requisito falhou e quem resolve; o painel continua utilizável em pt-BR e en; nenhum aviso ou relatório carrega segredo.",
+      "original_hash": "0b3bce18be4a99c1c857c7c0191150b9e39bd36b5ceb5e900fed0835584eeaa0",
+      "current_text": "**Princípio.** O app declara o que precisa, e o Play resolve o resto. Quem instala não escolhe motor, porta nem proxy. Essa regra já vale para banco e Redis em `bancos-gerenciados`, e este briefing a estende à publicação e à operação.\n\n**Direção recomendada: opção C de `solution-options.md`, em três etapas.** Nenhuma opção está aprovada aqui; `@product` decide.\n\n1. **A porta e os dados.** Todo app publicado na loja vai para o Online por padrão, depois de uma verificação automática de compatibilidade e com opção de desligar. A atualização preserva os dados do app.\n2. **Rede de segurança.** Backup agendado com destino externo e restauração pelo painel, avisos fora do painel e verificação contínua de saúde.\n3. **Ritmo de entrega.** Deploy no push e rollback manual no canal Repositório.\n\n**Formas alternativas mantidas à vista:** A, só a porta da loja; B, só operação; D, usar o Dokploy como motor por baixo. A comparação está em `solution-options.md`, e as possibilidades mais fortes estão em `expansion-scout.md`:\n\n- um relatório de compatibilidade que o desktop mostra antes de publicar;\n- uma convenção de pasta persistente;\n- uma simulação de restauração para provar que o backup funciona;\n- um único evento de falha que alimenta tanto o aviso quanto o histórico.\n\n**Promessas da superfície que seguem para o PRD:** toda recusa de instalação diz qual requisito falhou e quem resolve; o painel continua utilizável em pt-BR e en; nenhum aviso ou relatório carrega segredo.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "themes",
+      "title": "Themes",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "### Tema 1: a porta da loja\n\nDecisão do dono: publicar na loja leva o app ao Online por padrão, com verificação de compatibilidade e opção de desligar. Isso muda uma regra escrita no `aioson-com`: \"Quem torna um app elegível é o dev que republica declarando `targets`\" (`lib/subscriber-catalog/vps-manifest.ts:6-8`). Uma forma de cumprir sem quebrar o contrato é o próprio desktop gravar `targets` marcado por padrão quando a verificação passa, deixando a declaração como está. O tema toca os três repositórios e depende de saber se um pacote protegido roda fora do Play (Pergunta 2).\n\nDuas consequências do padrão ligado precisam de resposta: a licença de um app pago passa a cobrir o VPS (Pergunta 16), e o dev pode desligar o VPS numa versão nova enquanto clientes rodam a anterior (Pergunta 17).\n\n### Tema 2: os dados sobrevivem à atualização\n\nO que precisa valer: atualizar um app não apaga o que ele gravou. Falta decidir como o app declara isso, por convenção de pasta ou por campo no manifest (Pergunta 6). Vale tanto para `data/` quanto para uploads e SQLite.\n\n### Tema 3: backup e restauração\n\nAgendamento, retenção, destino externo e restauração pelo painel. Um backup só tem valor quando já foi restaurado, então a restauração faz parte da entrega. O banco do próprio painel também está sem backup automático, uma decisão pendente desde a auditoria de setembro (R1-B-3).\n\n### Tema 4: avisos e saúde\n\nDeploy, certificado e app em crash precisam avisar fora do painel, e disco e memória do servidor precisam aparecer. O primeiro canal é decisão aberta, porque e-mail esbarra na decisão de não ter SMTP na v1 (Pergunta 10).\n\n### Tema 5: deploy no push e rollback manual\n\nSó no canal Repositório. Depende de a instalação desse canal ir para o pipeline do core (`SF-canal-repositorio-11`), porque hoje o app roda fora do PM2 e o redeploy tende a falhar. Precisa conviver com o gate do canal Projetos, cuja feature `project-deploy-channel` está em `qa_failed`.\n\n### Tema 6: depois\n\nCriar o registro DNS na Cloudflare ao adicionar um domínio é uma chance real de superar o Dokploy, onde o recurso é pago e fica fora do fluxo de domínio. Atualizar o próprio painel sem reinstalar também fica para depois.\n\n### Tema 7: o que não trazer\n\nDocker Swarm, Traefik, terminal web, vários servidores, Compose, templates abertos e API pública. A auditoria de setembro já concluiu que não servem à âncora, e o terminal é justamente uma das superfícies com falha crítica no Dokploy.",
+      "original_hash": "6537e0b583e51a269abbe83982a88f8bad4ce75b844ee4c57cc88a6c09247754",
+      "current_text": "### Tema 1: a porta da loja\n\nDecisão do dono: publicar na loja leva o app ao Online por padrão, com verificação de compatibilidade e opção de desligar. Isso muda uma regra escrita no `aioson-com`: \"Quem torna um app elegível é o dev que republica declarando `targets`\" (`lib/subscriber-catalog/vps-manifest.ts:6-8`). Uma forma de cumprir sem quebrar o contrato é o próprio desktop gravar `targets` marcado por padrão quando a verificação passa, deixando a declaração como está. O tema toca os três repositórios e depende de saber se um pacote protegido roda fora do Play (Pergunta 2).\n\nDuas consequências do padrão ligado precisam de resposta: a licença de um app pago passa a cobrir o VPS (Pergunta 16), e o dev pode desligar o VPS numa versão nova enquanto clientes rodam a anterior (Pergunta 17).\n\n### Tema 2: os dados sobrevivem à atualização\n\nO que precisa valer: atualizar um app não apaga o que ele gravou. Falta decidir como o app declara isso, por convenção de pasta ou por campo no manifest (Pergunta 6). Vale tanto para `data/` quanto para uploads e SQLite.\n\n### Tema 3: backup e restauração\n\nAgendamento, retenção, destino externo e restauração pelo painel. Um backup só tem valor quando já foi restaurado, então a restauração faz parte da entrega. O banco do próprio painel também está sem backup automático, uma decisão pendente desde a auditoria de setembro (R1-B-3).\n\n### Tema 4: avisos e saúde\n\nDeploy, certificado e app em crash precisam avisar fora do painel, e disco e memória do servidor precisam aparecer. O primeiro canal é decisão aberta, porque e-mail esbarra na decisão de não ter SMTP na v1 (Pergunta 10).\n\n### Tema 5: deploy no push e rollback manual\n\nSó no canal Repositório. Depende de a instalação desse canal ir para o pipeline do core (`SF-canal-repositorio-11`), porque hoje o app roda fora do PM2 e o redeploy tende a falhar. Precisa conviver com o gate do canal Projetos, cuja feature `project-deploy-channel` está em `qa_failed`.\n\n### Tema 6: depois\n\nCriar o registro DNS na Cloudflare ao adicionar um domínio é uma chance real de superar o Dokploy, onde o recurso é pago e fica fora do fluxo de domínio. Atualizar o próprio painel sem reinstalar também fica para depois.\n\n### Tema 7: o que não trazer\n\nDocker Swarm, Traefik, terminal web, vários servidores, Compose, templates abertos e API pública. A auditoria de setembro já concluiu que não servem à âncora, e o terminal é justamente uma das superfícies com falha crítica no Dokploy.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "risks",
+      "title": "Risks",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "1. **[Segurança] Abrir a porta antes de isolar os apps amplia o risco.** Apps, core e painel rodam com o mesmo usuário do sistema (`SF-canal-repositorio-10`), então um app pode ler o `.env` raiz. Hoje quase nenhum app chega ao VPS; com a loja por padrão, chegam muitos. É o risco principal, e a Pergunta 1 decide a ordem.\n2. **[Valor] App de desktop aparecer no catálogo e quebrar no VPS.** O cliente culpa o Play e o desenvolvedor recebe o chamado, e ainda não está definido quem dá suporte nesse caso. Sem uma verificação confiável, o padrão ligado piora a experiência em vez de democratizá-la.\n3. **[Viabilidade] Pacote protegido pode não rodar fora do Play.** Se ele depender do runtime do desktop, a direção recomendada precisa de um formato para VPS, e o custo cresce.\n4. **[Viabilidade] Alvo em movimento em três repositórios.** A rota de publicação mudou há dois dias. Um PRD escrito sobre ela pode envelhecer rápido, e o `aioson-com` e o desktop têm donos de fluxo próprios.\n5. **[Dados] Restauração que sobrescreve dados bons.** Restaurar por engano é tão destrutivo quanto perder o dado; precisa de confirmação e de uma cópia antes de sobrescrever.\n6. **[Segurança] Destino externo de backup é um segredo novo.** Credenciais de S3 ficam no VPS e os dumps contêm dados de clientes. Precisam de cifragem e de um limite claro de acesso.\n7. **[Segurança] Aviso pode vazar segredo ou virar SSRF.** Webhook configurável é uma URL que o servidor chama, e a mensagem pode carregar saída de erro de um app.\n8. **[Usabilidade] Painel crescer até parecer o Dokploy.** O público é o cliente final. Cada tela nova compete com a simplicidade que motivou o produto.\n9. **[Valor] Perseguir paridade por lista.** Risco herdado de `dokploy-inspired-paas` e da refundação: competir com uma ferramenta madura no terreno dela.\n10. **Custo de não fazer:** a promessa \"instala igual é no Play\" continua sendo verdade para um app em 35, e a primeira perda de dados numa atualização recai sobre um cliente real.",
+      "original_hash": "a3ae37416c3774a20daa3a5a68b6e2896028c502e659b9d599020abfc8ce0830",
+      "current_text": "1. **[Segurança] Abrir a porta antes de isolar os apps amplia o risco.** Apps, core e painel rodam com o mesmo usuário do sistema (`SF-canal-repositorio-10`), então um app pode ler o `.env` raiz. Hoje quase nenhum app chega ao VPS; com a loja por padrão, chegam muitos. É o risco principal, e a Pergunta 1 decide a ordem.\n2. **[Valor] App de desktop aparecer no catálogo e quebrar no VPS.** O cliente culpa o Play e o desenvolvedor recebe o chamado, e ainda não está definido quem dá suporte nesse caso. Sem uma verificação confiável, o padrão ligado piora a experiência em vez de democratizá-la.\n3. **[Viabilidade] Pacote protegido pode não rodar fora do Play.** Se ele depender do runtime do desktop, a direção recomendada precisa de um formato para VPS, e o custo cresce.\n4. **[Viabilidade] Alvo em movimento em três repositórios.** A rota de publicação mudou há dois dias. Um PRD escrito sobre ela pode envelhecer rápido, e o `aioson-com` e o desktop têm donos de fluxo próprios.\n5. **[Dados] Restauração que sobrescreve dados bons.** Restaurar por engano é tão destrutivo quanto perder o dado; precisa de confirmação e de uma cópia antes de sobrescrever.\n6. **[Segurança] Destino externo de backup é um segredo novo.** Credenciais de S3 ficam no VPS e os dumps contêm dados de clientes. Precisam de cifragem e de um limite claro de acesso.\n7. **[Segurança] Aviso pode vazar segredo ou virar SSRF.** Webhook configurável é uma URL que o servidor chama, e a mensagem pode carregar saída de erro de um app.\n8. **[Usabilidade] Painel crescer até parecer o Dokploy.** O público é o cliente final. Cada tela nova compete com a simplicidade que motivou o produto.\n9. **[Valor] Perseguir paridade por lista.** Risco herdado de `dokploy-inspired-paas` e da refundação: competir com uma ferramenta madura no terreno dela.\n10. **Custo de não fazer:** a promessa \"instala igual é no Play\" continua sendo verdade para um app em 35, e a primeira perda de dados numa atualização recai sobre um cliente real.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "identified-gaps",
+      "title": "Identified gaps",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "- **Compatibilidade na publicação.** Atual: o desktop não escreve os campos de VPS e publica por um formato que o Online não conhece. Desejado: publicar já resolve se o app serve ao Online. Delta: verificação, projeção da rota nova no catálogo e suporte ao formato escolhido.\n- **Apps já existentes.** Atual: 34 de 35 fora. Desejado: caminho claro para entrarem. Delta: republicação guiada ou inferência (Pergunta 4).\n- **Persistência.** Atual: só o `.env` volta depois de atualizar. Desejado: os dados declarados também voltam. Delta: contrato de persistência e mudança em `lifecycle/update.ts`.\n- **Backup.** Atual: manual, local, 7 dias, sem restauração pelo painel. Desejado: agendado, externo e restaurável. Delta: política, destino, tela de restauração e prova periódica.\n- **Avisos.** Atual: só dentro do painel. Desejado: chegam a quem responde pela falha. Delta: canal, evento e configuração.\n- **Saúde contínua.** Atual: checagem só em eventos do ciclo de vida. Desejado: checagem periódica, com disco e memória visíveis. Delta: tarefa no heartbeat existente e leitura do servidor.\n- **Isolamento.** Atual: mesmo usuário para tudo. Desejado: um app não alcança o painel nem outro app. Delta: decisão de arquitetura (`@planner`).\n- **Autoridade visual.** Resolvida: `.aioson/context/identity.md` e as peles do painel governam as telas. O protótipo das telas novas fica a cargo do `@refiner`.\n- **Critério de sucesso.** TBD — not discussed in this session. Candidatos: apps da loja elegíveis ao VPS, tempo do primeiro `publicar` à instalação no VPS, e restauração comprovada.",
+      "original_hash": "23619d4500abd06afee5bc4904897a8c178e50dc94c98d273206b1475b4546b7",
+      "current_text": "- **Compatibilidade na publicação.** Atual: o desktop não escreve os campos de VPS e publica por um formato que o Online não conhece. Desejado: publicar já resolve se o app serve ao Online. Delta: verificação, projeção da rota nova no catálogo e suporte ao formato escolhido.\n- **Apps já existentes.** Atual: 34 de 35 fora. Desejado: caminho claro para entrarem. Delta: republicação guiada ou inferência (Pergunta 4).\n- **Persistência.** Atual: só o `.env` volta depois de atualizar. Desejado: os dados declarados também voltam. Delta: contrato de persistência e mudança em `lifecycle/update.ts`.\n- **Backup.** Atual: manual, local, 7 dias, sem restauração pelo painel. Desejado: agendado, externo e restaurável. Delta: política, destino, tela de restauração e prova periódica.\n- **Avisos.** Atual: só dentro do painel. Desejado: chegam a quem responde pela falha. Delta: canal, evento e configuração.\n- **Saúde contínua.** Atual: checagem só em eventos do ciclo de vida. Desejado: checagem periódica, com disco e memória visíveis. Delta: tarefa no heartbeat existente e leitura do servidor.\n- **Isolamento.** Atual: mesmo usuário para tudo. Desejado: um app não alcança o painel nem outro app. Delta: decisão de arquitetura (`@planner`).\n- **Autoridade visual.** Resolvida: `.aioson/context/identity.md` e as peles do painel governam as telas. O protótipo das telas novas fica a cargo do `@refiner`.\n- **Critério de sucesso.** TBD — not discussed in this session. Candidatos: apps da loja elegíveis ao VPS, tempo do primeiro `publicar` à instalação no VPS, e restauração comprovada.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "sources",
+      "title": "Sources",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "Fontes consultadas em 03/11/2026:\n\n- Conversa direta com o dono nesta sessão.\n- Código de `aioson-play-online`, `aioson-com` e `aioson-play`, nos caminhos citados acima, e medição de `C:\\dev\\playapps`.\n- `.aioson/briefings/dokploy-inspired-paas/briefings.md` e `.aioson/briefings/play-online-refoundation/briefings.md`.\n- `.aioson/context/prd-bancos-gerenciados.md`, `.aioson/context/qa-report-bancos-gerenciados.md` e `.aioson/context/security-findings-canal-repositorio.json`.\n\nNenhuma busca nova foi feita para escrever este arquivo; reutilizei a pesquisa do mesmo dia listada abaixo.\n\n### Source Inventory\n\n| SRC | Path | Fingerprint | Purpose | Usage |\n|---|---|---|---|---|\n| SRC-01 | researchs/dokploy-estado-2026-11/summary.md | sha256:ba1566d1632b2fa9e8ef1964991f03ab03b934e8c08f894306689f18a6f8618c | estado do Dokploy em novembro: licença, segurança, rollback e DNS | consulted |\n| SRC-02 | researchs/play-online-gap-audit-2026/summary.md | sha256:1300fc2c3ae6040c14ee3fbd544f17741d642a912042000300df43674bf4fee0 | auditoria de setembro nos três repositórios | consulted |\n| SRC-03 | researchs/dokploy/docs/06-analise-video-fonte.md | sha256:ef912d0df795242ff2a1abed7e3643b874895a40bdaab9cdfcb70164325e3279 | fluxo do Dokploy na visão do usuário | consulted |\n| SRC-04 | researchs/agency-client-deploy-2026/summary.md | sha256:4a31391dad1b03653c407a0c43200ed9ca693d6f66e9e17e09f82728df0c88e2 | vantagens que Dokploy e Coolify não têm | consulted |\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-01 | Analisar o Play Online à luz do Dokploy e dizer o que melhorar | conversa direta (dono, 03/11/2026) | mensagem de ativação do /briefing | usar o Dokploy como lente para achar lacunas reais do produto | required |\n| PROM-02 | Apps da loja do Play instalam no Online, por compatibilidade com o aioson-play | conversa direta (dono, 03/11/2026) | mensagem sobre ser \"mais democrático\" | fazer da compatibilidade com o Play o diferencial do produto | required |\n| PROM-03 | Criar banco, Redis e afins de forma mais fácil | conversa direta (dono, 03/11/2026) | mensagem sobre ser \"mais democrático\" | quem instala não lida com infraestrutura; `bancos-gerenciados` já entrega banco e Redis, com QA aprovado e feature ainda não fechada | required |\n| PROM-04 | Publicar na loja leva ao Online por padrão, com verificação automática e opção de desligar | conversa direta (dono, 03/11/2026), aceitando a recomendação | resposta \"pode aprovar e continuar\" | tirar a marcação manual que hoje deixa quase todos os apps de fora | required |\n| PROM-05 | Atualizar um app não perde os dados dele | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 4 da lista de melhorias | evitar perda de dados no VPS do cliente | required |\n| PROM-06 | Backup agendado e externo, com restauração pelo painel | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 5 da lista de melhorias | recuperar dados sem SSH | required |\n| PROM-07 | Avisar fora do painel quando deploy, certificado ou app falhar, com verificação contínua de saúde | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 6 da lista de melhorias | o cliente sabe da falha sem abrir o painel | required |\n| PROM-08 | Deploy no push e rollback manual no canal Repositório | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 7 da lista de melhorias | ritmo de entrega de quem desenvolve no Play desktop | required |\n| PROM-09 | Criar o registro DNS na Cloudflare ao adicionar um domínio | conversa direta (dono, 03/11/2026), proposto como passo posterior | parágrafo final da lista de melhorias | superar um ponto fraco do Dokploy, sem entrar agora | deferred |\n| PROM-10 | Não trazer Swarm, Traefik, terminal web, vários servidores nem API pública | conversa direta (dono, 03/11/2026), aceitando a comparação | tabela de comparação | manter o produto dentro da âncora de dois canais | not_applicable |",
+      "original_hash": "372b787f9265df793a550fda2f080950ff7bf7d48885ec8ea44a451d486b09f7",
+      "current_text": "Fontes consultadas em 03/11/2026:\n\n- Conversa direta com o dono nesta sessão.\n- Código de `aioson-play-online`, `aioson-com` e `aioson-play`, nos caminhos citados acima, e medição de `C:\\dev\\playapps`.\n- `.aioson/briefings/dokploy-inspired-paas/briefings.md` e `.aioson/briefings/play-online-refoundation/briefings.md`.\n- `.aioson/context/prd-bancos-gerenciados.md`, `.aioson/context/qa-report-bancos-gerenciados.md` e `.aioson/context/security-findings-canal-repositorio.json`.\n\nNenhuma busca nova foi feita para escrever este arquivo; reutilizei a pesquisa do mesmo dia listada abaixo.\n\n### Source Inventory\n\n| SRC | Path | Fingerprint | Purpose | Usage |\n|---|---|---|---|---|\n| SRC-01 | researchs/dokploy-estado-2026-11/summary.md | sha256:ba1566d1632b2fa9e8ef1964991f03ab03b934e8c08f894306689f18a6f8618c | estado do Dokploy em novembro: licença, segurança, rollback e DNS | consulted |\n| SRC-02 | researchs/play-online-gap-audit-2026/summary.md | sha256:1300fc2c3ae6040c14ee3fbd544f17741d642a912042000300df43674bf4fee0 | auditoria de setembro nos três repositórios | consulted |\n| SRC-03 | researchs/dokploy/docs/06-analise-video-fonte.md | sha256:ef912d0df795242ff2a1abed7e3643b874895a40bdaab9cdfcb70164325e3279 | fluxo do Dokploy na visão do usuário | consulted |\n| SRC-04 | researchs/agency-client-deploy-2026/summary.md | sha256:4a31391dad1b03653c407a0c43200ed9ca693d6f66e9e17e09f82728df0c88e2 | vantagens que Dokploy e Coolify não têm | consulted |\n\n### Source Promise Map\n\n| PROM | Promise | Source | Locator | Intent | State |\n|---|---|---|---|---|---|\n| PROM-01 | Analisar o Play Online à luz do Dokploy e dizer o que melhorar | conversa direta (dono, 03/11/2026) | mensagem de ativação do /briefing | usar o Dokploy como lente para achar lacunas reais do produto | required |\n| PROM-02 | Apps da loja do Play instalam no Online, por compatibilidade com o aioson-play | conversa direta (dono, 03/11/2026) | mensagem sobre ser \"mais democrático\" | fazer da compatibilidade com o Play o diferencial do produto | required |\n| PROM-03 | Criar banco, Redis e afins de forma mais fácil | conversa direta (dono, 03/11/2026) | mensagem sobre ser \"mais democrático\" | quem instala não lida com infraestrutura; `bancos-gerenciados` já entrega banco e Redis, com QA aprovado e feature ainda não fechada | required |\n| PROM-04 | Publicar na loja leva ao Online por padrão, com verificação automática e opção de desligar | conversa direta (dono, 03/11/2026), aceitando a recomendação | resposta \"pode aprovar e continuar\" | tirar a marcação manual que hoje deixa quase todos os apps de fora | required |\n| PROM-05 | Atualizar um app não perde os dados dele | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 4 da lista de melhorias | evitar perda de dados no VPS do cliente | required |\n| PROM-06 | Backup agendado e externo, com restauração pelo painel | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 5 da lista de melhorias | recuperar dados sem SSH | required |\n| PROM-07 | Avisar fora do painel quando deploy, certificado ou app falhar, com verificação contínua de saúde | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 6 da lista de melhorias | o cliente sabe da falha sem abrir o painel | required |\n| PROM-08 | Deploy no push e rollback manual no canal Repositório | conversa direta (dono, 03/11/2026), aceitando o escopo proposto | item 7 da lista de melhorias | ritmo de entrega de quem desenvolve no Play desktop | required |\n| PROM-09 | Criar o registro DNS na Cloudflare ao adicionar um domínio | conversa direta (dono, 03/11/2026), proposto como passo posterior | parágrafo final da lista de melhorias | superar um ponto fraco do Dokploy, sem entrar agora | deferred |\n| PROM-10 | Não trazer Swarm, Traefik, terminal web, vários servidores nem API pública | conversa direta (dono, 03/11/2026), aceitando a comparação | tabela de comparação | manter o produto dentro da âncora de dois canais | not_applicable |",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "open-questions",
+      "title": "Open questions",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "1. `[decision-required]` **O isolamento entre apps vem antes de abrir a porta da loja?** Com a loja por padrão, código de muitos publicadores passa a rodar com o usuário do painel. Recomendo isolar antes de abrir para terceiros, permitindo abrir já para apps oficiais e do próprio workspace. Dono + `@planner`.\n2. `[research-able]` **Um pacote protegido roda num VPS?** O que o torna protegido, se depende do runtime do desktop e o que a rota nova precisaria para chegar ao Catálogo VPS. Ler `lib/store-runtime` no `aioson-com` e `app_package/` no desktop. `@refiner`.\n3. `[decision-required]` **Onde a verificação de compatibilidade roda?** No desktop antes de publicar, no `aioson-com` ao receber, no painel ao instalar, ou em mais de um. Recomendo no desktop para dar retorno cedo, com repetição no `aioson-com` como autoridade. `@product`.\n4. `[decision-required]` **Os 34 apps atuais entram como?** Republicando com a verificação nova, ou por uma inferência em lote no `aioson-com`. Dono + `@product`.\n5. `[testable]` **O que a verificação precisa pegar?** Hipóteses: `src-tauri` (3 apps), ausência de `start` e de `package.json` (12 sem `package.json`) e uso de APIs do desktop. Rodar o rascunho sobre os 35 apps e comparar com uma instalação real no bench.\n6. `[decision-required]` **Como o app declara dados persistentes?** Convenção de pasta `data/`, campo no manifest ou os dois. `@product` + `@dev`.\n7. `[testable]` **Os apps gravam dentro da própria pasta em produção?** Atualizar um app com `data/` e outro com SQLite no bench e conferir o que sobra.\n8. `[decision-required]` **Qual o primeiro destino externo de backup, e o backup é opt-in?** S3 compatível é o padrão do mercado, mas exige credencial do cliente. Dono + `@product`.\n9. `[decision-required]` **A restauração cobre só o banco ou também os arquivos do app, e desinstalar apaga os dados persistentes?** Hoje a desinstalação faz uma cópia de segurança do banco; arquivos não têm regra. Depende da resposta à Pergunta 6. `@product`.\n10. `[decision-required]` **Qual o primeiro canal de aviso?** E-mail conflita com \"sem SMTP na v1\"; Telegram e webhook não exigem SMTP, mas pedem configuração. Dono + `@product`.\n11. `[decision-required]` **De onde vem o gatilho do deploy no push?** Webhook direto do GitHub no VPS, ou pelo `aioson.com`, como no canal Projetos. `@product` + `@planner`.\n12. `[testable]` **Qual o menor VPS que roda o Play Online?** O Dokploy pede 2 GB de RAM e 30 GB de disco; medir o Play com um app e um banco para saber se \"democrático\" também significa servidor mais barato.\n13. `[decision-required]` **O Dokploy fica só como referência?** Essa leitura foi apresentada e não foi contestada. Confirmar no refinamento. Dono.\n14. `[decision-required]` **Qual é a meta de sucesso?** Ver os candidatos em `## Identified gaps`. Dono + `@product`.\n15. `[research-able]` **Quantos apps publicados na loja já são elegíveis ao VPS, e por que as medições de banco divergem?** A contagem de 35 apps é da pasta local. O PRD de `bancos-gerenciados` registra 7 MySQL e 1 SQLite em 30 apps; a contagem de `prisma/schema.prisma` hoje dá 6 MySQL e 5 SQLite em 35. `@refiner`.\n16. `[decision-required]` **A licença de um app pago cobre o VPS?** Hoje o direito é checado por app no download. Com a loja por padrão, um app vendido para o desktop passa a ser instalável no VPS, e o preço dos apps no VPS é uma decisão pendente desde a auditoria de setembro. Dono.\n17. `[decision-required]` **O que acontece com quem já instalou quando o dev desliga o VPS numa versão nova?** Recomendo manter a versão instalada funcionando, sem oferecer a atualização, com o motivo visível no painel. `@product`.\n18. `[out-of-scope]` **Criar DNS na Cloudflare e atualizar o painel sem reinstalar.** Ficam registrados no Tema 6, para uma fase posterior.",
+      "original_hash": "831d61b8e60a4843033622da1d94de0b82a127d64731be699fab64eb0327a2b8",
+      "current_text": "1. `[decision-required]` **O isolamento entre apps vem antes de abrir a porta da loja?** Com a loja por padrão, código de muitos publicadores passa a rodar com o usuário do painel. Recomendo isolar antes de abrir para terceiros, permitindo abrir já para apps oficiais e do próprio workspace. Dono + `@planner`.\n2. `[research-able]` **Um pacote protegido roda num VPS?** O que o torna protegido, se depende do runtime do desktop e o que a rota nova precisaria para chegar ao Catálogo VPS. Ler `lib/store-runtime` no `aioson-com` e `app_package/` no desktop. `@refiner`.\n3. `[decision-required]` **Onde a verificação de compatibilidade roda?** No desktop antes de publicar, no `aioson-com` ao receber, no painel ao instalar, ou em mais de um. Recomendo no desktop para dar retorno cedo, com repetição no `aioson-com` como autoridade. `@product`.\n4. `[decision-required]` **Os 34 apps atuais entram como?** Republicando com a verificação nova, ou por uma inferência em lote no `aioson-com`. Dono + `@product`.\n5. `[testable]` **O que a verificação precisa pegar?** Hipóteses: `src-tauri` (3 apps), ausência de `start` e de `package.json` (12 sem `package.json`) e uso de APIs do desktop. Rodar o rascunho sobre os 35 apps e comparar com uma instalação real no bench.\n6. `[decision-required]` **Como o app declara dados persistentes?** Convenção de pasta `data/`, campo no manifest ou os dois. `@product` + `@dev`.\n7. `[testable]` **Os apps gravam dentro da própria pasta em produção?** Atualizar um app com `data/` e outro com SQLite no bench e conferir o que sobra.\n8. `[decision-required]` **Qual o primeiro destino externo de backup, e o backup é opt-in?** S3 compatível é o padrão do mercado, mas exige credencial do cliente. Dono + `@product`.\n9. `[decision-required]` **A restauração cobre só o banco ou também os arquivos do app, e desinstalar apaga os dados persistentes?** Hoje a desinstalação faz uma cópia de segurança do banco; arquivos não têm regra. Depende da resposta à Pergunta 6. `@product`.\n10. `[decision-required]` **Qual o primeiro canal de aviso?** E-mail conflita com \"sem SMTP na v1\"; Telegram e webhook não exigem SMTP, mas pedem configuração. Dono + `@product`.\n11. `[decision-required]` **De onde vem o gatilho do deploy no push?** Webhook direto do GitHub no VPS, ou pelo `aioson.com`, como no canal Projetos. `@product` + `@planner`.\n12. `[testable]` **Qual o menor VPS que roda o Play Online?** O Dokploy pede 2 GB de RAM e 30 GB de disco; medir o Play com um app e um banco para saber se \"democrático\" também significa servidor mais barato.\n13. `[decision-required]` **O Dokploy fica só como referência?** Essa leitura foi apresentada e não foi contestada. Confirmar no refinamento. Dono.\n14. `[decision-required]` **Qual é a meta de sucesso?** Ver os candidatos em `## Identified gaps`. Dono + `@product`.\n15. `[research-able]` **Quantos apps publicados na loja já são elegíveis ao VPS, e por que as medições de banco divergem?** A contagem de 35 apps é da pasta local. O PRD de `bancos-gerenciados` registra 7 MySQL e 1 SQLite em 30 apps; a contagem de `prisma/schema.prisma` hoje dá 6 MySQL e 5 SQLite em 35. `@refiner`.\n16. `[decision-required]` **A licença de um app pago cobre o VPS?** Hoje o direito é checado por app no download. Com a loja por padrão, um app vendido para o desktop passa a ser instalável no VPS, e o preço dos apps no VPS é uma decisão pendente desde a auditoria de setembro. Dono.\n17. `[decision-required]` **O que acontece com quem já instalou quando o dev desliga o VPS numa versão nova?** Recomendo manter a versão instalada funcionando, sem oferecer a atualização, com o motivo visível no painel. `@product`.\n18. `[out-of-scope]` **Criar DNS na Cloudflare e atualizar o painel sem reinstalar.** Ficam registrados no Tema 6, para uma fase posterior.",
+      "status": "unchanged",
+      "comments_count": 0
+    },
+    {
+      "id": "additional-files",
+      "title": "Additional files",
+      "source_path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+      "original_text": "- `solution-options.md`: quatro formas materialmente diferentes, com a comparação e a recomendação.\n- `expansion-scout.md`: possibilidades, mapa de objetos operacionais e perguntas para o refinamento.",
+      "original_hash": "4fca95cdb69db8857248ecedb78176791b85a90145a16bc042c40f338dcff5f5",
+      "current_text": "- `solution-options.md`: quatro formas materialmente diferentes, com a comparação e a recomendação.\n- `expansion-scout.md`: possibilidades, mapa de objetos operacionais e perguntas para o refinamento.",
+      "status": "unchanged",
+      "comments_count": 0
+    }
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "section_id": "proposed-solution",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "O Catálogo VPS tem quatro travas, e `targets` é só uma delas. Ele exige dono com papel admin, visibilidade PRO ou BUSINESS, artefato SOURCE e `vpsEligible` na versão atual (`aioson-com/lib/subscriber-catalog/products.ts:64-77`, `types.ts:1`, `vps-catalog.ts:45`); o download repete as regras (`downloads.ts:44-51`). Um app publicado pela aba Loja do Deploy falha em todas: nasce PRIVATE, com artefato RUNTIME e sem `vpsEligible` (`lib/store-runtime/publish.ts:71-74` e `:111`, `prisma/schema.prisma:749`). Logo, \"loja por padrão\" obriga a decidir quem passa a entrar. Pesa nessa decisão o QA de hoje, que confirmou em execução que um app lê o `.env` raiz e o ambiente de outro processo (SF-canal-repositorio-10, elevado a alta). A revisão do admin também olha um pacote ofuscado, sem fonte legível.",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Na primeira entrega, quais apps podem aparecer no Catálogo do VPS?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "official-and-workspace",
+          "label": "Oficiais e do próprio workspace",
+          "description": "Entram os apps oficiais e os apps privados de um workspace do qual o dono do VPS é membro. Os apps públicos de terceiros esperam o isolamento. A promessa de loja por padrão continua de pé e chega ao público geral numa entrega seguinte.",
+          "impact": "Cobre o fluxo agência→cliente, com quem instala conhecendo quem publicou. O acesso por workspace já existe na loja. O cliente precisa ser membro do workspace da agência, ou a conta dona do VPS precisa ser a da agência.",
+          "recommended": true,
+          "evidence_refs": [
+            "aioson-com/lib/store-runtime/access.ts:26-42",
+            "aioson-com/lib/store-runtime/policy.ts:34",
+            ".aioson/context/qa-report-canal-repositorio.md"
+          ]
+        },
+        {
+          "id": "all-reviewed",
+          "label": "Todos os liberados pela revisão",
+          "description": "Além dos anteriores, entram os apps públicos que o admin liberou, sem isolamento entre apps.",
+          "impact": "Cumpre a promessa democrática já na primeira entrega. Em troca, um app hostil que passe pela revisão obtém `INTERNAL_API_SECRET` e assume o painel do cliente. Isso seria um risco aceito, não um risco resolvido.",
+          "recommended": false,
+          "evidence_refs": [
+            "aioson-com/lib/store-runtime/requests.ts:52-66",
+            ".aioson/context/qa-report-canal-repositorio.md"
+          ]
+        },
+        {
+          "id": "isolate-first",
+          "label": "Isolar antes de abrir qualquer coisa",
+          "description": "Nada novo entra no Catálogo até cada app rodar com o próprio usuário do sistema.",
+          "impact": "É o caminho mais seguro, mas adia até os apps do próprio workspace por causa de uma mudança de arquitetura ainda sem plano, que cabe ao @planner.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/context/security-findings-canal-repositorio.json"
+          ]
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson-com/lib/subscriber-catalog/products.ts",
+        "aioson-com/lib/store-runtime/publish.ts",
+        ".aioson/context/qa-report-canal-repositorio.md"
+      ]
+    },
+    {
+      "id": "F2",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "Resposta à Pergunta 2, pela leitura do código: nada amarra o pacote protegido ao desktop. Ele é um ZIP de até 10 MiB com JS compilado e ofuscado, `package.json` e `manifest.json` (`aioson/src/lib/system-runtime-package.js:695-770`), e o desktop o instala com `npm install --omit=dev` (`aioson-play/src-tauri/src/app_package/install.rs:386-390`). `sidecar_contract` é uma checagem de versão feita só pelo desktop; em `flow-deck` e `v-stage` o termo só aparece no `manifest.json`. Migrations viajam, porque `.sql` e `.prisma` são permitidos. Nenhum pacote foi executado fora do Play nesta medição. O instalador do Online, porém, não o aceita hoje: o `npm ci` falha porque o pacote não leva lockfile (`system-runtime-package.js:290-291`, `apps/core/src/lifecycle/install.ts:372`; testado, `EUSAGE`), e `npm run build` rodaria sem fonte (`install.ts:404-410`). A rota de download do VPS só entrega SOURCE (`aioson-com/app/api/aioson-play/apps/[slug]/versions/[version]/download/route.ts:45`).",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Que pacote o VPS deve instalar?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "protected-package",
+          "label": "O mesmo pacote protegido do desktop",
+          "description": "O dev publica uma vez e o mesmo artefato serve aos dois lados. O Online ganha um caminho próprio para ele: aceita ZIP, roda `npm install --omit=dev`, pula o build, e a rota do Catálogo passa a entregar RUNTIME. Os apps oficiais atuais seguem com SOURCE até serem republicados.",
+          "impact": "O código do dev continua protegido, e o dev não faz nada a mais. O limite é que o build fica congelado na máquina do dev: app com auth embarcada, que hoje depende de build no VPS (`install.ts:384-414`), precisa ler essa configuração em tempo de execução.",
+          "recommended": true,
+          "evidence_refs": [
+            "aioson-play/src-tauri/src/app_package/install.rs:386-390",
+            "aioson/src/lib/system-runtime-package.js:695-770",
+            ".aioson/context/project.context.md"
+          ]
+        },
+        {
+          "id": "source-bundle",
+          "label": "Continuar com o artefato SOURCE",
+          "description": "O desktop passa a enviar também o código-fonte, e o VPS compila como hoje.",
+          "impact": "O instalador muda pouco, e a auth embarcada segue funcionando. Em troca, o código do dev fica legível no servidor do cliente, o que contraria a razão de existir do pacote protegido, e cada instalação depende de um build no VPS, que consome memória num servidor pequeno.",
+          "recommended": false,
+          "evidence_refs": [
+            "aioson-com/lib/subscriber-catalog/products.ts:74",
+            "apps/core/src/lifecycle/install.ts:404-414"
+          ]
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson/src/lib/system-runtime-package.js",
+        "aioson-play/src-tauri/src/app_package/install.rs",
+        "apps/core/src/lifecycle/install.ts"
+      ]
+    },
+    {
+      "id": "F3",
+      "section_id": "problem",
+      "category": "gap",
+      "severity": "high",
+      "blocking": false,
+      "text": "Defeito novo, que não depende deste briefing: o Online não consegue abrir o que a loja real entrega. A rota de download serve ZIP (`Content-Type: application/zip`, arquivo `-source.zip`), o core salva como `.tgz` (`apps/core/src/install-wizard/marketplace-client.ts:127`) e lê com `tar` (`apps/core/src/cli/runners/tar-extractor.ts:26`). Testei com o `tar` do core e um ZIP: `tar.extract` falha com `TAR_BAD_ARCHIVE`, e `tar.list` termina sem erro e com zero entradas. O assistente então responde `manifest_missing` sobre um pacote válido (`install-runner.ts:377-390`). Os QAs anteriores não pegaram porque o simulador do bench serve `.tgz` (`docker/dev-vps/marketplace/server.mjs:349-352`), e nenhum teste usa ZIP. Não executei contra a loja real.",
+      "recommendation": "Tratar como correção à parte, antes de qualquer etapa: o Online aceita ZIP no assistente e na instalação, e o simulador do bench passa a servir o mesmo formato da loja real, para o QA voltar a medir o caminho verdadeiro. Confirmar com uma instalação real a partir do aioson.com.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/core/src/cli/runners/tar-extractor.ts",
+        "apps/core/src/install-wizard/install-runner.ts",
+        "docker/dev-vps/marketplace/server.mjs",
+        "aioson-com/app/api/aioson-play/apps/[slug]/versions/[version]/download/route.ts"
+      ]
+    },
+    {
+      "id": "F4",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "high",
+      "blocking": true,
+      "text": "Abrir a porta sem regra faz um app pago aparecer como gratuito no VPS. O Catálogo decide o que é pago pelo espelho `ServiceApp` e assume gratuito na falta dele (`aioson-com/lib/app-entitlements.ts:201` e `:209-214`). A rota nova não cria esse espelho: `lib/store-runtime` só o consulta em `legacy.ts:28`. A loja também libera o download de um app pago para qualquer conta (`lib/store-runtime/policy.ts:35`), porque no desktop quem cobra é a licença local (`aioson-play/src-tauri/src/licensing/policy.rs`). O Online não tem nenhuma referência a `license_mode`. Isso responde a parte técnica da Pergunta 16; falta a decisão comercial.",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Como um app pago entra no VPS?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "paid-later",
+          "label": "Pagos ficam de fora por enquanto",
+          "description": "A primeira entrega só leva ao VPS apps gratuitos e os privados do workspace. App público pago aparece na loja do desktop, e não no Catálogo VPS, até existir uma regra.",
+          "impact": "Evita dar de graça algo que é vendido, sem criar regra comercial agora. Quem vende app pago ainda não alcança o VPS.",
+          "recommended": true,
+          "evidence_refs": [
+            "aioson-com/lib/app-entitlements.ts",
+            "aioson-com/lib/store-runtime/policy.ts"
+          ]
+        },
+        {
+          "id": "same-license",
+          "label": "A mesma compra vale para o VPS",
+          "description": "Publicar um app pago cria o direito por app, e o download para o VPS o confere, como já acontece com os apps oficiais.",
+          "impact": "É o mais simples para o cliente e reaproveita o bloqueio existente. Exige mudança no aioson-com, e o dev recebe o mesmo por uso em servidor, mesmo atendendo muitos usuários.",
+          "recommended": false,
+          "evidence_refs": [
+            "aioson-com/app/api/aioson-play/apps/[slug]/versions/[version]/download/route.ts"
+          ]
+        },
+        {
+          "id": "separate-vps-price",
+          "label": "Preço próprio para VPS",
+          "description": "O dev define se o app é vendido para VPS e por quanto, à parte do desktop.",
+          "impact": "Dá o melhor controle comercial, e é também o mais caro: novo campo na ficha, nova cobrança e uma decisão de preço pendente desde a auditoria de setembro.",
+          "recommended": false,
+          "evidence_refs": [
+            "researchs/play-online-gap-audit-2026/summary.md"
+          ]
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson-com/lib/app-entitlements.ts",
+        "aioson-com/lib/store-runtime/policy.ts",
+        "aioson-play/src-tauri/src/licensing/policy.rs"
+      ]
+    },
+    {
+      "id": "F5",
+      "section_id": "proposed-solution",
+      "category": "scope-suggestion",
+      "severity": "high",
+      "blocking": false,
+      "text": "A medição muda o peso da ordem recomendada. A loja pública tinha 3 apps em 03/11/2026, todos da geração antiga, e só 2 dos 35 apps locais atendem à rota nova (`flow-deck` e `v-stage`). A porta toca três repositórios e depende de F1, F2 e F4. Já aceitar o formato real da loja (F3) e preservar dados na atualização cabem só neste repositório e protegem quem já está no VPS. Isso sugere separar a primeira etapa da opção C em duas.",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Qual deve ser a primeira entrega?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "install-then-door",
+          "label": "Primeiro instalar e atualizar de verdade",
+          "description": "A primeira entrega faz o Online instalar o que a loja serve e preservar dados ao atualizar. Depois vêm a porta da loja, a rede de segurança e o ritmo de entrega.",
+          "impact": "A porta chega uma entrega depois. Em troca, quando ela abrir, instalar e atualizar já estarão confiáveis, e o primeiro PRD não depende de outros dois repositórios.",
+          "recommended": true,
+          "evidence_refs": [
+            "apps/core/src/lifecycle/update.ts:20-23",
+            "apps/core/src/cli/runners/tar-extractor.ts",
+            ".aioson/briefings/loja-e-operacao-no-vps/solution-options.md"
+          ]
+        },
+        {
+          "id": "door-and-data-together",
+          "label": "Porta e dados juntos",
+          "description": "Mantém a opção C como escrita: a primeira entrega já abre a loja e preserva os dados.",
+          "impact": "Entrega antes o diferencial que você pediu. O primeiro PRD fica em três repositórios, sobre uma rota de publicação que mudou há dois dias.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/briefings/loja-e-operacao-no-vps/solution-options.md"
+          ]
+        },
+        {
+          "id": "safety-net-first",
+          "label": "Rede de segurança primeiro",
+          "description": "Começa por backup, restauração e avisos, com a loja como está.",
+          "impact": "Protege quem já está no VPS, sem depender de ninguém. O diferencial da loja fica para mais tarde, e essa é a opção B com outro nome até a porta abrir.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/briefings/loja-e-operacao-no-vps/solution-options.md"
+          ]
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/briefings/loja-e-operacao-no-vps/solution-options.md",
+        ".aioson/briefings/loja-e-operacao-no-vps/expansion-scout.md"
+      ]
+    },
+    {
+      "id": "F6",
+      "section_id": "problem",
+      "category": "ambiguity",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O Problema 1 mede a pasta local, e isso pode ser lido como o estado da loja. Medição de 03/11/2026: a listagem pública do aioson.com devolve 3 apps (`flow-deck-build`, `atendimento`, `fluency-tube`), todos com `protocolVersion: 0` e visibilidade FREE ou PAID. Como o Catálogo VPS só aceita PRO e BUSINESS, nenhum dos 3 pode aparecer nele hoje. `aioson-crm`, o único com `targets: [\"vps\"]`, não declara `compatibility` e não passa na rota nova. Esse dado também resolve a Pergunta 4: a inferência em lote não funciona, porque o pacote exige build na máquina do dev. A contagem real de linhas do Catálogo VPS exige um Bearer e não foi medida.",
+      "recommendation": "Reescrever o Problema 1 com as duas medições, separando a pasta local da loja publicada. Marcar a Pergunta 2 como respondida por F2, a Pergunta 4 como republicação guiada, e a Pergunta 15 como respondida em parte, restando a contagem do Catálogo VPS, que o dono consegue ver num painel real.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson-com/lib/subscriber-catalog/types.ts:1",
+        "aioson-com/lib/store-runtime/package.ts:129-138",
+        "aioson-com/app/api/store/systems/public/route.ts"
+      ]
+    },
+    {
+      "id": "F7",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O desktop já resolveu a Pergunta 6. Ao atualizar, ele preserva `.env*`, `*.sqlite`, `*.db`, `data/`, `uploads/`, `storage/`, `.aioson/`, `app-config.yaml` e `db-connection.yaml`, além de tudo o que o pacote novo não entrega (`aioson-play/src-tauri/src/app_package/install.rs:38-58`). O Online só devolve o `.env` (`apps/core/src/lifecycle/update.ts:20-23`). O mesmo app se comporta diferente nos dois lados, e o pacote protegido proíbe `uploads/`, `*.sqlite` e `*.db`, então esses arquivos só existem depois de instalados. A Pergunta 7 continua valendo como teste no bench.",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Como o Online decide o que preservar ao atualizar?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "desktop-rule",
+          "label": "A mesma regra do desktop",
+          "description": "O Online preserva a mesma lista e tudo o que o pacote novo não entrega, sem o dev declarar nada.",
+          "impact": "O app se comporta igual nos dois lados e não muda o manifest. App que grava fora dessa lista e cujo arquivo volte no pacote novo ainda perde esse arquivo.",
+          "recommended": true,
+          "evidence_refs": [
+            "aioson-play/src-tauri/src/app_package/install.rs:38-58"
+          ]
+        },
+        {
+          "id": "manifest-field",
+          "label": "Campo no manifest",
+          "description": "O dev declara as pastas persistentes num campo novo.",
+          "impact": "Fica explícito, mas quem não declara perde dados na primeira atualização, que é justamente o risco a evitar.",
+          "recommended": false,
+          "evidence_refs": [
+            "apps/core/src/lifecycle/update.ts:20-23"
+          ]
+        },
+        {
+          "id": "rule-plus-field",
+          "label": "A regra do desktop e um campo opcional",
+          "description": "A regra vale por padrão, e o campo cobre um app que grave em outro lugar.",
+          "impact": "Cobre o caso raro, ao custo de um campo novo no manifest e no desktop, sem demanda medida hoje.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson-play/src-tauri/src/app_package/install.rs",
+        "apps/core/src/lifecycle/update.ts"
+      ]
+    },
+    {
+      "id": "F8",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A Pergunta 8 trata o backup como agendado e externo, e isso exige credencial do cliente. Para quem opera sem saber o que é S3, nenhum backup roda até alguém configurar. Hoje o dump é manual, local e guardado por 7 dias (`apps/core/src/dumps/dump-service.ts:20`). A decisão pendente da auditoria de setembro sobre o banco do próprio painel (R1-B-3) segue junto.",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Como o backup começa a funcionar num VPS novo?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "local-on-external-optional",
+          "label": "Ligado e local, com destino externo opcional",
+          "description": "Toda instalação já faz cópia agendada no próprio servidor. O painel avisa \"cópia só neste servidor\" até o dono apontar um S3 compatível.",
+          "impact": "Há cópia desde o primeiro dia, sem configurar nada, e protege contra atualização ruim ou erro humano. Não protege contra perda do disco, por isso o aviso; consome disco num VPS pequeno, então precisa de retenção e de alerta de espaço.",
+          "recommended": true,
+          "evidence_refs": [
+            "apps/core/src/dumps/dump-service.ts"
+          ]
+        },
+        {
+          "id": "external-required",
+          "label": "Só com destino externo",
+          "description": "O backup agendado só liga depois de o dono configurar um S3 compatível.",
+          "impact": "Cumpre a promessa de cópia externa ao pé da letra. Quem não configura fica sem nada, sem aviso de que está exposto.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "hosted-by-aioson",
+          "label": "Guardar no aioson.com",
+          "description": "As cópias vão cifradas para um armazenamento oferecido pelo aioson.com.",
+          "impact": "É o mais simples para o cliente e pode virar receita. Traz custo de armazenamento e faz o aioson.com guardar dados dos clientes dos seus clientes, com a responsabilidade legal que isso traz.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/core/src/dumps/dump-service.ts",
+        "researchs/play-online-gap-audit-2026/summary.md"
+      ]
+    },
+    {
+      "id": "F9",
+      "section_id": "themes",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A Pergunta 9 fica sem critério porque o briefing não diz o que restaurar. Restaurar só o banco não cobre app em SQLite: são 5 dos 11 apps com Prisma na pasta local, e os 3 apps públicos da loja informam `dbType: sqlite`, embora esse campo tenha `sqlite` como padrão e possa não refletir o app. O Risco 5 pede uma cópia antes de sobrescrever.",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "O que a restauração pelo painel devolve?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "db-and-files",
+          "label": "O banco e os arquivos preservados",
+          "description": "A cópia leva o banco e a lista preservada de F7. Restaurar faz antes uma cópia do estado atual e pede confirmação. Desinstalar guarda a última cópia pelo prazo de retenção.",
+          "impact": "Vale para qualquer app, inclusive SQLite e uploads. As cópias ficam maiores, e os arquivos precisam de limite de tamanho.",
+          "recommended": true,
+          "evidence_refs": [
+            "apps/core/src/dumps/dump-service.ts",
+            "aioson-com/lib/store-runtime/publish.ts:74"
+          ]
+        },
+        {
+          "id": "db-only",
+          "label": "Só o banco",
+          "description": "Restaura MySQL e Postgres, e deixa arquivos de fora.",
+          "impact": "É mais simples e aproveita o dump existente. Um app com uploads volta sem eles, e um app em SQLite fica sem restauração.",
+          "recommended": false,
+          "evidence_refs": [
+            "apps/core/src/dumps/dump-service.ts"
+          ]
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "apps/core/src/dumps/dump-service.ts"
+      ]
+    },
+    {
+      "id": "F10",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A Pergunta 10 superestima o conflito com e-mail: a decisão fixada é \"Password recovery sem SMTP v1\" e trata só da recuperação de senha (`CLAUDE.md`). Além disso, o briefing cobre a falha de um app, mas um servidor que caiu não consegue avisar sobre a própria queda, e PROM-07 promete que o cliente sabe da falha sem abrir o painel. O `aioson.com` já envia e-mail (`aioson-com/lib/email.ts`) e já conhece a instalação pelo dono (`/api/aioson-play/installations/by-id`).",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Qual é o primeiro canal de aviso?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "email-via-aioson",
+          "label": "E-mail pelo aioson.com",
+          "description": "O VPS manda o evento para o aioson.com, que envia o e-mail para o dono da conta. Mais tarde, a falta de sinal do servidor também pode virar aviso.",
+          "impact": "O cliente não configura nada, e é o único caminho que pode avisar de um servidor caído. Cria dependência do aioson.com e uma rota nova lá.",
+          "recommended": true,
+          "evidence_refs": [
+            "aioson-com/lib/email.ts",
+            "aioson-com/app/api/aioson-play/installations/route.ts"
+          ]
+        },
+        {
+          "id": "telegram-webhook",
+          "label": "Telegram ou webhook",
+          "description": "O dono configura um bot ou uma URL no painel.",
+          "impact": "Não depende do aioson.com. Exige passos técnicos do cliente, webhook precisa de proteção contra SSRF (Risco 7), e servidor caído continua sem aviso.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "smtp-client",
+          "label": "E-mail pelo SMTP do cliente",
+          "description": "O dono informa um servidor SMTP no painel.",
+          "impact": "Dá autonomia total, mas é a configuração mais difícil para o público do painel, e o servidor caído continua sem aviso.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "CLAUDE.md",
+        "aioson-com/lib/email.ts",
+        "apps/core/src/background/attention.ts"
+      ]
+    },
+    {
+      "id": "F11",
+      "section_id": "themes",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A identidade do app não fecha entre os dois lados. A rota nova permite dois workspaces com o mesmo `runtimeSlug` de até 140 caracteres (`aioson-com/prisma/schema.prisma:661`, `lib/store-runtime/publish.ts:15`) e grava `System.slug` no formato `nome--uuid` (`publish.ts:73`). O Online exige `App.slug` único, de até 64 caracteres (`packages/shared/src/manifest/schema-v2.ts:8`), confere o slug do manifest com o da sessão (`install-runner.ts`) e o Catálogo baixa por `slug`. O desktop resolve com `systemId` e recusa colisão (`app_package/install.rs:252-254`).",
+      "recommendation": "Manter `App.slug UNIQUE`, que é decisão fixada. O Online registra o `store_system_id`, atualiza só quando ele confere e recusa uma colisão dizendo qual app já ocupa o nome. O Catálogo passa a anunciar o `runtimeSlug` e identifica o download pelo `systemId`. O PRD define o limite de tamanho do slug no VPS.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson-com/lib/store-runtime/publish.ts",
+        "packages/shared/src/manifest/schema-v2.ts",
+        "aioson-play/src-tauri/src/app_package/install.rs"
+      ]
+    },
+    {
+      "id": "F12",
+      "section_id": "open-questions",
+      "category": "gap",
+      "severity": "medium",
+      "blocking": false,
+      "text": "Perguntas 3 e 5: nada na cadeia grava os campos de VPS. A busca por `manifest_schema_version` não encontra nada em `aioson/src` nem em `aioson-play/src-tauri/src/publishing`, e `publishRuntime` não chama `projectVpsIntent`. Medição dos 35 apps locais do que a verificação precisa pegar: 12 sem `package.json`, 2 sem `start`, 3 com API do Tauri (`aioson-audiotext`, `aioson-capture`, `erp-varejo`). Dos 23 com `package.json`, 13 têm lockfile do npm, 9 de pnpm e 1 nenhum, por isso o `npm ci` do Online falharia em 10 deles mesmo fora da rota nova.",
+      "recommendation": "A verificação roda em `aioson system:package`, que já gera o inventário que o Deploy mostra, para o dev saber antes de publicar. `inspectRuntimePackage`, no aioson-com, repete a regra como autoridade e aplica `projectVpsIntent` ao publicar. O painel mantém `canInstallOnVps`. A opção de desligar fica na aba Loja do Deploy. O @product define o conjunto final de regras depois do teste da Pergunta 5 no bench.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson/src/lib/system-runtime-package.js",
+        "aioson-com/lib/store-runtime/package.ts",
+        "aioson-com/lib/subscriber-catalog/vps-manifest.ts",
+        "packages/shared/src/manifest/validator.ts:108"
+      ]
+    },
+    {
+      "id": "F13",
+      "section_id": "risks",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O Risco 2 deixa em aberto quem responde quando um app quebra no VPS, e a promessa \"toda recusa diz quem resolve\" depende disso. A ficha da loja já tem `supportUrl` e `supportEmail`, ambos opcionais (`aioson-com/lib/store-runtime/publish.ts:17`).",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Quem responde quando um app da loja quebra no VPS do cliente?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "split-by-layer",
+          "label": "O Play pela instalação, o publicador pelo app",
+          "description": "O Play responde por instalar, atualizar e manter o processo no ar. O publicador responde pelo que o app faz. O painel mostra o contato de suporte da ficha, que passa a ser obrigatório para apps que vão ao VPS.",
+          "impact": "Deixa um dono claro para cada falha e não cria custo de suporte no Play por apps de terceiros. Exige do publicador um canal de suporte.",
+          "recommended": true,
+          "evidence_refs": [
+            "aioson-com/lib/store-runtime/publish.ts:17"
+          ]
+        },
+        {
+          "id": "publisher-only",
+          "label": "Sempre o publicador",
+          "description": "Todo chamado de app vai para quem publicou.",
+          "impact": "Reduz ao mínimo o suporte do Play. O publicador recebe falhas de VPS que ele não consegue ver nem corrigir.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "play-only",
+          "label": "Sempre o Play",
+          "description": "O cliente fala com o Play, que encaminha quando for preciso.",
+          "impact": "É a melhor experiência para o cliente. O custo cresce a cada app aberto, e o Play responde por código que não escreveu.",
+          "recommended": false,
+          "evidence_refs": []
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson-com/lib/store-runtime/publish.ts"
+      ]
+    },
+    {
+      "id": "F14",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "medium",
+      "blocking": false,
+      "text": "A Pergunta 14 não tem meta, e o @product precisa de uma para priorizar. A contagem de apps elegíveis diz pouco hoje, porque a loja pública tem 3 apps. A decisão fixada \"TTP ≤ 30min realista\" já mede algo parecido.",
+      "recommendation": "",
+      "status": "pending",
+      "note": "",
+      "question": "Como saberemos que a promessa foi cumprida?",
+      "selection_mode": "single",
+      "options": [
+        {
+          "id": "publish-to-running",
+          "label": "Do publicar ao app no ar",
+          "description": "Um dev publica pelo Deploy, e um cliente instala essa versão no VPS em até 30 minutos, sem SSH, com banco e Redis criados.",
+          "impact": "Mede a promessa de ponta a ponta nos três repositórios, com o limite de tempo que o produto já adota. Não mede a saúde depois da instalação.",
+          "recommended": true,
+          "evidence_refs": [
+            "CLAUDE.md"
+          ]
+        },
+        {
+          "id": "eligible-share",
+          "label": "Apps elegíveis ao VPS",
+          "description": "A parcela de apps publicados que chega ao Catálogo VPS.",
+          "impact": "É fácil de contar. Com 3 apps públicos, um único app move a meta, e estar no catálogo não prova que instala.",
+          "recommended": false,
+          "evidence_refs": []
+        },
+        {
+          "id": "proven-restore",
+          "label": "Restauração comprovada",
+          "description": "A parcela de instalações com uma restauração bem-sucedida nos últimos 30 dias.",
+          "impact": "Mede a segunda etapa, e não a porta da loja, e depende de um recurso marcado como opcional no scout.",
+          "recommended": false,
+          "evidence_refs": [
+            ".aioson/briefings/loja-e-operacao-no-vps/expansion-scout.md"
+          ]
+        }
+      ],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "CLAUDE.md"
+      ]
+    },
+    {
+      "id": "F15",
+      "section_id": "themes",
+      "category": "risk",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O Tema 5 depende de dois trabalhos que estão falhando. O QA de hoje de `canal-repositorio` terminou em FAIL, com 3 achados altos sem correção, SF-02 reaberto e todo retorno do OAuth terminando em erro (QA-CRP-F1). `project-deploy-channel` segue em `qa_failed`. Deploy no push aumentaria a frequência de um fluxo que ainda dá acesso às credenciais do Play.",
+      "recommendation": "Manter o deploy no push e o rollback manual na última etapa, condicionados ao QA aprovado de `canal-repositorio` e `project-deploy-channel`. A Pergunta 11, sobre a origem do gatilho, fica para o PRD dessa etapa, e o PRD atual não precisa respondê-la.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/context/qa-report-canal-repositorio.md",
+        ".aioson/context/security-findings-canal-repositorio.json"
+      ]
+    },
+    {
+      "id": "F16",
+      "section_id": "identified-gaps",
+      "category": "scope-suggestion",
+      "severity": "medium",
+      "blocking": false,
+      "text": "O painel é uma superfície de gestão, e a regra `management-home-widgets` pede que o briefing diga quais decisões a tela inicial serve. Este briefing não diz. O core já produz sinais de atenção (`apps/core/src/background/attention.ts`, `apps/core/src/db-servers/server-signals.ts`). Sem esse recorte, backup e avisos viram mais telas para visitar, o que contraria o Risco 8.",
+      "recommendation": "A tela inicial responde \"o que precisa de mim agora\": app com falha, backup atrasado ou só local, certificado perto de vencer, disco quase cheio e aviso que não saiu. Cada item leva à tela que resolve. O protótipo do @refiner parte dessa home, e o @product nomeia cada widget e a decisão que ele serve.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        ".aioson/rules/management-home-widgets.md",
+        "apps/core/src/background/attention.ts",
+        ".aioson/briefings/loja-e-operacao-no-vps/expansion-scout.md"
+      ]
+    },
+    {
+      "id": "F17",
+      "section_id": "open-questions",
+      "category": "pending-decision",
+      "severity": "low",
+      "blocking": false,
+      "text": "Pergunta 17: com a loja por padrão, o dev pode desligar o VPS numa versão nova enquanto clientes rodam a anterior. Hoje o Catálogo só anuncia a versão atual (`aioson-com/lib/subscriber-catalog/vps-catalog.ts:28-32`), então a versão instalada simplesmente deixaria de ter atualização, sem nenhuma explicação.",
+      "recommendation": "A versão instalada continua funcionando, sem oferta de atualização, e o painel mostra o motivo: \"o publicador desligou o VPS nesta versão\". Reinstalar exige uma versão elegível.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "aioson-com/lib/subscriber-catalog/vps-catalog.ts"
+      ]
+    },
+    {
+      "id": "F18",
+      "section_id": "context",
+      "category": "ambiguity",
+      "severity": "low",
+      "blocking": false,
+      "text": "A Pergunta 13 pede confirmação de uma leitura que não foi contestada: o Dokploy serve como referência de operação, e não como base de código. Os custos estão em `researchs/dokploy-estado-2026-11/summary.md` e a opção D em `solution-options.md`.",
+      "recommendation": "Confirmar o Dokploy só como referência e descartar a opção D. Se isso mudar, a comparação em `solution-options.md` precisa ser refeita.",
+      "status": "pending",
+      "note": "",
+      "question": "",
+      "selection_mode": null,
+      "options": [],
+      "selected_option_ids": [],
+      "rationale": "",
+      "evidence_refs": [
+        "researchs/dokploy-estado-2026-11/summary.md",
+        ".aioson/briefings/loja-e-operacao-no-vps/solution-options.md"
+      ]
+    }
+  ],
+  "comments": [],
+  "decisions": [],
+  "blocking_items": []
+}

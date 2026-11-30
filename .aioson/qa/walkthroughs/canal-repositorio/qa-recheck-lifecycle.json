@@ -1,0 +1,20 @@
+{
+  "name": "qa-recheck-lifecycle",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 40000,
+  "steps": [
+    { "do": "goto", "url": "/apps/flow-deck", "note": "LifecycleRestart.start changed for every app: the owner's real controls, for a clean app. Needs flow-deck running." },
+    { "do": "expect", "text": "status running", "ac": "SF-canal-repositorio-02" },
+    { "do": "click", "target": "css=button:text-is(\"Parar\")", "boundary": "POST /apps/flow-deck", "ac": "SF-canal-repositorio-02" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "expect", "text": "status stopped", "ac": "SF-canal-repositorio-02" },
+    { "do": "click", "target": "css=button:text-is(\"Iniciar\")", "boundary": "POST /apps/flow-deck", "ac": "SF-canal-repositorio-02", "note": "The path that now goes through the ecosystem." },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "text": "status running", "ac": "SF-canal-repositorio-02" },
+    { "do": "click", "target": "css=button:text-is(\"Reiniciar\")", "boundary": "POST /apps/flow-deck", "ac": "SF-canal-repositorio-02" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "text": "status running", "ac": "SF-canal-repositorio-02" },
+    { "do": "screenshot", "name": "after-cycle" }
+  ]
+}

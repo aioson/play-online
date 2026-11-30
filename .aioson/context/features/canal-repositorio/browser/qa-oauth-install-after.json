@@ -1,0 +1,798 @@
+{
+  "schema": 1,
+  "name": "qa-oauth-install-after",
+  "feature": "canal-repositorio",
+  "scope": "delivery",
+  "target": {
+    "url": "https://play.127-0-0-1.sslip.io/",
+    "kind": "url"
+  },
+  "browser": {
+    "mode": "cdp",
+    "label": "attached over CDP (Chrome/156.0.8078.4)",
+    "version": "Chrome/156.0.8078.4"
+  },
+  "video": "",
+  "started_at": "2026-11-03T23:40:55.767Z",
+  "finished_at": "2026-11-03T23:42:07.231Z",
+  "ok": false,
+  "stopped_at": null,
+  "superseded_artifacts": {
+    "files": 4,
+    "bytes": 68648
+  },
+  "steps": [
+    {
+      "index": 0,
+      "do": "goto",
+      "ids": [],
+      "note": "Bench only (bench/setup-bench.sh): github.com resolves to a fake inside the container; the real GitHub is never reached. The CDP profile is signed in with the simulator fixture. installFromGitHub's ac…",
+      "ok": true,
+      "ms": 228,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/repository",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": []
+    },
+    {
+      "index": 1,
+      "do": "click",
+      "ids": [],
+      "note": "The real connect link: browser -> github.com (fake) -> 302 cross-site -> /api/github/callback with the Lax cookie.",
+      "target": "css=a[href*=\"login/oauth/authorize\"]",
+      "ok": true,
+      "ms": 202,
+      "detail": "click css=a[href*=\"login/oauth/authorize\"]",
+      "url": "chrome-error://chromewebdata/",
+      "artifacts": []
+    },
+    {
+      "index": 2,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 4011,
+      "detail": "waited 4000ms",
+      "url": "chrome-error://chromewebdata/",
+      "artifacts": []
+    },
+    {
+      "index": 3,
+      "do": "expect",
+      "ids": [],
+      "note": "FAILS until QA-CRP-F1 is fixed: the callback redirects to https://0.0.0.0:3003/install and the owner lands on a browser error.",
+      "ok": false,
+      "ms": 58060,
+      "detail": "url is chrome-error://chromewebdata/",
+      "url": "chrome-error://chromewebdata/",
+      "artifacts": [
+        ".aioson/context/features/canal-repositorio/browser/qa-oauth-install-after/qa-oauth-install-after-step-03-failed.aria.txt",
+        ".aioson/context/features/canal-repositorio/browser/qa-oauth-install-after/qa-oauth-install-after-step-03-failed.png"
+      ],
+      "expected": "url contains \"/install\"",
+      "error": "expected url contains \"/install\"; url is chrome-error://chromewebdata/",
+      "failure_snapshot": {
+        "lines": 6,
+        "preview": "- heading \"Não é possível acessar esse site\" [level=1]\n- paragraph:\n  - text: A página\n  - strong: https://0.0.0.0:3003/install?github=connected&account=qa-owner\n  - text: pode estar temporariamente indisponível ou pode ter sido movida permanentemente para um novo endereço da Web.\n- text: ERR_ADDRESS_INVALID",
+        "truncated": false
+      }
+    },
+    {
+      "index": 4,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 232,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/repository",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": []
+    },
+    {
+      "index": 5,
+      "do": "expect",
+      "ids": [],
+      "note": "State: the connection was written with the owner's session, on the real cross-site return.",
+      "ok": true,
+      "ms": 59,
+      "detail": "\"Repositórios de @qa-owner\" found 1×",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": [],
+      "expected": "page shows \"Repositórios de @qa-owner\""
+    },
+    {
+      "index": 6,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 295,
+      "detail": "eval → ssage\":\"[git_clone] git clone failed: Cloning into '/opt/aioson/play-online/apps/crp-evil'...\\nfatal: could not read Use…",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": [],
+      "value": "ssage\":\"[git_clone] git clone failed: Cloning into '/opt/aioson/play-online/apps/crp-evil'...\\nfatal: could not read Username for 'https://evil.test': terminal prompts disabled\\n\",\"step\":\"git_clone\"}\n"
+    },
+    {
+      "index": 7,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 67,
+      "detail": "eval → lookalike' already exists and is not an empty directory.\\n\",\"step\":\"git_clone\"}\n",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": [],
+      "value": "lookalike' already exists and is not an empty directory.\\n\",\"step\":\"git_clone\"}\n"
+    },
+    {
+      "index": 8,
+      "do": "eval",
+      "ids": [],
+      "ok": true,
+      "ms": 3998,
+      "detail": "eval → 0:{\"a\":\"$@1\",\"f\":\"\",\"b\":\"WDW-Hp_4RmIcazjMkLzON\"}\n1:{\"ok\":true}\n",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": [],
+      "value": "0:{\"a\":\"$@1\",\"f\":\"\",\"b\":\"WDW-Hp_4RmIcazjMkLzON\"}\n1:{\"ok\":true}\n"
+    },
+    {
+      "index": 9,
+      "do": "goto",
+      "ids": [],
+      "note": "A link prepared by someone else, opened by the signed-in owner on another site.",
+      "ok": true,
+      "ms": 37,
+      "detail": "navigated to https://github.com/qa/attacker-link",
+      "url": "https://github.com/qa/attacker-link",
+      "artifacts": []
+    },
+    {
+      "index": 10,
+      "do": "click",
+      "ids": [],
+      "target": "css=#go",
+      "ok": true,
+      "ms": 150,
+      "detail": "click css=#go",
+      "url": "chrome-error://chromewebdata/",
+      "artifacts": []
+    },
+    {
+      "index": 11,
+      "do": "wait",
+      "ids": [],
+      "ok": true,
+      "ms": 3004,
+      "detail": "waited 3000ms",
+      "url": "chrome-error://chromewebdata/",
+      "artifacts": []
+    },
+    {
+      "index": 12,
+      "do": "goto",
+      "ids": [],
+      "ok": true,
+      "ms": 275,
+      "detail": "navigated to https://play.127-0-0-1.sslip.io/repository",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": []
+    },
+    {
+      "index": 13,
+      "do": "snapshot",
+      "ids": [],
+      "note": "SF-05 still open: the prepared link makes the attacker's account the active one.",
+      "ok": true,
+      "ms": 110,
+      "detail": "aria snapshot: 75 lines",
+      "url": "https://play.127-0-0-1.sslip.io/repository",
+      "artifacts": [
+        ".aioson/context/features/canal-repositorio/browser/qa-oauth-install-after/qa-oauth-install-after-step-13-snapshot.aria.txt"
+      ],
+      "snapshot": {
+        "lines": 75,
+        "preview": "- banner:\n  - text: AIOSON Play Online · aioson-vps\n  - region \"Menu do usuário\":\n    - text: dono@simulacao.test\n    - combobox \"Trocar idioma\":\n      - option \"Português (Brasil)\" [selected]\n      - option \"English\"\n    - button \"Tema claro\":\n      - img\n    - button \"Sair\":\n      - img\n- navigation \"Primary\":\n  - list:\n    - listitem:\n      - link \"Apps\":\n        - /url: /apps\n    - listitem:\n      - link \"Catálogo\":\n        - /url: /install\n    - listitem:\n      - link \"Repositório\":\n        - /url: /repository\n    - listitem:\n      - link \"Domínios\":\n        - /url: /domains\n    - listitem:\n      - link \"Serviços\":\n        - /url: /services\n    - listitem:\n      - link \"Configurações\":\n        - /url: /settings\n    - listitem:\n      - link \"Logs\":\n        - /url: /apps?view=logs\n    - listitem:\n      - paragraph: Dados\n      - link \"Bancada\":\n        - /url: /workbench\n    - listitem:\n      - link \"Visão do servidor\":\n        - /url: /workbench/server\n    - listitem:\n      - link \"Redis\":\n        - /url: /workbench/redis\n    - listitem:\n      - paragraph: Trabalho de fundo\n      - link \"Execuções\":\n        - /url: /runs\n    - listitem:\n      - link \"Marca-passo\":\n        - /url: /heartbeat\n- main:\n  - heading \"Conectar Repositório\" [level=1]\n  - paragraph: Publique seus próprios apps direto do Git — desenvolvidos no Play desktop, servidos por este VPS.\n  - img\n  - button \"@qa-attacker\":\n    - text: \"@qa-attacker\"\n    - img\n  - button \"Desconectar @qa-attacker\":\n    - img\n  - button \"@qa-owner\"\n  - button \"Desconectar @qa-owner\":\n    - img\n  - link \"Conta\":\n    - /url: https://github.com/login/oauth/authorize?client_id=qa-synthetic-client-id&scope=repo&redirect_uri=https%3A%2F%2Fplay.127-0-0-1.sslip.io%2Fapi%2Fgithub%2Fcallback\n    - img\n    - text: Conta\n  - heading \"Repositórios de @qa-attacker\" [level=3]\n  - img\n  - textbox \"Buscar repositório...\"\n  - img\n  - text: crp-probe JavaScript\n  - button \"Deploy\"\n  - paragraph: 1 repositório\n- alert",
+        "truncated": false
+      }
+    }
+  ],
+  "ids": {},
+  "smoke": {
+    "entry": "https://play.127-0-0-1.sslip.io/repository",
+    "trigger": "click css=a[href*=\"login/oauth/authorize\"]",
+    "boundary": "",
+    "state": "\"Repositórios de @qa-owner\" found 1×; eval → ssage\":\"[git_clone] git clone failed: Cloning into '/opt/aioson/play-online/apps/crp-evil'...\\nfatal: could not read Use…; eval → lookalike' already exists and is not an empty directory.\\n\",\"step\":\"git_clone\"}\n; eval → 0:{\"a\":\"$@1\",\"f\":\"\",\"b\":\"WDW-Hp_4RmIcazjMkLzON\"}\n1:{\"ok\":true}\n",
+    "visible": "page shows \"Repositórios de @qa-owner\""
+  },
+  "console": {
+    "errors": 0,
+    "warnings": 0,
+    "page_errors": 0,
+    "samples": []
+  },
+  "network": {
+    "requests": 93,
+    "failed": 22,
+    "rows": [
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/6b321f2c409b7a93.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/0e05bc0cdc46d63f.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-1b4a0ffdea64a206.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8879-a1decf96ee1aeed9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-e25c950b9d31f84e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/repository/page-776a9a693ed6d5ea.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://github.com/login/oauth/authorize",
+        "status": 302,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/api/github/callback",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://0.0.0.0:3003/install",
+        "status": 0,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://0.0.0.0:3003/install",
+        "status": 0,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://0.0.0.0:3003/install",
+        "status": 0,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://0.0.0.0:3003/install",
+        "status": 0,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/6b321f2c409b7a93.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/0e05bc0cdc46d63f.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-1b4a0ffdea64a206.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8879-a1decf96ee1aeed9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-e25c950b9d31f84e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/repository/page-776a9a693ed6d5ea.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/server",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench/redis",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/runs",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/heartbeat",
+        "status": 200,
+        "failed": true
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "POST",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://github.com/qa/attacker-link",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/api/github/callback",
+        "status": 307,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://0.0.0.0:3003/install",
+        "status": 0,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://0.0.0.0:3003/install",
+        "status": 0,
+        "failed": true
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/repository",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/558ca1a6aa3cb55e-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/media/e4af272ccee01ff0-s.p.woff2",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/6b321f2c409b7a93.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/css/0e05bc0cdc46d63f.css",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/webpack-5ab4f16d4ba3b2f8.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/bb811a4c-43a8980e2894d808.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/4798-b33625e9d4ad73a3.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/main-app-ed4adac81ef271df.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/layout-1b4a0ffdea64a206.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/6683-407c66286ae40156.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/7581-2cd10839fec8fdb9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/2932-f79776e7babfc689.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/8879-a1decf96ee1aeed9.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/layout-e25c950b9d31f84e.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/error-e31083be66729809.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/not-found-391caee8a09526ec.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/_next/static/chunks/app/(panel)/repository/page-776a9a693ed6d5ea.js",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/apps",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/install",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/domains",
+        "status": null,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/services",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/settings",
+        "status": 200,
+        "failed": false
+      },
+      {
+        "method": "GET",
+        "url": "https://play.127-0-0-1.sslip.io/workbench",
+        "status": null,
+        "failed": false
+      }
+    ]
+  },
+  "warnings": [],
+  "injection": {
+    "count": 0,
+    "hidden_chars": 0,
+    "families": {},
+    "samples": []
+  },
+  "scenario": {
+    "requests": 0,
+    "iterations": 0,
+    "judgments": {
+      "pass": 0,
+      "fail": 0,
+      "skipped": 0,
+      "concerns": 0
+    }
+  },
+  "script": {
+    "path": ".aioson/qa/walkthroughs/canal-repositorio/qa-oauth-install-after.json",
+    "sha256": "09b70df65990977bfa3243c1a2a4c6b4d5f0a7e650003f06570474fdacc9f232"
+  },
+  "replay": "aioson browser:run . --script=.aioson/qa/walkthroughs/canal-repositorio/qa-oauth-install-after.json --url=https://play.127-0-0-1.sslip.io --slug=canal-repositorio --cdp=http://127.0.0.1:9222",
+  "persisted": false,
+  "report_path": "",
+  "markdown_path": ""
+}

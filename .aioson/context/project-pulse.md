@@ -1,24 +1,24 @@
 ---
-last_updated: 2026-10-14
-last_agent: qa
-last_gate: Bounded DEV correction completed: all3 real production proofs0 and mandatory strict7/7 harness0; independent final QA pending
-active_feature: bancos-gerenciados
-active_work: "bancos-gerenciados → @qa → in_progress"
+last_updated: 2026-11-30
+last_agent: dev
+last_gate: QA FAIL - SF-10 reproduzida independentemente em 2026-11-06; 172 testes focados passam
+active_feature: play-desktop-vps-bridge
+active_work: "play-desktop-vps-bridge → @dev → in_progress"
 blockers: none
-next_recommendation: "human close approval (aioson feature:close . --feature=bancos-gerenciados --verdict=PASS) and @committer"
+next_recommendation: "Owner answers GitHub org / Cloudflare / provider, then the real-VPS timed run"
 ---
 
 # Project Pulse
 
 ## Status
 
-- **Last agent:** @qa
-- **Active feature:** bancos-gerenciados
-- **Active work:** bancos-gerenciados → @qa → in_progress
-- **Next:** human close approval (aioson feature:close . --feature=bancos-gerenciados --verdict=PASS) and @committer
+- **Last agent:** @dev
+- **Active feature:** play-desktop-vps-bridge
+- **Active work:** play-desktop-vps-bridge → @dev → in_progress
+- **Next:** Owner answers GitHub org / Cloudflare / provider, then the real-VPS timed run
 
 ## Recent Activity
 
-- 2026-10-13 @qa → bancos-gerenciados: QA verdict FAIL from production-path evidence: 45/47 ACs PASS on VPS, real release image and real hosted tenant; QA-BGR-F2 wizard loses running server install after reload, QA-BGR-F1 uninstall confirm omits installed_server database
-- 2026-10-14 @dev → bancos-gerenciados: QA correction (QA-BGR-F2 reload resume in the wizard, the Redis block and the app card; QA-BGR-F1 uninstall line) implemented and smoked on docker/dev-vps
-- 2026-10-14 @qa → bancos-gerenciados: QA verdict PASS from production-path evidence (final QA after the QA-BGR-F2/F1 correction)
+- 2026-11-29 @dev → play-desktop-vps-bridge: Phase 1 code and focused tests done; bench build interrupted by low host memory
+- 2026-11-29 @dev → play-desktop-vps-bridge
+- 2026-11-30 @dev → play-desktop-vps-bridge: Phase 3 code and bench done (domain 18/18, browser 31/31); real VPS, rc tag and Cloudflare proof wait for the owner

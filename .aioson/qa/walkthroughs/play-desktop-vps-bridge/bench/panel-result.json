@@ -1,0 +1,42 @@
+{
+  "scenario": "panel",
+  "at": "2026-11-30T02:10:34.423Z",
+  "version": "0.1.0-bench.1",
+  "results": [
+    {
+      "name": "the app Do Play is online for the panel",
+      "ok": true,
+      "detail": "200 receive:done build:done database:done env:done migrate:done start:done health:done"
+    },
+    {
+      "name": "AC-pdvb-02 the app container has 512 MB, journald, restart unless-stopped and its port on 127.0.0.1 only",
+      "ok": true,
+      "detail": "536870912 journald unless-stopped {\"3300/tcp\":[{\"HostIp\":\"127.0.0.1\",\"HostPort\":\"3300\"}]}"
+    },
+    {
+      "name": "RULE-pdvb-13 the app log is in the journal, kept 7 days or 100 MB",
+      "ok": true,
+      "detail": "3 | MaxRetentionSec=7day | SystemMaxFileSize=100M | "
+    },
+    {
+      "name": "RULE-pdvb-22 a removal started in the panel during a publication is refused busy, and the publication goes on",
+      "ok": true,
+      "detail": "{\"error\":{\"message\":\"the VPS is running another operation (publish 7d13cd47-fb50-4e95-afa0-45e459aefbdc)\",\"code\":-32603,\"data\":{\"code\":\"INTERNAL_SERVER_ERROR\",\"httpStatus\":500,\"path\":\"apps.uninstall\"}}} receive:done build:done env:done start:done health:done"
+    },
+    {
+      "name": "after the publication the same call reaches the lifecycle",
+      "ok": true,
+      "detail": "{\"error\":{\"message\":\"app_not_found\",\"code\":-32004,\"data\":{\"code\":\"NOT_FOUND\",\"httpStatus\":404,\"path\":\"apps.uninstall\"}}}"
+    },
+    {
+      "name": "AC-pdvb-34 the panel restarts an app \"Do Play\": its container starts again and answers",
+      "ok": true,
+      "detail": "{\"result\":{\"data\":{\"ok\":true,\"slug\":\"loja-pg\"}}} 2026-11-30T02:09:57.950172469Z -> 2026-11-30T02:10:31.478109853Z"
+    },
+    {
+      "name": "AC-pdvb-34 RULE-pdvb-07 a variable saved in the panel reaches the container of an app \"Do Play\"",
+      "ok": true,
+      "detail": "{\"result\":{\"data\":{\"slug\":\"loja-pg\",\"envPath\":\"/opt/aioson/play-online/apps/loja-pg/.env\",\"fieldCount\":3,\"restarted\":\"restarted\"}}} seen=from-panel"
+    }
+  ]
+}

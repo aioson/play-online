@@ -1,0 +1,31 @@
+{
+  "name": "qa-recheck-oauth",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 58000,
+  "steps": [
+    { "do": "goto", "url": "/repository", "note": "Second QA pass. Bench only (bench/setup-bench.sh): github.com resolves to a fake inside the container, and the real GitHub is never reached. The CDP profile is signed in with qa-login.json." },
+    { "do": "snapshot", "name": "before-connect", "max_lines": 60 },
+    { "do": "expect", "visible": "css=a[href=\"/api/github/connect\"]", "ac": "SF-canal-repositorio-05", "note": "No connection yet: the visible control is the real connect link." },
+    { "do": "click", "target": "css=a[href=\"/api/github/connect\"]", "boundary": "GET /api/github/connect", "ac": "SF-canal-repositorio-05" },
+    { "do": "wait", "ms": 4000 },
+    { "do": "expect", "url": "/repository", "ac": "QA-CRP-F1", "note": "The packet's closing condition: the real cross-site return lands on the public host, no browser error." },
+    { "do": "expect", "text": "Conta GitHub @qa-owner conectada!", "ac": "QA-CRP-F1", "note": "The owner sees the result of the connection." },
+    { "do": "screenshot", "name": "connected" },
+    { "do": "reload" },
+    { "do": "expect", "text": "Repositórios de @qa-owner", "ac": "SF-canal-repositorio-04", "note": "State: the connection was written with the owner's session." },
+    { "do": "goto", "url": "https://github.com/qa/attacker-link?to=https%3A%2F%2Fplay.127-0-0-1.sslip.io%2Fapi%2Fgithub%2Fcallback%3Fcode%3Dattacker-1", "ac": "SF-canal-repositorio-05", "note": "A link prepared by someone else, with no state, opened by the signed-in owner on another site." },
+    { "do": "click", "target": "css=#go", "ac": "SF-canal-repositorio-05" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "url": "/repository", "ac": "SF-canal-repositorio-05" },
+    { "do": "expect", "text": "nenhuma conta foi alterada", "ac": "SF-canal-repositorio-05", "note": "The refusal is visible to the owner." },
+    { "do": "goto", "url": "https://github.com/qa/attacker-link?to=https%3A%2F%2Fplay.127-0-0-1.sslip.io%2Fapi%2Fgithub%2Fcallback%3Fcode%3Dattacker-2%26state%3Dd1f7c2aa00000000000000000000000000000000000000000000000000000000", "ac": "SF-canal-repositorio-05", "note": "The stronger version: the attacker's link carries a state of their own, the same length as a real one." },
+    { "do": "click", "target": "css=#go", "ac": "SF-canal-repositorio-05" },
+    { "do": "wait", "ms": 3000 },
+    { "do": "expect", "text": "nenhuma conta foi alterada", "ac": "SF-canal-repositorio-05" },
+    { "do": "goto", "url": "/repository" },
+    { "do": "expect", "text": "Repositórios de @qa-owner", "ac": "SF-canal-repositorio-05", "note": "State: the owner's account is still the active one." },
+    { "do": "eval", "name": "attacker-absent", "ac": "SF-canal-repositorio-05", "expression": "document.body.innerText.includes('qa-attacker')", "note": "Must be false: the attacker's account never appears." },
+    { "do": "screenshot", "name": "after-refused-links" }
+  ]
+}

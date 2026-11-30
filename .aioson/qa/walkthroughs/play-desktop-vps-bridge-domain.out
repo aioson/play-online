@@ -1,0 +1,21 @@
+PASS  AC-pdvb-37 the installed VPS has no Auth, no portal and no platform route — []
+PASS  AC-pdvb-36 PUT /apps/{id}/domain puts the host, normalized, and routes it to the app — 200 {"schema":1,"host":"loja.pdvb.test","tls":false} route={"@id":"play-online-loja-pg-8670be68a921","handle":[{"handler":"headers","response":{"set":{"Referrer-Policy":["strict-origin-when-cross-origin"],"Strict-Transport-Security":["max-age=31536000; includ
+PASS  AC-pdvb-36 the proxy sends the host to the app, and only that host — 200 / unknown host: 308 https://ninguem.pdvb.test/api/health
+PASS  the same host on the same app answers as it is — 200 {"schema":1,"host":"loja.pdvb.test","tls":false}
+PASS  BR-pdvb-22 a host of another app is host_in_use (409) and the other app keeps it — 409 {"schema":1,"code":"host_in_use","detail":"hostname 'loja.pdvb.test' is already bound to another app"} owner={"host":"loja.pdvb.test","tls":false} other=null
+PASS  a host that is not a site name is host_invalid (400) — 400 {"schema":1,"code":"host_invalid","detail":"invalid hostname: must match FQDN regex (RFC 1035, lowercase)"}
+PASS  AC-pdvb-36 DNS on Cloudflare IPs with the proxy on counts as pointed — {"result":{"data":{"hostname":"www.cloudflare.com","status":"resolved","resolvedValues":["104.16.123.96","104.16.124.96"],"expected":{"kind":"ip","value":"203.0.113.10"},"proxied":true}}}
+PASS  AC-pdvb-36 DNS on another IP stays wrong_ip with the expected IP — {"result":{"data":{"hostname":"dns.google","status":"wrong_ip","resolvedValues":["8.8.4.4","8.8.8.8"],"expected":{"kind":"ip","value":"203.0.113.10"},"proxied":false}}}
+PASS  BR-pdvb-16 the precheck lists auth_address missing before an Auth address exists — 200 {"kind":"auth_address","name":"auth","source":"manifest","state":"missing"}
+PASS  AC-pdvb-37 choosing the Auth address starts its container — {"result":{"data":{"ok":true,"kind":"auth","host":"auth.pdvb.test","running":true}}} (29s)
+PASS  RULE-pdvb-01 the Auth listens on the loopback only and answers /health — listen=127.0.0.1:3001 health=200
+PASS  AC-pdvb-37 the Auth host routes to the Auth while the panel stays closed — {"@id":"aioson-auth-route","handle":[{"handler":"headers","response":{"set":{"Referrer-Policy":["strict-origin-when-cross-origin"],"Strict-Transport-Security":["max-age=31536000; includeSubDomains"],"
+PASS  BR-pdvb-16 with the Auth address the precheck lists auth_address exists — {"kind":"auth_address","name":"auth.pdvb.test","source":"manifest","state":"exists"}
+PASS  BR-pdvb-22 an app on the Auth host and the portal on an app host are host_in_use — 409 {"schema":1,"code":"host_in_use","detail":"hostname 'auth.pdvb.test' is the address of the platform's auth"} host_in_use: 'loja.pdvb.test' is the address of an app
+PASS  AC-pdvb-37 choosing the portal address starts the portal on the loopback — {"result":{"data":{"ok":true,"kind":"portal","host":"pdvb.test","running":true}}} http=200 listen=127.0.0.1:3100
+PASS  the state shows both addresses running — {"available":true,"auth":{"host":"auth.pdvb.test","running":true,"tls":false},"portal":{"host":"pdvb.test","running":true,"tls":false},"panelHost":null}
+PASS  removing the addresses takes the containers and the routes away —  ["play-online-loja-pg-8670be68a921"]
+PASS  the Auth data stays (auth.env 0600, aioson_auth) for the next address — 600 aioson_auth
+
+domain: 18/18 passed
+exit=0

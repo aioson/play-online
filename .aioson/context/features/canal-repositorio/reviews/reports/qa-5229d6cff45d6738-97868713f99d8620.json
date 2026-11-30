@@ -1,0 +1,97 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:5229d6cff45d6738caeb9c40abaa576ff48097e2a6645f34b2eea4adc78e2b43",
+  "feature_slug": "canal-repositorio",
+  "agent": "qa",
+  "profile": "delivery-assurance",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/qa-report-canal-repositorio.md",
+    "sha256": "c23e68d2da49c3fbaf1148aeab578be85c61c1f488f98b9a53db3430d083400b"
+  },
+  "passes_completed": 2,
+  "review_status": "blocked",
+  "summary": "Revisão independente do implementador em duas passagens: evidência presente e risco residual. SF-10 reproduzida. Regressão focada aprovada, sem aprovação integral do canal.",
+  "findings": [
+    {
+      "id": "QA-CRP-ISOLATION-20261106",
+      "lens": "runtime-truth",
+      "status": "open",
+      "severity": "blocking",
+      "description": "SF-10: app executa com mesmo UID da plataforma, lê seus segredos e alcança admin Caddy.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/features/canal-repositorio/qa-independent-isolation-2026-11-06.json",
+          "detail": "Sonda independente como UID 999 do app: .env legível, segredo presente em /proc do core e painel, Caddy e app HTTP 200; exit 1. Comando exato no relatório QA."
+        }
+      ],
+      "impact": "App hostil recupera segredo da API interna e URL do banco do Play.",
+      "recommendation": "Product define a fronteira e migração; Sheldon revisa; Planner especifica isolamento de processo/arquivos e do admin Caddy antes do Dev.",
+      "alternatives": [
+        "Aceite de risco somente por decisão explícita do dono; não concedido."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Separar usuários sozinho não fecha o admin Caddy em loopback. Segredos expostos seguem sem rotação."
+    }
+  ],
+  "completed_at": "2026-11-06T19:32:36.0207606Z",
+  "assurance": {
+    "specification_fidelity": {
+      "status": "unverified",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-canal-repositorio.md",
+          "detail": "Escopo, evidência, comandos e limites da revalidação independente estão explícitos."
+        }
+      ],
+      "residual_risk": "Sem PRD/plano para atestar fidelidade global; achado existente tem reprodução independente."
+    },
+    "acceptance_coverage": {
+      "status": "unverified",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-canal-repositorio.md",
+          "detail": "Escopo, evidência, comandos e limites da revalidação independente estão explícitos."
+        }
+      ],
+      "residual_risk": "0 ACs formais; 172 testes focados não comprovam todos os achados anteriores."
+    },
+    "code_health": {
+      "status": "unverified",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-canal-repositorio.md",
+          "detail": "Escopo, evidência, comandos e limites da revalidação independente estão explícitos."
+        }
+      ],
+      "residual_risk": "Produto não alterado nesta sessão; rules sem HIGH, nove MED; isolamento estrutural permanece aberto."
+    },
+    "runtime_truth": {
+      "status": "unverified",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-canal-repositorio.md",
+          "detail": "Escopo, evidência, comandos e limites da revalidação independente estão explícitos."
+        }
+      ],
+      "residual_risk": "SF-10 comprovada com identidade do app; build integral do working tree no container não foi atestado e outros fluxos não foram reexecutados."
+    },
+    "residual_risk": {
+      "status": "unverified",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/qa-report-canal-repositorio.md",
+          "detail": "Escopo, evidência, comandos e limites da revalidação independente estão explícitos."
+        }
+      ],
+      "residual_risk": "Isolamento/migração pendentes, sem aceite de risco; SF-20 baixa e cobertura incompleta anteriores preservadas."
+    }
+  }
+}

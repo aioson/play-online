@@ -1,0 +1,165 @@
+{
+  "name": "domain-connect",
+  "feature": "play-desktop-vps-bridge",
+  "url": "http://vps1.localhost:13003",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Scaffolding: the panel of the bench VPS, served by its container, reached through ssh -L 13003:127.0.0.1:3003 as the Play does. Run after `vps-bridge-bench.mjs --scenario=domain`, which leaves loja-pg on loja.pdvb.test and no platform address. The account is the marketplace simulator's fixture owner (not a real credential)."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono-vps@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "url": "/apps"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "goto",
+      "url": "/settings"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-platform-address=\"auth\"]",
+      "contains": "Sem endereço",
+      "ac": "AC-pdvb-37",
+      "note": "A VPS of the Play has no Auth before the person chooses its address."
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-platform-address=\"portal\"]",
+      "contains": "Sem endereço",
+      "ac": "AC-pdvb-37"
+    },
+    {
+      "do": "screenshot",
+      "name": "settings-addresses-empty"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-platform-address=\"auth\"] + form input",
+      "value": "auth",
+      "ac": "AC-pdvb-36",
+      "note": "A name without a dot: the format is checked on blur."
+    },
+    {
+      "do": "click",
+      "target": "text=Endereços da plataforma >> nth=0"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const input = document.querySelector('[data-platform-address=\"auth\"] + form input'); const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean); const error = ids.map((id) => document.getElementById(id)).find((el) => el && el.getAttribute('role') === 'alert'); return input.getAttribute('aria-invalid') + '|' + (error ? error.textContent.trim().slice(0, 40) : 'no-error'); })()",
+      "equals": "true|Endereço inválido — use um nome como aut",
+      "ac": "AC-pdvb-36",
+      "note": "The error sits beside the field, tied by aria-describedby, and names the expected format."
+    },
+    {
+      "do": "screenshot",
+      "name": "settings-auth-invalid"
+    },
+    {
+      "do": "fill",
+      "target": "css=[data-platform-address=\"auth\"] + form input",
+      "value": "auth.pdvb.test",
+      "ac": "AC-pdvb-37"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-platform-address=\"auth\"] + form button[type=\"submit\"]",
+      "ac": "AC-pdvb-37",
+      "note": "Choosing the address starts the Auth container (pull from the bench registry, then the start)."
+    },
+    {
+      "do": "wait",
+      "ms": 55000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-platform-address=\"auth\"]",
+      "contains": "auth.pdvb.test",
+      "ac": "AC-pdvb-37"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-platform-address=\"auth\"]",
+      "contains": "no ar",
+      "ac": "AC-pdvb-37"
+    },
+    {
+      "do": "screenshot",
+      "name": "settings-auth-running"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-platform-address=\"auth\"] button:has-text(\"Remover endereço\")",
+      "note": "Leaves the bench as the scenario left it."
+    },
+    {
+      "do": "expect",
+      "visible": "css=dialog[open]"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[open] button:has-text(\"Remover endereço\")"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-platform-address=\"auth\"]",
+      "contains": "Sem endereço",
+      "ac": "AC-pdvb-37"
+    },
+    {
+      "do": "goto",
+      "url": "/domains/connect"
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Domínio\"]",
+      "value": "vps1.localhost",
+      "ac": "AC-pdvb-36"
+    },
+    {
+      "do": "click",
+      "target": "role=heading[name=\"Valide a propagação\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-hostname-error=\"invalid\"]",
+      "contains": "Domínios .localhost não abrem na internet — use um nome como loja.seudominio.com.br",
+      "ac": "AC-pdvb-36",
+      "note": "Inline, beside the field, with the expected format."
+    },
+    {
+      "do": "eval",
+      "expression": "document.querySelector('input[aria-label=\"Domínio\"]').getAttribute('aria-invalid')",
+      "equals": "true",
+      "ac": "AC-pdvb-36"
+    },
+    {
+      "do": "screenshot",
+      "name": "domain-hostname-invalid"
+    }
+  ]
+}

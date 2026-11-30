@@ -1,0 +1,93 @@
+{
+  "feature": "canal-repositorio",
+  "checkedAt": "2026-11-07T12:41:39.848Z",
+  "phase": 3,
+  "readyForQa": false,
+  "sourceHashes": {
+    "scripts/app-runtime/protocol.cjs": "d925706af79b1fda2f7ec1e078fcc207204befbf6c1812beaf0ffa386d49db1e",
+    "scripts/app-runtime/identity-store.cjs": "933970605c27198abefc0c427c5ef7df8286ca2f086904c6ec4a6ca3feb6113d",
+    "scripts/app-runtime/broker.cjs": "ce998f1d5cca3c64d947107ad2d81d2d147d8f1d1b615a32b58f9e155ffea77b",
+    "scripts/app-runtime/platform-state.cjs": "4c00dd154640b2c2ec0ae4ab9b5b50489e47d4fb15f2f38bcd4ede06bb54a6bb",
+    "scripts/app-runtime/platform-files.cjs": "c4efe99cf180a1a9c9fd6f19d3cfa64bae6da97d242301fcff9dde6997402b4a",
+    "scripts/app-runtime/upgrade-admission.cjs": "78879f246cb6858a9aaff147fd2a866f0b43126355ca1d0362b6efe3ac31ad40",
+    "scripts/app-runtime/upgrade.cjs": "a12a1e3b80b66701151d81641fc45e5aebb1a6a7f232a094b5f04aef1b9e6337",
+    "scripts/app-runtime/release-upgrade.cjs": "0d7e52ffd20658dee0a1188eb81981e17fe1ef85b640a0f22a7296cd9aa301bb",
+    "scripts/app-runtime/run-app.cjs": "f7ad835d2208897f4b06b7dd0bc8ffd9805df55ebe26865e02e4e37342e6219f",
+    "scripts/app-runtime/files.cjs": "8dd51e600bd5e7aa09aa8c2151b679a8764704e3116dfc4270a3408a960a287a",
+    "apps/core/src/cli/config.ts": "7e4876abf2f73cd3ba3cf463beaf97327972b8e8d7eb10e6bf3967cba4f31e41",
+    "apps/core/src/app-runtime/migration-service.ts": "d2807f553c8f35ca669d3577ae9b97081d5c6f2321cde6a7befb19119629b5c6",
+    "scripts/testing/app-isolation-matrix.mjs": "d3c36d20c534b3c91786679edb178d19fcf060bf4b7447777095afdb0102f7d5",
+    "scripts/testing/app-isolation-stack.mjs": "56c7a7690cf616f042e247e951ee59f5298975ae2f94f916fc63b2f450fe2817",
+    "scripts/testing/app-isolation-migration.mjs": "97560672182f483b7007c10b9f1d3581925c74ca926f8de8856c0e6f67092b4e",
+    "scripts/testing/app-isolation-upgrade-stack.mjs": "263a86a7aeb5b9a62a33c2fb74c3f65c2238a910ba73cf1193c1e746a911eafa",
+    "scripts/testing/app-isolation-smoke.mjs": "241c03707d328932acfd95ca5267a6da4e5429d21959aa40eddf3cba980c9cb8"
+  },
+  "localChecks": [
+    {
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run --maxWorkers=2 --minWorkers=1 --reporter=basic",
+      "passed": 1949,
+      "skipped": 54,
+      "filesPassed": 183,
+      "filesSkipped": 12,
+      "note": "Git Bash first in PATH. Before the final precommit host-reboot correction; its affected controllers were rerun below."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/core exec vitest run tests/app-runtime/release-upgrade.test.ts tests/app-runtime/upgrade-admission.test.ts --maxWorkers=2 --minWorkers=1",
+      "passed": 27,
+      "skipped": 0,
+      "note": "After the final controller correction; Docker boundary doubles and pure kernel-identity validation, not Linux integration."
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/panel exec vitest run",
+      "passed": 1216,
+      "note": "Previous successful broad run; no later TSX changes."
+    },
+    {
+      "command": "pnpm typecheck",
+      "ok": true
+    },
+    {
+      "command": "pnpm --filter @aioson-play-online/core build",
+      "ok": true
+    },
+    {
+      "command": "ESLint no-undef for scripts/app-runtime/*.cjs and scripts/testing/app-isolation-*.mjs",
+      "files": 15,
+      "errors": 0
+    },
+    {
+      "command": "bash -n scripts/install.sh; bash -n docker/release/entrypoint.sh",
+      "ok": true
+    },
+    {
+      "command": "aioson ac:test-audit . --feature=canal-repositorio --strict",
+      "covered": 17,
+      "total": 17,
+      "oracleDefects": 0,
+      "ok": true
+    },
+    {
+      "command": "aioson gate:check . --feature=canal-repositorio --gate=C",
+      "ok": true,
+      "blockingGaps": 0
+    },
+    {
+      "command": "aioson rules:check . --feature=canal-repositorio --agent=dev",
+      "rules": "OK",
+      "advisoryFindings": 128
+    }
+  ],
+  "distribution": {
+    "command": "aioson harness:check . --feature=canal-repositorio --timeout=3600000",
+    "passed": 0,
+    "total": 4,
+    "reason": "Docker info ETIMEDOUT in every criterion before image build/runtime execution",
+    "observation": "OBS-3e4d1b",
+    "latestSourceLinuxVerified": false
+  },
+  "exclusions": [
+    "No QA verdict or historical finding adjudication",
+    "No commit/publish/secret rotation",
+    "No restart of Docker/WSL or existing user benches"
+  ]
+}

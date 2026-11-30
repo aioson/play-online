@@ -1,0 +1,150 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:40374b7084b7602698e41e5d7ad5a469b2e0dac18a43899591f40c2166edd0b7",
+  "feature_slug": "canal-repositorio",
+  "agent": "planner",
+  "profile": "architecture",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/implementation-plan-canal-repositorio.md",
+    "sha256": "f47e50b351dac61ac8162c6213e1dbd9d3d49c29259644f6d6ddf447f1b3af4b"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Autorrevisao de arquitetura em duas passagens: fronteiras/contratos e operacao futura com falha, retomada e upgrade. Plano vertical ligado ao PRD Sheldon atual; quatro CAPs e 17 ACs, filesystem/UID/IPC/Caddy separados e recovery sem rollback inseguro. Gate C estrutural passou antes dos ultimos refinamentos; verificacao final ainda sera executada. Sem codigo de produto implementado ou isolamento futuro atestado.",
+  "findings": [
+    {
+      "id": "PLAN-CRP-BOUNDARY",
+      "lens": "boundary",
+      "status": "resolved",
+      "severity": "info",
+      "description": "App code executa sob UID proprio; broker limitado nao concede socket root PM2 ao core.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-canal-repositorio.md",
+          "detail": "T1-T4, delta completo e factories reais usam o padrao de helper existente; ambiente do app so entra apos setpriv; controle/estado PM2 root-owned separado."
+        }
+      ],
+      "impact": "Torna as fronteiras de seguranca e recuperacao executaveis sem alterar o PRD aprovado.",
+      "recommendation": "DEV executa as fases e produz evidencia; QA decide entrega e SF-10.",
+      "alternatives": [
+        "Preservado PM2 e primitive util-linux; Docker por app nao foi imposto ao VPS nativo. Execucao single continua a recomendacao, sem presumir autorizacao para orquestracao."
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "UID sem grupos extras e ACLs sao parte da prova futura; o probe local id apenas confirmou a primitiva."
+    },
+    {
+      "id": "PLAN-CRP-FAILURE",
+      "lens": "failure",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Readiness e journal antecedem restore; falha preserva dados e mantem app parado.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-canal-repositorio.md",
+          "detail": "T5/T6, Phase 3 e AC-CRP-11 a AC-CRP-17 definem checkpoint atomico, transacao global antes de freeze, resume externo e nunca resurrect legado como rollback."
+        }
+      ],
+      "impact": "Torna as fronteiras de seguranca e recuperacao executaveis sem alterar o PRD aprovado.",
+      "recommendation": "DEV executa as fases e produz evidencia; QA decide entrega e SF-10.",
+      "alternatives": [
+        "Preservado PM2 e primitive util-linux; Docker por app nao foi imposto ao VPS nativo. Execucao single continua a recomendacao, sem presumir autorizacao para orquestracao."
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Dev deve exercer todas as interrupcoes e a indisponibilidade do broker/protecao nos dois modos."
+    },
+    {
+      "id": "PLAN-CRP-SECURITY",
+      "lens": "security",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Fechadas interfaces de privilegio, symlink e credencial Git sem nova entrega de root ao app.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-canal-repositorio.md",
+          "detail": "Protocolo por ID, IO sob UID do app, staging Git privado novo, FD de artefato sem segredo, Caddy Unix com parent restrito e ausencia de TCP; testes negativos/positivos especificados."
+        }
+      ],
+      "impact": "Torna as fronteiras de seguranca e recuperacao executaveis sem alterar o PRD aprovado.",
+      "recommendation": "DEV executa as fases e produz evidencia; QA decide entrega e SF-10.",
+      "alternatives": [
+        "Preservado PM2 e primitive util-linux; Docker por app nao foi imposto ao VPS nativo. Execucao single continua a recomendacao, sem presumir autorizacao para orquestracao."
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Nao e prova contra host/kernel previamente comprometido; rotacao historica permanece decisao explicita do dono."
+    },
+    {
+      "id": "PLAN-CRP-EVOLUTION",
+      "lens": "evolution",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Migracao conserva dados/intencao e nao depende de DB schema novo ou systemd dentro da imagem.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-canal-repositorio.md",
+          "detail": "UID map no volume persistente, conflitos bloqueiam, matriz de engines atual preservada, supervisao nativa/imagem separada. ArtifactFetcher existente mantem activate/restore/carryOver sob adapter seguro."
+        }
+      ],
+      "impact": "Torna as fronteiras de seguranca e recuperacao executaveis sem alterar o PRD aprovado.",
+      "recommendation": "DEV executa as fases e produz evidencia; QA decide entrega e SF-10.",
+      "alternatives": [
+        "Preservado PM2 e primitive util-linux; Docker por app nao foi imposto ao VPS nativo. Execucao single continua a recomendacao, sem presumir autorizacao para orquestracao."
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Primeiro upgrade requer quiescencia comprovada; legado sem estado classificavel e pendencia, nao idle presumido."
+    },
+    {
+      "id": "PLAN-CRP-IMPLEMENT",
+      "lens": "implementability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Tres fases verticais com paths classificados, comandos e gatilhos de producao definidos.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-canal-repositorio.md",
+          "detail": "Delta e Delivery tem paths completos conferidos; 17 ACs mapeados uma vez; contrato runtime atribuido ao DEV, teste real e walkthrough independente QA. Single DEV e recomendacao apresentada, sem escolher modelos/lanes de outra feature."
+        }
+      ],
+      "impact": "Torna as fronteiras de seguranca e recuperacao executaveis sem alterar o PRD aprovado.",
+      "recommendation": "DEV executa as fases e produz evidencia; QA decide entrega e SF-10.",
+      "alternatives": [
+        "Preservado PM2 e primitive util-linux; Docker por app nao foi imposto ao VPS nativo. Execucao single continua a recomendacao, sem presumir autorizacao para orquestracao."
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Execution offer mediu split_candidate; pergunta de preferencia foi apresentada. Nenhuma orquestracao sera configurada sem resposta explicita. Jev truncou PRD/plano e nao serve de aprovacao."
+    },
+    {
+      "id": "PLAN-CRP-LEGACY-ADMISSION",
+      "lens": "failure",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Primeiro upgrade nao assume locks ainda ausentes no codigo legado.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/implementation-plan-canal-repositorio.md",
+          "detail": "T6 bloqueia admissao, consulta snapshot com codigo novo fora do freeze e usa cgroup.kill antes de desativar units. Conexao/operacao nao classificavel e busy; controller em falha retoma pelo journal."
+        }
+      ],
+      "impact": "Torna as fronteiras de seguranca e recuperacao executaveis sem alterar o PRD aprovado.",
+      "recommendation": "DEV executa as fases e produz evidencia; QA decide entrega e SF-10.",
+      "alternatives": [
+        "Preservado PM2 e primitive util-linux; Docker por app nao foi imposto ao VPS nativo. Execucao single continua a recomendacao, sem presumir autorizacao para orquestracao."
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Primitivas/ACLs ausentes devem falhar antes da ativacao; nao executar stop que descongele legado por conveniencia."
+    }
+  ],
+  "completed_at": "2026-11-07T04:00:47.4976224Z"
+}

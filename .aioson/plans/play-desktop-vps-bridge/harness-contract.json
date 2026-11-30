@@ -1,0 +1,57 @@
+{
+  "feature": "play-desktop-vps-bridge",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Os tipos do monorepo continuam válidos: o contrato em packages/shared, a API do Play e o core, e o painel com a trava do /firstrun.",
+      "assertion": "shared builds and the core and panel typecheck exit 0",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/shared build && pnpm --filter @aioson-play-online/core typecheck && pnpm --filter @aioson-play-online/panel typecheck"
+    },
+    {
+      "id": "C2",
+      "description": "Testes focados da Phase 1: esquemas do contrato (AC-pdvb-41), API do Play (AC-pdvb-20, AC-pdvb-21), métricas e manifesto da versão, instalador conduzido montado como a release monta (AC-pdvb-10 a 14, 17, 46, 04), proteção (AC-pdvb-18), release (sem CR, digests), /firstrun (AC-pdvb-13) e a sonda do motor.",
+      "assertion": "the Phase 1 focused suites exit 0",
+      "binary": true,
+      "verification": "pnpm --filter ./packages/shared exec vitest run tests/play-contract && pnpm --filter ./apps/core exec vitest run tests/install tests/release tests/play-api tests/maintenance tests/api/installation-health.test.ts tests/api/services-composition.test.ts tests/cli/config.test.ts && pnpm --filter ./apps/panel exec vitest run tests/lib/first-run-gate.test.ts"
+    },
+    {
+      "id": "RG-build",
+      "description": "CAP-pdvb-release (montagem para a bancada): as imagens de docker/vps/ compilam e vão para o registro local da bancada, e build-release monta o instalador de arquivo único com os digests e as listas medidas na VPS limpa, sem CR, com o sha256 no manifesto schema 1.",
+      "assertion": "build-release builds core, panel and proxy from docker/vps/, pushes them to the bench registry and writes the pinned installer and the schema 1 manifest",
+      "binary": true,
+      "verification": "node scripts/testing/vps-bridge-bench.mjs --scenario=build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "O comando migrate da imagem do core aplica as migrações da plataforma num MariaDB e num PostgreSQL novos, e uma segunda execução não aplica nada.",
+      "assertion": "the core image's migrate exits 0 on fresh MariaDB and PostgreSQL, twice each",
+      "binary": true,
+      "verification": "node scripts/testing/vps-bridge-bench.mjs --scenario=migrate"
+    },
+    {
+      "id": "RG-boot",
+      "description": "AC-pdvb-10, 12, 13, 15, 19, 04: a instalação conduzida pelo §3 na bancada Plain OS, com a sessão derrubada no meio, termina succeeded com as seis etapas, a marca 0600 sem segredo, nenhuma porta além de 22/80/443 nas varreduras, /firstrun sem resposta, as imagens fixadas e nenhum segredo plantado no registro.",
+      "assertion": "the driven install on the Plain OS bench reaches succeeded and writes the mark",
+      "binary": true,
+      "verification": "node scripts/testing/vps-bridge-bench.mjs --scenario=install"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "AC-pdvb-20, AC-pdvb-21: GET /status pelo túnel ssh -L com a credencial do Play devolve schema, versão, dono, disco e memória; sem ela, 401 credential_invalid.",
+      "assertion": "GET /status through the tunnel answers 200 with the credential and 401 without it",
+      "binary": true,
+      "verification": "node scripts/testing/vps-bridge-bench.mjs --scenario=api"
+    }
+  ]
+}

@@ -1,0 +1,194 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:28977886ce6c64055e10fe146b7275cca290939a5ae71c54ec93abf448dbb85c",
+  "feature_slug": "canal-repositorio",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-canal-repositorio.md",
+    "sha256": "54796563c6f90be2fec273620b59c81dac230b8c6c40b741f684c6d42a94afd4"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Duas passagens Sheldon concluidas: confronto da promessa de isolamento com fronteiras reais e percurso futuro de instalacao, operacao, migracao, falha e reboot. PRD enriquecido no mesmo arquivo; 4 CAPs, 17 ACs, 8 regras e 10 branches. Fechadas lacunas de restauracao precoce, concorrencia, intencao contraditoria e confirmacao/cancelamento. Aprovacao de especificacao, sem atestar implementacao nem encerrar SF-10.",
+  "findings": [
+    {
+      "id": "SH-CRP-COVERAGE",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Quatro CAPs possuem fit independente e criterios observaveis; matriz de distribuicao preservada.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "Inspecionados installer/systemd, PM2, runner, panel install, lifecycle e imagem. kind=prd sem issues; prototype none com identity project."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "O Planner ainda deve demonstrar viabilidade; nao se acrescenta PostgreSQL a imagem nem novo wizard."
+    },
+    {
+      "id": "SH-CRP-BOOT",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "API saudavel nao pode liberar restauracao de dump/ecosystem antes da protecao.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "server-boot.ts abre API e dispara repair sem aguardar; install.sh pode usar pm2 resurrect; entrypoint.sh restaura apos /health. AC-CRP-11/14 e RULE-CRP-07 agora exigem barreira e protecao desde a primeira instrucao."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Testes futuros precisam observar o inicio da execucao, inclusive com prontidao atrasada ou ausente."
+    },
+    {
+      "id": "SH-CRP-CONCURRENCY",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Conversao precisa coordenar operacoes mutaveis de app em andamento e novas tentativas.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "repository-install registra installing/version pending; repair-installed-apps ignora instalacoes/remocoes em andamento. AC-CRP-17 e BR-CRP-07 definem pendencia, recusa temporaria sem efeitos e sem cancelamento forcado de trabalho que altera dados."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Politica de admissao/serializacao e retomada sera definida no plano, sem inventar novo comportamento de produto."
+    },
+    {
+      "id": "SH-CRP-INTENT",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Registro stopped e processo vivo nao bastam para inferir intencao de execucao legada.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "repair-installed-apps e testes distinguem stopped de intencao e de processo efetivo. AC-CRP-12 e BR-CRP-09 agora mantem contradicao pendente/parada com motivo, sem start presumido."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Implementacao deve demonstrar identificacao da intencao e preservar dados e estados de workers."
+    },
+    {
+      "id": "SH-CRP-CONFIRM",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Controles de status/remoção precisam de evidencia confirmar/cancelar conforme regra do projeto.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "AppActionsMenu dispara start/stop/restart diretamente; status-change-confirmation e obrigatoria. AC-CRP-09/RULE-CRP-08/BR-CRP-10 exigem modal do design system e zero mutacao antes da confirmacao ou apos cancelar/Esc."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Escopo limitado aos controles tocados e componentes existentes; sem encomendar nova tela ou redesenho."
+    },
+    {
+      "id": "SH-CRP-INPUT",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Rejeicao de entradas de delegacao inclui limites verificaveis do contrato existente.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "AC-CRP-06 preserva schemas por canal e usa o registro real do Repositorio em routers/repository-install.ts: slug 2-64 kebab-case, nomes reservados, teste de 65 caracteres, tipo invalido e alvo desconhecido."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Detalhes de contratos internos novos pertencem ao Planner, mantendo a identidade autorizada do app."
+    },
+    {
+      "id": "SH-CRP-OWNERSHIP",
+      "lens": "ownership",
+      "status": "resolved",
+      "severity": "info",
+      "description": "A remediacao estrutural nao aceita exposicao historica nem autoriza rotacao de segredos reais.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "QA/SF-10 permanece aberta; AC-CRP-16, RULE-CRP-06 e exclusions atribuem rotacao/aceite ao dono. Product/Sheldon/Planner/Dev/QA mantem responsabilidades distintas."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Rotacao e pendencia operacional explicita; isolamento entregue nao deve ser anunciado como remediacao integral do passado."
+    },
+    {
+      "id": "SH-CRP-EVIDENCE",
+      "lens": "verifiability",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Criterios usam fronteiras reais, sentinelas e provas positivas/negativas em vez de contagens ou configuracoes.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-canal-repositorio.md",
+          "detail": "AC-CRP-01 a AC-CRP-17 vinculam acoes, estados, falhas e evidencia futura. Sonda executa pela entrada do app; confirm/cancel e dois modos de distribuicao explicitados. Validacao mecanica e fontes consultadas nao sao prova de delivery."
+        }
+      ],
+      "impact": "Remove ambiguidade material de escopo, seguranca ou verificacao antes de planejar.",
+      "recommendation": "Planner transforma o PRD aprovado em etapas verticais e controles de engenharia, sem reduzir os resultados observaveis.",
+      "alternatives": [
+        "Mantido o menor caminho coerente: controles e canais operacionais existentes; sem novo wizard, novo ator ou arquitetura imposta."
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Jev recebeu PRD truncado e contexto incompleto: resultado consultivo nao substitui esta leitura nem valida a implementacao."
+    }
+  ],
+  "completed_at": "2026-11-07T01:52:04.5334939Z"
+}

@@ -7,6 +7,8 @@ triggers: [orchestrated lanes, execution:compile, Execution Sequence]
 
 # Planning orchestrated execution
 
+Single DEV is always the recommended default, at every plan size. Orchestration requires an explicit user choice. When chosen, complete `aioson execution:configure . --feature={slug} --json` in the main monitoring chat before launch: explicit host, model AND effort per implementation role, QA and integration supervisor, then the reviewed summary and confirmation. Follow `.aioson/docs/dev/execution-lanes.md` § Role configuration wizard; a saved profile or Autopilot never answers the wizard.
+
 - The execution choice is a quality/coordination trade-off, not a speed promise. Single DEV usually minimizes wall-clock and handoff overhead for coherent work. Orchestration buys fresh bounded contexts, per-lane host/model routing and independent DEV → QA review, but each unit may add review, recovery and final-integration time; it can therefore take substantially longer even with parallel waves. Explain this compactly when asking, cite measured unit/critical-path shape, and never invent hours without comparable historical evidence. When offering orchestration, name `aioson execution:dashboard . --feature={slug}` as the local live view of waves, active units, elapsed time, models, findings, recovery and integration status; closing the panel does not stop the executor.
 - One row per UNIT (one process, one context), never per phase: cut a phase per lane inside its wave (`1-backend`, `1-frontend`) with an `## Interface Contract` row (`IF-*`) per boundary; a row over the unit ceiling (`plan.scale.units[].over_budget`: 10 files or 6 ACs) is cut again on disjoint files; small serial rows of one lane may merge. Exact Delta/Delivery paths, no globs.
 - `Wave`: positive integer, ascending; rows sharing a wave run in parallel on disjoint `Files` — up to 10 unit pipelines, including several units from the same logical lane — and `spec:analyze` blocks `wave_file_overlap`.
@@ -22,3 +24,13 @@ triggers: [orchestrated lanes, execution:compile, Execution Sequence]
 - There is no AIOSON token or wall-clock cutoff. Keep each unit focused by behavior and ownership anyway: the engine stops four identical structured actions or 24 consecutive read-only actions so an authorized fallback can take over, permits only one automatic retry of an equivalent failure with no measured source change, and stops after five QA → DEV returns for one unit. A genuinely larger unit must be split; elapsed time and context use remain telemetry.
 - For large existing files, `Read ranges` may declare bounded initial reads as `src/editor.ts:1-60; src/editor.ts:400-480` (owned files, inclusive valid lines). Inspect the relevant functions first; the compiler measures selected bytes and keeps full file size, while workers resolve moved symbols with focused searches and expand as required to finish and verify the unit.
 - For authorized Autopilot, make technical repair ownership explicit with separate DEV and QA roles. The engine defaults to continuous DEV → QA recovery; use `--bounded-recovery` only when finite retries are requested. Both backend and frontend inherit the DEV lane profile and their configured models. When `integration_dev` is configured, the engine automatically runs one final correcting integration supervisor over the combined result and then the shared independent QA; without that role, unowned integration rows remain with the supervising session. Do not force product decisions or unavailable capacity into technical retries.
+
+## Execution Sequence shape
+
+```markdown
+## Execution Sequence
+| Phase | Wave | Files | Scope | Done when |
+|---|---|---|---|---|
+| 1-backend | 1 | src/api/real.ext, tests/api/real.test.ext | CAP-{slug}-main | api command passes |
+| 1-frontend | 1 | src/ui/Real.ext, tests/ui/Real.test.ext | CAP-{slug}-ui | ui command passes against IF-001 |
+```

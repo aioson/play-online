@@ -1,0 +1,168 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:7f35826e5faf6b57fde42b3ae2c138cb58dbc597416d574b52ce92fc1f573965",
+  "feature_slug": "play-desktop-vps-bridge",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/play-desktop-vps-bridge/briefings.md",
+    "sha256": "7bf0e842528265cde0b492fe56f2fa9cce25ac4f38ea9ba5381d0fe10ffe5618"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Enquadramento coerente: problema separado da solução, fontes inventariadas, 35 promessas mapeadas e fronteira com loja-e-operacao-no-vps registrada. Restam três decisões com dono: as lacunas do contrato que mudam o schema dos dois lados, a ordem das features em andamento sob a troca de motor e o critério de sucesso. Três correções da segunda passada já foram aplicadas no artefato.",
+  "findings": [
+    {
+      "id": "REVIEW-BRF-001",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O contrato fixado pelo Play desktop não define o formato do artifact do POST /publish, a forma dos itens de needs, as variáveis próprias do app nem quando o seed pode rodar (as fontes divergem). Qualquer resposta muda o schema dos dois lados.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md",
+          "detail": "§4: POST /publish recebe multipart meta + artifact sem formato; GET /publish/precheck devolve needs: [...] sem forma; meta traz project_key, project_label, app_name e seed, sem variáveis; seed: true só na primeira publicação."
+        },
+        {
+          "type": "artifact",
+          "path": "plans/play-desktop-vps-bridge/requirements-from-play-desktop.md",
+          "detail": "§5: seed na primeira publicação ou antes de entrar em produção, divergente do contrato."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-desktop-vps-bridge/briefings.md",
+          "detail": "Perguntas 1, 2, 11 e 12 e Risco 6 registram as quatro lacunas."
+        }
+      ],
+      "impact": "O Play desktop constrói a publicação contra um contrato incompleto; preencher depois força uma nova versão do schema e retrabalho nos dois repositórios.",
+      "recommendation": "O @product resolve as quatro lacunas junto com a feature vps-server-setup antes de ela construir a publicação, e registra a versão do schema resultante.",
+      "alternatives": [
+        "Publicar o schema 1 como está e abrir o schema 2 para o que faltar, aceitando uma migração do contrato."
+      ],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Até a resolução, o lado do Play desktop pode fixar um formato de pacote que pese na memória da VPS."
+    },
+    {
+      "id": "REVIEW-BRF-002",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "D1 e D2 revertem três decisões aprovadas (refundação F2 e Option E, bancos-gerenciados F11 e D2, banco-do-app Decisão 4), e quatro features em andamento supõem PM2 e bancos do sistema. A ordem entre terminar no motor atual ou pausar não estava decidida.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/features.md",
+          "detail": "bancos-gerenciados, canal-repositorio, play-vivo e play-online-refoundation aparecem como in_progress."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/bancos-gerenciados/briefings.md",
+          "detail": "l.100 (F11) e l.254 (D2): nenhum banco novo nasce em contêiner."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-online-refoundation/briefings.md",
+          "detail": "l.65 (Option E, dois canais) e l.80 (F2, PaaS e Docker congelados)."
+        }
+      ],
+      "impact": "Sem a ordem decidida, trabalho em andamento é refeito ou entra em conflito com o motor novo.",
+      "recommendation": "Registrado como Pergunta 17. O dono escolhe com o @product; a recomendação é não iniciar trabalho novo sobre PM2 e fechar só o que for segurança (SF-10, A1, segredo do webhook), que vale nos dois motores.",
+      "alternatives": [
+        "Terminar cada feature no motor atual e migrar tudo de uma vez depois.",
+        "Pausar as quatro e retomá-las sobre o Docker."
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Mesmo decidida, a revisão formal das âncoras aprovadas fica com o @product (Pergunta 6)."
+    },
+    {
+      "id": "REVIEW-BRF-003",
+      "lens": "user-value",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O critério de sucesso não foi discutido; o briefing lista só candidatos.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-desktop-vps-bridge/briefings.md",
+          "detail": "Identified gaps, item Critério de sucesso: TBD, com candidatos ligados ao TTP de 30 min já fixado no projeto, a três atualizações com SQLite intacto e a uma varredura externa só com 22, 80 e 443."
+        }
+      ],
+      "impact": "Sem critério, o QA não tem como dizer quando a ponte está pronta para leigos.",
+      "recommendation": "O @product escolhe entre os candidatos no PRD, começando pelo tempo do Conectar ao site no ar numa VPS de entrada.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Baixo, porque os candidatos já estão medíveis."
+    },
+    {
+      "id": "REVIEW-BRF-004",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Abrir o painel pelo túnel numa porta local qualquer podia quebrar o login se ele dependesse de redirecionamento do aioson.com.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/lib/auth-actions.ts",
+          "detail": "l.309 loginAction: login por formulário enviado pelo servidor, sem redirecionamento para o aioson.com."
+        }
+      ],
+      "impact": "O login funciona pelo túnel; sobra provar o cookie de sessão num host IP sem TLS.",
+      "recommendation": "Aplicado: Pergunta 18 [testable] no briefing.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "briefing",
+      "residual_risk": "Cookie Secure ou Domain num host IP pode recusar a sessão; o teste da Pergunta 18 decide."
+    },
+    {
+      "id": "REVIEW-BRF-005",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Com o Play desktop publicando e o painel editando o avançado, uma publicação nova podia apagar o que foi ajustado no painel.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-desktop-vps-bridge/briefings.md",
+          "detail": "Pergunta 11 passou a exigir que uma publicação nova não apague variáveis, domínio e limites ajustados no painel."
+        }
+      ],
+      "impact": "Evita perda silenciosa de configuração a cada publicação.",
+      "recommendation": "Aplicado na Pergunta 11.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "briefing",
+      "residual_risk": "A regra de precedência entre Play desktop e painel fica com o @product."
+    },
+    {
+      "id": "REVIEW-BRF-006",
+      "lens": "assumptions",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Três afirmações estavam mais fortes que a evidência: a proporção de injeção de comando nos avisos do Dokploy, o comportamento do Docker com o UFW e o alcance do 'pré-release, sem dados de produção' da refundação.",
+      "evidence": [
+        {
+          "type": "research-cache",
+          "path": "researchs/dokploy-estado-2026-11/summary.md",
+          "detail": "60 avisos contados; só as páginas 1 e 6 lidas, sem base para 'a maioria'."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-online-refoundation.md",
+          "detail": "l.92: 'sem dados de produção nas superfícies PaaS', não no produto inteiro."
+        }
+      ],
+      "impact": "Afirmações infladas puxariam decisões de risco sem base.",
+      "recommendation": "Aplicado: Risco 1 diz 'muitos', Risco 2 marca a afirmação sobre Docker e UFW como a conferir (Pergunta 10) e a Pergunta 5 cita o trecho exato.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "briefing",
+      "residual_risk": "Nenhum além do que as Perguntas 5 e 10 já cobrem."
+    }
+  ],
+  "completed_at": "2026-11-29T01:52:00.000Z"
+}

@@ -1,0 +1,314 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:4ff60995a05c486323ad0e330774fa2dec90610f02fe6f6c28cae2eaf2940651",
+  "feature_slug": "loja-e-operacao-no-vps",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+    "sha256": "bd3f25825aa4865788e38a85b296b25be1444638d419775502e1183567e537fe"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Revisão independente em duas passagens. O briefing subestimou a porta da loja: há quatro travas no Catálogo, um defeito que impede instalar o que a loja real serve, e um app pago apareceria como gratuito. Três decisões do dono bloqueiam o PRD.",
+  "findings": [
+    {
+      "id": "REVIEW-REFINER-LOJA-001",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O briefing supôs que a porta da loja dependia de `targets` e do formato do pacote; o Catálogo VPS tem quatro travas e só admite apps oficiais.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F1: dono admin, visibilidade PRO/BUSINESS, artefato SOURCE e vpsEligible."
+        },
+        {
+          "type": "decision",
+          "detail": "aioson-com lib/subscriber-catalog/products.ts:64-77, types.ts:1, downloads.ts:44-51; lib/store-runtime/publish.ts:71-74 e :111."
+        }
+      ],
+      "impact": "Loja por padrão vira uma mudança de política de quem entra no Catálogo, e não só de um campo.",
+      "recommendation": "Abrir primeiro para apps oficiais e do próprio workspace, e levar os públicos depois do isolamento.",
+      "alternatives": [
+        "Abrir para todos os liberados pela revisão.",
+        "Isolar antes de abrir qualquer coisa."
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Enquanto os apps rodarem com o usuário do painel, abrir para públicos é um risco aceito."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-002",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "A Pergunta 2 foi respondida por leitura: nada amarra o pacote ao desktop, mas o instalador do Online não o aceita.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F2: npm ci sem lockfile, build sem fonte e rota de download fixada em SOURCE."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/install.ts",
+          "detail": "npm ci na linha 372 e npm run build nas linhas 404-410."
+        },
+        {
+          "type": "decision",
+          "detail": "aioson/src/lib/system-runtime-package.js:290-291 e :695-770; aioson-play/src-tauri/src/app_package/install.rs:386-390."
+        },
+        {
+          "type": "command",
+          "command": "npm ci --no-audit --no-fund (pasta sem lockfile)",
+          "status": "failed",
+          "detail": "EUSAGE, exit 1: confirma a falha do passo npm_ci com um pacote sem lockfile."
+        }
+      ],
+      "impact": "Escolher o formato define o custo da primeira etapa e o que acontece com a auth embarcada.",
+      "recommendation": "Usar o mesmo pacote protegido e dar ao Online um caminho próprio para ele.",
+      "alternatives": [
+        "Continuar com o artefato SOURCE."
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Nenhum pacote protegido foi executado fora do Play; a prova cabe ao primeiro teste no bench."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-003",
+      "lens": "problem",
+      "status": "open",
+      "severity": "warning",
+      "description": "O briefing não sabia que o Online não abre o ZIP servido pela loja real, e o bench esconde isso servindo tgz.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F3: tar.extract falha com TAR_BAD_ARCHIVE e tar.list termina com zero entradas."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/cli/runners/tar-extractor.ts",
+          "detail": "tar.extract na linha 26."
+        },
+        {
+          "type": "code",
+          "path": "docker/dev-vps/marketplace/server.mjs",
+          "detail": "tar -czf nas linhas 349-352."
+        },
+        {
+          "type": "decision",
+          "detail": "aioson-com app/api/aioson-play/apps/[slug]/versions/[version]/download/route.ts: Content-Type application/zip e arquivo -source.zip."
+        }
+      ],
+      "impact": "Uma instalação pela loja real terminaria em manifest_missing, mesmo com o pacote válido.",
+      "recommendation": "Corrigir à parte, alinhar o simulador do bench à loja real e confirmar com uma instalação real.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dev",
+      "residual_risk": "Não executado contra a loja real."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-004",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Depois de abrir a porta, um app pago publicado pela rota nova apareceria como gratuito no VPS.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F4: sem espelho ServiceApp o Catálogo assume gratuito."
+        },
+        {
+          "type": "decision",
+          "detail": "aioson-com lib/app-entitlements.ts:201 e :209-214; lib/store-runtime/policy.ts:35; o Online não referencia license_mode."
+        }
+      ],
+      "impact": "O dev perde receita sem nenhum aviso, e a primeira reclamação viria de quem vende.",
+      "recommendation": "Deixar apps públicos pagos fora do Catálogo VPS até existir uma regra.",
+      "alternatives": [
+        "A mesma compra vale para o VPS.",
+        "Preço próprio para VPS."
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Quem vende app pago não alcança o VPS nesse intervalo."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-005",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "A ordem recomendada põe primeiro a parte que mais depende de outros repositórios, com pouca loja publicada hoje.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F5: a loja pública tem 3 apps e só 2 dos 35 locais atendem à rota nova."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/solution-options.md",
+          "detail": "A primeira etapa da opção C junta a porta e os dados."
+        }
+      ],
+      "impact": "O primeiro PRD ficaria em três repositórios, sobre uma rota que mudou há dois dias.",
+      "recommendation": "Fazer primeiro o Online instalar de verdade e preservar dados; a porta vem em seguida.",
+      "alternatives": [
+        "Porta e dados juntos.",
+        "Rede de segurança primeiro."
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "O diferencial da loja chega uma entrega depois."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-006",
+      "lens": "problem",
+      "status": "open",
+      "severity": "warning",
+      "description": "O Problema 1 mede a pasta local e pode ser lido como o estado da loja publicada.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F6: listagem pública com 3 apps de protocolo 0; aioson-crm não declara compatibility."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Problema 1 e Perguntas 2, 4 e 15."
+        },
+        {
+          "type": "command",
+          "command": "curl https://aioson.com/api/store/systems/public",
+          "status": "recorded",
+          "detail": "HTTP 200 em 03/11/2026, total 3, sem linha de protocolo 1."
+        }
+      ],
+      "impact": "A dimensão do problema pareceria maior e diferente do que é.",
+      "recommendation": "Reescrever o Problema 1 com as duas medições e fechar as perguntas respondidas.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "A contagem real do Catálogo VPS exige Bearer e não foi medida."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-007",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Não há dono definido para um app que quebra no VPS, e a promessa de dizer quem resolve depende disso.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F13: a ficha já tem supportUrl e supportEmail opcionais."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/briefings.md",
+          "detail": "Risco 2 e a promessa de superfície em Proposed solution."
+        }
+      ],
+      "impact": "O cliente culpa o Play, e o custo de suporte recai sobre quem não publicou o app.",
+      "recommendation": "O Play responde pela instalação e o publicador pelo app, com contato obrigatório na ficha.",
+      "alternatives": [
+        "Sempre o publicador.",
+        "Sempre o Play."
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Exige do publicador um canal de suporte."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-008",
+      "lens": "user-value",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Sem meta, não há como saber se a promessa foi cumprida, e contar apps elegíveis diz pouco com 3 apps públicos.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F14: meta candidata reutiliza a decisão TTP ≤ 30 min."
+        }
+      ],
+      "impact": "As etapas ficariam sem critério objetivo de prioridade.",
+      "recommendation": "Medir do publicar ao app no ar em até 30 minutos, sem SSH.",
+      "alternatives": [
+        "Parcela de apps elegíveis.",
+        "Restauração comprovada."
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Essa meta não cobre a saúde depois da instalação."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-009",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Na segunda passagem: um servidor caído não consegue avisar da própria queda, e o conflito com SMTP foi superestimado.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F10: a decisão fixada trata só da recuperação de senha."
+        },
+        {
+          "type": "artifact",
+          "path": "CLAUDE.md",
+          "detail": "Pre-made decision: Password recovery sem SMTP v1."
+        },
+        {
+          "type": "decision",
+          "detail": "aioson-com lib/email.ts já envia e-mail."
+        }
+      ],
+      "impact": "PROM-07 ficaria sem cobrir o caso em que o cliente mais precisa do aviso.",
+      "recommendation": "Enviar e-mail pelo aioson.com, sem configuração do cliente.",
+      "alternatives": [
+        "Telegram ou webhook.",
+        "E-mail pelo SMTP do cliente."
+      ],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "Cria dependência do aioson.com."
+    },
+    {
+      "id": "REVIEW-REFINER-LOJA-010",
+      "lens": "future-state",
+      "status": "open",
+      "severity": "warning",
+      "description": "Identidade: dois workspaces podem publicar o mesmo slug, e o Online exige slug único de até 64 caracteres.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/loja-e-operacao-no-vps/refinement-findings.json",
+          "detail": "F11: o desktop resolve com systemId e recusa colisão."
+        },
+        {
+          "type": "code",
+          "path": "packages/shared/src/manifest/schema-v2.ts",
+          "detail": "slugPattern na linha 8."
+        },
+        {
+          "type": "decision",
+          "detail": "aioson-com prisma/schema.prisma:661 e lib/store-runtime/publish.ts:15 e :73."
+        }
+      ],
+      "impact": "A segunda instalação com o mesmo nome falharia ou, sem cuidado, poderia atualizar o app errado.",
+      "recommendation": "Registrar store_system_id e recusar colisão com mensagem clara, mantendo App.slug único.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "O limite de tamanho do slug no VPS ainda precisa de definição."
+    }
+  ],
+  "completed_at": "2026-11-04T00:35:32.134Z"
+}

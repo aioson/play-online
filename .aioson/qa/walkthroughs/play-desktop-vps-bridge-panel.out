@@ -1,0 +1,10 @@
+PASS  the app Do Play is online for the panel — 200 receive:done build:done database:done env:done migrate:done start:done health:done
+PASS  AC-pdvb-02 the app container has 512 MB, journald, restart unless-stopped and its port on 127.0.0.1 only — 536870912 journald unless-stopped {"3300/tcp":[{"HostIp":"127.0.0.1","HostPort":"3300"}]}
+PASS  RULE-pdvb-13 the app log is in the journal, kept 7 days or 100 MB — 3 | MaxRetentionSec=7day | SystemMaxFileSize=100M | 
+PASS  RULE-pdvb-22 a removal started in the panel during a publication is refused busy, and the publication goes on — {"error":{"message":"the VPS is running another operation (publish 7d13cd47-fb50-4e95-afa0-45e459aefbdc)","code":-32603,"data":{"code":"INTERNAL_SERVER_ERROR","httpStatus":500,"path":"apps.uninstall"}}} receive:done build:done env:done start:done health:done
+PASS  after the publication the same call reaches the lifecycle — {"error":{"message":"app_not_found","code":-32004,"data":{"code":"NOT_FOUND","httpStatus":404,"path":"apps.uninstall"}}}
+PASS  AC-pdvb-34 the panel restarts an app "Do Play": its container starts again and answers — {"result":{"data":{"ok":true,"slug":"loja-pg"}}} 2026-11-30T02:09:57.950172469Z -> 2026-11-30T02:10:31.478109853Z
+PASS  AC-pdvb-34 RULE-pdvb-07 a variable saved in the panel reaches the container of an app "Do Play" — {"result":{"data":{"slug":"loja-pg","envPath":"/opt/aioson/play-online/apps/loja-pg/.env","fieldCount":3,"restarted":"restarted"}}} seen=from-panel
+
+panel: 7/7 passed
+exit=0

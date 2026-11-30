@@ -1,0 +1,83 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:af2d4dd98ebbc3c99564593e2f95884ce948497c6cdbe83888c8800890bed11f",
+  "feature_slug": "play-desktop-vps-bridge",
+  "agent": "product",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/context/prd-play-desktop-vps-bridge.md",
+    "sha256": "1c4975a28197a4ad0da8cde617f68cbe919b964270ec0bf624a115dea937a07a"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Autorrevisão do PRD em duas passadas. Na primeira, as 39 promessas estão cobertas uma vez cada, as 18 CAPs têm linha de estado atual com caminho que existe, e as 20 regras e os 19 desvios estão citados por ACs. Na segunda, percorrendo primeira instalação, uso repetido, falha e as passagens entre Play desktop e Play Online, apareceram duas lacunas, já corrigidas no PRD: os workers, agendamentos e filas do play-vivo dependiam do PM2, e a conferência antes de publicar não recebia os arquivos do projeto. O que sobra são escolhas do @planner e provas que exigem VPS real, nenhuma bloqueando o PRD.",
+  "findings": [
+    {
+      "id": "REVIEW-PRD-001",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Os workers declarados pelo app são processos PM2, e com o Docker como único motor eles e os agendamentos e filas ficariam sem motor.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/background/worker-supervisor.ts", "detail": "l.21-24 importam a política de quedas, o ecosystem e o wrapper do PM2."},
+        {"type": "code", "path": "apps/core/src/background/app-route-caller.ts", "detail": "Agendamentos e filas chamam o app pela porta dele."}
+      ],
+      "impact": "A troca de motor quebraria as abas de workers, agendamentos, filas e execuções do play-vivo.",
+      "recommendation": "Aplicado: CAP-pdvb-engine cobre os workers, a linha de estado atual cita o supervisor, e o AC-pdvb-45 prova worker, agendamento e fila no motor novo.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "A forma de rodar um worker (processo no contêiner do app ou contêiner próprio) fica com o @planner."
+    },
+    {
+      "id": "REVIEW-PRD-002",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Na primeira publicação, GET /publish/precheck só recebe a project_key, e a VPS não tem nada para ler; a lista do que o app precisa sairia vazia.",
+      "evidence": [
+        {"type": "artifact", "path": "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", "detail": "§4: GET /publish/precheck?project_key= sem corpo."}
+      ],
+      "impact": "A promessa de mostrar antes de publicar o que o app precisa (PROM-23) não se cumpriria justamente na primeira publicação.",
+      "recommendation": "Aplicado: item 14 de Mudanças no contrato e AC-pdvb-30, com a conferência recebendo manifesto, app-config.yaml, schema do Prisma, .env.example e vínculos do Play.",
+      "alternatives": ["Mandar o pacote inteiro antes e conferir em cima dele, ao custo de subir o pacote duas vezes."],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "É mais uma mudança de contrato a acertar com o vps-server-setup (Open question 5)."
+    },
+    {
+      "id": "REVIEW-PRD-003",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Ficam fora do PRD, com dono: a forma do motor e da imagem (@planner), a medição de memória e disco (@planner, na primeira fatia), a renovação do certificado com a nuvem laranja, o estado do repositório do Auth e quem leva as mudanças de contrato ao Play desktop.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/context/prd-play-desktop-vps-bridge.md", "detail": "Open questions 1 a 7, nenhuma marcada como bloqueante para o PRD."}
+      ],
+      "impact": "A release depende da medição, da pipeline do Auth e do contrato acertado, que estão como ACs (AC-pdvb-08, 09 e 42).",
+      "recommendation": "O @sheldon confere se algum desses itens esconde comportamento obrigatório; o @planner põe a medição na primeira fatia.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Uma VPS de 2 GB pode não comportar a construção de imagem, o que reabriria a F7."
+    },
+    {
+      "id": "REVIEW-PRD-004",
+      "lens": "scope",
+      "status": "deferred",
+      "severity": "info",
+      "description": "O PRD tem 56 KB, acima da meta de 48 KB do verify:artifact. O excesso está nas tabelas de ACs, de estado atual e de capacidades, que o contrato manda manter no PRD.",
+      "evidence": [
+        {"type": "command", "command": "aioson verify:artifact . --kind=prd --slug=play-desktop-vps-bridge --advisory", "status": "passed", "detail": "OK, com o aviso de tamanho como única ressalva."}
+      ],
+      "impact": "Cada agente que ler o PRD inteiro gasta cerca de 14 mil tokens.",
+      "recommendation": "Manter: dividir a feature ou tirar tabelas obrigatórias custaria mais que o tamanho.",
+      "alternatives": ["Dividir em duas features (motor e ponte), com dois PRDs e duas cadeias de revisão."],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Baixo."
+    }
+  ],
+  "completed_at": "2026-11-29T03:05:00.000Z"
+}

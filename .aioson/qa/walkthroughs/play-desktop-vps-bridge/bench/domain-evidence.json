@@ -1,0 +1,178 @@
+{
+  "routesBefore": [],
+  "put": {
+    "code": "200",
+    "body": {
+      "schema": 1,
+      "host": "loja.pdvb.test",
+      "tls": false
+    }
+  },
+  "http": {
+    "http": "200",
+    "stranger": "308 https://ninguem.pdvb.test/api/health"
+  },
+  "taken": {
+    "taken": {
+      "code": "409",
+      "body": {
+        "schema": 1,
+        "code": "host_in_use",
+        "detail": "hostname 'loja.pdvb.test' is already bound to another app"
+      }
+    },
+    "owner": {
+      "id": "loja-pg",
+      "name": "Loja PG",
+      "state": "running",
+      "address": {
+        "host": "loja.pdvb.test",
+        "tls": false
+      },
+      "project_key": "draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000a01",
+      "project_label": "npm-pg-1.0.0",
+      "databases": [
+        {
+          "kind": "postgresql",
+          "name": "loja_pg"
+        }
+      ],
+      "origin": "play"
+    },
+    "other": {
+      "id": "notas-pnpm",
+      "name": "Notas pnpm",
+      "state": "running",
+      "address": null,
+      "project_key": "draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000b02",
+      "project_label": "pnpm-1.0.0",
+      "databases": [],
+      "origin": "play"
+    }
+  },
+  "probe": {
+    "proxied": {
+      "result": {
+        "data": {
+          "hostname": "www.cloudflare.com",
+          "status": "resolved",
+          "resolvedValues": [
+            "104.16.123.96",
+            "104.16.124.96"
+          ],
+          "expected": {
+            "kind": "ip",
+            "value": "203.0.113.10"
+          },
+          "proxied": true
+        }
+      }
+    },
+    "wrong": {
+      "result": {
+        "data": {
+          "hostname": "dns.google",
+          "status": "wrong_ip",
+          "resolvedValues": [
+            "8.8.4.4",
+            "8.8.8.8"
+          ],
+          "expected": {
+            "kind": "ip",
+            "value": "203.0.113.10"
+          },
+          "proxied": false
+        }
+      }
+    }
+  },
+  "setAuth": {
+    "answer": {
+      "result": {
+        "data": {
+          "ok": true,
+          "kind": "auth",
+          "host": "auth.pdvb.test",
+          "running": true
+        }
+      }
+    },
+    "seconds": 29
+  },
+  "auth": {
+    "listens": "127.0.0.1:3001",
+    "health": "200",
+    "route": {
+      "@id": "aioson-auth-route",
+      "handle": [
+        {
+          "handler": "headers",
+          "response": {
+            "set": {
+              "Referrer-Policy": [
+                "strict-origin-when-cross-origin"
+              ],
+              "Strict-Transport-Security": [
+                "max-age=31536000; includeSubDomains"
+              ],
+              "X-Content-Type-Options": [
+                "nosniff"
+              ],
+              "X-Frame-Options": [
+                "SAMEORIGIN"
+              ]
+            }
+          }
+        },
+        {
+          "handler": "reverse_proxy",
+          "upstreams": [
+            {
+              "dial": "127.0.0.1:3001"
+            }
+          ]
+        }
+      ],
+      "match": [
+        {
+          "host": [
+            "auth.pdvb.test"
+          ]
+        }
+      ],
+      "terminal": true
+    }
+  },
+  "portal": {
+    "answer": {
+      "result": {
+        "data": {
+          "ok": true,
+          "kind": "portal",
+          "host": "pdvb.test",
+          "running": true
+        }
+      }
+    },
+    "http": "200",
+    "listens": "127.0.0.1:3100"
+  },
+  "state": {
+    "result": {
+      "data": {
+        "available": true,
+        "auth": {
+          "host": "auth.pdvb.test",
+          "running": true,
+          "tls": false
+        },
+        "portal": {
+          "host": "pdvb.test",
+          "running": true,
+          "tls": false
+        },
+        "panelHost": null
+      }
+    }
+  }
+}

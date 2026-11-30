@@ -1,0 +1,15 @@
+{
+  "name": "qa-recheck-install",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 58000,
+  "steps": [
+    { "do": "goto", "url": "/repository", "note": "Needs crp-probe not installed (bench/uninstall-probe.sh). The real install control: git clone through the credential helper, then npm install, build and start." },
+    { "do": "expect", "text": "Repositórios de @qa-owner", "ac": "SF-canal-repositorio-08" },
+    { "do": "click", "target": "role=button[name=\"Deploy\"]", "boundary": "POST /repository", "ac": "SF-canal-repositorio-08" },
+    { "do": "wait", "ms": 45000 },
+    { "do": "expect", "url": "/apps", "ac": "SF-canal-repositorio-08", "note": "The panel sends the owner to the app list when the install ends with ok." },
+    { "do": "expect", "text": "crp-probe", "ac": "SF-canal-repositorio-08", "note": "The installed app is listed." },
+    { "do": "screenshot", "name": "installed" }
+  ]
+}

@@ -30,6 +30,8 @@ User grants ongoing permission for an action. Look for: `pode X sempre`, `from n
 - "agora pode commitar" → context-bound to current task, not standing
 - "ok faz isso" → simple agreement, not authorization
 
+**Enforced by `op:capture`:** an authorization whose verbatim quote carries no standing marker ("sempre", "daqui pra frente", "não precisa perguntar", "from now on"), or bounds itself to the moment ("agora", "essa tarefa", "this once"), is held as a proposal and saved only when it comes back; the output says so (`held: awaiting_repeat`) — do not tell the user it was remembered. A repeat is matched by meaning, so paraphrase freely — but keep the user's polarity, direction and object: "não usar X" and "usar X", "X em vez de Y" and "Y em vez de X" are never one decision. Exclusions and corrections are saved at once.
+
 ### 2. Exclusion
 
 User explicitly carves out an action that they keep manual / restricted. Look for: `X eu faço manual`, `X nunca autonomamente`, `não X automaticamente`, `X sempre comigo`, `me deixa fazer X`.
@@ -91,6 +93,7 @@ aioson op:capture \
 - `--quote` — the EXACT user words (verbatim) that triggered detection. Used for audit; trimmed automatically.
 - `--proposal` — your one-sentence paraphrase in user-facing language. This becomes the slug seed + the decision body. Be concrete: "commit autônomo após approval explícito de slice" beats "user authorized commits".
 - `--source-agent` — your own agent name (`dev`, `deyvin`, `pm`, etc.) so the audit trail knows which agent observed the signal.
+- Scope — a decision binds the project it was said in; it widens to every project on its own when repeated in a second project or when the user's own words name every project. Keep `--proposal` scope-neutral (only the quote decides the scope; "in any repo" there changes nothing). Pass `--scope=operator` only when the user says it covers everything in words the quote does not carry, and `--scope=project` to narrow a decision the user says belongs to this project only.
 
 ## When NOT to capture (anti-patterns)
 

@@ -1,0 +1,155 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:68488e4cff8fb15de8c1695e36fa8966dcaf61799299c3be50f8f3b063dfdde4",
+  "feature_slug": "play-desktop-vps-bridge",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/play-desktop-vps-bridge/briefings.md",
+    "sha256": "7bf0e842528265cde0b492fe56f2fa9cce25ac4f38ea9ba5381d0fe10ffe5618"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Revisão independente, com uma auditoria adversarial em contexto limpo conferida no código. O enquadramento e as fontes se sustentam, mas o briefing parte de três fatos errados sobre o estado atual: o painel já escuta em todas as interfaces, o código Docker congelado é quase todo esqueleto e o caminho de release nunca rodou. Também deixa sem dono a atualização do Play Online, a sessão do painel pelo túnel e a lista consolidada de mudanças no contrato. São 21 achados em refinement-findings.json, 9 deles bloqueando o PRD; os que exigem escolha do dono estão no review.html.",
+  "findings": [
+    {
+      "id": "REVIEW-REF-001",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O painel e o portal já escutam em 0.0.0.0, e o SRC-001 §2 diz que o painel fica só em 127.0.0.1. Na ordem de etapas do contrato, o /firstrun fica aberto antes do firewall e antes de a instalação ser ligada à conta. Achado F1.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "install_panel_systemd, l.1365-1388: a unit só define PORT; o Next standalone liga em 0.0.0.0 sem HOSTNAME."
+        },
+        {
+          "type": "code",
+          "path": "docker/release/ecosystem.config.cjs",
+          "detail": "l.36: NEXT_BIND_ADDRESS = '0.0.0.0'."
+        }
+      ],
+      "impact": "Uma VPS em instalação pode ser tomada por quem chegar primeiro, e o Risco 2 trata como dúvida o que é restrição conhecida.",
+      "recommendation": "Aceitar a F1: tudo, menos o proxy, só em 127.0.0.1, e a instalação ligada à conta antes de o painel escutar.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "A prova pela varredura externa continua necessária (Pergunta 10)."
+    },
+    {
+      "id": "REVIEW-REF-002",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "O contrato tem lacunas que mudam o schema dos dois lados: formato do pacote, needs, variáveis, seed, códigos de erro, marca de instalação incompleta, desinstalação, digest das imagens, sessão por VPS e significado das métricas. O manifesto da versão não tem PROM, e o caminho de release nunca rodou. Achados F3, F5, F6, F7, F14 e F16.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md",
+          "detail": "§1 manifesto, §3 item 3 status.json apagado a cada lançamento, §4 publish sem formato de artifact, §6 sem códigos para os casos novos."
+        },
+        {
+          "type": "command",
+          "command": "git tag | wc -l",
+          "status": "recorded",
+          "detail": "0 tags: o release-image.yml nunca publicou imagem."
+        },
+        {
+          "type": "code",
+          "path": "apps/panel/lib/session.ts",
+          "detail": "l.39-49: cookie __Host-, Secure, sem Domain; cookies não se separam por porta."
+        },
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-play/src-tauri/src/vps/install.rs:158 apaga o status.json a cada tentativa, e install_run.rs:263-297 regrava o secrets.env (lido pela auditoria independente, repositório do Play desktop)."
+        }
+      ],
+      "impact": "O Play desktop está construindo contra um contrato incompleto. Preencher depois força uma versão nova do schema e retrabalho nos dois repositórios.",
+      "recommendation": "O dono responde F3, F5, F7, F14 e F16 no review.html, e a lista consolidada da F6 vai ao vps-server-setup antes de ele construir a publicação.",
+      "alternatives": [
+        "Fixar o schema 1 como está e abrir o schema 2 para o resto."
+      ],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "A coordenação entre os dois repositórios fica com o @product."
+    },
+    {
+      "id": "REVIEW-REF-003",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "Atualizar o Play Online não tem quem conduza a troca do contêiner do core que serve a própria API, e as imagens não são fixadas por digest. Achado F4.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/play-desktop-vps-bridge/solution-options.md",
+          "detail": "Opção A: a API mora no contêiner do core, que o POST /update substitui."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/package.json",
+          "detail": "l.11: a CLI se chama play-online; o contrato pede aioson-play-online reconnect."
+        }
+      ],
+      "impact": "A PROM-18 (atualizar mantendo os apps no ar e voltando se falhar) não pode ser escrita como critério de aceite sem dizer o que continua respondendo durante a troca.",
+      "recommendation": "Aceitar a F4: o PRD promete o andamento legível durante a troca, a volta com imagens e banco do painel, as peças do servidor atualizadas e os digests fixados por versão. O mecanismo fica com o @planner.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "O mecanismo escolhido pelo @planner precisa ser provado com uma falha forçada (Pergunta 16)."
+    },
+    {
+      "id": "REVIEW-REF-004",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "warning",
+      "description": "A D2 não chega até o fim: falta decidir se Catálogo e Repositório vão para contêiner, se a instalação manual grava a marca, onde ficam o Auth e o portal e se há instalação real para migrar. Achados F8, F9, F10 e F11.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-auth-servico-embarcado.md",
+          "detail": "Auth em auth.dominio.com com SSO entre subdomínios e domínios (CAP-ase-sso-multidomain)."
+        },
+        {
+          "type": "code",
+          "path": "scripts/install.sh",
+          "detail": "AUTH_REPO github.com/aioson/auth.git e build do portal; a imagem de release não traz o Auth."
+        }
+      ],
+      "impact": "Sem essas respostas, o PRD não sabe quantos motores existem numa VPS nem que endereços a plataforma ocupa.",
+      "recommendation": "O dono responde F8, F9 e F10 no review.html, e a F11 entra como correção.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Se houver instalação real (F9), a migração vira a parte mais arriscada da feature."
+    },
+    {
+      "id": "REVIEW-REF-005",
+      "lens": "assumptions",
+      "status": "resolved",
+      "severity": "info",
+      "description": "As evidências exageravam o código Docker aproveitável e misturavam HEAD com trabalho não commitado. O A1 estava descrito como rota aberta, e as decisões do dono estavam creditadas à fonte errada. Achados F2 e F12, registrados como correções no review.html.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/docker/containers.ts",
+          "detail": "4 linhas, só interface; image-prune.ts também; client.ts chama a CLI por execFile."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/remediation-play-online-vps.md",
+          "detail": "l.249-262: o A1 é a chamada do painel sem Bearer, que falha em silêncio."
+        }
+      ],
+      "impact": "As notas de esforço e a recomendação da opção A precisam ser refeitas sobre o código real.",
+      "recommendation": "Aplicar F2 e F12 pela rodada de feedback; o briefing não é editado à mão.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "A opção A ainda pode ser a melhor, mas o esforço dela é alto."
+    }
+  ],
+  "completed_at": "2026-11-29T02:30:00.000Z"
+}

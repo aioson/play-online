@@ -1,0 +1,30 @@
+{
+  "name": "qa-recheck-sibling",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/repository",
+      "note": "The owner is signed in. The next page is any site under the panel's apex, the place an installed app is served from."
+    },
+    {
+      "do": "expect",
+      "url": "/repository"
+    },
+    {
+      "do": "goto",
+      "url": "https://qa-sibling.127-0-0-1.sslip.io/",
+      "ac": "QA-CRP-F2",
+      "note": "Plan decision 13: cookies are Domain=<exact-host> so one app does not receive what belongs to another host."
+    },
+    {
+      "do": "eval",
+      "name": "cookies-the-sibling-received",
+      "ac": "QA-CRP-F2",
+      "expression": "document.getElementById('seen').textContent",
+      "note": "Must not list aioson_session."
+    }
+  ]
+}

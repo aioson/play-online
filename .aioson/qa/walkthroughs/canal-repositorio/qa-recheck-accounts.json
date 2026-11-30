@@ -1,0 +1,23 @@
+{
+  "name": "qa-recheck-accounts",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 58000,
+  "steps": [
+    { "do": "goto", "url": "/repository", "note": "The owner, signed in, with two accounts (bench/qa-actions-anon.sh setup). SF-06 added a session check: the owner must still reach both actions through the real controls." },
+    { "do": "click", "target": "css=form:has(input[value=\"qa-attacker\"]) button:not([title])", "boundary": "POST /repository", "ac": "SF-canal-repositorio-06" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "eval", "name": "landing-after-switch", "expression": "location.pathname", "ac": "SF-canal-repositorio-06", "note": "Observation, not a pass condition: where the owner lands after switching." },
+    { "do": "goto", "url": "/repository" },
+    { "do": "expect", "text": "Repositórios de @qa-attacker", "ac": "SF-canal-repositorio-06", "note": "State: the owner's session switched the account." },
+    { "do": "click", "target": "css=form:has(input[value=\"qa-owner\"]) button:not([title])", "boundary": "POST /repository", "ac": "SF-canal-repositorio-06" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "goto", "url": "/repository" },
+    { "do": "expect", "text": "Repositórios de @qa-owner", "ac": "SF-canal-repositorio-06" },
+    { "do": "click", "target": "css=button[title=\"Desconectar @qa-attacker\"]", "boundary": "POST /repository", "ac": "SF-canal-repositorio-06" },
+    { "do": "wait", "ms": 2500 },
+    { "do": "goto", "url": "/repository" },
+    { "do": "eval", "name": "second-account-gone", "expression": "document.body.innerText.includes('qa-attacker')", "ac": "SF-canal-repositorio-06", "note": "Must be false: the owner's session disconnected the account." },
+    { "do": "expect", "text": "Repositórios de @qa-owner", "ac": "SF-canal-repositorio-06" }
+  ]
+}

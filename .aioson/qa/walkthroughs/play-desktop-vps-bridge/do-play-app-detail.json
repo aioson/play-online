@@ -1,0 +1,187 @@
+{
+  "name": "do-play-app-detail",
+  "feature": "play-desktop-vps-bridge",
+  "url": "http://vps1.localhost:13003",
+  "timeout": 30000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login",
+      "note": "Scaffolding: the panel of the bench VPS, served by next start in its container, reached through ssh -L 13003:127.0.0.1:3003 opened by the driver as the Play does. The account is the marketplace simulator's fixture owner of this VPS (not a real credential)."
+    },
+    {
+      "do": "fill",
+      "target": "role=textbox[name=\"Email\"]",
+      "value": "dono-vps@simulacao.test"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value": "simulacao-2026",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "wait",
+      "url": "/apps"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "goto",
+      "url": "/apps"
+    },
+    {
+      "do": "expect",
+      "url": "/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const h = [...document.querySelectorAll('h3')].find((e) => e.textContent.trim() === 'loja-pg'); let n = h; while (n && !n.querySelector('[data-app-origin]')) n = n.parentElement; const b = n && n.querySelector('[data-app-origin]'); return b ? b.getAttribute('data-app-origin') + ':' + b.textContent.trim() : 'none'; })()",
+      "equals": "play:Do Play",
+      "ac": "AC-pdvb-34",
+      "note": "The tile of the app published by the Play carries its origin."
+    },
+    {
+      "do": "screenshot",
+      "name": "list-pt-BR"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/loja-pg"
+    },
+    {
+      "do": "expect",
+      "target": "css=h1 [data-app-origin=\"play\"]",
+      "text": "Do Play",
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-play-origin-notice]",
+      "contains": "As versões deste app vêm do Play desktop",
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-play-origin-notice]",
+      "contains": "npm-pg-1.0.0",
+      "ac": "AC-pdvb-34",
+      "note": "The project label the Play sent with the publication."
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const t = document.body.innerText; return document.querySelector('[data-action=\"publish\"]') === null && !t.includes('Atualizações do Catálogo') && !t.includes('Publicar em produção') && !t.includes('Ligar canal'); })()",
+      "equals": true,
+      "ac": "AC-pdvb-34",
+      "note": "Neither the Repository deliveries card nor the Catalog update card: no action publishes a version in the panel."
+    },
+    {
+      "do": "screenshot",
+      "name": "detail-pt-BR"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Reiniciar\"]",
+      "ac": "AC-pdvb-34",
+      "note": "The panel still restarts an app \"Do Play\" (it runs in a container, not in PM2)."
+    },
+    {
+      "do": "expect",
+      "visible": "css=dialog[open]"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[open] button:has-text(\"Reiniciar\")",
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "wait",
+      "ms": 8000
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const alert = document.querySelector('[role=\"alert\"]'); return alert ? alert.textContent.trim() : 'no-alert'; })()",
+      "equals": "no-alert",
+      "ac": "AC-pdvb-34",
+      "note": "No \"ação falhou\" / \"app runtime: unavailable\" under the actions."
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "target": "css=main",
+      "contains": "status running",
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/loja-pg/env"
+    },
+    {
+      "do": "expect",
+      "visible": "role=button[name=\"Salvar .env\"]",
+      "ac": "AC-pdvb-34",
+      "note": "The variables stay editable in the panel."
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { document.cookie = 'aioson_locale=en; path=/'; return true; })()",
+      "equals": true
+    },
+    {
+      "do": "goto",
+      "url": "/apps/loja-pg"
+    },
+    {
+      "do": "expect",
+      "target": "css=h1 [data-app-origin=\"play\"]",
+      "text": "From Play",
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-play-origin-notice]",
+      "contains": "This app's versions come from Play desktop",
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-play-origin-notice]",
+      "contains": "Project in Play",
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const t = document.body.innerText; return document.querySelector('[data-action=\"publish\"]') === null && !t.includes('Catalog updates') && !t.includes('Publish to production') && !t.includes('Turn on channel'); })()",
+      "equals": true,
+      "ac": "AC-pdvb-34"
+    },
+    {
+      "do": "screenshot",
+      "name": "detail-en"
+    },
+    {
+      "do": "goto",
+      "url": "/apps"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { const h = [...document.querySelectorAll('h3')].find((e) => e.textContent.trim() === 'loja-pg'); let n = h; while (n && !n.querySelector('[data-app-origin]')) n = n.parentElement; const b = n && n.querySelector('[data-app-origin]'); return b ? b.getAttribute('data-app-origin') + ':' + b.textContent.trim() : 'none'; })()",
+      "equals": "play:From Play",
+      "ac": "AC-pdvb-34",
+      "note": "The tile of the app published by the Play carries its origin."
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { document.cookie = 'aioson_locale=pt-BR; path=/'; return true; })()",
+      "equals": true
+    }
+  ]
+}

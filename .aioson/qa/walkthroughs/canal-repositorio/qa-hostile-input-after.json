@@ -1,0 +1,14 @@
+{
+  "name": "qa-hostile-input-after",
+  "feature": "canal-repositorio",
+  "url": "https://play.127-0-0-1.sslip.io",
+  "timeout": 58000,
+  "steps": [
+    { "do": "goto", "url": "/repository", "note": "Bench only: every host below resolves inside the container." },
+    { "do": "eval", "name": "file-scheme", "ac": "SF-canal-repositorio-14", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'file:///var/tmp/crp/nao-existe.git', branch: 'main', slug: 'crp-file' }]) }).then(async (r) => (await r.text()).slice(-230))" },
+    { "do": "eval", "name": "internal-host", "ac": "SF-canal-repositorio-14", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'http://127.0.0.1:18080/acme/crp-probe.git', branch: 'main', slug: 'crp-internal' }]) }).then(async (r) => (await r.text()).slice(-230))" },
+    { "do": "eval", "name": "github-as-userinfo", "ac": "SF-canal-repositorio-03", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'https://github.com@evil.test/acme/crp-probe.git', branch: 'main', slug: 'crp-lookalike' }]) }).then(async (r) => (await r.text()).slice(-230))" },
+    { "do": "eval", "name": "option-shaped", "ac": "SF-canal-repositorio-03", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: '--upload-pack=/bin/true', branch: 'main', slug: 'crp-option' }]) }).then(async (r) => (await r.text()).slice(-160))" },
+    { "do": "eval", "name": "userinfo-persisted", "ac": "SF-canal-repositorio-16", "expression": "fetch('/repository', { method: 'POST', headers: { 'Next-Action': '40e0dba4622d6e037a961ca36926294b13bb5d6752', 'Content-Type': 'text/plain;charset=UTF-8', 'Accept': 'text/x-component' }, body: JSON.stringify([{ repoUrl: 'https://qauser:qapass@evil.test/acme/crp-probe.git', branch: 'main', slug: 'crp-userinfo' }]) }).then(async (r) => (await r.text()).slice(-120))" }
+  ]
+}

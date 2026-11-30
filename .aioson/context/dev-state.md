@@ -1,28 +1,28 @@
 ---
-last_updated: 2026-10-14
-active_feature: bancos-gerenciados
-active_phase: 8
-next_step: "@qa final verification of the QA-BGR-F2/F1 correction: flip qa-finding-wizard-reload.json and qa-servers-lifecycle.json step 18; Dev smoke correction-reload-resume.json 89/89, harness:check 7/7 (run it alone), ac:test-audit --strict PASS"
+last_updated: 2026-11-30
+active_feature: play-desktop-vps-bridge
+active_phase: 3
+next_step: "Phase 3 external part: owner answers (GitHub org aioson repos or personal account for the rc; Cloudflare domain for Pergunta 3; VPS provider name). Then release-vps.yml rc tag, reinstall 200.234.218.14, node scripts/testing/vps-bridge-bench.mjs --scenario=real-vps timed with vps75183.publiccloud.com.br, record measurement in measured-lists.json, then phase:next --finished=3. Bench is green: domain 18/18, browser domain-connect 31/31."
 status: in_progress
 ---
 
 # Dev State
 
-**Feature:** bancos-gerenciados
-**Phase:** 8
+**Feature:** play-desktop-vps-bridge
+**Phase:** 3
 **Status:** in_progress
-**Next step:** @qa final verification of the QA-BGR-F2/F1 correction: flip qa-finding-wizard-reload.json and qa-servers-lifecycle.json step 18; Dev smoke correction-reload-resume.json 89/89, harness:check 7/7 (run it alone), ac:test-audit --strict PASS
+**Next step:** Phase 3 external part: owner answers (GitHub org aioson repos or personal account for the rc; Cloudflare domain for Pergunta 3; VPS provider name). Then release-vps.yml rc tag, reinstall 200.234.218.14, node scripts/testing/vps-bridge-bench.mjs --scenario=real-vps timed with vps75183.publiccloud.com.br, record measurement in measured-lists.json, then phase:next --finished=3. Bench is green: domain 18/18, browser domain-connect 31/31.
 
 ## Context package
 
 1. project.context.md
-2. prd-bancos-gerenciados.md
-3. implementation-plan-bancos-gerenciados.md
+2. prd-play-desktop-vps-bridge.md
+3. implementation-plan-play-desktop-vps-bridge.md
 
 ## History
 
-- 2026-10-13: phase 5 — Phase 6 — app Redis: user, prefix and the four variables; uninstall cleans with dump (CAP-bgr-redis-app, 0035_app_redis). Bench is on Debian 12 --db postgres (queue-probe installed on the panel PostgreSQL); switch back to Ubuntu with 'docker compose up -d vps' + reprovision when needed
-- 2026-10-13: phase 6 — Phase 7 — Redis workbench /workbench/redis: Cache and Fila tabs, prefix selector, metrics, keys by SCAN 200 at a time, value by type, write seal per prefix and server (WriteGrants kind redis_prefix already exists), TTL, delete with undo, empty prefix with dump, console with allow-list, empty state without Redis, nav entry Dados › Redis; the app card 'Abrir no Redis' links to /workbench/redis?prefix=<slug> and Serviços 'Ver as chaves da fila' to /workbench/redis?server=queue. Bench is Ubuntu 22.04 MariaDB with PostgreSQL 14 and both Redis 6.0 installed by the helper, queue-probe 0.2.0 uninstalled (reinstall it with failed jobs seeded for redis-workbench.json); bench scripts live in /var/tmp (the container's /tmp is a systemd tmpfs)
-- 2026-10-13: phase 7 — Phase 8 — integration through the production path in the three install forms: harness-contract.json (aioson harness:init seed; RG-build pnpm typecheck && pnpm build, RG-migrate harness-migrate-fresh --expect=0035_app_redis, RG-boot harness-boot-probe, RG-smoke harness-smoke-bancos-gerenciados.mjs to write), walkthroughs hosted-workbench.json and release-image-workbench.json (also the deferred image-form checks of Phases 4-7: Serviços says servers are VPS-only, wizard external DB and Redis, Dados › Redis empty state), 360 px and reduced-motion runs, VPS memory with everything installed (OQ-bgr-03), visual verification, ac:test-audit --strict. Bench: Ubuntu 22.04 MariaDB with PostgreSQL 14 and both Redis 6.0, queue-probe 0.2.1 installed (prefix flushed by the last run); C: has ~5 GB free, the release image may not fit
-- 2026-10-13: phase 8 — @qa independently verifies bancos-gerenciados against the PRD, the plan, the approved prototype and the real app. Evidence in the dossier Agent Trail (Phases 1-8) and .aioson/context/features/bancos-gerenciados/browser/; harness:check 7/7; ac:test-audit --strict PASS. Open for QA: the release image and docker/hosting runs (disk), verify:artifact runtime without a session, OQ-bgr-03 (memory numbers recorded), OQ-bgr-05 (@pentester on the root helper before production)
-- 2026-10-14: phase 8 — @qa final verification of the QA-BGR-F2/F1 correction: flip qa-finding-wizard-reload.json and qa-servers-lifecycle.json step 18; Dev smoke correction-reload-resume.json 89/89, harness:check 7/7 (run it alone), ac:test-audit --strict PASS
+- 2026-11-29: phase 2 — Phase 1: RG-build, RG-migrate, RG-boot (install 15/15) and RG-smoke green on the Plain OS bench; resume had 1 FAIL (held docker-ce missing from the incomplete mark) fixed in dk_current_packages; rerun build --reassemble + resume + protect, then harness:check and phase:next --finished=1. Phase 2 code written and unit-green (tests/docker, tests/play-channel, tests/operations, tests/play-api, panel app-origin). Next: installer mounts uploads/operations into play-api, Phase 2 bench scenario publish (play-packages.mjs), then the Play desktop side (aioson-play vps-server-setup: 8 new codes, needs objects, POST precheck).
+- 2026-11-29: phase 2 — Bench chain running (scratchpad bench-chain.sh: build with BASE_REGISTRY/app images by mirror.gcr.io after Docker Hub 429, then install api publish resume protect). Then harness:check + phase:next --finished=1 and Phase 2 close. Written and unit-green beyond Phase 2: DELETE /apps/{id} (remove.ts), PUT /apps/{id}/domain (domain.ts), POST/DELETE /panel/internet (caddy/panel-internet.ts), POST /update (update-request.ts, host op), host CLI reconnect. Next: host update side (aioson-play-online-update.path/.service, self-update, install-docker-engine.sh --update with rollback), Phase 5 (Catalog/Repo in containers, resurrect, background gateway), Phase 8. Play side (aioson-play, uncommitted): 8 new codes + texts, needs objects + POST precheck with files/links, VpsWarnings, removal backup_path null + 300 s timeout; contract §8 written, copy in researchs/play-online-vps-contract-2026-11-29 (sha c70a5df3).
+- 2026-11-29: phase 2 — Bench chain b0h1o7myr running (rebuild with DB network-first fix, then install api publish resume protect). Last results: install 15/15, api 2/2, publish 14/17 (PostgreSQL app: DB container created before its network existed — fixed in ensureAppNetwork + URL recovery, tests green), resume 25/29 with SSH/apt timing flakes on a loaded host (28/29 before), protect 5/6 from stale secrets after resume. When green: harness:check --feature=play-desktop-vps-bridge, phase:next --finished=1, then Phase 2 close. Still open: Phase 3 real VPS + Cloudflare (owner), Phase 5 (Catalog/Repo through the Docker engine, background gateway), Phase 6 bench proof of --update, Phase 7 tunnel panel walkthrough, Phase 8 release workflow + security review; core image needs a rebuild to carry /update and panel/internet routes on the bench.
+- 2026-11-29: phase 2 — Phase 3: real VPS + Cloudflare domain (owner prerequisites: aioson/play-online repos and public GHCR, Auth in aioson/auth, entry VPS, Cloudflare domain); bench evidence in .aioson/qa/walkthroughs/play-desktop-vps-bridge/bench/, chain.sh rebuilds images and reruns scenarios
+- 2026-11-30: phase 3 — Phase 3 external part: owner answers (GitHub org aioson repos or personal account for the rc; Cloudflare domain for Pergunta 3; VPS provider name). Then release-vps.yml rc tag, reinstall 200.234.218.14, node scripts/testing/vps-bridge-bench.mjs --scenario=real-vps timed with vps75183.publiccloud.com.br, record measurement in measured-lists.json, then phase:next --finished=3. Bench is green: domain 18/18, browser domain-connect 31/31.

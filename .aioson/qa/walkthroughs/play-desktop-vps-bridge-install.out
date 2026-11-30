@@ -1,0 +1,40 @@
+PASS  secrets.env written with mode 600 and four lines — 600 4
+Warning: Permanently added 'vps-bench' (ED25519) to the list of known hosts.
+
+PASS  the launch answers "launched" and the session is cut mid-install — launched (ssh exit 137)
+  … running download (11 s)
+  … running download (22 s)
+  … running download (33 s)
+  … running download (44 s)
+  … running download (55 s)
+  … running download (67 s)
+  … running download (78 s)
+  … running download (89 s)
+  … running protect (100 s)
+  … running protect (111 s)
+  … succeeded  (122 s)
+PASS  AC-pdvb-10 the install ends succeeded with every step done — succeeded in 146 s; prepare:done docker:done download:done protect:done account:done verify:done
+PASS  the six named steps of the contract were seen
+PASS  status file 0644, log 0600, mark 0600 root — /var/lib/aioson-play-install/status.json 644 root
+/var/log/aioson-play-install.log 600 root
+/etc/aioson-play-online/install.json 600 root
+install.sh
+
+PASS  AC-pdvb-12 secrets.env is gone — /var/lib/aioson-play-install/status.json 644 root
+/var/log/aioson-play-install.log 600 root
+/etc/aioson-play-online/install.json 600 root
+install.sh
+
+PASS  the mark is schema 1, installed_by play-desktop, with the owner — {"schema":1,"installation_id":"f95db92c-aae1-4d20-a67c-a2574b250bf6","owner_user_id":"local-3e476724ee6b","version":"0.1.0-bench.1","installed_at":"2026-11-30T02:08:38Z","installed_by":"play-desktop"}
+PASS  AC-pdvb-12 no planted secret in the log, status, mark, journal or container logs
+PASS  AC-pdvb-15 the outside scans found nothing but 22, 80 and 443 — 22@before-account 80@before-account 443@before-account 22 80 443
+PASS  AC-pdvb-13 /firstrun never answered during the install — 000 404
+PASS  AC-pdvb-37 the Auth and the portal images are not pulled at install — localhost:5000/aioson/play-online-auth@sha256:67e7659740247964daccb90ec470c4c2aeb147c8bb39f35ad1b7ba314e7c8121 localhost:5000/aioson/play-online-portal@sha256:f8e8dbd179bc2eef8b383e2bad94026885742fc9e2ec03d629eeacfd4a430b54
+PASS  AC-pdvb-04 the images are the pinned digests, no PM2 and nothing of Dokploy — aioson-panel localhost:5000/aioson/play-online-panel | aioson-play-api localhost:5000/aioson/play-online-core | aioson-core localhost:5000/aioson/play-online-core | aioson-proxy localhost:5000/aioson/play-online-proxy | aioson-db localhost:5000/aioson/mariadb | == | localhost:5000/aioson/play-online
+PASS  RULE-pdvb-01 everything but the proxy listens on the loopback — *:443 *:80 0.0.0.0:22 127.0.0.11:34439 127.0.0.1:3003 127.0.0.1:3004 127.0.0.1:3306 127.0.0.1:5000 127.0.0.1:5181 [::]:22 
+PASS  AC-pdvb-19 the typed password no longer logs in; the reserve password and the key do — typed=5 reserve=0 key=0
+PASS  RG-smoke GET /status through the tunnel answers schema, version, owner, disk and memory — {"code":"200","body":{"schema":1,"version":"0.1.0-bench.1","update":null,"owner_user_id":"local-3e476724ee6b","disk":{"used_mb":110963,"total_mb":1031018,"change_7d_mb":0},"memory":{"used_mb":2822,"total_mb":15994,"avg_7d_mb":2822},"apps_running":0,"apps_total":0}}
+PASS  RG-smoke without the credential it answers 401 credential_invalid — {"code":"401","body":{"schema":1,"code":"credential_invalid","detail":"missing or wrong credential"}}
+
+install: 16/16 passed
+exit=0

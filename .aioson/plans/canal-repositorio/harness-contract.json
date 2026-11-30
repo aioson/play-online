@@ -1,0 +1,43 @@
+{
+  "feature": "canal-repositorio",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "RG-build",
+      "description": "AC-CRP-15: compilar a imagem oficial, shared/core/panel/portal/hosting e vincular seu ID ao codigo atual",
+      "assertion": "Dockerfile de release compila e a imagem imutavel corresponde ao digest de fontes; builds pesados sao seriais",
+      "binary": true,
+      "verification": "node scripts/testing/app-isolation-matrix.mjs --phase=build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "AC-CRP-11, AC-CRP-12, AC-CRP-13, AC-CRP-15, AC-CRP-16, AC-CRP-17: admissao, conversao, dados, contradicao e retomada",
+      "assertion": "Matriz nativa MariaDB/MySQL/PostgreSQL e release MariaDB/MySQL converte pela entrada nova real; interrupcoes de checkpoints nativos retomam com dados/UIDs preservados",
+      "binary": true,
+      "verification": "node scripts/testing/app-isolation-matrix.mjs --phase=migrate"
+    },
+    {
+      "id": "RG-boot",
+      "description": "AC-CRP-01, AC-CRP-11, AC-CRP-12, AC-CRP-14, AC-CRP-15: boot protegido, intencao e recuperacao",
+      "assertion": "Reboot real na matriz suportada preserva UID/main/worker parado; setpriv ausente bloqueia todos os apps com gestao disponivel; recuperacao explicita e restore repetido preservam intencao/PID",
+      "binary": true,
+      "verification": "node scripts/testing/app-isolation-matrix.mjs --phase=boot"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "AC-CRP-01, AC-CRP-02, AC-CRP-03, AC-CRP-04, AC-CRP-05, AC-CRP-06, AC-CRP-07, AC-CRP-08, AC-CRP-09, AC-CRP-10, AC-CRP-15, AC-CRP-17: publicacao e operacao reais",
+      "assertion": "Catalogo/Repositorio privado, hooks/build/migration/main/worker, SQL proprio/peer, API lifecycle/env/logs e Caddy publico passam nos modos/engines suportados; release PostgreSQL e explicitamente recusado",
+      "binary": true,
+      "verification": "node scripts/testing/app-isolation-matrix.mjs --phase=smoke"
+    }
+  ]
+}

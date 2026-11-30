@@ -21,6 +21,8 @@ New `agent-execution-{slug}.json` manifests use schema v2 and add a developer-ow
 
 Development lanes are nested inside DEV, not new workflow stages. DEV dispatches only lanes explicitly enabled in `agent-execution-{slug}.json`, one at a time in the shared worktree, and remains responsible for integration and full verification. If a requested host/model is unavailable, autopilot pauses. It may use another host only when that lane contains an applicable explicit fallback.
 
+Inside DEV, every plan phase ends at `aioson phase:next` (`.aioson/docs/dev/phase-loop.md`). Its `directive` is binding on the chain: under the `auto` policy the conversation ends there, and the Play continues with the next phase, or with QA after the last one, from the kickoff. Do not invoke the next agent yourself in that case. Under `suggest` or `off` the chain continues here as before. The last phase passes this activation's `--auto` or `--step` to `phase:next`: the handoff to QA follows this same signal, and with Autopilot off it records nothing and stops DEV.
+
 QA is the single default reviewer. After its first pass, additional specialists run only when both enabled by the user/approved plan and triggered:
 
 ```text
@@ -48,6 +50,10 @@ Current-system fit and implementation-delta decisions are not new human gates. W
 Prototype ownership follows the same rule. An exact active-feature path plus matching approved manifest owner is `current`; a missing, cross-feature, draft, or closed-feature candidate cannot bind the PRD, and the repository becomes the baseline only for genuinely nonvisual work recorded as `none`. Agents state that resolution in chat and continue without a confirmation prompt. Pause when visual scope lacks an approved owned prototype or the user wants a non-owned historical prototype to become new product authority.
 
 The same rule applies to bounded Tester/Pentester corrections: `review-cycle:advance` and configured cycle limits control execution, not routine confirmation prompts.
+
+## Notices that do not stop
+
+A plan at or above the large-plan limit stops nothing. `workflow:next --complete=planner` prints `[Execution Scale]` with its phase and file counts, the payload carries it in `execution`, and `workflow:execute` lists it in `owner_notices`. Whoever runs the chain relays it to the owner before DEV starts, in the same message that reports the handoff, and continues. Once two phases are finished, `aioson dev:progress . --feature={slug}` answers how long the rest will take.
 
 ## Stop conditions
 

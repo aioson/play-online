@@ -1,0 +1,92 @@
+{
+  "scenario": "publish",
+  "at": "2026-11-29T21:34:01.363Z",
+  "version": "0.1.0-bench.1",
+  "results": [
+    {
+      "name": "AC-pdvb-30 the precheck lists PostgreSQL 16 from Prisma and the missing variable",
+      "ok": true,
+      "detail": "{\"code\":\"200\",\"body\":{\"schema\":1,\"app_id\":null,\"first_publication\":true,\"needs\":[{\"kind\":\"postgresql\",\"name\":\"app\",\"source\":\"prisma\",\"state\":\"will_create\",\"version\":\"16\"},{\"kind\":\"env\",\"name\":\"SITE_NAME\",\"source\":\"env_example\",\"state\":\"missing\"}]}}"
+    },
+    {
+      "name": "AC-pdvb-31 npm + PostgreSQL: build, database, migrations, seed and health",
+      "ok": true,
+      "detail": "200 {\"schema\":1,\"operation_id\":\"05e662e8-bd24-4529-8d3d-7427989cbbb4\",\"app_id\":\"loja-pg\"} receive:done build:done database:done env:done migrate:done seed:done start:done health:done {\"app_id\":\"loja-pg\",\"version\":\"1.0.0\"}"
+    },
+    {
+      "name": "the app answers on its loopback port",
+      "ok": true,
+      "detail": "3300"
+    },
+    {
+      "name": "AC-pdvb-22 GET /apps shows the app running with its key, label and database",
+      "ok": true,
+      "detail": "[{\"id\":\"loja-pg\",\"name\":\"Loja PG\",\"state\":\"running\",\"address\":null,\"project_key\":\"draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000a01\",\"project_label\":\"npm-pg-1.0.0\",\"databases\":[{\"kind\":\"postgresql\",\"name\":\"loja_pg\"}],\"origin\":\"play\"}]"
+    },
+    {
+      "name": "AC-pdvb-33 seed on a later publication is seed_not_first_publication",
+      "ok": true,
+      "detail": "{\"code\":\"409\",\"body\":{\"schema\":1,\"code\":\"seed_not_first_publication\",\"detail\":\"seed data runs only on the first publication of an app\"}}"
+    },
+    {
+      "name": "AC-pdvb-31 the same project key is a new version of the same app",
+      "ok": true,
+      "detail": "200 {\"schema\":1,\"operation_id\":\"3c10f3fe-0ff3-42b5-8510-98937d23da8b\",\"app_id\":\"loja-pg\"} receive:done build:done database:done env:done migrate:done start:done health:done"
+    },
+    {
+      "name": "AC-pdvb-05 pnpm: built on the VPS and passing its health",
+      "ok": true,
+      "detail": "200 {\"schema\":1,\"operation_id\":\"b2948e21-100b-44d9-831d-45533d761385\",\"app_id\":\"notas-pnpm\"} receive:done build:done env:done start:done health:done {\"app_id\":\"notas-pnpm\",\"version\":\"1.0.0\"}"
+    },
+    {
+      "name": "AC-pdvb-05 yarn: built on the VPS and passing its health",
+      "ok": true,
+      "detail": "200 {\"schema\":1,\"operation_id\":\"4ece4871-97c6-4f23-8ff9-5c6d353a4f40\",\"app_id\":\"agenda-yarn\"} receive:done build:done env:done start:done health:done {\"app_id\":\"agenda-yarn\",\"version\":\"1.0.0\"}"
+    },
+    {
+      "name": "AC-pdvb-06 a failing build ends package_invalid and the version online keeps answering",
+      "ok": true,
+      "detail": "200 receive:done build:failed:package_invalid database:skipped env:skipped start:skipped health:skipped"
+    },
+    {
+      "name": "AC-pdvb-32 a key outside draft:{uuid} is project_key_invalid",
+      "ok": true,
+      "detail": "{\"code\":\"400\",\"body\":{\"schema\":1,\"code\":\"project_key_invalid\",\"detail\":\"the project key is not draft:{uuid}\"}}"
+    },
+    {
+      "name": "BR-pdvb-21 a name another app has is app_name_conflict",
+      "ok": true,
+      "detail": "{\"code\":\"409\",\"body\":{\"schema\":1,\"code\":\"app_name_conflict\",\"detail\":\"another app of this VPS is already called \\\"Notas pnpm\\\"\"}}"
+    },
+    {
+      "name": "AC-pdvb-22 a container killed from outside shows crashed or stopped with nobody acting",
+      "ok": true,
+      "detail": "{\"id\":\"agenda-yarn\",\"name\":\"Agenda yarn\",\"state\":\"crashed\",\"address\":null,\"project_key\":\"draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000c03\",\"project_label\":\"yarn-1.0.0\",\"databases\":[],\"origin\":\"play\"}"
+    },
+    {
+      "name": "POST /apps/{id}/start brings it back",
+      "ok": true,
+      "detail": "{\"code\":\"200\",\"body\":{\"schema\":1,\"state\":\"running\"}}"
+    },
+    {
+      "name": "an id that does not exist is 404 app_not_found",
+      "ok": true,
+      "detail": "{\"code\":\"404\",\"body\":{\"schema\":1,\"code\":\"app_not_found\",\"detail\":\"no app nao-existe on this VPS\"}}"
+    },
+    {
+      "name": "AC-pdvb-25 a publication cut by a core restart ends failed and the version online answers",
+      "ok": true,
+      "detail": "200 receive:done build:failed:unknown env:skipped start:skipped health:skipped"
+    },
+    {
+      "name": "the lock is free again after the cut",
+      "ok": true,
+      "detail": "200 {\"schema\":1,\"operation_id\":\"0c9b1c6f-f8e3-48eb-95c4-f76186bd90cd\",\"app_id\":\"notas-pnpm\"} receive:done build:done env:done start:done health:done"
+    },
+    {
+      "name": "RULE-pdvb-16 the probe app reaches no socket, platform service or other app",
+      "ok": true,
+      "detail": "{\"gateway\":\"172.22.0.1\",\"docker_socket\":false,\"core\":false,\"platform_db\":false,\"play_api\":false,\"panel\":false,\"other_app_by_name\":false,\"other_app_by_gateway\":false,\"internet\":true}"
+    }
+  ]
+}
