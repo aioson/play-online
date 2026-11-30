@@ -413,12 +413,16 @@ export class PlayChannel {
 
   private async checkResources(): Promise<void> {
     const host = await this.deps.host.read();
-    const freeMemory = host.memory.totalMb - host.memory.usedMb;
+    // Free swap counts: the manifest's minimum is about 1 GB with swap (owner,
+    // 2026-11-29), and on such a VPS the platform alone leaves ~400 MB of RAM.
+    const freeRam = host.memory.totalMb - host.memory.usedMb;
+    const freeSwap = host.memory.swapFreeMb ?? 0;
+    const freeMemory = freeRam + freeSwap;
     const freeDisk = host.disk.totalMb - host.disk.usedMb;
     if (freeMemory < PUBLISH_MIN_FREE_MEMORY_MB || freeDisk < PUBLISH_MIN_FREE_DISK_MB) {
       throw new PlayChannelRefusal(
         'resources_low',
-        `free memory ${freeMemory} MB (needs ${PUBLISH_MIN_FREE_MEMORY_MB}), free disk ${freeDisk} MB (needs ${PUBLISH_MIN_FREE_DISK_MB})`,
+        `free memory ${freeRam} MB + swap ${freeSwap} MB (needs ${PUBLISH_MIN_FREE_MEMORY_MB}), free disk ${freeDisk} MB (needs ${PUBLISH_MIN_FREE_DISK_MB})`,
       );
     }
   }

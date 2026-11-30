@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const COMPOSE = join(REPO, 'docker/dev-vps/docker-compose.plain.yml');
-const REAL = process.argv.includes('--scenario=real-vps');
+const REAL = process.argv.includes('--scenario=real-vps') || process.argv.includes('--scenario=real-domain');
 const RELEASE_DIR = join(REPO, REAL ? 'dist/bench-release/real' : 'dist/bench-release');
 const EVIDENCE = join(REPO, '.aioson/qa/walkthroughs/play-desktop-vps-bridge/bench');
 const VPS = 'aioson-plain-os';
@@ -41,7 +41,8 @@ function realVps() {
   const file = process.argv.find((a) => a.startsWith('--vps-file='))?.slice('--vps-file='.length);
   if (!REAL || !file) return null;
   const values = Object.fromEntries(readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.includes('=')).map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]));
-  return { host: values.VPS_IP, password: values.VPS_PASSWORD, file };
+  // A VPS installed before answers to the reserve password the last run left.
+  return { host: values.VPS_IP, password: values.VPS_PASSWORD ?? values.VPS_RESERVE_PASSWORD, file };
 }
 const REAL_VPS = realVps();
 const VPS_HOST = REAL_VPS?.host ?? 'vps-bench';
@@ -960,10 +961,12 @@ const REAL_TUNNEL = '-R 127.0.0.1:5000:aioson-bench-registry:5000 -R 127.0.0.1:1
 async function scenarioRealVps() {
   if (!REAL_VPS?.host || !REAL_VPS.password) throw new Error('--vps-file=<file with VPS_IP and VPS_PASSWORD> is required');
   if (args['resume-from']) return realVpsResume(args['resume-from']);
-  // The release for the real VPS: the bench images, its URLs on the VPS loopback.
+  // The release for the real VPS: the bench images, or a published release's
+  // (`--images=<its images.json>`, pulled by the VPS from GHCR), with its URLs
+  // on the VPS loopback.
   const build = sh('node', [join(REPO, 'scripts/release/build-release.mjs'),
     '--version', BENCH_VERSION,
-    '--images', join(REPO, 'dist/bench-release/images.json'),
+    '--images', args.images ? resolve(args.images) : join(REPO, 'dist/bench-release/images.json'),
     '--out', RELEASE_DIR,
     '--lists', join(REPO, 'scripts/release/measured-lists.json'),
     '--installer-url', 'http://127.0.0.1:18080/real/install.sh',
@@ -1050,7 +1053,81 @@ async function realVpsResume(step) {
   finish('real-vps');
 }
 
-const scenarios = { build: scenarioBuild, install: scenarioInstall, resume: scenarioResume, protect: scenarioProtect, migrate: scenarioMigrate, api: scenarioApi, publish: scenarioPublish, panel: scenarioPanel, domain: scenarioDomain, 'real-vps': scenarioRealVps };
+/**
+ * After `--scenario=real-vps`: an app published "Do Play" on the real VPS, a
+ * domain pointed straight at it (AC-pdvb-44, timed until it opens with a
+ * valid certificate from this computer) and a domain behind Cloudflare's
+ * proxy with "Always Use HTTPS" (Pergunta 3).
+ *   --host=<name pointed at the VPS> --proxied-host=<name on Cloudflare, orange cloud>
+ */
+async function scenarioRealDomain() {
+  const saved = join(RELEASE_DIR, 'installed-secrets.json');
+  if (!existsSync(saved)) throw new Error('run --scenario=real-vps first');
+  const { secrets } = JSON.parse(readFileSync(saved, 'utf8'));
+  const direct = args.host ?? 'vps75183.publiccloud.com.br';
+  const proxied = args['proxied-host'] ?? 'online.aioson.com';
+  const { writePackages } = await import('./play-packages.mjs');
+  for (const [name, path] of Object.entries(writePackages({ version: '1.0.0' }))) {
+    docker(['cp', path, `${DESKTOP}:/var/tmp/${name}-1.0.0.zip`], { must: true });
+  }
+  openTunnel();
+  const evidence = {};
+  const publish = (key, pkg, appName) => playApi(secrets, 'POST', '/publish', { form: { meta: { project_key: key, project_label: pkg, app_name: appName, seed: false }, artifact: `/var/tmp/${pkg}.zip` } });
+  // From this computer, as a visitor: curl checks the certificate (no -k).
+  const visit = (host, path = '/api/health', extra = []) => {
+    const out = sh('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code} %{ssl_verify_result}', '-m', '20', ...extra, `https://${host}${path}`]);
+    return out.stdout.trim() || `curl ${out.status}`;
+  };
+  const waitHttps = async (host, extra = [], timeoutMs = 15 * 60_000) => {
+    const started = Date.now();
+    let last = '';
+    while (Date.now() - started < timeoutMs) {
+      last = visit(host, '/api/health', extra);
+      if (last === '200 0') return { ok: true, seconds: Math.round((Date.now() - started) / 1000), last };
+      await sleep(5_000);
+    }
+    return { ok: false, seconds: Math.round((Date.now() - started) / 1000), last };
+  };
+  const certOf = (host, connectTo) => sh('sh', ['-c', `echo | openssl s_client -servername ${host} -connect ${connectTo}:443 2>/dev/null | openssl x509 -noout -issuer -subject -dates`]).stdout.trim();
+
+  // AC-pdvb-44: publish, put the domain, wait for the site with HTTPS.
+  const t0 = Date.now();
+  const first = publish(KEYS.pnpm, 'pnpm-1.0.0', 'Notas pnpm');
+  const firstOp = first.code === '200' ? await waitOperation(secrets, first.body.operation_id) : null;
+  evidence.publish = { code: first.code, body: first.body, steps: stepsOf(firstOp), seconds: Math.round((Date.now() - t0) / 1000) };
+  check('the app is published "Do Play" on the real VPS', firstOp?.state === 'succeeded', `${first.code} ${stepsOf(firstOp)} in ${evidence.publish.seconds} s`);
+  const put = playApi(secrets, 'PUT', '/apps/notas-pnpm/domain', { json: { host: direct } });
+  evidence.put = put;
+  check(`PUT /apps/notas-pnpm/domain ${direct}`, put.code === '200' && put.body?.host === direct, `${put.code} ${JSON.stringify(put.body)}`);
+  const https = await waitHttps(direct);
+  evidence.https = { ...https, certificate: certOf(direct, direct) };
+  const total = Math.round((Date.now() - t0) / 1000);
+  evidence.publishToHttpsSeconds = total;
+  check(`AC-pdvb-44 the site opens by its domain with a valid certificate (${direct})`, https.ok, `${https.last} after ${https.seconds} s from the PUT; ${total} s from the publish; ${evidence.https.certificate.replace(/\n/g, ' | ')}`);
+  const http = sh('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '-m', '20', `http://${direct}/api/health`]).stdout.trim();
+  evidence.http = http;
+  check('the same domain over HTTP reaches the app (recorded)', true, `http://${direct}/api/health → ${http}`);
+
+  // Pergunta 3: behind Cloudflare's proxy with "Always Use HTTPS".
+  const second = publish(KEYS.yarn, 'yarn-1.0.0', 'Agenda yarn');
+  const secondOp = second.code === '200' ? await waitOperation(secrets, second.body.operation_id) : null;
+  check('a second app is published', secondOp?.state === 'succeeded', `${second.code} ${stepsOf(secondOp)}`);
+  const putProxied = playApi(secrets, 'PUT', '/apps/agenda-yarn/domain', { json: { host: proxied } });
+  check(`PUT /apps/agenda-yarn/domain ${proxied}`, putProxied.code === '200' && putProxied.body?.host === proxied, `${putProxied.code} ${JSON.stringify(putProxied.body)}`);
+  // The origin's own certificate, asked of the VPS directly: Cloudflare in
+  // Full (strict) only talks to an origin with a valid one.
+  const origin = await waitHttps(proxied, ['--resolve', `${proxied}:443:${VPS_HOST}`]);
+  evidence.proxiedOrigin = { ...origin, certificate: certOf(proxied, VPS_HOST) };
+  check(`Pergunta 3 the VPS gets its own certificate for ${proxied} behind the orange cloud with Always Use HTTPS`, origin.ok, `${origin.last} after ${origin.seconds} s; ${evidence.proxiedOrigin.certificate.replace(/\n/g, ' | ')}`);
+  const edge = visit(proxied);
+  const redirect = sh('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code} %{redirect_url}', '-m', '20', `http://${proxied}/api/health`]).stdout.trim();
+  evidence.proxiedEdge = { edge, redirect };
+  check(`Pergunta 3 the visitor opens https://${proxied} through Cloudflare, and http redirects to https`, edge === '200 0' && /^301 https:/.test(redirect), `edge ${edge}; http ${redirect}`);
+  saveEvidence('real-domain-evidence.json', evidence);
+  finish('real-domain');
+}
+
+const scenarios = { build: scenarioBuild, install: scenarioInstall, resume: scenarioResume, protect: scenarioProtect, migrate: scenarioMigrate, api: scenarioApi, publish: scenarioPublish, panel: scenarioPanel, domain: scenarioDomain, 'real-vps': scenarioRealVps, 'real-domain': scenarioRealDomain };
 const run = scenarios[args.scenario];
 if (!run) {
   console.error(`--scenario must be one of: ${Object.keys(scenarios).join(', ')}`);

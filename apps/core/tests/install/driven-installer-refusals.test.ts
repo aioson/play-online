@@ -87,6 +87,19 @@ describe('AC-pdvb-14 the system and clean-server checks', () => {
     expect(log).toContain('server not clean: packages=[mariadb-server nginx] services=[nginx] ports=[80] users=[deploy] cron=[backup]');
   });
 
+  it('a kernel update of a base family is accepted, an unknown kernel family is not', async () => {
+    // The measured base has the kernel the VPS was created with; unattended-upgrades
+    // installs a newer ABI a few days later (found on the owner's Locaweb VPS).
+    const accepted = await newMachine();
+    accepted.set('packages', `${accepted.read('packages')}linux-image-6.8.0-151-generic\nlinux-headers-6.8.0-151\n`);
+    expect((await accepted.run()).status).toBe(0);
+
+    // `linux-headers-#-generic` and `linux-image-#-lowlatency` are families the base never had.
+    const { prepare, log } = await refusedWith((m) => m.set('packages', `${m.read('packages')}linux-headers-6.8.0-151-generic\nlinux-image-6.8.0-151-lowlatency\n`));
+    expect(prepare).toBe('failed:unknown');
+    expect(log).toContain('server not clean: packages=[linux-headers-6.8.0-151-generic linux-image-6.8.0-151-lowlatency]');
+  });
+
   it('loopback listeners and the hosting agents are accepted', async () => {
     const machine = await newMachine();
     machine.set('packages', `${machine.read('packages')}qemu-guest-agent\n`);

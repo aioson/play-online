@@ -23,7 +23,7 @@ export const SECRETS = {
   key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE1xY2bS0yQ7y3nqXfVq1kP6p4m9sH2lT8wJ5dR0cA7B aioson-play-desktop:vps-7',
 };
 
-export const BASE_PACKAGES = ['adduser', 'apt', 'base-files', 'bash', 'coreutils', 'openssh-server', 'python3', 'systemd'];
+export const BASE_PACKAGES = ['adduser', 'apt', 'base-files', 'bash', 'coreutils', 'linux-headers-6.8.0-134', 'linux-image-6.8.0-134-generic', 'openssh-server', 'python3', 'systemd'];
 
 export const TEST_LISTS = {
   schema: 1,

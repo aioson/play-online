@@ -299,6 +299,25 @@ dk_matches_any() {
 
 dk_added() { cat "$DK_PROGRESS_DIR/added-$1" 2>/dev/null || true; }
 
+# The system's own kernel updates (unattended-upgrades installs a new ABI a
+# few days after the VPS is created) carry the version in the package name:
+# `linux-image-6.8.0-151-generic` is the family `linux-image-#-generic`. A
+# newer kernel of a family the measured base has is the base, not a program
+# someone installed.
+dk_kernel_family() {
+  sed -E -n 's/^(linux-[a-z-]+)-[0-9]+\.[0-9]+\.[0-9]+-[0-9]+(-[a-z0-9]+)?$/\1-#\2/p'
+}
+
+# Drops from a list of extra packages the kernel updates of a base family.
+dk_drop_kernel_updates() {
+  local base_families="$1" name family
+  for name in $2; do
+    family="$(printf '%s\n' "$name" | dk_kernel_family)"
+    if [[ -n "$family" ]] && grep -qxF -- "$family" <<< "$base_families"; then continue; fi
+    printf '%s ' "$name"
+  done
+}
+
 # Allow-list check: what does not match the base of this system, the hosting
 # agents, the allowed lists or what the incomplete mark registered refuses.
 dk_check_clean() {
@@ -307,6 +326,7 @@ dk_check_clean() {
   allowed="$( { printf '%s\n' "$base"; printf '%s\n' $DK_HOSTING_AGENTS; dk_added packages; } | sed '/^$/d' | LC_ALL=C sort -u)"
   # `comm` needs both sides in the same (byte) order, or it fails the step.
   extra_packages="$(LC_ALL=C comm -23 <(dk_current_packages | LC_ALL=C sort -u) <(printf '%s\n' "$allowed") | tr '\n' ' ')"
+  extra_packages="$(dk_drop_kernel_updates "$(printf '%s\n' "$base" | dk_kernel_family | LC_ALL=C sort -u)" "$extra_packages")"
 
   local name
   local -a service_patterns port_list user_list cron_list

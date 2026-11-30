@@ -94,17 +94,7 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(13 older Agent Trail entries, 2026-11-28 to 2026-11-29, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 5, 7, 8. Read it for an earlier phase's evidence, verdict or decision.)_
-
-<!-- sha256:72a79a83647dbe509675bbf99e385436ed173e7af1f1bc7a5d3f33f504879b34 -->
-**2026-11-29T20:54:24.854Z** | @dev | _Agent Trail_
-
-Phase 2 preflight (this session; code from earlier sessions already on disk): CAP-pdvb-engine (AC-pdvb-02), app-image (AC-pdvb-05, 06), do-play-channel (AC-pdvb-30, 31, 32), tunnel-api (AC-pdvb-22, 24, 25), panel-channel-view (AC-pdvb-34), security-gate (RULE-pdvb-16). Write paths this session: apps/core/src/operations/operation-store.ts (holdVpsLock), apps/core/src/api/services.ts (lock on panel install/update/uninstall/deploy in docker mode), apps/core/tests/docker/state-reconciler.test.ts and container-script-runner.test.ts (split from app-engine/app-image tests and extended), tests/operations/operation-store.test.ts, tests/api/services-composition.test.ts (docker mode), scripts/testing/vps-bridge-bench.mjs --scenario=panel, .aioson/qa/walkthroughs/play-desktop-vps-bridge/do-play-app-detail.json. Focused: core tests/docker tests/play-channel tests/play-api tests/operations tests/api/services-composition; panel tests/lib/app-origin + deploy-channel-card. Smoke: bench build/install/publish/panel + browser:run on the served panel through ssh -L 13003.
-
-<!-- sha256:0f684659fccb4a1f0d1d9460a818ea3e939f45a9a80c9cebbcc02c3dc8b07569 -->
-**2026-11-29T20:54:33.020Z** | @dev | _Agent Trail_
-
-Phase 2 deviations (technical, no product change): (1) --scenario=isolation is folded into --scenario=publish: the probe app is published there and its report is the RULE-pdvb-16 check (no separate scenario). (2) tests/lifecycle/install-docker-engine.test.ts is not written in Phase 2: the Do Play channel has its own orchestrator (earlier deviation 5), so LifecycleInstall is not on the Docker engine yet; Phase 5 routes the Catalog/Repo through it with tests/lifecycle/channels-docker-engine.test.ts. lifecycle/install.ts, restart.ts and database-services/provisioner.ts stay unmodified for the same reason (app DB via docker/app-backing-services.ts). (3) resources_low (BR-pdvb-10 / AC-pdvb-31) is proven by tests/play-channel/publish.test.ts only: on this bench, starving memory OOMs the WSL host and filling the disk hits the owner's full C:; the check runs before the build from /proc/meminfo and statfs. (4) RULE-pdvb-22 for panel operations: in docker mode buildServices wraps install, update, uninstall and deploy with the VPS lock (operation kinds install, app_update, remove); the multi-call repository install (begin/finish) is not wrapped until Phase 5 puts it on the Docker engine.
+_(15 older Agent Trail entries, 2026-11-28 to 2026-11-29, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 5, 7, 8. Read it for an earlier phase's evidence, verdict or decision.)_
 
 <!-- sha256:7a2c03df2257c34d6b9d56ffe7bb07eca7670958ad72e630ded9fb4444bc1ea1 -->
 **2026-11-29T21:11:22.862Z** | @dev | _Agent Trail_
@@ -135,6 +125,16 @@ Phase 3 preflight: CAP-pdvb-domains (AC-pdvb-36, 37), CAP-pdvb-release (AC-pdvb-
 **2026-11-30T02:17:01.569Z** | @dev | _Agent Trail_
 
 Phase 3 code + bench done, external part pending (see dev-state). Bench build 4/4, install 16/16, panel 7/7, domain 18/18; browser domain-connect.json 31/31; core 407 + release 14 + install 204, panel 63/1257, tsc clean, rules:check OK. Deviations: PM2 install.sh keeps its routes until Phase 7; proxy serves HTTP on :80 instead of redirecting; Auth/portal image swap on --update is Phase 6. Pending (owner): aioson org repos + public GHCR + RELEASES_TOKEN, VPS provider name and reinstall, vps75183.publiccloud.com.br for HTTPS and timed AC-pdvb-44, a Cloudflare domain for Pergunta 3.
+
+<!-- sha256:027eb6ff21b665f926832e2c4b5fd7f931f0beaea7268a337585ae4ab89d220b -->
+**2026-11-30T07:28:27.893Z** | @dev | _Agent Trail_
+
+2026-11-30 phase 3 AC-pdvb-08: release v0.1.0-rc.1 published by release-vps.yml (run 46370021896, attempt 2; attempt 1 stopped at the anonymous-image check until the 6 GHCR packages were made public, as designed). Prerelease in aioson/play-online-releases with play-online-manifest.json (schema 1, Ubuntu 22.04/24.04/26.04 + Debian 12), install.sh (sha256 matches, bash -n ok, no CR), images.json; every pinned digest (core, panel, portal, proxy, auth, mariadb) answers 200 without login. Evidence: .aioson/qa/walkthroughs/play-desktop-vps-bridge/release-rc1/. Note: releases/latest 404 until a non-rc release (rc is make_latest=false). Repos moved to org aioson (public). Remaining: reinstall Locaweb VPS, timed real-vps run (AC-pdvb-44), measured-lists.json with provider Locaweb (AC-pdvb-09), Pergunta 3 on online.aioson.com.
+
+<!-- sha256:de080b848300399db8eef7f60b70c4a14038cff67de5dca9f64c51fa2739c9dc -->
+**2026-11-30T15:12:30.409Z** | @dev | _Agent Trail_
+
+2026-11-30 phase 3 real VPS (Locaweb 200.234.218.14, 1 GB + 1 GB swap partition), rc.1: (1) VPS reset to the pristine 2026-11-29 measurement without reinstalling the OS (real-vps/reset-test-vps.sh; only Ubuntu's own kernel updates differ); measured-lists.json provider = Locaweb (AC-pdvb-09). (2) First install refused 'server not clean' on Ubuntu kernel updates (linux-*-6.8.0-151): fixed in install-docker-engine.sh (dk_kernel_family: a newer ABI of a base kernel family is base); test added; Desktop clean_check.rs still exact-match (OBS-a1b285). (3) Install succeeded 23.4 min (prepare 35s, docker 3m48s, download 15m24s, protect ~3m, account 38s, verify ~30s); platform uses 566/957 MB; GET /status 200 with credential, 401 without. (4) Publish refused resources_low (370 MB free RAM < 600): free swap now counts (owner decision ~1 GB with swap); test added. (5) Cloudflare online.aioson.com orange cloud + Always Use HTTPS: HTTP 301 to https, but /.well-known/acme-challenge/ passes through to the origin (200), so HTTP-01 can work. Next: v0.1.0-rc.2 with both fixes, reset, full timed run (install + publish + domains, AC-pdvb-44) and Pergunta 3. Download step dominates: core image 1.39 GB carries the whole build tree (slimming candidate).
 
 ## Revision Requests
 

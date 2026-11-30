@@ -52,7 +52,7 @@ function fakePrisma() {
   };
 }
 
-function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?: number } = {}) {
+function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?: number; swapFreeMb?: number } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'play-channel-'));
   const prisma = fakePrisma();
   const started: EngineStartInput[] = [];
@@ -81,7 +81,7 @@ function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?:
     },
     scripts: { run: async ({ command }) => { scripts.push(command); return { exitCode: 0, stdout: '', stderr: '', durationMs: 1 }; } },
     ports: { allocate: prisma.allocate },
-    host: { read: async () => ({ disk: { usedMb: 1000, totalMb: 40_000 }, memory: { usedMb: 1000, totalMb: 1000 + (over.freeMemoryMb ?? 4000) } }) },
+    host: { read: async () => ({ disk: { usedMb: 1000, totalMb: 40_000 }, memory: { usedMb: 1000, totalMb: 1000 + (over.freeMemoryMb ?? 4000), swapFreeMb: over.swapFreeMb ?? 0 } }) },
     installRoot: join(root, 'opt'),
     stateDir: join(root, 'state'),
     probeHealth: async () => healthy,
@@ -203,6 +203,15 @@ describe('refusals before the build', () => {
   it('AC-pdvb-31 BR-pdvb-10: without memory, resources_low', async () => {
     const c = channel({ freeMemoryMb: 200 });
     await refused(c.play.publish({ meta: meta(), artifactPath: c.artifact(FILES('1')), actorUserId: 'u' }), 'resources_low');
+  });
+
+  it('the free swap of a 1 GB VPS counts toward the memory a publication needs', async () => {
+    // Measured on the owner's Locaweb VPS: the platform leaves 370 MB of RAM and 1 GB of swap.
+    const c = channel({ freeMemoryMb: 370, swapFreeMb: 1000 });
+    const started = await c.play.publish({ meta: meta(), artifactPath: c.artifact(FILES('1')), actorUserId: 'u' });
+    await started.done;
+    expect(started.app_id).toBeTruthy();
+    await refused(channel({ freeMemoryMb: 200, swapFreeMb: 100 }).play.publish({ meta: meta(), artifactPath: c.artifact(FILES('1')), actorUserId: 'u' }), 'resources_low');
   });
 
   it('AC-pdvb-25 BR-pdvb-12: during another operation, operation_busy', async () => {

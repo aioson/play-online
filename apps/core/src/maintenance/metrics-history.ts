@@ -16,7 +16,8 @@ import { dirname } from 'node:path';
 
 export interface HostMetrics {
   disk: { usedMb: number; totalMb: number };
-  memory: { usedMb: number; totalMb: number };
+  /** `swapFreeMb`: free swap, which a 1 GB VPS counts on to build (owner, 2026-11-29). */
+  memory: { usedMb: number; totalMb: number; swapFreeMb?: number };
 }
 
 export interface MetricsSample {
@@ -60,7 +61,11 @@ export class ProcHostMetricsReader implements HostMetricsReader {
     const freeBytes = disk.bavail * disk.bsize;
     return {
       disk: { usedMb: Math.round((totalBytes - freeBytes) / MB), totalMb: Math.round(totalBytes / MB) },
-      memory: { usedMb: Math.round((totalKb - availableKb) / 1024), totalMb: Math.round(totalKb / 1024) },
+      memory: {
+        usedMb: Math.round((totalKb - availableKb) / 1024),
+        totalMb: Math.round(totalKb / 1024),
+        swapFreeMb: Math.round(optionalMeminfoField(meminfo, 'SwapFree') / 1024),
+      },
     };
   }
 }
@@ -69,6 +74,11 @@ function meminfoField(meminfo: string, field: string): number {
   const match = new RegExp(`^${field}:\\s+(\\d+)\\s+kB`, 'm').exec(meminfo);
   if (!match) throw new Error(`/proc/meminfo has no ${field}`);
   return Number(match[1]);
+}
+
+function optionalMeminfoField(meminfo: string, field: string): number {
+  const match = new RegExp(`^${field}:\\s+(\\d+)\\s+kB`, 'm').exec(meminfo);
+  return match ? Number(match[1]) : 0;
 }
 
 export class MetricsHistory {
