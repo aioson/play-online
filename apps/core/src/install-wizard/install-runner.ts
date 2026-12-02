@@ -518,7 +518,7 @@ export async function runWizardInstall(deps: WizardRunnerDeps, sessionId: string
       }
     }
 
-    await emit('install', 'progress', 'Executando pipeline de instalação (extract → npm → build → migrate → pm2 → proxy)...');
+    await emit('install', 'progress', 'Extraindo o pacote, construindo o app e preparando a execução…');
 
     const catalogPricing = sessionCatalogPricing(session);
     const planned = sessionDatabasePlan(session);

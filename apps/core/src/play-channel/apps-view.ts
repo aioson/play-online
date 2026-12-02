@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 
 import type { AppProcessEngine, EngineAppState } from '../lifecycle/ports.js';
+import type { AppWorkerControl } from '../lifecycle/restart.js';
 import { isSecretKey, readEnvFile } from '../lifecycle/runners/env-reader.js';
+import { APP_LABEL, appResourceNames } from '../docker/app-engine.js';
+import { APP_WORK_DIR, appDataMounts, dataPath, type AppDataRecord, type AppDataVolumes } from '../docker/data-volumes.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-tunnel-api, AC-pdvb-22, AC-pdvb-23,
 // RULE-pdvb-21) — the apps of the VPS as the Play desktop reads them through
@@ -33,16 +36,13 @@ export interface ApiDataItem {
   app_id: string | null;
 }
 
-export interface AppDataRecord {
-  sqlite: string | null;
-  folders: string[];
-}
-
 export interface AppsViewDeps {
+  workers?: AppWorkerControl;
   prisma: PrismaClient;
   engine: AppProcessEngine;
   installRoot: string;
   stateDir: string;
+  volumes?: Pick<AppDataVolumes, 'list'>;
 }
 
 export class AppNotFoundError extends Error {
@@ -80,13 +80,16 @@ export class AppsView {
   async action(id: string, action: 'start' | 'stop' | 'restart', clearCrash?: (slug: string) => Promise<void>): Promise<ApiAppState> {
     const app = await this.find(id);
     if (action === 'stop') {
+      await this.deps.workers?.stopWorkers(app.slug);
       await this.deps.engine.stop(app.slug);
       await this.deps.prisma.app.update({ where: { id: app.id }, data: { status: 'stopped' } });
+      return 'stopped';
     } else {
       await clearCrash?.(app.slug);
       if (action === 'start') await this.deps.engine.resume(app.slug);
       else await this.deps.engine.restart(app.slug);
       await this.deps.prisma.app.update({ where: { id: app.id }, data: { status: 'running', lastStartedAt: new Date() } });
+      await this.deps.workers?.startWorkers(app.slug);
     }
     return toApiState(await this.deps.engine.state(app.slug));
   }
@@ -101,13 +104,31 @@ export class AppsView {
 
   async data(): Promise<ApiDataItem[]> {
     const apps = await this.deps.prisma.app.findMany({ select: APP_SELECT, orderBy: { installedAt: 'asc' } });
+    const volumes = await this.deps.volumes?.list();
     const items: ApiDataItem[] = [];
     for (const app of apps) {
-      if (app.appDatabase) items.push({ kind: dbKind(app.appDatabase.engine), name: app.appDatabase.databaseName, app_id: app.slug });
-      if (app.appRedis) items.push({ kind: 'redis', name: app.slug, app_id: app.slug });
+      const names = appResourceNames(app.slug);
+      const owns = (volume: string, legacy = false) => {
+        if (!volumes) return true;
+        const labels = volumes.get(volume);
+        return labels?.[APP_LABEL] === app.slug || (legacy && labels && !labels[APP_LABEL]);
+      };
+      if (app.appDatabase && (app.installSource !== 'play' || owns(names.databaseVolume))) {
+        items.push({ kind: dbKind(app.appDatabase.engine), name: app.appDatabase.databaseName, app_id: app.slug });
+      }
+      if (app.appRedis && (app.installSource !== 'play' || owns(names.redisVolume))) {
+        items.push({ kind: 'redis', name: app.slug, app_id: app.slug });
+      }
       const data = await readAppData(this.deps.stateDir, app.slug);
-      if (data.sqlite) items.push({ kind: 'sqlite', name: data.sqlite, app_id: app.slug });
-      for (const folder of data.folders) items.push({ kind: 'folder', name: folder, app_id: app.slug });
+      const legacy = data.legacyFolders ?? data.folders;
+      const folders = appDataMounts(app.slug, data).flatMap((mount) => {
+        const folder = mount.target.slice(APP_WORK_DIR.length + 1);
+        return owns(mount.name, legacy.includes(folder)) ? [folder] : [];
+      });
+      if (data.sqlite && folders.some((folder) => data.sqlite!.startsWith(`${folder}/`))) {
+        items.push({ kind: 'sqlite', name: data.sqlite, app_id: app.slug });
+      }
+      for (const folder of folders) items.push({ kind: 'folder', name: folder, app_id: app.slug });
     }
     return items;
   }
@@ -123,7 +144,8 @@ export class AppsView {
     if (app.status === 'installing') state = 'starting';
     else {
       const live = await this.deps.engine.state(app.slug).catch((): EngineAppState => 'stopped');
-      state = live === 'missing' ? (app.status === 'error' ? 'crashed' : 'stopped') : toApiState(live);
+      if (app.status === 'stopped' && live !== 'running' && live !== 'starting') state = 'stopped';
+      else state = live === 'missing' ? (app.status === 'error' ? 'crashed' : 'stopped') : toApiState(live);
     }
     const domain = app.domains[0];
     const data = await readAppData(this.deps.stateDir, app.slug);
@@ -174,8 +196,16 @@ export function appDataFile(stateDir: string, slug: string): string {
 export async function readAppData(stateDir: string, slug: string): Promise<AppDataRecord> {
   try {
     const parsed = JSON.parse(await readFile(appDataFile(stateDir, slug), 'utf8')) as Partial<AppDataRecord>;
-    return { sqlite: typeof parsed.sqlite === 'string' ? parsed.sqlite : null, folders: Array.isArray(parsed.folders) ? parsed.folders.filter((f) => typeof f === 'string') : [] };
-  } catch {
+    const folders = (values: unknown) => Array.isArray(values)
+      ? values.flatMap((value) => typeof value === 'string' ? dataPath(value) ?? [] : [])
+      : [];
+    return {
+      sqlite: typeof parsed.sqlite === 'string' ? dataPath(parsed.sqlite) : null,
+      folders: folders(parsed.folders),
+      ...(parsed.legacyFolders ? { legacyFolders: folders(parsed.legacyFolders) } : {}),
+    };
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw err;
     return { sqlite: null, folders: [] };
   }
 }

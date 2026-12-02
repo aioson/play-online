@@ -1,4 +1,4 @@
-import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { ReleaseManifestReader } from '../maintenance/release-manifest.js';
@@ -47,7 +47,6 @@ export async function requestUpdate(deps: UpdateRequestDeps, version: string): P
     throw err;
   }
   const dir = join(deps.stateDir, 'update');
-  await mkdir(dir, { recursive: true, mode: 0o750 });
   const body = JSON.stringify({
     schema: 1,
     operation_id: op.id,
@@ -58,7 +57,17 @@ export async function requestUpdate(deps: UpdateRequestDeps, version: string): P
   });
   // Renamed into place: the path unit fires on a whole file only.
   const temp = join(dir, `.request.${op.id}.tmp`);
-  await writeFile(temp, `${body}\n`, { mode: 0o640 });
-  await rename(temp, join(deps.stateDir, UPDATE_REQUEST_FILE));
+  try {
+    await mkdir(dir, { recursive: true, mode: 0o750 });
+    await writeFile(temp, `${body}\n`, { mode: 0o640 });
+    await rename(temp, join(deps.stateDir, UPDATE_REQUEST_FILE));
+  } catch (err) {
+    await rm(temp, { force: true }).catch(() => undefined);
+    await deps.operations.fail(op.id, 'unknown', 'could not queue the update on the host', {
+      rolled_back: true,
+      version: current,
+    });
+    throw err;
+  }
   return { operation_id: op.id };
 }

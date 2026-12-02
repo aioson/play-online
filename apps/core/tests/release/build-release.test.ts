@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readContractDocument, releaseManifestSchema } from '@aioson-play-online/shared';
 
-import { IMAGES, REPO, TEST_LISTS, loadBuildRelease } from '../install/installer-harness.js';
+import { IMAGES, REPO, TEST_LISTS, bashPath, loadBuildRelease } from '../install/installer-harness.js';
 
 // CAP-pdvb-release (RULE-pdvb-14, F3, F4) and the line-endings control of the
 // plan: the installer a release publishes is one file with the Docker engine
@@ -37,7 +37,7 @@ describe('the assembled installer', () => {
     expect(installer).not.toContain('\r');
     const file = join(mkdtempSync(join(tmpdir(), 'release-')), 'install.sh');
     writeFileSync(file, installer);
-    const syntax = spawnSync('bash', ['-n', file], { encoding: 'utf8' });
+    const syntax = spawnSync('bash', ['-n', bashPath(file)], { encoding: 'utf8' });
     expect(syntax.status, syntax.stderr).toBe(0);
   });
 
@@ -48,7 +48,7 @@ describe('the assembled installer', () => {
     expect(installer).toContain("DK_PLAY_VERSION='1.5.0'");
     for (const ref of Object.values(IMAGES)) expect(installer).toContain(`'${ref}'`);
     expect(installer).toContain('dk_main "$@"');
-    // The PM2 installer of the manual path is still after it, untouched.
+    // The Docker entry points are assembled ahead of the legacy maintenance body.
     expect(installer.indexOf('# @@docker-engine:end')).toBeLessThan(installer.indexOf('# ---------- defaults ----------'));
   });
 
@@ -57,11 +57,31 @@ describe('the assembled installer', () => {
     const installer = release.assembleInstaller({ ...sources(), ...pins });
     const dir = mkdtempSync(join(tmpdir(), 'release-cli-'));
     writeFileSync(join(dir, 'install.sh'), installer);
-    const out = join(dir, 'cli').replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_m, d: string) => `/${d.toLowerCase()}`);
-    const script = join(dir, 'install.sh').replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_m, d: string) => `/${d.toLowerCase()}`);
+    const out = bashPath(join(dir, 'cli'));
+    const script = bashPath(join(dir, 'install.sh'));
     const run = spawnSync('bash', ['-c', `AIOSON_INSTALL_LIB=1 source '${script}'; dk_write_host_cli '${out}'`], { encoding: 'utf8' });
     expect(run.status, run.stderr).toBe(0);
     expect(readFileSync(join(dir, 'cli'), 'utf8')).toBe(sources().hostCli.replace(/\r/g, ''));
+  });
+
+  it('AC-pdvb-16 reads the full installer when streamed into bash', async () => {
+    const release = await loadBuildRelease();
+    const file = join(mkdtempSync(join(tmpdir(), 'release-stdin-')), 'install.sh');
+    writeFileSync(file, release.assembleInstaller({ ...sources(), ...pins }));
+    const run = spawnSync('bash', ['-c', `set -o pipefail; cat '${bashPath(file)}' | AIOSON_INSTALL_LIB=1 bash`], { encoding: 'utf8' });
+    expect(run.status, run.stderr).toBe(0);
+  });
+
+  it('AC-pdvb-49 the standalone Docker release can install its uninstaller', async () => {
+    const release = await loadBuildRelease();
+    const dir = mkdtempSync(join(tmpdir(), 'release-uninstall-'));
+    const file = join(dir, 'install.sh');
+    const uninstaller = readFileSync(join(REPO, 'scripts/uninstall.sh'), 'utf8').replace(/\r/g, '');
+    writeFileSync(file, release.assembleInstaller({ ...sources(), ...pins, uninstallScript: uninstaller }));
+    const output = join(dir, 'uninstall.sh');
+    const run = spawnSync('bash', ['-c', `AIOSON_INSTALL_LIB=1 source '${bashPath(file)}'; dk_write_uninstaller '${bashPath(output)}'`], { encoding: 'utf8' });
+    expect(run.status, run.stderr).toBe(0);
+    expect(readFileSync(output, 'utf8')).toBe(uninstaller);
   });
 
   it('renders the measured base packages per system and nothing for an unmeasured one', async () => {
@@ -92,7 +112,7 @@ describe('AC-pdvb-37 the Auth and the portal are pinned, not started', () => {
     expect(installer).toContain(`DK_IMAGE_PORTAL='${IMAGES.portal}'`);
     expect(installer).toContain('dk_set_env_value PLAY_IMAGE_AUTH "$DK_IMAGE_AUTH"');
     expect(installer).toContain('dk_set_env_value PLAY_IMAGE_PORTAL "$DK_IMAGE_PORTAL"');
-    const engine = installer.slice(installer.indexOf('# @@docker-engine:begin'), installer.indexOf('# @@docker-engine:end'));
+    const engine = installer.slice(installer.indexOf('dk_step_download()'), installer.indexOf('# Update mode'));
     for (const line of engine.split('\n').filter((l) => /DK_IMAGE_(AUTH|PORTAL)/.test(l))) {
       expect(line, line).not.toMatch(/docker (pull|run)|dk_pull|dk_run_platform/);
     }

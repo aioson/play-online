@@ -14,6 +14,17 @@ const STEPS = [{ id: 'build', name: 'Construindo o app' }, { id: 'health', name:
 const dir = () => join(mkdtempSync(join(tmpdir(), 'ops-')), 'operations');
 
 describe('AC-pdvb-25 the lock of the VPS', () => {
+  it('reserves the lock before the winning operation record is written', async () => {
+    const path = dir();
+    const outcomes = await Promise.allSettled(Array.from({ length: 12 }, () =>
+      new OperationStore(path).begin({ kind: 'update', owner: 'host', steps: [] })));
+    const accepted = outcomes.filter((outcome) => outcome.status === 'fulfilled');
+    expect(accepted).toHaveLength(1);
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') expect(outcome.reason).toBeInstanceOf(OperationBusyError);
+    }
+  });
+
   it('a second operation while one runs is operation_busy, and the first does not change', async () => {
     const store = new OperationStore(dir());
     const first = await store.begin({ kind: 'publish', steps: STEPS });

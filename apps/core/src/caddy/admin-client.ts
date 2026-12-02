@@ -23,6 +23,7 @@ export interface CaddyAdminClient {
   deleteRoute(routeId: string): Promise<void>;
   /** Fetch a route by its @id, or null if absent. */
   getRoute(routeId: string): Promise<CaddyRoute | null>;
+  replaceRoute?(route: CaddyRoute): Promise<void>;
   /** List active certificates known to Caddy. */
   listCertificates(): Promise<CaddyCertificate[]>;
   /** Atomic full-config replace via POST /load. */
@@ -125,6 +126,11 @@ export class HttpCaddyAdminClient implements CaddyAdminClient {
     const path = `/id/${encodeURIComponent(routeId)}`;
     const res = await this.requestAllow404('DELETE', path);
     await discardBody(res);
+  }
+
+  async replaceRoute(route: CaddyRoute): Promise<void> {
+    requireId(route['@id']);
+    await discardBody(await this.request('PATCH', `/id/${encodeURIComponent(route['@id'])}`, route));
   }
 
   async getRoute(routeId: string): Promise<CaddyRoute | null> {

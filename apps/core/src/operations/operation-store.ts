@@ -17,7 +17,7 @@ import type { PlayErrorCode } from '@aioson-play-online/shared';
 // wait for it. An operation the core was running when it went down is closed
 // `failed` at the next boot, and its lock released: nobody else will finish it.
 
-export type OperationKind = 'publish' | 'update' | 'remove' | 'install' | 'app_update';
+export type OperationKind = 'publish' | 'update' | 'remove' | 'install' | 'app_update' | 'image_cleanup';
 export type OperationState = 'running' | 'succeeded' | 'failed';
 export type StepState = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 /** Who runs it: the core, or the host's updater while the core is swapped. */
@@ -76,6 +76,11 @@ export class OperationStore {
 
   private file(id: string): string {
     return join(this.dir, `${id}.json`);
+  }
+
+  async writeBuildLog(log: string, id = heldLock.getStore()): Promise<void> {
+    if (!id || !OPERATION_ID.test(id)) return;
+    await writeFile(join(this.dir, `${id}.build.log`), log, { mode: 0o600 });
   }
 
   private get lockFile(): string {
@@ -161,18 +166,21 @@ export class OperationStore {
 
   /** Closes it failed: the running step (or the first pending one) carries the code. */
   async fail(id: string, code: PlayErrorCode, detail: string | null, result: Record<string, unknown> | null = null): Promise<void> {
-    await this.mutate(id, (record) => {
-      record.state = 'failed';
-      record.detail = detail;
-      record.result = { ...(result ?? {}), code };
-      const step = record.steps.find((s) => s.state === 'running') ?? record.steps.find((s) => s.state === 'pending');
-      if (step) {
-        step.state = 'failed';
-        step.reason_code = code;
-      }
-      for (const other of record.steps) if (other.state === 'pending') other.state = 'skipped';
-    });
-    await this.release(id);
+    try {
+      await this.mutate(id, (record) => {
+        record.state = 'failed';
+        record.detail = detail;
+        record.result = { ...(result ?? {}), code };
+        const step = record.steps.find((s) => s.state === 'running') ?? record.steps.find((s) => s.state === 'pending');
+        if (step) {
+          step.state = 'failed';
+          step.reason_code = code;
+        }
+        for (const other of record.steps) if (other.state === 'pending') other.state = 'skipped';
+      });
+    } finally {
+      await this.release(id);
+    }
   }
 
   /** The operation holding the VPS lock, if any. */
@@ -221,11 +229,9 @@ export class OperationStore {
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
       const lock = await this.readLock();
-      const holder = lock ? await this.get(lock.operation_id) : null;
-      if (holder && holder.state === 'running') throw new OperationBusyError({ id: holder.id, kind: holder.kind });
-      // The holder ended without releasing (or never got written): take it over.
-      await rm(this.lockFile, { force: true });
-      return this.acquire(id, kind);
+      // An exclusive create reserves the lock before its JSON and operation
+      // record are written. Even an incomplete lock has an owner.
+      throw new OperationBusyError({ id: lock?.operation_id ?? 'pending', kind: lock?.kind ?? kind });
     }
   }
 
@@ -270,6 +276,7 @@ export function holdVpsLock(
   store: OperationStore,
   target: object,
   methods: Array<{ name: string; kind: OperationKind }>,
+  afterSuccess?: () => Promise<void>,
 ): void {
   for (const { name, kind } of methods) {
     const original = (target as Record<string, (...args: unknown[]) => Promise<unknown>>)[name];
@@ -289,7 +296,10 @@ export function holdVpsLock(
           try {
             const result = await original.apply(target, args);
             if ((result as { ok?: unknown } | null)?.ok === false) await store.fail(op.id, 'unknown', `the panel ${kind} failed`);
-            else await store.succeed(op.id);
+            else {
+              await afterSuccess?.();
+              await store.succeed(op.id);
+            }
             return result;
           } catch (err) {
             await store.fail(op.id, 'unknown', `the panel ${kind} failed`).catch(() => undefined);

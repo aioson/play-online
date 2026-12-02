@@ -50,17 +50,54 @@
 
 set -euo pipefail
 
+# Parse the complete installer before running a branch that exits early. The
+# caller may be streaming it through curl with pipefail enabled.
+{
 # play-desktop-vps-bridge (CAP-pdvb-driven-install) — `--driven-by-play` runs
 # the Docker engine install the Play desktop drives, and nothing below this
 # block. From the tree the block is read from `scripts/vps/`; the installer a
 # release publishes carries it inline, with the image digests and the measured
 # lists pinned (`scripts/release/build-release.mjs`). The PM2 installer below
-# stays the manual path until the manual install moves to the Docker engine.
+# also supports legacy PM2 maintenance invocations with explicit legacy flags.
 # @@docker-engine:begin
 if [[ " $* " == *" --driven-by-play "* || " $* " == *" --update "* ]]; then
   # shellcheck source=scripts/vps/install-docker-engine.sh
   source "$(dirname "${BASH_SOURCE[0]}")/vps/install-docker-engine.sh"
 fi
+case "${1:-}" in
+  ''|--manual|--provision-token|--resume-from)
+    # The source entry (including curl | bash) has no embedded release pins.
+    bootstrap_manual() (
+      set -euo pipefail
+      umask 077
+      [[ "$EUID" == 0 ]] || { echo 'Execute o instalador com sudo.' >&2; exit 1; }
+      local work installer_url expected
+      work="$(mktemp -d)"
+      trap 'rm -rf -- "$work"' EXIT
+      curl --proto '=https' -fsSL -o "$work/manifest.json" \
+        https://github.com/aioson/play-online-releases/releases/latest/download/play-online-manifest.json
+      python3 - "$work/manifest.json" > "$work/pins" <<'PY'
+import json, re, sys
+with open(sys.argv[1]) as source:
+    release = json.load(source)
+installer = release["installer"]
+url = installer["url"]
+digest = installer["sha256"]
+if (release["schema"] != 1
+    or not re.fullmatch(r"https://github\.com/aioson/play-online-releases/releases/download/[A-Za-z0-9.+-]+/install\.sh", url)
+    or not re.fullmatch(r"[0-9a-f]{64}", digest)):
+    sys.exit("Manifesto de instalação inválido.")
+print(url, digest)
+PY
+      read -r installer_url expected < "$work/pins"
+      curl --proto '=https' -fsSL -o "$work/install.sh" "$installer_url"
+      printf '%s  %s\n' "$expected" "$work/install.sh" | sha256sum --check --status
+      bash "$work/install.sh" --manual "$@"
+    )
+    bootstrap_manual "$@"
+    exit 0
+    ;;
+esac
 # @@docker-engine:end
 
 # ---------- defaults ----------
@@ -1717,3 +1754,4 @@ log "  portal:   127.0.0.1:$PORTAL_PORT${PLAY_DOMAIN:+ (https://${PLAY_DOMAIN})}
 log "  auth:     127.0.0.1:$AUTH_PORT${PLAY_DOMAIN:+ (https://auth.${PLAY_DOMAIN})}"
 log "  CLI:      sudo -u $USER_NAME node $SRC/apps/core/dist/cli/index.js list"
 print_auth_setup_token
+}

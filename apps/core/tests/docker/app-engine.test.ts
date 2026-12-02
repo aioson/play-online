@@ -51,7 +51,7 @@ describe('AC-pdvb-02 the container of an app', () => {
 });
 
 describe('RULE-pdvb-21 the state comes from the engine', () => {
-  const inspect = (state: object) => new FakeDocker().on((a) => a[0] === 'inspect', JSON.stringify(state));
+  const inspect = (state: object) => new FakeDocker().on((a) => a[0] === 'container' && a[1] === 'inspect', JSON.stringify(state));
 
   it('reads running, restarting, a stop and a kill from outside', async () => {
     expect(await engine(inspect({ Status: 'running' })).engine.state('loja')).toBe('running');
@@ -62,7 +62,19 @@ describe('RULE-pdvb-21 the state comes from the engine', () => {
   });
 
   it('an app without a container is missing', async () => {
-    expect(await engine(new FakeDocker().on((a) => a[0] === 'inspect', noSuch())).engine.state('loja')).toBe('missing');
+    const docker = new FakeDocker().on((a) => a[0] === 'container' && a[1] === 'inspect', noSuch());
+    expect(await engine(docker).engine.state('loja')).toBe('missing');
+  });
+
+  it('can publish on an existing app network when the app container is missing', async () => {
+    const docker = new FakeDocker()
+      .on((a) => a[0] === 'container' && a[1] === 'inspect', noSuch())
+      .on((a) => a[0] === 'create', 'new-id');
+    const app = new DockerAppEngine(docker, { expectStop: () => () => undefined, waitReady: async () => true });
+    await expect(app.start({ slug: 'loja', image: 'i', port: 3301, env: {} })).resolves.toEqual({
+      ready: true, containerId: 'new-id',
+    });
+    expect(docker.argv().map((args) => args.slice(0, 2))).toContainEqual(['container', 'inspect']);
   });
 
   it('reads the tail of the log through docker logs', async () => {

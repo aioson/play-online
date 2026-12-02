@@ -67,10 +67,16 @@ import type { PlayDesktopServices, PlayDockerServices } from './routers/play-des
 import { AppImageBuilder } from '../docker/app-image.js';
 import { DockerBackingServices } from '../docker/app-backing-services.js';
 import { DockerAppEngine } from '../docker/app-engine.js';
+import { DockerLifecycle } from '../docker/lifecycle.js';
+import { DockerImagePruner } from '../docker/image-prune.js';
+import { DockerLifecycleBacking } from '../docker/lifecycle-backing.js';
+import { DockerWorkerEngine } from '../docker/worker-engine.js';
+import { BackgroundGateway, BACKGROUND_LISTENER_PORT } from '../caddy/background-gateway.js';
+import { AppDataVolumes } from '../docker/data-volumes.js';
 import { ContainerScriptRunner } from '../docker/container-script-runner.js';
 import { DockerStateReconciler } from '../docker/state-reconciler.js';
 import { probeHealth } from '../lifecycle/healthcheck.js';
-import { holdVpsLock, OperationStore } from '../operations/operation-store.js';
+import { holdVpsLock, OperationBusyError, OperationStore } from '../operations/operation-store.js';
 import { AppsView } from '../play-channel/apps-view.js';
 import { PlayChannel } from '../play-channel/publish.js';
 import { AppRemoval } from '../play-channel/remove.js';
@@ -115,7 +121,7 @@ import { PortAllocator } from '../port-allocator/index.js';
 import { PrismaAllocationAdapter } from '../port-allocator/prisma-adapter.js';
 import type { CertJobMaintenanceLike } from '../cert-jobs/prisma-adapter.js';
 import { AppRouteCaller, prismaAppPortResolver } from '../background/app-route-caller.js';
-import { AppSecretReader, prismaEnvPathResolver } from '../background/app-secret.js';
+import { AppSecretReader, DOCKER_BACKGROUND_URL, prismaEnvPathResolver } from '../background/app-secret.js';
 import { AttentionService } from '../background/attention.js';
 import { DeclarationSync, PrismaDeclarationStore } from '../background/declarations.js';
 import { BackgroundEngine } from '../background/engine.js';
@@ -248,6 +254,8 @@ export interface AppServices {
   appDatabases: AppDatabaseService;
   /** bancos-gerenciados (CAP-bgr-redis-app): the app's own Redis. */
   appRedis: AppRedisService;
+  dockerInstallDatabase?: ReturnType<DockerLifecycleBacking['database']>;
+  dockerInstallRedis?: ReturnType<DockerLifecycleBacking['redis']>;
   /** play-vivo — the background engine, the heartbeat and the staff. */
   background: BackgroundServices;
   /** bancos-gerenciados — Dados › Bancada: the databases the Play knows and the command runner. */
@@ -421,6 +429,18 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
 
   const dockerRunner = opts.dockerRunner ?? new DockerClient();
   const dockerRuntime = new DockerRuntimeChecker(dockerRunner);
+  const dockerWorkers = opts.runtimeEngine === 'docker' ? new DockerWorkerEngine(dockerRunner) : undefined;
+  const workerSupervisor = new WorkerSupervisor({
+    prisma: opts.prisma,
+    pm2: dockerWorkers ?? pm2,
+    audit,
+    installRoot: opts.installRoot,
+    ...(dockerWorkers ? {
+      containerLogs: dockerWorkers.logs.bind(dockerWorkers),
+      containerMemory: dockerWorkers.memory.bind(dockerWorkers),
+    } : {}),
+    ...(opts.now ? { now: opts.now } : {}),
+  });
 
   // banco-do-app (CAP-bda-provision): the administration connection is the
   // core's own — no new credential lives in any process.
@@ -449,6 +469,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   // servers the Play installs, or an external URL where it installs none.
   const appRedis = new AppRedisService({ prisma: opts.prisma, audit, servers: redisServersOf(dbServers), dumps });
 
+
   // play-vivo (CAP-pv-app-schedules, CAP-pv-app-limits): install and update
   // sync the declared schedules and inject the app's background secret; the
   // sync re-pauses the schedules under the app's limits.
@@ -462,9 +483,16 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
       ...(opts.now ? { now: opts.now } : {}),
     }),
     corePort,
+    ...(dockerWorkers ? { appUrl: DOCKER_BACKGROUND_URL } : {}),
   };
 
+  const playDesktop = buildPlayDesktopServices(opts, { audit, portAllocator, dockerRunner, caddy, lifecycleBackground, workerSupervisor });
+  const dockerLifecycle = playDesktop.docker?.lifecycle;
+  const dockerInstallDatabase = playDesktop.docker?.backing?.database(appDatabases);
+  const dockerInstallRedis = playDesktop.docker?.backing?.redis(appRedis);
+
   const install = new LifecycleInstall({
+    ...(dockerLifecycle ? { docker: dockerLifecycle, workers: workerSupervisor } : {}),
     runtime: opts.runtime,
     prisma: opts.prisma,
     portAllocator,
@@ -474,8 +502,8 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     extractor: opts.extractor,
     scripts,
     envWriter,
-    appDatabases,
-    appRedis,
+    appDatabases: dockerInstallDatabase ?? appDatabases,
+    appRedis: dockerInstallRedis ?? appRedis,
     background: lifecycleBackground,
     ...(caddyLifecycleDeps ? { caddy: caddyLifecycleDeps } : {}),
   });
@@ -503,6 +531,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     return { repoUrl: app.gitRepoUrl, branch: app.gitBranch ?? 'main', commit: app.gitLastCommit };
   }) : new GitSourceProvider(scripts);
   const repositoryInstall = new RepositoryInstall({
+    ...(dockerLifecycle && playDesktop.docker ? { docker: dockerLifecycle, operations: playDesktop.docker.operations, workers: workerSupervisor } : {}),
     git: gitProvider,
     runtime: opts.runtime,
     scripts,
@@ -512,16 +541,9 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     prisma: opts.prisma,
     pm2,
     ports: portAllocator,
-    appDatabases,
+    appDatabases: dockerInstallDatabase ?? appDatabases,
     uninstall,
     installRoot: opts.installRoot,
-  });
-  const workerSupervisor = new WorkerSupervisor({
-    prisma: opts.prisma,
-    pm2,
-    audit,
-    installRoot: opts.installRoot,
-    ...(opts.now ? { now: opts.now } : {}),
   });
   const restart = new LifecycleRestart({
     prisma: opts.prisma,
@@ -531,6 +553,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     installRoot: opts.installRoot,
   });
   const update = new LifecycleUpdate({
+    ...(dockerLifecycle ? { docker: dockerLifecycle } : {}),
     workers: workerSupervisor,
     runtime: opts.runtime,
     prisma: opts.prisma,
@@ -542,7 +565,12 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     envWriter,
     background: lifecycleBackground,
   });
-  const resurrect = new LifecycleResurrect({ prisma: opts.prisma, pm2, audit, runtime: opts.runtime });
+  const resurrect = new LifecycleResurrect({
+    prisma: opts.prisma, pm2, audit, runtime: opts.runtime,
+    ...(dockerLifecycle && playDesktop.docker ? {
+      docker: { engine: dockerLifecycle.engine, workers: workerSupervisor, isCrashed: playDesktop.docker.reconciler.isCrashed.bind(playDesktop.docker.reconciler) },
+    } : {}),
+  });
 
   const wizardSessionStore = new PrismaWizardSessionStore(opts.prisma);
   const wizardLogEmitter = new PrismaLogEmitter(opts.prisma);
@@ -556,6 +584,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   // `artifact_fetch` and the channel cannot publish at all.
   const artifactFetcher = new ArtifactFetcher({ extractor: opts.extractor, runtime: opts.runtime });
   const deploy = new DeployPipeline({
+    ...(dockerLifecycle ? { docker: dockerLifecycle, background: lifecycleBackground } : {}),
     workers: workerSupervisor,
     prisma: opts.prisma,
     pm2,
@@ -598,6 +627,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     appLimitsStore,
     corePort,
     dumps,
+    imageCleanup: playDesktop.docker?.imageCleanup,
     ...(opts.appRouteFetch ? { appRouteFetch: opts.appRouteFetch } : {}),
   });
 
@@ -607,19 +637,21 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     protectLifecycleServices(opts.runtime, { pm2, install, uninstall, restart, update, deploy, workerSupervisor, appDatabases });
   }
 
-  const playDesktop = buildPlayDesktopServices(opts, { audit, portAllocator, dockerRunner, caddy });
   // RULE-pdvb-22: on a VPS of the Play, the panel's installs, updates and
   // removals share the VPS lock with the Play's publications.
   if (playDesktop.docker) {
-    const { operations } = playDesktop.docker;
-    holdVpsLock(operations, install, [{ name: 'install', kind: 'install' }]);
-    holdVpsLock(operations, update, [{ name: 'update', kind: 'app_update' }]);
+    const { operations, pruneImages } = playDesktop.docker;
+    holdVpsLock(operations, install, [{ name: 'install', kind: 'install' }], pruneImages);
+    holdVpsLock(operations, update, [{ name: 'update', kind: 'app_update' }], pruneImages);
     holdVpsLock(operations, uninstall, [{ name: 'uninstall', kind: 'remove' }]);
-    if (deploy) holdVpsLock(operations, deploy, [{ name: 'deploy', kind: 'app_update' }]);
+    if (deploy) holdVpsLock(operations, deploy, [{ name: 'deploy', kind: 'app_update' }], pruneImages);
     // An app "Do Play" runs in a container: the panel's start, stop, restart
     // and saved variables reach the Docker engine instead of PM2.
-    const { apps, channel, reconciler } = playDesktop.docker;
-    routePlayAppsToEngine({ prisma: opts.prisma, audit, apps, channel, clearCrash: (slug) => reconciler.clear(slug) }, { restart, pm2 });
+    const { apps, channel, removal, reconciler } = playDesktop.docker;
+    routePlayAppsToEngine({
+      prisma: opts.prisma, audit, apps, channel, removal, dockerLifecycle, workers: workerSupervisor,
+      clearCrash: (slug) => reconciler.clear(slug),
+    }, { restart, pm2, uninstall });
   }
 
   return {
@@ -650,6 +682,8 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     aiRevocationWorker,
     appDatabases,
     appRedis,
+    dockerInstallDatabase,
+    dockerInstallRedis,
     background,
     sqlWorkbench,
     redisWorkbench: new RedisWorkbench({ prisma: opts.prisma, audit, grants: sqlWorkbench.grants, servers: redisServersOf(dbServers), dumps }),
@@ -690,6 +724,8 @@ interface PlayDockerShared {
   portAllocator: PortAllocator;
   dockerRunner: DockerCommandRunner;
   caddy: CaddyServices | null;
+  lifecycleBackground: import('../lifecycle/install.js').LifecycleBackgroundDeps;
+  workerSupervisor: WorkerSupervisor;
 }
 
 function buildPlayDockerServices(
@@ -699,27 +735,64 @@ function buildPlayDockerServices(
   host: HostMetricsReader,
 ): PlayDockerServices {
   const reconciler = new DockerStateReconciler({ docker: shared.dockerRunner, prisma: opts.prisma, audit: shared.audit });
-  const engine = new DockerAppEngine(shared.dockerRunner, { isCrashed: (slug) => reconciler.isCrashed(slug) });
+  const backgroundGateway = shared.caddy ? new BackgroundGateway(shared.dockerRunner, shared.caddy.admin) : undefined;
+  const engine = new DockerAppEngine(shared.dockerRunner, {
+    isCrashed: (slug) => reconciler.isCrashed(slug), backgroundGateway,
+    expectStop: (id) => reconciler.expectStop(id),
+  });
+  const images = new AppImageBuilder(shared.dockerRunner);
+  const scripts = new ContainerScriptRunner(shared.dockerRunner);
   const operations = new OperationStore(join(stateDir, 'operations'));
+  const pruner = new DockerImagePruner(shared.dockerRunner, stateDir);
+  const pruneImages = async () => {
+    try {
+      const report = await pruner.prune();
+      console.info('[docker] image cleanup after publish', report);
+    } catch (err) {
+      console.warn('[docker] image cleanup after publish failed', err);
+    }
+  };
+  const imageCleanup: NonNullable<SystemTaskDeps['imageCleanup']> = async () => {
+    const op = await operations.begin({ kind: 'image_cleanup', steps: [] }).catch((err: unknown) => {
+      if (err instanceof OperationBusyError) return null;
+      throw err;
+    });
+    if (!op) return null;
+    try {
+      const report = await pruner.prune();
+      await operations.succeed(op.id, { ...report });
+      return report;
+    } catch (err) {
+      await operations.fail(op.id, 'unknown', 'Docker image cleanup failed');
+      throw err;
+    }
+  };
+  const lifecycle = new DockerLifecycle(engine, shared.dockerRunner, images, scripts, operations);
+  const backing = new DockerBackingServices(shared.dockerRunner);
+  const dataVolumes = new AppDataVolumes(shared.dockerRunner);
   const channel = new PlayChannel({
     prisma: opts.prisma,
     audit: shared.audit,
     operations,
     engine,
-    images: new AppImageBuilder(shared.dockerRunner),
-    backing: new DockerBackingServices(shared.dockerRunner),
-    scripts: new ContainerScriptRunner(shared.dockerRunner),
+    images,
+    backing,
+    scripts,
+    dataVolumes,
     ports: shared.portAllocator,
     host,
     installRoot: opts.installRoot,
     stateDir,
+    pruneImages,
     clearCrash: (slug) => reconciler.clear(slug),
+    background: shared.lifecycleBackground,
+    workers: shared.workerSupervisor,
     // The port answering is the health; a status from /api/health is the app's call.
     probeHealth: async (port) => (await probeHealth(port, { timeoutMs: 30_000 })).lastStatus !== undefined,
     // BR-pdvb-16: the precheck lists `auth_address` missing until one is chosen.
     authAddress: async () => (await opts.prisma.installation.findFirst({ select: { authHost: true } }))?.authHost ?? null,
   });
-  const apps = new AppsView({ prisma: opts.prisma, engine, installRoot: opts.installRoot, stateDir });
+  const apps = new AppsView({ prisma: opts.prisma, engine, installRoot: opts.installRoot, stateDir, volumes: dataVolumes, workers: shared.workerSupervisor });
   const caddy = shared.caddy;
   const removal = new AppRemoval({
     prisma: opts.prisma,
@@ -728,7 +801,11 @@ function buildPlayDockerServices(
     operations,
     stateDir,
     installRoot: opts.installRoot,
-    ...(caddy ? { unbindDomain: async (slug: string, hostname: string) => { await caddy.proxy.unbind({ slug, hostname, actorUserId: 'play-desktop' }); } } : {}),
+    ...(backgroundGateway ? { revokeBackgroundRoute: (slug: string) => backgroundGateway.sync(slug) } : {}),
+    ...(caddy ? { unbindDomain: async (slug: string, hostname: string) => {
+      const result = await caddy.proxy.unbind({ slug, hostname, actorUserId: 'play-desktop' });
+      if (!result.ok) throw new Error(result.errorMessage);
+    } } : {}),
   });
   const domains = caddy ? new AppDomains({ prisma: opts.prisma, proxy: caddy.proxy, certJobs: caddy.certJobStore }) : null;
   const panelInternet = caddy
@@ -747,7 +824,11 @@ function buildPlayDockerServices(
         certificates: resolveCertLister(caddy.admin, opts.caddyStateDir),
       })
     : null;
-  return { channel, apps, operations, reconciler, removal, domains, panelInternet, platformAddresses };
+  return {
+    channel, apps, operations, reconciler, removal, domains, panelInternet, platformAddresses, lifecycle, backgroundGateway,
+    imageCleanup, pruneImages,
+    backing: new DockerLifecycleBacking(opts.prisma, backing),
+  };
 }
 
 /**
@@ -853,6 +934,7 @@ interface BackgroundWireOptions {
   corePort: number;
   /** bancos-gerenciados: the 7-day retention of the dumps. */
   dumps: SystemTaskDeps['dumpsRetention'];
+  imageCleanup?: SystemTaskDeps['imageCleanup'];
   appRouteFetch?: typeof fetch;
 }
 
@@ -877,6 +959,7 @@ function buildBackgroundServices(opts: BackgroundWireOptions): BackgroundService
     aiRevocation: opts.aiRevocation,
     runsRetention: new RunsRetention({ prisma: opts.prisma }),
     dumpsRetention: opts.dumps,
+    imageCleanup: opts.imageCleanup,
     now,
   };
   const runtime = opts.runtime;
@@ -890,7 +973,7 @@ function buildBackgroundServices(opts: BackgroundWireOptions): BackgroundService
   const appRouteCaller = new AppRouteCaller({
     resolvePort: prismaAppPortResolver(opts.prisma),
     secrets: appSecrets,
-    reservedPorts: [opts.corePort, CADDY_ADMIN_PORT],
+    reservedPorts: [opts.corePort, CADDY_ADMIN_PORT, BACKGROUND_LISTENER_PORT],
     ...(opts.appRouteFetch ? { fetch: opts.appRouteFetch } : {}),
   });
   // Route consumers are called like a scheduled route: the app's own port, its secret.
@@ -899,7 +982,7 @@ function buildBackgroundServices(opts: BackgroundWireOptions): BackgroundService
     deliverer: new RouteQueueDeliverer({
       resolvePort: prismaAppPortResolver(opts.prisma),
       secrets: appSecrets,
-      reservedPorts: [opts.corePort, CADDY_ADMIN_PORT],
+      reservedPorts: [opts.corePort, CADDY_ADMIN_PORT, BACKGROUND_LISTENER_PORT],
       ...(opts.appRouteFetch ? { fetch: opts.appRouteFetch } : {}),
     }),
     audit: opts.audit,

@@ -35,6 +35,7 @@ export interface UninstallConfirmProps {
   database: AppDatabaseStatusView | null;
   /** What the card "Redis do app" knows; `null` when the core did not answer. */
   redis?: AppRedisStatusView | null;
+  backupRoot?: string | null;
 }
 
 type Translate = (key: string, values?: Record<string, string>) => string;
@@ -79,6 +80,7 @@ export function uninstallRedisLine(redis: AppRedisStatusView | null, t: Translat
 
 /** What the modal says when the uninstall did not go through. */
 export function uninstallErrorText(result: UninstallAppState, t: Translate): { text: string; detail?: string } {
+  if (result.diskLow) return { text: t('dockerDiskLow') };
   if (result.dumpFailed) {
     return { text: t('dumpFailed', { cause: t(`dumpCause.${result.dumpFailed}`) }), ...(result.errorMessage ? { detail: result.errorMessage } : {}) };
   }
@@ -122,15 +124,15 @@ function useUninstall(slug: string, t: Translate) {
   return { open, openDialog: () => setOpen(true), typed, setTyped, error, isPending, matches, close, confirmUninstall };
 }
 
-export function UninstallConfirm({ slug, database, redis = null }: UninstallConfirmProps) {
+export function UninstallConfirm({ slug, database, redis = null, backupRoot }: UninstallConfirmProps) {
   const t = useTranslations('apps.uninstall');
   const tCommon = useTranslations('common');
   const titleId = useId();
   const inputId = useId();
   const errorId = useId();
   const { open, openDialog, typed, setTyped, error, isPending, matches, close, confirmUninstall } = useUninstall(slug, t as Translate);
-  const databaseLine = uninstallDatabaseLine(database, t as Translate);
-  const redisLine = uninstallRedisLine(redis, t as Translate);
+  const databaseLine = backupRoot ? null : uninstallDatabaseLine(database, t as Translate);
+  const redisLine = backupRoot ? null : uninstallRedisLine(redis, t as Translate);
 
   return (
     <>
@@ -141,6 +143,13 @@ export function UninstallConfirm({ slug, database, redis = null }: UninstallConf
         <div data-uninstall-dialog>
           <DialogTitle id={titleId}>{t('title', { slug })}</DialogTitle>
           <DialogDescription>{t('warning')}</DialogDescription>
+          {backupRoot && (
+            <div className="mt-3 space-y-2 text-sm" data-uninstall-backup>
+              <p>{t('dockerBackup')}</p>
+              <p>{t('dockerFolders')}</p>
+              <p>{t('dockerBackupLocation')} <code className="break-all font-mono">{backupRoot}</code></p>
+            </div>
+          )}
           {databaseLine && (
             <p className="mt-3 text-sm" data-uninstall-database={databaseLine.kind}>
               {databaseLine.text}

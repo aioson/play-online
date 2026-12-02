@@ -32,6 +32,7 @@ export const KNOWN_SYSTEM_TASKS = [
   'ai_revocation',
   'runs_retention',
   'dumps_retention',
+  'image_cleanup',
 ] as const;
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;

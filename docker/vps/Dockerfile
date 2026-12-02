@@ -1,8 +1,7 @@
 # AIOSON Play Online — the images of a VPS of the person (play-desktop-vps-bridge,
 # CAP-pdvb-release, CAP-pdvb-engine).
 #
-# Two targets share every layer but the last, so a VPS downloads the built
-# tree once:
+# The application targets share dependencies and build the code they serve:
 #
 #   core   the internal API (`serve`), the Play API (`play-api`) and the
 #          platform migrations (`migrate`), with the Docker CLI the core drives
@@ -41,19 +40,20 @@ RUN pnpm install --frozen-lockfile
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/core apps/core
-COPY apps/panel apps/panel
 
 # `prisma generate` validates the datasource block; nothing here connects.
 ENV DATABASE_URL=mysql://placeholder:placeholder@127.0.0.1:3306/placeholder \
     NODE_OPTIONS=--max-old-space-size=1536
 RUN pnpm --filter @aioson-play-online/shared build \
  && pnpm --filter @aioson-play-online/core prisma:generate \
- && pnpm --filter @aioson-play-online/core build \
- && pnpm --filter @aioson-play-online/panel build
+ && pnpm --filter @aioson-play-online/core build
 
 # The standalone server serves only what sits beside it: static assets and
 # public/ are a copy step of the deploy, done here so a missing one fails the
 # build, not the install.
+FROM builder AS panel-builder
+COPY apps/panel apps/panel
+RUN pnpm --filter @aioson-play-online/panel build
 RUN set -eu; \
     standalone=apps/panel/.next/standalone/apps/panel; \
     test -f "$standalone/server.js"; \
@@ -93,6 +93,13 @@ LABEL org.opencontainers.image.licenses="AGPL-3.0-only" \
       org.opencontainers.image.revision="${PLAY_RELEASE_REVISION}"
 
 FROM runtime AS core
+RUN apt-get update -qq \
+ && apt-get install -y --no-install-recommends git \
+ && rm -rf /var/lib/apt/lists/* \
+   /opt/aioson/play-online-src/apps/core/node_modules/pm2 \
+   /opt/aioson/play-online-src/apps/core/node_modules/.bin/pm2* \
+   /opt/aioson/play-online-src/node_modules/.pnpm/node_modules/pm2 \
+   /opt/aioson/play-online-src/node_modules/.pnpm/pm2@*/node_modules/pm2
 # The CLI only: the daemon is the host's, reached through the socket the
 # installer mounts into this container and no other.
 COPY --from=dockercli /usr/local/bin/docker /usr/local/bin/docker
@@ -110,6 +117,7 @@ ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/aioson-core"]
 CMD ["serve"]
 
 FROM runtime AS panel
+COPY --from=panel-builder /opt/aioson/play-online-src/apps/panel/.next/standalone /opt/aioson/play-online-src/apps/panel/.next/standalone
 WORKDIR /opt/aioson/play-online-src/apps/panel/.next/standalone/apps/panel
 ENV HOSTNAME=127.0.0.1 PORT=3003
 LABEL org.opencontainers.image.title="AIOSON Play Online — panel"

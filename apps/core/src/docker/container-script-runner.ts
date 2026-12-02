@@ -1,6 +1,7 @@
 import { appResourceNames, ENV_NAME, ensureAppNetwork } from './app-engine.js';
 import { DockerCommandError } from './client.js';
 import type { DockerCommandRunner } from './types.js';
+import type { EngineVolume } from '../lifecycle/ports.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-engine) — the migrations and the seed of a
 // Docker app run in a throwaway container of the app's own image, on the app's
@@ -13,6 +14,7 @@ export interface ContainerScriptInput {
   image: string;
   command: string[];
   env: Record<string, string>;
+  volumes?: EngineVolume[];
   timeoutMs?: number;
   memoryMb?: number;
 }
@@ -38,6 +40,7 @@ export class ContainerScriptRunner {
       '--security-opt', 'no-new-privileges:true',
       '--label', `aioson.app=${input.slug}`,
       '--label', 'aioson.role=job',
+      ...(input.volumes ?? []).flatMap(({ name, target }) => ['--mount', `type=volume,source=${name},target=${target}`]),
       ...Object.keys(env).sort().flatMap((name) => ['--env', name]),
       '--entrypoint', '',
       input.image,

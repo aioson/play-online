@@ -94,47 +94,67 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(16 older Agent Trail entries, 2026-11-28 to 2026-11-29, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 5, 7, 8. Read it for an earlier phase's evidence, verdict or decision.)_
+_(33 older Agent Trail entries, 2026-11-28 to 2026-12-01, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 4, 5, 6, 7, 8. Read it for an earlier phase's evidence, verdict or decision.)_
 
-<!-- sha256:d3f698dc68a52cb1f7f5c74c596334e525b87d936539ba77b28914c270a191b1 -->
-**2026-11-29T21:23:48.250Z** | @dev | _Agent Trail_
+<!-- sha256:ad38e1b9c17e13b3da02353b8f7c41657e52d809b592aeec0843f74d037dcc08 -->
+**2026-12-01T17:46:44.564Z** | @dev | _Agent Trail_
 
-Phase 2, second cause of the panel defect: apps.env.set runs under services.runtime (the SF-10 PM2 broker lease) and writes through AppEnvironmentStore, both broker calls; a VPS of the Play runs no broker, so 'Salvar .env' still failed with 'app runtime: unavailable' after the routing fix. Fix: apps/core/src/cli/services-factory.ts isolatedRuntimeOptions composes the broker (runtime, IsolatedScriptRunner, AppEnvironmentStore, IsolatedTarExtractor) only when AIOSON_RUNTIME_ENGINE is not docker (F13: the container is the isolation there). PM2 mode unchanged; tests/api/services-composition.test.ts covers both.
+Phase 4 closed; next: phase 5. Decisions not on disk: none
 
-<!-- sha256:91707a57090c713bc3ea0e0b02ffbe3a52ef3a8d0f7c69b976f06f2255f34add -->
-**2026-11-29T21:36:28.435Z** | @dev | _Agent Trail_
+<!-- sha256:67c045c3059b4dfbcc645a0aa6d7da1364898234c8084655111efa4eb4b62090 -->
+**2026-12-01T17:49:15.258Z** | @dev | _Agent Trail_
 
-Phase 2 verified: core vitest tests/docker tests/play-channel tests/play-api tests/operations tests/api/services-composition tests/pm2-wrapper tests/lifecycle 483/483; panel app-origin + deploy-channel-card 27/27; core/panel typecheck clean; rules:check RULES=OK (LOW duplicates left: tiny constants across unrelated modules and standalone bench helpers); ac:test-audit AC-pdvb-02/05/06/22/24/25/30/31/32/34 all covered. Bench on the rebuilt images: build 4/4, install 15/15, publish 17/17 (npm+PostgreSQL with migrations and seed, pnpm, yarn, failing build keeps the version online, project_key_invalid, app_name_conflict, docker kill shows crashed, core restart cuts a publication to failed and frees the lock, probe reaches no socket/platform/other app), panel 7/7 (AC-pdvb-02 inspect 512 MB/journald/unless-stopped/127.0.0.1, journald 7day/100M, panel removal during a publication refused busy, panel restart and saved variable reach the container). Production smoke: browser:run do-play-app-detail.json on the served panel through ssh -L 13003 from this computer, 35/35, AC-pdvb-34 pass in pt-BR and en (badge on list and detail, notice with project label, no deliveries/update card nor publish action, .env editable, Reiniciar through the confirm modal with no error). Compatibility control: apps/hosting 369/371, the 2 failures are pre-existing in unchanged code from 3715a44 (OBS-356255, canal-repositorio).
+Phase 5 preflight: CAP-pdvb-engine/app-image/plan-continuity, AC-pdvb-01/05/40/45/48. Write paths: core lifecycle install/update/deploy/repository-install/restart/resurrect, background worker and app-secret, Docker lifecycle integration, Caddy gateway, core boot/composition, focused tests and Plain OS bench. Baseline: core TypeScript, PM2/install 82/82 and hosting 371/371. Focused Vitest plus channels/reboot/expired-plan on installed VPS release. Controls: per-app network, protected background ingress, desired state on boot, and shared VPS operation lock.
 
-<!-- sha256:9b0321025b794197d281e15e49a5a81d61a965a92b10cfb1d6de8166aad0c3ae -->
-**2026-11-29T21:36:34.821Z** | @dev | _Agent Trail_
+<!-- sha256:a00a3b1fed8d61460788461d4b7138e002df844a35bd89cacb96eb7a462c6799 -->
+**2026-12-01T18:16:31.445Z** | @dev | _Agent Trail_
 
-Phase 2 closed; next: phase 3. Decisions not on disk: Panel actions on an app Do Play had two causes, both docker-mode only: the lifecycle went to PM2 (fixed by routePlayAppsToEngine) and env.set takes a PM2-broker lease and writes through it (fixed by composing the broker only outside docker mode, F13). The bench panel walkthrough needs a host tunnel: scenario panel copies the Play key to dist/bench-release/play-key; then ssh -i that key -p 2222 -N -L 13003:127.0.0.1:3003 root@127.0.0.1 and browser:run --url=http://vps1.localhost:13003 (the account is dono-vps@simulacao.test). Origin badges match 4 apps on the list, so the walkthrough scopes by the loja-pg tile through eval. WSL now has 16 GB; the full chain (build install publish panel) takes about 25 min.
+Phase 5 implementation and automated verification: Docker Catalog and Repository lifecycle, Docker worker engine, boot reconciliation, scoped Caddy queue gateway and isolated core listener. Core TypeScript and 947 focused tests passed (4 skipped), plus PM2 baseline 82 and hosting 371. Full release build hit transient Next Google font failures in panel and portal separately. Bench.6 assembled with a freshly built core, the panel built on the successful retry, and existing unchanged proxy/Auth/portal/DB digests. Fresh Plain OS install in progress against an isolated simulator.
 
-<!-- sha256:728857254e6af037b885572f2a5b4787d1ff171972411ab707e342e1e14c2845 -->
-**2026-11-29T21:42:22.005Z** | @dev | _Agent Trail_
+<!-- sha256:4bc7d821d0e05e9d452b71bf3dba6bfb23be60e608aef2901d3b3cdd81e08882 -->
+**2026-12-01T18:26:22.323Z** | @dev | _Agent Trail_
 
-Phase 3 preflight: CAP-pdvb-domains (AC-pdvb-36, 37), CAP-pdvb-release (AC-pdvb-08, 09), CAP-pdvb-driven-install (AC-pdvb-44); write paths: install-wizard/cloudflare-ranges.ts + dns-probe.ts, caddy/platform-addresses.ts + api/routers/platform-addresses.ts, play-channel/domain.ts + needs wiring, panel DomainConnectFlow/domain-actions + PlatformAddressesCard/platform-address-actions + settings page + i18n, scripts/vps/install-docker-engine.sh pins, docker/vps Dockerfile portal target + auth image, scripts/release/build-release.mjs, .github/workflows/release-vps.yml, vps-bridge-bench --scenario=domain, walkthrough domain-connect.json; focused check: core vitest tests/install-wizard tests/caddy/platform-addresses.test.ts tests/play-api/apps.test.ts + panel vitest domain tests; smoke: bench --scenario=domain + browser:run domain-connect.json on vps1.localhost:13003; external (owner): aioson/play-online-releases public, GHCR public, real VPS + Cloudflare domain for AC-pdvb-08/44 and Pergunta 3.
+Phase 5 first runtime proof on bench.6: driven installer 16/16 (204 s to terminal state, 228 s observed with final probes), channels 14/14. Real Catalog wizard HTTP boundary provisions two probes, PostgreSQL and Redis. Repository begin/finish use a local Git fixture behind GitHub URL rewriting; Projects publishes a checksum-verified artifact and serves v2. Do Play publishes through the SSH tunnel. A 128 MiB worker crashed five times and parked. The tick and outbox reached the app with app auth. Peer outside app subnet and tRPC on port 5182 returned 404. Panel owner login passed via the bench SSH tunnel.
 
-<!-- sha256:4eddae47328e7d35ed514b7244a3616cdf103cfe8cf61d5f4ba5fe08cbc0a37b -->
-**2026-11-30T02:17:01.569Z** | @dev | _Agent Trail_
+<!-- sha256:107a918ccd8a4b948412c9b7cfc77ac59494e3d6ea9ea5201000bb45329a69cc -->
+**2026-12-01T18:38:54.561Z** | @dev | _Agent Trail_
 
-Phase 3 code + bench done, external part pending (see dev-state). Bench build 4/4, install 16/16, panel 7/7, domain 18/18; browser domain-connect.json 31/31; core 407 + release 14 + install 204, panel 63/1257, tsc clean, rules:check OK. Deviations: PM2 install.sh keeps its routes until Phase 7; proxy serves HTTP on :80 instead of redirecting; Auth/portal image swap on --update is Phase 6. Pending (owner): aioson org repos + public GHCR + RELEASES_TOKEN, VPS provider name and reinstall, vps75183.publiccloud.com.br for HTTPS and timed AC-pdvb-44, a Cloudflare domain for Pergunta 3.
+Phase 5 verified for CAP-pdvb-engine, CAP-pdvb-app-image and CAP-pdvb-plan-continuity. The Catalog wizard and Repository/Projects now build and run Docker images through the normal lifecycle. Core composition wires per-app PostgreSQL and Redis, Docker workers, the loopback queue listener and Caddy app-subnet admission, boot recovery, and the VPS lock. Node builds that explicitly bind the app port to loopback are adapted inside the image. Docker exits from an intentional stop are attributed to the container ID, and the API preserves the stored owner-stopped state. Bench.7 passed channels 14/14, reboot 8/8, expired-plan 2/2 and the authenticated browser walkthrough 17/17. The bench confirmed PostgreSQL and Redis through the Catalog domain, Auth restarted, and stopped and crashed states survived. The core and panel were rebuilt and installed by the bench update path, using pinned unchanged auxiliary images. Bench.6 fresh installation 16/16. Core TypeScript passed, 1008 tests passed with 4 skipped, hosting 371/371, panel worker tab 20/20 and RULES=OK. Evidence at .aioson/qa/walkthroughs/play-desktop-vps-bridge/phase-5. GitHub and account expiry were simulated on the disposable bench.
 
-<!-- sha256:027eb6ff21b665f926832e2c4b5fd7f931f0beaea7268a337585ae4ab89d220b -->
-**2026-11-30T07:28:27.893Z** | @dev | _Agent Trail_
+<!-- sha256:10fc32814467e3ac2d262e4645771321474c8dc11f8faf0453e72b56738ca5ef -->
+**2026-12-01T18:38:54.944Z** | @dev | _Agent Trail_
 
-2026-11-30 phase 3 AC-pdvb-08: release v0.1.0-rc.1 published by release-vps.yml (run 46370021896, attempt 2; attempt 1 stopped at the anonymous-image check until the 6 GHCR packages were made public, as designed). Prerelease in aioson/play-online-releases with play-online-manifest.json (schema 1, Ubuntu 22.04/24.04/26.04 + Debian 12), install.sh (sha256 matches, bash -n ok, no CR), images.json; every pinned digest (core, panel, portal, proxy, auth, mariadb) answers 200 without login. Evidence: .aioson/qa/walkthroughs/play-desktop-vps-bridge/release-rc1/. Note: releases/latest 404 until a non-rc release (rc is make_latest=false). Repos moved to org aioson (public). Remaining: reinstall Locaweb VPS, timed real-vps run (AC-pdvb-44), measured-lists.json with provider Locaweb (AC-pdvb-09), Pergunta 3 on online.aioson.com.
+Phase 5 closed; next: phase 6. Decisions not on disk: none
 
-<!-- sha256:de080b848300399db8eef7f60b70c4a14038cff67de5dca9f64c51fa2739c9dc -->
-**2026-11-30T15:12:30.409Z** | @dev | _Agent Trail_
+<!-- sha256:b4b8128abd995b7ace7421430b7418c77262320dad39008a287866fe1e5de6a5 -->
+**2026-12-01T18:40:54.848Z** | @dev | _Agent Trail_
 
-2026-11-30 phase 3 real VPS (Locaweb 200.234.218.14, 1 GB + 1 GB swap partition), rc.1: (1) VPS reset to the pristine 2026-11-29 measurement without reinstalling the OS (real-vps/reset-test-vps.sh; only Ubuntu's own kernel updates differ); measured-lists.json provider = Locaweb (AC-pdvb-09). (2) First install refused 'server not clean' on Ubuntu kernel updates (linux-*-6.8.0-151): fixed in install-docker-engine.sh (dk_kernel_family: a newer ABI of a base kernel family is base); test added; Desktop clean_check.rs still exact-match (OBS-a1b285). (3) Install succeeded 23.4 min (prepare 35s, docker 3m48s, download 15m24s, protect ~3m, account 38s, verify ~30s); platform uses 566/957 MB; GET /status 200 with credential, 401 without. (4) Publish refused resources_low (370 MB free RAM < 600): free swap now counts (owner decision ~1 GB with swap); test added. (5) Cloudflare online.aioson.com orange cloud + Always Use HTTPS: HTTP 301 to https, but /.well-known/acme-challenge/ passes through to the origin (200), so HTTP-01 can work. Next: v0.1.0-rc.2 with both fixes, reset, full timed run (install + publish + domains, AC-pdvb-44) and Pergunta 3. Download step dominates: core image 1.39 GB carries the whole build tree (slimming candidate).
+Phase 6 preflight: CAP-pdvb-self-update / AC-pdvb-27/28 and CAP-pdvb-image-cleanup / AC-pdvb-07. Write paths: existing Play API update request, operation store, VPS host CLI/update units and inlined Docker installer, Docker image cleanup/composition and Plain OS bench. Focused Vitest plus update with matching and changed proxy digest, post-migration rollback and SQLite cleanup on the installed release. Controls: VPS operation lock, credential and manifest verification, two database snapshots, digest-pinned swaps and loopback API continuity.
 
-<!-- sha256:85a63148c9701bef4ccd613c342fa6ce5625a12df619cdbb3be397482d5b8fa9 -->
-**2026-11-30T18:17:44.643Z** | @dev | _Agent Trail_
+<!-- sha256:2c1bf76ee4bc665aae0ba18949657b91d6ed850a8770341edddcb04f1e26ef55 -->
+**2026-12-01T19:05:51.999Z** | @dev | _Agent Trail_
 
-2026-11-30 rc.2 on the real VPS (Locaweb 1 GB, pristine after reset, kernel 6.8.0-151): release-vps v0.1.0-rc.2 green, install.sh sha256 349d862b…, images by digest (evidence release-rc2/). real-vps 8/8 in 23.2 min (prepare 54 s, docker ~3.5 min, download ~13 min, protect ~3 min, account ~1 min, verify). Kernel-update fix and swap fix confirmed live (publish 118 s, no resources_low). real-domain 6/8: the first PUT /apps/notas-pnpm/domain → 503 'Caddy admin unreachable (timeout)' — after the build the VPS had 224 MB in swap, Caddy logged the PUT 4.4 s after the core got it and answered 1 s later, over the 5 s admin timeout. Fix: CADDY_ADMIN_TIMEOUT_MS 10 s (under the Desktop's 12 s for that PUT), test with fake timers (6 s passes, 11 s gives up). Retry of the PUT with --domain-only: HTTPS valid in 16 s. AC-pdvb-44 sum (bench, from launch): 23.2 + 2.0 + 0.3 ≈ 25.5 min ≤ 30, pending rc.3 to remove the retry. Pergunta 3 PASS: online.aioson.com behind the orange cloud + Always Use HTTPS + Full (strict) issued over http-01 in 10 s, edge 200, http 301→https; forced renewal (renewal_window_ratio 0.9999 + proxy restart) renewed in 5.2 s with a new serial, policy restored (release-rc2/pergunta3-renewal.md). Note: direct-domain http:// serves the app (srv0 listens on :80 and :443, so no auto redirect) — recorded, not judged.
+Phase 6 first runtime proof: Plain OS bench.7 → bench.8 used the installed systemd update, retained all app and worker IDs/start times, 1267/1267 operation HTTP probes and 1137/1137 app probes, unchanged proxy. The pre-reusePort release used a temporary loopback-only listener. The first cleanup rehearsal found a generic Docker inspect matching the app network after earlier removal; scoped it to containers and added a regression test. Rebuilt the core for the remaining bench scenarios.
+
+<!-- sha256:b284ba16650f282972d53b5006ed80a0ab8a67331e7e26921d3f2879650de886 -->
+**2026-12-01T19:16:39.745Z** | @dev | _Agent Trail_
+
+Fase 6 verificada para CAP-pdvb-self-update (AC-pdvb-27 e AC-pdvb-28) e CAP-pdvb-image-cleanup (AC-pdvb-07). O instalador, a CLI, as units do systemd e a API do Play trocam a plataforma por digest. A composição do core mantém os apps e workers existentes e agenda a limpeza de imagens e cache sem remover volumes. Bancada Plain OS com releases de build-release.mjs: bench.7 para bench.8 sem troca de proxy 9/9, 1.267 sondagens da operação e 1.137 do app sem falhas. Bench.8 para bench.9 com novo digest do proxy 9/9, 2.259 sondagens da operação sem falhas e interrupção medida de 2.102 ms no app. Rollback bench.10 para bench.9 após alterações nos dois bancos e falha no swap 11/11, 561 sondagens da operação e 503 do app sem falhas, dados e login do Auth restaurados. IDs e horários dos contêineres de apps e workers idênticos nos três ensaios. Limpeza 3/3, duas imagens recentes mantidas, volume SQLite e três registros intactos, 3.000.000 bytes reportados pela tarefa. TypeScript, core 251/251, hosting 371/371, painel 12/12, bash -n, node --check e RULES=OK. Evidências em .aioson/qa/walkthroughs/play-desktop-vps-bridge/phase-6. API da release antiga sem reusePort atravessada com listener temporário em loopback. A imagem Auth da bancada usou o fallback de aplicação de schema que a própria imagem já usa no boot.
+
+<!-- sha256:91036a009a1db44b42655d9d870c759b07715add874bca7ba6d1c2a38f798c02 -->
+**2026-12-01T19:16:40.670Z** | @dev | _Agent Trail_
+
+Phase 6 closed; next: phase 7. Decisions not on disk: none
+
+<!-- sha256:cd818d82e5214ebc34954bd6a5b906902c74f70803098dddfa3733f4b1dc1759 -->
+**2026-12-01T19:19:42.338Z** | @dev | _Agent Trail_
+
+Phase 7 preflight: CAP-pdvb-reconnect, CAP-pdvb-panel-access, CAP-pdvb-driven-install; AC-pdvb-16/29/38/39/47/49; write paths scripts/vps, scripts/install.sh, scripts/uninstall.sh, core panel-internet CLI and Caddy routes, panel middleware and GitHub OAuth, phase 7 tests and bench walkthrough; focused Vitest; packaged Plain OS reconnect, HTTPS, manual install and uninstall plus two SSH tunnels; protect root secrets, gate public routes on TLS and remove only Play resources.
+
+<!-- sha256:a1d6b24db8d5c76950c2c4788ccb33bd6503b7dd38fd86ebe2ff5f4d4d356552 -->
+**2026-12-01T19:48:14.207Z** | @dev | _Agent Trail_
+
+Fase 7 implementada para CAP-pdvb-reconnect, CAP-pdvb-panel-access e CAP-pdvb-driven-install. Bancadas isoladas com release Docker bench.12/13. Reconectar 10/10: chave anterior recusada, credencial anterior 401, nova 200, senha nova confirmada e app sem reinício. Painel por API 6/6 e CLI 6/6: 409 certificate_missing, rota de espera 503, certificado Caddy interno validado na conexão, login 200, firstrun público 404 e fechamento. Instalação sem código 3/3: firstrun 200 pelo SSH e acesso direto ausente. Desinstalação com app e reinstalação com código 8/8: contêineres, redes, imagens, volumes e marcas zerados, nova instalação aceita, firstrun 404. Chromium 19/19: vps1.localhost, vps2.localhost e alias 127.0.0.1 em porta distinta. Evidências em .aioson/qa/walkthroughs/play-desktop-vps-bridge/phase-7 e browser/panel-tunnel-two-vps.json da feature. Core 42 testes focados, painel 55, PM2/ciclo 82 e hospedagem 371. Typechecks e RULES=OK. O instalador mantém os pacotes de host identificados e exige Docker vazio na reinstalação. A prova HTTPS de bancada usa CA interna. Faltam domínio com CA pública e webview compatível: o Play Desktop disponível chama openUrl externo com 127.0.0.1 (OBS-32c690). A auditoria estrita cobre os seis ACs desta fase e ainda aponta lacunas nas fases anteriores.
 
 ## Revision Requests
 

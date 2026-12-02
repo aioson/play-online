@@ -174,6 +174,7 @@ export async function restartAppAction(slug: string): Promise<AppActionState> {
 }
 
 export interface UninstallAppState extends AppActionState {
+  diskLow?: boolean;
   /**
    * banco-do-app (AC-bda-12) — o banco do app não pôde ser apagado, então
    * nada mais foi removido: o app segue instalado, parado, e desinstalar de
@@ -200,6 +201,7 @@ interface UninstallOutcome {
   errorMessage?: string;
   dumpCause?: UninstallAppState['dumpFailed'];
   dumpFiles?: string[];
+  backup_path?: string | null;
 }
 
 
@@ -251,8 +253,11 @@ export async function uninstallAppAction(
     revalidatePath(`/apps/${slug}`);
     return { ok: false, redisNotRemoved: true, errorMessage: result.data.errorMessage ?? '' };
   }
+  if (result.data?.ok === false) {
+    return { ok: false, diskLow: result.data.dumpCause === 'disk_full', errorMessage: result.data.errorMessage ?? '' };
+  }
 
   revalidatePath('/apps');
   revalidatePath(`/apps/${slug}`);
-  redirect(afterUninstallHref(slug, result.data?.dumpFiles));
+  redirect(afterUninstallHref(slug, result.data?.dumpFiles, result.data?.backup_path));
 }

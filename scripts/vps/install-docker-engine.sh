@@ -54,6 +54,9 @@ dk_write_update_units() {
   install -m 0644 "$(dirname "${BASH_SOURCE[0]}")/aioson-play-online-update.path" "$1/aioson-play-online-update.path"
   install -m 0644 "$(dirname "${BASH_SOURCE[0]}")/aioson-play-online-update.service" "$1/aioson-play-online-update.service"
 }
+dk_write_uninstaller() {
+  install -m 0700 "$(dirname "${BASH_SOURCE[0]}")/../uninstall.sh" "$1"
+}
 # @@release-pins:end
 
 # Paths. Overridable only so the unit tests can point them at a scratch tree;
@@ -85,6 +88,8 @@ DK_STATUS_FILE=""
 DK_LOG_FILE=""
 DK_SECRETS_FILE=""
 DK_RESUME_FROM=""
+DK_INSTALLED_BY="play-desktop"
+DK_FIRSTRUN=off
 
 # Held in memory only (§7): never echoed, never an argument of another process.
 DK_PROVISION_TOKEN=""
@@ -173,9 +178,17 @@ dk_drop_secrets_file() {
 # ---------------------------------------------------------------------------
 
 dk_parse_args() {
+  if [[ "$DK_INSTALLED_BY" == manual ]]; then
+    DK_STATUS_FILE="$(dirname "$DK_PROGRESS_DIR")/status.json"
+    DK_PROVISION_TOKEN="${PLAY_PROVISION_TOKEN:-}"
+    unset PLAY_PROVISION_TOKEN
+  fi
   while [[ $# -gt 0 ]]; do
     case "$1" in
-      --driven-by-play) shift ;;
+      --driven-by-play|--manual) shift ;;
+      --provision-token)
+        [[ "$DK_INSTALLED_BY" == manual && -n "${2:-}" ]] || return 2
+        DK_PROVISION_TOKEN="$2"; shift 2 ;;
       --secrets-file) DK_SECRETS_FILE="${2:-}"; shift 2 ;;
       --status-file) DK_STATUS_FILE="${2:-}"; shift 2 ;;
       --log-file) DK_LOG_FILE="${2:-}"; shift 2 ;;
@@ -183,7 +196,8 @@ dk_parse_args() {
       *) printf '[install] unknown argument for a driven install: %s\n' "$1" >&2; return 2 ;;
     esac
   done
-  [[ -n "$DK_SECRETS_FILE" && -n "$DK_STATUS_FILE" && -n "$DK_LOG_FILE" ]] || {
+  if [[ "$DK_INSTALLED_BY" == manual && -n "$DK_SECRETS_FILE" ]]; then return 2; fi
+  [[ "$DK_INSTALLED_BY" == manual || ( -n "$DK_SECRETS_FILE" && -n "$DK_STATUS_FILE" && -n "$DK_LOG_FILE" ) ]] || {
     printf '[install] a driven install needs --secrets-file, --status-file and --log-file\n' >&2
     return 2
   }
@@ -219,11 +233,28 @@ dk_read_secrets() {
       *) dk_fail unknown "secrets file has an unexpected line ($key)" ;;
     esac
   done < "$DK_SECRETS_FILE"
-  if [[ -z "$DK_PROVISION_TOKEN" ]] || (( ${#DK_PROVISION_TOKEN} > 512 )) \
-    || ! [[ "$DK_PROVISION_TOKEN" =~ ^[A-Za-z0-9._~:+/=-]+$ ]]; then
+  dk_validate_provision_token
+  [[ "$DK_API_CREDENTIAL" =~ ^[0-9a-f]{64}$ ]] || dk_fail unknown "PLAY_API_CREDENTIAL is not 64 hex characters"
+}
+
+dk_validate_provision_token() {
+  if (( ${#DK_PROVISION_TOKEN} > 512 )) || ! [[ "$DK_PROVISION_TOKEN" =~ ^[A-Za-z0-9._~:+/=-]+$ ]]; then
     dk_fail provision_token_invalid "the delivery code is missing or malformed"
   fi
-  [[ "$DK_API_CREDENTIAL" =~ ^[0-9a-f]{64}$ ]] || dk_fail unknown "PLAY_API_CREDENTIAL is not 64 hex characters"
+}
+
+dk_apply_install_secrets() {
+  if [[ "$DK_INSTALLED_BY" == manual ]]; then
+    local dir="$DK_ETC_DIR/play-api" tmp
+    install -d -m 0700 "$dir"
+    tmp="$(mktemp "$dir/credential.sha256.XXXXXX")"
+    printf '%s' "$DK_API_CREDENTIAL" | sha256sum | awk '{print $1}' > "$tmp"
+    mv -f "$tmp" "$dir/credential.sha256"
+  else
+    "$DK_HOST_CLI" apply-secrets --secrets-file "$DK_SECRETS_FILE" \
+      || dk_fail unknown "applying the secrets failed"
+    dk_drop_secrets_file
+  fi
 }
 
 # ---------------------------------------------------------------------------
@@ -297,7 +328,12 @@ dk_matches_any() {
   return 1
 }
 
-dk_added() { cat "$DK_PROGRESS_DIR/added-$1" 2>/dev/null || true; }
+dk_added() {
+  cat "$DK_PROGRESS_DIR/added-$1" 2>/dev/null || true
+  if [[ "$1" != ports ]]; then
+    cat "$(dirname "$DK_PROGRESS_DIR")/retained/added-$1" 2>/dev/null || true
+  fi
+}
 
 # The system's own kernel updates (unattended-upgrades installs a new ABI a
 # few days after the VPS is created) carry the version in the package name:
@@ -353,6 +389,13 @@ dk_check_clean() {
 
   if [[ -n "$extra_packages$extra_services$extra_ports$extra_users$extra_cron" ]]; then
     dk_fail unknown "server not clean: packages=[${extra_packages% }] services=[${extra_services% }] ports=[${extra_ports% }] users=[${extra_users% }] cron=[${extra_cron% }]"
+  fi
+  if [[ -d "$(dirname "$DK_PROGRESS_DIR")/retained" && ! -f "$DK_PROGRESS_DIR/baseline-packages" ]]; then
+    local containers volumes networks
+    containers="$(docker ps -aq)"
+    volumes="$(docker volume ls -q)"
+    networks="$(docker network ls --filter type=custom -q)"
+    [[ -z "$containers$volumes$networks" ]] || dk_fail unknown "server not clean: Docker has containers, volumes or custom networks"
   fi
 }
 
@@ -446,9 +489,7 @@ dk_step_prepare() {
   dk_write_host_cli "$DK_HOST_CLI" || dk_fail unknown "could not install $DK_HOST_CLI"
   # §3 item 4: the password, the marked key and the credential hash are
   # applied, and the file is deleted as soon as nothing else needs it.
-  "$DK_HOST_CLI" apply-secrets --secrets-file "$DK_SECRETS_FILE" \
-    || dk_fail unknown "applying the secrets failed"
-  dk_drop_secrets_file
+  dk_apply_install_secrets
   dk_apt update
   dk_apt install --no-install-recommends ca-certificates curl gnupg
 }
@@ -512,8 +553,8 @@ CADDY_STATE_DIR=/data/caddy
 PLAY_RELEASE_VERSION=${DK_PLAY_VERSION}
 PLAY_RELEASE_MANIFEST_URL=${DK_RELEASE_MANIFEST_URL}
 AIOSON_COM_URL=${DK_AIOSON_COM_URL}
-PLAY_INSTALLED_BY=play-desktop
-PLAY_FIRSTRUN=off
+PLAY_INSTALLED_BY=${DK_INSTALLED_BY}
+PLAY_FIRSTRUN=${DK_FIRSTRUN}
 DELIVERY_WEBHOOK_SECRET=${webhook}
 GITHUB_CLIENT_ID=
 GITHUB_CLIENT_SECRET=
@@ -590,6 +631,7 @@ dk_step_download() {
   install -d -m 0700 "$DK_ETC_DIR/play-api"
   dk_write_env
   dk_pin_platform_addresses
+  dk_write_uninstaller "$DK_ROOT/uninstall.sh"
 
   dk_run_platform aioson-db --env-file "$DK_ROOT/db.env" \
     -v aioson-platform-db:/var/lib/mysql "$DK_IMAGE_MARIADB" \
@@ -636,12 +678,16 @@ dk_platform_core() {
 # while the core is swapped) and writes the uploads; nothing else of the state
 # is its business.
 dk_platform_play_api() {
-  dk_run_platform aioson-play-api --env-file "$DK_ROOT/.env" \
+  local image="$1" name="${2:-aioson-play-api}" port="${3:-3004}"
+  dk_run_platform "$name" --env-file "$DK_ROOT/.env" \
+    --label org.aioson.play-api.reuse-port=1 \
+    -e "PLAY_API_PORT=$port" \
+    -e PLAY_API_READY_FILE=/run/play-api-ready \
     -e PLAY_API_CREDENTIAL_FILE=/run/aioson-play-api/credential.sha256 \
     -v "$DK_ETC_DIR/play-api:/run/aioson-play-api:ro" \
     -v "$DK_STATE_DIR/operations:$DK_STATE_DIR/operations:ro" \
     -v "$DK_STATE_DIR/uploads:$DK_STATE_DIR/uploads" \
-    "$1" play-api
+    "$image" play-api
 }
 
 dk_platform_panel() {
@@ -703,9 +749,11 @@ dk_ensure_swap() {
 # The delivery code binds the install to the account. The panel starts on the
 # loopback with the first run off, so the claim is the only way in.
 dk_step_account() {
+  dk_set_env_value PLAY_INSTALLED_BY "$DK_INSTALLED_BY"
+  dk_set_env_value PLAY_FIRSTRUN "$DK_FIRSTRUN"
   dk_platform_panel "$DK_IMAGE_PANEL" || dk_fail unknown "the panel container did not start"
   dk_wait_answer "http://127.0.0.1:3003/login" || dk_fail health_failed "the panel did not answer on 127.0.0.1:3003"
-  dk_claim_provision_token
+  if [[ "$DK_FIRSTRUN" == off ]]; then dk_claim_provision_token; fi
 }
 
 # Maps the panel's /api/provision answer to the §6 codes.
@@ -734,7 +782,7 @@ dk_claim_provision_token() {
 # The Play API answers through its credential, the panel answers, and the
 # final mark (§2) carries the owner the API reports.
 dk_step_verify() {
-  local out code owner
+  local out code owner kind
   dk_wait_http "http://127.0.0.1:5181/health" || dk_fail health_failed "the core does not answer"
   out="$(mktemp)"
   chmod 0600 "$out"
@@ -750,17 +798,23 @@ dk_step_verify() {
   owner="$(sed -n 's/.*"owner_user_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$out")"
   rm -f "$out"
   [[ "$code" == "200" ]] || dk_fail health_failed "the Play API answered $code to GET /status"
-  [[ -n "$owner" ]] || dk_fail health_failed "the Play API reports no owner"
+  [[ -n "$owner" || "$DK_FIRSTRUN" == on ]] || dk_fail health_failed "the Play API reports no owner"
+  dk_record_added
+  install -d -m 0700 "$DK_STATE_DIR/host-footprint"
+  for kind in packages services users cron; do
+    install -m 0600 "$DK_PROGRESS_DIR/added-$kind" "$DK_STATE_DIR/host-footprint/added-$kind"
+  done
   dk_write_final_mark "$owner"
 }
 
 dk_write_final_mark() {
-  local owner="$1" tmp
+  local owner="$1" tmp owner_json=null
+  if [[ -n "$owner" ]]; then owner_json="\"${owner//\"/}\""; fi
   mkdir -p "$DK_ETC_DIR"
   chmod 0755 "$DK_ETC_DIR"
   tmp="$(mktemp "$DK_ETC_DIR/install.json.XXXXXX")"
-  printf '{"schema":1,"installation_id":"%s","owner_user_id":"%s","version":"%s","installed_at":"%s","installed_by":"play-desktop"}\n' \
-    "$(dk_uuid)" "${owner//\"/}" "$DK_PLAY_VERSION" "$(dk_now)" > "$tmp"
+  printf '{"schema":1,"installation_id":"%s","owner_user_id":%s,"version":"%s","installed_at":"%s","installed_by":"%s"}\n' \
+    "$(dk_uuid)" "$owner_json" "$DK_PLAY_VERSION" "$(dk_now)" "$DK_INSTALLED_BY" > "$tmp"
   chmod 0600 "$tmp"
   mv -f "$tmp" "$DK_ETC_DIR/install.json"
   rm -f "$DK_ETC_DIR/install-incomplete.json"
@@ -789,13 +843,13 @@ dk_run_step() {
 
 dk_main() {
   dk_parse_args "$@" || exit 2
-  dk_open_log
+  if [[ -n "$DK_LOG_FILE" ]]; then dk_open_log; fi
   DK_RUN_ID="$(dk_uuid)"
   DK_STARTED_AT="$(dk_now)"
   set -E
   trap 'dk_on_unexpected $? $LINENO' ERR
   umask 077
-  dk_log "driven install ${DK_PLAY_VERSION:-<unassembled>} (run ${DK_RUN_ID})"
+  dk_log "install ${DK_INSTALLED_BY}: ${DK_PLAY_VERSION:-<unassembled>} (run ${DK_RUN_ID})"
 
   [[ -n "$DK_PLAY_VERSION" && -n "$DK_IMAGE_CORE" ]] \
     || dk_fail unknown "this installer was not assembled by build-release (no version, no image)"
@@ -824,23 +878,38 @@ dk_main() {
   dk_status_write running
 
   DK_CURRENT="$start"
-  dk_read_secrets
+  if [[ "$DK_INSTALLED_BY" == manual ]]; then
+    if [[ -n "$DK_PROVISION_TOKEN" ]]; then dk_validate_provision_token; else DK_FIRSTRUN=on; fi
+    DK_API_CREDENTIAL="$(dk_random_hex 32)"
+  else
+    dk_read_secrets
+  fi
   if (( start > 0 )); then
     # A resume applies the secrets again: the Play wrote them again (F14).
     dk_read_os
-    "$DK_HOST_CLI" apply-secrets --secrets-file "$DK_SECRETS_FILE" \
-      || dk_fail unknown "applying the secrets failed"
-    dk_drop_secrets_file
+    dk_apply_install_secrets
   fi
 
   for (( i = start; i < ${#DK_STEP_IDS[@]}; i++ )); do
     dk_run_step "$i"
   done
 
-  rm -rf "$DK_PROGRESS_DIR"
+  rm -rf "$DK_PROGRESS_DIR" "$(dirname "$DK_PROGRESS_DIR")/retained"
   trap - ERR
   dk_status_write succeeded
-  dk_log "driven install succeeded"
+  dk_log "install succeeded"
+  if [[ "$DK_INSTALLED_BY" == manual ]]; then dk_print_manual_access; fi
+}
+
+dk_print_manual_access() {
+  local server path=login
+  read -r _ _ server _ <<< "${SSH_CONNECTION:-}"
+  if [[ -z "$server" ]]; then server="$(hostname -I | awk '{print $1}')"; fi
+  if [[ "$DK_FIRSTRUN" == on ]]; then path=firstrun; fi
+  printf '\nNo seu computador, abra o túnel SSH:\n'
+  printf '  ssh -N -L 127.0.0.1:3003:127.0.0.1:3003 %q\n' "${SUDO_USER:-root}@${server:-$(hostname)}"
+  printf 'Abra http://localhost:3003/%s no navegador.\n' "$path"
+  printf 'Para desinstalar, execute sudo bash %q.\n' "$DK_ROOT/uninstall.sh"
 }
 
 # ---------------------------------------------------------------------------
@@ -928,33 +997,238 @@ DK_UPDATE_FROM_PANEL=""
 DK_UPDATE_FROM_PROXY=""
 DK_UPDATE_FROM_AUTH_IMAGE=""
 DK_UPDATE_FROM_PORTAL_IMAGE=""
-DK_UPDATE_DUMP=""
+DK_UPDATE_WORK=""
+DK_UPDATE_QUIESCED=0
+DK_UPDATE_MIGRATED=0
+DK_UPDATE_STEP=download
+DK_UPDATE_COMMITTED=0
+DK_UPDATE_HOST_CHANGED=0
+DK_UPDATE_API_REDIRECT=0
 
-dk_update_fail() {
-  local step="$1" detail="$2"
-  dk_log "update ERROR at $step: $detail"
-  dk_op step "$DK_UPDATE_OP" "$step" failed update_failed_rolled_back || true
-  dk_op finish "$DK_UPDATE_OP" failed update_failed_rolled_back \
-    "{\"rolled_back\": true, \"version\": \"$DK_UPDATE_FROM_VERSION\"}" || true
-  exit 1
+dk_update_host_files() {
+  printf '%s\n' "$DK_HOST_CLI" "$DK_SYSTEMD_DIR/aioson-play-online-update.path" \
+    "$DK_SYSTEMD_DIR/aioson-play-online-update.service" "$DK_ETC_DIR/install.json" \
+    "$DK_ROOT/uninstall.sh" \
+    "$DK_SYSROOT/etc/fail2ban/jail.d/aioson-play-online.conf" "$DK_SYSROOT/etc/apt/apt.conf.d/20auto-upgrades"
 }
 
-# BR-pdvb-11: the copy of the platform database back, and the previous images.
-dk_update_rollback() {
-  local step="$1" detail="$2"
-  dk_log "update rolling back after $step: $detail"
-  dk_set_env_value PLAY_RELEASE_VERSION "$DK_UPDATE_FROM_VERSION"
-  dk_set_env_value PLAY_IMAGE_AUTH "$DK_UPDATE_FROM_AUTH_IMAGE"
-  dk_set_env_value PLAY_IMAGE_PORTAL "$DK_UPDATE_FROM_PORTAL_IMAGE"
-  if [[ -n "$DK_UPDATE_DUMP" && -s "$DK_UPDATE_DUMP" ]]; then
-    docker exec -i -e MYSQL_PWD="$(sed -n 's/^MARIADB_ROOT_PASSWORD=//p' "$DK_ROOT/db.env")" aioson-db \
-      mariadb -uroot < "$DK_UPDATE_DUMP" || dk_log "the copy of the platform database did not go back"
+dk_update_save_host() {
+  local file index=0
+  mkdir "$DK_UPDATE_WORK/host" || return 1
+  while IFS= read -r file; do
+    if [[ -f "$file" ]]; then cp -p "$file" "$DK_UPDATE_WORK/host/$index" || return 1; fi
+    index=$((index + 1))
+  done < <(dk_update_host_files)
+}
+
+dk_update_restore_host() {
+  local file index=0 restart=0
+  while IFS= read -r file; do
+    if [[ -f "$DK_UPDATE_WORK/host/$index" ]]; then
+      if [[ "$file" == */fail2ban/* ]] && ! cmp -s "$file" "$DK_UPDATE_WORK/host/$index"; then restart=1; fi
+      cp -p "$DK_UPDATE_WORK/host/$index" "$file" || return 1
+    else
+      rm -f -- "$file" || return 1
+    fi
+    index=$((index + 1))
+  done < <(dk_update_host_files)
+  systemctl daemon-reload || return 1
+  if (( restart )); then systemctl restart fail2ban || return 1; fi
+}
+
+dk_update_write_host() {
+  dk_write_host_cli "$DK_HOST_CLI.next"
+  mv -f "$DK_HOST_CLI.next" "$DK_HOST_CLI"
+  dk_write_uninstaller "$DK_ROOT/uninstall.sh.next"
+  mv -f "$DK_ROOT/uninstall.sh.next" "$DK_ROOT/uninstall.sh"
+  dk_write_update_units "$DK_SYSTEMD_DIR"
+  systemctl daemon-reload
+  local jail="$DK_SYSROOT/etc/fail2ban/jail.d/aioson-play-online.conf"
+  local unattended="$DK_SYSROOT/etc/apt/apt.conf.d/20auto-upgrades"
+  if [[ -f "$jail" ]] && ! cmp -s "$jail" <(dk_fail2ban_jail); then
+    dk_fail2ban_jail > "$jail"
+    systemctl restart fail2ban
   fi
-  [[ -n "$DK_UPDATE_FROM_PROXY" && "$(dk_image_of aioson-proxy)" != "$DK_UPDATE_FROM_PROXY" ]] && dk_platform_proxy "$DK_UPDATE_FROM_PROXY"
-  [[ -n "$DK_UPDATE_FROM_CORE" ]] && dk_platform_core "$DK_UPDATE_FROM_CORE"
-  [[ -n "$DK_UPDATE_FROM_PANEL" ]] && dk_platform_panel "$DK_UPDATE_FROM_PANEL"
-  [[ -n "$DK_UPDATE_FROM_CORE" ]] && dk_platform_play_api "$DK_UPDATE_FROM_CORE"
-  dk_update_fail "$step" "$detail"
+  if [[ -f "$unattended" ]]; then dk_unattended_upgrades > "$unattended"; fi
+  local mark="$DK_ETC_DIR/install.json"
+  if [[ -f "$mark" ]]; then
+    python3 - "$mark" "$DK_PLAY_VERSION" <<'PY'
+import json, os, sys, tempfile
+path, version = sys.argv[1:]
+with open(path) as handle:
+    mark = json.load(handle)
+mark["version"] = version
+fd, temporary = tempfile.mkstemp(dir=os.path.dirname(path))
+with os.fdopen(fd, "w") as handle:
+    json.dump(mark, handle)
+    handle.write("\n")
+os.replace(temporary, path)
+PY
+  fi
+}
+
+dk_update_db() {
+  local password
+  password="$(sed -n 's/^MARIADB_ROOT_PASSWORD=//p' "$DK_ROOT/db.env")"
+  [[ -n "$password" ]] || return 1
+  MYSQL_PWD="$password" docker exec -i -e MYSQL_PWD aioson-db "$@"
+}
+
+dk_update_capture_service() {
+  local service="$1" fields="$2" name="aioson-$1"
+  [[ "$(docker inspect --format '{{.State.Running}}' "$name" 2>/dev/null)" == true ]] || return 0
+  docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$name" |
+    awk -F= -v fields="$fields" '$1 ~ ("^(" fields ")$")' > "$DK_UPDATE_WORK/$service.env"
+  touch "$DK_UPDATE_WORK/$service.running"
+}
+
+dk_update_optional_service() {
+  local service="$1" image="$2"
+  [[ -f "$DK_UPDATE_WORK/$service.running" ]] || return 0
+  dk_run_platform "aioson-$service" --env-file "$DK_UPDATE_WORK/$service.env" "$image"
+}
+
+dk_update_wait_api() {
+  local container="$1" attempt
+  for ((attempt=0; attempt<DK_HEALTH_TIMEOUT; attempt++)); do
+    docker exec "$container" test -f /run/play-api-ready >/dev/null 2>&1 && return 0
+    sleep 1
+  done
+  return 1
+}
+
+dk_update_api_redirect() {
+  iptables -t nat "$1" OUTPUT -o lo -d 127.0.0.1/32 -p tcp --dport 3004 \
+    -m comment --comment aioson-play-api-upgrade -j REDIRECT --to-ports 3005
+}
+
+dk_update_play_api() {
+  local image="$1" candidate=aioson-play-api-next outgoing=aioson-play-api-previous
+  if [[ "$(dk_image_of aioson-play-api)" == "$image" ]]; then return 0; fi
+  if [[ "$(docker inspect --format '{{index .Config.Labels "org.aioson.play-api.reuse-port"}}' aioson-play-api)" != 1 ]]; then
+    # Releases installed before the shared listener cannot join a reusePort
+    # group. Bridge just that upgrade using another loopback listener.
+    dk_platform_play_api "$image" aioson-play-api-bridge 3005 || return 1
+    dk_update_wait_api aioson-play-api-bridge || return 1
+    dk_update_api_redirect -I || return 1
+    DK_UPDATE_API_REDIRECT=1
+    docker stop -t 15 aioson-play-api >/dev/null || return 1
+  fi
+  dk_platform_play_api "$image" "$candidate" || return 1
+  dk_update_wait_api "$candidate" || return 1
+  docker rename aioson-play-api "$outgoing" || return 1
+  if ! docker rename "$candidate" aioson-play-api; then
+    docker rename "$outgoing" aioson-play-api || true
+    return 1
+  fi
+  if (( DK_UPDATE_API_REDIRECT )); then
+    dk_update_api_redirect -D || return 1
+    DK_UPDATE_API_REDIRECT=0
+  fi
+}
+
+dk_update_drop_api_bridge() {
+  if (( DK_UPDATE_API_REDIRECT )); then
+    dk_update_api_redirect -D || return 1
+    DK_UPDATE_API_REDIRECT=0
+  fi
+  docker rm -f aioson-play-api-bridge >/dev/null 2>&1 || true
+}
+
+dk_update_restore_play_api() {
+  if [[ -n "$(dk_image_of aioson-play-api-bridge)" ]] && (( ! DK_UPDATE_API_REDIRECT )); then
+    if [[ -n "$(dk_image_of aioson-play-api-previous)" ]]; then
+      dk_update_api_redirect -I || return 1
+      DK_UPDATE_API_REDIRECT=1
+    fi
+  fi
+  if [[ -n "$(dk_image_of aioson-play-api-previous)" ]]; then
+    docker rename aioson-play-api aioson-play-api-next || return 1
+    docker rename aioson-play-api-previous aioson-play-api || return 1
+  fi
+  if (( DK_UPDATE_API_REDIRECT )); then docker stop -t 15 aioson-play-api-next >/dev/null 2>&1 || true; fi
+  docker start aioson-play-api >/dev/null || return 1
+  if (( DK_UPDATE_API_REDIRECT )); then
+    local attempt
+    for ((attempt=0; attempt<DK_HEALTH_TIMEOUT; attempt++)); do
+      if [[ -n "$(ss -H -ltn 'sport = :3004')" ]]; then break; fi
+      sleep 1
+    done
+    if (( attempt == DK_HEALTH_TIMEOUT )); then return 1; fi
+  fi
+  dk_update_drop_api_bridge || return 1
+  docker rm -f aioson-play-api-next >/dev/null 2>&1 || true
+}
+
+dk_update_stop_services() {
+  local name
+  for name in aioson-panel aioson-core aioson-auth aioson-portal; do
+    if [[ "$(docker inspect --format '{{.State.Running}}' "$name" 2>/dev/null)" == true ]]; then
+      docker stop -t 15 "$name" >/dev/null || return 1
+    fi
+  done
+}
+
+dk_update_restore_service() {
+  local service="$1" image="$2" name="aioson-$1"
+  [[ -n "$image" ]] || return 0
+  if [[ "$service" == auth || "$service" == portal ]] && [[ ! -f "$DK_UPDATE_WORK/$service.running" ]]; then return 0; fi
+  if [[ "$(dk_image_of "$name")" == "$image" ]]; then
+    docker start "$name" >/dev/null
+  elif [[ "$service" == auth || "$service" == portal ]]; then
+    dk_update_optional_service "$service" "$image"
+  else
+    "dk_platform_$service" "$image"
+  fi
+}
+
+dk_update_check_services() {
+  dk_wait_http "http://127.0.0.1:5181/health" &&
+    dk_wait_http "http://127.0.0.1:3003/login" &&
+    dk_wait_answer "http://127.0.0.1:3004/api/play-desktop/v1/status" &&
+    curl -fsS --unix-socket "$DK_CADDY_RUN_DIR/admin.sock" --max-time 5 http://127.0.0.1/config/ -o /dev/null || return 1
+  if [[ -f "$DK_UPDATE_WORK/auth.running" ]]; then dk_wait_http "http://127.0.0.1:3001/health" || return 1; fi
+  if [[ -f "$DK_UPDATE_WORK/portal.running" ]]; then dk_wait_http "http://127.0.0.1:3100/" || return 1; fi
+}
+
+# BR-pdvb-11: restore both databases before bringing back their writers.
+dk_update_exit() {
+  local status="$1" restored=true code=update_failed_rolled_back
+  trap - EXIT INT TERM
+  if (( DK_UPDATE_COMMITTED )); then
+    rm -rf -- "$DK_UPDATE_WORK"
+    return
+  fi
+  set +e
+  dk_log "update failed at $DK_UPDATE_STEP (exit $status)"
+  if (( DK_UPDATE_MIGRATED )); then
+    dk_update_stop_services || restored=false
+    dk_update_db mariadb -uroot < "$DK_UPDATE_WORK/platform.sql" || restored=false
+  fi
+  if (( DK_UPDATE_QUIESCED )); then
+    cp -p "$DK_UPDATE_WORK/platform.env" "$DK_ROOT/.env" || restored=false
+    if [[ "$(dk_image_of aioson-proxy)" != "$DK_UPDATE_FROM_PROXY" ]]; then
+      dk_platform_proxy "$DK_UPDATE_FROM_PROXY" || restored=false
+    fi
+    dk_update_restore_service core "$DK_UPDATE_FROM_CORE" || restored=false
+    dk_update_restore_service panel "$DK_UPDATE_FROM_PANEL" || restored=false
+    dk_update_restore_service auth "$DK_UPDATE_FROM_AUTH_IMAGE" || restored=false
+    dk_update_restore_service portal "$DK_UPDATE_FROM_PORTAL_IMAGE" || restored=false
+    dk_update_restore_play_api || restored=false
+    dk_update_check_services || restored=false
+  fi
+  if (( DK_UPDATE_HOST_CHANGED )); then dk_update_restore_host || restored=false; fi
+  if (( DK_UPDATE_HOST_CHANGED )); then dk_update_restore_host || restored=false; fi
+  if [[ "$restored" == true ]]; then
+    [[ -z "$DK_UPDATE_WORK" ]] || rm -rf -- "$DK_UPDATE_WORK"
+  else
+    code=unknown
+    dk_log "rollback incomplete; backups retained at $DK_UPDATE_WORK"
+  fi
+  dk_op step "$DK_UPDATE_OP" "$DK_UPDATE_STEP" failed "$code"
+  dk_op finish "$DK_UPDATE_OP" failed "$code" \
+    "{\"rolled_back\": $restored, \"version\": \"$DK_UPDATE_FROM_VERSION\"}"
+  exit 1
 }
 
 dk_update_main() {
@@ -969,57 +1243,80 @@ dk_update_main() {
   install -m 0600 /dev/null "$DK_LOG_FILE" 2>/dev/null || true
   exec >>"$DK_LOG_FILE" 2>&1
   DK_UPDATE_FROM_VERSION="$(dk_env_value PLAY_RELEASE_VERSION)"
+  trap 'dk_update_exit "$?"' EXIT
+  trap 'exit 1' INT TERM
   DK_UPDATE_FROM_CORE="$(dk_image_of aioson-core)"
   DK_UPDATE_FROM_PANEL="$(dk_image_of aioson-panel)"
   DK_UPDATE_FROM_PROXY="$(dk_image_of aioson-proxy)"
-  DK_UPDATE_FROM_AUTH_IMAGE="$(dk_env_value PLAY_IMAGE_AUTH)"
-  DK_UPDATE_FROM_PORTAL_IMAGE="$(dk_env_value PLAY_IMAGE_PORTAL)"
+  DK_UPDATE_FROM_AUTH_IMAGE="$(dk_image_of aioson-auth)"
+  DK_UPDATE_FROM_PORTAL_IMAGE="$(dk_image_of aioson-portal)"
   dk_log "update from $DK_UPDATE_FROM_VERSION to $DK_PLAY_VERSION (operation $DK_UPDATE_OP)"
 
   dk_op step "$DK_UPDATE_OP" download running
   local image
   for image in "$DK_IMAGE_CORE" "$DK_IMAGE_PANEL" "$DK_IMAGE_PROXY"; do
-    docker pull -q "$image" >/dev/null || dk_update_fail download "could not pull $image"
+    docker pull -q "$image" >/dev/null
   done
+  if [[ -n "$DK_UPDATE_FROM_AUTH_IMAGE" || -f "$DK_ROOT/auth.env" ]]; then docker pull -q "$DK_IMAGE_AUTH" >/dev/null; fi
+  if [[ -n "$DK_UPDATE_FROM_PORTAL_IMAGE" ]]; then docker pull -q "$DK_IMAGE_PORTAL" >/dev/null; fi
   dk_op step "$DK_UPDATE_OP" download done
 
+  DK_UPDATE_STEP=backup
   dk_op step "$DK_UPDATE_OP" backup running
-  install -d -m 0700 "$DK_STATE_DIR/backups"
-  DK_UPDATE_DUMP="$DK_STATE_DIR/backups/update-$DK_UPDATE_OP.sql"
-  docker exec -e MYSQL_PWD="$(sed -n 's/^MARIADB_ROOT_PASSWORD=//p' "$DK_ROOT/db.env")" aioson-db \
-    mariadb-dump -uroot --all-databases --single-transaction --routines > "$DK_UPDATE_DUMP" \
-    || { DK_UPDATE_DUMP=""; dk_update_fail backup "the platform database could not be copied"; }
-  chmod 0600 "$DK_UPDATE_DUMP"
+  mkdir -p "$DK_STATE_DIR/backups"
+  DK_UPDATE_WORK="$(mktemp -d "$DK_STATE_DIR/backups/update-$DK_UPDATE_OP.XXXXXX")"
+  cp -p "$DK_ROOT/.env" "$DK_UPDATE_WORK/platform.env"
+  dk_update_save_host
+  dk_update_capture_service auth 'NODE_ENV|DATABASE_PROVIDER|AUTH_DATABASE_PROVIDER|DATABASE_URL|JWT_SECRET|MASTER_KEY|AUTH_MANAGED_BY|AUTH_SETUP_TOKEN_HASH|PORT|LISTEN_HOST|ALLOWED_ORIGINS|AIOSON_PLAY_ID|AIOSON_OWNER_ID'
+  dk_update_capture_service portal 'DATABASE_URL|PORT|HOSTNAME|PLAY_ONLINE_DOMAIN|PORTAL_BINDING_ID|AIOSON_AUTH_URL'
+  DK_UPDATE_QUIESCED=1
+  dk_update_stop_services
+  local databases=(aioson_play_online) auth_database
+  auth_database="$(dk_update_db mariadb -uroot -Nse "SELECT SCHEMA_NAME FROM INFORMATION_SCHEMA.SCHEMATA WHERE SCHEMA_NAME='aioson_auth'")"
+  if [[ "$auth_database" == aioson_auth ]]; then databases+=(aioson_auth); fi
+  dk_update_db mariadb-dump -uroot --single-transaction --routines --events --add-drop-database \
+    --databases "${databases[@]}" > "$DK_UPDATE_WORK/platform.sql"
+  [[ -s "$DK_UPDATE_WORK/platform.sql" ]] || exit 1
   dk_op step "$DK_UPDATE_OP" backup done
 
+  DK_UPDATE_STEP=migrate
   dk_op step "$DK_UPDATE_OP" migrate running
+  DK_UPDATE_MIGRATED=1
   docker run --rm --network host --log-driver journald --env-file "$DK_ROOT/.env" "$DK_IMAGE_CORE" migrate \
-    || dk_update_rollback migrate "the migrations of the new version failed"
-  [[ "${DK_UPDATE_FORCE_FAIL:-}" == "after-migrate" ]] && dk_update_rollback migrate "forced failure after the migrations (bench)"
+    || exit 1
+  if [[ "$auth_database" == aioson_auth && -f "$DK_ROOT/auth.env" ]]; then
+    docker run --rm --network host --log-driver journald --env-file "$DK_ROOT/auth.env" "$DK_IMAGE_AUTH" \
+      sh -ec 'npm run db:build-schema >/dev/null && (npx prisma migrate deploy || npx prisma db push --skip-generate)'
+  fi
   dk_op step "$DK_UPDATE_OP" migrate done
 
+  DK_UPDATE_STEP=swap
   dk_op step "$DK_UPDATE_OP" swap running
-  dk_write_host_cli "$DK_HOST_CLI"
-  dk_write_update_units "$DK_SYSTEMD_DIR"
   dk_set_env_value PLAY_RELEASE_VERSION "$DK_PLAY_VERSION"
+  dk_set_env_value PLAY_RELEASE_MANIFEST_URL "$DK_RELEASE_MANIFEST_URL"
   dk_pin_platform_addresses
   # The proxy only when its image changed: its swap is the one moment the sites blink.
-  if [[ "$DK_IMAGE_PROXY" != "$DK_UPDATE_FROM_PROXY" ]]; then
-    dk_platform_proxy "$DK_IMAGE_PROXY" || dk_update_rollback swap "the new proxy did not start"
-  fi
-  dk_platform_core "$DK_IMAGE_CORE" || dk_update_rollback swap "the new core did not start"
-  dk_platform_panel "$DK_IMAGE_PANEL" || dk_update_rollback swap "the new panel did not start"
+  if [[ "${DK_IMAGE_PROXY##*@}" != "${DK_UPDATE_FROM_PROXY##*@}" ]]; then dk_platform_proxy "$DK_IMAGE_PROXY"; fi
+  dk_platform_core "$DK_IMAGE_CORE"
+  dk_platform_panel "$DK_IMAGE_PANEL"
+  dk_update_optional_service auth "$DK_IMAGE_AUTH"
+  dk_update_optional_service portal "$DK_IMAGE_PORTAL"
   # The Play API last: it answered GET /operations through the whole swap.
-  dk_platform_play_api "$DK_IMAGE_CORE" || dk_update_rollback swap "the new Play API did not start"
+  dk_update_play_api "$DK_IMAGE_CORE"
   dk_op step "$DK_UPDATE_OP" swap done
 
+  DK_UPDATE_STEP=verify
   dk_op step "$DK_UPDATE_OP" verify running
-  dk_wait_http "http://127.0.0.1:5181/health" || dk_update_rollback verify "the new core did not answer"
-  dk_wait_answer "http://127.0.0.1:3003/login" || dk_update_rollback verify "the new panel did not answer"
-  dk_wait_answer "http://127.0.0.1:3004/api/play-desktop/v1/status" || dk_update_rollback verify "the new Play API did not answer"
+  dk_update_check_services
+  DK_UPDATE_HOST_CHANGED=1
+  dk_update_write_host
+  if [[ -n "$(dk_image_of aioson-play-api-previous)" ]]; then docker stop -t 15 aioson-play-api-previous >/dev/null; fi
   dk_op step "$DK_UPDATE_OP" verify done
   dk_op finish "$DK_UPDATE_OP" succeeded - "{\"version\": \"$DK_PLAY_VERSION\", \"rolled_back\": false}"
+  DK_UPDATE_COMMITTED=1
   dk_log "update to $DK_PLAY_VERSION succeeded"
+  docker rm aioson-play-api-previous >/dev/null 2>&1 || true
+  dk_update_drop_api_bridge
 }
 
 if [[ " $* " == *" --update "* ]]; then
@@ -1035,3 +1332,6 @@ fi
 if [[ "${AIOSON_INSTALL_LIB:-}" == "1" ]]; then
   return 0 2>/dev/null || exit 0
 fi
+DK_INSTALLED_BY=manual
+dk_main "$@"
+exit 0

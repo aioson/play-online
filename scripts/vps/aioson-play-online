@@ -14,6 +14,9 @@
 #       and the reserve password, deletes the file and prints one line
 #       {"ok":true,"owner_user_id":"..."}. Nothing is reinstalled, no app stops.
 #
+#   aioson-play-online panel-internet open <host> | panel-internet close
+#       Abre ou fecha o painel na internet. A abertura exige um certificado HTTPS.
+#
 #   aioson-play-online self-update --request <path>
 #       Runs the update the Play asked through the Play API (POST /update): the
 #       manifest again, the installer of that version checked by its sha256,
@@ -80,7 +83,7 @@ apply_key() {
   install -d -m 0700 "$AIOSON_SSH_DIR"
   [[ -f "$keys" ]] || install -m 0600 /dev/null "$keys"
   tmp="$(mktemp "$keys.XXXXXX")"
-  grep -v ' aioson-play-desktop:' "$keys" > "$tmp" || true
+  awk '$0 !~ /^ssh-ed25519 [^[:space:]]+ aioson-play-desktop:[^[:space:]]+$/ { print }' "$keys" > "$tmp"
   printf '%s\n' "$SECRET_KEY" >> "$tmp"
   chmod 0600 "$tmp"
   mv -f "$tmp" "$keys"
@@ -130,19 +133,22 @@ cmd_reconnect() {
   done
   [[ -n "$file" ]] || die "reconnect needs --secrets-file" 2
   owner="$(mark_owner)" || true
-  if [[ -z "$owner" ]]; then
+  if [[ -z "$owner" || "$owner" =~ [[:cntrl:]\\] ]]; then
     rm -f -- "$file"
     printf '{"ok":false,"code":"unknown","detail":"this VPS has no Play Online mark"}\n'
     exit 1
   fi
-  # The key and the credential first: once they are swapped, the previous
-  # computer is out even if the password step fails.
   read_secrets_file "$file"
+  rm -f -- "$file"
+  # Change the reserve password before replacing either working credential.
+  apply_password
   apply_key
   apply_credential
-  apply_password
-  rm -f -- "$file"
   printf '{"ok":true,"owner_user_id":"%s"}\n' "$owner"
+}
+
+cmd_panel_internet() {
+  exec docker exec -w /opt/aioson/play-online-src/apps/core aioson-core node dist/cli/index.js panel-internet "$@"
 }
 
 # --- self-update (Phase 6, CAP-pdvb-self-update) ---------------------------
@@ -213,22 +219,29 @@ cmd_self_update() {
   op="$(json_field "$request" operation_id)"
   version="$(json_field "$request" version)"
   from="$(json_field "$request" from_version)"
-  url="$(json_field "$request" manifest_url)"
-  [[ -n "$url" ]] || url="$(sed -n 's/^PLAY_RELEASE_MANIFEST_URL=//p' "$AIOSON_ROOT/.env" | head -n 1)"
+  url="$(sed -n 's/^PLAY_RELEASE_MANIFEST_URL=//p' "$AIOSON_ROOT/.env" | head -n 1)"
   rm -f -- "$request"
-  [[ "$op" =~ ^[a-z0-9-]{8,64}$ && -n "$version" && -n "$url" ]] || die "the update request is incomplete"
-  dir="$AIOSON_STATE_DIR/update"
-  install -d -m 0750 "$dir"
-  manifest="$dir/manifest-$op.json"
+  [[ "$op" =~ ^[a-z0-9-]{8,64}$ ]] || die "the update request has no valid operation ID"
+  if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9.+-]+)?$ || -z "$url" ]]; then
+    op_fail_before_install "$op" unknown "$from"
+    die "the update request is incomplete"
+  fi
+  dir="$(mktemp -d "$AIOSON_STATE_DIR/update/download.XXXXXX")"
+  trap "$(printf 'rm -rf -- %q' "$dir")" EXIT
+  manifest="$dir/manifest.json"
   if ! curl -fsSL --max-time 60 -o "$manifest" "$url"; then
     op_fail_before_install "$op" network_unreachable "$from"; die "the release manifest did not download"
   fi
-  if [[ "$(json_field "$manifest" version)" != "$version" ]]; then
+  if [[ "$(json_field "$manifest" schema 2>/dev/null)" != 1 || "$(json_field "$manifest" version)" != "$version" ]]; then
     op_fail_before_install "$op" update_failed_rolled_back "$from"; die "the manifest no longer offers $version"
   fi
   installer_url="$(json_field "$manifest" installer.url)"
   expected="$(json_field "$manifest" installer.sha256)"
-  installer="$dir/install-$version.sh"
+  if [[ ! "$installer_url" =~ ^https?:// || ! "$expected" =~ ^[a-f0-9]{64}$ ]]; then
+    op_fail_before_install "$op" installer_checksum_mismatch "$from"
+    die "the manifest has no valid installer"
+  fi
+  installer="$dir/install.sh"
   if ! curl -fsSL --max-time 300 -o "$installer" "$installer_url"; then
     op_fail_before_install "$op" network_unreachable "$from"; die "the installer of $version did not download"
   fi
@@ -246,6 +259,7 @@ main() {
   case "$command" in
     apply-secrets) cmd_apply_secrets "$@" ;;
     reconnect) cmd_reconnect "$@" ;;
+    panel-internet) cmd_panel_internet "$@" ;;
     self-update) cmd_self_update "$@" ;;
     -h|--help|help|'') usage ;;
     *) die "unknown command: $command" 2 ;;

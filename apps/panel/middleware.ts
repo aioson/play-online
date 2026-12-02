@@ -22,7 +22,7 @@ export default function middleware(request: NextRequest) {
     response.cookies.set('aioson_locale', DEFAULT_LOCALE, {
       path: '/',
       sameSite: 'lax',
-      ...(domain ? { domain: `.${domain}` } : {}),
+      ...(domain && process.env.AIOSON_RUNTIME_ENGINE !== 'docker' ? { domain: `.${domain}` } : {}),
     });
   }
   return response;

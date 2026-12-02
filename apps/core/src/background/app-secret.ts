@@ -22,6 +22,8 @@ export const PLAY_BACKGROUND_SECRET = 'PLAY_BACKGROUND_SECRET';
 export const PLAY_BACKGROUND_URL = 'PLAY_BACKGROUND_URL';
 /** Mount point of the local background API inside the core. */
 export const BACKGROUND_API_PATH = '/background/v1';
+export const BACKGROUND_GATEWAY_HOST = 'host.docker.internal';
+export const DOCKER_BACKGROUND_URL = `http://${BACKGROUND_GATEWAY_HOST}${BACKGROUND_API_PATH}`;
 
 const SECRET_PREFIX = 'pbs1';
 const SECRET_RANDOM_BYTES = 32;
@@ -47,8 +49,8 @@ export function backgroundApiUrl(corePort: number): string {
 }
 
 /** The two entries the install injects into the app's `.env` before `write_env`. */
-export function backgroundEnvEntries(slug: string, corePort: number, secret = generateBackgroundSecret(slug)) {
-  return { [PLAY_BACKGROUND_SECRET]: secret, [PLAY_BACKGROUND_URL]: backgroundApiUrl(corePort) };
+export function backgroundEnvEntries(slug: string, corePort: number, secret = generateBackgroundSecret(slug), url = backgroundApiUrl(corePort)) {
+  return { [PLAY_BACKGROUND_SECRET]: secret, [PLAY_BACKGROUND_URL]: url };
 }
 
 /** Constant-time equality that does not leak the length either. */

@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { resolveChannelConfig } from '../../../lib/channel-config.js';
 import { getSession } from '../../../lib/session.js';
@@ -93,7 +94,7 @@ export default async function RepositoryPage({
       {connections.length === 0 ? (
         <GitHubConnectButton
           oauthUrl={oauthUrl}
-          callbackUrl={githubCallbackUrl()}
+          callbackUrl={(await githubCallbackUrl((await headers()).get('host'))) ?? ''}
           envPath={`${process.env.AIOSON_PLAY_ONLINE_ROOT ?? '/opt/aioson/play-online'}/.env`}
         />
       ) : activeConnection ? (

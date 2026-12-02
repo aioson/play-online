@@ -1,0 +1,27 @@
+{
+  "name": "panel-tunnel-two-vps",
+  "feature": "play-desktop-vps-bridge",
+  "url": "http://vps1.localhost:13003",
+  "timeout": 30000,
+  "steps": [
+    { "do": "goto", "url": "/login", "ac": "AC-pdvb-38" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono-vps@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "boundary": "POST /login", "ac": "AC-pdvb-38" },
+    { "do": "expect", "url": "http://vps1.localhost:13003/apps", "ac": "AC-pdvb-38" },
+    { "do": "goto", "url": "http://127.0.0.1:13006/apps", "ac": "AC-pdvb-38" },
+    { "do": "expect", "url": "/^http:\\/\\/127\\.0\\.0\\.1:13006\\/login/", "ac": "AC-pdvb-38" },
+    { "do": "goto", "url": "http://vps2.localhost:13004/apps", "ac": "AC-pdvb-38" },
+    { "do": "expect", "url": "http://vps2.localhost:13004/firstrun", "ac": "AC-pdvb-38" },
+    { "do": "fill", "target": "role=textbox[name=\"Email\"]", "value": "dono-vps@simulacao.test" },
+    { "do": "fill", "target": "label=Password", "value": "simulacao-2026", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]", "boundary": "POST /firstrun", "ac": "AC-pdvb-38" },
+    { "do": "expect", "url": "http://vps2.localhost:13004/firstrun/workspace", "ac": "AC-pdvb-38" },
+    { "do": "click", "target": "role=link[name=\"Pular por agora →\"]", "ac": "AC-pdvb-38" },
+    { "do": "expect", "url": "http://vps2.localhost:13004/apps", "ac": "AC-pdvb-38" },
+    { "do": "goto", "url": "http://vps1.localhost:13003/apps", "ac": "AC-pdvb-38" },
+    { "do": "expect", "url": "http://vps1.localhost:13003/apps", "ac": "AC-pdvb-38" },
+    { "do": "goto", "url": "http://vps2.localhost:13004/apps", "ac": "AC-pdvb-38" },
+    { "do": "expect", "url": "http://vps2.localhost:13004/apps", "ac": "AC-pdvb-38" }
+  ]
+}

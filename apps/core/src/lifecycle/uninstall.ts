@@ -62,12 +62,13 @@ export interface UninstallSuccess {
   partialFailures: Array<{ step: UninstallStep; error: string }>;
   /** bancos-gerenciados (RULE-bgr-08, AC-bgr-17): the dumps written before the app's database was removed. */
   dumpFiles?: string[];
+  backup_path?: string | null;
 }
 
 export interface UninstallFailure {
   ok: false;
   slug: string;
-  reason: 'app_not_found' | 'db_delete_failed' | 'database_remove_failed' | 'database_dump_failed' | 'redis_remove_failed' | 'redis_dump_failed' | 'runtime_failed';
+  reason: 'app_not_found' | 'db_delete_failed' | 'database_remove_failed' | 'database_dump_failed' | 'redis_remove_failed' | 'redis_dump_failed' | 'runtime_failed' | 'docker_remove_failed';
   errorMessage?: string;
   /** bancos-gerenciados (BR-bgr-27): why the dump before the removal failed — disk full, server unreachable, … */
   dumpCause?: DumpCause;

@@ -1,10 +1,13 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
 import { OperationStore } from '../../src/operations/operation-store.js';
+import { HttpPlayCoreClient } from '../../src/play-api/core-client.js';
+import { PlayCredentialVerifier } from '../../src/play-api/credential.js';
+import { buildPlayApi, PLAY_API_PREFIX } from '../../src/play-api/server.js';
 import { requestUpdate, UPDATE_REQUEST_FILE, UPDATE_STEPS } from '../../src/play-api/update-request.js';
 
 // CAP-pdvb-self-update (AC-pdvb-27) — POST /update asks the host: the
@@ -47,6 +50,31 @@ describe('AC-pdvb-27 POST /update', () => {
     const { deps, operations } = setup('1.6.0');
     await operations.begin({ kind: 'publish', steps: [] });
     await expect(requestUpdate(deps, '1.6.0')).rejects.toMatchObject({ code: 'operation_busy' });
+  });
+
+  it('rejects an update request without the tunnel credential at the HTTP boundary', async () => {
+    const { deps, operations } = setup('1.6.0');
+    const api = await buildPlayApi({
+      stateDir: deps.stateDir,
+      logger: false,
+      credential: new PlayCredentialVerifier(join(deps.stateDir, 'credential.sha256')),
+      core: new HttpPlayCoreClient({ baseUrl: 'http://127.0.0.1:1', sharedSecret: 'test' }),
+    });
+    try {
+      const response = await api.inject({ method: 'POST', url: PLAY_API_PREFIX + '/update', payload: { version: '1.6.0' } });
+      expect(response.statusCode).toBe(401);
+      expect(response.json()).toMatchObject({ code: 'credential_invalid' });
+      expect(await operations.running()).toBeNull();
+    } finally {
+      await api.close();
+    }
+  });
+
+  it('releases the VPS lock if the host request cannot be written', async () => {
+    const { deps, operations } = setup('1.6.0');
+    mkdirSync(join(deps.stateDir, UPDATE_REQUEST_FILE), { recursive: true });
+    await expect(requestUpdate(deps, '1.6.0')).rejects.toThrow();
+    expect(await operations.running()).toBeNull();
   });
 
   it("a restart of the core does not close the host's update", async () => {

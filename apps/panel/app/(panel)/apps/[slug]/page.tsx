@@ -52,6 +52,7 @@ import { getAppRedisStatusAction } from '../../../../lib/app-redis-actions.js';
 import { AppBackgroundSection } from '../../../../components/features/background/AppLimitsDrawer.js';
 import { AppSchedulesTab } from '../../../../components/features/background/AppSchedulesTab.js';
 import { DEFAULT_TIMEZONE } from '../../../../lib/background-format.js';
+import { queryCall } from '../../../../lib/internal-api.js';
 
 // Phase 3 (panel-ui-core, slice 32) — App detail page.
 // AC-PUC-07: per-app actions visible (start/stop/restart/logs/env/uninstall).
@@ -82,6 +83,7 @@ export default async function AppDetailPage({
 
   if (!app) notFound();
 
+  const backupRoot = app.installSource === 'play' ? await queryCall<string | null>('apps.uninstallBackupRoot', { slug }) : null;
   const deployHistory = app.installSource === 'github'
     ? await prisma.deployLog.findMany({
         where: { appId: app.id },
@@ -334,7 +336,7 @@ export default async function AppDetailPage({
             <CardTitle className="text-base text-danger">{t('danger.title')}</CardTitle>
           </CardHeader>
           <CardContent>
-            <UninstallConfirm slug={app.slug} database={databaseStatus} redis={redisStatus} />
+            <UninstallConfirm slug={app.slug} database={databaseStatus} redis={redisStatus} backupRoot={backupRoot?.ok ? backupRoot.data : null} />
           </CardContent>
         </Card>
       </div>

@@ -86,6 +86,8 @@ export interface WorkerSupervisorOptions {
   crashPolicy?: CrashPolicy;
   now?: () => Date;
   readLogs?: typeof readAppLogs;
+  containerLogs?: (slug: string, name: string, lines: number) => Promise<WorkerLogs>;
+  containerMemory?: (slug: string, workers: string[]) => Promise<Record<string, number>>;
   onError?: (err: unknown, context: string) => void;
 }
 
@@ -113,6 +115,8 @@ export class WorkerSupervisor implements AppWorkerControl {
   private readonly policy: CrashPolicy;
   private readonly now: () => Date;
   private readonly readLogs: typeof readAppLogs;
+  private readonly containerLogs?: WorkerSupervisorOptions['containerLogs'];
+  private readonly containerMemory?: WorkerSupervisorOptions['containerMemory'];
   private readonly onError: (err: unknown, context: string) => void;
   private readonly control: AppWorkerControl;
   /** Process name → epoch ms until which its exit is a stop we asked for. */
@@ -128,6 +132,8 @@ export class WorkerSupervisor implements AppWorkerControl {
     this.now = opts.now ?? (() => new Date());
     this.policy = opts.crashPolicy ?? new CrashPolicy({ now: () => this.now().getTime() });
     this.readLogs = opts.readLogs ?? readAppLogs;
+    this.containerLogs = opts.containerLogs;
+    this.containerMemory = opts.containerMemory;
     this.onError = opts.onError ?? ((err, context) => console.error(`[worker-supervisor] ${context}:`, err));
     this.control = createPm2WorkerControl({
       prisma: opts.prisma as PrismaClient,
@@ -226,6 +232,8 @@ export class WorkerSupervisor implements AppWorkerControl {
       this.pm2.workerProcesses(slug),
     ]);
     const byName = new Map(processes.map((worker) => [worker.name, worker.process]));
+    const running = processes.filter(({ process }) => process.status === 'online').map(({ name }) => name);
+    const memory = await this.containerMemory?.(slug, running).catch((): Record<string, number> => ({})) ?? {};
     return rows.map((row) => {
       const process = byName.get(row.name);
       const up = process?.status === 'online' || process?.status === 'launching';
@@ -234,7 +242,7 @@ export class WorkerSupervisor implements AppWorkerControl {
         name: row.name,
         command: row.command,
         memory: row.memory,
-        memoryBytes: up && typeof process?.memoryBytes === 'number' ? process.memoryBytes : null,
+        memoryBytes: up ? memory[row.name] ?? process?.memoryBytes ?? null : null,
         restarts: process?.restartTime ?? 0,
         state,
         stateReason: row.stateReason,
@@ -247,6 +255,7 @@ export class WorkerSupervisor implements AppWorkerControl {
   async logs(slug: string, name: string, lines = DEFAULT_LOG_LINES): Promise<WorkerLogs> {
     await this.findWorker(slug, name);
     const count = Math.min(Math.max(Math.trunc(lines) || DEFAULT_LOG_LINES, 1), MAX_LOG_LINES);
+    if (this.containerLogs) return this.containerLogs(slug, name, count);
     const result: ReadAppLogsResult = await this.readLogs({
       slug,
       process: name,

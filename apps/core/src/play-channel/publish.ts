@@ -4,18 +4,25 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { PrismaClient } from '@prisma/client';
-import type { PlayErrorCode } from '@aioson-play-online/shared';
+import { appDataPathSchema, type PlayErrorCode } from '@aioson-play-online/shared';
+import { z } from 'zod';
 
 import type { AuditLogger } from '../audit/index.js';
 import type { AppImageBuilder } from '../docker/app-image.js';
 import { PackageInvalidError, readPackageFacts } from '../docker/app-image.js';
 import type { DockerBackingServices } from '../docker/app-backing-services.js';
-import { appResourceNames, DEFAULT_APP_MEMORY_MB } from '../docker/app-engine.js';
+import { DEFAULT_APP_MEMORY_MB } from '../docker/app-engine.js';
+import { APP_WORK_DIR, appDataMounts, type AppDataRecord, type AppDataVolumes } from '../docker/data-volumes.js';
 import type { ContainerScriptRunner } from '../docker/container-script-runner.js';
 import type { AppProcessEngine, PortAllocatorLike } from '../lifecycle/ports.js';
+import type { LifecycleBackgroundDeps } from '../lifecycle/install.js';
+import type { AppWorkerControl } from '../lifecycle/restart.js';
+import { parseManifest, type ManifestDeclarations } from '../lifecycle/manifest.js';
+import { backgroundEnvEntries, PLAY_BACKGROUND_SECRET } from '../background/app-secret.js';
 import { readEnvFile } from '../lifecycle/runners/env-reader.js';
 import { FsEnvWriter } from '../lifecycle/runners/env-writer.js';
 import type { HostMetricsReader } from '../maintenance/metrics-history.js';
+import { appImageHistoryFile } from '../docker/image-prune.js';
 import { isReservedAppSlug } from '../pm2-wrapper/ecosystem-builder.js';
 import { OperationBusyError, type OperationStore } from '../operations/operation-store.js';
 import { computeNeeds, isProjectKey, type ExistingApp, type NeedItem, type PrecheckInput, type PublishPlan } from './needs.js';
@@ -63,12 +70,14 @@ export interface PlayChannelDeps {
   images: Pick<AppImageBuilder, 'build'>;
   backing: Pick<DockerBackingServices, 'ensureDatabase' | 'ensureRedis'>;
   scripts: Pick<ContainerScriptRunner, 'run'>;
+  dataVolumes: Pick<AppDataVolumes, 'prepare'>;
   ports: PortAllocatorLike;
   host: HostMetricsReader;
   /** `/opt/aioson/play-online`: the apps' folders and `.env` live under `apps/`. */
   installRoot: string;
   /** `/var/lib/aioson-play-online`: uploads, prechecks, image history. */
   stateDir: string;
+  pruneImages?: () => Promise<void>;
   /** The platform Auth's address, once chosen (BR-pdvb-16). */
   authAddress?: () => Promise<string | null>;
   /** Clears a crash-loop mark when a new version starts. */
@@ -76,6 +85,8 @@ export interface PlayChannelDeps {
   /** Health of the new version, beyond the port answering. */
   probeHealth?: (port: number) => Promise<boolean>;
   log?: (line: string) => void;
+  background?: LifecycleBackgroundDeps;
+  workers?: AppWorkerControl;
 }
 
 export interface PrecheckResult {
@@ -95,7 +106,8 @@ export interface PublishStarted {
 export const PUBLISH_MIN_FREE_MEMORY_MB = 600;
 export const PUBLISH_MIN_FREE_DISK_MB = 2048;
 const PRECHECK_TTL_MS = 6 * 60 * 60 * 1000;
-const SEED_SCRIPTS = ['db:seed', 'seed', 'prisma:seed'];
+const DATA_DIRS = z.array(appDataPathSchema).max(32).optional();
+const PRISMA_SEED = ['npx', '--no-install', 'prisma', 'db', 'seed'];
 
 const STEP_NAMES: Record<string, string> = {
   receive: 'Recebendo o pacote',
@@ -188,8 +200,12 @@ export class PlayChannel {
       } catch (err) {
         throw new PlayChannelRefusal('package_invalid', err instanceof Error ? err.message : String(err), 400);
       }
-      const seedScript = meta.seed ? await seedScriptOf(pkgDir) : null;
-      if (meta.seed && !seedScript) throw new PlayChannelRefusal('package_invalid', `seed asked and the package has no seed (scripts ${SEED_SCRIPTS.join(', ')} or prisma.seed)`, 400);
+      if (!DATA_DIRS.safeParse(manifest['data_dirs']).success) {
+        throw new PlayChannelRefusal('package_invalid', 'manifest data_dirs must contain relative paths inside the app', 400);
+      }
+      if (meta.seed && !(await hasPrismaSeed(pkgDir))) {
+        throw new PlayChannelRefusal('package_invalid', 'seed requested but package.json has no prisma.seed or the package has no Prisma schema', 400);
+      }
 
       const saved = await this.loadPrecheck(meta.project_key);
       const existing = app ? await this.existing(app.id, app.slug) : null;
@@ -198,7 +214,7 @@ export class PlayChannel {
           manifest: manifestText,
           app_config: await readFile(join(pkgDir, 'app-config.yaml'), 'utf8').catch(() => saved?.files.app_config ?? null),
           prisma_schema: await readFile(join(pkgDir, 'prisma', 'schema.prisma'), 'utf8').catch(() => saved?.files.prisma_schema ?? null),
-          env_example: saved?.files.env_example ?? null,
+          env_example: await readFile(join(pkgDir, '.env.example'), 'utf8').catch(() => saved?.files.env_example ?? null),
         },
         links: saved?.links ?? [],
         existing,
@@ -209,16 +225,32 @@ export class PlayChannel {
       }
 
       const slug = app?.slug ?? (await this.freeSlug(String(manifest['slug'])));
+      let declarations: ManifestDeclarations | undefined;
+      if (this.deps.background) {
+        try { declarations = parseManifest({ ...manifest, slug }).declarations; }
+        catch (err) { throw new PlayChannelRefusal('package_invalid', String(err), 400); }
+      }
+      const previous = await readAppData(this.deps.stateDir, slug);
+      const data: AppDataRecord = {
+        sqlite: previous.sqlite ?? plan.sqlite?.path ?? null,
+        folders: [...new Set([...previous.folders, ...plan.folders])],
+        legacyFolders: previous.legacyFolders ?? previous.folders,
+      };
+      for (const folder of data.folders) {
+        await mkdir(join(pkgDir, folder), { recursive: true }).catch(() => {
+          throw new PlayChannelRefusal('package_invalid', `the data folder ${folder} could not be created inside the package`, 400);
+        });
+      }
       await this.deps.operations.setAppId(opId, slug);
       // Only the steps this publication runs: a step that never runs is not shown.
       const hasPrisma = existsSync(join(pkgDir, 'prisma', 'schema.prisma'));
       await this.deps.operations.setSteps(opId, Object.entries(STEP_NAMES)
-        .filter(([id]) => (id !== 'database' || plan.database) && (id !== 'redis' || plan.redis) && (id !== 'migrate' || hasPrisma) && (id !== 'seed' || seedScript))
+        .filter(([id]) => (id !== 'database' || plan.database) && (id !== 'redis' || plan.redis) && (id !== 'migrate' || hasPrisma) && (id !== 'seed' || meta.seed))
         .map(([id, name]) => ({ id, name })));
       await this.deps.operations.step(opId, 'receive', 'done');
       const done = this.run({
         opId, slug, appId: app?.id ?? null, meta: { ...meta, app_name: appName, project_label: label },
-        manifest, pkgDir, plan, seedScript, staging, actorUserId: input.actorUserId,
+        manifest, declarations, pkgDir, plan, data, previous, staging, actorUserId: input.actorUserId,
       });
       return { operation_id: opId, app_id: slug, done };
     } catch (err) {
@@ -235,10 +267,11 @@ export class PlayChannel {
     appId: bigint | null;
     meta: PublishMeta;
     manifest: Record<string, unknown>;
+    declarations?: ManifestDeclarations;
     pkgDir: string;
     plan: PublishPlan;
-    /** The seed command (Pergunta 8: the same the Play desktop finds in package.json). */
-    seedScript: string[] | null;
+    data: AppDataRecord;
+    previous: AppDataRecord;
     staging: string;
     actorUserId: string;
   }): Promise<void> {
@@ -248,9 +281,13 @@ export class PlayChannel {
     let current = 'build';
     let appId = ctx.appId;
     let swapped = false;
+    let stoppedForMigration = false;
     const history = await this.readHistory(slug);
     const appDir = join(this.deps.installRoot, 'apps', slug);
     const version = String(ctx.manifest['version']);
+    let previousEnv: Record<string, string> = {};
+    let workersStopped = false;
+    let previousDeclarations: ManifestDeclarations | undefined;
     try {
       // Build first: a failed build changes nothing of the app online.
       await ops.step(opId, 'build', 'running');
@@ -283,7 +320,21 @@ export class PlayChannel {
       }
       const port = await this.portOf(appId);
 
-      const env = (await readEnvFile(join(appDir, '.env')))?.values ?? {};
+      previousEnv = (await readEnvFile(join(appDir, '.env')))?.values ?? {};
+      const env = { ...previousEnv };
+      if (this.deps.background) {
+        Object.assign(env, backgroundEnvEntries(slug, this.deps.background.corePort, env[PLAY_BACKGROUND_SECRET], this.deps.background.appUrl));
+        secrets.push(env[PLAY_BACKGROUND_SECRET]!);
+      }
+      const volumes = appDataMounts(slug, ctx.data);
+      await this.deps.dataVolumes.prepare(slug, volumes);
+      if (!ctx.appId && volumes.length > 0) {
+        // A first attempt can write data before its health check fails. Keep
+        // the mapping available so a retry or uninstall can find those files.
+        const file = appDataFile(this.deps.stateDir, slug);
+        await mkdir(join(file, '..'), { recursive: true });
+        await writeFile(file, JSON.stringify(ctx.data), { mode: 0o640 });
+      }
       if (ctx.plan.database) {
         current = 'database';
         await ops.step(opId, 'database', 'running');
@@ -298,7 +349,7 @@ export class PlayChannel {
         });
         await ops.step(opId, 'database', 'done');
       }
-      if (ctx.plan.sqlite && !env['DATABASE_URL']) env['DATABASE_URL'] = `file:/app/${ctx.plan.sqlite.path}`;
+      if (ctx.data.sqlite && !ctx.plan.database) env['DATABASE_URL'] = `file:${APP_WORK_DIR}/${ctx.data.sqlite}`;
       if (ctx.plan.redis) {
         current = 'redis';
         await ops.step(opId, 'redis', 'running');
@@ -325,15 +376,23 @@ export class PlayChannel {
       if (existsSync(join(ctx.pkgDir, 'prisma', 'schema.prisma'))) {
         current = 'migrate';
         await ops.step(opId, 'migrate', 'running');
-        const migrated = await this.deps.scripts.run({ slug, image, env, command: ['npx', '--no-install', 'prisma', 'migrate', 'deploy'] });
+        if (ctx.appId && ctx.data.sqlite && !ctx.plan.database) {
+          const state = await this.deps.engine.state(slug);
+          if (state === 'running' || state === 'starting') {
+            // Prisma needs the SQLite file free of the previous app's writer.
+            await this.deps.engine.stop(slug);
+            stoppedForMigration = true;
+          }
+        }
+        const migrated = await this.deps.scripts.run({ slug, image, env, volumes, command: ['npx', '--no-install', 'prisma', 'migrate', 'deploy'] });
         if (migrated.exitCode !== 0) throw new StepFailure('app_failed_to_start', `the migrations failed:\n${(migrated.stderr || migrated.stdout).slice(-4000)}`);
         await ops.step(opId, 'migrate', 'done');
       }
 
-      if (ctx.seedScript) {
+      if (ctx.meta.seed) {
         current = 'seed';
         await ops.step(opId, 'seed', 'running');
-        const seeded = await this.deps.scripts.run({ slug, image, env, command: ctx.seedScript });
+        const seeded = await this.deps.scripts.run({ slug, image, env, volumes, command: PRISMA_SEED });
         if (seeded.exitCode !== 0) throw new StepFailure('app_failed_to_start', `the seed failed:\n${(seeded.stderr || seeded.stdout).slice(-4000)}`);
         await ops.step(opId, 'seed', 'done');
       }
@@ -342,8 +401,15 @@ export class PlayChannel {
       current = 'start';
       await ops.step(opId, 'start', 'running');
       const app = await this.deps.prisma.app.findUniqueOrThrow({ where: { id: appId }, select: { manifestSnapshot: true } });
+      if (this.deps.background && app.manifestSnapshot) {
+        previousDeclarations = parseManifest({ ...(app.manifestSnapshot as Record<string, unknown>), slug }).declarations;
+      }
+      if (history.current && previousDeclarations?.workers.length) {
+        await this.deps.workers?.stopWorkers(slug);
+        workersStopped = true;
+      }
       swapped = true;
-      const started = await this.startVersion(slug, appId, image, env, ctx.plan.folders);
+      const started = await this.startVersion(slug, appId, image, env, ctx.data);
       await this.deps.clearCrash?.(slug);
       await ops.step(opId, 'start', 'done');
 
@@ -353,8 +419,15 @@ export class PlayChannel {
       if (!healthy) throw new StepFailure('app_failed_to_start', 'the new version did not answer on its port');
       await ops.step(opId, 'health', 'done');
 
+      if (this.deps.background && ctx.declarations) {
+        const declared = ctx.declarations;
+        if ([declared, previousDeclarations].some((entry) => entry && (entry.workers.length || entry.queues.length || entry.schedules.length))) {
+          await this.deps.background.declarations.sync({ id: appId.toString(), slug }, declared, { previous: previousDeclarations });
+          if (declared.workers.length) await this.deps.workers?.startWorkers(slug);
+        }
+      }
       await this.writeHistory(slug, { current: image, previous: history.current });
-      await writeFile(appDataFile(this.deps.stateDir, slug), JSON.stringify({ sqlite: ctx.plan.sqlite?.path ?? null, folders: ctx.plan.folders }), { mode: 0o640 });
+      await writeFile(appDataFile(this.deps.stateDir, slug), JSON.stringify(ctx.data), { mode: 0o640 });
       await this.deps.prisma.app.update({
         where: { id: appId },
         data: {
@@ -369,6 +442,7 @@ export class PlayChannel {
         appId, appSlug: slug, action: ctx.appId ? 'update' : 'install', actorUserId: ctx.actorUserId, result: 'success',
         metadata: { channel: 'play', version, image, operation_id: opId },
       });
+      await this.deps.pruneImages?.().catch((err: unknown) => this.log(`could not clean old images: ${String(err)}`));
       await ops.succeed(opId, { app_id: slug, version });
     } catch (err) {
       const failure = err instanceof StepFailure ? err : new StepFailure('unknown', err instanceof Error ? err.message : String(err));
@@ -376,11 +450,11 @@ export class PlayChannel {
       this.log(`publication ${opId} of ${slug} failed at ${current} (${failure.code}): ${detail.slice(-1500)}`);
       // The version that was online comes back when the swap had started.
       if (swapped && history.current && appId) {
-        // With its own limit and data volumes: the data file still describes the version online.
-        const env = (await readEnvFile(join(appDir, '.env')).catch(() => null))?.values ?? {};
-        const folders = (await readAppData(this.deps.stateDir, slug)).folders;
-        await this.startVersion(slug, appId, history.current, env, folders).catch((e: unknown) => this.log(`previous version did not come back: ${String(e)}`));
+        await this.startVersion(slug, appId, history.current, previousEnv, ctx.previous).catch((e: unknown) => this.log(`previous version did not come back: ${String(e)}`));
+      } else if (stoppedForMigration) {
+        await this.deps.engine.resume(slug).catch((e: unknown) => this.log(`previous version did not resume: ${String(e)}`));
       }
+      if (workersStopped) await this.deps.workers?.startWorkers(slug).catch((e: unknown) => this.log(`previous workers did not resume: ${String(e)}`));
       if (appId && !ctx.appId && !history.current) {
         // A first publication that failed leaves the app recorded as failed, with its log readable.
         await this.deps.prisma.app.update({ where: { id: appId }, data: { status: 'error' } }).catch(() => undefined);
@@ -466,17 +540,16 @@ export class PlayChannel {
     const app = await this.deps.prisma.app.findUnique({ where: { slug }, select: { id: true } });
     const history = await this.readHistory(slug);
     if (!app || !history.current) return { ok: false, errorMessage: `no version of ${slug} is online` };
-    const folders = (await readAppData(this.deps.stateDir, slug)).folders;
-    const { ready } = await this.startVersion(slug, app.id, history.current, env, folders);
+    const data = await readAppData(this.deps.stateDir, slug);
+    const { ready } = await this.startVersion(slug, app.id, history.current, env, data);
     return { ok: true, ready };
   }
 
   /** One version of the app in its container: its port, its limit and one volume per data folder. */
-  private async startVersion(slug: string, appId: bigint, image: string, env: Record<string, string>, folders: string[]) {
+  private async startVersion(slug: string, appId: bigint, image: string, env: Record<string, string>, data: AppDataRecord) {
     const port = await this.portOf(appId);
     const app = await this.deps.prisma.app.findUniqueOrThrow({ where: { id: appId }, select: { manifestSnapshot: true } });
-    const { dataVolume } = appResourceNames(slug);
-    const volumes = folders.map((folder, index) => ({ name: index === 0 ? dataVolume : `${dataVolume}-${index}`, target: `/app/${folder}` }));
+    const volumes = appDataMounts(slug, data);
     return this.deps.engine.start({ slug, image, port, env, memoryMb: memoryOf(app.manifestSnapshot), volumes, readyTimeoutMs: 60_000 });
   }
 
@@ -506,7 +579,7 @@ export class PlayChannel {
   }
 
   private historyFile(slug: string): string {
-    return join(this.deps.stateDir, 'apps', slug, 'images.json');
+    return appImageHistoryFile(this.deps.stateDir, slug);
   }
 
   private async readHistory(slug: string): Promise<ImageHistory> {
@@ -554,18 +627,12 @@ function memoryField(snapshot: unknown): Record<string, unknown> {
   return typeof value === 'number' ? { resource_limit_mb: value } : {};
 }
 
-/**
- * The seed of the app, found the way the Play desktop finds it (`needs.rs`
- * `seed_of`): the first of the seed scripts, or Prisma's own `prisma.seed`.
- */
-async function seedScriptOf(dir: string): Promise<string[] | null> {
+async function hasPrismaSeed(dir: string): Promise<boolean> {
   try {
-    const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as { scripts?: Record<string, string>; prisma?: { seed?: unknown } };
-    const script = SEED_SCRIPTS.find((name) => Boolean(pkg.scripts?.[name]));
-    if (script) return ['npm', 'run', script];
-    return typeof pkg.prisma?.seed === 'string' ? ['npx', '--no-install', 'prisma', 'db', 'seed'] : null;
+    const pkg = JSON.parse(await readFile(join(dir, 'package.json'), 'utf8')) as { prisma?: { seed?: unknown } };
+    return typeof pkg.prisma?.seed === 'string' && pkg.prisma.seed.trim().length > 0 && existsSync(join(dir, 'prisma', 'schema.prisma'));
   } catch {
-    return null;
+    return false;
   }
 }
 

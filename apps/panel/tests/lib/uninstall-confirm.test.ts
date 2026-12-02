@@ -24,6 +24,7 @@ vi.mock('../../lib/app-actions.js', () => ({ uninstallAppAction: vi.fn() }));
 
 import { UninstallConfirm, uninstallDatabaseLine, uninstallErrorText, uninstallRedisLine } from '../../components/features/UninstallConfirm.js';
 import type { AppDatabaseStatusView } from '../../lib/database-actions.js';
+import { afterUninstallHref, uninstallNotice } from '../../lib/uninstall-notice.js';
 
 const actual = await vi.importActual<typeof import('next-intl')>('next-intl');
 const t = actual.createTranslator({ locale: 'pt-BR', messages: messages as never, namespace: 'apps.uninstall' as never }) as unknown as (
@@ -45,6 +46,18 @@ const PLAY_SERVER: AppDatabaseStatusView = {
   playServer: { available: false },
   hasMigrations: true,
 };
+
+it('AC-pdvb-26 names the backups and deleted folders and shows the returned path after removal', () => {
+  const backupRoot = '/srv/play/backups';
+  const html = renderToStaticMarkup(createElement(UninstallConfirm, { slug: 'db-probe', database: null, backupRoot }));
+  expect(text(html)).toContain('PostgreSQL, MySQL, Redis e SQLite');
+  expect(text(html)).toContain('As outras pastas de dados são apagadas sem cópia.');
+  expect(text(html)).toContain(backupRoot);
+  const backupPath = `${backupRoot}/db-probe-r42/sqlite.tar`;
+  const href = new URL(afterUninstallHref('db-probe', undefined, backupPath), 'http://localhost');
+  expect(uninstallNotice(Object.fromEntries(href.searchParams))).toEqual({ slug: 'db-probe', backupPath });
+  expect(uninstallNotice({ uninstalled: 'db-probe', backup: '/srv/../etc' })).toBeNull();
+});
 
 describe('the uninstall confirmation (AC-bda-12)', () => {
   it('AC-bda-12: is the design-system modal, names the app and the database, and the verb waits for the typed slug', () => {

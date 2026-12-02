@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 import { ImageLock } from '../docker/image-lock.js';
+import { dataPath } from '../docker/data-volumes.js';
+import { detectRedisRequirement, isRedisVariable } from '../app-redis/redis-requirement.js';
+import { parseEnvExample } from '../install-wizard/env-example-parser.js';
 import { envExampleKeys, normalizeDriver, readAppConfig, readPrismaProvider, sqlitePathOf } from './app-config.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-do-play-channel, AC-pdvb-30, BR-pdvb-08,
@@ -107,22 +110,12 @@ function readManifestFacts(text: string | null | undefined): ManifestFacts {
     return {
       requiresAuth: manifest.requires_auth_embedded === true,
       dataDirs: Array.isArray(manifest.data_dirs)
-        ? manifest.data_dirs.filter((dir): dir is string => typeof dir === 'string' && isDataDir(dir)).map(cleanDir)
+        ? manifest.data_dirs.flatMap((dir) => typeof dir === 'string' ? dataPath(dir) ?? [] : [])
         : [],
     };
   } catch {
     return { requiresAuth: false, dataDirs: [] };
   }
-}
-
-/** A data folder is relative, inside the app, and not the app's root. */
-export function isDataDir(dir: string): boolean {
-  const clean = cleanDir(dir);
-  return clean !== '' && !clean.startsWith('/') && !clean.split('/').includes('..') && !/^[A-Za-z]:/.test(clean);
-}
-
-function cleanDir(dir: string): string {
-  return dir.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
 }
 
 export function computeNeeds(input: {
@@ -136,6 +129,9 @@ export function computeNeeds(input: {
   const config = readAppConfig(input.files.app_config);
   const manifest = readManifestFacts(input.files.manifest);
   const envKeys = envExampleKeys(input.files.env_example);
+  const example = parseEnvExample(input.files.env_example ?? '');
+  const exampleUrl = example.fields.find((field) => field.key === 'DATABASE_URL')?.defaultValue.trim().replace(/^(['"])(.*)\1$/, '$2');
+  const exampleSqlite = sqlitePathOf(exampleUrl);
   const linked = input.links.map((link) => ({ kind: normalizeDriver(link.kind), raw: link.kind, version: link.version ?? null }));
 
   // BR-pdvb-24: Prisma, then the Play's link, then the first supported driver.
@@ -148,7 +144,7 @@ export function computeNeeds(input: {
       ? { raw: linkedDatabase.raw, source: 'play_binding' }
       : firstDriver
         ? { raw: firstDriver, source: 'app_config' }
-        : null;
+        : exampleSqlite ? { raw: 'sqlite', source: 'env_example' } : null;
 
   if (choice) {
     const kind = normalizeDriver(choice.raw);
@@ -168,9 +164,16 @@ export function computeNeeds(input: {
         plan.database = { engine: kind, version, source: choice.source };
       }
     } else if (kind === 'sqlite') {
-      const path = sqlitePathOf(config.defaultUrl) ?? 'data/app.db';
-      needs.push({ kind: 'sqlite', name: path, source: choice.source, state: input.existing ? 'exists' : 'will_create' });
-      plan.sqlite = { path, source: choice.source };
+      const rawPath = exampleSqlite ?? sqlitePathOf(config.defaultUrl) ?? 'data/app.db';
+      const path = dataPath(rawPath.replace(/^\/app\//, ''));
+      if (!path || rawPath.endsWith('/')) {
+        needs.push({ kind: 'sqlite', name: 'DATABASE_URL', source: choice.source, state: 'unsupported' });
+        plan.unsupported.push('SQLite path outside the app data folders');
+      } else {
+        const file = path.includes('/') ? path : `data/${path}`;
+        needs.push({ kind: 'sqlite', name: file, source: choice.source, state: input.existing ? 'exists' : 'will_create' });
+        plan.sqlite = { path: file, source: choice.source };
+      }
     } else {
       needs.push({ kind: choice.raw, name: choice.raw, source: choice.source, state: 'unsupported' });
       plan.unsupported.push(choice.raw);
@@ -179,7 +182,7 @@ export function computeNeeds(input: {
 
   // Redis: linked in the Play, or named in `.env.example`.
   const linkedRedis = linked.some((link) => link.kind === 'redis');
-  const redisSource: NeedSource | null = linkedRedis ? 'play_binding' : envKeys.includes('REDIS_URL') ? 'env_example' : null;
+  const redisSource: NeedSource | null = linkedRedis ? 'play_binding' : detectRedisRequirement(example).needed ? 'env_example' : null;
   if (redisSource) {
     needs.push({ kind: 'redis', name: 'redis', source: redisSource, state: input.existing?.redis ? 'exists' : 'will_create', version: '7' });
     plan.redis = { source: redisSource };
@@ -189,7 +192,7 @@ export function computeNeeds(input: {
   const folders = new Set(manifest.dataDirs);
   if (plan.sqlite) {
     const folder = plan.sqlite.path.includes('/') ? plan.sqlite.path.slice(0, plan.sqlite.path.lastIndexOf('/')) : '';
-    if (folder && isDataDir(folder)) folders.add(cleanDir(folder));
+    if (folder) folders.add(folder);
   }
   for (const folder of folders) {
     needs.push({ kind: 'folder', name: folder, source: manifest.dataDirs.includes(folder) ? 'manifest' : 'app_config', state: input.existing ? 'exists' : 'will_create' });
@@ -199,7 +202,7 @@ export function computeNeeds(input: {
   // BR-pdvb-08: a variable of `.env.example` the app has no value for yet.
   const present = new Set(input.existing?.envKeys ?? []);
   for (const key of envKeys) {
-    if (PLATFORM_KEYS.has(key)) continue;
+    if (PLATFORM_KEYS.has(key) || isRedisVariable(key)) continue;
     needs.push({ kind: 'env', name: key, source: 'env_example', state: present.has(key) ? 'exists' : 'missing' });
   }
 

@@ -1,8 +1,14 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 
 import type { ScriptRunner } from './ports.js';
 import type { AuditLogger } from '../audit/index.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
+import type { DockerLifecycle } from '../docker/lifecycle.js';
+import { readEnvFile } from './runners/env-reader.js';
+import { parseManifest, type ManifestParseResult } from './manifest.js';
+import type { LifecycleBackgroundDeps } from './install.js';
 import type { GitSourceProviderLike } from './runners/git-source-provider.js';
 import { probeHealth } from './healthcheck.js';
 import {
@@ -16,6 +22,8 @@ export interface DeployDeps {
   workers?: import('./restart.js').AppWorkerControl;
   prisma: PrismaClient;
   pm2: Pm2AppWrapper;
+  docker?: DockerLifecycle;
+  background?: LifecycleBackgroundDeps;
   audit: AuditLogger;
   scripts: ScriptRunner;
   git: GitSourceProviderLike;
@@ -95,6 +103,9 @@ export class DeployPipeline {
     let deployLogId: bigint | null = null;
     let oldCommitHash = '';
     let activation: ArtifactActivation | null = null;
+    let replacement: Awaited<ReturnType<DockerLifecycle['stageReplacement']>> | undefined;
+    let previousManifest: ManifestParseResult | undefined;
+    let appliedManifest: ManifestParseResult | undefined;
     let workPaths: ArtifactWorkPaths | null = null;
 
     try {
@@ -109,6 +120,7 @@ export class DeployPipeline {
           gitBranch: true,
           gitLastCommit: true,
           installSource: true,
+          ...(this.deps.docker ? { manifestSnapshot: true, version: true } : {}),
           ports: { select: { port: true }, where: { processName: 'default' } },
         },
       });
@@ -191,9 +203,27 @@ export class DeployPipeline {
         };
       }
 
+      const env = this.deps.docker ? (await readEnvFile(join(app.installDir, '.env')))?.values ?? {} : {};
+      let nextManifest: ManifestParseResult | undefined;
+      if (this.deps.docker && this.deps.background) {
+        const raw = await readFile(join(app.installDir, 'manifest.json'), 'utf8').catch((err: NodeJS.ErrnoException) => {
+          if (err.code !== 'ENOENT') throw err;
+          return '{}';
+        });
+        const snapshot = app.manifestSnapshot as Record<string, unknown> | null;
+        previousManifest = parseManifest({ ...snapshot, slug: input.slug, version: app.version });
+        nextManifest = parseManifest({
+          ...JSON.parse(raw), slug: input.slug, version: source.commitHash.slice(0, 7), git: true,
+          ...(snapshot?.['githubLogin'] ? { githubLogin: snapshot['githubLogin'] } : {}),
+        });
+      }
       // Step 3 — npm ci
       currentStep = 'npm_ci';
-      if (await this.deps.scripts.hasPackageJson(app.installDir).catch(() => false)) {
+      const built = await this.deps.docker?.build({
+        slug: input.slug, contextDir: app.installDir, repository: true, publicEnv: env,
+        embeddedAuth: env['VITE_AIOSON_AUTH_EMBEDDED'] === 'true',
+      });
+      if (!built && await this.deps.scripts.hasPackageJson(app.installDir).catch(() => false)) {
         const r = await this.deps.scripts.run({
           cwd: app.installDir,
           command: 'npm',
@@ -206,7 +236,10 @@ export class DeployPipeline {
 
       // Step 4 — prisma migrate deploy
       currentStep = 'prisma_migrate';
-      if (await this.deps.scripts.hasPrismaSchema(app.installDir)) {
+      if (built && this.deps.docker) await this.deps.docker.migrate({
+        slug: input.slug, built, dir: app.installDir, env, pushWithoutMigrations: true,
+      });
+      else if (await this.deps.scripts.hasPrismaSchema(app.installDir)) {
         const r = await this.deps.scripts.run({
           cwd: app.installDir,
           command: 'npx',
@@ -219,7 +252,7 @@ export class DeployPipeline {
 
       // Step 5 — npm run build
       currentStep = 'npm_build';
-      if (await this.deps.scripts.hasNpmScript(app.installDir, 'build')) {
+      if (!built && await this.deps.scripts.hasNpmScript(app.installDir, 'build')) {
         const r = await this.deps.scripts.run({
           cwd: app.installDir,
           command: 'npm',
@@ -232,8 +265,14 @@ export class DeployPipeline {
 
       // Step 6 — pm2 restart
       currentStep = 'pm2_restart';
-      await this.deps.pm2.restart(input.slug);
-      await this.deps.workers?.startWorkers(input.slug);
+      if (built && this.deps.docker) {
+        if (!port) throw new Error('repository has no allocated port');
+        await this.deps.workers?.stopWorkers(input.slug);
+        replacement = await this.deps.docker.stageReplacement(input.slug);
+        const started = await this.deps.docker.engine.start({ slug: input.slug, image: built.image, port, env });
+        if (!started.ready) throw new Error('new image did not bind the allocated port');
+      } else await this.deps.pm2.restart(input.slug);
+      if (!this.deps.docker) await this.deps.workers?.startWorkers(input.slug);
 
       // Step 7 — healthcheck
       currentStep = 'healthcheck';
@@ -256,12 +295,21 @@ export class DeployPipeline {
       // Step 8 — finalize
       currentStep = 'finalize';
       const durationMs = Date.now() - startMs;
+      if (nextManifest && this.deps.background) {
+        await this.deps.background.declarations.sync({ id: app.id.toString(), slug: input.slug }, nextManifest.declarations, { previous: previousManifest?.declarations });
+        appliedManifest = nextManifest;
+      }
+      if (this.deps.docker) await this.deps.workers?.startWorkers(input.slug);
 
       await this.deps.prisma.$transaction([
         this.deps.prisma.app.update({
           where: { id: app.id },
           data: {
             gitLastCommit: source.commitHash,
+            ...(nextManifest ? {
+              version: nextManifest.parsed.version, manifestSnapshot: nextManifest.snapshot as object,
+              manifestSchemaVersion: nextManifest.schemaVersion, status: 'running' as const,
+            } : {}),
             lastStartedAt: new Date(),
           },
         }),
@@ -271,6 +319,7 @@ export class DeployPipeline {
         }),
       ]);
 
+      await replacement?.discard().catch(() => undefined);
       // The version that was replaced is only dropped once the pipeline has
       // reached its outcome: until here it is what a failure would restore.
       if (input.artifact) {
@@ -328,7 +377,7 @@ export class DeployPipeline {
       if (activation) {
         await this.deps.artifacts?.restore(activation).catch(() => undefined);
         await this.deps.artifacts?.discard({ ...(workPaths ?? {}) }).catch(() => undefined);
-        await this.deps.pm2.restart(input.slug).catch(() => undefined);
+        if (!this.deps.docker) await this.deps.pm2.restart(input.slug).catch(() => undefined);
       } else if (input.artifact) {
         // The delivery never reached the install directory, so there is nothing
         // to undo — and `git checkout` is not this channel's to run anyway
@@ -345,8 +394,26 @@ export class DeployPipeline {
             command: 'git',
             args: ['checkout', oldCommitHash],
           }).catch(() => undefined);
-          await this.deps.pm2.restart(input.slug).catch(() => undefined);
-          await this.deps.workers?.startWorkers(input.slug).catch(() => undefined);
+          if (!this.deps.docker) {
+            await this.deps.pm2.restart(input.slug).catch(() => undefined);
+            await this.deps.workers?.startWorkers(input.slug).catch(() => undefined);
+          }
+        }
+      }
+
+      if (replacement && this.deps.docker) {
+        await this.deps.workers?.stopWorkers(input.slug).catch(() => undefined);
+        try {
+          await replacement.restore();
+          if (appId && previousManifest && appliedManifest && this.deps.background) {
+            await this.deps.background.declarations.sync({ id: appId.toString(), slug: input.slug }, previousManifest.declarations, { previous: appliedManifest.declarations });
+          }
+          if (await this.deps.docker.engine.state(input.slug) === 'running') await this.deps.workers?.startWorkers(input.slug);
+        } catch (rollbackError) {
+          this.deps.audit.log({
+            appId, appSlug: input.slug, action: 'deploy_failed', actorUserId: input.actorUserId,
+            result: 'fail', errorMessage: String(rollbackError), metadata: { failed_step: 'rollback' },
+          });
         }
       }
 

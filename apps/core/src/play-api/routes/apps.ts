@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { PLAY_CONTRACT_SCHEMA } from '@aioson-play-online/shared';
 
-import type { ApiApp, ApiAppState, ApiDataItem } from '../../play-channel/apps-view.js';
+import type { ApiApp, ApiAppState } from '../../play-channel/apps-view.js';
 import type { PlayCoreClient } from '../core-client.js';
 import { unwrap } from '../errors.js';
 
@@ -46,5 +46,4 @@ export const appsRoutes: FastifyPluginAsync<{ core: PlayCoreClient }> = async (f
     return { schema: PLAY_CONTRACT_SCHEMA, backup_path: result.backup_path };
   });
 
-  fastify.get('/data', async (): Promise<ApiDataItem[]> => unwrap(await opts.core.call<ApiDataItem[]>('data', undefined, 'query')));
 };

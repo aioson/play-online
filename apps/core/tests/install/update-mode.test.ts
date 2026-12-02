@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { newMachine, type Machine } from './installer-harness.js';
+import { IMAGES, newMachine, type Machine } from './installer-harness.js';
 
 // CAP-pdvb-self-update (AC-pdvb-27, AC-pdvb-28, BR-pdvb-11) — the installer in
 // update mode, run for real against the simulated system: it writes the steps
@@ -20,6 +20,10 @@ function installed(machine: Machine) {
   mkdirSync(machine.paths.root, { recursive: true });
   writeFileSync(join(machine.paths.root, '.env'), 'INTERNAL_API_SECRET=s\nPLAY_RELEASE_VERSION=1.4.0\n');
   writeFileSync(join(machine.paths.root, 'db.env'), 'MARIADB_ROOT_PASSWORD=root-pw\n');
+  machine.set('aioson-core.image', IMAGES.core.replace(/1{64}/, 'a'.repeat(64)));
+  machine.set('aioson-play-api.image', IMAGES.core.replace(/1{64}/, 'a'.repeat(64)));
+  machine.set('aioson-panel.image', IMAGES.panel.replace(/2{64}/, 'b'.repeat(64)));
+  machine.set('aioson-proxy.image', IMAGES.proxy);
   const ops = join(machine.paths.state, 'operations');
   mkdirSync(ops, { recursive: true });
   writeFileSync(join(ops, `${OP}.json`), JSON.stringify({
@@ -48,21 +52,28 @@ describe('AC-pdvb-27 the update mode', () => {
     expect(readFileSync(join(machine.paths.root, '.env'), 'utf8')).toContain('PLAY_RELEASE_VERSION=1.5.0');
     const started = machine.calls().split('\n').filter((line) => line.startsWith('docker\trun -d')).map((line) => line.match(/--name (\S+)/)?.[1]);
     // The Play API last; no app container is ever touched.
-    expect(started.at(-1)).toBe('aioson-play-api');
-    expect(started).toEqual(expect.arrayContaining(['aioson-core', 'aioson-panel', 'aioson-play-api']));
+    expect(started.at(-1)).toBe('aioson-play-api-next');
+    expect(started).toEqual(['aioson-core', 'aioson-panel', 'aioson-play-api-next']);
+    const calls = machine.calls();
+    expect(calls.indexOf('docker\texec aioson-play-api-next test -f /run/play-api-ready'))
+      .toBeLessThan(calls.indexOf('docker\tstop -t 15 aioson-play-api-previous'));
     expect(machine.calls()).not.toMatch(/aioson-app-/);
-    expect(readFileSync(join(machine.paths.sysroot, 'etc/systemd/system/aioson-play-online-update.path'), 'utf8')).toContain('PathChanged=/var/lib/aioson-play-online/update/request.json');
+    expect(readFileSync(join(machine.paths.sysroot, 'etc/systemd/system/aioson-play-online-update.path'), 'utf8')).toContain('PathExists=/var/lib/aioson-play-online/update/request.json');
   });
 
   it('AC-pdvb-28: a failure after the migrations puts the previous version back and says so', async () => {
     const machine = await newMachine();
     const ops = installed(machine);
-    const run = await update(machine, 'DK_UPDATE_FORCE_FAIL=after-migrate');
+    machine.set('fail', 'new-panel\n');
+    const run = await update(machine);
     expect(run.status).toBe(1);
     const op = operation(ops);
     expect(op.state).toBe('failed');
     expect(op.result).toEqual({ rolled_back: true, version: '1.4.0', code: 'update_failed_rolled_back' });
-    expect(op.steps.find((s: { id: string }) => s.id === 'migrate')).toMatchObject({ state: 'failed', reason_code: 'update_failed_rolled_back' });
+    expect(op.steps.find((s: { id: string }) => s.id === 'migrate')).toMatchObject({ state: 'done' });
+    expect(op.steps.find((s: { id: string }) => s.id === 'swap')).toMatchObject({ state: 'failed', reason_code: 'update_failed_rolled_back' });
+    expect(machine.calls()).toContain('--databases aioson_play_online aioson_auth');
+    expect(machine.calls()).toContain('docker\texec -i -e MYSQL_PWD aioson-db mariadb -uroot');
     expect(readFileSync(join(machine.paths.root, '.env'), 'utf8')).toContain('PLAY_RELEASE_VERSION=1.4.0');
     expect(() => readFileSync(join(ops, 'lock.json'))).toThrow();
   });

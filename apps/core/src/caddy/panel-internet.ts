@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 
-import type { CaddyAdminClient, CaddyCertificate } from './admin-client.js';
+import type { CaddyAdminClient, CaddyCertificate, CaddyRoute } from './admin-client.js';
 import { buildSecurityHeaders } from './headers.js';
 import { isPublicSiteName, normalizeHost, platformHostOwner } from './platform-addresses.js';
 
@@ -20,52 +20,81 @@ const MIN_REMAINING_MS = 24 * 60 * 60 * 1000;
 
 export type PanelInternetResult =
   | { ok: true; host: string | null; open: boolean }
-  | { ok: false; code: 'certificate_missing' | 'host_invalid' | 'host_in_use'; detail: string };
+  | { ok: false; code: 'certificate_missing' | 'host_invalid' | 'host_in_use' | 'unknown'; detail: string };
 
 export interface PanelInternetDeps {
   prisma: PrismaClient;
-  admin: Pick<CaddyAdminClient, 'postRoute' | 'deleteRoute' | 'getRoute'>;
+  admin: Pick<CaddyAdminClient, 'postRoute' | 'deleteRoute' | 'getRoute' | 'replaceRoute'>;
   /** The certificates Caddy keeps (`listCertificatesFromState(CADDY_STATE_DIR)`). */
   certificates: () => Promise<CaddyCertificate[]>;
   now?: () => Date;
 }
 
 export class PanelInternet {
+  private pending: Promise<unknown> = Promise.resolve();
+
   constructor(private readonly deps: PanelInternetDeps) {}
 
-  async open(rawHost: string): Promise<PanelInternetResult> {
+  open(rawHost: string): Promise<PanelInternetResult> {
+    return this.serialize(() => this.openHost(rawHost));
+  }
+
+  private async openHost(rawHost: string): Promise<PanelInternetResult> {
     const host = normalizeHost(rawHost);
     if (!isPublicSiteName(host)) return { ok: false, code: 'host_invalid', detail: `'${host}' is not a public site name` };
+    const installation = await this.deps.prisma.installation.findFirst({ select: { ownerUserId: true, panelHost: true } });
+    if (!installation?.ownerUserId) {
+      return { ok: false, code: 'unknown', detail: 'Vincule o painel à sua conta pelo túnel SSH antes de abri-lo na internet.' };
+    }
     const app = await this.deps.prisma.appDomain.findFirst({ where: { hostname: host, removedAt: null }, select: { id: true } });
     if (app) return { ok: false, code: 'host_in_use', detail: `'${host}' is the address of an app` };
     const platform = await platformHostOwner(this.deps.prisma, host);
     if (platform && platform !== 'panel') return { ok: false, code: 'host_in_use', detail: `'${host}' is the address of the ${platform}` };
 
-    if (!(await this.hasValidCertificate(host))) {
-      // The route that gets the certificate issued, serving nothing of the panel.
-      await this.putRoute({
-        '@id': PANEL_ROUTE_ID,
-        match: [{ host: [host] }],
-        handle: [{ handler: 'static_response', status_code: 503, body: 'O painel ainda não está aberto neste endereço.' }],
-        terminal: true,
-      });
-      return { ok: false, code: 'certificate_missing', detail: `there is no valid certificate for '${host}' yet; it was asked for` };
-    }
-
-    await this.putRoute({
+    const certified = await this.hasValidCertificate(host);
+    const previous = await this.deps.admin.getRoute(PANEL_ROUTE_ID);
+    const route: CaddyRoute = {
       '@id': PANEL_ROUTE_ID,
       match: [{ host: [host] }],
-      handle: [buildSecurityHeaders({}), { handler: 'reverse_proxy', upstreams: [{ dial: PANEL_UPSTREAM }] }],
+      handle: certified ? [{
+        handler: 'subroute',
+        routes: [
+          {
+            match: [{ path: ['/firstrun', '/firstrun/*'] }],
+            handle: [{ handler: 'static_response', status_code: 404 }],
+          },
+          {
+            match: [{ protocol: 'https' }],
+            handle: [buildSecurityHeaders({}), { handler: 'reverse_proxy', upstreams: [{ dial: PANEL_UPSTREAM }] }],
+          },
+          { handle: [{ handler: 'static_response', status_code: 308, headers: { Location: [`https://${host}{http.request.uri}`] } }] },
+        ],
+      }] : [{ handler: 'static_response', status_code: 503, body: 'O painel ainda não está aberto neste endereço.' }],
       terminal: true,
-    });
-    await this.deps.prisma.installation.updateMany({ data: { panelHost: host } });
+    };
+    await this.putRoute(route, previous !== null);
+    const nextHost = certified ? host : null;
+    if (installation.panelHost !== nextHost) {
+      try {
+        await this.deps.prisma.installation.updateMany({ data: { panelHost: nextHost } });
+      } catch (error) {
+        if (previous) await this.putRoute(previous, true);
+        else await this.deps.admin.deleteRoute(PANEL_ROUTE_ID);
+        throw error;
+      }
+    }
+    if (!certified) {
+      return { ok: false, code: 'certificate_missing', detail: `there is no valid certificate for '${host}' yet; it was asked for` };
+    }
     return { ok: true, host, open: true };
   }
 
-  async close(): Promise<PanelInternetResult> {
-    await this.deps.admin.deleteRoute(PANEL_ROUTE_ID).catch(() => undefined);
-    await this.deps.prisma.installation.updateMany({ data: { panelHost: null } });
-    return { ok: true, host: null, open: false };
+  close(): Promise<PanelInternetResult> {
+    return this.serialize(async () => {
+      await this.deps.admin.deleteRoute(PANEL_ROUTE_ID);
+      await this.deps.prisma.installation.updateMany({ data: { panelHost: null } });
+      return { ok: true, host: null, open: false };
+    });
   }
 
   async state(): Promise<{ host: string | null; open: boolean }> {
@@ -79,8 +108,17 @@ export class PanelInternet {
     return certificates.some((cert) => cert.subjects.map((s) => s.toLowerCase()).includes(host) && cert.notAfter.getTime() - now > MIN_REMAINING_MS);
   }
 
-  private async putRoute(route: Parameters<CaddyAdminClient['postRoute']>[0]): Promise<void> {
-    if (await this.deps.admin.getRoute(PANEL_ROUTE_ID).catch(() => null)) await this.deps.admin.deleteRoute(PANEL_ROUTE_ID);
-    await this.deps.admin.postRoute(route);
+  private async putRoute(route: CaddyRoute, exists: boolean): Promise<void> {
+    if (exists && this.deps.admin.replaceRoute) await this.deps.admin.replaceRoute(route);
+    else {
+      if (exists) await this.deps.admin.deleteRoute(PANEL_ROUTE_ID);
+      await this.deps.admin.postRoute(route);
+    }
+  }
+
+  private serialize<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.pending.then(action);
+    this.pending = result.catch(() => undefined);
+    return result;
   }
 }

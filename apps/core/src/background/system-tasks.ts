@@ -24,13 +24,14 @@ import type { RevocationPassReport, PendingAiRevocationStore } from '../ai-platf
 import type { RetentionResult } from '../audit/retention.js';
 import type { CertJobMaintenanceLike } from '../cert-jobs/prisma-adapter.js';
 import type { TickOutcome } from '../cert-jobs/scheduler.js';
+import type { DockerPruneResult } from '../docker/image-prune.js';
 import type { RunExecutionContext, RunExecutionResult, RunExecutor } from './engine.js';
 import type { PlannedRun } from './schedule-plan.js';
 import type { BackgroundRunStore, ScheduleRecord } from './run-store.js';
 import type { RunsRetentionResult } from './runs-retention.js';
 import type { MissedPolicy, OverlapPolicy } from './types.js';
 
-export const SYSTEM_TASK_NAMES = ['cert_retry', 'cert_watch', 'audit_retention', 'ai_revocation', 'runs_retention', 'dumps_retention'] as const;
+export const SYSTEM_TASK_NAMES = ['cert_retry', 'cert_watch', 'audit_retention', 'ai_revocation', 'runs_retention', 'dumps_retention', 'image_cleanup'] as const;
 export type SystemTaskName = (typeof SYSTEM_TASK_NAMES)[number];
 
 export const SYSTEM_TASK_TIMEZONE = 'UTC';
@@ -116,6 +117,16 @@ export const SYSTEM_TASKS: readonly SystemTaskDefinition[] = [
     certificates: false,
     gated: false,
   },
+  {
+    name: 'image_cleanup',
+    label: 'Limpeza de imagens Docker',
+    cron: '30 4 * * *',
+    timeoutSeconds: 300,
+    missedPolicy: 'catch_up_once',
+    overlapPolicy: 'skip',
+    certificates: false,
+    gated: false,
+  },
 ];
 
 export function systemScheduleKey(name: SystemTaskName): string {
@@ -131,8 +142,10 @@ export function systemTaskDefinition(name: string): SystemTaskDefinition | null 
 }
 
 /** The tasks this installation runs: certificate tasks only with Caddy. */
-export function systemTasksFor(opts: { certificates: boolean }): SystemTaskDefinition[] {
-  return SYSTEM_TASKS.filter((task) => opts.certificates || !task.certificates);
+export function systemTasksFor(opts: { certificates: boolean; docker?: boolean }): SystemTaskDefinition[] {
+  return SYSTEM_TASKS.filter((task) =>
+    (opts.certificates || !task.certificates) && (task.name !== 'image_cleanup' || opts.docker),
+  );
 }
 
 // ---- Boot: ensure the rows ----------------------------------------------------------
@@ -154,7 +167,7 @@ export type SystemSchedulePrisma = { backgroundSchedule: ScheduleUpsertModel };
  */
 export async function ensureSystemSchedules(
   prisma: SystemSchedulePrisma | PrismaClient,
-  opts: { certificates: boolean },
+  opts: { certificates: boolean; docker?: boolean },
 ): Promise<SystemTaskName[]> {
   const model = (prisma as unknown as SystemSchedulePrisma).backgroundSchedule;
   const tasks = systemTasksFor(opts);
@@ -199,6 +212,7 @@ export interface SystemTaskDeps {
   runsRetention: { run(now: Date, signal?: AbortSignal): Promise<RunsRetentionResult> };
   /** bancos-gerenciados (RULE-bgr-08): deletes the dumps older than 7 days. */
   dumpsRetention: { prune(): Promise<{ removed: number }> };
+  imageCleanup?: () => Promise<DockerPruneResult | null>;
   now?: () => Date;
 }
 
@@ -261,6 +275,15 @@ function taskRunners(deps: SystemTaskDeps): Record<SystemTaskName, TaskRunner> {
     dumps_retention: async () => {
       const result = await deps.dumpsRetention.prune();
       return { ok: true, output: `Dumps apagados (mais de 7 dias): ${result.removed}.` };
+    },
+    image_cleanup: async () => {
+      const result = await deps.imageCleanup?.();
+      return {
+        ok: true,
+        output: result
+          ? `Imagens removidas: ${result.removedImages}. Espaço liberado: aproximadamente ${result.freedBytes} bytes.`
+          : 'Limpeza adiada porque o motor Docker está indisponível ou ocupado.',
+      };
     },
   };
 }

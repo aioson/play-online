@@ -21,7 +21,7 @@ import type { DockerCommandRunner } from './types.js';
 export interface DockerEvent {
   status?: string;
   Action?: string;
-  Actor?: { Attributes?: Record<string, string> };
+  Actor?: { ID?: string; Attributes?: Record<string, string> };
 }
 
 export interface StateReconcilerDeps {
@@ -39,6 +39,7 @@ export class DockerStateReconciler {
   private child: ChildProcess | null = null;
   private stopped = false;
   private retryTimer: NodeJS.Timeout | null = null;
+  private readonly expectedStops = new Map<string, NodeJS.Timeout>();
 
   constructor(private readonly deps: StateReconcilerDeps) {
     this.policy = deps.policy ?? new CrashPolicy();
@@ -79,6 +80,19 @@ export class DockerStateReconciler {
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.child?.kill();
     this.child = null;
+    for (const timeout of this.expectedStops.values()) clearTimeout(timeout);
+    this.expectedStops.clear();
+  }
+
+  /** A stop requested by the core can also leave exit code 137 if the grace period expires. */
+  expectStop(containerId: string): () => void {
+    const forget = () => {
+      clearTimeout(this.expectedStops.get(containerId));
+      this.expectedStops.delete(containerId);
+    };
+    forget();
+    this.expectedStops.set(containerId, setTimeout(forget, 90_000).unref());
+    return forget;
   }
 
   /** One `die` of an app's container. */
@@ -86,6 +100,13 @@ export class DockerStateReconciler {
     const action = event.Action ?? event.status;
     const slug = event.Actor?.Attributes?.[APP_LABEL];
     if (action !== 'die' || !slug) return 'ignored';
+    const containerId = event.Actor?.ID;
+    const expected = containerId ? this.expectedStops.get(containerId) : undefined;
+    if (expected && containerId) {
+      clearTimeout(expected);
+      this.expectedStops.delete(containerId);
+      return 'ignored';
+    }
     // A stop the person asked for exits 143 (SIGTERM) and is not a fall.
     const exitCode = Number(event.Actor?.Attributes?.['exitCode'] ?? NaN);
     if (exitCode === 0 || exitCode === 143) return 'ignored';

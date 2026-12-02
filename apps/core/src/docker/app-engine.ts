@@ -58,6 +58,8 @@ export function appResourceNames(slug: string): AppResourceNames {
 export const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
 export interface DockerAppEngineOptions {
+  backgroundGateway?: { sync(): Promise<void> };
+  expectStop?: (containerId: string) => () => void;
   /** Waits for the published port; injectable so the tests need no socket. */
   waitReady?: (port: number, timeoutMs: number) => Promise<boolean>;
   /** Whether the reconciler parked the app after a crash loop. */
@@ -67,6 +69,8 @@ export interface DockerAppEngineOptions {
 export class DockerAppEngine implements AppProcessEngine {
   private readonly waitReady: (port: number, timeoutMs: number) => Promise<boolean>;
   private readonly isCrashed: (slug: string) => Promise<boolean>;
+  private readonly backgroundGateway?: DockerAppEngineOptions['backgroundGateway'];
+  private readonly expectStop?: DockerAppEngineOptions['expectStop'];
 
   constructor(
     private readonly docker: DockerCommandRunner,
@@ -74,11 +78,14 @@ export class DockerAppEngine implements AppProcessEngine {
   ) {
     this.waitReady = opts.waitReady ?? ((port, timeoutMs) => waitUntilReady(port, { timeoutMs }));
     this.isCrashed = opts.isCrashed ?? (async () => false);
+    this.backgroundGateway = opts.backgroundGateway;
+    this.expectStop = opts.expectStop;
   }
 
   async start(input: EngineStartInput): Promise<EngineStartResult> {
     const names = appResourceNames(input.slug);
     await this.ensureNetwork(input.slug);
+    await this.backgroundGateway?.sync();
     await this.removeContainer(names.container);
     const env: Record<string, string> = { ...input.env, PORT: String(input.port), HOST: '0.0.0.0' };
     const created = await this.docker.run(createAppContainerArgs({ ...input, env }), {
@@ -99,13 +106,14 @@ export class DockerAppEngine implements AppProcessEngine {
   }
 
   async stop(slug: string): Promise<void> {
-    await this.docker.run(['stop', '--time', '20', appResourceNames(slug).container], { timeoutMs: 60_000 });
+    const { container } = appResourceNames(slug);
+    await this.stopContainer(container, ['stop', '--time', '20', container], 60_000);
   }
 
   async restart(slug: string): Promise<void> {
     const { container } = appResourceNames(slug);
     await this.docker.run(['update', '--restart', 'unless-stopped', container], { timeoutMs: 30_000 });
-    await this.docker.run(['restart', '--time', '20', container], { timeoutMs: 90_000 });
+    await this.stopContainer(container, ['restart', '--time', '20', container], 90_000);
   }
 
   async remove(slug: string): Promise<void> {
@@ -115,7 +123,7 @@ export class DockerAppEngine implements AppProcessEngine {
   async state(slug: string): Promise<EngineAppState> {
     let raw: string;
     try {
-      raw = (await this.docker.run(['inspect', '--format', '{{json .State}}', appResourceNames(slug).container])).stdout;
+      raw = (await this.docker.run(['container', 'inspect', '--format', '{{json .State}}', appResourceNames(slug).container])).stdout;
     } catch (err) {
       if (isNoSuchObject(err)) return 'missing';
       throw err;
@@ -148,10 +156,21 @@ export class DockerAppEngine implements AppProcessEngine {
 
   private async removeContainer(name: string): Promise<void> {
     try {
-      await this.docker.run(['rm', '--force', name], { timeoutMs: 60_000 });
+      await this.stopContainer(name, ['rm', '--force', name], 60_000);
     } catch (err) {
       if (!isNoSuchObject(err)) throw err;
     }
+  }
+
+  private async stopContainer(name: string, command: string[], timeoutMs: number): Promise<void> {
+    let cancel: (() => void) | undefined;
+    if (this.expectStop) {
+      const { stdout } = await this.docker.run(['container', 'inspect', '--format', '{{.Id}} {{.State.Running}}', name]);
+      const [id, running] = stdout.trim().split(' ');
+      if (id && running === 'true') cancel = this.expectStop(id);
+    }
+    try { await this.docker.run(command, { timeoutMs }); }
+    catch (err) { cancel?.(); throw err; }
   }
 }
 
@@ -191,10 +210,12 @@ export function createAppContainerArgs(input: EngineStartInput): string[] {
     '--label', `${ROLE_LABEL}=app`,
   ];
   for (const volume of input.volumes ?? []) args.push('--mount', `type=volume,source=${volume.name},target=${volume.target}`);
+  if (input.env['PLAY_BACKGROUND_URL']) args.push('--add-host', 'host.docker.internal:host-gateway');
   for (const name of Object.keys(input.env).sort()) {
     if (ENV_NAME.test(name)) args.push('--env', name);
   }
   args.push(input.image);
+  args.push(...(input.command ?? []));
   return args;
 }
 

@@ -19,6 +19,8 @@ import type {
   ScriptRunner,
 } from './ports.js';
 import type { AuditLogger } from '../audit/index.js';
+import type { DockerLifecycle } from '../docker/lifecycle.js';
+import type { AppWorkerControl } from './restart.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 import type { CaddyProxy } from '../caddy/proxy.js';
 import type { CertJobStoreLike } from '../cert-jobs/prisma-adapter.js';
@@ -102,6 +104,8 @@ export interface InstallDeps {
   prisma: PrismaClient;
   portAllocator: PortAllocatorLike;
   pm2: Pm2AppWrapper;
+  docker?: DockerLifecycle;
+  workers?: AppWorkerControl;
   audit: AuditLogger;
   downloader: Downloader;
   extractor: Extractor;
@@ -135,6 +139,7 @@ export interface LifecycleBackgroundDeps {
   declarations: Pick<DeclarationSync, 'sync'>;
   /** The core's own port: `PLAY_BACKGROUND_URL` points the app back at it. */
   corePort: number;
+  appUrl?: string;
 }
 
 export interface InstallInput {
@@ -384,7 +389,7 @@ export class LifecycleInstall {
       // Step 7 — npm ci (gated on package.json existence, not on the `start`
       // script — apps may run via a custom pm2Script and have no `start`).
       currentStep = 'npm_ci';
-      if (await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
+      if (!this.deps.docker && await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
         const result = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npm',
@@ -401,7 +406,7 @@ export class LifecycleInstall {
       // env vars so the app boots with embedded auth ready (Phase 6).
       currentStep = 'auth_embedded';
       const requiresAuth = Boolean(manifest.snapshot['requires_auth_embedded']);
-      if (requiresAuth && await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
+      if (requiresAuth && !this.deps.docker && await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
         const authResult = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npm',
@@ -411,6 +416,8 @@ export class LifecycleInstall {
         if (authResult.exitCode !== 0) {
           throw new Error(`npm install @aioson/auth-sdk failed (exit=${authResult.exitCode}): ${truncate(authResult.stderr)}`);
         }
+      }
+      if (requiresAuth) {
         if (!input.env['JWT_SECRET']) {
           input.env['JWT_SECRET'] = randomBytes(32).toString('hex');
         }
@@ -420,7 +427,7 @@ export class LifecycleInstall {
 
       // Step 8 — npm run build (AC-RC-13: skip silently when script missing).
       currentStep = 'npm_build';
-      if (await this.deps.scripts.hasNpmScript(installDir, 'build')) {
+      if (!this.deps.docker && await this.deps.scripts.hasNpmScript(installDir, 'build')) {
         const result = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npm',
@@ -431,6 +438,12 @@ export class LifecycleInstall {
           throw new Error(`npm run build failed (exit=${result.exitCode}): ${truncate(result.stderr)}`);
         }
       }
+
+      const built = await this.deps.docker?.build({
+        slug, contextDir: installDir, embeddedAuth: requiresAuth,
+        publicEnv: input.env, allowNoStart: Boolean(input.pm2Script),
+      });
+      if (built) rollback.push('remove_docker_resources', () => this.deps.docker!.removeResources(slug));
 
       // Step 8.5 — banco-do-app (CAP-bda-provision, AC-bda-03): the app's own
       // database and user on the Play's server, right before its migrations.
@@ -511,7 +524,13 @@ export class LifecycleInstall {
       // no longer passes the Play's own down, and a URL aimed at the Play's
       // database is refused before Prisma runs.
       currentStep = 'prisma_migrate';
-      if (await this.deps.scripts.hasPrismaSchema(installDir)) {
+      if (built && this.deps.docker) {
+        if (input.database && !input.env['DATABASE_URL']) throw new Error('this build needs a database and the install received no DATABASE_URL');
+        await this.deps.docker.migrate({
+          slug, built, dir: installDir, env: input.env,
+          playTarget: this.deps.appDatabases?.playTarget() ?? null,
+        });
+      } else if (await this.deps.scripts.hasPrismaSchema(installDir)) {
         if (input.database && !input.env['DATABASE_URL']) {
           throw new Error('this build needs a database and the install received no DATABASE_URL');
         }
@@ -551,7 +570,7 @@ export class LifecycleInstall {
       // on the hosted Play alike. Always fresh — a value handed in by the
       // caller never becomes an app's credential.
       if (this.deps.background) {
-        Object.assign(input.env, backgroundEnvEntries(slug, this.deps.background.corePort));
+        Object.assign(input.env, backgroundEnvEntries(slug, this.deps.background.corePort, undefined, this.deps.background.appUrl));
         secrets.push(input.env[PLAY_BACKGROUND_SECRET]!);
       }
       await this.deps.envWriter.write({
@@ -562,7 +581,7 @@ export class LifecycleInstall {
       // Step 11 — pm2 start + wait for TCP ready.
       currentStep = 'pm2_start';
       const pm2Script = input.pm2Script ?? { command: 'npm', args: ['start'] };
-      const startResult = await this.deps.pm2.start({
+      const startInput = {
         slug,
         port,
         rootDir: input.installRoot,
@@ -576,13 +595,18 @@ export class LifecycleInstall {
           args: pm2Script.args,
           env: input.env,
         },
-      });
-      rollback.push('pm2_remove', async () => {
+      };
+      if (!built) rollback.push('pm2_remove', async () => {
         await this.deps.pm2.remove(slug).catch(() => undefined);
       });
+      const startResult = built && this.deps.docker
+        ? await this.deps.docker.start(built, startInput)
+        : await this.deps.pm2.start(startInput);
       if (!startResult.ready) {
         throw new Error('app did not bind the allocated port within readyTimeoutMs');
       }
+
+      if (built && this.deps.workers) await this.deps.workers.startWorkers(slug);
 
       // Step 11.5 — Caddy bind (Phase 2). Skipped silently when either
       // deps.caddy or input.hostname is absent (pre-Phase-2 hosts; install

@@ -60,13 +60,20 @@ describe('AC-pdvb-05 the package manager comes from the lockfile', () => {
 describe('the build', () => {
   it('builds with BuildKit under a tag of its own, and never puts .env in the context', async () => {
     const dir = pkg({ 'package.json': PACKAGE, 'package-lock.json': '' });
-    const docker = new FakeDocker();
+    let dockerfile = '';
+    let ignore = '';
+    const docker = new FakeDocker().on((args) => args[0] === 'build', (args) => {
+      const path = args[args.indexOf('--file') + 1]!;
+      dockerfile = readFileSync(path, 'utf8');
+      ignore = readFileSync(`${path}.dockerignore`, 'utf8');
+      return { stdout: '', stderr: '' };
+    });
     const built = await new AppImageBuilder(docker, new ImageLock({ 'node:20-bookworm-slim': 'node@sha256:' + 'b'.repeat(64) })).build({ slug: 'loja', contextDir: dir, tag: '1.0.0-abcd1234' });
     expect(built.image).toBe('aioson-app/loja:1.0.0-abcd1234');
     expect(docker.calls[0]?.args).toEqual(expect.arrayContaining(['build', '--tag', 'aioson-app/loja:1.0.0-abcd1234', dir]));
     expect(docker.calls[0]?.env['DOCKER_BUILDKIT']).toBe('1');
-    expect(readFileSync(join(dir, '.aioson-play.Dockerfile'), 'utf8')).toContain(`node@sha256:${'b'.repeat(64)}`);
-    expect(readFileSync(join(dir, '.dockerignore'), 'utf8')).toMatch(/^\.env$/m);
+    expect(dockerfile).toContain(`node@sha256:${'b'.repeat(64)}`);
+    expect(ignore).toMatch(/^\.env$/m);
   });
 
   it('AC-pdvb-06: a build that fails is package_invalid with the build log', async () => {

@@ -158,10 +158,10 @@ describe('service composition — the Play desktop status', () => {
 // engine, its reconciler, the operation store and the "Do Play" channel, and
 // the panel's installs take the same VPS lock as a publication.
 describe('service composition — the Docker engine of a VPS of the Play', () => {
-  function composeDocker() {
+  function composeDocker(prisma = {} as PrismaClient) {
     const stateDir = mkdtempSync(join(tmpdir(), 'play-state-'));
     const services = buildServices({
-      prisma: {} as unknown as PrismaClient,
+      prisma,
       pm2Client: {} as unknown as Pm2ClientLike,
       installRoot: '/opt/aioson/play-online',
       downloader: noopDownloader,
@@ -217,7 +217,7 @@ describe('service composition — the Docker engine of a VPS of the Play', () =>
   });
 
   it('AC-pdvb-25 an install started in the panel during a publication is operation_busy', async () => {
-    const { services } = composeDocker();
+    const { services } = composeDocker({ app: { findUnique: async () => null } } as never);
     const operations = services.playDesktop.docker!.operations;
     const publication = await operations.begin({ kind: 'publish', steps: [{ id: 'receive', name: 'receive' }] });
     await expect(services.install.install({ manifest: {}, actorUserId: 'u' } as never)).rejects.toBeInstanceOf(OperationBusyError);

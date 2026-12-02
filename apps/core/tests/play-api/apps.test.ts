@@ -86,6 +86,38 @@ describe('AC-pdvb-36 PUT /apps/{id}/domain', () => {
   });
 });
 
+describe('panel exposure through the Play API', () => {
+  const url = `${PLAY_API_PREFIX}/panel/internet`;
+
+  it('AC-pdvb-39 rejects unauthorized and malformed requests before changing routes', async () => {
+    const { api, core } = await start();
+    expect((await api.inject({ method: 'DELETE', url })).statusCode).toBe(401);
+    for (const host of [15, 'a'.repeat(254)]) {
+      const response = await api.inject({ method: 'POST', url, headers: AUTH, payload: { host } });
+      expect(response.statusCode).toBe(400);
+      expect(response.json()).toMatchObject({ code: 'host_invalid' });
+    }
+    expect(core.calls).toEqual([]);
+  });
+
+  it('AC-pdvb-39 returns the certificate refusal and the state after closing', async () => {
+    const core = new FakeCore();
+    core.answers.panelInternet = { ok: false, code: 'certificate_missing', detail: 'pending certificate', status: 409 };
+    const { api } = await start(core);
+    const pending = await api.inject({ method: 'POST', url, headers: AUTH, payload: { host: 'panel.example.com' } });
+    expect(pending.statusCode).toBe(409);
+    expect(pending.json()).toEqual({ schema: 1, code: 'certificate_missing', detail: 'pending certificate' });
+    core.answers.panelInternet = { ok: true, data: { host: null, open: false } };
+    const closed = await api.inject({ method: 'DELETE', url, headers: AUTH });
+    expect(closed.statusCode).toBe(200);
+    expect(closed.json()).toEqual({ schema: 1, host: null, open: false });
+    expect(core.calls).toEqual([
+      { procedure: 'panelInternet', input: { host: 'panel.example.com' } },
+      { procedure: 'panelInternet', input: { host: null } },
+    ]);
+  });
+});
+
 describe('AC-pdvb-22 the apps', () => {
   it('GET /apps is the array of contract §4, with the schema in the header', async () => {
     const { api } = await start();

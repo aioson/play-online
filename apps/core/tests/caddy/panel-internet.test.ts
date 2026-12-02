@@ -6,7 +6,7 @@ import { PANEL_ROUTE_ID, PANEL_UPSTREAM, PanelInternet } from '../../src/caddy/p
 // only with a padlock: the first request asks for the certificate without
 // serving the panel; the next, with the certificate, opens; closing removes it.
 
-function setup(certificates: Array<{ subjects: string[]; notAfter: Date }> = []) {
+function setup(certificates: Array<{ subjects: string[]; notAfter: Date }> = [], ownerUserId: string | null = 'usr_owner') {
   const routes = new Map<string, unknown>();
   const hosts: Array<string | null> = [];
   const panel = new PanelInternet({
@@ -14,13 +14,14 @@ function setup(certificates: Array<{ subjects: string[]; notAfter: Date }> = [])
       appDomain: { findFirst: async ({ where }: { where: { hostname: string } }) => (where.hostname === 'loja.exemplo.com' ? { id: 1n } : null) },
       installation: {
         updateMany: async ({ data }: { data: { panelHost: string | null } }) => { hosts.push(data.panelHost); return { count: 1 }; },
-        findFirst: async () => ({ panelHost: hosts.at(-1) ?? null }),
+        findFirst: async () => ({ ownerUserId, panelHost: hosts.at(-1) ?? null }),
       },
     } as never,
     admin: {
       getRoute: async (id: string) => (routes.get(id) as never) ?? null,
       deleteRoute: async (id: string) => { routes.delete(id); },
       postRoute: async (route: { '@id': string }) => { routes.set(route['@id'], route); return { routeId: route['@id'] }; },
+      replaceRoute: async (route: { '@id': string }) => { routes.set(route['@id'], route); },
     },
     certificates: async () => certificates,
     now: () => new Date('2026-11-29T00:00:00Z'),
@@ -43,7 +44,23 @@ describe('AC-pdvb-39 the panel on the internet', () => {
     const { panel, routes, hosts } = setup([{ subjects: ['painel.exemplo.com'], notAfter: new Date('2027-02-01T00:00:00Z') }]);
     expect(await panel.open('Painel.Exemplo.com')).toEqual({ ok: true, host: 'painel.exemplo.com', open: true });
     expect(route(routes)).toContain(PANEL_UPSTREAM);
+    expect(route(routes)).toContain('"protocol":"https"');
+    expect(route(routes)).toContain('"/firstrun/*"');
     expect(hosts).toEqual(['painel.exemplo.com']);
+  });
+
+  it('AC-pdvb-16 keeps the unclaimed manual panel private', async () => {
+    const { panel, routes } = setup([], null);
+    expect(await panel.open('painel.exemplo.com')).toMatchObject({ ok: false });
+    expect(routes.size).toBe(0);
+  });
+
+  it('AC-pdvb-39 updates the recorded state when changing to an uncertified host', async () => {
+    const { panel, routes } = setup([{ subjects: ['painel.exemplo.com'], notAfter: new Date('2027-02-01T00:00:00Z') }]);
+    await panel.open('painel.exemplo.com');
+    expect(await panel.open('outro.exemplo.com')).toMatchObject({ code: 'certificate_missing' });
+    expect(await panel.state()).toEqual({ host: null, open: false });
+    expect(route(routes)).not.toContain(PANEL_UPSTREAM);
   });
 
   it('a certificate about to end does not count', async () => {

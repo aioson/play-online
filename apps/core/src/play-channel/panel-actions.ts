@@ -3,6 +3,12 @@ import type { PrismaClient } from '@prisma/client';
 import type { AuditLogger } from '../audit/index.js';
 import type { AppsView } from './apps-view.js';
 import type { PlayChannel } from './publish.js';
+import { PlayChannelRefusal } from './publish.js';
+import { AppNotFoundError } from './apps-view.js';
+import type { AppRemoval } from './remove.js';
+import type { LifecycleUninstall, UninstallInput, UninstallResult } from '../lifecycle/uninstall.js';
+import type { AppWorkerControl } from '../lifecycle/restart.js';
+import type { DockerLifecycle } from '../docker/lifecycle.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-engine, AC-pdvb-22, AC-pdvb-34,
 // RULE-pdvb-07) — on a VPS of the Play, an app "Do Play" runs in a container,
@@ -20,29 +26,58 @@ export interface PlayPanelActionDeps {
   audit: AuditLogger;
   apps: Pick<AppsView, 'action'>;
   channel: Pick<PlayChannel, 'applyEnv'>;
+  removal?: Pick<AppRemoval, 'remove'>;
+  dockerLifecycle?: Pick<DockerLifecycle, 'applyEnv'>;
+  workers?: AppWorkerControl;
   clearCrash: (slug: string) => Promise<void>;
 }
 
 export function routePlayAppsToEngine(
   deps: PlayPanelActionDeps,
-  targets: { restart: object; pm2: object },
+  targets: { restart: object; pm2: object; uninstall?: LifecycleUninstall },
 ): void {
   const isPlay = async (slug: string) =>
     (await deps.prisma.app.findUnique({ where: { slug }, select: { installSource: true } }))?.installSource === 'play';
 
+  const removal = deps.removal;
+  if (removal && targets.uninstall) {
+    const original = method<LifecycleUninstall['uninstall']>(targets.uninstall, 'uninstall');
+    replace(targets.uninstall, 'uninstall', async (input: UninstallInput): Promise<UninstallResult> => {
+      if (!deps.dockerLifecycle && !(await isPlay(input.slug))) return original(input);
+      try {
+        const result = deps.dockerLifecycle
+          ? await removal.remove(input.slug, input.actorUserId, { panel: true })
+          : await removal.remove(input.slug, input.actorUserId);
+        return { ...result, ok: true, slug: input.slug, ranSteps: ['apps_row_deleted'], partialFailures: [] };
+      } catch (err) {
+        if (err instanceof AppNotFoundError) return { ok: false, slug: input.slug, reason: 'app_not_found' };
+        if (err instanceof PlayChannelRefusal) return {
+          ok: false, slug: input.slug, reason: 'docker_remove_failed', errorMessage: err.detail,
+          ...(err.code === 'disk_low' ? { dumpCause: 'disk_full' } : {}),
+        };
+        throw err;
+      }
+    });
+  }
+
   for (const action of ['start', 'stop', 'restart'] as const) {
     const original = method<Lifecycle>(targets.restart, action);
     replace(targets.restart, action, async (input: { slug: string; actorUserId: string }) => {
-      if (!(await isPlay(input.slug))) return original(input);
+      if (!deps.dockerLifecycle && !(await isPlay(input.slug))) return original(input);
       return runAction(deps, action, input);
     });
   }
 
   const applyEnv = method<ApplyEnv>(targets.pm2, 'applyEnv');
   replace(targets.pm2, 'applyEnv', async (input: { slug: string; env: Record<string, string> }) => {
-    if (!(await isPlay(input.slug))) return applyEnv(input);
     try {
-      return await deps.channel.applyEnv(input.slug, input.env);
+      if (await isPlay(input.slug)) return await deps.channel.applyEnv(input.slug, input.env);
+      if (!deps.dockerLifecycle) return applyEnv(input);
+      const port = await deps.prisma.appPort.findFirst({ where: { app: { slug: input.slug }, processName: 'default' }, select: { port: true } });
+      if (!port) return { ok: false, errorMessage: 'the app has no port' };
+      const result = await deps.dockerLifecycle.applyEnv(input.slug, port.port, input.env);
+      if (result.ready) await deps.workers?.startWorkers(input.slug);
+      return result;
     } catch (err) {
       return { ok: false, errorMessage: err instanceof Error ? err.message : String(err) };
     }

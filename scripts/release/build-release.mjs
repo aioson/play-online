@@ -57,7 +57,7 @@ function between(text, begin, end, what) {
 }
 
 /** The bash that replaces the release pins of the Docker engine block. */
-export function renderPins({ version, images, lists, aiosonComUrl, manifestUrl, aptLockTimeout, hostCli, updateUnits = { path: '', service: '' } }) {
+export function renderPins({ version, images, lists, aiosonComUrl, manifestUrl, aptLockTimeout, hostCli, updateUnits = { path: '', service: '' }, uninstallScript = readFileSync(join(REPO, 'scripts/uninstall.sh'), 'utf8') }) {
   for (const key of PINNED_IMAGES) {
     if (!DIGEST_REF.test(images[key] ?? '')) throw new Error(`image ${key} must be pinned by digest (got ${images[key]})`);
   }
@@ -70,6 +70,8 @@ export function renderPins({ version, images, lists, aiosonComUrl, manifestUrl, 
   const cli = stripCr(hostCli);
   if (cli.includes('\nAIOSON_HOST_CLI_EOF\n')) throw new Error('the host CLI contains the heredoc terminator');
   const unit = (text) => stripCr(text).replace(/\n+$/, '');
+  const uninstaller = unit(uninstallScript);
+  if (uninstaller.split('\n').includes('AIOSON_UNINSTALL_EOF')) throw new Error('the uninstaller contains the heredoc terminator');
   return [
     PINS_BEGIN,
     `DK_PLAY_VERSION=${shellWord(version)}`,
@@ -113,6 +115,12 @@ export function renderPins({ version, images, lists, aiosonComUrl, manifestUrl, 
     "  cat > \"$1/aioson-play-online-update.service\" <<'AIOSON_UNIT_EOF'",
     unit(updateUnits.service),
     'AIOSON_UNIT_EOF',
+    '}',
+    'dk_write_uninstaller() {',
+    "  cat > \"$1\" <<'AIOSON_UNINSTALL_EOF'",
+    uninstaller,
+    'AIOSON_UNINSTALL_EOF',
+    '  chmod 0700 "$1"',
     '}',
     PINS_END,
   ].join('\n');

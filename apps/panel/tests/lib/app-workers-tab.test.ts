@@ -118,7 +118,7 @@ describe('AC-pv-39: the columns', () => {
     const html = row(worker());
     expect(html).toContain('data-testid="app-worker"');
     expect(html).toContain('data-name="probe-worker"');
-    expect(html).toContain('node worker.mjs · supervisionado pelo PM2');
+    expect(html).toContain('node worker.mjs');
     expect(html).toContain('256 MB');
     expect(html).toMatch(/data-field="restarts">.*2<\/span>/);
     expect(html).toContain('rodando');

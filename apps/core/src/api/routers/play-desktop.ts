@@ -37,6 +37,11 @@ export interface PlayDesktopServices {
 }
 
 export interface PlayDockerServices {
+  pruneImages?: () => Promise<void>;
+  imageCleanup?: import('../../background/system-tasks.js').SystemTaskDeps['imageCleanup'];
+  lifecycle?: import('../../docker/lifecycle.js').DockerLifecycle;
+  backing?: import('../../docker/lifecycle-backing.js').DockerLifecycleBacking;
+  backgroundGateway?: import('../../caddy/background-gateway.js').BackgroundGateway;
   channel: PlayChannel;
   apps: AppsView;
   operations: OperationStore;

@@ -53,6 +53,15 @@ describe('AC-pdvb-02 five falls in 60 s park the app', () => {
     expect(await r.handle(die(137))).toBe('counted');
   });
 
+  it('AC-pdvb-48 ignores exit 137 for the container the core asked Docker to stop', async () => {
+    const { r, updates } = reconciler({ t: 0 });
+    r.expectStop('old-container');
+    const event = die(137);
+    expect(await r.handle({ ...event, Actor: { ...event.Actor, ID: 'old-container' } })).toBe('ignored');
+    expect(updates).toEqual([]);
+    expect(await r.handle({ ...event, Actor: { ...event.Actor, ID: 'new-container' } })).toBe('counted');
+  });
+
   it('a stop the person asked for and a clean exit are not falls', async () => {
     const { r } = reconciler({ t: 0 });
     expect(await r.handle(die(143))).toBe('ignored');

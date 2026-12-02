@@ -6,6 +6,7 @@ import {
 
 import { appApiRoutes } from '../background/app-api-routes.js';
 import { BACKGROUND_API_PATH } from '../background/app-secret.js';
+import { BACKGROUND_LISTENER_PORT } from '../caddy/background-gateway.js';
 import { dumpDownloadRoutes } from '../dumps/download-route.js';
 import { makeCreateContext } from './context.js';
 import type { AppServices } from './services.js';
@@ -46,12 +47,7 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
 
   // play-vivo (CAP-pv-app-queues, IF-pv-10): the app's own background API at
   // `PLAY_BACKGROUND_URL`, authenticated by the app's background secret only.
-  await fastify.register(appApiRoutes, {
-    prefix: BACKGROUND_API_PATH,
-    queues: opts.services.background.queueService,
-    secrets: opts.services.background.appSecrets,
-    onError: (err, context) => fastify.log.error({ err }, context),
-  });
+  if (!opts.services.playDesktop?.docker) await registerBackgroundApi(fastify, opts.services);
 
   // bancos-gerenciados (CAP-bgr-dump, IF-bgr-07): "Baixar dump" — the file
   // itself, outside tRPC, behind the same internal secret.
@@ -133,6 +129,22 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
     port: opts.port ?? INTERNAL_API_PORT,
   });
   return fastify;
+}
+
+export async function startBackgroundServer(services: AppServices['background'], port = BACKGROUND_LISTENER_PORT): Promise<FastifyInstance> {
+  const server = Fastify();
+  await registerBackgroundApi(server, { background: services });
+  await server.listen({ host: INTERNAL_API_HOST, port });
+  return server;
+}
+
+async function registerBackgroundApi(server: FastifyInstance, services: Pick<AppServices, 'background'>): Promise<void> {
+  await server.register(appApiRoutes, {
+    prefix: BACKGROUND_API_PATH,
+    queues: services.background.queueService,
+    secrets: services.background.appSecrets,
+    onError: (err, context) => server.log.error({ err }, context),
+  });
 }
 
 function pickHeader(headers: Record<string, string | string[] | undefined>, key: string): string | undefined {

@@ -7,16 +7,15 @@ import { loadCliConfig } from '../cli/config.js';
 import { buildCliServices } from '../cli/services-factory.js';
 import { AppIsolationService } from '../app-runtime/migration-service.js';
 import { METRICS_SAMPLE_INTERVAL_MS } from '../maintenance/metrics-history.js';
-import { startApiServer } from './server.js';
+import { startApiServer, startBackgroundServer } from './server.js';
 
 // Entry executável da API interna — alvo do systemd unit e do boot local.
 // `dist/api/server.js` apenas exporta `startApiServer`; este módulo faz o
 // boot real: resolve o root, carrega o .env, monta os services de produção,
 // sobe o Fastify em 127.0.0.1.
 //
-// play-vivo (CAP-pv-run-engine, CAP-pv-system-tasks): nenhum laço em memória
-// sobe aqui. A retenção da auditoria, as revogações de IA e as tarefas de
-// certificado são agendas do motor, disparadas pela batida do marca-passo.
+// The Docker VPS schedules the system beat here. The PM2 installation and
+// hosting still receive their beats from systemd or the hosting operator.
 // Antes de escutar: as agendas do sistema existem, as execuções que o core
 // deixou rodando viram falha por interrupção (AC-pv-09) e o marcador `boot`
 // explica o vão em volta do reinício. O supervisor dos workers assina o
@@ -41,7 +40,7 @@ async function main(): Promise<void> {
   // engine from Phase 2 on.
   const dockerEngine = config.runtimeEngine === 'docker';
 
-  await ensureSystemSchedules(services.prisma, { certificates: background.certificates });
+  await ensureSystemSchedules(services.prisma, { certificates: background.certificates, docker: dockerEngine });
   const recovered = await background.engine.recoverInterrupted();
   if (recovered.retried + recovered.failed > 0) {
     console.warn(
@@ -55,11 +54,12 @@ async function main(): Promise<void> {
     console.warn(`[server-boot] database servers: ${err instanceof Error ? err.message : String(err)}`);
   });
   // Crash-loop of the declared workers (AC-pv-38): the PM2 bus feeds the policy.
-  if (!dockerEngine) await services.workerSupervisor.watch();
+  await services.workerSupervisor.watch();
   // play-desktop-vps-bridge (RULE-pdvb-21, BR-pdvb-23): the apps' containers
   // report their falls to the crash policy, and an operation this core was
   // running when it went down ends failed, releasing the VPS lock.
   const docker = services.playDesktop.docker;
+  const hostUpdate = docker ? (await docker.operations.running())?.owner === 'host' : false;
   if (docker) {
     const orphaned = await docker.operations.recoverOrphans().catch((err: unknown) => {
       console.warn(`[server-boot] operations: ${err instanceof Error ? err.message : String(err)}`);
@@ -74,6 +74,33 @@ async function main(): Promise<void> {
     sharedSecret: config.internalApiSecret,
     port: config.internalApiPort,
   });
+  const backgroundServer = docker ? await startBackgroundServer(background) : null;
+  let beatTimer: NodeJS.Timeout | undefined;
+  let closing = false;
+  const scheduleBeat = () => {
+    if (closing) return;
+    const minuteMs = 60_000;
+    beatTimer = setTimeout(() => {
+      void background.heartbeat.beat({ source: 'system' })
+        .catch((err) => fastify.log.error({ err }, 'background heartbeat failed'))
+        .finally(scheduleBeat);
+    }, minuteMs - Date.now() % minuteMs).unref();
+  };
+  if (docker) scheduleBeat();
+  if (docker) void (async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      try { await docker.backgroundGateway?.sync(); break; }
+      catch (err) {
+        if (attempt === 29) throw err;
+        await delay(1000, undefined, { ref: false });
+      }
+    }
+    // A release swap restarts the core; the app and worker containers are
+    // still running and boot restoration would redeploy their workers.
+    if (hostUpdate) return;
+    const restored = await services.resurrect.resurrect({ actorUserId: 'system' });
+    if (!restored.ok) fastify.log.warn(restored.errorMessage);
+  })().catch((err) => fastify.log.error({ err }, 'Docker boot restoration failed'));
 
   // AC-pdvb-21: one sample an hour keeps the 7-day history of the Play's
   // GET /status filled even when nobody asks for it.
@@ -102,13 +129,14 @@ async function main(): Promise<void> {
     console.warn('[server-boot] isolation preparation pending; use isolation status/resume');
   })().catch(() => console.warn('[server-boot] isolation preparation pending; use isolation status/resume'));
 
-  let closing = false;
   const close = async (signal: string) => {
     if (closing) return;
     closing = true;
     fastify.log.info({ signal }, 'shutting down internal API');
     if (sampler) clearInterval(sampler);
+    clearTimeout(beatTimer);
     docker?.reconciler.close();
+    await backgroundServer?.close();
     // Stop taking beats first, then let the runs in flight close their row.
     await fastify.close();
     await background.engine.waitForIdle();

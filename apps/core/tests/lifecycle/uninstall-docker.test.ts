@@ -18,20 +18,26 @@ import { AppRemoval } from '../../src/play-channel/remove.js';
 
 class DumpingDocker implements DockerCommandRunner {
   readonly calls: string[][] = [];
-  constructor(private readonly fail: Error | null = null) {}
+  failCleanup = false;
+  constructor(private readonly fail: Error | null = null, private readonly failOn = 'exec') {}
   async run(args: string[], _opts?: DockerRunOptions): Promise<DockerCommandResult> {
     this.calls.push(args);
+    if (args[0] === 'rm' && this.failCleanup) throw new Error('Docker unavailable');
+    if (args[0] === 'ps') return { stdout: 'aioson-app-loja\naioson-app-loja-db\naioson-app-loja-redis\n', stderr: '' };
+    if (args[0] === 'volume' && args[1] === 'ls') return { stdout: 'aioson-app-loja-db\n', stderr: '' };
+    if (args[0] === 'inspect') return { stdout: 'running', stderr: '' };
+    if (args[0] === 'exec') return { stdout: 'OK\n', stderr: '' };
     return { stdout: '', stderr: '' };
   }
   async runToFile(args: string[], file: string): Promise<{ bytes: number; stderr: string }> {
     this.calls.push(['>file', ...args]);
-    if (this.fail) throw this.fail;
+    if (this.fail && args[0] === this.failOn) throw this.fail;
     writeFileSync(file, `-- dump of ${args.join(' ')}\n`);
     return { bytes: 10, stderr: '' };
   }
 }
 
-function setup(over: { docker?: DumpingDocker; database?: boolean; sqlite?: boolean } = {}) {
+function setup(over: { docker?: DumpingDocker; database?: false | 'mysql'; redis?: boolean; sqlite?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'remove-'));
   const stateDir = join(root, 'state');
   const installRoot = join(root, 'opt');
@@ -46,8 +52,8 @@ function setup(over: { docker?: DumpingDocker; database?: boolean; sqlite?: bool
   const app = {
     id: 9n,
     slug: 'loja',
-    appDatabase: over.database === false ? null : { engine: 'postgresql', databaseName: 'loja', username: 'loja' },
-    appRedis: null,
+    appDatabase: over.database === false ? null : { engine: over.database ?? 'postgresql', databaseName: 'loja', username: 'loja' },
+    appRedis: over.redis ? { id: 1n } : null,
     domains: [{ hostname: 'loja.exemplo.com' }],
   };
   const prisma = { app: { findUnique: async () => app, delete: async (q: unknown) => { deleted.push(q); } } };
@@ -62,7 +68,6 @@ function setup(over: { docker?: DumpingDocker; database?: boolean; sqlite?: bool
     stateDir,
     installRoot,
     unbindDomain: async (_slug, host) => { unbound.push(host); },
-    now: () => new Date('2026-11-29T12:00:00Z'),
   });
   return { removal, docker, deleted, audits, unbound, operations, installRoot };
 }
@@ -71,7 +76,7 @@ describe('AC-pdvb-26 removing an app on the Docker engine', () => {
   it('dumps the database first, then removes containers, volumes, network, route and record', async () => {
     const s = setup();
     const result = await s.removal.remove('loja', 'usr_1');
-    expect(result.backup_path).toMatch(/backups[\\/]loja-2026-11-29T12-00-00-000Z[\\/]loja\.sql$/);
+    expect(result.backup_path).toMatch(/backups[\\/]loja-[^\\/]+[\\/]database\.sql$/);
     expect(readFileSync(result.backup_path!, 'utf8')).toContain('pg_dump');
     const order = s.docker.calls.map((call) => call[0] === '>file' ? 'dump' : call[0] === 'rm' ? `rm ${call.at(-1)}` : call[0]);
     expect(order.indexOf('dump')).toBeLessThan(order.indexOf('rm aioson-app-loja'));
@@ -86,8 +91,20 @@ describe('AC-pdvb-26 removing an app on the Docker engine', () => {
   it('copies the SQLite of the data folder along with the database, into one folder', async () => {
     const s = setup({ sqlite: true });
     const result = await s.removal.remove('loja', 'u');
-    expect(result.backup_path).toMatch(/loja-2026-11-29T12-00-00-000Z$/);
-    expect(s.docker.calls.filter((call) => call[0] === '>file').map((call) => call.at(-1))).toEqual(['exec pg_dump --no-owner -U "$POSTGRES_USER" "$POSTGRES_DB"', '/app/data/app.db']);
+    expect(result.backup_path).toMatch(/loja-[^\\/]+$/);
+    expect(existsSync(join(result.backup_path!, 'database.sql'))).toBe(true);
+    expect(existsSync(join(result.backup_path!, 'sqlite.tar'))).toBe(true);
+    const copy = s.docker.calls.find((call) => call[0] === '>file' && call[1] === 'run');
+    expect(copy).toEqual(expect.arrayContaining(['type=volume,source=aioson-app-loja-data,target=/data,readonly,volume-nocopy', 'app.db']));
+    expect(copy?.join(' ')).toContain('-wal -journal');
+  });
+
+  it('backs up MySQL and Redis with neither credential on the Docker command line', async () => {
+    const s = setup({ database: 'mysql', redis: true });
+    const { backup_path: backup } = await s.removal.remove('loja', 'u');
+    expect(readFileSync(join(backup!, 'database.sql'), 'utf8')).toContain('mysqldump --single-transaction');
+    expect(readFileSync(join(backup!, 'redis.rdb'), 'utf8')).toContain('/data/dump.rdb');
+    expect(s.docker.calls).toContainEqual(['exec', 'aioson-app-loja-redis', 'sh', '-c', 'REDISCLI_AUTH="$REDIS_PASSWORD" exec redis-cli SAVE']);
   });
 
   it('an app with nothing to copy answers backup_path null', async () => {
@@ -109,6 +126,27 @@ describe('AC-pdvb-26 removing an app on the Docker engine', () => {
     const s = setup({ docker: new DumpingDocker(new DockerCommandError('pg_dump: error: connection refused', 1, '', '')) });
     await expect(s.removal.remove('loja', 'u')).rejects.toMatchObject({ code: 'unknown' });
     expect(s.deleted).toEqual([]);
+  });
+
+  it('unpauses the app when the SQLite copy fails and keeps every resource', async () => {
+    const full = Object.assign(new Error('No space left on device'), { code: 'ENOSPC' });
+    const s = setup({ docker: new DumpingDocker(full, 'run'), sqlite: true });
+    await expect(s.removal.remove('loja', 'u')).rejects.toMatchObject({ code: 'disk_low' });
+    expect(s.docker.calls.filter(([verb]) => verb === 'pause' || verb === 'unpause').map(([verb]) => verb)).toEqual(['pause', 'unpause']);
+    expect(s.docker.calls.some(([verb, action]) => verb === 'rm' || action === 'rm')).toBe(false);
+    expect(s.deleted).toEqual([]);
+  });
+
+  it('keeps the completed backup and releases the lock when cleanup must be retried', async () => {
+    const s = setup();
+    s.docker.failCleanup = true;
+    await expect(s.removal.remove('loja', 'u')).rejects.toMatchObject({ code: 'unknown' });
+    expect(await s.operations.running()).toBeNull();
+    s.docker.failCleanup = false;
+    const { backup_path: backup } = await s.removal.remove('loja', 'u');
+    expect(existsSync(backup!)).toBe(true);
+    expect(s.docker.calls.filter(([verb]) => verb === '>file')).toHaveLength(1);
+    expect(s.deleted).toHaveLength(1);
   });
 });
 

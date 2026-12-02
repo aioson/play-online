@@ -5,7 +5,7 @@
 # tree and the runtime root, optionally drops the database role/db.
 #
 # Usage:
-#   sudo bash scripts/uninstall.sh --yes
+#   sudo bash /opt/aioson/play-online/uninstall.sh
 #
 # Flags:
 #   --yes           skip the interactive confirmation
@@ -50,8 +50,130 @@ log()  { printf '[uninstall] %s\n' "$*"; }
 warn() { printf '[uninstall] WARN: %s\n' "$*" >&2; }
 fail() { printf '[uninstall] ERROR: %s\n' "$*" >&2; exit 1; }
 
+docker_release_images() {
+  local core="$1" registry image repo tag digest
+  case "$core" in
+    */play-online-core@*|*/play-online-core:*) registry="${core%/*}" ;;
+    *) return 0 ;;
+  esac
+  for image in play-online-core play-online-panel play-online-proxy play-online-auth play-online-portal mariadb; do
+    docker image ls --filter "reference=$registry/$image" --digests --format '{{.Repository}} {{.Tag}} {{.Digest}}' |
+      while read -r repo tag digest; do
+        if [[ "$tag" != '<none>' ]]; then printf '%s:%s\n' "$repo" "$tag"; fi
+        if [[ "$digest" != '<none>' ]]; then printf '%s@%s\n' "$repo" "$digest"; fi
+      done
+  done
+}
+
+retain_docker_host_footprint() {
+  local state="$1" install_state="$2" kind
+  local retained="$install_state/retained" footprint="$state/host-footprint"
+  if [[ ! -f "$footprint/added-packages" ]]; then footprint="$install_state/progress"; fi
+  install -d -m 0700 "$retained"
+  if [[ -f "$footprint/added-packages" ]]; then
+    for kind in packages services users cron; do
+      if [[ -f "$footprint/added-$kind" ]]; then install -m 0600 "$footprint/added-$kind" "$retained/added-$kind"; fi
+    done
+  else
+    # Older releases did not record the host footprint. Accept only the
+    # installer packages and their installed dependencies on a later run.
+    apt-cache depends --recurse --installed --no-recommends --no-suggests \
+      --no-conflicts --no-breaks --no-replaces --no-enhances \
+      ca-certificates curl gnupg docker-ce docker-ce-cli containerd.io ufw fail2ban python3-systemd unattended-upgrades |
+      awk '/^[a-z0-9][a-z0-9.+-]*$/' | sort -u > "$retained/added-packages"
+    printf '%s\n' containerd docker fail2ban unattended-upgrades > "$retained/added-services"
+  fi
+}
+
+uninstall_docker() (
+  set -euo pipefail
+  umask 077
+  local state=/var/lib/aioson-play-online install_state=/var/lib/aioson-play-install
+  local etc=/etc/aioson-play-online confirmed="" unit id images="" app_images resources core
+  local keys=/root/.ssh/authorized_keys tmp
+  [[ "$ROOT" == /opt/aioson/play-online ]] || fail 'Use o caminho de instalação padrão do motor Docker.'
+  [[ "$KEEP_DB$KEEP_CADDY" == 00 ]] || fail 'A desinstalação Docker remove os dados e o proxy do Play Online.'
+  if [[ "$YES" != 1 ]]; then
+    printf 'Apagar o Play Online e todos os dados dos seus apps? [s/N] '
+    read -r confirmed 2>/dev/null </dev/tty || true
+    [[ "$confirmed" == [sS] ]] || exit 2
+  fi
+
+  for unit in aioson-play-online-update.path aioson-play-online-update.service aioson-play-install.service; do
+    if [[ "$(systemctl show --property=LoadState --value "$unit")" == loaded ]]; then
+      systemctl stop "$unit"
+    fi
+  done
+  if [[ -f /etc/systemd/system/aioson-play-online-update.path ]]; then
+    systemctl disable aioson-play-online-update.path
+  fi
+
+  if command -v docker >/dev/null; then
+    docker info >/dev/null || systemctl start docker
+    local containers
+    containers="$( { docker ps -aq --filter label=aioson.app && docker ps -aq --filter label=org.aioson.platform=1 &&
+      docker ps -aq --filter name='^/aioson-(core|panel|proxy|db|play-api|auth|portal)$'; } | sort -u)"
+    if [[ -n "$containers" ]]; then
+      while IFS= read -r id; do
+        images+="$(docker inspect --format '{{.Config.Image}}' "$id")"$'\n'
+      done <<< "$containers"
+      # The build and backing images are pinned by the same core release.
+      if docker inspect aioson-core >/dev/null 2>&1; then
+        core="$(docker inspect --format '{{.Config.Image}}' aioson-core)"
+        images+="$(docker_release_images "$core")"$'\n'
+        images+="$(docker cp aioson-core:/opt/aioson/image-lock.json - 2>/dev/null |
+          tar -xO 2>/dev/null | python3 -c 'import json, sys; print(*json.load(sys.stdin)["images"].values(), sep="\n")' 2>/dev/null || true)"$'\n'
+      fi
+      while IFS= read -r id; do docker rm -f -v "$id" >/dev/null; done <<< "$containers"
+    fi
+
+    resources="$(docker network ls -q --filter label=aioson.app)"
+    while IFS= read -r id; do
+      if [[ -n "$id" ]]; then docker network rm "$id" >/dev/null; fi
+    done <<< "$resources"
+    resources="$( { docker volume ls -q --filter label=aioson.app &&
+      docker volume ls -q --filter name='^aioson-(platform-db|caddy-data)$'; } | sort -u)"
+    while IFS= read -r id; do
+      if [[ -n "$id" ]]; then docker volume rm "$id" >/dev/null; fi
+    done <<< "$resources"
+
+    app_images="$(docker image ls --no-trunc --filter label=aioson.app -q)"
+    while IFS= read -r id; do
+      if [[ -n "$id" ]] && docker image inspect -- "$id" >/dev/null 2>&1; then
+        if [[ -z "$(docker ps -aq --filter "ancestor=$id")" ]]; then
+          docker image rm -- "$id" >/dev/null
+        fi
+      fi
+    done < <(printf '%s\n%s\n' "$images" "$app_images" | sort -u)
+  fi
+
+  if [[ -f "$keys" ]]; then
+    tmp="$(mktemp "$keys.XXXXXX")"
+    awk '$0 !~ /^ssh-ed25519 [^[:space:]]+ aioson-play-desktop:[^[:space:]]+$/ { print }' "$keys" > "$tmp"
+    mv -f -- "$tmp" "$keys"
+  fi
+  rm -f /etc/systemd/system/aioson-play-online-update.{path,service} /usr/local/sbin/aioson-play-online
+  systemctl daemon-reload
+  rm -f /etc/fail2ban/jail.d/aioson-play-online.conf /etc/systemd/journald.conf.d/aioson-play-online.conf
+  if systemctl is-active --quiet fail2ban; then systemctl restart fail2ban; fi
+
+  # The host can keep its Docker tools and OS security packages. On a later
+  # install the clean-server check accepts only the recorded host additions
+  # and still requires an empty Docker engine.
+  retain_docker_host_footprint "$state" "$install_state"
+  rm -rf -- "$ROOT" "$state" "$etc" "$install_state/progress" /root/.aioson-play-install /run/aioson/caddy
+  rm -f -- "$install_state/status.json" /var/log/aioson-play-install.log
+  log 'Play Online desinstalado.'
+)
+
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   fail "must run as root: sudo bash $0 $*"
+fi
+
+if [[ -f /etc/aioson-play-online/install.json || -f /etc/aioson-play-online/install-incomplete.json ]] ||
+  grep -qx 'AIOSON_RUNTIME_ENGINE=docker' "$ROOT/.env" 2>/dev/null; then
+  uninstall_docker
+  exit 0
 fi
 
 if [[ "$YES" != "1" ]]; then

@@ -93,6 +93,7 @@ export interface EngineVolume {
 }
 
 export interface EngineStartInput {
+  command?: string[];
   slug: string;
   /** The image the build produced (`aioson-app/{slug}:{tag}`). */
   image: string;

@@ -1,0 +1,25 @@
+{
+  "name": "phase-five-background-panel",
+  "feature": "play-desktop-vps-bridge",
+  "url": "http://127.0.0.1:13005",
+  "timeout": 30000,
+  "steps": [
+    { "do": "goto", "url": "/apps/bg-probe/workers" },
+    { "do": "expect", "visible": "css=[data-testid=app-worker][data-name=probe-worker][data-state=crash_loop]", "ac": "AC-pdvb-45" },
+    { "do": "click", "target": "role=button[name=\"Religar\"][exact]" },
+    { "do": "expect", "visible": "role=button[name=\"Religar worker\"][exact]" },
+    { "do": "click", "target": "role=button[name=\"Religar worker\"][exact]", "boundary": "POST /apps/bg-probe/workers -> 200", "ac": "AC-pdvb-45" },
+    { "do": "expect", "visible": "css=[data-testid=app-worker][data-name=probe-worker][data-state=running]", "ac": "AC-pdvb-45" },
+    { "do": "expect", "target": "css=[data-testid=app-worker][data-name=probe-worker] [data-field=memory]", "contains": "/[0-9]/", "ac": "AC-pdvb-45" },
+    { "do": "expect", "target": "css=[data-testid=app-worker][data-name=probe-worker] [data-field=command]", "text": "node worker.mjs", "exact": true, "ac": "AC-pdvb-45" },
+    { "do": "click", "target": "role=button[name=\"Logs\"][exact]" },
+    { "do": "expect", "contains": "[probe-worker] started", "ac": "AC-pdvb-45" },
+    { "do": "goto", "url": "/apps/bg-probe/schedules" },
+    { "do": "expect", "visible": "css=[data-testid=app-schedule][data-name=tick]", "ac": "AC-pdvb-45" },
+    { "do": "goto", "url": "/apps/bg-probe/queues" },
+    { "do": "expect", "visible": "css=[data-testid=app-queue][data-name=outbox]", "ac": "AC-pdvb-45" },
+    { "do": "expect", "visible": "css=[data-testid=app-queue][data-name=jobs]", "ac": "AC-pdvb-45" },
+    { "do": "goto", "url": "/apps/bg-probe/runs" },
+    { "do": "expect", "target": "css=[data-testid=run-row][data-failed=false]>>first", "contains": "tick", "ac": "AC-pdvb-45" }
+  ]
+}

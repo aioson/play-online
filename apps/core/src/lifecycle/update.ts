@@ -15,6 +15,7 @@ import type {
   ScriptRunner,
 } from './ports.js';
 import type { AuditLogger } from '../audit/index.js';
+import type { DockerLifecycle } from '../docker/lifecycle.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 
 // Update flow with backup-rollback. Strategy: move the current install_dir
@@ -31,6 +32,7 @@ export interface UpdateDeps {
   runtime?: import('../app-runtime/client.js').AppRuntimeClient;
   prisma: PrismaClient;
   pm2: Pm2AppWrapper;
+  docker?: DockerLifecycle;
   audit: AuditLogger;
   downloader: Downloader;
   extractor: Extractor;
@@ -153,10 +155,17 @@ export class LifecycleUpdate {
 
       // 3 — pm2 stop
       currentStep = 'pm2_stop';
-      if (this.deps.runtime) await this.deps.pm2.stop(slug);
-      else await this.deps.pm2.stop(slug).catch(() => undefined);
+      if (!this.deps.docker) {
+        if (this.deps.runtime) await this.deps.pm2.stop(slug);
+        else await this.deps.pm2.stop(slug).catch(() => undefined);
+      }
+      let replacement: Awaited<ReturnType<DockerLifecycle['stageReplacement']>> | undefined;
       rollback.push('pm2_start_old', async () => {
-        await this.deps.pm2.restart(slug);
+        if (this.deps.docker) {
+          if (!replacement) return;
+          await replacement.restore();
+          if (await this.deps.docker.engine.state(slug) !== 'running') return;
+        } else await this.deps.pm2.restart(slug);
         await this.deps.workers?.startWorkers(slug);
       });
 
@@ -196,7 +205,15 @@ export class LifecycleUpdate {
 
       // 7 — npm ci (gated on package.json existence, matching install step 7).
       currentStep = 'npm_ci';
-      if (await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
+      if (this.deps.docker) {
+        const previous = await readEnvFile(join(backupDir, '.env'), this.deps.envWriter);
+        input.env = { ...previous?.values, ...input.env };
+      }
+      const built = await this.deps.docker?.build({
+        slug, contextDir: installDir, publicEnv: input.env, allowNoStart: Boolean(input.pm2Script),
+        embeddedAuth: Boolean(manifest.snapshot['requires_auth_embedded']),
+      });
+      if (!built && await this.deps.scripts.hasPackageJson(installDir).catch(() => false)) {
         const r = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npm',
@@ -210,7 +227,7 @@ export class LifecycleUpdate {
 
       // 8 — npm run build
       currentStep = 'npm_build';
-      if (await this.deps.scripts.hasNpmScript(installDir, 'build')) {
+      if (!built && await this.deps.scripts.hasNpmScript(installDir, 'build')) {
         const r = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npm',
@@ -224,7 +241,8 @@ export class LifecycleUpdate {
 
       // 9 — prisma migrate deploy
       currentStep = 'prisma_migrate';
-      if (await this.deps.scripts.hasPrismaSchema(installDir)) {
+      if (built && this.deps.docker) await this.deps.docker.migrate({ slug, built, dir: installDir, env: input.env });
+      else if (await this.deps.scripts.hasPrismaSchema(installDir)) {
         const r = await this.deps.scripts.run({
           cwd: installDir,
           command: 'npx',
@@ -247,7 +265,7 @@ export class LifecycleUpdate {
           input.env[PLAY_BACKGROUND_SECRET] =
             previousEnv?.values[PLAY_BACKGROUND_SECRET] || generateBackgroundSecret(slug);
         }
-        input.env[PLAY_BACKGROUND_URL] = backgroundApiUrl(this.deps.background.corePort);
+        input.env[PLAY_BACKGROUND_URL] = this.deps.background.appUrl ?? backgroundApiUrl(this.deps.background.corePort);
       }
       await this.deps.envWriter.write({
         path: join(installDir, '.env'),
@@ -260,7 +278,11 @@ export class LifecycleUpdate {
         throw new Error('app has no port row for processName=default — cannot start');
       }
       const pm2Script = input.pm2Script ?? { command: 'npm', args: ['start'] };
-      const startResult = await this.deps.pm2.start({
+      if (built && this.deps.docker) {
+        await this.deps.workers?.stopWorkers(slug);
+        replacement = await this.deps.docker.stageReplacement(slug);
+      }
+      const startInput = {
         slug,
         port,
         rootDir: input.installRoot,
@@ -271,7 +293,10 @@ export class LifecycleUpdate {
           args: pm2Script.args,
           env: input.env,
         },
-      });
+      };
+      const startResult = built && this.deps.docker
+        ? await this.deps.docker.start(built, startInput)
+        : await this.deps.pm2.start(startInput);
       if (!startResult.ready) {
         throw new Error('new version did not bind the port within readyTimeoutMs');
       }
@@ -310,6 +335,7 @@ export class LifecycleUpdate {
       } else await rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
 
       rollback.commit();
+      await replacement?.discard().catch(() => undefined);
       this.deps.audit.log({
         appId: app.id,
         appSlug: slug,

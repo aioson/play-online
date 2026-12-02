@@ -18,7 +18,7 @@ import { zipOf } from './zip-fixture.js';
 
 const KEY = 'draft:0b6f1d1c-6b3e-4d3c-9f7a-1c2b3d4e5f60';
 const OTHER_KEY = 'draft:1b6f1d1c-6b3e-4d3c-9f7a-1c2b3d4e5f61';
-const PACKAGE_JSON = JSON.stringify({ name: 'loja', scripts: { start: 'node server.js', 'db:seed': 'node seed.js' } });
+const PACKAGE_JSON = JSON.stringify({ name: 'loja', scripts: { start: 'node server.js' }, prisma: { seed: 'node seed.js' } });
 const PRISMA = 'datasource db {\n  provider = "postgresql"\n  url = env("DATABASE_URL")\n}\n';
 const DB_URL = 'postgresql://loja:pw-very-secret@aioson-app-loja-db:5432/loja';
 
@@ -52,11 +52,13 @@ function fakePrisma() {
   };
 }
 
-function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?: number; swapFreeMb?: number } = {}) {
+function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?: number; swapFreeMb?: number; failMigration?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'play-channel-'));
   const prisma = fakePrisma();
   const started: EngineStartInput[] = [];
   const scripts: string[][] = [];
+  const scriptMounts: Array<EngineStartInput['volumes']> = [];
+  const events: string[] = [];
   const audits: unknown[] = [];
   const operations = new OperationStore(join(root, 'state', 'operations'));
   let healthy = over.healthy ?? true;
@@ -65,8 +67,8 @@ function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?:
     audit: { log: (event: unknown) => audits.push(event) } as never,
     operations,
     engine: {
-      start: async (input) => { started.push(input); return { ready: true, containerId: 'c' }; },
-      resume: async () => undefined, stop: async () => undefined, restart: async () => undefined, remove: async () => undefined,
+      start: async (input) => { started.push(input); events.push('start'); return { ready: true, containerId: 'c' }; },
+      resume: async () => { events.push('resume'); }, stop: async () => { events.push('stop'); }, restart: async () => undefined, remove: async () => undefined,
       state: async (): Promise<EngineAppState> => 'running', logs: async () => [],
     },
     images: {
@@ -79,7 +81,16 @@ function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?:
       ensureDatabase: async ({ engine, version }) => ({ created: true, engine, version, host: 'aioson-app-loja-db', port: 5432, databaseName: 'loja', username: 'loja', databaseUrl: DB_URL, secrets: ['pw-very-secret', DB_URL] }),
       ensureRedis: async () => ({ created: true, host: 'r', variables: { REDIS_URL: 'redis://:x@r:6379' }, secrets: ['x'] }),
     },
-    scripts: { run: async ({ command }) => { scripts.push(command); return { exitCode: 0, stdout: '', stderr: '', durationMs: 1 }; } },
+    scripts: {
+      run: async ({ command, volumes }) => {
+        scripts.push(command);
+        scriptMounts.push(volumes);
+        events.push(command.at(-1)!);
+        const failed = over.failMigration && command.at(-1) === 'deploy';
+        return { exitCode: failed ? 1 : 0, stdout: '', stderr: failed ? 'migration failed' : '', durationMs: 1 };
+      },
+    },
+    dataVolumes: { prepare: async () => undefined },
     ports: { allocate: prisma.allocate },
     host: { read: async () => ({ disk: { usedMb: 1000, totalMb: 40_000 }, memory: { usedMb: 1000, totalMb: 1000 + (over.freeMemoryMb ?? 4000), swapFreeMb: over.swapFreeMb ?? 0 } }) },
     installRoot: join(root, 'opt'),
@@ -91,7 +102,7 @@ function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?:
     zipOf(path, files);
     return path;
   };
-  return { play, prisma, started, scripts, audits, operations, root, artifact, setHealthy: (v: boolean) => { healthy = v; } };
+  return { play, prisma, started, scripts, scriptMounts, events, audits, operations, root, artifact, setHealthy: (v: boolean) => { healthy = v; } };
 }
 
 const FILES = (version: string) => ({
@@ -112,11 +123,70 @@ describe('AC-pdvb-31 a publication', () => {
     const op = await c.operations.get(started.operation_id);
     expect(op?.state).toBe('succeeded');
     expect(op?.steps.map((s) => `${s.id}:${s.state}`)).toEqual(['receive:done', 'build:done', 'database:done', 'env:done', 'migrate:done', 'seed:done', 'start:done', 'health:done']);
-    expect(c.scripts).toEqual([['npx', '--no-install', 'prisma', 'migrate', 'deploy'], ['npm', 'run', 'db:seed']]);
+    expect(c.scripts).toEqual([['npx', '--no-install', 'prisma', 'migrate', 'deploy'], ['npx', '--no-install', 'prisma', 'db', 'seed']]);
     expect(c.started[0]).toMatchObject({ slug: 'loja', port: 3300, memoryMb: 512 });
     expect(c.started[0]?.env['DATABASE_URL']).toBe(DB_URL);
     expect(c.prisma.apps[0]).toMatchObject({ installSource: 'play', projectKey: KEY, projectLabel: 'loja-da-ana', status: 'running', version: '1.0.0' });
     expect(readFileSync(join(c.root, 'opt', 'apps', 'loja', '.env'), 'utf8')).toContain('DATABASE_URL=');
+  });
+
+  it('AC-pdvb-33 refuses a seed script without prisma.seed before building', async () => {
+    const c = channel({ buildFails: true });
+    const artifactPath = c.artifact({
+      ...FILES('1.0.0'), 'package.json': JSON.stringify({ scripts: { start: 'node server.js', seed: 'node seed.js' } }),
+    });
+    await expect(c.play.publish({ meta: meta({ seed: true }), artifactPath, actorUserId: 'u' }))
+      .rejects.toMatchObject({ code: 'package_invalid', status: 400, detail: expect.stringContaining('prisma.seed') });
+    expect(c.started).toEqual([]);
+  });
+
+  it('AC-pdvb-35 mounts the same SQLite volume on migration, seed and app across reordered declarations', async () => {
+    const c = channel();
+    for (let version = 0; version <= 3; version++) {
+      const artifactPath = c.artifact({
+        ...FILES(`1.0.${version}`),
+        'manifest.json': JSON.stringify({ slug: 'loja', version: `1.0.${version}`, data_dirs: version % 2 ? ['uploads', 'data'] : ['data', 'uploads'] }),
+        'prisma/schema.prisma': PRISMA.replace('postgresql', 'sqlite'),
+        '.env.example': 'DATABASE_URL=file:./data/store.db\n',
+      });
+      const started = await c.play.publish({ meta: meta({ seed: version === 0 }), artifactPath, actorUserId: 'u' });
+      await started.done;
+      expect((await c.operations.get(started.operation_id))?.state).toBe('succeeded');
+    }
+    const initial = c.started[0]?.volumes;
+    expect(initial?.map(({ target }) => target)).toEqual(['/app/data', '/app/uploads']);
+    expect(new Set(initial?.map(({ name }) => name)).size).toBe(2);
+    expect(c.started.map(({ volumes }) => volumes)).toEqual([initial, initial, initial, initial]);
+    expect(c.scriptMounts).toEqual([initial, initial, initial, initial, initial]);
+    expect(c.started.at(-1)?.env.DATABASE_URL).toBe('file:/app/data/store.db');
+    expect(c.events).toEqual(['deploy', 'seed', 'start', 'stop', 'deploy', 'start', 'stop', 'deploy', 'start', 'stop', 'deploy', 'start']);
+  });
+
+  it('AC-pdvb-35 resumes the current SQLite app when an update migration fails', async () => {
+    const options = { failMigration: false };
+    const c = channel(options);
+    const files = (version: string) => ({
+      ...FILES(version),
+      'prisma/schema.prisma': PRISMA.replace('postgresql', 'sqlite'),
+    });
+    const first = await c.play.publish({ meta: meta(), artifactPath: c.artifact(files('1.0.0')), actorUserId: 'u' });
+    await first.done;
+    options.failMigration = true;
+    const update = await c.play.publish({ meta: meta(), artifactPath: c.artifact(files('1.0.1')), actorUserId: 'u' });
+    await update.done;
+    expect((await c.operations.get(update.operation_id))?.state).toBe('failed');
+    expect(c.events).toEqual(['deploy', 'start', 'stop', 'deploy', 'resume']);
+    expect(c.prisma.apps[0]?.version).toBe('1.0.0');
+  });
+
+  it('AC-pdvb-35 refuses a manifest folder that escapes the app', async () => {
+    const c = channel({ buildFails: true });
+    const artifactPath = c.artifact({
+      ...FILES('1.0.0'),
+      'manifest.json': JSON.stringify({ slug: 'loja', version: '1.0.0', data_dirs: ['data,readonly', '../outside'] }),
+    });
+    await expect(c.play.publish({ meta: meta(), artifactPath, actorUserId: 'u' }))
+      .rejects.toMatchObject({ code: 'package_invalid', detail: expect.stringContaining('data_dirs') });
   });
 
   it('AC-pdvb-32 a publication makes no network call: the aioson.com is never asked', async () => {
@@ -268,7 +338,8 @@ describe('a new version that fails keeps the one online', () => {
     const restored = c.started.at(-1)!;
     expect(restored.image).toBe(c.started[0]!.image);
     expect(restored.memoryMb).toBe(1024);
-    expect(restored.volumes).toEqual([{ name: 'aioson-app-loja-data', target: '/app/uploads' }]);
+    expect(restored.volumes).toEqual(c.started[0]?.volumes);
+    expect(restored.volumes).toEqual([{ name: expect.stringMatching(/^aioson-app-loja-data-/), target: '/app/uploads' }]);
   });
 
   it('AC-pdvb-24 RULE-pdvb-03: the detail of a failure carries no database password', async () => {

@@ -16,17 +16,27 @@ export function githubOAuthStateCookie(): string {
   return process.env.NODE_ENV === 'production' ? `__Host-${name}` : name;
 }
 
-export function githubCallbackUrl(): string {
+export async function githubCallbackUrl(requestHost?: string | null): Promise<string | null> {
   const playDomain = process.env.PLAY_ONLINE_DOMAIN;
-  const base = playDomain ? `https://play.${playDomain}` : 'http://localhost:3003';
-  return `${base}/api/github/callback`;
+  if (process.env.AIOSON_RUNTIME_ENGINE !== 'docker') {
+    const origin = playDomain ? `https://play.${playDomain}` : 'http://localhost:3003';
+    return `${origin}/api/github/callback`;
+  }
+  const host = requestHost?.toLowerCase();
+  if (host && /^(?:(?:[a-z0-9-]+\.)*localhost|127\.0\.0\.1)(?::\d{1,5})?$/.test(host)) {
+    return `http://${host}/api/github/callback`;
+  }
+  const installation = await prisma.installation.findFirst({ select: { panelHost: true } });
+  return installation?.panelHost && host === installation.panelHost
+    ? `https://${installation.panelHost}/api/github/callback`
+    : null;
 }
 
-export function githubAuthorizeUrl(clientId: string, state: string): string {
+export function githubAuthorizeUrl(clientId: string, state: string, callbackUrl: string): string {
   const url = new URL('https://github.com/login/oauth/authorize');
   url.searchParams.set('client_id', clientId);
   url.searchParams.set('scope', 'repo');
-  url.searchParams.set('redirect_uri', githubCallbackUrl());
+  url.searchParams.set('redirect_uri', callbackUrl);
   url.searchParams.set('state', state);
   return url.toString();
 }

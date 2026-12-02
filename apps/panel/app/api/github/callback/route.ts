@@ -4,6 +4,7 @@ import { resolveChannelConfig } from '../../../../lib/channel-config.js';
 import { sealGitHubToken } from '../../../../lib/github-token.js';
 import {
   clearOAuthStateCookie,
+  githubCallbackUrl,
   githubOAuthStateCookie,
   hasActiveOwnerSession,
   oauthStateMatches,
@@ -52,6 +53,8 @@ async function completeOAuth(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
+    const callbackUrl = await githubCallbackUrl(request.headers.get('host'));
+    if (!callbackUrl) return redirectWithinPanel('/repository?error=oauth_not_configured');
     const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: {
@@ -62,6 +65,7 @@ async function completeOAuth(request: NextRequest): Promise<NextResponse> {
         client_id: GITHUB_CLIENT_ID,
         client_secret: GITHUB_CLIENT_SECRET,
         code,
+        redirect_uri: callbackUrl,
       }),
     });
 

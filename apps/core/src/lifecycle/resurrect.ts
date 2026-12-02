@@ -3,6 +3,8 @@ import type { PrismaClient } from '@prisma/client';
 import type { AuditLogger } from '../audit/index.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 import type { AppRuntimeClient } from '../app-runtime/client.js';
+import type { DockerAppEngine } from '../docker/app-engine.js';
+import type { AppWorkerControl } from './restart.js';
 
 // Production restoration uses current DB intentions and protected profiles.
 // The explicit injected runner below remains for legacy contract fixtures.
@@ -16,6 +18,7 @@ export interface ResurrectDeps {
   /** Explicit adapter for isolated legacy unit fixtures only. Never a production default. */
   runResurrect?: ResurrectRunner;
   runtime?: AppRuntimeClient;
+  docker?: { engine: DockerAppEngine; workers: AppWorkerControl; isCrashed(slug: string): Promise<boolean> };
 }
 
 export interface ResurrectInput {
@@ -40,6 +43,7 @@ export class LifecycleResurrect {
   }
 
   async resurrect(input: ResurrectInput): Promise<ResurrectResult> {
+    if (this.deps.docker) return this.restoreDocker(this.deps.docker);
     if (this.deps.runtime) return this.restoreProtected();
     if (!this.runResurrect) return { ok: false, resurrectedCount: 0, reconciledToError: [], online: [], errorMessage: 'runtime_not_ready' };
     // 1. Replay PM2's saved process list.
@@ -119,6 +123,29 @@ export class LifecycleResurrect {
       reconciledToError,
       online: [...online],
       errorMessage: resurrectError,
+    };
+  }
+
+  private async restoreDocker({ engine, workers, isCrashed }: NonNullable<ResurrectDeps['docker']>): Promise<ResurrectResult> {
+    const candidates = await this.deps.prisma.app.findMany({ where: { status: 'running' }, select: { slug: true } });
+    const online: string[] = [];
+    const failed: string[] = [];
+    for (const { slug } of candidates) {
+      try {
+        if (await isCrashed(slug)) continue;
+        const state = await engine.state(slug);
+        if (state === 'missing') { failed.push(slug); continue; }
+        // At boot the daemon may have already brought the containers up.
+        if (state === 'stopped') await engine.resume(slug);
+        if (state !== 'crashed') {
+          await workers.startWorkers(slug);
+          online.push(slug);
+        }
+      } catch { failed.push(slug); }
+    }
+    return {
+      ok: failed.length === 0, resurrectedCount: online.length, online, reconciledToError: [],
+      ...(failed.length ? { errorMessage: `docker_restore_failed:${failed.join(',')}` } : {}),
     };
   }
 

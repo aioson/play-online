@@ -7,6 +7,12 @@ import {
 
 const slugPattern = /^[a-z][a-z0-9-]{0,62}[a-z0-9]$/;
 
+export const appDataPathSchema = z.string().max(240).transform((path) =>
+  path.trim().replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, ''),
+).refine((path) => path.split('/').every((part) =>
+  /^[A-Za-z0-9_.-]+$/.test(part) && part !== '.' && part !== '..',
+), 'data paths must be relative paths inside the app');
+
 export const manifestV1Schema = z
   .object({
     slug: z.string().min(2).max(64).regex(slugPattern, 'slug must be kebab-case lowercase'),
@@ -33,6 +39,7 @@ export const manifestV2Schema = z
     disable_hsts: z.boolean().default(false),
     processes: z.number().int().min(1).default(1),
     requires_services: z.array(z.string()).default([]),
+    data_dirs: z.array(appDataPathSchema).max(32).optional(),
   })
   .passthrough();
 

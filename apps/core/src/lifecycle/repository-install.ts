@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
@@ -7,6 +7,9 @@ import type { PrismaClient } from '@prisma/client';
 import type { AppDatabaseService } from '../app-database/app-database-service.js';
 import type { PortAllocator } from '../port-allocator/index.js';
 import { isReservedAppSlug } from '../pm2-wrapper/ecosystem-builder.js';
+import type { DockerLifecycle } from '../docker/lifecycle.js';
+import type { OperationStore } from '../operations/operation-store.js';
+import type { AppWorkerControl } from './restart.js';
 import type { Pm2AppWrapper } from '../pm2-wrapper/index.js';
 import { readEnvFile } from './runners/env-reader.js';
 import type { LifecycleUninstall } from './uninstall.js';
@@ -37,6 +40,9 @@ export const GIT_BRANCH = /^(?!-)(?!.*\.\.)[A-Za-z0-9._/-]+$/;
 
 export interface RepositoryInstallDeps {
   runtime?: AppRuntimeClient;
+  docker?: DockerLifecycle;
+  operations?: OperationStore;
+  workers?: AppWorkerControl;
   scripts?: ScriptRunner;
   envWriter?: EnvWriter;
   git?: GitSourceProviderLike;
@@ -91,14 +97,17 @@ export class RepositoryInstall {
   /** Holds the app lease while the panel creates the owner's Auth binding. */
   async begin(input: { slug: string; repoUrl: string; branch: string; actorUserId: string }) {
     this.validateInput(input);
-    const runtime = this.requireRuntime();
-    const lease = await runtime.operations.acquire(input.slug);
-    return runtime.operations.withLease(input.slug, lease, async () => {
+    const runtime = this.deps.runtime;
+    const operations = this.deps.operations;
+    const lease = operations
+      ? (await operations.begin({ kind: 'install', appId: input.slug, steps: [{ id: 'run', name: 'Repository installation' }] })).id
+      : await this.requireRuntime().operations.acquire(input.slug);
+    const begin = async () => {
       let registered = false;
       try {
         const registration = await this.register(input);
         registered = true;
-        await runtime.prepare(await runtime.app(input.slug));
+        if (runtime) await runtime.prepare(await runtime.app(input.slug));
         const row = await this.installing(input.slug);
         const installer = (row.manifestSnapshot as { githubLogin?: string } | null)?.githubLogin;
         const connection = (installer ? await this.deps.prisma.gitHubConnection.findFirst({ where: { githubLogin: installer } }) : null)
@@ -116,20 +125,28 @@ export class RepositoryInstall {
         } });
         return { ...registration, lease, commit: source.commitHash, facts: this.manifestFacts(manifest) };
       } catch (error) {
-        if (registered) {
-          const cleanup = await this.abort({ slug: input.slug, actorUserId: input.actorUserId });
-          if (!cleanup.ok) throw new Error('repository preparation failed; cleanup pending in app isolation');
+        try {
+          if (registered) {
+            const cleanup = await this.cleanup(input, Boolean(operations));
+            if (!cleanup.ok) throw new Error('repository preparation failed; cleanup is pending');
+          }
+        } finally {
+          if (operations) await operations.fail(lease, 'unknown', 'repository preparation failed');
+          else await runtime!.operations.release(input.slug, lease);
         }
-        await runtime.operations.release(input.slug, lease);
         throw error;
       }
-    });
+    };
+    if (operations) await operations.step(lease, 'run', 'running');
+    return runtime ? runtime.operations.withLease(input.slug, lease, begin) : begin();
   }
 
   async finish(input: { slug: string; lease: string; actorUserId: string; bindingId: string | null; bindingStatus: 'origin_pending' | 'embedded'; authUrl: string | null }) {
-    const runtime = this.requireRuntime();
-    return runtime.operations.withLease(input.slug, input.lease, async () => {
-      await runtime.request('describe', { name: input.slug }, await runtime.app(input.slug));
+    const runtime = this.deps.runtime;
+    const operations = this.deps.operations;
+    if (operations) await this.checkLease(input.slug, input.lease);
+    const finish = async () => {
+      if (runtime) await runtime.request('describe', { name: input.slug }, await runtime.app(input.slug));
       try {
         const app = await this.installing(input.slug);
         const facts = this.manifestFacts(app.manifestSnapshot as Record<string, unknown> ?? {});
@@ -143,37 +160,52 @@ export class RepositoryInstall {
         const env: Record<string, string> = { PORT: String(port), NODE_ENV: 'production', ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}) };
         if (facts.requiresAuthEmbedded) Object.assign(env, { VITE_AIOSON_AUTH_EMBEDDED: 'true', VITE_AIOSON_AUTH_BINDING_ID: input.slug, JWT_SECRET: randomBytes(32).toString('hex') });
         else Object.assign(env, { VITE_AIOSON_AUTH_URL: input.authUrl!, VITE_AIOSON_AUTH_BINDING_ID: input.bindingId! });
-        if (this.deps.background) Object.assign(env, backgroundEnvEntries(input.slug, this.deps.background.corePort));
+        if (this.deps.background) Object.assign(env, backgroundEnvEntries(input.slug, this.deps.background.corePort, undefined, this.deps.background.appUrl));
         await envWriter.write({ path: join(app.installDir, '.env'), values: env });
         const command = async (name: string, args: string[]) => {
           const result = await scripts.run({ cwd: app.installDir, command: name, args, env });
           if (result.exitCode !== 0) throw new Error(`${name} ${args.join(' ')} failed (${result.exitCode})`);
         };
-        if (await scripts.hasPackageJson(app.installDir)) {
-          await command('npm', [await runtime.file(await runtime.app(input.slug), 'exists', 'package-lock.json') ? 'ci' : 'install']);
+        const built = await this.deps.docker?.build({
+          slug: app.slug, contextDir: app.installDir, repository: true,
+          embeddedAuth: facts.requiresAuthEmbedded, publicEnv: env,
+        }, input.lease);
+        if (!built && await scripts.hasPackageJson(app.installDir)) {
+          await command('npm', [await runtime!.file(await runtime!.app(input.slug), 'exists', 'package-lock.json') ? 'ci' : 'install']);
           if (facts.requiresAuthEmbedded) await command('npm', ['install', '@aioson/auth-sdk', 'bcryptjs']);
         }
-        if (await scripts.hasPrismaSchema(app.installDir)) {
+        if (built && this.deps.docker) await this.deps.docker.migrate({
+          slug: app.slug, built, dir: app.installDir, env, pushWithoutMigrations: true,
+        });
+        else if (await scripts.hasPrismaSchema(app.installDir)) {
           await command('npx', ['prisma', 'generate']);
-          const migrations = await runtime.file(await runtime.app(input.slug), 'exists', 'prisma/migrations');
+          const migrations = await runtime!.file(await runtime!.app(input.slug), 'exists', 'prisma/migrations');
           await command('npx', migrations ? ['prisma', 'migrate', 'deploy'] : ['prisma', 'db', 'push', '--skip-generate']);
         }
-        if (await scripts.hasNpmScript(app.installDir, 'build')) await command('npm', ['run', 'build']);
+        if (!built && await scripts.hasNpmScript(app.installDir, 'build')) await command('npm', ['run', 'build']);
         await this.deps.prisma.app.update({ where: { id: app.id }, data: { authBindingId: facts.requiresAuthEmbedded ? null : input.bindingId, authBindingStatus: facts.requiresAuthEmbedded ? 'embedded' : input.bindingStatus } });
         if (this.deps.background) {
           const manifest = parseManifest({ ...(app.manifestSnapshot as Record<string, unknown>), slug: app.slug, version: app.gitLastCommit?.slice(0, 7) ?? 'pending' });
           await this.deps.background.declarations.sync({ id: app.id.toString(), slug: app.slug }, manifest.declarations);
         }
         if (!app.gitLastCommit) throw new Error('repository commit is missing');
-        const result = await this.start({ slug: input.slug, commit: app.gitLastCommit });
+        const result = await this.start({ slug: input.slug, commit: app.gitLastCommit }, built);
         if (!result.ready) throw new Error('repository app did not become ready');
+        if (operations) {
+          await operations.succeed(input.lease);
+        }
         return result;
       } catch (error) {
-        const cleanup = await this.abort({ slug: input.slug, actorUserId: input.actorUserId });
-        if (!cleanup.ok) throw new Error('repository install failed; cleanup pending in app isolation');
+        try {
+          const cleanup = await this.cleanup(input, Boolean(operations));
+          if (!cleanup.ok) throw new Error('repository install failed; cleanup is pending');
+        } finally {
+          await operations?.fail(input.lease, 'unknown', 'repository install failed');
+        }
         throw error;
-      } finally { await runtime.operations.release(input.slug, input.lease); }
-    });
+      } finally { if (runtime) await runtime.operations.release(input.slug, input.lease); }
+    };
+    return runtime ? runtime.operations.withLease(input.slug, input.lease, finish) : finish();
   }
 
   async authFacts(slug: string) { return this.manifestFacts(await this.readManifest(slug)); }
@@ -183,6 +215,14 @@ export class RepositoryInstall {
   }
 
   private async readManifest(slug: string): Promise<Record<string, unknown>> {
+    if (this.deps.docker) {
+      const app = await this.installing(slug);
+      const raw = await readFile(join(app.installDir, 'manifest.json'), 'utf8').catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') throw err;
+        return '{}';
+      });
+      return JSON.parse(raw) as Record<string, unknown>;
+    }
     const runtime = this.requireRuntime();
     const app = await runtime.app(slug);
     if (!await runtime.file(app, 'exists', 'manifest.json')) return {};
@@ -256,21 +296,25 @@ export class RepositoryInstall {
   }
 
   /** Under PM2, with the `.env` the panel wrote (SF-canal-repositorio-11). */
-  async start(input: { slug: string; commit: string }): Promise<{ ready: boolean }> {
+  async start(input: { slug: string; commit: string }, built?: Awaited<ReturnType<DockerLifecycle['build']>>): Promise<{ ready: boolean }> {
     const app = await this.installing(input.slug);
     const port = app.ports[0]?.port;
     if (!port) throw new Error(`'${input.slug}' has no port`);
 
     const env = (await readEnvFile(join(app.installDir, '.env'), this.deps.envWriter).catch(() => null))?.values ?? {};
     const manifest = parseManifest({ ...(app.manifestSnapshot as Record<string, unknown> ?? {}), slug: app.slug, version: input.commit.slice(0, 7) });
-    const started = await this.deps.pm2.start({
+    const startInput = {
       slug: app.slug,
       port,
       rootDir: this.deps.installRoot,
       readyTimeoutMs: 30_000,
       ...(this.deps.background ? { workers: manifest.declarations.workers.map(({ name, command, memory }) => ({ name, command, memory })) } : {}),
       ecosystem: { cwd: app.installDir, script: 'npm', args: this.deps.scripts ? await this.deps.scripts.hasNpmScript(app.installDir, 'start') ? ['start'] : ['run', 'dev'] : await repositoryStartArgs(app.installDir), env },
-    });
+    };
+    const started = built && this.deps.docker
+      ? await this.deps.docker.start(built, { ...startInput, ecosystem: { ...startInput.ecosystem, args: ['start'] } })
+      : await this.deps.pm2.start(startInput);
+    if (built && started.ready) await this.deps.workers?.startWorkers(input.slug);
 
     const now = new Date();
     await this.deps.prisma.app.update({
@@ -291,6 +335,12 @@ export class RepositoryInstall {
 
   /** Row, port, database, process and directory: the retry finds nothing in its way. */
   async abort(input: { slug: string; actorUserId: string; lease?: string }): Promise<{ ok: boolean }> {
+    if (this.deps.operations) {
+      if (!input.lease) throw new RepositoryInstallStateError(input.slug);
+      await this.checkLease(input.slug, input.lease);
+      try { return await this.cleanup(input, true); }
+      finally { await this.deps.operations.fail(input.lease, 'unknown', 'repository install cancelled'); }
+    }
     if (input.lease && this.deps.runtime && !this.deps.runtime.operations.tokenFor(input.slug)) {
       const runtime = this.deps.runtime;
       return runtime.operations.withLease(input.slug, input.lease, async () => {
@@ -298,6 +348,24 @@ export class RepositoryInstall {
         try { return await this.abort({ slug: input.slug, actorUserId: input.actorUserId }); }
         finally { await runtime.operations.release(input.slug, input.lease!); }
       });
+    }
+    return this.cleanup(input, false);
+  }
+
+  private async checkLease(slug: string, lease: string): Promise<void> {
+    const op = await this.deps.operations?.get(lease);
+    if (op?.kind !== 'install' || op.state !== 'running' || op.app_id !== slug || op.boot_id !== this.deps.operations?.bootId) {
+      throw new RepositoryInstallStateError(slug);
+    }
+  }
+
+  private async cleanup(input: { slug: string; actorUserId: string }, docker: boolean): Promise<{ ok: boolean }> {
+    if (docker && this.deps.docker) {
+      const app = await this.installing(input.slug, true);
+      await this.deps.docker.removeResources(input.slug);
+      await rm(app.installDir, { recursive: true, force: true });
+      await this.deps.prisma.app.delete({ where: { id: app.id } });
+      return { ok: true };
     }
     await this.installing(input.slug, Boolean(this.deps.runtime?.operations.tokenFor(input.slug)));
     const result = await this.deps.uninstall.uninstall({ slug: input.slug, actorUserId: input.actorUserId });

@@ -229,6 +229,13 @@ export const appsRouter = router({
     return { ...result, appId: result.appId.toString() };
   }),
 
+  uninstallBackupRoot: protectedProcedure.input(z.object({ slug: z.string() })).query(async ({ ctx, input }) => {
+    const removal = ctx.services.playDesktop?.docker?.removal;
+    if (!removal) return null;
+    const app = await ctx.services.prisma.app.findUnique({ where: { slug: input.slug }, select: { installSource: true } });
+    return app?.installSource === 'play' ? removal.backupRoot : null;
+  }),
+
   uninstall: protectedProcedure.input(slugActor).mutation(async ({ ctx, input }) => {
     const result = await ctx.services.uninstall.uninstall(input);
     // banco-do-app (AC-bda-12): a database that could not be removed stops the
@@ -236,7 +243,7 @@ export const appsRouter = router({
     // resolves by trying again, so it comes back as a result the modal names.
     // bancos-gerenciados (BR-bgr-27): so does a dump that failed before the
     // removal — the result carries the cause for the modal's text.
-    if (!result.ok && (result.reason === 'database_remove_failed' || result.reason === 'database_dump_failed')) return result;
+    if (!result.ok && ['database_remove_failed', 'database_dump_failed', 'redis_remove_failed', 'redis_dump_failed', 'docker_remove_failed'].includes(result.reason)) return result;
     if (!result.ok) {
       const code = result.reason === 'app_not_found' ? 'NOT_FOUND' : 'INTERNAL_SERVER_ERROR';
       throw new TRPCError({

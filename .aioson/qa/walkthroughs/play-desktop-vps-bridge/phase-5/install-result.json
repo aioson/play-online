@@ -1,0 +1,87 @@
+{
+  "scenario": "install",
+  "at": "2026-12-01T18:19:51.914Z",
+  "version": "0.1.0-bench.6",
+  "results": [
+    {
+      "name": "secrets.env written with mode 600 and four lines",
+      "ok": true,
+      "detail": "600 4\nWarning: Permanently added 'vps-bench' (ED25519) to the list of known hosts.\r\n"
+    },
+    {
+      "name": "the launch answers \"launched\" and the session is cut mid-install",
+      "ok": true,
+      "detail": "launched (ssh exit 137)"
+    },
+    {
+      "name": "AC-pdvb-10 the install ends succeeded with every step done",
+      "ok": true,
+      "detail": "succeeded in 228 s; prepare:done docker:done download:done protect:done account:done verify:done"
+    },
+    {
+      "name": "the six named steps of the contract were seen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "status file 0644, log 0600, mark 0600 root",
+      "ok": true,
+      "detail": "/var/lib/aioson-play-install/status.json 644 root\n/var/log/aioson-play-install.log 600 root\n/etc/aioson-play-online/install.json 600 root\ninstall.sh\n"
+    },
+    {
+      "name": "AC-pdvb-12 secrets.env is gone",
+      "ok": true,
+      "detail": "/var/lib/aioson-play-install/status.json 644 root\n/var/log/aioson-play-install.log 600 root\n/etc/aioson-play-online/install.json 600 root\ninstall.sh\n"
+    },
+    {
+      "name": "the mark is schema 1, installed_by play-desktop, with the owner",
+      "ok": true,
+      "detail": "{\"schema\":1,\"installation_id\":\"215c30bb-9873-489a-a905-a919fb71eb5e\",\"owner_user_id\":\"local-3e476724ee6b\",\"version\":\"0.1.0-bench.6\",\"installed_at\":\"2026-12-01T18:18:48Z\",\"installed_by\":\"play-desktop\"}"
+    },
+    {
+      "name": "AC-pdvb-12 no planted secret in the log, status, mark, journal or container logs",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "AC-pdvb-15 the outside scans found nothing but 22, 80 and 443",
+      "ok": true,
+      "detail": "22@before-account 80@before-account 443@before-account 22 80 443"
+    },
+    {
+      "name": "AC-pdvb-13 /firstrun never answered during the install",
+      "ok": true,
+      "detail": "000 404"
+    },
+    {
+      "name": "AC-pdvb-37 the Auth and the portal images are not pulled at install",
+      "ok": true,
+      "detail": "localhost:5000/aioson/play-online-auth@sha256:1b730641af6832b5affa66959cede4eb0e6d98438296f3d5796c31d1d28797aa localhost:5000/aioson/play-online-portal@sha256:ba240cd6771e66914a8d17a02c7450522b77dd88cb8698837c362d08f7ad4530"
+    },
+    {
+      "name": "AC-pdvb-04 the images are the pinned digests, no PM2 and nothing of Dokploy",
+      "ok": true,
+      "detail": "aioson-panel localhost:5000/aioson/play-online-panel | aioson-play-api localhost:5000/aioson/play-online-core | aioson-core localhost:5000/aioson/play-online-core | aioson-proxy localhost:5000/aioson/play-online-proxy | aioson-db localhost:5000/aioson/mariadb | == | localhost:5000/aioson/play-online-core@sha256:892d14cdfa4af224c7c8f6d22e458c171d263ba28f26988a01c5340d4a1f5ec3 | localhost:5000/aioson/play-online-panel@sha256:957cfb4ecc3d6f07e1e0a088675b317429ee1ee4ebe08f59451f1f786250f6c7"
+    },
+    {
+      "name": "RULE-pdvb-01 everything but the proxy listens on the loopback",
+      "ok": true,
+      "detail": "*:443 *:80 0.0.0.0:22 127.0.0.11:46753 127.0.0.1:3003 127.0.0.1:3004 127.0.0.1:3306 127.0.0.1:5000 127.0.0.1:5181 127.0.0.1:5182 [::]:22 "
+    },
+    {
+      "name": "AC-pdvb-19 the typed password no longer logs in; the reserve password and the key do",
+      "ok": true,
+      "detail": "typed=5 reserve=0 key=0"
+    },
+    {
+      "name": "RG-smoke GET /status through the tunnel answers schema, version, owner, disk and memory",
+      "ok": true,
+      "detail": "{\"code\":\"200\",\"body\":{\"schema\":1,\"version\":\"0.1.0-bench.6\",\"update\":null,\"owner_user_id\":\"local-3e476724ee6b\",\"disk\":{\"used_mb\":123232,\"total_mb\":1031018,\"change_7d_mb\":0},\"memory\":{\"used_mb\":2901,\"total_mb\":15994,\"avg_7d_mb\":2878},\"apps_running\":0,\"apps_total\":0}}"
+    },
+    {
+      "name": "RG-smoke without the credential it answers 401 credential_invalid",
+      "ok": true,
+      "detail": "{\"code\":\"401\",\"body\":{\"schema\":1,\"code\":\"credential_invalid\",\"detail\":\"missing or wrong credential\"}}"
+    }
+  ]
+}

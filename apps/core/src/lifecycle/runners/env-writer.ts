@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 import type { EnvWriter, EnvWriteInput } from '../ports.js';
@@ -12,7 +13,13 @@ export class FsEnvWriter implements EnvWriter {
   async write(input: EnvWriteInput): Promise<void> {
     mkdirSync(dirname(input.path), { recursive: true });
     const body = serialize(input.values);
-    writeFileSync(input.path, body, { encoding: 'utf8', mode: 0o600 });
+    const temporary = `${input.path}.${randomUUID()}.tmp`;
+    try {
+      writeFileSync(temporary, body, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+      renameSync(temporary, input.path);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
   }
 }
 

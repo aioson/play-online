@@ -100,6 +100,7 @@ const PAID_SLUGS = new Set(
  * é o mesmo que nunca assinada, e as duas têm texto próprio no painel.
  */
 const subscriptions = new Map();
+const expiredPlans = new Set();
 
 /**
  * licenca-por-workspace (AC-lpw-01) — assinatura por **workspace** e por app.
@@ -646,6 +647,13 @@ const server = createServer((req, res) => {
   const account = accountOf(bearer);
   const baseUrl = `http://${req.headers.host ?? `localhost:${PORT}`}`;
 
+  if (path === '/__account/expired-plan' && (req.method === 'PUT' || req.method === 'DELETE')) {
+    if (!bearer || !account) return json(res, 401, { error: 'authentication_required' });
+    if (req.method === 'PUT') expiredPlans.add(account);
+    else expiredPlans.delete(account);
+    return json(res, 200, { expired: expiredPlans.has(account) });
+  }
+
   // ─── tokens de provisionamento (IF-cloud-06) ───────────────────────────────
   //
   // O par que faz a instalação headless: o operador emite um token em nome de
@@ -970,6 +978,7 @@ const server = createServer((req, res) => {
   // aceitar um handoff ou criar um vínculo (validate_owner_bearer.ts).
   if (path === '/api/app-auth/me') {
     if (!bearer) return json(res, 401, { error: 'bearer ausente' });
+    if (expiredPlans.has(account)) return json(res, 200, { user_id: 'dev-user', email: 'dev@localhost', plan: 'free', expires_at: '2020-01-01T00:00:00Z' });
     return json(res, 200, { user_id: 'dev-user', email: 'dev@localhost', plan: 'jedi', expires_at: null });
   }
 

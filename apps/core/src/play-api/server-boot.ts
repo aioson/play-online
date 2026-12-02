@@ -1,3 +1,5 @@
+import { rm, writeFile } from 'node:fs/promises';
+
 import { loadCliConfig } from '../cli/config.js';
 import { HttpPlayCoreClient } from './core-client.js';
 import { DEFAULT_CREDENTIAL_HASH_FILE, PlayCredentialVerifier } from './credential.js';
@@ -9,6 +11,8 @@ import { buildPlayApi, PLAY_API_HOST, PLAY_API_PORT } from './server.js';
 // the root file the installer mounts read-only.
 
 async function main(): Promise<void> {
+  const readyFile = process.env.PLAY_API_READY_FILE;
+  if (readyFile) await rm(readyFile, { force: true });
   const config = loadCliConfig({ root: process.env.AIOSON_PLAY_ONLINE_ROOT });
   const port = Number(process.env.PLAY_API_PORT ?? '') || PLAY_API_PORT;
   const api = await buildPlayApi({
@@ -20,7 +24,11 @@ async function main(): Promise<void> {
     secrets: [config.internalApiSecret],
     stateDir: process.env.AIOSON_PLAY_STATE_DIR ?? '/var/lib/aioson-play-online',
   });
-  await api.listen({ host: PLAY_API_HOST, port });
+  const listen = { host: PLAY_API_HOST, port, reusePort: process.platform === 'linux' };
+  await api.listen(listen);
+  // The host checks this inside the candidate container. A request to the
+  // shared port alone could have been answered by the outgoing container.
+  if (readyFile) await writeFile(readyFile, '');
 
   const close = async () => {
     await api.close();

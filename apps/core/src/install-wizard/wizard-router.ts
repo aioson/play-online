@@ -38,6 +38,8 @@ interface WizardServices {
   aiRevoker: AppServices['aiRevoker'];
   appDatabases: AppServices['appDatabases'];
   appRedis?: AppServices['appRedis'];
+  dockerInstallDatabase?: AppServices['dockerInstallDatabase'];
+  dockerInstallRedis?: AppServices['dockerInstallRedis'];
 }
 
 function runnerDeps(services: WizardServices): WizardRunnerDeps {
@@ -46,9 +48,9 @@ function runnerDeps(services: WizardServices): WizardRunnerDeps {
     logEmitter: services.wizardLogEmitter,
     install: services.install,
     installRoot: services.installRoot,
-    database: services.appDatabases,
+    database: services.dockerInstallDatabase ?? services.appDatabases,
     // tests that build only the database service keep working without Redis
-    ...(services.appRedis ? { redis: services.appRedis } : {}),
+    redis: services.dockerInstallRedis ?? services.appRedis,
     aiPlatform: {
       revoker: services.aiRevoker,
       recordAppState: async (appId, state) => {
@@ -223,7 +225,7 @@ export const installWizardRouter = router({
       // until the server of the app's engine is installed — and the core says
       // so too. Once it is up, the plan becomes the server the Play installed.
       if (session.step === 'database' && databasePlan?.plan === 'install_server') {
-        const decided = await ctx.services.appDatabases.decidePlan(requirementOfEngine(databasePlan.engine), session.appSlug);
+        const decided = await (ctx.services.dockerInstallDatabase ?? ctx.services.appDatabases).decidePlan(requirementOfEngine(databasePlan.engine), session.appSlug);
         if (decided.plan !== 'managed_server') {
           throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'database_server_not_ready' });
         }
@@ -234,7 +236,7 @@ export const installWizardRouter = router({
       }
       // The same for the Redis servers: both up, the plan is the managed one.
       if (session.step === 'database' && redisPlan === 'install') {
-        const decided = await ctx.services.appRedis.decidePlan({ needed: true, declared: [] }, session.appSlug);
+        const decided = await (ctx.services.dockerInstallRedis ?? ctx.services.appRedis).decidePlan({ needed: true, declared: [] }, session.appSlug);
         if (decided.plan !== 'managed') {
           throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'redis_server_not_ready' });
         }
@@ -452,7 +454,7 @@ export const installWizardRouter = router({
       if (!planned || session.step !== 'database') {
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'this install session is not on its database step' });
       }
-      const decided = await ctx.services.appDatabases.decidePlan(requirementOfEngine(planned.engine), session.appSlug);
+      const decided = await (ctx.services.dockerInstallDatabase ?? ctx.services.appDatabases).decidePlan(requirementOfEngine(planned.engine), session.appSlug);
       if (input.choice === 'external') {
         if (decided.plan !== 'install_server') {
           throw new TRPCError({ code: 'BAD_REQUEST', message: 'the external connection is offered only while the server is missing' });

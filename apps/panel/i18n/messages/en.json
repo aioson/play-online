@@ -378,6 +378,10 @@
       "openButton": "Uninstall",
       "title": "Uninstall {slug}",
       "warning": "This is destructive. The app's files, its runtime data and its record in the Play will be removed. Audit history is preserved.",
+      "dockerBackup": "The app's databases (PostgreSQL, MySQL, Redis, and SQLite) are backed up before deletion.",
+      "dockerFolders": "Other data folders are deleted without a backup.",
+      "dockerBackupLocation": "Backup folder on the VPS",
+      "dockerDiskLow": "The VPS disk is full. Nothing was deleted. Free up space and try again.",
       "typePrompt": "Type",
       "typePromptSuffix": "to confirm:",
       "ariaLabel": "Type {slug} to confirm uninstall",
@@ -529,6 +533,7 @@
       }
     },
     "uninstallNotice": "{slug} uninstalled. Dumps written before deleting (the app database and Redis): {files} (7 days, in /opt/aioson/play-online/dumps).",
+    "uninstallBackupNotice": "{slug} uninstalled. Backup saved on the VPS at {path}.",
     "origin": {
       "play": "From Play",
       "marketplace": "Catalog",
@@ -1562,7 +1567,8 @@
         "audit_retention": "Audit retention",
         "ai_revocation": "AI credential revocation",
         "runs_retention": "Runs retention",
-        "dumps_retention": "Dumps retention"
+        "dumps_retention": "Dumps retention",
+        "image_cleanup": "Docker image cleanup"
       },
       "state": {
         "active": "active",
@@ -1885,7 +1891,7 @@
     },
     "workers": {
       "title": "App workers",
-      "commandLine": "{command} · supervised by PM2",
+      "commandLine": "{command}",
       "columns": {
         "worker": "Worker",
         "memory": "Memory",
@@ -1903,7 +1909,7 @@
       "confirm": {
         "restart": {
           "title": "Restart {name}?",
-          "consequence": "PM2 ends the process and starts it again. If it falls 5 times in 60 s, the Play stops the worker and tells you.",
+          "consequence": "Play restarts the worker. If it crashes 5 times in 60 seconds, Play stops it and notifies you.",
           "confirm": "Restart worker"
         },
         "start": {
@@ -1913,7 +1919,7 @@
         },
         "stop": {
           "title": "Stop {name}?",
-          "consequence": "PM2 ends the process. The queue it consumes waits until you start it again.",
+          "consequence": "The worker's queue waits until you start the worker again.",
           "confirm": "Stop worker"
         }
       },

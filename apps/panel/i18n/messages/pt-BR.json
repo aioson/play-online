@@ -378,6 +378,10 @@
       "openButton": "Desinstalar",
       "title": "Desinstalar {slug}",
       "warning": "Esta operação é destrutiva. Os arquivos do app, os dados de runtime e o registro do app no Play serão removidos. O histórico de auditoria é preservado.",
+      "dockerBackup": "Os bancos do app (PostgreSQL, MySQL, Redis e SQLite) são copiados antes de serem apagados.",
+      "dockerFolders": "As outras pastas de dados são apagadas sem cópia.",
+      "dockerBackupLocation": "Pasta onde as cópias ficam na VPS",
+      "dockerDiskLow": "O disco da VPS está cheio. Nada foi apagado. Libere espaço e tente de novo.",
       "typePrompt": "Digite",
       "typePromptSuffix": "para confirmar:",
       "ariaLabel": "Digite {slug} para confirmar a desinstalação",
@@ -529,6 +533,7 @@
       }
     },
     "uninstallNotice": "{slug} desinstalado. Dumps salvos antes de apagar (banco e Redis do app): {files} (7 dias, em /opt/aioson/play-online/dumps).",
+    "uninstallBackupNotice": "{slug} desinstalado. Cópia salva na VPS em {path}.",
     "origin": {
       "play": "Do Play",
       "marketplace": "Catálogo",
@@ -1562,7 +1567,8 @@
         "audit_retention": "Retenção da auditoria",
         "ai_revocation": "Revogação de credencial de IA",
         "runs_retention": "Retenção das execuções",
-        "dumps_retention": "Retenção dos dumps"
+        "dumps_retention": "Retenção dos dumps",
+        "image_cleanup": "Limpeza de imagens Docker"
       },
       "state": {
         "active": "ativa",
@@ -1885,7 +1891,7 @@
     },
     "workers": {
       "title": "Workers do app",
-      "commandLine": "{command} · supervisionado pelo PM2",
+      "commandLine": "{command}",
       "columns": {
         "worker": "Worker",
         "memory": "Memória",
@@ -1903,7 +1909,7 @@
       "confirm": {
         "restart": {
           "title": "Reiniciar {name}?",
-          "consequence": "O PM2 encerra o processo e sobe de novo. Se cair 5 vezes em 60 s, o Play para o worker e avisa você.",
+          "consequence": "O Play encerra o worker e o inicia de novo. Se ele cair 5 vezes em 60 s, o Play o para e avisa você.",
           "confirm": "Reiniciar worker"
         },
         "start": {
@@ -1913,7 +1919,7 @@
         },
         "stop": {
           "title": "Parar {name}?",
-          "consequence": "O PM2 encerra o processo. A fila consumida por ele espera até você religar.",
+          "consequence": "A fila do worker fica em espera até você religá-lo.",
           "confirm": "Parar worker"
         }
       },

@@ -1,5 +1,6 @@
 import { execFile, spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
+import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
 
 import type { DockerCommandResult, DockerCommandRunner, DockerRunOptions } from './types.js';
@@ -48,39 +49,30 @@ export class DockerClient implements DockerCommandRunner {
     }
   }
 
-  runToFile(args: string[], file: string, opts: DockerRunOptions = {}): Promise<{ bytes: number; stderr: string }> {
+  async runToFile(args: string[], file: string, opts: DockerRunOptions = {}): Promise<{ bytes: number; stderr: string }> {
     const env = opts.env ? { ...process.env, ...opts.env } : process.env;
-    return new Promise((resolve, reject) => {
-      const out = createWriteStream(file, { mode: 0o600 });
-      const child = spawn(this.binary, args, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
-      let bytes = 0;
-      let stderr = '';
-      let writeError: Error | null = null;
-      const timer = setTimeout(() => child.kill('SIGKILL'), opts.timeoutMs ?? 10 * 60_000);
-      out.on('error', (err) => {
-        writeError = err;
-        child.kill('SIGKILL');
-      });
-      child.stdout.on('data', (chunk: Buffer) => {
-        bytes += chunk.length;
-      });
-      child.stdout.pipe(out);
-      child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
-        if (stderr.length < 64 * 1024) stderr += chunk;
-      });
-      child.on('error', (err) => {
-        clearTimeout(timer);
-        reject(new DockerCommandError(`docker ${args[0] ?? ''} could not start: ${err.message}`, null, '', stderr));
-      });
-      child.on('close', (code) => {
-        clearTimeout(timer);
-        out.end(() => {
-          if (writeError) reject(writeError);
-          else if (code === 0) resolve({ bytes, stderr });
-          else reject(new DockerCommandError(`docker ${args[0] ?? ''} exited ${code}: ${stderr.trim().slice(-2000)}`, code, '', stderr));
-        });
-      });
+    const out = createWriteStream(file, { flags: 'wx', mode: 0o600, flush: true });
+    const child = spawn(this.binary, args, { env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      if (stderr.length < 64 * 1024) stderr += chunk;
     });
+    const timer = setTimeout(() => child.kill('SIGKILL'), opts.timeoutMs ?? 10 * 60_000);
+    const exited = new Promise<number | null>((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', resolve);
+    });
+    const written = pipeline(child.stdout, out).catch((err: unknown) => {
+      child.kill('SIGKILL');
+      throw err;
+    });
+    const [writeResult, exitResult] = await Promise.allSettled([written, exited]);
+    clearTimeout(timer);
+    if (writeResult.status === 'rejected') throw writeResult.reason;
+    if (exitResult.status === 'rejected') throw exitResult.reason;
+    const code = exitResult.value;
+    if (code !== 0) throw new DockerCommandError(`docker ${args[0] ?? ''} exited ${code}: ${stderr.trim().slice(-2000)}`, code, '', stderr);
+    return { bytes: out.bytesWritten, stderr };
   }
 
   private spawn(args: string[], opts: DockerRunOptions, env: NodeJS.ProcessEnv): Promise<DockerCommandResult> {

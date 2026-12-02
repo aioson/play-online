@@ -23,19 +23,23 @@
 // Evidence goes to .aioson/qa/walkthroughs/play-desktop-vps-bridge/bench/ (the
 // Claude temp folder gets swept; the repo keeps it).
 
-import { createHash, randomBytes } from 'node:crypto';
-import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const COMPOSE = join(REPO, 'docker/dev-vps/docker-compose.plain.yml');
 const REAL = process.argv.includes('--scenario=real-vps') || process.argv.includes('--scenario=real-domain');
-const RELEASE_DIR = join(REPO, REAL ? 'dist/bench-release/real' : 'dist/bench-release');
-const EVIDENCE = join(REPO, '.aioson/qa/walkthroughs/play-desktop-vps-bridge/bench');
-const VPS = 'aioson-plain-os';
-const DESKTOP = 'aioson-play-desktop';
+const PHASE_SEVEN = process.argv.some((arg) => /^--scenario=(reconnect|panel-internet|manual|uninstall)$/.test(arg));
+const SECOND_VPS = process.argv.includes('--vps=two');
+const RELEASE_DIR = join(REPO, REAL ? 'dist/bench-release/real' : PHASE_SEVEN ? 'dist/bench-release/phase7' : 'dist/bench-release');
+const EVIDENCE = process.env.BENCH_EVIDENCE_DIR
+  ? resolve(REPO, process.env.BENCH_EVIDENCE_DIR)
+  : join(REPO, '.aioson/qa/walkthroughs/play-desktop-vps-bridge/bench');
+const VPS = PHASE_SEVEN ? `aioson-phase7-vps-${SECOND_VPS ? 'two' : 'one'}` : 'aioson-plain-os';
+const DESKTOP = PHASE_SEVEN ? `${VPS}-desktop` : 'aioson-play-desktop';
 /** `--scenario=real-vps --vps-file=<KEY=value file>`: a real VPS of the owner instead of the bench. */
 function realVps() {
   const file = process.argv.find((a) => a.startsWith('--vps-file='))?.slice('--vps-file='.length);
@@ -45,9 +49,9 @@ function realVps() {
   return { host: values.VPS_IP, password: values.VPS_PASSWORD ?? values.VPS_RESERVE_PASSWORD, file };
 }
 const REAL_VPS = realVps();
-const VPS_HOST = REAL_VPS?.host ?? 'vps-bench';
+const VPS_HOST = REAL_VPS?.host ?? (PHASE_SEVEN ? VPS : 'vps-bench');
 const TYPED_PASSWORD = REAL_VPS?.password ?? 'typed-by-the-person';
-const MARKETPLACE = 'http://127.0.0.1:15080';
+const MARKETPLACE = process.env.BENCH_MARKETPLACE_URL ?? 'http://127.0.0.1:15080';
 const INSTALL_DIR = '/root/.aioson-play-install';
 const STATUS_FILE = '/var/lib/aioson-play-install/status.json';
 const LOG_FILE = '/var/log/aioson-play-install.log';
@@ -178,7 +182,7 @@ function secretsScript(secrets, token, file = 'secrets.env') {
     'set +o history; unset HISTFILE; umask 077',
     `mkdir -p ${INSTALL_DIR}`,
     `cat > ${INSTALL_DIR}/${file} <<'${eof}'`,
-    `PROVISION_TOKEN=${token}`,
+    ...(token === undefined ? [] : [`PROVISION_TOKEN=${token}`]),
     `PLAY_RESERVE_PASSWORD=${secrets.reserve}`,
     `PLAY_API_CREDENTIAL=${secrets.credential}`,
     `PLAY_PUBLIC_KEY=${secrets.publicKey}`,
@@ -269,7 +273,7 @@ async function scenarioBuild() {
     '--lists', 'dist/bench-release/lists.json',
     '--installer-url', 'http://bench-releases:8080/install.sh',
     '--manifest-url', 'http://bench-releases:8080/play-online-manifest.json',
-    '--aioson-com-url', 'http://aioson-marketplace:8080',
+    '--aioson-com-url', process.env.BENCH_MARKETPLACE_INTERNAL_URL ?? 'http://aioson-marketplace:8080',
     '--apt-lock-timeout', '30',
     // --reassemble: the installer again with the digests already published (a shell-only change).
     ...(args.reassemble ? ['--images', 'dist/bench-release/images.json'] : []),
@@ -280,7 +284,7 @@ async function scenarioBuild() {
     // The Auth image builds from a checkout of aioson/auth (AC-pdvb-08).
     '--auth-src', process.env.AUTH_SRC ?? 'C:/dev/services/aioson-auth',
   ], { timeoutMs: 120 * 60_000 });
-  saveEvidence('build-release.log', build.stdout + build.stderr);
+  saveEvidence('build-release.log', (build.stdout + build.stderr).replace(/[ \t]+(?=\r?$)/gm, ''));
   check('RG-build: build-release built and pushed the images and assembled the installer', build.status === 0, build.stdout.split('\n').filter((line) => /release|core:|panel:|proxy:|mariadb:/.test(line)).join(' | ') || build.stderr.slice(-500));
   if (build.status === 0) {
     const installer = readFileSync(join(RELEASE_DIR, 'install.sh'), 'utf8');
@@ -365,9 +369,8 @@ async function scenarioInstall() {
 
 /** `ssh -L` from the person's computer to 127.0.0.1:3004, then the two calls. */
 function tunnelStatus(secrets) {
+  openTunnel();
   const script = [
-    `ssh ${SSH_OPTS} -o BatchMode=yes -o ExitOnForwardFailure=yes -i /root/play-key -f -N -L 127.0.0.1:13004:127.0.0.1:3004 root@${VPS_HOST}`,
-    'sleep 1',
     `code=$(curl -s -o /tmp/with.json -w '%{http_code}' -H "Authorization: Bearer ${secrets.credential}" http://127.0.0.1:13004/api/play-desktop/v1/status)`,
     'echo "$code"; cat /tmp/with.json; echo',
     "code=$(curl -s -o /tmp/without.json -w '%{http_code}' http://127.0.0.1:13004/api/play-desktop/v1/status)",
@@ -554,16 +557,21 @@ const KEYS = {
   yarn: 'draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000c03',
   probe: 'draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000d04',
   other: 'draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000e05',
+  sqlite: 'draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000f06',
+  'sqlite-empty': 'draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000f07',
+  mysql: 'draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000f08',
+  empty: 'draft:0b6f1d1c-6b3e-4d3c-9f7a-000000000f09',
 };
 
 const TUNNEL_PATTERN = "'13004:127.0.0.1:3004'";
 
 function openTunnel() {
   onDesktop([
+    'set -e',
     `pkill -f ${TUNNEL_PATTERN} || true`,
     `ssh ${SSH_OPTS} -o BatchMode=yes -o ExitOnForwardFailure=yes -i /root/play-key -f -N -L 127.0.0.1:13004:127.0.0.1:3004 root@${VPS_HOST}`,
     'sleep 1',
-  ].join('\n'));
+  ].join('\n'), { must: true });
 }
 
 /** One call through the tunnel, as the Play makes it. */
@@ -605,7 +613,388 @@ async function waitOperation(secrets, id, { timeoutMs = 20 * 60_000, onTick } = 
 
 const stepsOf = (op) => (op?.steps ?? []).map((s) => `${s.id}:${s.state}${s.reason_code ? `:${s.reason_code}` : ''}`).join(' ');
 const appPort = (slug) => onVps(`docker port aioson-app-${slug} | head -n1 | sed 's/.*://'`).stdout.trim();
-const appHealth = (slug) => onVps(`curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:${appPort(slug)}/api/health`).stdout.trim();
+const appHealth = (slug) => {
+  const port = appPort(slug);
+  return /^\d+$/.test(port)
+    ? onVps(`curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:${port}/api/health`).stdout.trim()
+    : '000';
+};
+
+const ownerEmail = 'dono-vps@simulacao.test';
+const catalogProbes = [['queue-probe', '0.2.1'], ['bg-probe', '0.1.0']];
+
+function coreData(procedure, input, method) {
+  const result = coreCall(procedure, input, method);
+  if (!result.result) throw new Error(`${procedure}: ${result.error?.message ?? 'no reply'}`);
+  return result.result.data;
+}
+
+function simulatorBearer() {
+  const response = sh('curl', ['-fsS', `${MARKETPLACE}/api/app-auth/token`, '-H', 'content-type: application/json',
+    '--data', JSON.stringify({ email: ownerEmail, password: 'simulacao-2026' })], { must: true });
+  return JSON.parse(response.stdout).bearer;
+}
+
+async function eventually(read, matches, tries = 90) {
+  for (let attempt = 0; attempt < tries; attempt++) {
+    const value = read();
+    if (matches(value)) return value;
+    await sleep(2000);
+  }
+  return read();
+}
+
+async function installCatalogProbe(slug, version, ownerUserId, ownerBearer) {
+  if (appHealth(slug) === '200') return;
+  const { sessionId } = coreData('installWizard.create', { appSlug: slug, manifestVersion: version, ownerUserId });
+  const advance = (action, data) => coreData('installWizard.advance', { sessionId, action, data });
+  advance('advance', { hostname: `${slug}.pdvb.test` });
+  const prepared = coreData('installWizard.prepare', { sessionId, ownerBearer });
+  if (!prepared.ok) throw new Error(`Catalog prepare: ${prepared.reason}`);
+  const next = advance('advance', { env: {} });
+  if (next.step === 'database') advance('advance');
+  advance('advance');
+  advance('start_install');
+  const state = await eventually(() => coreData('installWizard.get', { sessionId }, 'GET'), (session) => ['done', 'error'].includes(session.step));
+  if (state.step !== 'done') throw new Error(`Catalog ${slug}: ${state.errorStep ?? state.step} ${state.errorMessage ?? ''}`);
+}
+
+/** Seed the simulated GitHub connection and serve a repository and its delivery from the disposable VPS. */
+function repositoryFixture() {
+  const slug = 'phase-five-repo';
+  const repoUrl = `https://github.com/bench/${slug}`;
+  const path = '/opt/aioson/play-online/phase-five-fixtures';
+  const cmd = [
+    'set -eu',
+    `mkdir -p ${path}/src`,
+    `cd ${path}/src`,
+    `git() { docker exec --workdir ${path}/src aioson-core git "$@"; }`,
+    'git init -q -b main',
+    'git config user.name Bench',
+    'git config user.email bench@example.test',
+    `cat > package.json <<'EOF'\n{"name":"${slug}","version":"1.0.0","scripts":{"start":"node server.cjs"}}\nEOF`,
+    `cat > package-lock.json <<'EOF'\n{"name":"${slug}","version":"1.0.0","lockfileVersion":3,"packages":{"":{"name":"${slug}","version":"1.0.0"}}}\nEOF`,
+    `cat > server.cjs <<'EOF'\nrequire('node:http').createServer((req, res) => res.end('repository-v1')).listen(Number(process.env.PORT), '127.0.0.1');\nEOF`,
+    'git add package.json package-lock.json server.cjs',
+    'git commit -q --allow-empty -m initial',
+    "sed -i 's/repository-v1/repository-v2/' server.cjs",
+    `tar -czf ${path}/delivery.tgz package.json package-lock.json server.cjs`,
+    'systemctl stop phase-five-fixtures.service 2>/dev/null || true',
+    `systemd-run --unit=phase-five-fixtures --property=WorkingDirectory=${path} /usr/bin/python3 -m http.server --bind 127.0.0.1 18081`,
+    `docker exec aioson-core git config --system url.file://${path}/src.insteadOf '${repoUrl}'`,
+    `MYSQL_PWD="$(sed -n 's/^MARIADB_ROOT_PASSWORD=//p' /opt/aioson/play-online/db.env)" docker exec -e MYSQL_PWD aioson-db mariadb -uroot aioson_play_online -e "INSERT INTO github_connections (access_token,github_login,is_active,updated_at) VALUES ('bench-fixture','bench',1,NOW()) ON DUPLICATE KEY UPDATE is_active=1"`,
+    `sha256sum ${path}/delivery.tgz`,
+  ];
+  const setup = onVps(cmd.join('\n'), { must: true });
+  return { slug, repoUrl, artifactUrl: 'http://127.0.0.1:18081/delivery.tgz', artifactSha256: setup.stdout.match(/[a-f0-9]{64}/)?.[0] };
+}
+
+function installRepositoryProbe() {
+  if (appHealth('phase-five-repo') === '200') return;
+  const { slug, repoUrl, artifactUrl, artifactSha256 } = repositoryFixture();
+  const actorUserId = 'bench';
+  const { lease } = coreData('repositoryInstall.begin', { slug, repoUrl, branch: 'main', actorUserId });
+  const result = coreData('repositoryInstall.finish', {
+    slug, lease, actorUserId, bindingId: 'bench', bindingStatus: 'origin_pending', authUrl: 'http://auth.pdvb.test',
+  });
+  if (!result.ready) throw new Error('the Repository image did not start');
+  const enabled = coreData('deploy.channelEnable', { slug });
+  if (!enabled.ok) throw new Error(enabled.errorMessage);
+  const recorded = coreData('deploy.recordDelivery', {
+    deliveryId: 'pdvb-phase-five-002', repoUrl, branch: 'main', commitHash: 'b'.repeat(40),
+    commitAuthor: 'Bench', artifactUrl, artifactSha256,
+  });
+  if (!recorded.ok) throw new Error(recorded.errorMessage);
+  const deployed = coreData('deploy.publishPending', { slug });
+  if (!deployed.ok) throw new Error(deployed.errorMessage);
+}
+
+function backgroundCalls() {
+  const port = appPort('bg-probe');
+  if (!/^\d+$/.test(port)) return [];
+  const result = onVps(`curl -fsS --max-time 4 http://127.0.0.1:${port}/api/calls`);
+  return result.status === 0 && result.stdout.trim() ? JSON.parse(result.stdout).calls : [];
+}
+
+async function scenarioChannels() {
+  const { api, publish } = await openDataBench();
+  const owner = api('GET', '/status').body.owner_user_id;
+  const bearer = simulatorBearer();
+  for (const [slug, version] of catalogProbes) await installCatalogProbe(slug, version, owner, bearer);
+  installRepositoryProbe();
+  if (appHealth('loja-pg') !== '200') {
+    const result = await publish('npm-pg', '1.0.0');
+    check('Do Play publishes through the SSH tunnel', result.operation?.state === 'succeeded', stepsOf(result.operation));
+  }
+  const apps = api('GET', '/apps').body;
+  for (const [slug, origin] of [['queue-probe', 'marketplace'], ['bg-probe', 'marketplace'], ['phase-five-repo', 'github'], ['loja-pg', 'play']]) {
+    const app = apps.find(({ id }) => id === slug);
+    const network = onVps(`docker inspect --format '{{.HostConfig.NetworkMode}}' aioson-app-${slug}`).stdout.trim();
+    check(`AC-pdvb-01 ${slug} is running in its own network`, app?.origin === origin && app?.state === 'running' && network === `aioson-app-${slug}`);
+  }
+  const repo = onVps(`curl -fsS http://127.0.0.1:${appPort('phase-five-repo')}/`).stdout;
+  check('AC-pdvb-05 the Projects delivery serves the replacement image', repo.trim() === 'repository-v2');
+  const services = onVps("docker ps --filter network=aioson-app-queue-probe --format '{{.Names}}' | sort").stdout.trim().split(/\r?\n/);
+  check('AC-pdvb-01 Catalog database and Redis share only the app network',
+    JSON.stringify(services) === JSON.stringify(['aioson-app-queue-probe', 'aioson-app-queue-probe-db', 'aioson-app-queue-probe-redis']) && appHealth('queue-probe') === '200');
+  check('AC-pdvb-01 PM2 is absent', onVps([
+    'set -eu',
+    '! command -v pm2',
+    `docker exec -w /opt/aioson/play-online-src/apps/core aioson-core node -e "try { require.resolve('pm2'); process.exit(1) } catch (err) { if (err.code !== 'MODULE_NOT_FOUND') throw err }"`,
+  ].join('\n')).status === 0);
+  const worker = 'aioson-app-bg-probe.worker.probe-worker';
+  const workers = coreData('appWorkers.list', { slug: 'bg-probe' }, 'GET');
+  if (workers.some(({ name, state }) => name === 'probe-worker' && state === 'crash_loop')) {
+    coreData('appWorkers.start', { slug: 'bg-probe', name: 'probe-worker', actorUserId: 'bench' });
+  }
+  const workerRuntime = onVps(`docker inspect --format '{{.State.Status}} {{.HostConfig.Memory}} {{.HostConfig.NetworkMode}}' ${worker}`).stdout.trim();
+  check('AC-pdvb-45 the worker is running in the app network with 128 MiB', workerRuntime === 'running 134217728 aioson-app-bg-probe', workerRuntime);
+  const port = appPort('bg-probe');
+  const previousTick = backgroundCalls().filter(({ name }) => name === 'tick').at(-1)?.at ?? '';
+  const queued = onVps(`curl -s -w '\\n%{http_code}' -H 'content-type: application/json' --data '{"payload":{"phase":5}}' http://127.0.0.1:${port}/api/publish/outbox`).stdout;
+  check('AC-pdvb-45 the app can publish into the background gateway', queued.trim().endsWith('202'), queued);
+  const queuedId = queued.trim().endsWith('202') ? JSON.parse(queued.split('\n')[0]).core?.id : null;
+  const gotCalls = (rows) => rows.some((row) => row.name === 'tick' && row.auth === 'ok' && row.at > previousTick)
+    && Boolean(queuedId && rows.some((row) => row.name === 'queue:outbox' && row.auth === 'ok' && row.queueItemId === String(queuedId)));
+  const calls = await eventually(backgroundCalls, gotCalls, 55);
+  check('AC-pdvb-45 a new due agenda and the just-published queue item reach the app', gotCalls(calls), `item ${queuedId}, ${calls.length} recorded calls`);
+  const outside = onDesktop("curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Host: host.docker.internal' -H 'X-Forwarded-For: 172.18.0.2' http://vps-bench/background/v1/queues/outbox/items").stdout;
+  check('the gateway denies the same host and path from outside the app network', outside === '404', outside);
+  check('the dedicated listener does not serve tRPC', onVps("curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5182/trpc/apps.list").stdout === '404');
+  onVps(`docker exec ${worker} sh -c 'mkdir -p /app/data && touch /app/data/crash'`, { must: true });
+  const parked = await eventually(() => onVps(`docker inspect --format '{{.State.Status}} {{.HostConfig.RestartPolicy.Name}} {{.RestartCount}}' ${worker}`).stdout.trim(), (state) => state.startsWith('exited no '), 35);
+  check('AC-pdvb-45 five crashes park the worker', /^exited no [45]$/.test(parked), parked);
+  finish('channels');
+}
+
+async function scenarioReboot() {
+  const { api, publish } = await openDataBench();
+  if (appHealth('loja-sem-dados') !== '200') {
+    const published = await publish('empty', '1.0.0');
+    if (published.operation?.state !== 'succeeded') throw new Error('stopped-app fixture did not publish');
+  }
+  const stopped = api('POST', '/apps/loja-sem-dados/stop');
+  check('owner stops an app before reboot', stopped.body?.state === 'stopped');
+  const crashState = () => api('GET', '/apps').body?.find((app) => app.id === 'sonda')?.state;
+  if (!crashState()) {
+    const published = await publish('probe', '1.0.0');
+    if (published.operation?.state !== 'succeeded') throw new Error('crash-loop fixture did not publish');
+  }
+  if (crashState() !== 'crashed') {
+    onVps([
+      'set -eu',
+      'for crash in 1 2 3 4 5; do',
+      '  for attempt in $(seq 1 20); do',
+      "    pid=$(docker inspect -f '{{.State.Pid}}' aioson-app-sonda)",
+      '    [ "$pid" -gt 1 ] && break',
+      '    sleep 0.5',
+      '  done',
+      '  [ "$pid" -gt 1 ] && kill -KILL "$pid"',
+      '  sleep 1',
+      'done',
+    ].join('\n'), { must: true });
+  }
+  check('app crash-loop is parked before reboot', await eventually(crashState, (state) => state === 'crashed', 10) === 'crashed');
+  coreData('platformAddresses.set', { kind: 'auth', host: 'auth.pdvb.test' });
+  const before = onVps('cat /proc/sys/kernel/random/boot_id; systemctl show docker.service -p InvocationID --value').stdout.trim();
+  compose(['restart', 'plain-os'], { must: true, timeoutMs: 180_000 });
+  // The fixture shares the VPS's network namespace, which was replaced at boot.
+  compose(['up', '-d', '--no-deps', '--force-recreate', 'registry-port'], { must: true });
+  const restarted = await eventually(() => onVps("curl -fsS --max-time 3 http://127.0.0.1:5181/health").status, (status) => status === 0);
+  const after = onVps('cat /proc/sys/kernel/random/boot_id; systemctl show docker.service -p InvocationID --value').stdout.trim();
+  check('the Plain OS system and Docker daemon restarted', restarted === 0 && before.split('\n').at(-1) !== after.split('\n').at(-1));
+  openTunnel();
+  const readApps = () => {
+    const { body } = api('GET', '/apps');
+    return Array.isArray(body) ? body : [];
+  };
+  const restored = (apps) => ['queue-probe', 'bg-probe', 'phase-five-repo', 'loja-pg'].every((id) => apps.some((app) => app.id === id && app.state === 'running'))
+    && apps.some((app) => app.id === 'loja-sem-dados' && app.state === 'stopped');
+  const apps = await eventually(readApps, restored, 30);
+  check('AC-pdvb-48 desired apps returned while the owner-stopped app stayed down', restored(apps),
+    apps.map(({ id, state }) => `${id}:${state}`).join(', '));
+  check('AC-pdvb-48 the crash-looped app stayed parked', apps?.some((app) => app.id === 'sonda' && app.state === 'crashed'));
+  const healthThroughProxy = () => {
+    const response = onVps("curl -fsS --max-time 5 -H 'Host: queue-probe.pdvb.test' http://127.0.0.1/api/health");
+    try { return JSON.parse(response.stdout); } catch { return null; }
+  };
+  const backingHealthy = (body) => body?.status === 'ok' && body.database === 'ok' && body.redis === 'ok';
+  const throughProxy = await eventually(healthThroughProxy, backingHealthy, 30);
+  check('AC-pdvb-48 Catalog domain, PostgreSQL and Redis answer after reboot', backingHealthy(throughProxy), JSON.stringify(throughProxy));
+  check('AC-pdvb-48 the Auth container returned', onVps("docker inspect -f '{{.State.Running}}' aioson-auth").stdout.trim() === 'true');
+  check('AC-pdvb-48 the parked worker stayed down', onVps("docker inspect -f '{{.State.Running}} {{.HostConfig.RestartPolicy.Name}}' aioson-app-bg-probe.worker.probe-worker").stdout.trim() === 'false no');
+  finish('reboot');
+}
+
+async function scenarioExpiredPlan() {
+  const { api, publish } = await openDataBench();
+  const auth = ['-H', `authorization: Bearer ${simulatorBearer()}`];
+  const expiredEndpoint = `${MARKETPLACE}/__account/expired-plan`;
+  const expiration = sh('curl', ['-fsS', '-X', 'PUT', ...auth, expiredEndpoint], { must: true });
+  try {
+    const plan = sh('curl', ['-fsS', ...auth, `${MARKETPLACE}/api/app-auth/me`], { must: true });
+    check('the simulator reports the owner plan as expired', JSON.parse(expiration.stdout).expired === true && Date.parse(JSON.parse(plan.stdout).expires_at) < Date.now());
+    const before = api('GET', '/apps');
+    const status = api('GET', '/status');
+    const restarted = api('POST', '/apps/loja-pg/restart');
+    const outcome = await publish('npm-pg', '1.0.1');
+    const panel = onVps("curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3003/login").stdout;
+    check('AC-pdvb-40 apps, panel and Do Play publication work while the account plan is expired',
+      before.code === '200' && status.code === '200' && restarted.code === '200'
+      && outcome.operation?.state === 'succeeded' && panel === '200' && appHealth('queue-probe') === '200');
+  } finally {
+    sh('curl', ['-fsS', '-X', 'DELETE', ...auth, expiredEndpoint], { must: true });
+  }
+  finish('expired-plan');
+}
+
+async function openDataBench(saved = join(RELEASE_DIR, 'installed-secrets.json')) {
+  if (!existsSync(saved)) throw new Error('run --scenario=install first');
+  const { secrets } = JSON.parse(readFileSync(saved, 'utf8'));
+  const { writePackages } = await import('./play-packages.mjs');
+  openTunnel();
+  const api = (method, path, options) => playApi(secrets, method, path, options);
+  const status = api('GET', '/status');
+  if (status.code !== '200') throw new Error(`the bench tunnel returned ${status.code || 'no answer'}: ${status.body?.code ?? 'unknown'}`);
+  if (args.update && status.body.version !== args.update) {
+    const requested = api('POST', '/update', { json: { version: args.update } });
+    const updated = requested.code === '200' ? await waitOperation(secrets, requested.body.operation_id) : null;
+    if (updated?.state !== 'succeeded') throw new Error(`bench release update failed: ${requested.code} ${stepsOf(updated)}`);
+    const ready = await eventually(() => api('GET', '/status'), (answer) => answer.code === '200' && answer.body.version === args.update);
+    check('the installed bench release is current', ready.code === '200' && ready.body.version === args.update, ready.body?.version);
+  }
+  async function publish(pkg, version, seed = false, fixture) {
+    const key = fixture?.key ?? KEYS[pkg === 'npm-pg' ? 'pg' : pkg];
+    if (pkg === 'npm-pg') {
+      const precheck = api('POST', '/publish/precheck', { json: { project_key: key, links: [{ kind: 'postgresql', version: '16' }] } });
+      if (precheck.code !== '200') throw new Error(`the PostgreSQL precheck failed: ${precheck.code}`);
+    }
+    const artifact = `/var/tmp/${pkg}-${version}.zip`;
+    docker(['cp', fixture?.file ?? writePackages({ version })[pkg], `${DESKTOP}:${artifact}`], { must: true });
+    const name = fixture?.name ?? pkg;
+    const answer = api('POST', '/publish', { form: { meta: { project_key: key, project_label: name, app_name: name, seed }, artifact } });
+    const operation = answer.code === '200' ? await waitOperation(secrets, answer.body.operation_id) : null;
+    return { answer, slug: answer.body?.app_id, operation };
+  }
+  return { api, publish };
+}
+
+function sqliteResponse(slug, record) {
+  const port = appPort(slug);
+  if (!/^\d+$/.test(port)) return {};
+  const path = record ? `/${record}` : '/';
+  const response = onVps(`curl -fsS --max-time 5 ${record ? '-X POST' : ''} http://127.0.0.1:${port}${path}`);
+  return response.status === 0 ? JSON.parse(response.stdout) : {};
+}
+
+async function scenarioSqliteUpdates() {
+  const { publish } = await openDataBench();
+  const rows = ['seed'];
+  let slug;
+  for (let update = 0; update <= 3; update++) {
+    const version = `1.0.${update}`;
+    const result = await publish('sqlite', version, update === 0);
+    slug ??= result.slug;
+    check(`AC-pdvb-35 SQLite version ${version} is installed on the same app`,
+      result.slug === slug && result.operation?.state === 'succeeded', JSON.stringify(result));
+    if (result.operation?.state !== 'succeeded') break;
+    const before = sqliteResponse(slug);
+    check(`AC-pdvb-35 version ${version} serves every previously written row`, before.version === version && JSON.stringify(before.rows) === JSON.stringify(rows), JSON.stringify(before));
+    rows.push(`row-${update}`);
+    const after = sqliteResponse(slug, rows.at(-1));
+    check(`AC-pdvb-35 version ${version} writes another row`, JSON.stringify(after.rows) === JSON.stringify(rows), JSON.stringify(after));
+  }
+  if (slug) {
+    const files = onVps(`docker exec aioson-app-${slug} cat /app/uploads/updates.txt`);
+    check('AC-pdvb-35 a declared folder also keeps its writes', files.stdout.trim() === 'row-0\nrow-1\nrow-2\nrow-3', files.stdout.trim());
+  }
+  finish('sqlite-updates');
+}
+
+async function scenarioSeed() {
+  const { api, publish } = await openDataBench();
+  const seeded = api('GET', '/apps').body.find((app) => app.project_key === KEYS.sqlite);
+  const initial = seeded ? null : await publish('sqlite', '1.0.0', true);
+  const slug = seeded?.id ?? initial?.slug;
+  const before = slug ? sqliteResponse(slug) : {};
+  const repeated = await publish('sqlite', '1.0.9', true);
+  check('AC-pdvb-33 the seed changes the first database and a later request leaves its rows and version intact',
+    before.rows?.filter((row) => row === 'seed').length === 1 && repeated.answer.code === '409' &&
+    repeated.answer.body?.code === 'seed_not_first_publication' && JSON.stringify(sqliteResponse(slug)) === JSON.stringify(before), JSON.stringify({ before, repeated }));
+  const invalid = await publish('sqlite-empty', '1.0.0', true);
+  check('AC-pdvb-33 a package without prisma.seed is refused before publication',
+    invalid.answer.code === '400' && invalid.answer.body?.code === 'package_invalid', JSON.stringify(invalid.answer));
+  const empty = await publish('sqlite-empty', '1.0.0');
+  check('AC-pdvb-33 the first publication without seed brings up an empty database',
+    empty.operation?.state === 'succeeded' && JSON.stringify(sqliteResponse(empty.slug).rows) === '[]', JSON.stringify(empty));
+  docker(['cp', `${DESKTOP}:/root/play-key`, join(RELEASE_DIR, 'play-key')], { must: true });
+  finish('seed');
+}
+
+async function scenarioRemoval() {
+  const { api, publish } = await openDataBench();
+  const apps = api('GET', '/apps').body;
+  const existing = async (pkg, key) => {
+    const running = apps.find((app) => app.project_key === key && app.state === 'running');
+    if (running) return running.id;
+    const result = await publish(pkg, '1.0.0');
+    if (result.operation?.state !== 'succeeded') {
+      throw new Error(`the ${pkg} fixture did not publish: ${result.answer.code} ${stepsOf(result.operation)} ${JSON.stringify(result.operation?.result)}`);
+    }
+    return result.slug;
+  };
+  const pg = await existing('npm-pg', KEYS.pg);
+  const mysql = await existing('mysql', KEYS.mysql);
+  const sqlite = await existing('sqlite', KEYS.sqlite);
+  const empty = await existing('empty', KEYS.empty);
+  if (![pg, mysql, sqlite, empty].every((slug) => /^[a-z0-9-]+$/.test(slug ?? '') && /^\d+$/.test(appPort(slug)) && appHealth(slug) === '200')) {
+    throw new Error('phase 4 removal fixtures are not running');
+  }
+  const inventory = api('GET', '/data');
+  const expectations = [['postgresql', pg], ['mysql', mysql], ['redis', mysql], ['sqlite', sqlite], ['folder', sqlite]];
+  check('AC-pdvb-23 the tunnel lists five data kinds with their owning apps',
+    inventory.code === '200' && expectations.every(([kind, appId]) => inventory.body.some((item) => item.kind === kind && item.app_id === appId)), JSON.stringify(inventory));
+
+  const redis = `docker exec aioson-app-${mysql}-redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" exec redis-cli "$@"' redis-client`;
+  const redisValue = onVps(`${redis} SET phase4 persisted`, { must: true });
+  check('AC-pdvb-26 the app Redis stores data in its own container', redisValue.stdout.trim() === 'OK');
+  const sqliteRows = sqliteResponse(sqlite, 'before-removal').rows;
+  const root = '/var/lib/aioson-play-online/backups';
+  const inCoreMount = 'nsenter -t "$(docker inspect -f "{{.State.Pid}}" aioson-core)" --mount --root --';
+  const resources = (slug) => onVps([
+    `docker ps --all --quiet --filter label=aioson.app=${slug}`,
+    `docker volume ls --quiet --filter label=aioson.app=${slug}`,
+    `docker network ls --quiet --filter label=aioson.app=${slug}`,
+  ].join('\n')).stdout.trim();
+  const beforeResources = resources(sqlite);
+  onVps(`mkdir -p ${root} && ${inCoreMount} mount -t tmpfs -o size=4096 tmpfs ${root}`, { must: true });
+  try {
+    const full = api('DELETE', `/apps/${sqlite}`);
+    check('AC-pdvb-26 a full backup disk returns disk_low and every resource and row stays',
+      full.code === '507' && full.body?.code === 'disk_low' && resources(sqlite) === beforeResources &&
+      JSON.stringify(sqliteResponse(sqlite).rows) === JSON.stringify(sqliteRows), JSON.stringify(full));
+  } finally {
+    onVps(`${inCoreMount} umount ${root}`, { must: true });
+  }
+  const copies = [
+    [sqlite, (path) => `tar -tf "${path}" | grep -Fx store.db && tar -tf "${path}" | grep -Fx store.db-wal && tar -xOf "${path}" store.db-wal | grep -aq before-removal`],
+    [pg, (path) => `grep -q Visit "${path}"`],
+    [mysql, (path) => `test -s "${path}/database.sql" && grep -aq phase4 "${path}/redis.rdb"`],
+    [empty, null],
+  ];
+  for (const [slug, verify] of copies) {
+    const removed = api('DELETE', `/apps/${slug}`);
+    const path = removed.body?.backup_path;
+    const copied = verify ? typeof path === 'string' && /^\/var\/lib\/aioson-play-online\/backups\/[a-zA-Z0-9_./-]+$/.test(path) &&
+      onVps(verify(path)).status === 0 : path === null;
+    check(`AC-pdvb-26 ${slug} returns the correct backup path and leaves no Docker resources`,
+      removed.code === '200' && copied && resources(slug) === '', JSON.stringify(removed));
+  }
+  const remaining = api('GET', '/apps');
+  check('AC-pdvb-26 removed apps are absent from GET /apps',
+    remaining.code === '200' && remaining.body.every((app) => ![pg, mysql, sqlite, empty].includes(app.id)), JSON.stringify(remaining));
+  finish('removal');
+}
 
 async function scenarioPublish() {
   const saved = join(RELEASE_DIR, 'installed-secrets.json');
@@ -1138,7 +1527,475 @@ async function scenarioRealDomain() {
   finish('real-domain');
 }
 
-const scenarios = { build: scenarioBuild, install: scenarioInstall, resume: scenarioResume, protect: scenarioProtect, migrate: scenarioMigrate, api: scenarioApi, publish: scenarioPublish, panel: scenarioPanel, domain: scenarioDomain, 'real-vps': scenarioRealVps, 'real-domain': scenarioRealDomain };
+const platformServiceNames = ['core', 'panel', 'auth', 'portal', 'proxy', 'play-api'];
+
+function containerSnapshot(names) {
+  return onVps(`set -o pipefail; docker container inspect --format '{{.Name}} {{.Id}} {{.State.StartedAt}} {{.Config.Image}}' ${names.join(' ')} | sort`, { must: true }).stdout.trim();
+}
+
+function appContainerSnapshot() {
+  return onVps("set -o pipefail; docker ps -aq --filter label=aioson.app | xargs -r docker container inspect --format '{{.Name}} {{.Id}} {{.State.StartedAt}}' | sort", { must: true }).stdout.trim();
+}
+
+function startSampleLoop(container, probe, headers = []) {
+  const stopFile = `/tmp/stop-update-sample-${randomBytes(8).toString('hex')}`;
+  const child = spawn('docker', ['exec', '-i', container, 'sh', '-s'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  const samples = [];
+  let pending = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => {
+    pending += chunk;
+    let newline;
+    while ((newline = pending.indexOf('\n')) >= 0) {
+      const [time, code] = pending.slice(0, newline).split(' ');
+      samples.push({ at: time ? Number(time) : Date.now(), code });
+      pending = pending.slice(newline + 1);
+    }
+  });
+  const stopped = new Promise((done) => child.once('close', done));
+  child.stdin.end([
+    'set +x',
+    `while [ ! -e '${stopFile}' ]; do`,
+    `  code=$(curl -s -o /dev/null --max-time 2 -w '%{http_code}' ${headers.join(' ')} '${probe}')`,
+    `  printf '%s %s\\n' "${container === VPS ? '$(date +%s%3N)' : ''}" "$code"`,
+    '  sleep 0.05',
+    'done',
+    `rm -f '${stopFile}'`,
+  ].join('\n'));
+  return {
+    samples,
+    stop: async () => {
+      docker(['exec', container, 'touch', stopFile], { must: true });
+      await stopped;
+    },
+  };
+}
+
+async function stageBenchUpdate(version, images) {
+  const folder = join(RELEASE_DIR, 'phase6', version);
+  mkdirSync(folder, { recursive: true });
+  const pins = join(folder, 'pinned-images.json');
+  writeFileSync(pins, JSON.stringify(images));
+  const { main: buildRelease } = await import('../release/build-release.mjs');
+  const release = buildRelease([
+    '--version', version, '--images', pins, '--out', folder, '--lists', join(RELEASE_DIR, 'lists.json'),
+    '--manifest-url', 'http://bench-releases:8080/play-online-manifest.json',
+    '--installer-url', `http://bench-releases:8080/phase6/${version}/install.sh`,
+    '--aioson-com-url', onVps("sed -n 's/^AIOSON_COM_URL=//p' /opt/aioson/play-online/.env").stdout.trim(),
+  ]);
+  const desired = join(RELEASE_DIR, 'play-online-manifest.json');
+  writeFileSync(desired + '.next', JSON.stringify(release.manifest));
+  renameSync(desired + '.next', desired);
+  // Clear the old core's one-hour manifest cache before taking snapshots.
+  onVps('docker restart aioson-core', { must: true });
+}
+
+function buildBenchVariant(base, role, version, instructions) {
+  const ref = `localhost:5000/aioson/play-online-${role}:${version}`;
+  docker(['build', '-t', ref, '-'], { input: `FROM ${base}\n${instructions}\n`, must: true });
+  docker(['push', ref], { must: true });
+  return docker(['image', 'inspect', '--format', '{{index .RepoDigests 0}}', ref], { must: true }).stdout.trim();
+}
+
+const benchDb = (sql) => onVps([
+  `MYSQL_PWD="$(sed -n 's/^MARIADB_ROOT_PASSWORD=//p' /opt/aioson/play-online/db.env)" docker exec -i -e MYSQL_PWD aioson-db mariadb -uroot -NB <<'SQL'`,
+  sql,
+  'SQL',
+].join('\n'), { must: true }).stdout.trim();
+
+const rollbackLogin = { email: 'phase-six@simulacao.test', password: 'Bench-only-phase-six-login!' };
+
+function callBenchAuth(path, body) {
+  const result = onVps([
+    `printf %s '${Buffer.from(JSON.stringify(body)).toString('base64')}' | base64 -d | curl -fsS --max-time 10 -H 'content-type: application/json' --data-binary @- 'http://127.0.0.1:3001${path}'`,
+  ].join('\n'));
+  return result.status === 0 ? JSON.parse(result.stdout) : null;
+}
+
+function verifyRollbackLogin() {
+  const auth = callBenchAuth('/api/admin/login', rollbackLogin);
+  return /^200/.test(onVps("curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3003/login").stdout)
+    && auth?.ok === true && auth.user?.email === rollbackLogin.email;
+}
+
+function prepareRollbackFixture(images, version) {
+  const state = JSON.parse(onVps('curl -fsS http://127.0.0.1:3001/api/setup/state', { must: true }).stdout);
+  if (!state.has_owner) {
+    const token = onVps([
+      `docker exec aioson-auth node --input-type=module -e 'import { createSetupToken } from "./dist/server/actions/SetupAction.js"; console.log((await createSetupToken()).token)'`,
+    ].join('\n'), { must: true }).stdout.trim().split('\n').at(-1);
+    if (!callBenchAuth('/api/setup', { ...rollbackLogin, token, name: 'Phase Six Bench' })?.ok) {
+      throw new Error('could not seed a real Auth login on the bench');
+    }
+  }
+  if (!verifyRollbackLogin()) throw new Error('the panel and Auth must answer before the rollback probe');
+  benchDb("CREATE TABLE IF NOT EXISTS aioson_play_online.phase_six_probe (value VARCHAR(50)); DELETE FROM aioson_play_online.phase_six_probe; INSERT INTO aioson_play_online.phase_six_probe VALUES ('before');");
+  // A release migration changes both real databases, then the packaged panel
+  // fails to start. This exercises the installed update path without a test flag.
+  images.core = buildBenchVariant(images.core, 'core', version, [
+    'RUN mv /usr/local/bin/aioson-core /usr/local/bin/aioson-core-original',
+    "COPY --chmod=0755 <<'BENCH' /usr/local/bin/aioson-core",
+    '#!/bin/sh',
+    'set -eu',
+    'if [ "$1" != migrate ]; then exec /usr/local/bin/aioson-core-original "$@"; fi',
+    '/usr/local/bin/aioson-core-original migrate',
+    "node --input-type=module <<'DB'",
+    "import { execFileSync } from 'node:child_process';",
+    'const url = new URL(process.env.DATABASE_URL);',
+    "const sql = \"UPDATE aioson_play_online.phase_six_probe SET value = 'migrated'; UPDATE aioson_auth.AdminUser SET password_hash = 'phase-six-migrated' WHERE email = 'phase-six@simulacao.test'\";",
+    "execFileSync('mariadb', ['-h', url.hostname, '-u', decodeURIComponent(url.username), '-e', sql], {",
+    '  env: { ...process.env, MYSQL_PWD: decodeURIComponent(url.password) },',
+    '});',
+    'DB',
+    'BENCH',
+  ].join('\n'));
+  images.panel = buildBenchVariant(images.panel, 'panel', version, 'ENTRYPOINT ["/missing-phase-six-panel"]');
+}
+
+async function scenarioUpdate(rollback = false) {
+  if (!args.images || !/^\d+\.\d+\.\d+-bench\.\d+$/.test(args.version ?? '')) {
+    throw new Error('provide --images=<pinned images JSON> and --version=x.y.z-bench.N');
+  }
+  const images = JSON.parse(readFileSync(resolve(REPO, args.images), 'utf8'));
+  const { secrets } = JSON.parse(readFileSync(join(RELEASE_DIR, 'installed-secrets.json'), 'utf8'));
+  openTunnel();
+  const api = (method, path, options) => playApi(secrets, method, path, options);
+  const original = api('GET', '/status');
+  if (original.code !== '200' || original.body.version === args.version) throw new Error('a previous installed release is required');
+  const probeHost = 'queue-probe.pdvb.test';
+  if (!/^200/.test(httpVia(probeHost, '/api/health'))) throw new Error('install the queue probe on this bench with --scenario=channels');
+  if (!onVps('docker inspect -f "{{.State.Running}}" aioson-auth').stdout.includes('true')) {
+    coreData('platformAddresses.set', { kind: 'auth', host: 'auth.pdvb.test' });
+  }
+  if (!onVps('docker inspect -f "{{.State.Running}}" aioson-portal').stdout.includes('true')) {
+    coreData('platformAddresses.set', { kind: 'portal', host: 'portal.pdvb.test' });
+  }
+  if (rollback) {
+    prepareRollbackFixture(images, args.version);
+  } else if (args['proxy-change'] === 'true') {
+    const label = `LABEL org.opencontainers.image.version="${args.version}"`;
+    images.core = buildBenchVariant(images.core, 'core', args.version, label);
+    images.proxy = buildBenchVariant(images.proxy, 'proxy', args.version, label);
+  }
+  await stageBenchUpdate(args.version, images);
+  const offer = await eventually(() => api('GET', '/status'), (reply) => reply.body?.update?.version === args.version, 20);
+  if (!check('AC-pdvb-27 GET /status offers the staged release', offer.body?.update?.version === args.version, offer.body?.update?.version)) return finish(args.scenario);
+  const appBefore = appContainerSnapshot();
+  const platformBefore = containerSnapshot(platformServiceNames.map((name) => 'aioson-' + name));
+  const appProbe = startSampleLoop(VPS, 'http://127.0.0.1/api/health', [`-H 'Host: ${probeHost}'`]);
+  let opProbe;
+  let terminal;
+  let started;
+  try {
+    await sleep(300);
+    started = api('POST', '/update', { json: { version: args.version } });
+    if (!check('AC-pdvb-27 POST /update returns a persistent operation', started.code === '200' && Boolean(started.body?.operation_id), started.code)) {
+      throw new Error('the update operation never started');
+    }
+    const operationPath = `/api/play-desktop/v1/operations/${started.body.operation_id}`;
+    opProbe = startSampleLoop(DESKTOP, 'http://127.0.0.1:13004' + operationPath, [
+      `-H 'Authorization: Bearer ${secrets.credential}'`,
+    ]);
+    terminal = await waitOperation(secrets, started.body.operation_id, { timeoutMs: 12 * 60_000 });
+  } finally {
+    await Promise.all([appProbe.stop(), opProbe?.stop()]);
+  }
+  if (!started?.body?.operation_id) return finish(args.scenario);
+  const appAfter = appContainerSnapshot();
+  const platformAfter = containerSnapshot(platformServiceNames.map((name) => 'aioson-' + name));
+  const appOutages = appProbe.samples.filter((sample) => sample.code !== '200');
+  const proxyChanged = platformBefore.split('\n').find((line) => line.startsWith('/aioson-proxy ')) !==
+    platformAfter.split('\n').find((line) => line.startsWith('/aioson-proxy '));
+  const proxyStartedAt = Date.parse(platformAfter.split('\n').find((line) => line.startsWith('/aioson-proxy ')).split(' ')[2]);
+  const expected = rollback ? original.body.version : args.version;
+  const finalStatus = api('GET', '/status');
+  const interruptionMs = appOutages.length ? appOutages.at(-1).at - appOutages[0].at + 50 : 0;
+  check('AC-pdvb-27 the operation kept answering through the tunnel', opProbe.samples.length > 5 && opProbe.samples.every((sample) => sample.code === '200'), `${opProbe.samples.length} samples`);
+  check('AC-pdvb-27 the IDs and start times of all app containers stayed identical', appBefore === appAfter, appAfter);
+  check('AC-pdvb-27 the proxy is replaced only for a new digest',
+    proxyChanged === (args['proxy-change'] === 'true'), `changed=${proxyChanged}`);
+  check('AC-pdvb-27 the app only loses HTTP during a proxy replacement',
+    appProbe.samples.length > 5 && (proxyChanged
+      ? appOutages.every((sample) => Math.abs(sample.at - proxyStartedAt) < 5000)
+      : appOutages.length === 0), `${appOutages.length}/${appProbe.samples.length} missed; measured interruption ${interruptionMs} ms`);
+  check('GET /status reports the expected version after the operation', finalStatus.body?.version === expected, finalStatus.body?.version);
+  if (rollback) {
+    check('AC-pdvb-28 a failure after migration restores the previous release',
+      terminal?.state === 'failed' && terminal.result?.rolled_back === true && terminal.result?.version === expected &&
+      terminal.steps.find((step) => step.id === 'migrate')?.state === 'done', stepsOf(terminal));
+    check('AC-pdvb-28 both database snapshots restored the rows changed by the migration',
+      benchDb("SELECT value FROM aioson_play_online.phase_six_probe; SELECT COUNT(*) FROM aioson_auth.AdminUser WHERE email = 'phase-six@simulacao.test' AND password_hash <> 'phase-six-migrated';") === 'before\n1');
+    check('AC-pdvb-28 the panel and Auth serve the pre-update data and login', verifyRollbackLogin());
+    const refs = (snapshot) => snapshot.split('\n').map((line) => line.split(' ').at(-1));
+    check('AC-pdvb-28 all platform images returned to the previous digest', JSON.stringify(refs(platformBefore)) === JSON.stringify(refs(platformAfter)));
+  } else {
+    const pinned = { ...images, 'play-api': images.core };
+    check('AC-pdvb-27 the release finished and uses the pinned digests',
+      terminal?.state === 'succeeded' && platformAfter.split('\n').every((line) => {
+        const [name, , , ref] = line.split(' ');
+        return ref === pinned[name.slice('/aioson-'.length)];
+      }), stepsOf(terminal));
+    const host = onVps("python3 -c 'import json; print(json.load(open(\"/etc/aioson-play-online/install.json\"))[\"version\"])'; systemctl is-active aioson-play-online-update.path; grep -q '^PathExists=' /etc/systemd/system/aioson-play-online-update.path");
+    check('AC-pdvb-27 the installed mark and systemd watcher reflect the new release',
+      host.status === 0 && host.stdout.trim() === args.version + '\nactive', host.stdout.trim());
+  }
+  saveEvidence(args.scenario + '-' + args.version + '-samples.json', {
+    operation: terminal, appBefore, appAfter, platformBefore, platformAfter, interruptionMs,
+    operationSamples: opProbe.samples, appSamples: appProbe.samples,
+  });
+  finish(args.scenario);
+}
+
+async function scenarioCleanup() {
+  const { api, publish } = await openDataBench();
+  const { packages, zipOf } = await import('./play-packages.mjs');
+  const key = 'draft:' + randomUUID();
+  const fixtureSlug = 'cleanup-sqlite-' + randomBytes(4).toString('hex');
+  const folder = join(RELEASE_DIR, 'phase6');
+  const cache = join(REPO, 'dist/bench-packages');
+  mkdirSync(folder, { recursive: true });
+  mkdirSync(cache, { recursive: true });
+  let slug;
+  let history;
+  let oldest;
+  for (let index = 0; index < 3; index++) {
+    const version = '1.6.' + index;
+    const files = packages({ version, out: cache }).sqlite;
+    files['manifest.json'] = JSON.stringify({ ...JSON.parse(files['manifest.json']), slug: fixtureSlug });
+    const file = join(folder, fixtureSlug + '-' + version + '.zip');
+    zipOf(file, files);
+    const result = await publish('sqlite', version, false, { key, file, name: fixtureSlug });
+    if (result.operation?.state !== 'succeeded') {
+      throw new Error(`SQLite fixture publication failed: ${result.answer.code} ${result.answer.body?.code ?? stepsOf(result.operation)}`);
+    }
+    slug = result.slug;
+    history = JSON.parse(onVps(`cat /var/lib/aioson-play-online/apps/${slug}/images.json`, { must: true }).stdout);
+    oldest ??= history.current;
+    sqliteResponse(slug, 'phase-six-' + index);
+  }
+  const listed = (ref) => onVps(`docker image inspect '${ref}' >/dev/null 2>&1`).status === 0;
+  check('AC-pdvb-07 publication cleanup removes the obsolete image and keeps both recent versions',
+    !listed(oldest) && listed(history.current) && listed(history.previous));
+  const before = sqliteResponse(slug);
+  const data = api('GET', '/data').body.find((entry) => entry.app_id === slug && entry.kind === 'sqlite');
+  const volumes = onVps(`docker inspect aioson-app-${slug} --format '{{json .Mounts}}'`, { must: true }).stdout.trim();
+  const extra = `aioson-app/${slug}:obsolete-phase-six`;
+  onVps([
+    'set -e',
+    'work=$(mktemp -d)',
+    'trap \'rm -rf "$work"\' EXIT',
+    'head -c 3000000 /dev/urandom > "$work/obsolete"',
+    `tar -C "$work" -cf - obsolete | docker import --change 'LABEL aioson.app=${slug}' - '${extra}'`,
+  ].join('\n'), { must: true });
+  const task = coreData('background.systemTasks.runNow', { key: 'image_cleanup' });
+  const report = await eventually(() => coreData('backgroundRuns.get', { id: task.runId }, 'GET'),
+    (run) => ['succeeded', 'failed', 'timed_out'].includes(run.status), 120);
+  const freed = Number(/aproximadamente (\d+) bytes/.exec(report.output ?? '')?.[1]);
+  check('AC-pdvb-07 the scheduled task removes an unused image and reports freed bytes',
+    report.status === 'succeeded' && !listed(extra) && freed > 0, report.output);
+  const after = sqliteResponse(slug);
+  check('AC-pdvb-07 the SQLite volume, its mount and all writes survived both cleanup paths',
+    data && before.rows?.includes('phase-six-2') && JSON.stringify(after) === JSON.stringify(before)
+      && onVps(`docker inspect aioson-app-${slug} --format '{{json .Mounts}}'`).stdout.trim() === volumes
+      && listed(history.current) && listed(history.previous), JSON.stringify(after));
+  finish('cleanup');
+}
+
+async function ensurePhaseSevenBench() {
+  const network = 'aioson-plain-os_bench';
+  if (docker(['inspect', VPS]).status !== 0) {
+    docker(['run', '-d', '--name', VPS, '--hostname', VPS, '--privileged', '--cgroupns', 'host',
+      '--network', network, '--tmpfs', '/run', '--tmpfs', '/run/lock', '--tmpfs', '/tmp',
+      '-v', '/sys/fs/cgroup:/sys/fs/cgroup:rw', '-v', `${VPS}-docker:/var/lib/docker`,
+      '-v', `${VPS}-containerd:/var/lib/containerd`, 'aioson/plain-os:24.04'], { must: true });
+    docker(['network', 'connect', 'aioson-play-online', VPS], { must: true });
+    docker(['run', '-d', '--name', `${VPS}-registry`, '--network', `container:${VPS}`, 'alpine/socat:1.8.0.0',
+      'TCP-LISTEN:5000,bind=127.0.0.1,fork,reuseaddr', 'TCP:bench-registry:5000'], { must: true });
+  }
+  if (docker(['inspect', DESKTOP]).status !== 0) {
+    const ports = SECOND_VPS ? ['-p', '127.0.0.1:13004:13003'] : ['-p', '127.0.0.1:13003:13003', '-p', '127.0.0.1:13006:13003'];
+    docker(['run', '-d', '--name', DESKTOP, '--network', network, ...ports, 'alpine:3.20',
+      'sh', '-c', 'apk add --no-cache openssh-client sshpass curl >/dev/null && exec sleep infinity'], { must: true });
+  }
+  for (const name of [VPS, `${VPS}-registry`, DESKTOP]) {
+    if (docker(['inspect', '--format', '{{.State.Running}}', name]).stdout.trim() === 'false') {
+      docker(['start', name], { must: true });
+    }
+  }
+  const ready = await eventually(
+    () => onDesktop([
+      'command -v sshpass >/dev/null',
+      `ssh-keyscan -T 2 ${VPS_HOST} >/dev/null 2>&1`,
+      'curl -fsS http://bench-releases:8080/phase7/play-online-manifest.json >/dev/null',
+      'echo ready',
+    ].join(' && ')).stdout.trim(),
+    (value) => value === 'ready',
+  );
+  if (ready !== 'ready') throw new Error('the Phase 7 bench needs the packaged release at dist/bench-release/phase7');
+}
+
+const phaseSevenSecrets = () => join(RELEASE_DIR, `installed-secrets-${SECOND_VPS ? 'two' : 'one'}.json`);
+const readMark = () => JSON.parse(onVps('cat /etc/aioson-play-online/install.json', { must: true }).stdout);
+
+function openPhaseSevenPanelTunnel(password) {
+  onDesktop(`pkill -f '[1]3003:127.0.0.1:3003' || true`);
+  const target = `-o ExitOnForwardFailure=yes -f -N -L 0.0.0.0:13003:127.0.0.1:3003 root@${VPS_HOST}`;
+  if (password) {
+    onDesktop(`sshpass -e ssh ${SSH_OPTS} -o PreferredAuthentications=password -o PubkeyAuthentication=no ${target}`, {
+      must: true,
+      envFlags: ['-e', 'SSHPASS'],
+      env: { SSHPASS: password },
+    });
+  } else {
+    onDesktop(`ssh ${SSH_OPTS} -o BatchMode=yes -i /root/play-key ${target}`, { must: true });
+  }
+}
+
+async function scenarioReconnect() {
+  await ensurePhaseSevenBench();
+  const saved = phaseSevenSecrets();
+  let old;
+  if (existsSync(saved) && onVps('test -f /etc/aioson-play-online/install.json').status === 0) {
+    old = JSON.parse(readFileSync(saved, 'utf8')).secrets;
+  } else {
+    old = newPlaySecrets();
+    await launch(old, issueProvisionToken());
+    const installed = await waitForEnd(old);
+    if (installed.status?.state !== 'succeeded') throw new Error('bench driven install did not succeed');
+    writeFileSync(saved, JSON.stringify({ secrets: old }), { mode: 0o600 });
+  }
+  openTunnel();
+  const original = playApi(old, 'GET', '/status');
+  check('AC-pdvb-29 the original API credential works', original.code === '200', original.code);
+  const { publish } = await openDataBench(saved);
+  const probe = await publish('sqlite', '1.0.0');
+  check('AC-pdvb-29 a real app is running before reconnect', probe.operation?.state === 'succeeded' && appHealth(probe.slug) === '200');
+  const before = appContainerSnapshot();
+  onDesktop('cp /root/play-key /root/previous-play-key', { must: true });
+  const next = newPlaySecrets();
+  const written = sshWithPassword(old.reserve, secretsScript(next, undefined, 'reconnect.env'));
+  check('AC-pdvb-29 the reconnect secrets are written through the password session', written.stdout.trim() === '600 3');
+  const swapped = sshWithPassword(old.reserve, `aioson-play-online reconnect --secrets-file ${INSTALL_DIR}/reconnect.env`);
+  const expected = JSON.stringify({ ok: true, owner_user_id: readMark().owner_user_id });
+  check('AC-pdvb-29 reconnect prints the contract line', swapped.status === 0 && swapped.stdout.trim() === expected, swapped.stdout.trim());
+  check('AC-pdvb-29 the old SSH key is rejected',
+    onDesktop(`ssh ${SSH_OPTS} -o PreferredAuthentications=publickey -o IdentitiesOnly=yes -i /root/previous-play-key root@${VPS_HOST} true`).status !== 0);
+  check('AC-pdvb-29 the new key and reserve password open a new SSH session',
+    sshWithKey(`test ! -e ${INSTALL_DIR}/reconnect.env`).status === 0 && sshWithPassword(next.reserve, 'true').status === 0);
+  openTunnel();
+  const oldApi = playApi(old, 'GET', '/status');
+  const newApi = playApi(next, 'GET', '/status');
+  check('AC-pdvb-29 the original API credential gets 401 and the replacement gets 200', oldApi.code === '401' && newApi.code === '200');
+  check('AC-pdvb-29 apps retain their container and start time', JSON.stringify(before) === JSON.stringify(appContainerSnapshot()) && appHealth(probe.slug) === '200');
+  writeFileSync(saved, JSON.stringify({ secrets: next }), { mode: 0o600 });
+  openPhaseSevenPanelTunnel();
+  finish('reconnect');
+}
+
+function publicPanelRequest(host, path, tls = false) {
+  const port = tls ? 443 : 80;
+  return onDesktop(`curl -sS --max-time 5 --connect-to '${host}:${port}:${VPS_HOST}:${port}' ${tls ? '--cacert /tmp/phase7-root.crt' : ''} -w '\\n%{http_code}' '${tls ? 'https' : 'http'}://${host}${path}'`);
+}
+
+async function scenarioPanelInternet() {
+  await ensurePhaseSevenBench();
+  const host = `panel-${randomBytes(4).toString('hex')}.pdvb.test`;
+  const manual = readMark().installed_by === 'manual';
+  const cli = (command) => {
+    const answer = sshWithPassword(SECOND_VPS ? TYPED_PASSWORD : JSON.parse(readFileSync(phaseSevenSecrets(), 'utf8')).secrets.reserve,
+      `aioson-play-online panel-internet ${command}`);
+    return { code: answer.status, body: JSON.parse(answer.stdout || '{}') };
+  };
+  let change;
+  if (manual) change = (method) => cli(method === 'POST' ? `open ${host}` : 'close');
+  else {
+    const { secrets } = JSON.parse(readFileSync(phaseSevenSecrets(), 'utf8'));
+    openTunnel();
+    change = (method) => playApi(secrets, method, '/panel/internet', method === 'POST' ? { json: { host } } : {});
+  }
+  const ac = manual ? 'AC-pdvb-47' : 'AC-pdvb-39';
+  const before = publicPanelRequest(host, '/login');
+  check(`${ac} the panel is private before opening`, !before.stdout.includes('type="password"'));
+  const policy = JSON.stringify({ subjects: [host], issuers: [{ module: 'internal', lifetime: '72h' }] });
+  onVps(`curl -fsS --unix-socket /run/aioson/caddy/admin.sock -X PUT -H 'Content-Type: application/json' -d '${policy}' http://127.0.0.1/config/apps/tls/automation/policies/0`, { must: true });
+  const pending = change('POST');
+  check(`${ac} the first request refuses certificate_missing`, pending.body.code === 'certificate_missing', JSON.stringify(pending.body));
+  const cert = await eventually(
+    () => onVps(`docker exec aioson-proxy sh -c 'test -f /data/caddy/certificates/local/${host}/${host}.crt && cat /data/caddy/pki/authorities/local/root.crt'`).stdout.trim(),
+    (value) => value.includes('BEGIN CERTIFICATE'),
+  );
+  if (!cert.includes('BEGIN CERTIFICATE')) throw new Error('Caddy did not issue a bench certificate');
+  onDesktop(`cat > /tmp/phase7-root.crt <<'CERT'\n${cert}\nCERT`, { must: true });
+  const waiting = publicPanelRequest(host, '/login', true);
+  check(`${ac} the valid TLS connection serves the issuance page until explicitly opened`, waiting.stdout.endsWith('503'), waiting.stdout.split('\n').at(-1));
+  const opened = change('POST');
+  const login = publicPanelRequest(host, '/login', true);
+  check(`${ac} the second request opens the real HTTPS login`,
+    opened.body.open === true && opened.body.host === host && login.stdout.endsWith('200') && login.stdout.includes('type="password"'),
+    JSON.stringify(opened.body));
+  check(`${ac} public HTTPS cannot serve first-run pages`, publicPanelRequest(host, '/firstrun', true).stdout.endsWith('404'));
+  const closed = change('DELETE');
+  const after = publicPanelRequest(host, '/login', true);
+  check(`${ac} closing removes access to the panel`, closed.body.open === false && !after.stdout.includes('type="password"'));
+  finish(manual ? 'panel-internet-cli' : 'panel-internet');
+}
+
+function runManualInstall(token, password = TYPED_PASSWORD) {
+  const secretEnv = token ? `export PLAY_PROVISION_TOKEN='${token}'\n` : '';
+  return sshWithPassword(password, `set -euo pipefail\n${secretEnv}curl -fsSL ${releaseManifest().installer.url} | bash`,
+    { timeoutMs: 35 * 60_000 });
+}
+
+function checkManualInstall(install, linked, password) {
+  if (install.status !== 0) throw new Error(install.stdout.slice(-1600) + install.stderr.slice(-600));
+  const mark = readMark();
+  check('AC-pdvb-16 manual writes the installation mark and runs the Docker platform',
+    mark.installed_by === 'manual' && (linked ? Boolean(mark.owner_user_id) : mark.owner_user_id === null)
+    && onVps('docker inspect aioson-core aioson-panel >/dev/null && ufw status | grep -q "^Status: active"').status === 0);
+  check('AC-pdvb-16 manual prints the SSH loopback tunnel command',
+    /ssh -N -L 127\.0\.0\.1:3003:127\.0\.0\.1:3003 root@/.test(install.stdout) && install.stdout.includes(linked ? '/login' : '/firstrun'));
+  openPhaseSevenPanelTunnel(password);
+  const inside = onDesktop("curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:13003/firstrun").stdout;
+  const direct = onDesktop(`curl -s --max-time 3 -o /dev/null -w '%{http_code}' 'http://${VPS_HOST}:3003/firstrun'`).stdout;
+  const proxy = publicPanelRequest('manual.pdvb.test', '/firstrun');
+  check('AC-pdvb-16 first run is available through the SSH tunnel only when unclaimed',
+    inside === (linked ? '404' : '200') && direct === '000' && !proxy.stdout.includes('type="password"'),
+    `tunnel=${inside} external=${direct} proxy=${proxy.stdout.split('\n').at(-1)}`);
+}
+
+async function scenarioManual() {
+  await ensurePhaseSevenBench();
+  const linked = args['with-code'] === 'true';
+  const install = runManualInstall(linked ? issueProvisionToken() : null);
+  checkManualInstall(install, linked, TYPED_PASSWORD);
+  finish(linked ? 'manual-with-code' : 'manual');
+}
+
+async function scenarioUninstall() {
+  await ensurePhaseSevenBench();
+  const password = SECOND_VPS ? TYPED_PASSWORD : JSON.parse(readFileSync(phaseSevenSecrets(), 'utf8')).secrets.reserve;
+  const cmd = 'bash /opt/aioson/play-online/uninstall.sh';
+  check('AC-pdvb-49 a published app is running before uninstall', onVps('docker ps -q --filter label=aioson.app').stdout.trim().length > 0);
+  const refused = sshWithPassword(password, cmd);
+  check('AC-pdvb-49 uninstall requires confirmation', refused.status === 2 && onVps('docker inspect aioson-core >/dev/null').status === 0);
+  const removed = sshWithPassword(password, `${cmd} --yes`);
+  check('AC-pdvb-49 the packaged uninstaller runs', removed.status === 0, removed.stdout.trim() || removed.stderr.trim());
+  const clean = onVps(`set -e
+test -z "$(docker ps -aq)"
+test -z "$(docker volume ls -q)"
+test -z "$(docker network ls --filter type=custom -q)"
+test -z "$(docker image ls -q)"
+test ! -e /etc/aioson-play-online`);
+  check('AC-pdvb-49 the Docker resources and installation marks are gone', clean.status === 0);
+  if (removed.status === 0 && clean.status === 0) {
+    const linked = args['with-code'] === 'true';
+    const install = runManualInstall(linked ? issueProvisionToken() : null, password);
+    check('AC-pdvb-49 the same VPS accepts a fresh install', install.status === 0, install.stdout.split('\n').slice(-8).join('\n'));
+    if (install.status === 0) checkManualInstall(install, linked, password);
+  }
+  finish('uninstall');
+}
+
+const scenarios = { build: scenarioBuild, install: scenarioInstall, resume: scenarioResume, protect: scenarioProtect, migrate: scenarioMigrate, api: scenarioApi, publish: scenarioPublish, panel: scenarioPanel, domain: scenarioDomain, 'real-vps': scenarioRealVps, 'real-domain': scenarioRealDomain, 'sqlite-updates': scenarioSqliteUpdates, seed: scenarioSeed, removal: scenarioRemoval, channels: scenarioChannels, reboot: scenarioReboot, 'expired-plan': scenarioExpiredPlan, update: scenarioUpdate, 'update-rollback': () => scenarioUpdate(true), cleanup: scenarioCleanup, reconnect: scenarioReconnect, 'panel-internet': scenarioPanelInternet, manual: scenarioManual, uninstall: scenarioUninstall };
 const run = scenarios[args.scenario];
 if (!run) {
   console.error(`--scenario must be one of: ${Object.keys(scenarios).join(', ')}`);

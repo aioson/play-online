@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { appResourceNames, ensureAppNetwork, isNoSuchObject } from './app-engine.js';
 import { ImageLock } from './image-lock.js';
 import type { DockerCommandRunner } from './types.js';
+import { externalRedisVariables } from '../app-redis/app-redis-service.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-engine, RULE-pdvb-16) — on a VPS installed
 // by the Play desktop, the database and the Redis of an app are containers on
@@ -104,7 +105,7 @@ export class DockerBackingServices {
     const dataPath = input.engine === 'postgresql' ? '/var/lib/postgresql/data' : '/var/lib/mysql';
     const image = this.lock.resolve(input.engine, input.version);
     await this.docker.run(['pull', '--quiet', image], { timeoutMs: 15 * 60_000 });
-    await this.docker.run(['volume', 'create', '--label', `aioson.app=${input.slug}`, names.databaseVolume], { timeoutMs: 30_000 });
+    await this.docker.run(['volume', 'create', '--label', `aioson.app=${input.slug}`, '--label', 'aioson.role=database', names.databaseVolume], { timeoutMs: 30_000 });
     await this.runOrRemove(names.database, [
       'run', '--detach',
       '--name', names.database,
@@ -131,10 +132,11 @@ export class DockerBackingServices {
     if (await this.exists(names.redis)) {
       await this.docker.run(['start', names.redis], { timeoutMs: 60_000 }).catch(() => undefined);
       const password = await this.containerEnv(names.redis, 'REDIS_PASSWORD');
-      return { created: false, host: names.redis, variables: password ? this.redisVariables(names.redis, password) : null, secrets: password ? [password] : [] };
+      const variables = password ? this.redisVariables(input.slug, names.redis, password) : null;
+      return { created: false, host: names.redis, variables, secrets: password && variables ? [password, variables['REDIS_URL']!] : [] };
     }
     const password = this.password();
-    await this.docker.run(['volume', 'create', '--label', `aioson.app=${input.slug}`, names.redisVolume], { timeoutMs: 30_000 });
+    await this.docker.run(['volume', 'create', '--label', `aioson.app=${input.slug}`, '--label', 'aioson.role=redis', names.redisVolume], { timeoutMs: 30_000 });
     await this.runOrRemove(names.redis, [
       'run', '--detach',
       '--name', names.redis,
@@ -151,12 +153,12 @@ export class DockerBackingServices {
       // The password goes to a config file, never to the server's arguments.
       '-c', 'printf "requirepass %s\\nappendonly yes\\ndir /data\\n" "$REDIS_PASSWORD" > /tmp/redis.conf && exec redis-server /tmp/redis.conf',
     ], { REDIS_PASSWORD: password });
-    const variables = this.redisVariables(names.redis, password);
+    const variables = this.redisVariables(input.slug, names.redis, password);
     return { created: true, host: names.redis, variables, secrets: [password, variables['REDIS_URL']!] };
   }
 
-  private redisVariables(host: string, password: string): Record<string, string> {
-    return { REDIS_URL: `redis://:${encodeURIComponent(password)}@${host}:6379`, REDIS_HOST: host, REDIS_PORT: '6379', REDIS_PASSWORD: password };
+  private redisVariables(slug: string, host: string, password: string): Record<string, string> {
+    return { ...externalRedisVariables(slug, `redis://:${encodeURIComponent(password)}@${host}:6379`), REDIS_HOST: host, REDIS_PORT: '6379', REDIS_PASSWORD: password };
   }
 
   /** One variable of a container's environment (only root reads `docker inspect`). */

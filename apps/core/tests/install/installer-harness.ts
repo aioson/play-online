@@ -125,6 +125,23 @@ exit 0`,
 case "\${1:-}" in
   info) grep -qx docker-info "$S/fail" 2>/dev/null && exit 1; exit 0 ;;
   pull) grep -qx docker-pull "$S/fail" 2>/dev/null && exit 1; exit 0 ;;
+  inspect)
+    name="\${@: -1}"
+    case "$3" in
+      '{{.Config.Image}}') cat "$S/$name.image" 2>/dev/null ;;
+      '{{.State.Running}}') [[ -f "$S/$name.image" ]] && echo true ;;
+      *reuse-port*) echo 1 ;;
+    esac ;;
+  exec)
+    if [[ "$*" == *mariadb-dump* ]]; then
+      printf '%s\\n' '-- both platform databases'
+    elif [[ "$*" == *INFORMATION_SCHEMA.SCHEMATA* ]]; then
+      echo aioson_auth
+    fi ;;
+  rename)
+    mv "$S/$2.image" "$S/$3.image" ;;
+  rm)
+    rm -f "$S/\${@: -1}.image" ;;
   run)
     if [[ "$*" == *" migrate"* ]] && grep -qx migrate "$S/fail" 2>/dev/null; then exit 1; fi
     if [[ "$*" == *"--name aioson-proxy"* ]]; then echo 80 >> "$S/ports-open"; fi
@@ -132,6 +149,18 @@ case "\${1:-}" in
     if [[ "$*" == *"--name aioson-panel"* ]]; then
       for ((i=1; i<=$#; i++)); do [[ "\${!i}" == --env-file ]] && { j=$((i+1)); cp "\${!j}" "$S/panel-env"; }; done
     fi
+    if [[ "$*" == *"--name aioson-panel"* ]] && grep -qx new-panel "$S/fail" 2>/dev/null; then
+      rm -f "$S/fail"
+      exit 1
+    fi
+    for ((i=1; i<=$#; i++)); do
+      if [[ "\${!i}" == --name ]]; then
+        j=$((i+1))
+        for arg in "$@"; do
+          if [[ "$arg" == *@sha256:* ]]; then printf '%s\\n' "$arg" > "$S/\${!j}.image"; fi
+        done
+      fi
+    done
     echo "c0ffee" ;;
 esac
 exit 0`,
@@ -228,7 +257,7 @@ export interface Machine {
   launchArgs(extra?: string[]): string[];
 }
 
-function bashPath(path: string): string {
+export function bashPath(path: string): string {
   if (!WINDOWS) return path;
   return path.replace(/^([A-Za-z]):\\/, (_m, drive: string) => `/${drive.toLowerCase()}/`).replace(/\\/g, '/');
 }
@@ -239,6 +268,8 @@ export async function newMachine(opts: { aptLockTimeout?: number } = {}): Promis
   const bin = join(dir, 'bin');
   mkdirSync(stub);
   mkdirSync(bin);
+  const shellEnv = join(dir, 'bash-env');
+  if (WINDOWS) writeFileSync(shellEnv, "export PATH='" + bashPath(bin) + "':\"$PATH\"\n");
   const p = {
     etc: join(dir, 'etc/aioson-play-online'),
     root: join(dir, 'opt/aioson/play-online'),
@@ -325,6 +356,7 @@ export async function newMachine(opts: { aptLockTimeout?: number } = {}): Promis
   function run(command: string[]) {
     const env = {
       ...process.env,
+      ...(WINDOWS ? { BASH_ENV: bashPath(shellEnv) } : {}),
       PATH: `${bin}${WINDOWS ? ';' : ':'}${process.env.PATH ?? ''}`,
       DK_ETC_DIR: bashPath(p.etc),
       DK_ROOT: bashPath(p.root),

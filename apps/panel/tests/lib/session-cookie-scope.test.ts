@@ -38,4 +38,12 @@ describe('the legacy session cookie', () => {
 
     expect(visit('__Host-aioson_panel_session=new-value; aioson_locale=pt-BR')).toEqual([]);
   });
+
+  it('AC-pdvb-38 limits the language cookie to the panel host', () => {
+    vi.stubEnv('PLAY_ONLINE_DOMAIN', 'example.com');
+    vi.stubEnv('AIOSON_RUNTIME_ENGINE', 'docker');
+    const cookie = visit('').find((header) => header.startsWith('aioson_locale='));
+    expect(cookie).toContain('aioson_locale=pt-BR');
+    expect(cookie).not.toContain('Domain=');
+  });
 });

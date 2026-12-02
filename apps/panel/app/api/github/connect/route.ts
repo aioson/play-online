@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { resolveChannelConfig } from '../../../../lib/channel-config.js';
 import {
   githubAuthorizeUrl,
+  githubCallbackUrl,
   hasActiveOwnerSession,
   newOAuthState,
   redirectWithinPanel,
@@ -14,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 // SF-canal-repositorio-05 — o início do OAuth. Uma página não grava cookie durante
 // a renderização, então o link de conexão aponta para cá.
-export async function GET() {
+export async function GET(request?: NextRequest) {
   if (!resolveChannelConfig(process.env).repositoryEnabled) {
     return new NextResponse(null, { status: 404 });
   }
@@ -25,8 +26,10 @@ export async function GET() {
     return redirectWithinPanel('/repository?error=oauth_not_configured');
   }
 
+  const callbackUrl = await githubCallbackUrl(request?.headers.get('host'));
+  if (!callbackUrl) return redirectWithinPanel('/repository?error=oauth_not_configured');
   const state = newOAuthState();
-  const response = NextResponse.redirect(githubAuthorizeUrl(GITHUB_CLIENT_ID, state));
+  const response = NextResponse.redirect(githubAuthorizeUrl(GITHUB_CLIENT_ID, state, callbackUrl));
   setOAuthStateCookie(response, state);
   return response;
 }

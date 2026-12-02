@@ -6,7 +6,7 @@ import { AppLauncherTile } from '../../../components/features/AppLauncherTile.js
 import { AppsAutoRefresh } from '../../../components/features/AppsAutoRefresh.js';
 import { PUBLISH_CHANNELS } from '../../../lib/nav-items.js';
 import { resolveChannelConfig } from '../../../lib/channel-config.js';
-import { uninstallNotice } from '../../../lib/uninstall-notice.js';
+import { uninstallNotice, type UninstallNoticeParams } from '../../../lib/uninstall-notice.js';
 import { appOriginKey } from '../../../lib/app-channel-cards.js';
 
 // Refoundation Phase 1 (AC-refound-01) — o dashboard apresenta exatamente
@@ -22,7 +22,7 @@ import { appOriginKey } from '../../../lib/app-channel-cards.js';
 // o estado vazio mostram só "Instalar do Catálogo"; com a config default nada
 // muda (AC-refound-01 intacto).
 
-export default async function AppsPage({ searchParams }: { searchParams?: Promise<{ uninstalled?: string; dump?: string }> }) {
+export default async function AppsPage({ searchParams }: { searchParams?: Promise<UninstallNoticeParams> }) {
   const t = await getTranslations('apps');
   const notice = uninstallNotice((await searchParams) ?? {});
   const channelConfig = resolveChannelConfig(process.env);
@@ -68,8 +68,8 @@ export default async function AppsPage({ searchParams }: { searchParams?: Promis
         </header>
 
         {notice && (
-          <p className="rounded-sm border border-border bg-card px-4 py-3 text-sm" role="status" data-uninstall-notice>
-            {t('uninstallNotice', { slug: notice.slug, files: notice.files.join(', ') })}
+          <p className="break-words rounded-sm border border-border bg-card px-4 py-3 text-sm" role="status" data-uninstall-notice>
+            {'backupPath' in notice ? t('uninstallBackupNotice', { slug: notice.slug, path: notice.backupPath }) : t('uninstallNotice', { slug: notice.slug, files: notice.files.join(', ') })}
           </p>
         )}
 

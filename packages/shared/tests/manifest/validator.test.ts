@@ -91,6 +91,14 @@ describe('validateManifest — v2.0', () => {
   });
 });
 
+describe('AC-pdvb-35 data folder declarations', () => {
+  it.each(['2.0', '2.1'])('accepts optional data_dirs on schema %s and normalizes relative paths', (version) => {
+    const result = validateManifest({ ...VALID_V2, manifest_schema_version: version, data_dirs: ['./data/', 'uploads\\media'] });
+    expect(result).toMatchObject({ ok: true, data: { data_dirs: ['data', 'uploads/media'] } });
+    expect(validateManifest({ ...VALID_V2, manifest_schema_version: version, data_dirs: ['../outside'] })).toMatchObject({ ok: false });
+  });
+});
+
 describe('cross-field validation (BR-ME-03/04/05)', () => {
   it('BR-ME-03: rejects vps + requires_services + !requires_auth_embedded', () => {
     const result = validateManifest({

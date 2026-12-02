@@ -10,6 +10,7 @@ import { CoreUnavailableError, type PlayCoreClient } from './core-client.js';
 import type { PlayCredentialVerifier } from './credential.js';
 import { PlayApiFailure, redact, sendFailure } from './errors.js';
 import { appsRoutes } from './routes/apps.js';
+import { dataRoutes } from './routes/data.js';
 import { panelInternetRoutes } from './routes/panel-internet.js';
 import { updateRoutes } from './routes/update.js';
 import { operationsRoutes } from './routes/operations.js';
@@ -83,6 +84,7 @@ export async function buildPlayApi(opts: PlayApiOptions): Promise<FastifyInstanc
     async (api) => {
       await api.register(statusRoutes, { core: opts.core });
       await api.register(appsRoutes, { core: opts.core });
+      await api.register(dataRoutes, { core: opts.core });
       await api.register(panelInternetRoutes, { core: opts.core });
       await api.register(updateRoutes, { core: opts.core });
       await api.register(publishRoutes, { core: opts.core, uploadsDir: join(opts.stateDir, 'uploads') });
