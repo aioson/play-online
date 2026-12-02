@@ -59,13 +59,31 @@ it('AC-pdvb-23 lists all five data kinds with their owning app and ignores stale
     });
     const view = new AppsView({ stateDir, installRoot: stateDir, volumes, prisma: { app: { findMany: async () => apps } } as never, engine: {} as never });
     expect(await view.data()).toEqual([
-      { kind: 'postgresql', app_id: 'loja-pg', name: 'loja-pg' },
+      { kind: 'postgresql', app_id: 'loja-pg', name: 'loja-pg', key: 'app:loja-pg', can_open: false },
       { kind: 'redis', app_id: 'loja-pg', name: 'loja-pg' },
-      { kind: 'mysql', app_id: 'loja-mysql', name: 'loja-mysql' },
+      { kind: 'mysql', app_id: 'loja-mysql', name: 'loja-mysql', key: 'app:loja-mysql', can_open: false },
       { kind: 'sqlite', app_id: 'loja-sqlite', name: 'data/store.db' },
       { kind: 'folder', app_id: 'loja-sqlite', name: 'data' },
     ]);
   } finally {
     await rm(stateDir, { recursive: true, force: true });
   }
+});
+
+it('AC-vad-26 keeps external, stopped, unreachable and protected databases closed in the real data view', async () => {
+  const stateDir = await mkdtemp(join(tmpdir(), 'play-db-state-'));
+  try {
+    const kinds = ['running','stopped','unreachable','external','protected'];
+    const apps = kinds.map((slug, i) => ({ id: BigInt(i+1), slug, installSource: 'marketplace',
+      appDatabase: { kind: slug === 'external' ? 'external' : 'container', engine: 'mysql', username: 'usr',
+        databaseName: slug === 'protected' ? 'custom_platform' : slug } }));
+    const view = new AppsView({ stateDir, installRoot: stateDir, engine: {} as never, prisma: { app: { findMany: async () => apps } } as never,
+      playDatabaseUrl: 'mysql://usr:pw@localhost:3306/custom_platform',
+      databases: { metadata: async ref => ({ state: ref.slug === 'stopped' ? 'stopped' : ref.slug === 'unreachable' ? 'unreachable' : 'running', sizeBytes: null, version: null }) } });
+    const rows = await view.data();
+    expect(rows.map(row => row.can_open)).toEqual([true,false,false,false,false]);
+    expect(rows[0]).toMatchObject({ key: 'app:running', size_bytes: null, state: 'running' });
+    expect(rows[1]?.state).toBe('stopped');
+    expect(rows[2]).not.toHaveProperty('state');
+  } finally { await rm(stateDir, { recursive: true, force: true }); }
 });

@@ -6,7 +6,7 @@ import type { AuditLogger } from '../audit/logger.js';
 import { DOWNLOAD_WINDOW_MS } from './dump-service.js';
 
 export interface CopyFile { file: string; path: string }
-interface Grant extends CopyFile { slug: string; actor: string; source: 'panel' | 'play'; until: number }
+interface Grant extends CopyFile { slug: string; actor: string; source: 'panel' | 'tunnel'; until: number }
 
 export class DownloadGrants {
   private readonly grants = new Map<string, Grant>();

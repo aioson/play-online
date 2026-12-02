@@ -1,8 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import type { z } from 'zod';
+import type { playDataItemSchema } from '@aioson-play-online/shared';
+import type { ContainerDatabase } from '../app-database/container-database.js';
 import type { PrismaClient } from '@prisma/client';
 
+import { isSystemDatabase, systemObjectsFor } from '../sql-workbench/system-objects.js';
 import type { AppProcessEngine, EngineAppState } from '../lifecycle/ports.js';
 import type { AppWorkerControl } from '../lifecycle/restart.js';
 import { isSecretKey, readEnvFile } from '../lifecycle/runners/env-reader.js';
@@ -30,13 +34,11 @@ export interface ApiApp {
   origin: 'play' | 'marketplace' | 'github';
 }
 
-export interface ApiDataItem {
-  kind: 'postgresql' | 'mysql' | 'redis' | 'sqlite' | 'folder';
-  name: string;
-  app_id: string | null;
-}
+export type ApiDataItem = z.infer<typeof playDataItemSchema>;
 
 export interface AppsViewDeps {
+  databases?: Pick<ContainerDatabase, 'metadata'>;
+  playDatabaseUrl?: string;
   workers?: AppWorkerControl;
   prisma: PrismaClient;
   engine: AppProcessEngine;
@@ -61,12 +63,16 @@ const APP_SELECT = {
   projectLabel: true,
   manifestSnapshot: true,
   domains: { where: { removedAt: null }, select: { hostname: true, certStatus: true }, orderBy: { boundAt: 'asc' as const }, take: 1 },
-  appDatabase: { select: { engine: true, databaseName: true } },
+  appDatabase: { select: { kind: true, username: true, engine: true, databaseName: true } },
   appRedis: { select: { id: true } },
 } as const;
 
 export class AppsView {
-  constructor(private readonly deps: AppsViewDeps) {}
+  private readonly system;
+
+  constructor(private readonly deps: AppsViewDeps) {
+    this.system = systemObjectsFor({ playDatabaseUrl: deps.playDatabaseUrl ?? null });
+  }
 
   async list(): Promise<ApiApp[]> {
     const apps = await this.deps.prisma.app.findMany({ select: APP_SELECT, orderBy: { installedAt: 'asc' } });
@@ -114,7 +120,17 @@ export class AppsView {
         return labels?.[APP_LABEL] === app.slug || (legacy && labels && !labels[APP_LABEL]);
       };
       if (app.appDatabase && (app.installSource !== 'play' || owns(names.databaseVolume))) {
-        items.push({ kind: dbKind(app.appDatabase.engine), name: app.appDatabase.databaseName, app_id: app.slug });
+        const db = app.appDatabase;
+        const kind = dbKind(db.engine);
+        const item: ApiDataItem = { kind, name: db.databaseName, app_id: app.slug, key: 'app:' + app.slug, can_open: false };
+        if (db.kind === 'container' && this.deps.databases && (db.engine === 'postgresql' || db.engine === 'mysql')) {
+          const meta = await this.deps.databases.metadata({ ...db, engine: db.engine, slug: app.slug, appId: app.id });
+          if (meta.state !== 'unreachable') item.state = meta.state;
+          if (meta.version) item.engine_version = meta.version;
+          item.size_bytes = meta.sizeBytes;
+          item.can_open = meta.state === 'running' && !isSystemDatabase(this.system, db.databaseName);
+        }
+        items.push(item);
       }
       if (app.appRedis && (app.installSource !== 'play' || owns(names.redisVolume))) {
         items.push({ kind: 'redis', name: app.slug, app_id: app.slug });

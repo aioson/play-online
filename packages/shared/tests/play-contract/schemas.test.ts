@@ -133,3 +133,14 @@ describe('AC-pdvb-41 the contract documents carry schema', () => {
     expect(readContractDocument(playStatusResponseSchema, fractional)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 });
+
+it('AC-vad-26 AC-vad-27 AC-vad-28 validates the additive database contract and its error vocabulary', async () => {
+  const { playDataItemSchema, playDatabaseAccessSchema, playBackupSchema, playRemovedBackupSchema, playErrorCodeSchema } = await import('../../src/play-contract/schemas.js');
+  expect(playDataItemSchema.safeParse({ kind: 'mysql', app_id: 'shop', name: 'shop' }).success).toBe(true);
+  expect(playDataItemSchema.safeParse({ kind: 'mysql', app_id: 'shop', name: 'shop', key: 'app:shop', can_open: false, state: 'stopped', size_bytes: null }).success).toBe(true);
+  expect(playDatabaseAccessSchema.safeParse({ schema: 1, host: '172.18.0.2', port: 3306, database: 'shop', user: 'wb', password: 'test', engine: 'mysql', engine_version: '8.4', credential_id: 'v1' }).success).toBe(true);
+  const copy = { id: '7', created_at: '2026-12-01T10:00:00Z', reason: 'manual', size_bytes: 512 };
+  expect(playBackupSchema.parse(copy)).toEqual(copy);
+  expect(playRemovedBackupSchema.safeParse({ ...copy, app_id: 'shop', name: 'Shop', files: [{ name: 'database.sql', size_bytes: 512 }] }).success).toBe(true);
+  for (const code of ['database_not_found','database_stopped','database_unreachable','credential_rotated','backup_not_found']) expect(playErrorCodeSchema.parse(code)).toBe(code);
+});

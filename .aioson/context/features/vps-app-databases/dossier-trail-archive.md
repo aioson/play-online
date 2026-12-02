@@ -58,3 +58,28 @@ Release gate technical dependency: RG-build reproduced the portal-builder failur
 **2026-12-02T20:37:13.258Z** | @dev | _Agent Trail_
 
 Phase 1 verified on clean Ubuntu 24.04: C1/C2 PASS; RG-build, RG-migrate (fresh MariaDB and PostgreSQL), RG-boot (clean six-step install), RG-smoke PASS. Installed db-probe with MySQL through Catalog via the simulator mounted from this checkout; published loja-pg through the Play API. Confirmed core and SSH reach, no published DB port, protected platform DB, password privacy, default privileges on a later table, stopped state and persisted grid edit. The browser walkthrough passed 40/40 against the clean served VPS. Raw release evidence under D:/WSL/vps-app-databases-evidence; browser report under features/vps-app-databases/browser. Debian 12 and Locaweb remain untested. Local WSL/Docker share a 6 GB limit with 4 GB swap on D:.
+
+<!-- sha256:dab35b457756ce7f4a38302b7c5ac595f6fe07ba319c9f8eb5696289edceed21 -->
+**2026-12-02T20:37:41.204Z** | @dev | _Agent Trail_
+
+Phase 1 closed; next: phase 2. Decisions not on disk: Fase 1 concluída no commit e9f03ee. WSL 2 e Docker Desktop compartilham 6 GB de RAM, swap de 4 GB no D:. Rodar builds sequencialmente; bancada Ubuntu atual instalada, com loja-pg pelo Play e db-probe MySQL pelo Catálogo. Para o Catálogo da bancada usar http://aioson-vad-marketplace:8080 com os fixtures deste checkout; o simulador antigo serve ZIP. Próxima fase prepara credenciais e novos bancos.
+
+<!-- sha256:9868d881288a2dbb1128b23e1c38bca31ff514a9a005e6c85e87f124ded9b360 -->
+**2026-12-02T20:40:10.373Z** | @dev | _Agent Trail_
+
+Phase 2 preflight: AC-vad-03/07/10/11/13/33, CAP-vad-pg-owner-split/workbench-user/app-credential. Escrita nas três migrações, esquemas, provisionamento Docker, remoção, serviços da Bancada, tRPC, ações, painel, traduções e testes da cápsula. Verificação por Vitest, migrate, owner-split e passeio credential no next start. Conferir isolamento de papéis, recuperação e auditoria sem valores.
+
+<!-- sha256:955baa48ebd2b8d33211aa5f8755620f69c1f0d972e0d9801560af8ea3053a68 -->
+**2026-12-02T21:27:33.938Z** | @dev | _Agent Trail_
+
+Fase 2. A regra RULE-vad-02 também se aplica ao editor de variáveis. Dois testes falharam antes da correção em apps.env. A API agora omite o DATABASE_URL de bancos em contêiner, preserva seu valor ao salvar e recusa a escrita se a conexão existente não puder ser lida. Testes de regressão cobrem esses casos e a edição normal de URLs fornecidas pelo usuário. O teste HTTP de revelação confere Cache-Control no-store. C1 e C2 passaram com essas verificações. As duplicações indicadas por rules:check em slug, who, LOOPBACK e sameHost já existiam na base.
+
+<!-- sha256:1ccce3538e26736a074d369cc383b3d98beaf92ffc7c7b95ea884640d165bccc -->
+**2026-12-02T21:37:26.561Z** | @dev | _Agent Trail_
+
+Fase 2 verificada na VPS Ubuntu 24.04 com imagens de produção locais. C1, C2, RG-migrate e RG-smoke passaram. A migração 0037 foi aplicada em MariaDB e PostgreSQL novos e a repetição ficou sem pendências. O cenário owner-split passou nas 34 verificações com PostgreSQL e MySQL pelos canais Play e Catálogo, incluindo migração, seed, escrita do app, papéis independentes, sigilo dos registros, leitura após rotação e exclusão da credencial na remoção. Repositório coberto nos testes de integração do ciclo Docker. No painel servido, credential passou 38/38. O autenticador de seis dígitos foi exercitado com código errado e certo, e a conta de simulação foi restaurada. Conferidos 33 eventos com ator e metadados sem credencial, o cabeçalho no-store e a privacidade dos dois relatórios de navegador. Suíte Linux final do core com 2268 testes aprovados e 47 ignorados. A suíte retorna erro por uma exceção no teste de socket de auth-service/restart-trigger, reproduzida isoladamente na base e9f03ee. Evidência bruta em D:/WSL/vps-app-databases-evidence/phase2.
+
+<!-- sha256:741bf2763d505b7449d7c7bac22e5b138a2463cd089bbd0b8445d3d1b099faff -->
+**2026-12-02T21:37:57.938Z** | @dev | _Agent Trail_
+
+Phase 2 closed; next: phase 3. Decisions not on disk: Commit local 3cf78fe na main. Na bancada de 6 GB, executar builds sequencialmente. A VPS Ubuntu está com as imagens da fase 2 e os dois apps legados loja-pg e db-probe. O simulador de Catálogo desta árvore usa http://aioson-vad-marketplace:8080. O túnel local temporário em 13003 foi encerrado. Ao conferir a suíte completa em Linux, usar fontes LF. A exceção do teste de restart-trigger também ocorre no commit anterior.

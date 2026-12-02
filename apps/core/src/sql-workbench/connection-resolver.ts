@@ -2,7 +2,7 @@ import { join } from 'node:path';
 
 import type { PrismaClient } from '@prisma/client';
 
-import type { ContainerDatabase } from '../app-database/container-database.js';
+import type { ContainerDatabase, ContainerDatabaseRef } from '../app-database/container-database.js';
 import type { ContainerWorkbenchUsers } from '../app-database/container-workbench-users.js';
 import { isPlayDatabaseTarget } from '../app-database/migration-runner.js';
 import type { PlayDatabaseTarget } from '../app-database/server-provisioner.js';
@@ -80,21 +80,25 @@ export class ConnectionResolver {
     return target;
   }
 
+  async resolveAppContainer(ref: ContainerDatabaseRef) {
+    const containers = this.deps.appContainers;
+    if (!containers) throw new CredentialUnavailableError('access_failed', 'App database access is unavailable');
+    const location = await containers.databases.locate(ref);
+    if (location.state === 'stopped') throw new CredentialUnavailableError('database_stopped', 'The app database is stopped');
+    if (location.state !== 'running') throw new CredentialUnavailableError('database_unreachable', 'The app database cannot be reached');
+    try {
+      const credential = await containers.users.credentialFor(ref, location.id);
+      const target = { engine: ref.engine, host: location.address, port: location.port, database: ref.databaseName, user: credential.user, password: credential.password };
+      this.assertNotPlayCredential(target);
+      return { target, credentialId: credential.credentialId };
+    } catch {
+      throw new CredentialUnavailableError('access_failed', 'The app database access could not be prepared');
+    }
+  }
+
   private async resolveRef(entry: CatalogDatabase): Promise<WorkbenchTarget> {
     const ref = entry.ref;
-    if (ref.kind === 'app_container') {
-      const containers = this.deps.appContainers;
-      if (!containers) throw new CredentialUnavailableError('access_failed', 'App database access is unavailable');
-      const location = await containers.databases.locate(ref);
-      if (location.state === 'stopped') throw new CredentialUnavailableError('database_stopped', 'The app database is stopped');
-      if (location.state !== 'running') throw new CredentialUnavailableError('database_unreachable', 'The app database cannot be reached');
-      try {
-        const credential = await containers.users.credentialFor(ref, location.id);
-        return { engine: ref.engine, host: location.address, port: location.port, database: ref.databaseName, user: credential.user, password: credential.password };
-      } catch {
-        throw new CredentialUnavailableError('access_failed', 'The app database access could not be prepared');
-      }
-    }
+    if (ref.kind === 'app_container') return (await this.resolveAppContainer(ref)).target;
     if (ref.kind === 'app_record') {
       const env = await this.readEnv(join(ref.installDir, '.env')).catch(() => ({}) as Record<string, string>);
       const url = env['DATABASE_URL'];

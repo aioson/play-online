@@ -1,8 +1,9 @@
 import { resolve, sep } from 'node:path';
 
-import type { PlayErrorCode, PlayStatusResponse } from '@aioson-play-online/shared';
+import { playDatabaseAccessInputSchema, type PlayErrorCode, type PlayStatusResponse } from '@aioson-play-online/shared';
 import { z } from 'zod';
 
+import { CopyRefused } from '../../app-database/container-copies.js';
 import type { DockerStateReconciler } from '../../docker/state-reconciler.js';
 import { OperationBusyError, operationView, type OperationStore } from '../../operations/operation-store.js';
 import { AppNotFoundError, type AppsView } from '../../play-channel/apps-view.js';
@@ -105,6 +106,15 @@ async function guard<T>(services: Pick<AppServices, 'playDesktop'>, run: (docker
   try {
     return { ok: true, data: await run(docker) };
   } catch (err) {
+    if (err instanceof CopyRefused) {
+      const cause = err.refusal;
+      if (cause.reason === 'operation_busy') return { ok: false, code: cause.reason, detail: cause.operation, status: 409 };
+      if (cause.reason === 'disk_low') return { ok: false, code: cause.reason, detail: `needed=${cause.needed} available=${cause.available}`, status: 507 };
+      if (cause.reason === 'memory_low') return { ok: false, code: cause.reason, detail: 'insufficient memory', status: 503 };
+      return cause.state === 'stopped'
+        ? { ok: false, code: 'database_stopped', detail: 'the database is stopped', status: 409 }
+        : { ok: false, code: 'database_unreachable', detail: 'the database could not be reached', status: 503 };
+    }
     if (err instanceof AppNotFoundError) return { ok: false, code: 'app_not_found', detail: err.message, status: 404 };
     if (err instanceof PlayChannelRefusal) return { ok: false, code: err.code, detail: err.detail, status: err.status };
     if (err instanceof OperationBusyError) return { ok: false, code: 'operation_busy', detail: err.message, status: 409 };
@@ -113,6 +123,25 @@ async function guard<T>(services: Pick<AppServices, 'playDesktop'>, run: (docker
 }
 
 const appId = z.string().min(1).max(128).regex(/^[A-Za-z0-9._-]+$/);
+
+const databaseKey = z.object({ key: z.string().max(128) });
+const backupId = z.object({ id: z.string().min(1).max(128) });
+
+async function tunnelActor(services: AppServices) {
+  const owner = await services.prisma.installation.findFirst({ select: { ownerUserId: true } });
+  return owner?.ownerUserId ?? 'play-desktop';
+}
+
+function databaseServices(services: AppServices) {
+  const { appCopies, removedCopies, sqlWorkbench: { databaseAccess } } = services;
+  if (!appCopies || !removedCopies || !databaseAccess) throw new PlayChannelRefusal('database_not_found', 'database service unavailable', 404);
+  return { appCopies, removedCopies, databaseAccess };
+}
+
+function requireBackup<T>(value: T | null) {
+  if (!value) throw new PlayChannelRefusal('backup_not_found', 'the backup is unavailable', 404);
+  return value;
+}
 
 const publishMetaSchema = z.object({
   project_key: z.string().max(80),
@@ -145,6 +174,37 @@ export const playDesktopRouter = router({
     .query(({ ctx, input }) => guard(ctx.services, async (docker) => ({ lines: await docker.apps.log(input.id, input.lines) }))),
 
   data: protectedProcedure.query(({ ctx }) => guard(ctx.services, (docker) => docker.apps.data())),
+
+  databaseAccess: protectedProcedure.input(databaseKey.merge(playDatabaseAccessInputSchema)).mutation(({ ctx, input }) =>
+    guard(ctx.services, async () => databaseServices(ctx.services).databaseAccess.grant(input.key, await tunnelActor(ctx.services), input.known_credential_id))),
+
+  databaseBackups: protectedProcedure.input(databaseKey).query(({ ctx, input }) =>
+    guard(ctx.services, async () => {
+      const { appCopies, databaseAccess } = databaseServices(ctx.services);
+      const ref = await databaseAccess.ref(input.key);
+      return (await appCopies.list(ref.slug)).map(row => ({ id: row.id, created_at: row.createdAt, size_bytes: row.bytes, reason: row.reason }));
+    })),
+
+  startDatabaseBackup: protectedProcedure.input(databaseKey).mutation(({ ctx, input }) =>
+    guard(ctx.services, async () => {
+      const { appCopies, databaseAccess } = databaseServices(ctx.services);
+      const ref = await databaseAccess.ref(input.key);
+      const started = await appCopies.start(ref.slug, await tunnelActor(ctx.services));
+      started.done.catch(() => undefined); // The operation store records the final outcome.
+      return { operation_id: started.operationId };
+    })),
+
+  backupFile: protectedProcedure.input(backupId).mutation(({ ctx, input }) =>
+    guard(ctx.services, async () => requireBackup(await databaseServices(ctx.services).appCopies.linkById(input.id, await tunnelActor(ctx.services))))),
+
+  removedBackups: protectedProcedure.query(({ ctx }) =>
+    guard(ctx.services, async () => (await databaseServices(ctx.services).removedCopies.list()).map(row => ({
+      id: row.id, app_id: row.slug, name: row.label, created_at: row.createdAt, size_bytes: row.bytes,
+      files: row.files.map(file => ({ name: file.name, size_bytes: file.bytes })),
+    })))),
+
+  removedBackupFile: protectedProcedure.input(backupId.extend({ name: z.string().max(132) })).mutation(({ ctx, input }) =>
+    guard(ctx.services, async () => requireBackup(await databaseServices(ctx.services).removedCopies.link(input.id, input.name, await tunnelActor(ctx.services), 'tunnel')))),
 
   /** AC-pdvb-36: the address of the app's site; another app's host is host_in_use. */
   setDomain: protectedProcedure

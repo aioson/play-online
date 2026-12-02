@@ -1,3 +1,4 @@
+import { DatabaseAccess } from '../play-channel/database-access.js';
 import { ContainerCopies } from '../app-database/container-copies.js';
 import { RemovedCopies } from '../app-database/removed-copies.js';
 import { DownloadGrants } from '../dumps/download-grants.js';
@@ -282,6 +283,7 @@ export interface AppServices {
 
 export interface SqlWorkbenchServices {
   appCredential?: AppCredential;
+  databaseAccess?: DatabaseAccess;
   catalog: DatabaseCatalog;
   runner: QueryRunner;
   /** Phase 2 — the write seal of each session (RULE-bgr-04). */
@@ -813,7 +815,8 @@ function buildPlayDockerServices(
     // BR-pdvb-16: the precheck lists `auth_address` missing until one is chosen.
     authAddress: async () => (await opts.prisma.installation.findFirst({ select: { authHost: true } }))?.authHost ?? null,
   });
-  const apps = new AppsView({ prisma: opts.prisma, engine, installRoot: opts.installRoot, stateDir, volumes: dataVolumes, workers: shared.workerSupervisor });
+  const apps = new AppsView({ prisma: opts.prisma, engine, installRoot: opts.installRoot, stateDir, volumes: dataVolumes,
+    playDatabaseUrl: opts.playDatabaseUrl ?? process.env.DATABASE_URL, databases: new ContainerDatabase(shared.dockerRunner), workers: shared.workerSupervisor });
   const caddy = shared.caddy;
   const removal = new AppRemoval({
     prisma: opts.prisma,
@@ -927,17 +930,19 @@ function buildSqlWorkbench(opts: {
     } : {}),
   });
   const grants = new WriteGrants({ prisma: opts.prisma });
+  const drivers = opts.drivers ?? { mysql: mysqlDriver, postgresql: postgresDriver };
   const runner = new QueryRunner({
     catalog,
     resolver,
-    drivers: opts.drivers ?? { mysql: mysqlDriver, postgresql: postgresDriver },
+    drivers,
     system,
     audit: opts.audit,
     grants,
     tokens: new ConfirmTokens(),
   });
   return { catalog, runner, grants, savedQueries: new SavedQueries(opts.prisma),
-    ...(appContainers && users ? { appCredential: new AppCredential(catalog, appContainers, users, opts.audit) } : {}),
+    ...(appContainers && users ? { appCredential: new AppCredential(catalog, appContainers, users, opts.audit),
+      databaseAccess: new DatabaseAccess(catalog, opts.prisma, resolver, drivers, opts.audit) } : {}),
   };
 }
 

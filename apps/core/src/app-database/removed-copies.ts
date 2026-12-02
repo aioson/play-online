@@ -64,10 +64,10 @@ export class RemovedCopies {
     return result.sort((a,b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   }
 
-  async link(id: string, name: string, actor: string) {
+  async link(id: string, name: string, actor: string, source: 'panel' | 'tunnel' = 'panel') {
     const copy = await this.entry(id);
     if (!copy?.files.some(f => f.name === name)) return null;
-    return this.grants.issue({ path: join(this.root, id, name), file: name }, copy.slug, actor);
+    return this.grants.issue({ path: join(this.root, id, name), file: name }, copy.slug, actor, source);
   }
 
   async delete(id: string, typedName: string, actor: string, isOwner: boolean) {

@@ -10,6 +10,7 @@ export class CoreUnavailableError extends Error {}
 
 export interface PlayCoreClient {
   status(): Promise<PlayDesktopStatus>;
+  downloadCopy(token: string, signal?: AbortSignal): Promise<Response>;
   /** A Phase 2 procedure: its result carries the §6 code of a refusal. */
   call<T>(procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<PlayResult<T>>;
 }
@@ -30,6 +31,17 @@ export class HttpPlayCoreClient implements PlayCoreClient {
 
   call<T>(procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<PlayResult<T>> {
     return this.request<PlayResult<T>>(`playDesktop.${procedure}`, input, kind);
+  }
+
+  async downloadCopy(token: string, signal?: AbortSignal): Promise<Response> {
+    if (!/^[a-f0-9]{64}$/.test(token)) throw new CoreUnavailableError('invalid core download grant');
+    try {
+      return await (this.opts.fetch ?? fetch)(`${this.opts.baseUrl}/copies/${token}`, {
+        headers: { 'x-internal-auth': this.opts.sharedSecret }, redirect: 'error', signal,
+      });
+    } catch {
+      throw new CoreUnavailableError('core download unavailable');
+    }
   }
 
   private async request<T>(procedure: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {

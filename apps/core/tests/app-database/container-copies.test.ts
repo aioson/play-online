@@ -52,3 +52,16 @@ it.each(['image_cleanup', 'install'] as const)('AC-vad-16 names the %s operation
   expect(f.dumpDatabase).not.toHaveBeenCalled();
   expect((await f.operations.running())?.id).toBe(holder.id);
 });
+
+it('AC-vad-28 returns a pollable operation before the dump finishes, then stores its copy id', async () => {
+  const f = fixture();
+  await writeFile(join(dir, '.env'), 'DATABASE_URL=postgresql://shop:sample@aioson-app-shop-db:5432/shop');
+  let finish!: (value: { id: string }) => void;
+  f.dumpDatabase.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const started = await f.service.start('shop','owner');
+  expect((await f.operations.get(started.operationId))?.state).toBe('running');
+  await expect(f.service.start('shop','owner')).rejects.toMatchObject({ refusal: { reason: 'operation_busy', operation: 'copy' } });
+  finish({ id: '19' });
+  await started.done;
+  expect(await f.operations.get(started.operationId)).toMatchObject({ state: 'succeeded', result: { copy_id: '19' } });
+});

@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { z } from 'zod';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 
@@ -23,6 +24,7 @@ const AUTH = { authorization: `Bearer ${CREDENTIAL}` };
 const APP = { id: 'loja', name: 'Loja', state: 'running', address: null, project_key: 'draft:x', project_label: 'loja', databases: [{ kind: 'postgresql', name: 'loja' }], origin: 'play' };
 
 class FakeCore implements PlayCoreClient {
+  async downloadCopy(): Promise<never> { throw new Error('unexpected file download'); }
   readonly calls: Array<{ procedure: string; input: unknown }> = [];
   answers: Record<string, PlayResult<unknown>> = {
     apps: { ok: true, data: [APP] },
@@ -219,4 +221,15 @@ describe('AC-pdvb-25 GET /operations/{id} reads the file, not the core', () => {
     expect(core.calls).toEqual([]);
     expect((await api.inject({ method: 'GET', url: `${PLAY_API_PREFIX}/operations/aaaaaaaa-0000`, headers: AUTH })).statusCode).toBe(404);
   });
+});
+
+it('AC-vad-26 an old Desktop reader consumes the enriched GET /data response through the same route', async () => {
+  const { api, core } = await start();
+  const legacyItem = z.object({ kind: z.string(), name: z.string(), app_id: z.string().nullable() });
+  const old = { kind: 'postgresql', name: 'loja', app_id: 'loja' };
+  const current = { ...old, key: 'app:loja', state: 'running', engine_version: '16.2', size_bytes: null, can_open: true };
+  core.answers.data = { ok: true, data: [current] };
+  const result = await api.inject({ method: 'GET', url: PLAY_API_PREFIX + '/data', headers: AUTH });
+  expect(result.json()).toEqual([current]);
+  expect(z.array(legacyItem).parse(result.json())).toEqual([old]);
 });

@@ -27,6 +27,7 @@ function credentialFile(credential = CREDENTIAL): string {
 }
 
 class CountingCore implements PlayCoreClient {
+  async downloadCopy(): Promise<never> { throw new Error('unexpected file download'); }
   calls = 0;
   constructor(private readonly fail = false) {}
   async call(): Promise<never> {

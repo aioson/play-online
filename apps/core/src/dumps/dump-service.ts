@@ -41,7 +41,7 @@ export interface DumpDatabaseInput {
 }
 
 export interface DumpServiceDeps {
-  prisma: Pick<PrismaClient, 'databaseDump'>;
+  prisma: Pick<PrismaClient, 'databaseDump' | 'app'>;
   audit: AuditLogger;
   /** `<root>/dumps`. */
   dir: string;
@@ -163,6 +163,19 @@ export class DumpService {
       select: { id: true, createdAt: true, reason: true, fileName: true, sizeBytes: true },
     });
     return rows.map(row => ({ id: String(row.id), createdAt: row.createdAt.toISOString(), reason: row.reason, file: row.fileName, bytes: Number(row.sizeBytes) }));
+  }
+
+  /** An unscoped tunnel ID must still identify a retained copy of the current app installation. */
+  async tunnelCopy(id: string) {
+    if (!/^\d{1,19}$/.test(id) || BigInt(id) > 9223372036854775807n) return null;
+    const row = await this.deps.prisma.databaseDump.findFirst({
+      where: { id: BigInt(id), targetKind: 'database', removedAt: null, serverKey: { startsWith: 'app:' } },
+      select: { fileName: true, serverKey: true, appSlug: true },
+    });
+    if (!row?.appSlug) return null;
+    const app = await this.deps.prisma.app.findUnique({ where: { slug: row.appSlug }, select: { id: true } });
+    if (!app || row.serverKey !== `app:${app.id}`) return null;
+    return { file: row.fileName, path: join(this.dir, row.fileName), slug: row.appSlug };
   }
 
   async copyFile(appId: bigint, id: string) {

@@ -172,3 +172,20 @@ describe('DumpService', () => {
     expect(await dumps.prune()).toEqual({ removed: 0 });
   });
 });
+
+it('AC-vad-28 a bare tunnel copy id must belong to the current app installation and be retained', async () => {
+  const selected: unknown[] = [];
+  let appId = 8n;
+  const prisma = {
+    databaseDump: { findFirst: async (args: unknown) => { selected.push(args); return { fileName: 'shop.dump', appSlug: 'shop', serverKey: 'app:8' }; } },
+    app: { findUnique: async () => ({ id: appId }) },
+  };
+  const dumps = new DumpService({ prisma: prisma as never, audit: new AuditLogger({ adapter: new CapturingAudit() }), dir: '/dumps' });
+  expect(await dumps.tunnelCopy('8')).toMatchObject({ file: 'shop.dump', slug: 'shop' });
+  expect(selected).toContainEqual(expect.objectContaining({ where: { id: 8n, targetKind: 'database', removedAt: null, serverKey: { startsWith: 'app:' } } }));
+  appId = 9n;
+  expect(await dumps.tunnelCopy('8')).toBeNull();
+  expect(await dumps.tunnelCopy('9223372036854775808')).toBeNull();
+  expect(await dumps.tunnelCopy('invalid')).toBeNull();
+  expect(selected).toHaveLength(2);
+});

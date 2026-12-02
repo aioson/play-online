@@ -258,7 +258,7 @@ function workbenchSmoke(apps) {
 
 async function smoke(apps) {
   if (apps.length === 0) await prepareSmokeApps();
-  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed();
+  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed() && await tunnel();
 }
 
 async function prepareSmokeApps() {
@@ -272,6 +272,10 @@ async function prepareSmokeApps() {
 }
 
 async function publishThroughTunnel(fixture) {
+  return withPlayTunnel((credential) => publishSmokeApp(fixture, credential));
+}
+
+async function withPlayTunnel(runTest) {
   const { secrets: { credential } } = JSON.parse(readFileSync(new URL('../../dist/bench-release/installed-secrets.json', import.meta.url), 'utf8'));
   const run = docker(['exec', '-i', DESKTOP, 'sh', '-s'], String.raw`
 set -eu
@@ -283,7 +287,7 @@ printf '%s\n' "$control"
 `);
   const control = requireOutput(run, 'Could not open the fixture publication tunnel');
   try {
-    await publishSmokeApp(fixture, credential);
+    return await runTest(credential, control);
   } finally {
     docker(['exec', DESKTOP, 'ssh', '-S', control, '-O', 'exit', 'root@vps-bench']);
     docker(['exec', DESKTOP, 'rmdir', control.slice(0, -4)]);
@@ -619,13 +623,173 @@ touch -d '8 days ago' "$folder/legacy.sql"
   return true;
 }
 
+// Use the installed API and SSH key exactly as the desktop does. Pass credentials
+// on stdin so neither Docker's command line nor test output contains them.
+function tunnelApi(credential, path, method = 'GET', body, file) {
+  const args = ['exec', '-i', DESKTOP, 'curl', '--silent', '--show-error', '--max-time', '30',
+    '--config', '-', '--request', method, '--write-out', '\n%{http_code}', '-D', '-', 'http://127.0.0.1:15434/api/play-desktop/v1' + path];
+  if (body !== undefined) args.push('-H', 'content-type: application/json', '--data-binary', JSON.stringify(body));
+  if (file) args.push('-o', file);
+  const raw = requireOutput(docker(args, `header = "Authorization: Bearer ${credential}"\n`), 'Tunnel API did not answer');
+  const split = raw.indexOf('\r\n\r\n');
+  if (split < 0) throw new Error('Malformed tunnel response');
+  const tail = raw.slice(split + 4);
+  const line = tail.lastIndexOf('\n');
+  return {
+    status: Number(tail.slice(line + 1)), body: file ? null : JSON.parse(tail.slice(0, line)),
+    noStore: /^cache-control: no-store$/im.test(raw.slice(0, split).replaceAll('\r', ''))
+  };
+}
+
+function queryForward(control, access, sql) {
+  if (!isIPv4(access.host) || access.port !== DATABASE_PORTS[access.engine]) throw new Error('Invalid database destination');
+  const forward = `127.0.0.1:15435:${access.host}:${access.port}`;
+  const change = action => docker(['exec', DESKTOP, 'ssh', '-S', control, '-O', action, '-L', forward, 'root@vps-bench']);
+  requireOutput(change('forward'), 'Could not open the database forward');
+  const pg = access.engine === 'postgresql';
+  try {
+    const query = pg
+      ? 'IFS= read -r PGPASSWORD; export PGPASSWORD; exec psql -XAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 15435 -U "$1" -d "$2" -c "$3"'
+      : 'IFS= read -r MYSQL_PWD; export MYSQL_PWD; exec mysql -NB --protocol=tcp -h 127.0.0.1 -P 15435 -u "$1" "$2" -e "$3"';
+    return requireOutput(docker(['run', '--rm', '-i', '--network', 'container:' + DESKTOP, '--entrypoint', 'sh', pg ? 'postgres:16-alpine' : 'mysql:8.4',
+      '-c', query, 'query', access.user, access.database, sql], access.password + '\n'), 'SQL client could not query through the forwarded port');
+  } finally { requireOutput(change('cancel'), 'Could not close the database forward'); }
+}
+
+async function readyGrant(request, key) {
+  for (let attempt = 0; attempt < 30; attempt++) {
+    const result = request('/databases/' + key + '/access', 'POST');
+    if (result.status === 200 && result.noStore) return result.body;
+    if (!['database_unreachable', 'database_stopped'].includes(result.body?.code)) break;
+    await delay(1000);
+  }
+  throw new Error('The tunnel could not issue a live, non-cacheable access grant');
+}
+
+async function moveFixtureDatabase(db, request) {
+  // Temporarily occupy the released dynamic address on this disposable app's
+  // bridge. A plain restart often reuses the same address and misses stale IPs.
+  const network = 'aioson-app-' + db.slug;
+  const holder = 'vad-ip-' + randomUUID().slice(0, 8);
+  const key = encodeURIComponent('app:' + db.slug);
+  const image = inspect(db.name, '{{.Config.Image}}');
+  requireOutput(onVps('docker', 'stop', db.name), 'Could not stop test database');
+  try {
+    const refused = request('/databases/' + key + '/access', 'POST');
+    requireCheck('AC-vad-28 stopped database refuses access', refused.body?.code === 'database_stopped');
+    requireOutput(onVps('docker', 'run', '--name', holder, '-d', '--network', network, '--entrypoint', 'sleep', image, '180'), 'Could not reserve the former test address');
+    requireOutput(onVps('docker', 'start', db.name), 'Could not restart test database');
+    const fresh = await readyGrant(request, key);
+    const actual = findDatabases([db.slug])[0];
+    requireCheck('AC-vad-27 a restarted database returns its new private address', fresh.host !== db.address && fresh.host === actual?.address);
+    return fresh;
+  } finally {
+    onVps('docker', 'rm', '-f', holder);
+    requireOutput(onVps('docker', 'start', db.name), 'Could not resume the fixture database');
+  }
+}
+
+async function completedCopy(request, operationId) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const op = request('/operations/' + operationId).body;
+    if (op.state === 'succeeded') return op.result.copy_id;
+    if (op.state === 'failed') throw new Error('The backup operation failed: ' + op.result.code);
+    await delay(500);
+  }
+  throw new Error('The backup operation did not finish');
+}
+
+function checkTunnelAudit(slug, passwords, marker) {
+  const audit = `
+    import { PrismaClient } from '@prisma/client';
+    const db = new PrismaClient();
+    try {
+      const owner = await db.installation.findFirstOrThrow({ select: { ownerUserId: true } });
+      const events = await db.installAuditLog.findMany({ where: {
+        appSlug: process.argv[1], result: 'success', action: { in: ['db_access_grant', 'db_copy_download'] },
+      } });
+      const grants = events.filter(e => e.action === 'db_access_grant');
+      const downloads = events.filter(e => e.action === 'db_copy_download');
+      const invalid = events.some(e => {
+        const expected = e.action === 'db_access_grant' ? 'database,source' : 'file,source';
+        return e.actorUserId !== owner.ownerUserId || !e.timestamp || e.metadata.source !== 'tunnel'
+          || Object.keys(e.metadata).sort().join(',') !== expected;
+      });
+      if (grants.length !== 3 || downloads.length !== 2 || invalid) process.exitCode = 1;
+    } finally { await db.$disconnect(); }`;
+  requireCheck('AC-vad-29 each successful access and download has a secret-free, owner-attributed tunnel audit event',
+    onVps('docker', 'exec', '-w', '/opt/aioson/play-online-src/apps/core', 'aioson-core', 'node', '--input-type=module', '-e', audit, slug).status === 0);
+  const journal = docker(['exec', '-i', VPS, 'bash', '-c',
+    'set -eu; f=$(mktemp); trap \'rm -f "$f"\' EXIT; chmod 600 "$f"; cat >"$f"; for unit in aioson-core aioson-proxy aioson-play-api; do if journalctl --quiet --no-pager -o cat "CONTAINER_NAME=$unit" | grep -F -f "$f" >/dev/null; then exit 1; fi; done'],
+    [...passwords, marker].join('\n') + '\n');
+  requireCheck('AC-vad-29 core, proxy and Play API journals contain no returned password or copied row', journal.status === 0);
+}
+
+async function tunnel() {
+  const slug = 'vad-tunnel-' + randomUUID().slice(0, 6);
+  const marker = 'vad-private-row-' + randomUUID();
+  const dir = mkdtempSync(join(tmpdir(), 'vad-tunnel-'));
+  let installed = false;
+  try {
+    await installOwnerFixture(slug, 'postgresql', 'play');
+    installed = true;
+    await withPlayTunnel(async (credential, control) => {
+      const request = (...args) => tunnelApi(credential, ...args);
+      const entries = request('/data').body;
+      const key = encodeURIComponent('app:' + slug);
+      const db = findDatabases([slug])[0];
+      const pg = await readyGrant(request, key);
+      const mysql = await readyGrant(request, 'app%3Adb-probe');
+      requireCheck('AC-vad-26 both running app databases expose their version, size and stable keys', [slug, 'db-probe'].every(id =>
+        entries.some(it => it.key === 'app:' + id && it.can_open && it.state === 'running' && it.engine_version && Number.isInteger(it.size_bytes))));
+      requireCheck('AC-vad-27 psql uses the database and Workbench user from the tunnel', queryForward(control, pg, 'select current_database(),current_user') === pg.database + '|' + pg.user);
+      requireCheck('AC-vad-27 mysql uses the database and Workbench user from the tunnel', queryForward(control, mysql, 'select database(),current_user()').startsWith(mysql.database + '\t' + mysql.user + '@'));
+      const fresh = await moveFixtureDatabase(db, request);
+      queryForward(control, fresh, `insert into notes(text) values ('${marker}')`);
+      coreRequest('appContainerDatabases.rotateWorkbenchPassword', { databaseKey: 'app:' + slug });
+      const rotated = request('/databases/' + key + '/access', 'POST', { known_credential_id: pg.credential_id });
+      requireCheck('AC-vad-28 old credential generation receives a secret-free refusal', rotated.status === 409 && rotated.body.code === 'credential_rotated' && !rotated.body.password);
+      const next = await readyGrant(request, key);
+      requireCheck('A fresh grant connects after rotation', next.credential_id !== pg.credential_id && queryForward(control, next, 'select 1') === '1');
+      const start = request('/databases/' + key + '/backups', 'POST');
+      requireCheck('AC-vad-28 backup accepted as an operation', start.status === 202 && !!start.body.operation_id);
+      const copy = await completedCopy(request, start.body.operation_id);
+      const rows = request('/databases/' + key + '/backups').body;
+      requireCheck('The operation result is listed with its size, date and reason', !!copy && rows.some(row => row.id === copy && row.size_bytes > 0 && Date.parse(row.created_at) && row.reason === 'manual'));
+      const remoteFile = '/tmp/' + slug + '.copy';
+      try {
+        const downloaded = request('/backups/' + copy + '/file', 'GET', undefined, remoteFile);
+        requireCheck('The live backup streams with no-store', downloaded.status === 200 && downloaded.noStore);
+        const file = join(dir, 'copy.dump');
+        requireOutput(docker(['cp', DESKTOP + ':' + remoteFile, file]), 'Could not read the downloaded test archive');
+        const unpack = docker(['exec', '-i', VPS, 'docker', 'exec', '-i', db.name, 'pg_restore', '--data-only', '--file=-'], readFileSync(file));
+        requireCheck('Downloaded PostgreSQL archive contains the unique test row', unpack.status === 0 && unpack.stdout.includes(marker));
+        const removed = coreRequest('playDesktop.removeApp', { id: slug });
+        requireCheck('Disposable app removed after making its final backup', removed.ok);
+        installed = false;
+        const old = request('/removed-backups').body.find(row => row.app_id === slug);
+        requireCheck('Removed app files remain individually addressable', old?.files.some(file => file.name === 'database.sql'));
+        const retained = request('/removed-backups/' + encodeURIComponent(old.id) + '/files/database.sql', 'GET', undefined, remoteFile);
+        requireCheck('Removed backup streams through the same tunnel', retained.status === 200 && retained.noStore && docker(['exec', DESKTOP, 'grep', '-qF', marker, remoteFile]).status === 0);
+        requireCheck('Removed app refuses stale access', request('/databases/' + key + '/access', 'POST').body.code === 'app_not_found');
+      } finally { docker(['exec', DESKTOP, 'rm', '-f', remoteFile]); }
+
+      checkTunnelAudit(slug, [pg.password, next.password, mysql.password], marker);
+    });
+    return true;
+  } finally {
+    if (installed) coreRequest('playDesktop.removeApp', { id: slug });
+    rmSync(dir, { force: true, recursive: true });
+  }
+}
+
 try {
   const { values } = parseArgs({ options: {
     scenario: { type: 'string' },
     app: { type: 'string', multiple: true, default: [] },
   } });
-  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, copies, removed, smoke };
-  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|copies|removed|smoke [--app=<slug>]');
+  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, copies, removed, tunnel, smoke };
+  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|copies|removed|tunnel|smoke [--app=<slug>]');
   process.exitCode = await scenarios[values.scenario](values.app) ? 0 : 1;
 } catch (error) {
   console.error(`VPS database bench: ${error.message}`);

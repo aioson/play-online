@@ -35,6 +35,11 @@ export const PLAY_ERROR_CODES = [
   'health_failed',
   'installed_for_another_account',
   'credential_invalid',
+  'database_not_found',
+  'database_stopped',
+  'database_unreachable',
+  'credential_rotated',
+  'backup_not_found',
   'app_not_found',
   'operation_busy',
   'update_failed_rolled_back',
@@ -171,6 +176,28 @@ export const playApiErrorSchema = z.object({
   detail: z.string(),
 });
 export type PlayApiError = z.infer<typeof playApiErrorSchema>;
+
+export const playDatabaseKeySchema = z.string().regex(/^app:[a-z][a-z0-9-]{0,63}$/);
+export const playDatabaseAccessInputSchema = z.object({ known_credential_id: z.string().min(1).max(128).optional() }).strict();
+
+export const playDataItemSchema = z.object({
+  kind: z.enum(['postgresql', 'mysql', 'redis', 'sqlite', 'folder']),
+  name: z.string(), app_id: z.string().nullable(), key: playDatabaseKeySchema.optional(),
+  engine_version: z.string().optional(), size_bytes: z.number().int().nonnegative().nullable().optional(),
+  state: z.enum(['running', 'stopped']).optional(), can_open: z.boolean().optional(),
+});
+
+export const playDatabaseAccessSchema = z.object({
+  schema: schemaVersion, host: z.string().ip({ version: 'v4' }), port: z.number().int().positive().max(65535),
+  database: z.string().min(1), user: z.string().min(1), password: z.string().min(1),
+  engine: z.enum(['postgresql', 'mysql']), engine_version: z.string().min(1), credential_id: z.string().min(1),
+});
+export type PlayDatabaseAccess = z.infer<typeof playDatabaseAccessSchema>;
+export const playBackupSchema = z.object({ id: z.string(), created_at: isoUtc, reason: z.string(), size_bytes: z.number().int().nonnegative() });
+export const playRemovedBackupSchema = z.object({
+  id: z.string(), app_id: z.string(), name: z.string(), created_at: isoUtc, size_bytes: z.number().int().nonnegative(),
+  files: z.array(z.object({ name: z.string(), size_bytes: z.number().int().nonnegative() })),
+});
 
 export const playStatusResponseSchema = z.object({
   schema: schemaVersion,
