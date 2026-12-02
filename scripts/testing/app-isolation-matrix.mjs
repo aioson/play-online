@@ -103,6 +103,7 @@ if (phase === 'migrate') {
     docker(['run', '-d', '--name', target, '--privileged', '--cgroupns=host', '--tmpfs', '/run', '--tmpfs', '/run/lock', '--tmpfs', '/tmp', '--mount', 'type=bind,source=/sys/fs/cgroup,target=/sys/fs/cgroup', 'aioson/dev-vps:22.04', '/lib/systemd/systemd']);
     docker(['exec', target, 'bash', '-c', `set -eu
 command -v setfacl >/dev/null || (apt-get update -qq && apt-get install -y --no-install-recommends acl)
+install -d -m 0755 /opt/aioson
 getent passwd aioson >/dev/null || useradd --system --user-group --home-dir /opt/aioson/play-online --shell /usr/sbin/nologin aioson
 install -d -m 0755 /usr/local/lib/aioson
 systemctl start mariadb

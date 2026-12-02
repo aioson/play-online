@@ -23,6 +23,7 @@ assert.ok(['fresh', 'boot', 'lifecycle'].includes(scenario));
 assert.ok(mode !== 'release' || engine !== 'postgresql');
 const docker = (args, input) => {
   const result = spawnSync('docker', args, { input, encoding: typeof input === 'object' && Buffer.isBuffer(input) ? undefined : 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 300000 });
+  if (result.error) throw new Error(`Docker step failed: ${args[0]} ${args[1] || ''} (${result.error.code || result.error.name})`, { cause: result.error });
   if (result.status !== 0) throw new Error(`Docker step failed: ${args[0]} ${args[1] || ''} (${String(result.stderr).slice(-1200)})`);
   return result.stdout;
 };
@@ -47,7 +48,9 @@ if (!exists(target)) {
     await fs.writeFile(dbEnv, engine === 'postgresql' ? `POSTGRES_USER=aioson\nPOSTGRES_PASSWORD=${password}\nPOSTGRES_DB=play\n` : `MYSQL_ROOT_PASSWORD=${admin}\nMYSQL_DATABASE=play\nMYSQL_USER=aioson\nMYSQL_PASSWORD=${password}\n`, { mode: 0o600 });
     await fs.writeFile(playEnv, env, { mode: 0o600 });
     docker(['network', 'create', network]);
-    docker(['run', '-d', '--name', db, '--network', network, '--env-file', dbEnv, '--mount', `type=volume,source=${db}-data,target=${engine === 'postgresql' ? '/var/lib/postgresql/data' : '/var/lib/mysql'}`, engine === 'mariadb' ? 'mariadb:11' : engine === 'mysql' ? 'mysql:8.4' : 'postgres:16']);
+    // Native PostgreSQL is the distro package: Ubuntu 22.04 ships server and
+    // pg_dump 14 together, and the uninstall dump refuses a newer server.
+    docker(['run', '-d', '--name', db, '--network', network, '--env-file', dbEnv, '--mount', `type=volume,source=${db}-data,target=${engine === 'postgresql' ? '/var/lib/postgresql/data' : '/var/lib/mysql'}`, engine === 'mariadb' ? 'mariadb:11' : engine === 'mysql' ? 'mysql:8.4' : 'postgres:14']);
     if (mode === 'release') {
       docker(['run', '-d', '--name', target, '--label', `aioson.crp.image=${imageId}`, '--label', `aioson.crp.engine=${engine}`, '--network', network, '--env-file', playEnv, '--mount', `type=volume,source=${target}-data,target=${root}`, '--mount', `type=volume,source=${target}-caddy,target=/var/lib/caddy`, '--mount', `type=volume,source=${target}-admission,target=/var/lib/aioson-app-runtime`, imageId]);
     } else {
@@ -77,13 +80,30 @@ install -d -m 2750 -o caddy -g aioson /run/aioson/caddy
 install -m 0644 '${src}/scripts/systemd/caddy.service' '${src}/scripts/systemd/aioson-app-runtime.service' '${src}/scripts/systemd/aioson-play-online.service' /etc/systemd/system/
 node /usr/local/lib/aioson/app-runtime/upgrade.cjs protect-caddy --root '${root}' --service-user aioson
 `]);
-      for (let attempt = 0; attempt < 100; attempt++) {
-        try { docker(['exec', db, engine === 'postgresql' ? 'pg_isready' : engine === 'mysql' ? 'mysqladmin' : 'mariadb-admin', ...(engine === 'postgresql' ? [] : ['ping', '--silent'])]); break; } catch { await sleep(500); }
-      }
-      if (engine !== 'postgresql') docker(['exec', db, 'sh', '-c', `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" ${engine === 'mysql' ? 'mysql' : 'mariadb'} -uroot -e "GRANT ALL PRIVILEGES ON *.* TO 'aioson'@'%' WITH GRANT OPTION"`]);
-      docker(['exec', '-u', 'aioson', '-w', src, '--env-file', playEnv, target, 'pnpm', '--filter', './apps/core', engine === 'postgresql' ? 'prisma:generate:postgres' : 'prisma:generate']);
-      docker(['exec', '-u', 'aioson', '-w', src, '--env-file', playEnv, target, 'pnpm', '--filter', './apps/core', engine === 'postgresql' ? 'prisma:migrate:deploy:postgres' : 'prisma:migrate:deploy:mysql']);
+      // Initialization may move the service user's home. Do that before any
+      // commands run under that account during database preparation.
       docker(['exec', target, 'node', '/usr/local/lib/aioson/app-runtime/broker.cjs', '--initialize']);
+      // MySQL and MariaDB initialize through a temporary socket-only server.
+      // Wait for the final TCP listener before issuing a grant or migrating.
+      const databaseProbe = engine === 'postgresql'
+        ? ['pg_isready', '-h', '127.0.0.1', '-U', 'aioson', '-d', 'play']
+        : [engine === 'mysql' ? 'mysqladmin' : 'mariadb-admin', '--protocol=tcp', '--host=127.0.0.1', '--connect-timeout=2', '--silent', 'ping'];
+      const databaseDeadline = Date.now() + 300000;
+      let databaseReady = false;
+      while (Date.now() < databaseDeadline) {
+        const probe = spawnSync('docker', ['exec', db, ...databaseProbe], { stdio: 'ignore', timeout: 10000 });
+        if (!probe.error && probe.status === 0) {
+          databaseReady = true;
+          break;
+        }
+        await sleep(1000);
+      }
+      assert.equal(databaseReady, true, `${engine} did not start accepting TCP connections`);
+      if (engine !== 'postgresql') docker(['exec', db, 'sh', '-c', `MYSQL_PWD="$MYSQL_ROOT_PASSWORD" ${engine === 'mysql' ? 'mysql' : 'mariadb'} -uroot -e "GRANT ALL PRIVILEGES ON *.* TO 'aioson'@'%' WITH GRANT OPTION"`]);
+      if (engine === 'postgresql') {
+        docker(['exec', '-u', 'aioson', '-w', src, '--env-file', playEnv, target, 'pnpm', '--filter', './apps/core', 'prisma:generate:postgres']);
+      }
+      docker(['exec', '-u', 'aioson', '-w', src, '--env-file', playEnv, target, 'pnpm', '--filter', './apps/core', engine === 'postgresql' ? 'prisma:migrate:deploy:postgres' : 'prisma:migrate:deploy:mysql']);
       docker(['exec', target, 'systemctl', 'daemon-reload']);
       docker(['exec', target, 'systemctl', 'enable', '--now', 'caddy.service', 'aioson-app-runtime.service', 'aioson-play-online.service']);
     }

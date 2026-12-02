@@ -91,7 +91,10 @@ export class AppRuntimeClient {
       return this.operations.run(app.slug, () => this.request<T>(action, data, app, opts));
     }
     const lease = opts.lease ?? (app ? this.operations.tokenFor(app.slug) : undefined);
-    const request = JSON.stringify({ version: 1, id: randomUUID(), action, ...(app ?? {}), data, ...(lease ? { lease } : {}) });
+    // Scope with the identity only: callers may pass a status row, whose
+    // uid/gid/phase fields the broker refuses as unknown (invalid_field).
+    const scope = app ? { appId: app.appId, slug: app.slug } : {};
+    const request = JSON.stringify({ version: 1, id: randomUUID(), action, ...scope, data, ...(lease ? { lease } : {}) });
     if (Buffer.byteLength(request) + 1 > MAX_FRAME) return Promise.reject(new AppRuntimeError('request_too_large'));
     return new Promise((resolve, reject) => {
       const socket = connect({ path: this.socketPath });

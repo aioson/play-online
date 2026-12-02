@@ -112,30 +112,40 @@ describe('delivery channel migrations 0017-0018', () => {
     // when nobody names it in a test — which is exactly how 0017 and 0018 got
     // in with no twin and no failure.
     //
-    // Two gaps predate this feature and are pinned rather than hidden: a guard
-    // that fails on old debt gets deleted, and then it guards nothing. Closing
-    // them means porting two GitHub OAuth migrations to Postgres, which belongs
-    // to whoever owns that surface.
-    const KNOWN_POSTGRES_GAPS = ['0006_github_oauth', '0007_github_multi_account'];
-
+    // The two GitHub OAuth gaps (0006, 0007) that were pinned here were ported
+    // by canal-repositorio: no allowance is left in either provider.
     const known = new Set(migrationNames('migrations'));
     for (const set of ['migrations-mysql', 'migrations-postgresql'] as const) {
       const present = new Set(migrationNames(set));
-      const allowed = set === 'migrations-postgresql' ? KNOWN_POSTGRES_GAPS : [];
-      const missing = [...known].filter(
-        (name) => !present.has(name) && !allowed.includes(name),
-      );
+      const missing = [...known].filter((name) => !present.has(name));
       expect(missing, `${set} is missing: ${missing.join(', ')}`).toEqual([]);
     }
   });
 
-  it('the pinned Postgres gaps are still exactly the two that predate this feature', () => {
-    // If someone closes one of them, this fails and the pin above is trimmed;
-    // if the list grows, the guard above already failed. Either way the debt
-    // cannot drift silently.
-    const present = new Set(migrationNames('migrations-postgresql'));
-    const known = migrationNames('migrations');
-    const missing = known.filter((name) => !present.has(name));
-    expect(missing).toEqual(['0006_github_oauth', '0007_github_multi_account']);
+  it('AC-CRP-15: the Postgres GitHub twins end in the shape the Prisma model declares', () => {
+    // A native PostgreSQL install reached the Repository channel with no
+    // `github_connections` table (P2021). The expected shape comes from
+    // `model GitHubConnection` in schema.postgresql.prisma: BIGSERIAL-style id,
+    // unique `github_login`, `is_active` default true, TIMESTAMP(3) clocks.
+    const created = read('migrations-postgresql', '0006_github_oauth');
+    const multi = read('migrations-postgresql', '0007_github_multi_account');
+    const statements = (sql: string) =>
+      sql
+        .split('\n')
+        .filter((line) => !line.trimStart().startsWith('--'))
+        .join('\n');
+
+    for (const sql of [created, multi]) {
+      expect(statements(sql), 'Postgres twins carry no MySQL backtick quoting').not.toContain('`');
+      expect(statements(sql)).not.toMatch(/AUTO_INCREMENT|DATETIME|MODIFY COLUMN/);
+    }
+    expect(created).toContain('CREATE TABLE "github_connections"');
+    for (const column of ['"access_token" VARCHAR(255) NOT NULL', '"github_login" VARCHAR(64) NOT NULL', '"avatar_url" VARCHAR(512)', '"connected_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP', '"updated_at" TIMESTAMP(3) NOT NULL']) {
+      expect(created).toContain(column);
+    }
+    expect(multi).toContain(`ALTER COLUMN "id" SET DEFAULT nextval('"github_connections_id_seq"')`);
+    expect(multi).toContain('OWNED BY "github_connections"."id"');
+    expect(multi).toContain('ADD COLUMN "is_active" BOOLEAN NOT NULL DEFAULT true');
+    expect(multi).toContain('CREATE UNIQUE INDEX "github_connections_github_login_key" ON "github_connections"("github_login")');
   });
 });

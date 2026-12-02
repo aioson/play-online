@@ -463,8 +463,10 @@ NODE
 install_caddy_systemd() {
   if [[ "$SKIP_CADDY" == "1" ]]; then return; fi
   log "installing caddy.service"
+  local service_group
+  service_group="$(id -gn -- "$USER_NAME")"
   install -m 0644 "$SRC/scripts/systemd/caddy.service" /etc/systemd/system/
-  sed -i -e "s|^SupplementaryGroups=aioson$|SupplementaryGroups=$USER_NAME|" -e "s|-g aioson |-g $USER_NAME |" /etc/systemd/system/caddy.service
+  sed -i "s|^Group=aioson$|Group=$service_group|" /etc/systemd/system/caddy.service
   systemctl daemon-reload
   systemctl enable caddy.service
   systemctl restart caddy.service

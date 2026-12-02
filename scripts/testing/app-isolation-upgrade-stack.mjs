@@ -44,7 +44,7 @@ if (inside) {
       await fs.writeFile(cwd + '/migration-data.txt', 'preserved-' + app.slug + '\n');
       await fs.writeFile(cwd + '/legacy-main.cjs', `const fs=require('fs'),http=require('http'),net=require('net');
 const denied=(fn)=>{try{fn();return false}catch{return true}};
-const proof={uid:process.getuid(),rootEnv:denied(()=>fs.readFileSync('${root}/.env')),peer:denied(()=>fs.readFileSync('${root}/apps/crp-beta/.env')),platformSecret:process.env.INTERNAL_API_SECRET==='crp-platform-sentinel',status:fs.readFileSync('/proc/self/status','utf8').match(/^(?:CapEff|CapBnd|NoNewPrivs):.*$/gm)};
+const proof={uid:process.getuid(),rootEnv:denied(()=>fs.accessSync('${root}/.env',fs.constants.R_OK)),peer:denied(()=>fs.accessSync('${root}/apps/crp-beta/.env',fs.constants.R_OK)),platformSecret:process.env.INTERNAL_API_SECRET==='crp-platform-sentinel',status:fs.readFileSync('/proc/self/status','utf8').match(/^(?:CapEff|CapBnd|NoNewPrivs):.*$/gm)};
 fs.writeFileSync('migration-first.json',JSON.stringify(proof));
 http.createServer((req,res)=>res.end('ok')).listen(Number(process.env.PORT),'127.0.0.1');`);
       await chownTree(cwd);
@@ -56,7 +56,7 @@ http.createServer((req,res)=>res.end('ok')).listen(Number(process.env.PORT),'127
     await fs.chown(root + '/apps', owner.uid, owner.gid); await fs.chmod(root + '/apps', 0o755);
     await fs.chown(root + '/.env', owner.uid, owner.gid); await fs.chmod(root + '/.env', 0o600);
     for (const name of ['logs', 'ecosystem', 'tarballs', 'locks', 'dumps']) await chownTree(root + '/' + name);
-    await fs.writeFile(root + '/ecosystem-legacy.cjs', 'module.exports = ' + JSON.stringify({ apps: processes }) + ';\n');
+    await fs.writeFile(root + '/ecosystem.config.cjs', 'module.exports = ' + JSON.stringify({ apps: processes }) + ';\n');
     try { await fs.stat('/etc/caddy/caddy.json'); } catch (error) { if (error.code !== 'ENOENT') throw error; await fs.copyFile(src + '/scripts/caddy.json.stub', '/etc/caddy/caddy.json'); }
     execFileSync('node', ['/usr/local/lib/aioson/app-runtime/upgrade.cjs', 'protect-caddy']);
     for (const file of ['/etc/caddy/caddy.json', '/var/lib/caddy/.config/caddy/autosave.json']) {
@@ -67,9 +67,9 @@ http.createServer((req,res)=>res.end('ok')).listen(Number(process.env.PORT),'127
     }
     if (mode === 'release') {
       processes.push({ name: 'caddy', uid: 'caddy', gid: 'aioson', script: '/usr/local/bin/caddy', interpreter: 'none', args: ['run', '--config', '/etc/caddy/caddy.json', '--resume'], cwd: '/var/lib/caddy', env: { HOME: '/var/lib/caddy' } });
-      await fs.writeFile(root + '/ecosystem-legacy.cjs', 'module.exports = ' + JSON.stringify({ apps: processes }) + ';\n');
+      await fs.writeFile(root + '/ecosystem.config.cjs', 'module.exports = ' + JSON.stringify({ apps: processes }) + ';\n');
     }
-    await fs.chown(root + '/ecosystem-legacy.cjs', owner.uid, owner.gid);
+    await fs.chown(root + '/ecosystem.config.cjs', owner.uid, owner.gid);
     if (mode === 'native') execFileSync('usermod', ['--home', root, 'aioson']);
     console.log(JSON.stringify({ prepared: true, apps: expected.apps.length }));
     process.exit();
@@ -139,7 +139,8 @@ http.createServer((req,res)=>res.end('ok')).listen(Number(process.env.PORT),'127
 
 const docker = (args, input) => {
   const r = spawnSync('docker', args, { input, encoding: Buffer.isBuffer(input) ? undefined : 'utf8', maxBuffer: 128 * 1024 * 1024, timeout: 180000 });
-  if (r.status !== 0) throw new Error('Docker upgrade probe failed: ' + args[0] + ' ' + (args[1] || '') + ': ' + String(r.stderr).slice(-1000));
+  if (r.error) throw new Error('Docker upgrade probe failed: ' + args[0] + ' ' + (args[1] || '') + ' (' + (r.error.code || r.error.name) + ')', { cause: r.error });
+  if (r.status !== 0) throw new Error('Docker upgrade probe failed: ' + args[0] + ' ' + (args[1] || '') + ' (exit ' + r.status + '): ' + String(r.stderr).slice(-1000) + ' | stdout: ' + String(r.stdout).slice(-1000));
   return r.stdout;
 };
 const image = JSON.parse(docker(['image', 'inspect', arg('--image', 'aioson/crp-release:dev')]))[0].Id;
@@ -189,7 +190,7 @@ install -m 0644 '${src}/scripts/systemd/caddy.service' /etc/systemd/system/
 docker(['cp', fileURLToPath(import.meta.url), target + ':/var/tmp/crp-upgrade.mjs']);
 docker(['exec', target, 'node', '/var/tmp/crp-upgrade.mjs', '--inside=legacy', `--mode=${mode}`, `--engine=${engine}`]);
 if (mode === 'release') {
-  docker(['exec', '-d', '-e', `PM2_HOME=${root}/.pm2`, '-e', `HOME=${root}`, target, 'pm2-runtime', 'start', root + '/ecosystem-legacy.cjs']);
+  docker(['exec', '-d', '-e', `PM2_HOME=${root}/.pm2`, '-e', `HOME=${root}`, target, 'pm2-runtime', 'start', root + '/ecosystem.config.cjs']);
 } else {
   const pm2Runtime = docker(['exec', target, 'which', 'pm2-runtime']).trim();
   assert.match(pm2Runtime, /^\/usr\/(?:local\/)?bin\/pm2-runtime$/);
@@ -199,7 +200,7 @@ cat > /etc/systemd/system/pm2-aioson.service <<'UNIT'
 User=aioson
 WorkingDirectory=${root}
 Environment=PM2_HOME=${root}/.pm2 HOME=${root}
-ExecStart=${pm2Runtime} start ${root}/ecosystem-legacy.cjs
+ExecStart=${pm2Runtime} start ${root}/ecosystem.config.cjs
 Restart=always
 [Install]
 WantedBy=multi-user.target
@@ -278,12 +279,16 @@ if (mode === 'release' && engine === 'mariadb') {
   const baseLayers = JSON.parse(docker(['image', 'inspect', image]))[0].RootFS.Layers;
   const temporary = await fs.mkdtemp(join(tmpdir(), 'crp-release-checkpoints-'));
   let selectedImage = image;
+  // BuildKit reads `FROM sha256:<id>` as a registry name and tries to pull it;
+  // a local tag on the same immutable ID resolves from the image store.
+  const baseTag = `aioson/crp-checkpoint-base:${Date.now().toString(36)}`;
+  docker(['tag', image, baseTag]);
   try {
     for (const checkpoint of ['paused', 'restart_suppressed', 'commit', 'legacy_stopped', 'converted', 'renamed', 'created', 'network_connected', 'started']) {
       // Change metadata only to exercise a new immutable release ID. Exact
       // RootFS layers prove that every product binary/entrypoint is unchanged.
       const tag = `aioson/crp-checkpoint-${checkpoint.replaceAll('_', '-')}:${Date.now().toString(36)}`;
-      docker(['build', '--file', '-', '--tag', tag, temporary], `FROM ${image}\nLABEL aioson.crp.checkpoint="${checkpoint}"\n`);
+      docker(['build', '--file', '-', '--tag', tag, temporary], `FROM ${baseTag}\nLABEL aioson.crp.checkpoint="${checkpoint}"\n`);
       const next = JSON.parse(docker(['image', 'inspect', tag]))[0];
       assert.deepEqual(next.RootFS.Layers, baseLayers);
       selectedImage = next.Id;

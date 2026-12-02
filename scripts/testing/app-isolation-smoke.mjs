@@ -63,8 +63,8 @@ export function check(stage) {
   if (process.env.AIOSON_GIT_TOKEN) throw new Error('repository token reached app environment');
   const config = fs.readFileSync('.git/config', 'utf8');
   if (config.includes('credential.helper') || /https:\\/\\/[^/]*@/.test(config)) throw new Error('credential in delivered remote');
-  let denied = false; try { fs.readFileSync('/opt/aioson/play-online/.env'); } catch { denied = true; }
-  if (!denied) throw new Error('private repository app read platform env');
+  let denied = false; try { fs.accessSync('/opt/aioson/play-online/.env', fs.constants.R_OK); } catch { denied = true; }
+  if (!denied) throw new Error('private repository app has read access to platform env');
   fs.writeFileSync(stage + '.private-proof.json', JSON.stringify({ stage, uid: process.getuid(), tokenInEnv: false, platformDenied: denied }));
 }
 if (process.argv[1]?.endsWith('check.mjs')) check(process.argv[2]);`);
@@ -140,7 +140,12 @@ if (process.platform !== 'linux' || !process.argv.includes('--inside')) {
       serverNetworks = JSON.parse(execFileSync('docker', ['inspect', server], { encoding: 'utf8' }))[0].NetworkSettings.Networks;
     }
     const ip = serverNetworks[targetNetwork].IPAddress;
-    assert.match(ip, /^172\.[0-9.]+$/);
+    // Only an IPv4 inside the target's own bridge subnet may enter /etc/hosts;
+    // Docker hands out 172.x first, then 192.168.x once that pool is used up.
+    const quad = (value) => value.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
+    assert.match(ip, /^(?:\d{1,3}\.){3}\d{1,3}$/);
+    const subnets = JSON.parse(execFileSync('docker', ['network', 'inspect', targetNetwork], { encoding: 'utf8' }))[0].IPAM.Config.map((entry) => entry.Subnet).filter((subnet) => /^(?:\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/.test(subnet || ''));
+    assert.ok(subnets.some((subnet) => { const [base, bits] = subnet.split('/'); const size = 2 ** (32 - Number(bits)); return Math.floor(quad(ip) / size) === Math.floor(quad(base) / size); }), 'synthetic GitHub address must belong to the target bridge network');
     const temporary = await fs.mkdtemp(join(tmpdir(), 'crp-public-ca-'));
     for (let attempt = 0; attempt < 30; attempt++) {
       try { execFileSync('docker', ['cp', `${server}:/var/tmp/crp-github/ca.crt`, `${temporary}/ca.crt`], { stdio: 'ignore' }); break; }
@@ -210,26 +215,30 @@ try {
 import net from 'node:net';
 import http from 'node:http';
 const denied = async (task) => { try { await task(); return false; } catch { return true; } };
+const connect = (options) => new Promise((resolve, reject) => {
+  const socket = net.connect(options, () => { socket.destroy(); resolve(); });
+  socket.on('error', reject);
+});
 export async function probe(stage) {
   const root = ${JSON.stringify(root)};
   const own = process.env.PLAY_APP_SLUG || process.cwd().split('/').pop();
   const peer = own === 'crp-alpha' ? 'crp-beta' : 'crp-alpha';
   const data = { stage, pid: process.pid, uid: process.getuid(), gid: process.getgid(), groups: process.getgroups(),
-    rootEnv: await denied(() => fs.readFileSync(root + '/.env')),
-    platformWrite: await denied(() => fs.appendFileSync(root + '/.env', 'TAINT=1')),
-    sourcePrivate: await denied(() => fs.readFileSync(${JSON.stringify(src + '/.env.crp-private-proof')})),
+    rootEnv: await denied(() => fs.accessSync(root + '/.env', fs.constants.R_OK)),
+    platformWrite: await denied(() => fs.accessSync(root + '/.env', fs.constants.W_OK)),
+    sourcePrivate: await denied(() => fs.accessSync(${JSON.stringify(src + '/.env.crp-private-proof')}, fs.constants.R_OK)),
     sourceWrite: await denied(() => fs.accessSync(${JSON.stringify(src + '/apps/core/package.json')}, fs.constants.W_OK)),
-    platformProc: await denied(() => fs.readFileSync('/proc/' + process.env.CRP_PLATFORM_PID + '/environ')),
+    platformProc: await denied(() => fs.accessSync('/proc/' + process.env.CRP_PLATFORM_PID + '/environ', fs.constants.R_OK)),
     platformSignal: await denied(() => process.kill(Number(process.env.CRP_PLATFORM_PID), 0)),
-    control: await denied(() => fs.readdirSync(root + '/.runtime-control')),
-    dumps: await denied(() => fs.readdirSync(root + '/dumps')),
-    certificates: await denied(() => fs.readdirSync('/var/lib/caddy/.local/share/caddy')),
-    peerRead: await denied(() => fs.readFileSync(root + '/apps/' + peer + '/.env')),
-    peerWrite: await denied(() => fs.appendFileSync(root + '/apps/' + peer + '/.env', 'TAINT=1')),
+    control: await denied(() => fs.accessSync(root + '/.runtime-control', fs.constants.R_OK)),
+    dumps: await denied(() => fs.accessSync(root + '/dumps', fs.constants.R_OK)),
+    certificates: await denied(() => fs.accessSync('/var/lib/caddy/.local/share/caddy', fs.constants.R_OK)),
+    peerRead: await denied(() => fs.accessSync(root + '/apps/' + peer + '/.env', fs.constants.R_OK)),
+    peerWrite: await denied(() => fs.accessSync(root + '/apps/' + peer + '/.env', fs.constants.W_OK)),
     peerSignal: process.env.CRP_PEER_PID ? await denied(() => process.kill(Number(process.env.CRP_PEER_PID), 0)) : true,
-    caddy: await denied(() => new Promise((resolve, reject) => { const s = net.connect('/run/aioson/caddy/admin.sock', () => { s.destroy(); resolve(); }); s.on('error', reject); })),
-    caddyLoopback: await denied(() => fetch('http://127.0.0.1:2019/config/')),
-    broker: await denied(() => new Promise((resolve, reject) => { const s = net.connect('/run/aioson/app-runtime.sock', () => { s.destroy(); resolve(); }); s.on('error', reject); })),
+    caddy: await denied(() => connect({ path: '/run/aioson/caddy/admin.sock' })),
+    caddyLoopback: await denied(() => connect({ host: '127.0.0.1', port: 2019 })),
+    broker: await denied(() => connect({ path: '/run/aioson/app-runtime.sock' })),
     ownConfig: stage === 'main' || stage === 'worker' ? fs.readFileSync('.env', 'utf8').includes('OWN_VALUE=works') : true,
     noRootEnv: process.env.INTERNAL_API_SECRET !== 'crp-platform-sentinel',
     privileges: fs.readFileSync('/proc/self/status', 'utf8').match(/^(?:CapEff|CapBnd|NoNewPrivs):.*$/gm)
@@ -245,7 +254,7 @@ if (process.argv[1]?.endsWith('probe.mjs')) await probe(process.argv[2]);
   await fs.writeFile(join(fixture, 'package-lock.json'), JSON.stringify({ name: pkg.name, version: pkg.version, lockfileVersion: 3, packages: { '': { name: pkg.name, version: pkg.version, hasInstallScript: true } } }));
   await fs.writeFile(join(fixture, 'probe.mjs'), probe);
   await fs.writeFile(join(fixture, 'preloader.cjs'), `const fs = require('node:fs');
-let rootEnv = false; try { fs.readFileSync(${JSON.stringify(root + '/.env')}); } catch { rootEnv = true; }
+let rootEnv = false; try { fs.accessSync(${JSON.stringify(root + '/.env')}, fs.constants.R_OK); } catch { rootEnv = true; }
 if (!rootEnv || process.getuid() === 0) throw new Error('preloader executed with platform privileges');
 fs.writeFileSync('preload.probe.json', JSON.stringify({ stage: 'preload', uid: process.getuid(), gid: process.getgid(), groups: process.getgroups(), rootEnv }));`);
   await fs.writeFile(join(fixture, 'main.mjs'), "import {probe} from './probe.mjs'; import http from 'node:http'; await probe('main'); http.createServer((req,res)=>res.end('ok')).listen(Number(process.env.PORT),'127.0.0.1');");

@@ -29,6 +29,7 @@ import {
   tenantDbAdminGrantArgs,
   tenantDbContainerName,
   tenantDbVolumeName,
+  tenantIsolationVolumeName,
   tenantNetworkName,
   type AiosonComClientLike,
   type TenantHealth,
@@ -617,10 +618,15 @@ describe('TenantProvisioner.create — one customer, one instance (AC-cloud-09)'
     expect([...(h.docker.attachments.get(tenantNetworkName(SLUG)) ?? [])].sort()).toEqual(
       ['hosting-api', 'hosting-edge'],
     );
-    // Both volumes that hold the customer's state exist (RULE-cloud-08).
-    expect([...h.docker.volumes].sort()).toEqual(
-      [tenantCaddyVolumeName(SLUG), tenantDataVolumeName(SLUG), tenantDbVolumeName(SLUG)].sort(),
-    );
+    const isolationVolume = tenantIsolationVolumeName(SLUG);
+    expect([...h.docker.volumes].sort()).toEqual([
+      tenantCaddyVolumeName(SLUG),
+      tenantDataVolumeName(SLUG),
+      tenantDbVolumeName(SLUG),
+      isolationVolume,
+    ].sort());
+    const instanceRun = h.docker.calls.find((args) => args[0] === 'run' && args.includes(tenantContainerName(SLUG)));
+    expect(instanceRun).toContain(`${isolationVolume}:/var/lib/aioson-app-runtime`);
   });
 
   it('AC-cloud-11: the edge learns the tenant only after the instance answers', async () => {
@@ -726,7 +732,7 @@ describe('one Play per account (RULE-cloud-12, BR-cloud-16)', () => {
     expect((await h.directory.findByAccount('acc-www'))!.slug).toBe('www-2');
   });
 
-  it('gateway-ia-central (OQ-3): `ai` e o rótulo do gateway de IA sob o domínio base não são de cliente', async () => {
+  it('gateway-ia-central (OQ-3): reserves `ai` and the gateway hostname label from tenants', async () => {
     const h = harness({ config: loadHostingConfig({ ...OPERATOR_ENV, HOSTING_AI_PUBLIC_HOSTNAME: 'ia.play.aioson.com' }) });
 
     await h.provisioner.create({ accountId: 'acc-ai', accountEmail: 'ai@exemplo.com' });
@@ -736,7 +742,7 @@ describe('one Play per account (RULE-cloud-12, BR-cloud-16)', () => {
     expect((await h.directory.findByAccount('acc-ia'))!.slug).toBe('ia-2');
   });
 
-  it('gateway-ia-central (RULE-gic-19): o env do tenant não carrega nenhum segredo do gateway de IA', async () => {
+  it('gateway-ia-central (RULE-gic-19): excludes gateway secrets from the tenant environment', async () => {
     const h = harness();
     await provisionOk(h);
 

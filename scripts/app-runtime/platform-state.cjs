@@ -101,7 +101,9 @@ function readDatabaseSnapshot(root) {
     if (!Number.isFinite(hidden) || hidden > 0) throw new RuntimeError('database_activity_visibility_required');
     active = Number(db.query("SELECT COUNT(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND backend_type='client backend' AND (state IS DISTINCT FROM 'idle' OR xact_start IS NOT NULL);"));
   }
-  else active = Number(db.query("SELECT (SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND COMMAND <> 'Sleep' AND USER <> 'system user') + (SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_mysql_thread_id <> CONNECTION_ID());"));
+  // MySQL keeps its event_scheduler thread (COMMAND=Daemon) listed forever;
+  // MariaDB's background threads report USER='system user'. Neither is work.
+  else active = Number(db.query("SELECT (SELECT COUNT(*) FROM information_schema.PROCESSLIST WHERE ID <> CONNECTION_ID() AND COMMAND NOT IN ('Sleep', 'Daemon') AND USER <> 'system user') +(SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_mysql_thread_id <> CONNECTION_ID());"));
   if (!Number.isFinite(busy) || !Number.isFinite(active)) throw new RuntimeError('database_snapshot_unknown');
   return { apps: apps.map((app) => ({ ...app, workers: workers.filter((row) => row.appId === app.appId), ports: ports.filter((row) => row.appId === app.appId) })), busy: busy > 0 || active > 0, reasons: busy > 0 || active > 0 ? ['database_operation_in_progress'] : [] };
 }

@@ -858,8 +858,7 @@ export class TenantProvisioner {
     //     from sessions that were already open.
     await this.grantDatabaseAdminIn(dbContainer);
 
-    // 4. The instance: the two volumes that hold everything a customer owns,
-    //    then the release image itself.
+    // 4. The instance: its persistent volumes, then the release image itself.
     await this.createVolume(dataVolume);
     stack.push(`remove volume ${dataVolume}`, () => this.removeVolume(dataVolume));
     await this.createVolume(caddyVolume);
@@ -1198,6 +1197,7 @@ export class TenantProvisioner {
     await this.removeVolume(tenantDataVolumeName(slug));
     await this.removeVolume(tenantCaddyVolumeName(slug));
     await this.removeVolume(tenantDbVolumeName(slug));
+    await this.removeVolume(tenantIsolationVolumeName(slug));
     // The edge and the API are still endpoints of the tenant network; Docker
     // will not remove it while they are.
     for (const member of this.tenantNetworkMembers()) {

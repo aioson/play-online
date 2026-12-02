@@ -58,62 +58,72 @@ _(populado via dossier:link-rule)_
 
 ## Agent Trail
 
-- **2026-11-07T01:44:23.538Z** | @product | _prd_
+_(15 older Agent Trail entries, 2026-11-07 to 2026-12-01, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3. Read it for an earlier phase's evidence, verdict or decision.)_
 
-<!-- sha256:fd938e4b03129f5ef31970f153742e5c08c6cc25ea149b9f9a5ac49dd2c7b7e4 -->
-**2026-11-07T01:44:23.545Z** | @product | _Agent Trail_
+<!-- sha256:563281ef420ab4258c3ccf119a20bd44c1388c9a18795fa56800a07697a31792 -->
+**2026-12-01T14:42:44.563Z** | @dev | _Agent Trail_
 
-PRD: .aioson/context/prd-canal-repositorio.md. Quatro CAPs: proteger plataforma, separar estado privado dos apps, preservar lifecycle dos dois canais e migrar existentes com retomada sem fallback inseguro. Classificacao MEDIUM; 16 ACs; kind=prd sem issues; prototype none, identity project. Rotacao real nao executada nem aceita implicitamente; SF-10 segue aberta. Jev recebeu contexto truncado e nao aprovou; self-review Product nao substitui Sheldon. Proximo: @sheldon.
+Harness 1/4: RG-build PASS na imagem 3b24b613f4611 baseada no checkout final Linux. As tentativas nativas expuseram EACCES numa regeneração redundante do cliente MySQL Prisma no volume da imagem, e inicialização MariaDB em quase 4 min, depois do limite do teste. Ajuste da bancada alinhado a AC-CRP-12/14/15: app-isolation-stack.mjs reutiliza cliente MySQL gerado no build, mantém conversão Prisma PostgreSQL e aguarda o listener TCP do banco antes de qualquer grant/migrate; smoke e recuperação a medir em cenário dedicado.
 
-<!-- sha256:b22798492d8984235703e02f35d6de7e72b2a2df4a450361ee46532d08f2bd6f -->
-**2026-11-07T01:52:26.318Z** | @sheldon | _Agent Trail_
+<!-- sha256:f1eefca8b5c4989392d103564dc63020c2d875164b7bf3064e7a0eb251a653e3 -->
+**2026-12-01T15:02:53.765Z** | @dev | _Agent Trail_
 
-PRD enriquecido no mesmo arquivo e selado com PASS hash-bound. Delta: barreira antes de restaurar apps no boot, prontidao distinta de /health, coordenacao da conversao com operacoes mutaveis (AC-CRP-17), estado legado contraditorio pendente/parado e confirmacao/cancelamento dos controles tocados conforme regra. 4 CAPs, 17 ACs, 8 regras, 10 branches; MEDIUM, kind=prd limpo. Sem prototipo; identidade project. Alternativa escolhida: reutilizar canais operacionais atuais, sem novo wizard nem arquitetura imposta. Jev consultivo truncou o PRD e nao o aprovou; leitura completa e review Sheldon sustentam o selo. SF-10 segue aberta ate Dev/QA, rotacao e aceite continuam sob decisao do dono. Proximo: @planner.
+Build da árvore atual RG-build PASS, imagem sha256:3f72fcea309138c722e21c19aa21945c17bd79b668220b211c276881d1361bbe e digest em dev-distribution-build.json. Bancada WSL própria no D:, imagem nativa Ubuntu 22.04 com ACL 2.3.1 instalada sob apt assinado. Repetição: MariaDB chegou ao listener TCP e o Prisma começou a aplicar o schema, mas na barreira de 300 s ainda faltavam migrações de um total de 36 (8 aplicadas ao observar 4:02, outra DDL em andamento). Nenhum resultado runtime promovido a PASS. RC e Gate D seguem pendentes de matriz em bancada que conclua as migrações sob carga de disco. node --check, typecheck, audit strict e rules:check continuam verdes.
 
-<!-- sha256:3ac4b6eef58b073ab33102838d47c403943eeba94c9a5b3b338b58bc55c06c3e -->
-**2026-11-07T04:01:31.733Z** | @planner | _Code Map_
+<!-- sha256:58d1eb6b3fcd03eb111eae4bf9cc54e5f842618ea27b7246e40f470561d0c8bc -->
+**2026-12-01T15:14:19.720Z** | @dev | _Agent Trail_
 
-Plano: .aioson/context/implementation-plan-canal-repositorio.md, vinculado ao SHA do PRD Sheldon. Tres fases verticais: app privado/publicado (plataforma e pares), ciclo dos dois canais com Git privado/worker/env/log e confirmar-cancelar, migracao/boot com journal e quiescencia. Decisao: broker root limitado com UID proprio do app, adapters dos contratos PM2 e admin Caddy Unix; core sem socket PM2 root. Entrada nativa install.sh/systemd e imagem release entrypoint; helper de bancos e contrato PM2 reaproveitados como padroes. Gate C aprovado; 17 ACs cobertos. Runtime contract atribuido ao DEV. 92 paths classificados (incluem reuse e testes), sem codigo de produto alterado. Execution offer split_candidate; pergunta apresentada, single DEV recomendado, modelos antigos nao importados nem lanes iniciadas. Jev truncado consultivo; review Planner PASS. Proximo @dev.
+Correção do diagnóstico: relatório da segunda rodada confirma que Prisma retornou sucesso; RG-migrate e RG-boot pararam depois, em broker --initialize com app_runtime_failed. RG-smoke foi interrompido antes de repetir essa preparação. Na fixture de migração faltam config/registry apesar de todos os diretórios existirem e o home continuar ROOT; boot repetiu initialize com sucesso depois de reiniciar a fixture sem processos aioson. Pré-check AC-CRP-11/14/15: mover o setup da identidade no runner nativo para antes dos comandos de banco sob a conta aioson, antes de qualquer execução de app, e retomar a prova no runtime Linux já construído.
 
-<!-- sha256:780bcb0170ae22da3bf85107ea0a9bab0cd3d09957ac6cd4095a4f0eee7b2d3b -->
-**2026-11-07T06:53:18.874Z** | @dev | _Agent Trail_
+<!-- sha256:3779ee2e47eb876e50d6e0f61593370caf40db5a59ab4538b4e7419f140810f5 -->
+**2026-12-01T15:16:40.367Z** | @dev | _Agent Trail_
 
-Phase 1 preflight: CAP-CRP-platform/peers; AC-CRP-01 a AC-CRP-06. Paths do plano conferidos: factories/PM2/runner/extractor/Caddy e novos scripts/app-runtime. Gate C e selo Sheldon atuais; sem drift de paths previamente entregues, novos arquivos ainda ausentes. Foco: testes adversariais de protocolo e fronteira; smoke: Catalogo/servicos reais em bancada dedicada com dois apps e sentinelas. Execucao single, nenhum modelo/lane externo configurado.
+Fase 3 preflight Caddy AC-CRP-03/14/15: a unidade oficial falhou depois de restart real do systemd com /run limpo. ReadWritePaths exige /run/aioson/caddy antes da execução do ExecStartPre que tenta criá-lo. Write paths scripts/systemd/caddy.service e scripts/install.sh para respeitar --user. Usar RuntimeDirectory do systemd com diretório e socket no grupo do serviço; preservar grupo caddy suplementar e fronteira do socket. Verificar reboot no container systemd próprio e readiness do core, socket Unix e metadata.
 
-<!-- sha256:3888875f3faf9f1fe581a9d9a4e0247096a124ce337f0854cd15a59425de8814 -->
-**2026-11-07T07:28:41.036Z** | @dev | _Agent Trail_
+<!-- sha256:eec8c94a311ddc3f39fa8601fefc08a3aee790f55e46ca2748c6ccd359554bc2 -->
+**2026-12-01T15:22:34.862Z** | @dev | _Agent Trail_
 
-Phase 1: broker finito e identidades por app ligados ao buildCliServices, PM2 privado e setpriv antes do ambiente; Caddy Unix no cliente/instalador/imagem. Bancada dedicada aioson-crp-native: Catalogo real via factory/LifecycleInstall, dois apps e workers UID/GID distintos, hooks/build/preloader/migration/main/worker, env/proc/controle/sinal/peer/symlink negados, SQL proprio permitido e SQL do peer negado, HTTP dos apps e rota Caddy do dono funcionam. Evidencia: dev-phase1-isolation.json (19 checks). Ajustes minimos antecipados de uninstall/EnvWriter foram necessarios para repetir o fluxo real; image/installer e migracao ainda aguardam verificacao Phase 3. rules:check RULES=OK, somente advisories preexistentes de tamanho/acoplamento.
+Resultado final da bancada: as duas falhas app_runtime_failed seguiram um falso sucesso do subprocesso Docker/Prisma. SQL no volume descartável mostrou 13/36 migrações concluídas e 0014 em aberto, sem erro SQL registrado; core falhou com P2021 para background_schedules. O runner agora falha em spawnSync.error, aguarda o listener TCP, preserva o cliente MySQL gerado e inicializa o broker antes de rodar comandos sob a conta aioson. O reboot verdadeiramente revelou o Caddy sem RuntimeDirectory; a unit corrigida passou dentro do systemd Jammy com /run novo. Caddy ativo, diretório 2750 caddy:aioson, socket 660 caddy:aioson, HTTP 200 pelo socket como aioson com o Host do cliente real. SHA256 da unit usada 65ca62ed9251b3cd5d886ae045ed611f99939c59a0eb4d9ffe2cd72a3d72c21c. O instalador resolve o grupo primário de --user. Build da árvore anterior registrado; a matriz completa da árvore atual permanece sem comprovação e SF-10 aguarda QA.
 
-<!-- sha256:41e4121b5038af4177b4013144372a7847c1e84c6010de463847f3709cb36024 -->
-**2026-11-07T07:29:08.623Z** | @dev | _Agent Trail_
+<!-- sha256:9c609bf1ceed7793bcd55fbf184e53c1ffcd8847aeaa30dec41873a9ae3c3449 -->
+**2026-12-01T20:50:55.229Z** | @dev | _Agent Trail_
 
-Phase 2 preflight: CAP-CRP-lifecycle AC-CRP-07/08/09/10; escrever adapters repository-source/operation-guard, lifecycle/routers/filesystem do app, install-actions e modais existentes. Entrada real: installFromGitHub -> repositoryInstall core, deploy.trigger e controles dos apps. Verificacao: suites lifecycle e panel citadas no plano; smoke lifecycle com GitHub sintetico, confirm/cancel/Esc, conta/commit, app e worker reais. Controles: staging confiavel sem token no UID do app, lease reentrante cobrindo toda mutacao e IO desprivilegiado; falha preserva dados e fecha novas execucoes inseguras.
+Fase 3, retomada da matriz: a bancada WSL aioson-crp-validation fica num vhdx no D: (HD SMR), com 146 ms por fsync (dd oflag=dsync), e por isso as 36 migrações estouravam 300 s. Remontar a raiz da bancada descartável com barrier=0 baixa para 1,4 ms. O produto, os runners e o limite de tempo não mudaram. Novo snapshot LF da árvore atual em /work/crp-snap (clone de 98a5af2 + git diff HEAD + não rastreados sem CR; o source.tar anterior levava CRLF). Harness completo RG-build/migrate/boot/smoke iniciado; log em D:/WSL/aioson-crp-validation/harness-snap.log.
 
-<!-- sha256:8666afad43933e2d0aae005fb223fb212254833f90105c8b47d9fa548fd4c451 -->
-**2026-11-07T08:13:41.548Z** | @dev | _Agent Trail_
+<!-- sha256:6827e73ab390e815dd97b5773a5e922245576a3d3be7b922ee85608b51fa9c14 -->
+**2026-12-01T21:12:05.182Z** | @dev | _Agent Trail_
 
-Phase 2: painel delega Git/npm/IO a begin/finish do core com lease mantida durante Auth binding. RepositorySource usa cwd/config/HOME privados, token somente no fetch confiavel, .git sanitizado entregue ao UID do app. Guard reentrante cobre lifecycle, PM2, DB e env; aliases de staging/backup ficam em .runtime-work do proprio app e IO roda sem privilegios. AppActionsMenu/DeploySection reutilizam BackgroundConfirmDialog com armamento/cancel/Esc; testes focados painel 76 PASS, core combinado 93 PASS, typechecks PASS, rules RULES=OK. Smoke Linux via HTTP tRPC: 23 checks, conta instaladora apos troca de ativa, git hook adulterado sem token, worker parado preservado, SQL real em andamento recusa stop sem cancelar, stop/start/uninstall/logs e peer HTTP preservado; evidencia dev-phase2-lifecycle.json. QA ainda fara walkthrough independente de UI; matriz de boot/upgrade e imagem permanecem Phase 3.
+Fase 3 preflight AC-CRP-12/13/15/17 (fixtures RG-migrate/RG-smoke): na matriz em barrier=0, RG-build e RG-boot PASS (5/5), RG-migrate falhou em 'legacy fixture must actually be online' e RG-smoke native/mysql falhou em assert 172.x. Causa 1: o PM2 5.4.3 só reconhece ecosystem por *.config.cjs, então ecosystem-legacy.cjs rodava como script e crp-alpha nunca subia; a release pré-isolamento usava $ROOT/ecosystem.config.cjs (Dockerfile 3715a44^:159), já protegido por protectLegacyArtifacts. Causa 2: a bancada esgotou o pool 172.x do Docker (redes de execuções anteriores) e o servidor GitHub falso recebeu 192.168.0.4.
 
-<!-- sha256:7e33bec8dc03c6049c91fa15a1370f11b49143ac7f81a6a77479e2f9f4f2f098 -->
-**2026-11-07T08:20:06.757Z** | @dev | _Agent Trail_
+<!-- sha256:24d1683362ddf429caa8e557a4cadbc64336f04029dd2f86b751ffd885c9ebcd -->
+**2026-12-01T21:12:05.635Z** | @dev | _Agent Trail_
 
-Phase 3 preflight: CAP-CRP-migration AC-CRP-11..17; caminhos upgrade.cjs, migration-service.ts, isolation.ts, boot/resurrect/repair, health/runtimes, install/systemd/release/sync/hosting e suites migration/boot/admission. Entrada real: installer/CLI isolation e bootstrap oficial. Checks: gates deterministas de admissao, cgroup.freeze confirmado e cgroup.kill antes de qualquer thaw, dados reais e matriz native MariaDB/MySQL/Postgres e release MariaDB/MySQL. Controle: journal externo root-owned antes de tocar ROOT legado (ROOT era gravavel pelo UID antigo), depois transferido ao .runtime-control persistente; busy desfaz apenas freeze. Copia sem chown recursivo: leitor tar confiavel com UID legado e extracao sob UID novo, com links externos/hardlinks recusados e backup preservado. Nenhum dump JS legado e executado. Prova do source metadata adicionada ao smoke: copiar do Windows exige remover escrita por outros e proteger .env do source, assim como no instalador Unix.
+Write paths: scripts/testing/app-isolation-upgrade-stack.mjs (nome real ecosystem.config.cjs) e scripts/testing/app-isolation-smoke.mjs (IPv4 validado contra a sub-rede IPAM da própria rede do alvo, não o prefixo 172). Produto inalterado. Verificação: node --check, rebuild da imagem (o digest inclui scripts/) e harness completo na bancada.
 
-<!-- sha256:63460f84be3a236ba1fa1ed269652fd5c42db267894fb34bef82b29fab673450 -->
-**2026-11-07T09:20:37.223Z** | @dev | _Agent Trail_
+<!-- sha256:53e36b1e3198c0d0e7097a683641a50edcc8f31dc137b1c2f4627881abecce1f -->
+**2026-12-01T21:42:24.534Z** | @dev | _Agent Trail_
 
-Phase 3 em andamento: admissao nativa cgroup v2, journal externo e conversao por UID implementados; prova real systemd MariaDB 3 checks e lifecycle HTTP/public Caddy 25 checks PASS. Boot protegido e migration-service 5 testes focados PASS. Imagem release compilou workspace completo; matriz e recovery Docker ainda em verificacao. Harness complementar usa app-isolation-migration.mjs e app-isolation-stack.mjs para isolar fixtures e bootstrap real; nao ha QA verdict nem encerramento.
+Fase 3, correção de produto AC-CRP-12/13 (RG-migrate): com o legado online, toda conversão caía em app_preparation_failed. Diagnóstico no fixture preservado: o broker recusava invalid_field porque AppRuntimeClient.request espalhava o objeto app inteiro no frame; a migration-service passa linhas de runtime.status() com uid/gid/phase/desired/reason. Fix em apps/core/src/app-runtime/client.ts: o escopo envia só appId/slug. Red/green em tests/app-runtime/client.test.ts com validateRequest real do broker; app-runtime 67/67.
 
-<!-- sha256:862c1488ad74f1a2c03379a6407eff6d054148e3361624e43bb761b7c04d3a5f -->
-**2026-11-07T12:33:21.452Z** | @dev | _Agent Trail_
+<!-- sha256:801b95a78a349e9e3c457768af6cc4b6c18185a68fca148097cfaac478c0fb11 -->
+**2026-12-01T21:42:25.139Z** | @dev | _Agent Trail_
 
-Phase 3 segue em andamento. Suites amplas locais: core 1929 PASS/54 skips condicionais e panel 1216 PASS; apos correcoes adicionais, runtime/config/resurrect/installer 83 PASS e workspace typecheck PASS. Commit perdido reproduzido em red e corrigido: restart=no antes da decisao Docker, politica original preservada, confirmacao persistida antes de thaw e cgroup/PID/start registrados antes do commit; native tambem confirma journal real em falha de gravacao. Novo runner serial com RG-build/migrate/boot/smoke, 5 combinacoes de distribuicao, 10 checkpoints nativos e 9 Docker, ainda sem execucao da imagem atual. Docker/WSL segue ETIMEDOUT (OBS-3e4d1b); reinicio global aguarda autorizacao pois afetaria aioson-vps/marketplace. Auditoria strict AC 17/17 PASS e zero oracle defects; RULES=OK, advisories de tamanho/acoplamento e ciclo preexistente do portal. Helpers upgrade divididos em platform-state/upgrade-admission/platform-files; plano tecnico atualizado sem mudar PRD. Provas reais anteriores 19/25/3 checks nao substituem matriz atual. SF-10/SF-20 sem adjudicacao, nenhum handoff QA ou encerramento.
+Fase 3, correção de produto AC-CRP-15 (RG-smoke native/postgresql): P2021 public.github_connections. O conjunto migrations-postgresql nunca recebeu 0006_github_oauth/0007_github_multi_account (gap fixado no teste de paridade 'para quem for dono da superfície'). Gêmeos Postgres portados no formato de model GitHubConnection; teste de paridade sem allowance e contrato novo em delivery-channel-migrations-contract.test.ts. Desvio de plano: prisma/migrations-postgresql fora da lista de paths da fase, mas exigido por AC-CRP-15. Foco 164/164 e typecheck PASS.
 
-<!-- sha256:2d6fc74c931b012a3bf5a536da1154acac3d562459d835af6f01282cd42efbd9 -->
-**2026-11-07T12:39:05.505Z** | @dev | _Agent Trail_
+<!-- sha256:0ac1099e86e26f0b0efff4f8878ebb8482db0b0a565ec7088ecdaf321ecdb0ad -->
+**2026-12-01T23:17:57.622Z** | @dev | _Agent Trail_
 
-Checkpoint local final: suite core completa 1949 PASS/54 skips externos em 195 arquivos; panel 1216 PASS previamente, sem novas mudancas TSX. Build local core e typecheck workspace PASS; CJS/MJS no-undef 15 arquivos/0 erros, shell syntax PASS. Mais um red/green cobre reboot precommit com legado parado: confirmar cgroup vazio e retomar sem start do legado, preservando busy retry/politica original (27 testes admission/release PASS apos ultima alteracao). Harness atual 0/4 por Docker info ETIMEDOUT, nao por prova de comportamento; imagens/evidencias antigas nao promovidas. Revisao tecnica limitada a dois passes encerra unverified por matriz ausente; pendencias operacionais OBS-3e4d1b, OBS-f4a9cb rotacao PM2 e OBS-5c5bc0 ciclo portal registradas sem alteracoes laterais. DEV permanece fase 3; QA independente e SF-10/SF-20 abertos.
+Rodada 22:36 UTC: RG-build/RG-boot PASS; migrate native/mariadb e smoke native/mariadb+mysql PASS. Correção de produto AC-CRP-12/17: em MySQL 8.4 a admissão sempre dava pending_busy (database_operation_in_progress) porque o PROCESSLIST lista o event_scheduler (COMMAND=Daemon, ON por padrão). scripts/app-runtime/platform-state.cjs passa a excluir Daemon; teste red/green em migration.test.ts com processlist simulado, incluindo o controle de que query real continua ocupada. Foco 206/206.
+
+<!-- sha256:d8d568555df4bcadb093a6e1565461713f8e21520020a22d710a48a445e6e828 -->
+**2026-12-01T23:17:58.032Z** | @dev | _Agent Trail_
+
+Fixtures: smoke native/postgresql agora recusava uninstall com database_dump_failed (pg_dump 14 x servidor 16); comportamento correto do produto. O instalador nativo usa o postgresql do Ubuntu 22.04 (14), então o fixture usa postgres:14 (app-isolation-stack.mjs). O docker() de app-isolation-upgrade-stack.mjs passa a reportar r.error, exit e stdout (antes escondia o motivo).
+
+<!-- sha256:4794512ca6553c47c018834e2287246693035c514ecaa92716af7238064d1fde -->
+**2026-12-02T00:11:48.381Z** | @dev | _Agent Trail_
+
+Rodada 23:19 UTC: RG-build, RG-boot e RG-smoke PASS (matriz completa, inclusive native/postgresql com postgres:14); RG-migrate PASS nas 3 nativas e parou em release/mariadb: o Docker 29 da bancada usa BuildKit, que lê FROM sha256:<id> como nome de registry (pull access denied). Fixture corrigido: tag local da mesma imagem imutável antes dos 9 checkpoints. Auditoria AC strict 17/17 PASS e RULES=OK. A rodada seguinte foi encerrada pelo Claude Code por falta de memória no host, sem resultado.
 
 ## Revision Requests
 

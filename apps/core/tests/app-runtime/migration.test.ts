@@ -55,6 +55,25 @@ let reason;try{require(${JSON.stringify(modulePath)}).readDatabaseSnapshot(${JSO
   expect(result.activeQuery).toBe(false);
 });
 
+it.each([[false, false], [true, true]])('AC-CRP-12 AC-CRP-17: MySQL event_scheduler daemon is not an operation in progress (running query: %s)', async (runningQuery, expectedBusy) => {
+  // MySQL 8.4 keeps `event_scheduler` (COMMAND=Daemon) in PROCESSLIST forever
+  // (event_scheduler=ON by default); counting it left every MySQL install in
+  // pending_busy. The mock evaluates the activity query's filters over that
+  // processlist, plus a real running query when the case asks for one.
+  const root = await fixture();
+  await writeFile(join(root, '.env'), 'DATABASE_URL=mysql://owner:fixture-only-secret@database:3306/play\n');
+  const modulePath = require.resolve('../../../../scripts/app-runtime/upgrade.cjs');
+  const rows = [{ command: 'Daemon', user: 'event_scheduler' }, ...(runningQuery ? [{ command: 'Query', user: 'app' }] : [])];
+  const script = `const cp=require('node:child_process');const rows=${JSON.stringify(rows)};
+cp.execFileSync=(_command,args)=>{const sql=args.at(-1);
+if(sql.includes('PROCESSLIST')){const visible=rows.filter(r=>r.command!=='Sleep'&&r.user!=='system user'&&!(sql.includes("COMMAND NOT IN ('Sleep', 'Daemon')")&&r.command==='Daemon'));return String(visible.length)}
+if(sql.includes('COUNT(*)'))return '0';return ''};
+const snapshot=require(${JSON.stringify(modulePath)}).readDatabaseSnapshot(${JSON.stringify(root)});console.log(JSON.stringify({busy:snapshot.busy,reasons:snapshot.reasons}));`;
+  const result = JSON.parse(execFileSync(process.execPath, ['-e', script], { encoding: 'utf8' }));
+  expect(result.busy).toBe(expectedBusy);
+  expect(result.reasons).toEqual(expectedBusy ? ['database_operation_in_progress'] : []);
+});
+
 it.each(['missing', 'wrong_id', 'wrong_slug', 'wrong_path', 'known'])('AC-CRP-06: prepare validates the persisted identity before allocating privileged resources (%s)', async (kind) => {
   const root = await fixture();
   await writeFile(join(root, '.env'), 'DATABASE_URL=mysql://owner:fixture-only-secret@database/play\n');

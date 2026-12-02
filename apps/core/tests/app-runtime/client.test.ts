@@ -33,6 +33,21 @@ describe('app runtime IPC (AC-CRP-01, AC-CRP-06)', () => {
     await expect(client.scope(join(tmpdir(), 'outside', '.env'))).rejects.toMatchObject({ code: 'invalid_path' });
   });
 
+  it('AC-CRP-12 / AC-CRP-01: a status row used as the app scope sends only appId and slug, which the broker accepts', async () => {
+    // The upgrade's migration service scopes requests with rows from
+    // `runtime.status()`, which also carry uid/gid/phase/desired/reason. The
+    // broker refuses any unknown top-level key (invalid_field), so leaking them
+    // turned every conversion into app_preparation_failed.
+    const { validateRequest } = await import('../../../../scripts/app-runtime/protocol.cjs');
+    let request: Record<string, unknown> = {};
+    const client = await fixture((input) => { request = input; return JSON.stringify({ type: 'result', data: true }) + '\n'; });
+    const statusRow = { appId: '9', slug: 'example', uid: 50000, gid: 50000, phase: 'files_ready', desired: 'running', reason: 'intent_conflict' };
+    await client.request('configure', { processes: [] }, statusRow);
+    expect(Object.keys(request).sort()).toEqual(['action', 'appId', 'data', 'id', 'lease', 'slug', 'version']);
+    expect(request).toMatchObject({ appId: '9', slug: 'example' });
+    expect(() => validateRequest(request)).not.toThrow();
+  });
+
   it('reassembles a chunked response without losing Unicode', async () => {
     const value = JSON.stringify({ type: 'result', data: 'olá 世界' });
     const bytes = Buffer.from(value);
