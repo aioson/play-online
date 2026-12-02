@@ -1,24 +1,24 @@
 ---
-last_updated: 2026-11-30
-last_agent: dev
+last_updated: 2026-12-02
+last_agent: planner
 last_gate: QA FAIL - SF-10 reproduzida independentemente em 2026-11-06; 172 testes focados passam
-active_feature: play-desktop-vps-bridge
-active_work: "play-desktop-vps-bridge → @dev → in_progress"
+active_feature: vps-app-databases
+active_work: "vps-app-databases → @planner → in_progress"
 blockers: none
-next_recommendation: "Owner answers GitHub org / Cloudflare / provider, then the real-VPS timed run"
+next_recommendation: "@dev implements Phase 1 through the production path"
 ---
 
 # Project Pulse
 
 ## Status
 
-- **Last agent:** @dev
-- **Active feature:** play-desktop-vps-bridge
-- **Active work:** play-desktop-vps-bridge → @dev → in_progress
-- **Next:** Owner answers GitHub org / Cloudflare / provider, then the real-VPS timed run
+- **Last agent:** @planner
+- **Active feature:** vps-app-databases
+- **Active work:** vps-app-databases → @planner → in_progress
+- **Next:** @dev implements Phase 1 through the production path
 
 ## Recent Activity
 
-- 2026-11-29 @dev → play-desktop-vps-bridge: Phase 1 code and focused tests done; bench build interrupted by low host memory
-- 2026-11-29 @dev → play-desktop-vps-bridge
-- 2026-11-30 @dev → play-desktop-vps-bridge: Phase 3 code and bench done (domain 18/18, browser 31/31); real VPS, rc tag and Cloudflare proof wait for the owner
+- 2026-12-01 @dev → canal-repositorio: Fase 3: corrigidas as causas de RG-migrate/RG-smoke (client do broker, gêmeos Postgres GitHub, fixtures); rodada final da matriz parou por memória do host
+- 2026-12-02 @sheldon → vps-app-databases: PRD re-reviewed against the moved code and re-approved
+- 2026-12-02 @planner → vps-app-databases: Executable vertical plan approved

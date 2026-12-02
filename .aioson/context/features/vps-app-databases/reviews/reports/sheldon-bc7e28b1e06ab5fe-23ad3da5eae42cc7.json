@@ -1,0 +1,256 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:bc7e28b1e06ab5feaae00df2a7a4dc35263f71edf08da78040261f8295422284",
+  "feature_slug": "vps-app-databases",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-vps-app-databases.md",
+    "sha256": "b9e6e0c936aa3012504889fd3b79e104666c6344b4294eb4b0235f8a16458775"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Re-review requested because the code moved after the 2026-12-01 approval: play-desktop-vps-bridge phases 5-7 and canal-repositorio phase 3 left 96 uncommitted source files. Briefing, refinement round 1, prototype and manifest are unchanged (briefing sha256 still equals the applied hash 96fcbda4; sources verify clean, no approval drift), so the approved decisions stand. Every Current System Fit citation was reopened against the working tree. Substance held for reach, workbench users, session reuse, dumps and contract, with drifted line numbers repaired. Six material deltas were repaired in place: container databases now come from every channel on a Docker VPS, not only Do Play; removal copies changed shape and now cover panel removals; apps can have worker containers that a restore must stop and Services must list; the tunnel API runs in its own container without the copy folders; the VPS operation lock is shared with installs, removals and image cleanup; the Auth container only exists once an address is chosen, so Ligar cannot be the only action. Four explicit prototype deviations recorded. Mechanical PRD contract clean; prototype check 25/25. No blocking question added.",
+  "findings": [
+    {
+      "id": "REVIEW-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "On a Docker VPS the panel install wizard (Catalog) and the Repository channel now provision container databases through DockerLifecycleBacking, writing app_databases.kind='container' rows exactly like the Do Play publish. The PRD scoped the catalog, the PG owner split and the MySQL root storage to Do Play publishes only, so two of three channels would have stayed invisible or kept a superuser DATABASE_URL.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/docker/lifecycle-backing.ts",
+          "detail": "Lines 18-43 and 62-68: decidePlan forces a container database and provisionDatabase calls ensureDatabase, then writes kind 'container'."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/api/services.ts",
+          "detail": "Lines 491-506 and 544: LifecycleInstall and RepositoryInstall receive the Docker database installer when the Docker engine is present."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "Vision, CAP-vad-catalog and CAP-vad-pg-owner-split rows, fit rows, AC-vad-01, AC-vad-07 and AC-vad-13 now name every channel."
+        }
+      ],
+      "impact": "Without the repair, apps installed from the panel on a Docker VPS would ship with no Bancada entry and a superuser DATABASE_URL.",
+      "recommendation": "Applied. Planner targets the shared ensureDatabase so both creation paths get the split and the stored root.",
+      "alternatives": [
+        "keep Do Play only and route panel-installed apps to a later feature"
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Low; PROM-01 already promised each app's database."
+    },
+    {
+      "id": "REVIEW-002",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Removal copies changed shape after approval: folders are now mkdtemp names without a date, files are database.sql, redis.rdb and sqlite.tar (SQLite plus -wal/-journal), removals are resumable from a receipt, and every app removed from the panel on a Docker VPS goes through the same copy. Older removals keep <slug>-<ISO date> folders. A list built on the old naming would lose the date and misparse new folders.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/play-channel/remove.ts",
+          "detail": "Line 92 mkdtemp; lines 149, 158, 179 file names; lines 77-110 receipt; line 100 backup_path."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/play-channel/panel-actions.ts",
+          "detail": "Lines 41-58: panel uninstall routes to AppRemoval when the Docker engine is present."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "CAP-vad-removed-copies fit row and AC-vad-17 now require both folder generations, the date from the copy and the .tar SQLite file."
+        }
+      ],
+      "impact": "Missing dates and broken app names in the removed-copies list.",
+      "recommendation": "Applied.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "A removal that failed after its copy leaves both the app and the copy; the list shows the copy as is. Accepted as low value to special-case."
+    },
+    {
+      "id": "REVIEW-003",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Apps on the Docker engine can now run worker containers on the app network with the app's environment. A restore that stops only the app container would let a worker write into the database while it is being replaced.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/docker/worker-engine.ts",
+          "detail": "Lines 36-48: one container per worker, label aioson.role=worker, app env, own memory limit."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/play-channel/apps-view.ts",
+          "detail": "Lines 80-95: stopping an app already stops its workers first and starts them after."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "CAP-vad-restore, RULE-vad-09 and AC-vad-19 now require the workers stopped during the swap, with a docker ps check."
+        }
+      ],
+      "impact": "Corrupted or mixed data after a restore.",
+      "recommendation": "Applied.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None beyond the existing restore risks."
+    },
+    {
+      "id": "REVIEW-004",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The Services Docker view listed app, database and Redis per app and six platform services. Worker containers and the separate aioson-play-api platform container were missing, which breaks the success metric that every Play container docker ps shows is classified.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/vps/install-docker-engine.sh",
+          "detail": "Lines 636-694: platform containers including aioson-play-api, all labelled org.aioson.platform."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/caddy/platform-addresses.ts",
+          "detail": "Line 172: Auth and portal containers carry org.aioson.platform."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "AC-vad-22 lists workers and the Play API, and binds every labelled container to a row; prototype deviation recorded."
+        }
+      ],
+      "impact": "Services would hide running processes on a 1 GB VPS.",
+      "recommendation": "Applied as an additive prototype deviation in the Redis row format.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-005",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Two runtime facts constrain observable behavior. The VPS operation lock is now shared by publish, install, update, remove, app update and image cleanup, so the prototype text 'Já há uma cópia ou atualização em andamento' would be false for most holders; the store already knows the holder kind. And the tunnel API runs in its own container that mounts only operations and uploads, answering 503 unknown while the core is swapped, so streamed copy downloads cannot read the copy folders directly.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/operations/operation-store.ts",
+          "detail": "Line 20 operation kinds; line 234 OperationBusyError carries the holder kind."
+        },
+        {
+          "type": "code",
+          "path": "scripts/vps/install-docker-engine.sh",
+          "detail": "Lines 679-690: aioson-play-api mounts operations read-only and uploads only."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/play-api/server.ts",
+          "detail": "Lines 72-75: core unavailable maps to 503 unknown."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "RULE-vad-12, BR-vad-10, AC-vad-16 name the operation; CAP-vad-tunnel-api fit row records the mount constraint and leaves core-proxy versus read-only mount to the planner."
+        }
+      ],
+      "impact": "Misleading refusals and an unimplementable download path.",
+      "recommendation": "Applied; the mount choice belongs to the planner.",
+      "alternatives": [
+        "mount the copy folders read-only into aioson-play-api",
+        "stream through the core client"
+      ],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Download throughput through the core on a 1 GB VPS is unmeasured."
+    },
+    {
+      "id": "REVIEW-006",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The approved prototype starts a stopped Auth with 'Ligar' even without a domain, but on a Docker VPS the Auth container only exists once an address is chosen in Settings (RULE-pdvb-15, already in place before this PRD). 'Ligar' without an address would have nothing to start.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/caddy/platform-addresses.ts",
+          "detail": "Lines 1-10: Auth and portal are born with their container only when an address is chosen."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-play-desktop-vps-bridge.md",
+          "detail": "RULE-pdvb-15 and AC-pdvb-37."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "BR-vad-17 and AC-vad-24 split the two states: no address shows 'Dar um endereço' to the Settings card; address and stopped keeps 'Ligar'. Prototype deviation recorded."
+        }
+      ],
+      "impact": "A dead button on the page whose promise is telling the truth.",
+      "recommendation": "Applied; ligar-auth stays for the stopped-with-address case.",
+      "alternatives": [
+        "let Services choose an Auth address inline"
+      ],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-007",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Open items carried unchanged: the reach proof (OQ1, planner, first task of slice 1; the installer's daemon.json and firewall did not change, so the question stays as written) and the contract carrier to aioson-play (OQ3, product owner, release-blocking; the original is still at d6eda7d6 and the local copy still lags it). Out of scope here and recorded as OBS-b2e55a: the Docker uninstall modal shows the copy notice only for Do Play apps.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "Open questions 1 and 3; CAP-vad-contract fit row with both sha256 prefixes."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/api/routers/apps.ts",
+          "detail": "Lines 232-237: uninstallBackupRoot returns the root only for installSource 'play'."
+        }
+      ],
+      "impact": "Slice 1 may change mechanism; release waits for the contract carrier.",
+      "recommendation": "Planner schedules the bench proof first; the owner names the contract carrier before release.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Feasibility of the container-IP reach until proven."
+    },
+    {
+      "id": "REVIEW-008",
+      "lens": "verifiability",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The PRD is 55.8 KB against an advisory budget of 48 KB after this repair. Acceptance Criteria and Current System Fit are the largest sections and carry contract content, so nothing was moved out.",
+      "evidence": [
+        {
+          "type": "command",
+          "command": "aioson verify:artifact . --kind=prd --slug=vps-app-databases",
+          "status": "passed",
+          "detail": "OK with 0 issues; size advisory only."
+        }
+      ],
+      "impact": "Higher read cost for downstream agents.",
+      "recommendation": "Agents read by section with read:section.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None."
+    }
+  ],
+  "completed_at": "2026-12-02T18:20:00.000Z"
+}

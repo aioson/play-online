@@ -1,0 +1,51 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:bcb87e5d867162d903bfa05f414627ddbeecde98e393bf4e9aa53803b7d88a16",
+  "feature_slug": "vps-app-databases",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/vps-app-databases/briefings.md",
+    "sha256": "96fcbda46537301694f4c1a299236a124e2a8954030cfa8fb5fd571ac32f86ad"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Round 1 was applied clean: the owner accepted every recommendation (F1-F14) and the decisions are folded into Proposed solution, Open questions and Additional files. No decision-required question remains open. The reach option B still depends on the bench proof of question 8, which stays a testable prerequisite for Product, with the fallback to option A recorded. The owned prototype covers PROM-01 to PROM-06 and PROM-08 to PROM-12 and passed its walkthrough and visual measurement.",
+  "findings": [
+    {
+      "id": "REVIEW-001",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Option B (reach the container by its IP from the host) is decided but unproven: question 8 must pass on the docker/dev-vps bench and the Locaweb VPS. The MySQL journald root-password line (OBS-86e8cb) is also unproven.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/briefings/vps-app-databases/briefings.md", "detail": "Proposed solution item 1 records 'Decidido (F1)' with the fallback to option A; open question 8 stays [testable]."},
+        {"type": "code", "path": "apps/core/src/docker/app-engine.ts", "detail": "Line 169: plain bridge network, no --internal."}
+      ],
+      "impact": "If the proof fails, Product's reach capability switches to option A (loopback port with userland-proxy off).",
+      "recommendation": "Product writes the reach capability conditioned on the question 8 proof and keeps the fallback explicit.",
+      "alternatives": ["option A with userland-proxy disabled"],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "Feasibility of option B until the bench proof runs."
+    },
+    {
+      "id": "REVIEW-002",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "description": "Removed-app copies, restore permissions, credential per entry point, PostgreSQL superuser exposure and the MySQL legacy case are decided and visible in the prototype.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/briefings/vps-app-databases/prototype-manifest.md", "detail": "Screen inventory and Quality evidence; walkthrough 102/102."}
+      ],
+      "impact": "None.",
+      "recommendation": "None.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "None."
+    }
+  ],
+  "completed_at": "2026-12-01T15:40:00.000Z"
+}

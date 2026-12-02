@@ -1,0 +1,116 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:cec108bceb85c9b549dbfebda468cf858eefd60ac20c0bee9eb40985a9bb3c5e",
+  "feature_slug": "vps-app-databases",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-vps-app-databases.md",
+    "sha256": "38c28ca6bc00a146ee886651e646bb83ac4a473dd958d3fb0f827c7295c0e0a7"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Independent two-pass review. Round-1 authority re-verified (report applied/binding, archive round 1, source and applied hashes match the current briefing, 10 single selections with exactly one ID, 4 accepted recommendations) and Product's mapping holds. Every Current System Fit citation was reopened in the repository. Repairs made in place: PG owner split must keep migrations and seed working (AC-vad-13); restore refuses before stopping the app without disk or memory (BR-vad-20, AC-vad-19); removed-app copies cover every file the removal copies and the pre-existing ones, and the removal message points at the list (AC-vad-17); stored Bancada credential deleted on removal (AC-vad-07); co-administrator parity made explicit from the approved prototype and the bancos-gerenciados precedent (RULE-vad-18); empty, loading and responsive states of the prototype given ACs (AC-vad-01, 14, 17, 22, 32); can_open defined (AC-vad-26); the fallback of OQ1 no longer silently contradicts AC-vad-05; success metric limited to Play containers. No blocking question remains.",
+  "findings": [
+    {
+      "id": "REVIEW-001",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Separating the PostgreSQL server owner from the app user could leave Prisma migrations or the seed without privileges, breaking every new app on first publish.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/docker/app-backing-services.ts", "detail": "Lines 100-103: POSTGRES_USER is today both the server owner and the DATABASE_URL user."},
+        {"type": "artifact", "path": ".aioson/context/prd-vps-app-databases.md", "detail": "AC-vad-13 now requires migrations and seed to run with the non-superuser app user."}
+      ],
+      "impact": "A green AC on 'not superuser' alone would ship apps that cannot migrate.",
+      "recommendation": "Planner proves it with a real Prisma app on the bench.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Low once AC-vad-13 is proven."
+    },
+    {
+      "id": "REVIEW-002",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The removal copy is a folder with the database dump plus Redis and SQLite copies; listing only the database dump would hide the only data of a SQLite app, and folders made before this version would be invisible.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/play-channel/remove.ts", "detail": "Lines 63-73 copy database, Redis and SQLite into one stateDir/backups/<slug>-<stamp> folder."}
+      ],
+      "impact": "Silent data loss perception for SQLite apps; old removals unreachable.",
+      "recommendation": "Applied in AC-vad-17.",
+      "alternatives": ["list only the database dump"],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-003",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The PRD did not say whether the co-administrator may reveal the app credential or rotate the Bancada password; two implementers could diverge on a security-relevant permission.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/api/routers/sql-workbench.ts", "detail": "Line 15: owner or co-administrator session enters the Bancada today."},
+        {"type": "artifact", "path": ".aioson/briefings/vps-app-databases/prototype.html", "detail": "The approved prototype denies only restore and removed-copy deletion to the co-administrator."}
+      ],
+      "impact": "Inconsistent permissions between Bancada and credential surfaces.",
+      "recommendation": "RULE-vad-18 records parity with own reauthentication; the owner may restrict it later.",
+      "alternatives": ["owner-only credential reveal"],
+      "confidence": "medium",
+      "owner": "product",
+      "residual_risk": "The owner may prefer a stricter credential policy; that is a later scope change, not a blocker."
+    },
+    {
+      "id": "REVIEW-004",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Restore had no refusal path for lack of disk or memory for the mandatory pre-restore copy, which could stop the app and then fail.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/context/prd-vps-app-databases.md", "detail": "BR-vad-20 and AC-vad-19 now refuse before stopping the app."}
+      ],
+      "impact": "Avoidable downtime on a full 1 GB VPS.",
+      "recommendation": "Applied.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "None."
+    },
+    {
+      "id": "REVIEW-005",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "Two items stay open and owned: the reach proof (OQ1, planner, first task of slice 1, with its fallback now returning to the owner because it recreates containers) and who carries the contract text to aioson-play (OQ3, product owner, release-blocking).",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/context/prd-vps-app-databases.md", "detail": "Open questions 1 and 3."}
+      ],
+      "impact": "Slice 1 may change mechanism; release waits for the contract carrier.",
+      "recommendation": "Planner schedules the bench proof first; the owner names the contract carrier before release.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Feasibility of option B until proven."
+    },
+    {
+      "id": "REVIEW-006",
+      "lens": "coverage",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Opportunity considered and kept out: restoring a removed app's copy when an app with the same name is published again (F6 alternative not selected), and opening app Redis in the Bancada (F10). Neither beats the approved baseline for the first real app.",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/briefings/vps-app-databases/refinement-feedback.applied-round1.json", "detail": "F6 selected removed-own-list-keep; F10 selected redis-list-only."}
+      ],
+      "impact": "None for this delivery.",
+      "recommendation": "Keep in Deferred.",
+      "alternatives": ["removed-keep-and-restore", "redis-list-and-open"],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "None."
+    }
+  ],
+  "completed_at": "2026-12-01T17:00:00.000Z"
+}

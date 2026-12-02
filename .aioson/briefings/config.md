@@ -1,6 +1,17 @@
 ---
-updated_at: 2026-11-29
+updated_at: 2026-12-01
 briefings:
+  - slug: vps-app-databases
+    status: approved
+    source_plans: ["plans/vps-app-databases-briefing-prompt.md", "researchs/play-online-vps-contract-2026-11-29/play-online-vps-contract.md"]
+    created_at: "2026-12-01"
+    approved_at: "2026-12-01"
+    prd_generated: null
+    approved_sha256: "96fcbda46537301694f4c1a299236a124e2a8954030cfa8fb5fd571ac32f86ad"
+    refinement_status: "applied"
+    refinement_updated_at: "2026-12-01T15:10:35.650Z"
+    review_html: ".aioson/briefings/vps-app-databases/review.html"
+    refinement_report: ".aioson/briefings/vps-app-databases/refinement-report.md"
   - slug: play-desktop-vps-bridge
     status: approved
     source_plans: ["plans/play-desktop-vps-bridge/requirements-from-play-desktop.md", "researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md", "conversational"]
@@ -116,6 +127,7 @@ briefings:
 
 | slug | status | source_plans | created | approved | prd | refinement |
 |------|--------|-------------|---------|----------|-----|------------|
+| vps-app-databases | approved | plans/vps-app-databases-briefing-prompt.md, researchs/play-online-vps-contract-2026-11-29/play-online-vps-contract.md | 2026-12-01 | 2026-12-01 | - | applied |
 | play-desktop-vps-bridge | approved | plans/play-desktop-vps-bridge/requirements-from-play-desktop.md, researchs/play-online-vps-contract-2026-11-28/play-online-vps-contract.md, conversational | 2026-11-28 | 2026-11-29 | - | applied |
 | loja-e-operacao-no-vps | draft | conversational | 2026-11-03 | - | - | review_generated |
 | bancos-gerenciados | approved | conversational | 2026-10-12 | 2026-10-12 | - | applied |

@@ -1,0 +1,180 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:69fb7f3bfa03485c848dec51907ac8936aee9fd2f560d4189f10ba62724c9baf",
+  "feature_slug": "vps-app-databases",
+  "agent": "briefing",
+  "profile": "framing",
+  "review_mode": "self_review",
+  "artifact": {
+    "path": ".aioson/briefings/vps-app-databases/briefings.md",
+    "sha256": "75890856508c6926adf1911e9f57201d870495d121bf1c47a7c8c37189846225"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Problema, valor e escopo estao separados da solucao e ancorados no teste de 01/12 e no codigo dos dois repositorios. Duas escolhas do dono mudam regra (excecao no par. 7 do contrato; superusuario PostgreSQL como credencial do app); a viabilidade da opcao recomendada depende de prova na bancada; o ciclo de vida do acesso no Play Desktop fica com a feature do aioson-play.",
+  "findings": [
+    {
+      "id": "REV-VAD-001",
+      "lens": "ownership",
+      "status": "decision_required",
+      "severity": "warning",
+      "confidence": "high",
+      "owner": "dono",
+      "description": "Entregar a senha do banco ao Play Desktop pela API contraria o par. 7 do contrato (senhas de banco dos apps nunca em resposta da API). Isso muda uma regra, nao e so aditivo, e precisa de decisao explicita do dono (pergunta 3).",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": "researchs/play-online-vps-contract-2026-11-29/play-online-vps-contract.md",
+          "detail": "linhas 256-264, par. 7"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/vps-app-databases/contrato.md",
+          "detail": "secao 5, formas 1 e 2"
+        }
+      ],
+      "recommendation": "Excecao estreita para POST /databases/{key}/access com a credencial da Bancada; alternativa pela sessao de terminal do par. 3.",
+      "impact": "Sem a decisao, a rota de acesso nao pode ser escrita e Usar em outro programa fica sem senha.",
+      "alternatives": [
+        "Forma 2: credencial pela sessao de terminal",
+        "Forma 3: sem senha no Play"
+      ],
+      "residual_risk": "Senha trafega numa resposta HTTP dentro do tunel SSH; mitigada por Bearer, no-store e memoria apenas."
+    },
+    {
+      "id": "REV-VAD-002",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "warning",
+      "confidence": "high",
+      "owner": "dono",
+      "description": "No PostgreSQL o usuario do app e o superusuario do conteiner (POSTGRES_USER). Mostrar a credencial do app (PROM-04) pode ferir a regra de que a credencial do administrador nunca sai (PROM-11).",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/docker/app-backing-services.ts",
+          "detail": "linhas 100-103: POSTGRES_USER vira o superusuario; MySQL com MYSQL_USER limitado"
+        }
+      ],
+      "recommendation": "Mostrar com aviso nos apps existentes; separar dono do servidor e usuario do app nos novos (pergunta 6).",
+      "impact": "A credencial mostrada pode ser de superusuario do conteiner.",
+      "alternatives": [
+        "Mostrar so a credencial da Bancada",
+        "Recriar o usuario do app sem superusuario nos apps existentes"
+      ],
+      "residual_risk": "Apps existentes continuam com superusuario no DATABASE_URL ate uma migracao."
+    },
+    {
+      "id": "REV-VAD-003",
+      "lens": "assumptions",
+      "status": "deferred",
+      "severity": "warning",
+      "confidence": "medium",
+      "owner": "product",
+      "description": "A opcao recomendada (B) supoe que o host e o sshd alcancam o IP do conteiner na rede de ponte do app com o firewall do instalador. Nao foi provado na bancada nem na VPS real.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "scripts/vps/install-docker-engine.sh",
+          "detail": "linha 556: core em --network host; linha 482: daemon.json sem userland-proxy"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/vps-app-databases/solution-options.md",
+          "detail": "Option B e recomendacao condicionada"
+        }
+      ],
+      "recommendation": "Prova na bancada docker/dev-vps e na VPS Locaweb antes do PRD fechar a opcao; se falhar, opcao A com userland-proxy desligado.",
+      "impact": "Se o host nao alcancar o IP, a opcao recomendada cai e o PRD muda de caminho.",
+      "alternatives": [
+        "Opcao A com userland-proxy desligado",
+        "Opcao C proxy no core"
+      ],
+      "residual_risk": "Ate a prova, a escolha do alcance e provisoria."
+    },
+    {
+      "id": "REV-VAD-004",
+      "lens": "future-state",
+      "status": "deferred",
+      "severity": "warning",
+      "confidence": "high",
+      "owner": "product",
+      "description": "Valendo enquanto o Play estiver aberto conflita com o tunel atual, que fecha ao sair da tela da VPS e tem lista fixa de encaminhamentos; a solucao e da feature do aioson-play, mas o contrato precisa nascer com o ciclo de vida.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "C:/dev/aioson-play src/hooks/useVpsStatus.ts:72-76 fecha os tuneis; src-tauri/src/vps/tunnel.rs:74-79,182 lista fixa de dois encaminhamentos"
+        }
+      ],
+      "recommendation": "Regra de ciclo de vida no contrato (contrato.md secao 3) e um ssh -N -L por banco na feature do aioson-play.",
+      "impact": "O DBeaver perderia a conexao a cada troca de tela no Play.",
+      "alternatives": [
+        "Manter o tunel principal aberto enquanto o Play roda"
+      ],
+      "residual_risk": "Depende da feature do aioson-play."
+    },
+    {
+      "id": "REV-VAD-005",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "warning",
+      "confidence": "high",
+      "description": "Dois defeitos vivos fazem parte do problema e precisavam estar visiveis: Baixar dump vai ao servidor do Play e o cartao do banco chama conteiner de play_server.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/app-database/app-database-service.ts",
+          "detail": "linha 779 dumpTargets; linhas 969 e 973 cartao"
+        }
+      ],
+      "recommendation": "Registrados em Identified gaps e na fatia 1 da pergunta 10.",
+      "impact": "Baixar dump falha ou aponta para o banco errado num app do motor Docker.",
+      "alternatives": [],
+      "residual_risk": "Nenhum alem da implementacao.",
+      "owner": "briefing"
+    },
+    {
+      "id": "REV-VAD-006",
+      "lens": "future-state",
+      "status": "resolved",
+      "severity": "info",
+      "confidence": "high",
+      "description": "Remover o app, trocar a senha da Bancada e reiniciar o conteiner afetam um acesso aberto pelo Play; o briefing precisava dizer o que acontece em cada caso.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/vps-app-databases/contrato.md",
+          "detail": "secoes 3 e 4: credential_rotated, database_moved via novo pedido, app_not_found"
+        }
+      ],
+      "recommendation": "Coberto no contrato proposto.",
+      "impact": "Acesso aberto ficaria quebrado sem mensagem.",
+      "alternatives": [],
+      "residual_risk": "Baixo.",
+      "owner": "briefing"
+    },
+    {
+      "id": "REV-VAD-007",
+      "lens": "scope",
+      "status": "resolved",
+      "severity": "info",
+      "confidence": "medium",
+      "description": "Escopo amplo (Bancada, copias, restauracao, Servicos, contrato) arrisca atrasar o primeiro acesso aos dados.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/briefings/vps-app-databases/briefings.md",
+          "detail": "risco R10 e pergunta 10 com fatiamento recomendado"
+        }
+      ],
+      "recommendation": "Product decide o fatiamento; recomendacao registrada.",
+      "impact": "Entrega tardia do primeiro acesso aos dados.",
+      "alternatives": [
+        "Uma feature unica"
+      ],
+      "residual_risk": "Depende da decisao do Product.",
+      "owner": "briefing"
+    }
+  ],
+  "completed_at": "2026-12-01T05:46:00.439Z"
+}

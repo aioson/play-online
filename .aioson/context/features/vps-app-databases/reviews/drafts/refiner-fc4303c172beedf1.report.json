@@ -1,0 +1,104 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:fc4303c172beedf134b21e64660b6f3436ab51d34686e6e0dd25a6ec0aca0dcf",
+  "feature_slug": "vps-app-databases",
+  "agent": "refiner",
+  "profile": "framing",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/briefings/vps-app-databases/briefings.md",
+    "sha256": "75890856508c6926adf1911e9f57201d870495d121bf1c47a7c8c37189846225"
+  },
+  "passes_completed": 2,
+  "review_status": "decision_required",
+  "summary": "Framing is sound: the problem is observed on a real VPS and kept apart from the solution, the three entry points and fixed rules come from SRC-001, and current-system claims carry file:line. Two passes found that eight choices belong to the owner (reach, secret transport, MySQL and PostgreSQL credentials, which credential each entry point uses, removed-app copies, restore, Services view, slicing). They are on the browser review as F1-F9. Routine corrections (PostgreSQL role grants and secret transport, audit lines, contract file location, attachment drift) are recommendations F11-F14.",
+  "findings": [
+    {
+      "id": "REVIEW-001",
+      "lens": "assumptions",
+      "status": "decision_required",
+      "severity": "blocking",
+      "description": "The MySQL recommendation (use the app user as the Workbench credential) contradicts the proposed section 7 exception ('never the app password') and the 'Trocar senha' rule, which would break the app's DATABASE_URL. The claim that the MySQL root is unrecoverable is an untested belief: the official image with MYSQL_RANDOM_ROOT_PASSWORD prints the generated password to the container log, which goes to the host journald.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/docker/app-backing-services.ts", "detail": "Line 103 sets MYSQL_RANDOM_ROOT_PASSWORD=yes; lines 114-115 send the database container log to journald."},
+        {"type": "code", "path": "scripts/vps/install-docker-engine.sh", "detail": "Line 482: daemon.json uses the journald log driver."},
+        {"type": "artifact", "path": ".aioson/briefings/vps-app-databases/contrato.md", "detail": "Section 3 rotation rule and section 5 'nunca a senha do app'."}
+      ],
+      "impact": "Product would write contradictory acceptance criteria for MySQL, and an existing secret-in-log exposure would go unnoticed.",
+      "recommendation": "Owner picks F3 on the review; prove the journald line on the bench.",
+      "alternatives": ["legacy MySQL only in the panel", "recover root once from the log and rotate"],
+      "confidence": "medium",
+      "owner": "dono",
+      "residual_risk": "The journald line is general knowledge of the image, not yet proved on the bench."
+    },
+    {
+      "id": "REVIEW-002",
+      "lens": "future-state",
+      "status": "decision_required",
+      "severity": "blocking",
+      "description": "After an app is removed, its copy has no home: the dumps list deletes after 7 days while removal copies today have no retention, the app_databases row is hard-deleted so no catalog key remains, and the screen sketch shows the copy inside the removed app's tab.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/dumps/dump-service.ts", "detail": "Lines 14-20 and 150-152: 7-day retention."},
+        {"type": "code", "path": "apps/core/src/play-channel/remove.ts", "detail": "Line 63: removal copies under stateDir/backups with no retention."},
+        {"type": "artifact", "path": ".aioson/briefings/vps-app-databases/telas.md", "detail": "Section 3 lists 'antes de remover o app' inside the app's copies."}
+      ],
+      "impact": "Merging as proposed silently deletes the only copy of a removed app after a week.",
+      "recommendation": "Owner picks F6; recommended is a separate list kept until the owner deletes it.",
+      "alternatives": ["same list with 7 days and a warning", "keep and offer restore on republish"],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "None beyond the choice."
+    },
+    {
+      "id": "REVIEW-003",
+      "lens": "scope",
+      "status": "decision_required",
+      "severity": "blocking",
+      "description": "Reach, secret transport, credential per entry point, PostgreSQL superuser exposure, restore rules, Services view and slicing remain open decisions that change ACs; reach also depends on a bench proof (question 8).",
+      "evidence": [
+        {"type": "artifact", "path": ".aioson/briefings/vps-app-databases/briefings.md", "detail": "Open questions 1-7 and 10 are decision-required; question 8 is testable."},
+        {"type": "code", "path": "apps/core/src/docker/app-engine.ts", "detail": "Line 169: the app network is a plain bridge without --internal."}
+      ],
+      "impact": "Product cannot write a responsible capability map until these are chosen.",
+      "recommendation": "Owner answers F1, F2, F4, F5, F7, F8 and F9 on the browser review.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "dono",
+      "residual_risk": "Option B for reach may still fail the bench proof and fall back to A."
+    },
+    {
+      "id": "REVIEW-004",
+      "lens": "ownership",
+      "status": "open",
+      "severity": "warning",
+      "description": "Only the panel credential reveal is audited; tunnel access requests, copy downloads and restores have no stated audit line, and the contract does not bound concurrent accesses. The PostgreSQL Workbench role needs default privileges for tables created by later migrations, stdin-only secret transport and an idempotent creation that never echoes the password to the container log.",
+      "evidence": [
+        {"type": "code", "path": "apps/core/src/audit/types.ts", "detail": "Audit event catalog that the new actions would extend."},
+        {"type": "code", "path": "apps/core/src/docker/app-backing-services.ts", "detail": "Line 119 already passes secrets by environment, never argv."}
+      ],
+      "impact": "Gaps would surface late in QA or as a secret in a log.",
+      "recommendation": "Fold the recommendations of F11 and F13 into the briefing on apply.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "Low once folded."
+    },
+    {
+      "id": "REVIEW-005",
+      "lens": "user-value",
+      "status": "resolved",
+      "severity": "info",
+      "description": "User value is explicit: a lay VPS owner sees and fixes the app's data from the panel, the Play Desktop or an outside program, without SSH; the observed pain and the cost of not doing are evidenced by the 01/12 real test.",
+      "evidence": [
+        {"type": "artifact", "path": "plans/vps-app-databases-briefing-prompt.md", "detail": "SRC-001 'O que a pessoa precisa conseguir'."}
+      ],
+      "impact": "None.",
+      "recommendation": "None.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "refiner",
+      "residual_risk": "None."
+    }
+  ],
+  "completed_at": "2026-12-01T14:10:00.000Z"
+}
