@@ -25,6 +25,7 @@
         "data": "Dados",
         "background": "Trabalho de fundo"
       },
+      "removedCopies": "Cópias de apps removidos",
       "workbench": "Bancada",
       "serverView": "Visão do servidor",
       "redis": "Redis"
@@ -208,6 +209,7 @@
         },
         "location": {
           "play_server": "servidor do Play",
+          "appContainer": "Banco do app (contêiner)",
           "container": "container gerenciado",
           "external": "conexão que o Play não criou, em {host}",
           "installed_server": "{engine} deste Play"
@@ -283,6 +285,7 @@
           "pendingTitle": "{count, plural, one {Pendente:} other {Pendentes:}}",
           "nonePending": "Nenhuma migration pendente"
         },
+        "copyCta": "Baixar cópia",
         "dumpCta": "Baixar dump",
         "registerCta": "Registrar para abrir na bancada",
         "dumpFailure": {
@@ -380,7 +383,7 @@
       "warning": "Esta operação é destrutiva. Os arquivos do app, os dados de runtime e o registro do app no Play serão removidos. O histórico de auditoria é preservado.",
       "dockerBackup": "Os bancos do app (PostgreSQL, MySQL, Redis e SQLite) são copiados antes de serem apagados.",
       "dockerFolders": "As outras pastas de dados são apagadas sem cópia.",
-      "dockerBackupLocation": "Pasta onde as cópias ficam na VPS",
+      "dockerBackupLocation": "Cópias de apps removidos",
       "dockerDiskLow": "O disco da VPS está cheio. Nada foi apagado. Libere espaço e tente de novo.",
       "typePrompt": "Digite",
       "typePromptSuffix": "para confirmar:",
@@ -533,7 +536,7 @@
       }
     },
     "uninstallNotice": "{slug} desinstalado. Dumps salvos antes de apagar (banco e Redis do app): {files} (7 dias, em /opt/aioson/play-online/dumps).",
-    "uninstallBackupNotice": "{slug} desinstalado. Cópia salva na VPS em {path}.",
+    "uninstallBackupNotice": "{slug} foi removido. Os arquivos da cópia estão em",
     "origin": {
       "play": "Do Play",
       "marketplace": "Catálogo",
@@ -2014,7 +2017,52 @@
   "workbench": {
     "title": "Bancada",
     "subtitle": "Veja e corrija os dados dos apps deste Play. Todo banco abre protegido; escrever pede o nome do banco e a confirmação de quem está no painel.",
+    "removedCopies": {
+      "title": "Cópias de apps removidos",
+      "empty": "Nenhuma cópia de app removido",
+      "download": "Baixar",
+      "downloadFile": "Baixar {name}",
+      "delete": "Apagar",
+      "confirmTitle": "Apagar a cópia de {app}",
+      "warning": "Esta cópia será apagada permanentemente da VPS.",
+      "typeName": "Digite o nome do app ({slug})",
+      "confirm": "Apagar cópia",
+      "cancel": "Cancelar",
+      "failed": "Não foi possível acessar a cópia. Tente novamente.",
+      "ownerOnly": "Só o dono do painel pode apagar estas cópias. Você pode baixá-las."
+    },
     "appDatabases": {
+      "copies": {
+        "tab": "Cópias",
+        "create": "Fazer cópia agora",
+        "download": "Baixar",
+        "working": "Copiando o banco…",
+        "loading": "Carregando cópias…",
+        "empty": "Nenhuma cópia ainda",
+        "stopped": "Ligue o app para fazer uma nova cópia. As anteriores continuam disponíveis para baixar.",
+        "disk_low": "A cópia precisa de {needed}. Há {available} disponíveis.",
+        "memory_low": "A memória livre é insuficiente para fazer a cópia.",
+        "operation_busy": "Aguarde o término da operação em curso ({operation}).",
+        "database_unavailable": "O banco está indisponível.",
+        "failed": "Não foi possível concluir. Tente novamente.",
+        "operations": {
+          "publish": "publicação",
+          "update": "atualização do Play",
+          "remove": "remoção",
+          "install": "instalação",
+          "app_update": "atualização do app",
+          "image_cleanup": "limpeza de imagens",
+          "copy": "cópia",
+          "restore": "restauração"
+        },
+        "reasons": {
+          "manual": "Manual",
+          "download": "Download",
+          "before_restore": "Antes de restaurar",
+          "uninstall_app": "Antes de remover o app",
+          "drop_database": "Antes de apagar o banco"
+        }
+      },
       "credential": {
         "tab": "Credencial",
         "workbenchTitle": "Usuário da Bancada",

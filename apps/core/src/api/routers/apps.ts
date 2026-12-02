@@ -236,8 +236,8 @@ export const appsRouter = router({
   uninstallBackupRoot: protectedProcedure.input(z.object({ slug: z.string() })).query(async ({ ctx, input }) => {
     const removal = ctx.services.playDesktop?.docker?.removal;
     if (!removal) return null;
-    const app = await ctx.services.prisma.app.findUnique({ where: { slug: input.slug }, select: { installSource: true } });
-    return app?.installSource === 'play' ? removal.backupRoot : null;
+    const app = await ctx.services.prisma.app.findUnique({ where: { slug: input.slug }, select: { id: true } });
+    return app ? removal.backupRoot : null;
   }),
 
   uninstall: protectedProcedure.input(slugActor).mutation(async ({ ctx, input }) => {

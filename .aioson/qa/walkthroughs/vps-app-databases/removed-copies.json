@@ -1,0 +1,130 @@
+{
+  "name": "removed-copies",
+  "feature": "vps-app-databases",
+  "timeout": 60000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email",
+      "value_env": "VAD_BENCH_ADMIN_EMAIL"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value_env": "VAD_BENCH_PASSWORD",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "expect",
+      "url": "/^(?!.*\\/login).+$/"
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Cópias de apps removidos\"]>>first"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-copy-slug=\"vad-walkthrough\"]>>first",
+      "ac": "AC-vad-17"
+    },
+    {
+      "do": "expect",
+      "text": "Só o dono do painel pode apagar estas cópias. Você pode baixá-las.",
+      "ac": "AC-vad-18"
+    },
+    {
+      "do": "expect",
+      "hidden": "role=button[name=\"Apagar\"][exact]",
+      "ac": "AC-vad-18"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Baixar legacy.sql\"][exact]>>first",
+      "ac": "AC-vad-18",
+      "boundary": "POST /workbench/removed",
+      "note": "baixar-copia-de-app-removido"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Sair\"][exact]>>first",
+      "note": "trocar-papel"
+    },
+    {
+      "do": "expect",
+      "url": "/\\/login/"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email",
+      "value_env": "VAD_BENCH_EMAIL"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value_env": "VAD_BENCH_PASSWORD",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "expect",
+      "url": "/^(?!.*\\/login).+$/"
+    },
+    {
+      "do": "click",
+      "target": "role=link[name=\"Cópias de apps removidos\"]>>first"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-copy-slug=\"vad-walkthrough\"]>>first"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-copy-slug=\"vad-walkthrough\"] button:has-text(\"Apagar\")>>first",
+      "ac": "AC-vad-18",
+      "note": "apagar-copia-de-app-removido"
+    },
+    {
+      "do": "expect",
+      "disabled": "role=button[name=\"Apagar cópia\"][exact]"
+    },
+    {
+      "do": "fill",
+      "target": "css=dialog[open] input",
+      "value": "vad-walkthrough"
+    },
+    {
+      "do": "expect",
+      "enabled": "role=button[name=\"Apagar cópia\"][exact]"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Apagar cópia\"][exact]",
+      "ac": "AC-vad-18",
+      "boundary": "POST /workbench/removed"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-copy-slug=\"vad-walkthrough\"]",
+      "ac": "AC-vad-18"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "hidden": "css=[data-copy-slug=\"vad-walkthrough\"]",
+      "ac": "AC-vad-17"
+    }
+  ]
+}

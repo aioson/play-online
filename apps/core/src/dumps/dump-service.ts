@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, rm } from 'node:fs/promises';
+import { chmod, mkdir, rm, statfs } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import type { PrismaClient } from '@prisma/client';
@@ -20,7 +20,7 @@ import { DumpError, dumpExtension, runSqlDump, type DumpSource, type SpawnLike }
 export const DUMP_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 export const DOWNLOAD_WINDOW_MS = 15 * 60 * 1000;
 
-export type DumpReason = 'download' | 'drop_database' | 'uninstall_app' | 'flush_redis' | 'uninstall_server';
+export type DumpReason = 'download' | 'drop_database' | 'uninstall_app' | 'flush_redis' | 'uninstall_server' | 'manual' | 'before_restore';
 
 export interface DumpRecord {
   id: string;
@@ -89,6 +89,9 @@ export class DumpService {
         createdBy: input.actorUserId,
       },
       select: { id: true },
+    }).catch(async (error: unknown) => {
+      await rm(path, { force: true });
+      throw error;
     });
     this.auditDump(input, 'success', { file, bytes });
     return { id: row.id.toString(), file, path, bytes };
@@ -145,6 +148,29 @@ export class DumpService {
     if (this.now().getTime() - row.createdAt.getTime() > DOWNLOAD_WINDOW_MS) return null;
     const path = join(this.deps.dir, row.fileName);
     return existsSync(path) ? { path, file: row.fileName } : null;
+  }
+
+  async availableBytes() {
+    await this.ensureDir();
+    const disk = await statfs(this.dir);
+    return disk.bavail * disk.bsize;
+  }
+
+  async listCopies(appId: bigint) {
+    const rows = await this.deps.prisma.databaseDump.findMany({
+      where: { serverKey: `app:${appId}`, targetKind: 'database', removedAt: null },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, createdAt: true, reason: true, fileName: true, sizeBytes: true },
+    });
+    return rows.map(row => ({ id: String(row.id), createdAt: row.createdAt.toISOString(), reason: row.reason, file: row.fileName, bytes: Number(row.sizeBytes) }));
+  }
+
+  async copyFile(appId: bigint, id: string) {
+    if (!/^\d{1,19}$/.test(id)) return null;
+    const row = await this.deps.prisma.databaseDump.findFirst({
+      where: { id: BigInt(id), serverKey: `app:${appId}`, targetKind: 'database', removedAt: null }, select: { fileName: true },
+    });
+    return row ? { path: join(this.dir, row.fileName), file: row.fileName } : null;
   }
 
   /** The 7-day retention: deletes the files and marks their rows. */

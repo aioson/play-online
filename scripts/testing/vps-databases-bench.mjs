@@ -10,7 +10,7 @@ import { isIPv4 } from 'node:net';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { writePackages, zipOf } from './play-packages.mjs';
+import { packages, writePackages, zipOf } from './play-packages.mjs';
 
 const VPS = 'aioson-plain-os';
 const DESKTOP = 'aioson-play-desktop';
@@ -258,7 +258,7 @@ function workbenchSmoke(apps) {
 
 async function smoke(apps) {
   if (apps.length === 0) await prepareSmokeApps();
-  return reach(apps) && workbenchSmoke(apps) && await ownerSplit();
+  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed();
 }
 
 async function prepareSmokeApps() {
@@ -374,7 +374,13 @@ function ownerFixture(slug, engine, channel) {
 }
 
 async function installOwnerFixture(slug, engine, channel) {
-  const files = ownerFixture(slug, engine, channel);
+  const out = resolve('dist/bench-packages');
+  if (engine === 'sqlite') mkdirSync(out, { recursive: true });
+  const files = engine === 'sqlite' ? packages({ out }).sqlite : ownerFixture(slug, engine, channel);
+  if (engine === 'sqlite') {
+    files['manifest.json'] = JSON.stringify({ ...JSON.parse(files['manifest.json']), slug, name: slug });
+    files['.env.example'] += 'REDIS_URL=redis://localhost:6379\n';
+  }
   if (channel === 'play') {
     const dir = mkdtempSync(join(tmpdir(), 'vad-owner-'));
     try {
@@ -489,13 +495,137 @@ async function ownerSplit() {
   return true;
 }
 
+function verifyDownload(link, validation, container = '') {
+  if (!link || !/^[a-f0-9]{64}$/.test(link.token)) throw new Error('The copy has no download grant');
+  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', validation, container], String.raw`
+set -euo pipefail
+file=$(mktemp)
+trap 'rm -f "$file"' EXIT
+secret=$(grep '^INTERNAL_API_SECRET=' /opt/aioson/play-online/.env | cut -d= -f2- | tr -d '"')
+printf 'header = "x-internal-auth: %s"\nurl = "http://127.0.0.1:5181/copies/%s"\n' "$secret" '${link.token}' | curl -fsS -K - -o "$file"
+test -s "$file"
+case "$1" in
+ pg) docker exec -i "$2" pg_restore --list <"$file" | grep 'TABLE' >/dev/null ;;
+ gzip) gunzip -t "$file" ;;
+ sql) grep -E '(CREATE TABLE|INSERT INTO)' "$file" >/dev/null ;;
+ rdb) head -c 5 "$file" | grep -q REDIS ;;
+ tar) python3 - "$file" <<'PY'
+import sys, tarfile
+with tarfile.open(sys.argv[1]) as archive:
+    if not any(item.isfile() and archive.extractfile(item).read(16) == b'SQLite format 3\0' for item in archive):
+        sys.exit('The archive contains no SQLite database')
+PY
+ ;;
+ *) exit 1 ;;
+esac
+`);
+  requireOutput(result, 'Downloaded copy failed its format check');
+}
+
+function measureDumpClient(db) {
+  // wait4 reports peak RSS of the real client, including the local socket and
+  // image libraries. Credentials stay in the child environment inside the VPS.
+  const probe = String.raw`
+import json, os, subprocess, sys
+name, engine = sys.argv[1:]
+meta = json.loads(subprocess.check_output(['docker', 'inspect', name]))[0]
+env = dict(s.split('=', 1) for s in meta['Config']['Env'] if '=' in s)
+command = ('cd / && exec pg_dump -Fc --no-owner --no-privileges -U "$POSTGRES_USER" "$POSTGRES_DB"'
+           if engine == 'postgresql' else
+           'cd / && export MYSQL_PWD="$MYSQL_PASSWORD" && exec mysqldump --single-transaction --quick --routines --triggers --no-tablespaces --hex-blob -u "$MYSQL_USER" "$MYSQL_DATABASE"')
+peaks = []
+for sample in range(3):
+    child = os.fork()
+    if child == 0:
+        os.dup2(os.open('/dev/null', os.O_WRONLY), 1)
+        os.execve('/usr/bin/nsenter', ['nsenter', '--target', str(meta['State']['Pid']), '--mount', '--net', '--root', '--wd=/', '--no-fork', '--', '/bin/sh', '-c', command], env)
+    _, status, usage = os.wait4(child, 0)
+    if status: sys.exit(1)
+    peaks.append(usage.ru_maxrss)
+print(max(peaks))
+`;
+  const peak = Number(requireOutput(docker(['exec', '-i', VPS, 'python3', '-', db.name, db.engine], probe), 'Could not measure dump client memory'));
+  requireCheck(`OQ6 ${db.engine} dump client peak ${peak} KiB`, Number.isFinite(peak) && peak > 0);
+}
+
+function copies() {
+  const fixtures = findDatabases(['loja-pg', 'db-probe']);
+  requireCheck('Both engine fixtures are running', new Set(fixtures.map(db => db.engine)).size === 2);
+  for (const db of fixtures) {
+    measureDumpClient(db);
+    const databaseKey = `app:${db.slug}`;
+    const copy = coreRequest('appContainerDatabases.createCopy', { databaseKey });
+    requireCheck(`AC-vad-14 ${db.engine} copy succeeds`, copy.ok);
+    const rows = coreRequest('appContainerDatabases.listCopies', { databaseKey }, 'GET');
+    requireCheck('Copy records its date, reason and size', rows.some(row => row.id === copy.id && row.bytes > 0 && row.reason === 'manual' && Date.parse(row.createdAt)));
+    verifyDownload(coreRequest('appContainerDatabases.copyLink', { databaseKey, id: copy.id }), db.engine === 'mysql' ? 'gzip' : 'pg', db.name);
+    console.log(`PASS  ${db.slug} downloaded and validated`);
+  }
+  const input = { databaseKey: 'app:loja-pg' };
+  const before = coreRequest('appContainerDatabases.listCopies', input, 'GET');
+  const store = "import { OperationStore } from './dist/operations/operation-store.js'; const ops=new OperationStore(process.env.AIOSON_PLAY_STATE_DIR+'/operations');";
+  const operation = (script, ...args) => requireOutput(onVps('docker', 'exec', '-w', '/opt/aioson/play-online-src/apps/core', 'aioson-core', 'node', '--input-type=module', '-e', store + script, ...args), 'Could not exercise the real VPS operation lock');
+  const holder = operation("const op=await ops.begin({kind:'image_cleanup',steps:[]}); process.stdout.write(op.id);");
+  try {
+    const busy = coreRequest('appContainerDatabases.createCopy', input);
+    requireCheck('AC-vad-16 refusal identifies the image cleanup holder', busy.reason === 'operation_busy' && busy.operation === 'image_cleanup');
+  } finally { operation('await ops.succeed(process.argv[1]);', holder); }
+
+  // Only the core sees this tiny disposable filesystem at its dump destination.
+  // The host and its existing backups retain their original disk and contents.
+  const root = '/opt/aioson/play-online/dumps';
+  const pid = inspect('aioson-core', '{{.State.Pid}}');
+  const mount = (...args) => onVps('nsenter', '--target', pid, '--mount', '--root', '--wd=/', '--', ...args);
+  requireOutput(mount('mount', '-t', 'tmpfs', '-o', 'size=512k,mode=0700', 'vad-test-disk', root), 'Could not mount the isolated test disk');
+  try {
+    const low = coreRequest('appContainerDatabases.createCopy', input);
+    requireCheck('AC-vad-16 low disk reports required and available bytes', low.reason === 'disk_low' && low.needed > low.available && low.available <= 524288);
+    requireCheck('Disk refusal left no partial file', requireOutput(onVps('docker', 'exec', 'aioson-core', 'ls', '-A', root), 'Could not inspect the test disk') === '');
+  } finally { requireOutput(mount('umount', root), 'Could not release the isolated test disk'); }
+  const after = coreRequest('appContainerDatabases.listCopies', input, 'GET');
+  requireCheck('Refusals preserve existing copies', JSON.stringify(before) === JSON.stringify(after));
+  return true;
+}
+
+async function removed() {
+  for (const [channel, engine] of [['play', 'sqlite'], ['catalog', 'mysql']]) {
+    const slug = `vad-removed-${channel}-${randomUUID().slice(0, 6)}`;
+    await installOwnerFixture(slug, engine, channel);
+    const result = coreRequest('playDesktop.removeApp', { id: slug });
+    requireCheck(`${channel} fixture removed after backup`, result.ok);
+    const view = coreRequest('appContainerDatabases.listRemoved', null, 'GET');
+    const row = view.entries.find(entry => entry.slug === slug);
+    requireCheck('Removal records the app and the copy date and size', row?.bytes > 0 && !!Date.parse(row.createdAt));
+    const expected = engine === 'sqlite' ? ['sqlite.tar', 'redis.rdb'] : ['database.sql'];
+    requireCheck('Each backed-up data source has its own file', expected.every(name => row.files.some(file => file.name === name)));
+    for (const file of row.files) {
+      const link = coreRequest('appContainerDatabases.removedLink', { id: row.id, name: file.name });
+      verifyDownload(link, file.name.endsWith('.sql') ? 'sql' : file.name.endsWith('.tar') ? 'tar' : 'rdb');
+    }
+  }
+  const stamp = new Date().toISOString().replaceAll(':', '-');
+  const id = `vad-walkthrough-${stamp}`;
+  const seed = docker(['exec', '-i', VPS, 'bash', '-s', '--', id], String.raw`
+set -eu
+folder="/var/lib/aioson-play-online/backups/$1"
+mkdir -m 700 -- "$folder"
+printf 'CREATE TABLE notes (id INTEGER);\n' > "$folder/legacy.sql"
+touch -d '8 days ago' "$folder/legacy.sql"
+`);
+  requireOutput(seed, 'Could not seed the historical backup');
+  const entry = coreRequest('appContainerDatabases.listRemoved', null, 'GET').entries.find(row => row.id === id);
+  requireCheck('AC-vad-17 historical backup survives eight days', entry?.slug === 'vad-walkthrough' && Date.parse(entry.createdAt) < Date.now() - 7 * 86400000);
+  verifyDownload(coreRequest('appContainerDatabases.removedLink', { id, name: 'legacy.sql' }), 'sql');
+  return true;
+}
+
 try {
   const { values } = parseArgs({ options: {
     scenario: { type: 'string' },
     app: { type: 'string', multiple: true, default: [] },
   } });
-  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, smoke };
-  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|smoke [--app=<slug>]');
+  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, copies, removed, smoke };
+  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|copies|removed|smoke [--app=<slug>]');
   process.exitCode = await scenarios[values.scenario](values.app) ? 0 : 1;
 } catch (error) {
   console.error(`VPS database bench: ${error.message}`);

@@ -54,7 +54,7 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
 
   // bancos-gerenciados (CAP-bgr-dump, IF-bgr-07): "Baixar dump" — the file
   // itself, outside tRPC, behind the same internal secret.
-  await fastify.register(dumpDownloadRoutes, { dumps: opts.services.dumps, sharedSecret: opts.sharedSecret });
+  await fastify.register(dumpDownloadRoutes, { dumps: opts.services.dumps, grants: opts.services.appCopies?.grants, sharedSecret: opts.sharedSecret });
 
   // Lightweight health endpoint outside the tRPC umbrella so the panel /
   // operator can probe without auth.

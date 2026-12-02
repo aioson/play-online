@@ -22,6 +22,7 @@ vi.mock('../../lib/session-store.js', () => ({
   },
 }));
 
+import { GET as getCopy } from '../../app/api/copies/download/route.js';
 import { GET } from '../../app/api/dumps/download/route.js';
 
 const realFetch = globalThis.fetch;
@@ -73,4 +74,16 @@ describe('GET /api/dumps/download', () => {
     mocks.upstream = new Response('{"error":"not_found"}', { status: 404 });
     expect((await GET(request('?id=8'))).status).toBe(404);
   });
+});
+
+it('AC-vad-14 authenticates the panel session before streaming a copy and attributes the download to that session', async () => {
+  const token = 'b'.repeat(64);
+  expect((await getCopy(request('?token=invalid'))).status).toBe(400);
+  expect((await getCopy(request('?token=' + token))).status).toBe(200);
+  expect(mocks.fetches[0]).toEqual({ url: 'http://127.0.0.1:5181/copies/' + token, headers: {
+    'x-internal-auth': 'internal-secret', 'x-actor-user': 'session:sess-owner',
+  } });
+  mocks.active = null;
+  expect((await getCopy(request('?token=' + token))).status).toBe(401);
+  expect(mocks.fetches).toHaveLength(1);
 });

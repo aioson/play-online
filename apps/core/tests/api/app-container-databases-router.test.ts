@@ -39,3 +39,15 @@ it('sends no-store on the HTTP response containing the app credential', async ()
     await core.close();
   }
 });
+
+it('AC-vad-18 resolves the owner from an active server-side session and rejects role fields in the input', async () => {
+  const remove = vi.fn().mockResolvedValue({ ok: false });
+  const ctx = { auth: { authenticated: true }, actor: { kind: 'panel', userId: 'session:secondary' },
+    services: { removedCopies: { delete: remove }, prisma: { ownerSession: { findFirst: vi.fn().mockResolvedValue({ ownerUserId: 'coadmin' }) },
+      installation: { findFirst: vi.fn().mockResolvedValue({ ownerUserId: 'owner' }) } } } } as unknown as Context;
+  const api = appRouter.createCaller(ctx).appContainerDatabases;
+  const input = { id: 'shop-ABC123', typedName: 'Shop' };
+  await expect(api.deleteRemoved({ ...input, isOwner: true } as typeof input)).rejects.toThrow();
+  await api.deleteRemoved(input);
+  expect(remove).toHaveBeenCalledWith(input.id, 'Shop', 'session:secondary', false);
+});

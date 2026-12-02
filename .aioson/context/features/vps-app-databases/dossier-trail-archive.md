@@ -33,3 +33,28 @@ Plan: .aioson/context/implementation-plan-vps-app-databases.md (Gate C approved 
 **2026-12-02T18:55:57.578Z** | @dev | _Agent Trail_
 
 Phase 1 not started (02/12): plan precondition unmet. services.ts, app-backing-services.ts, client.ts and apps-view.ts still carry uncommitted changes from canal-repositorio (phase 3, awaiting WSL rerun) and play-desktop-vps-bridge (phase 7). The owner chose to wait. No code edited.
+
+<!-- sha256:60942394efae48a40eedfa7835cad1119b928f93516d5387cf80efc31a0708ea -->
+**2026-12-02T19:41:55.136Z** | @dev | _Agent Trail_
+
+Phase 1 preflight: CAP-vad-reach / AC-vad-04 and AC-vad-05; Phase 1 also covers CAP-vad-catalog, CAP-vad-workbench-user and CAP-vad-workbench-session. Gate C PASS after revision revalidation. Shared prerequisites committed on main (f3c263a, 155edb0, 3715a44), paths clean. Initial write scripts/testing/vps-databases-bench.mjs only. Focused check node --check. Production smoke node scripts/testing/vps-databases-bench.mjs --scenario=reach against the installed Plain OS bench, with UFW, the real core, SSH forwarding and no DB port bindings; if reach fails, return OQ1 to owner before product edits.
+
+<!-- sha256:246abf48da974b886c50a9375bd0bf4730b8f0df51024dd59e820a7a2dcd3f05 -->
+**2026-12-02T19:46:04.088Z** | @dev | _Agent Trail_
+
+OQ1 passed on installed Ubuntu 24.04 Plain OS bench: node scripts/testing/vps-databases-bench.mjs --scenario=reach exit 0, all 9 checks passed on loja-pg, queue-probe (PG) and loja-mysql. Active UFW, core host networking, SSH forwarded PostgreSQL/MySQL handshake, zero published DB ports. Initial core boot retry resolved after platform DB came up. Debian 12 and Locaweb pending. OQ2: GENERATED ROOT PASSWORD marker present for loja-mysql in journald, checked without printing or persisting password. Reused local Docker Desktop Plain OS volumes for the initial proof.
+
+<!-- sha256:2025c38ec376c5f0e079cd4c9d1eb3ac4c0a63f19bf666ff7b7c96fa3f803809 -->
+**2026-12-02T20:10:55.004Z** | @dev | _Agent Trail_
+
+Phase 1 production slice verified on the installed Ubuntu bench: C1/C2 passed, the Linux core and panel Docker targets built under the 6 GB WSL cap, RG-smoke passed with the real SQL Workbench API, and browser walkthrough bancada-app-database passed 40/40 on the served panel. PostgreSQL and legacy MySQL opened; test table created after initial access, write refusal, reauthentication, persisted grid edit, and lock worked. Core smoke verified stopped state, no new listener or resident process, and no Workbench password in the core/database journals or process arguments. Browser used the local marketplace simulator at aioson-marketplace:8080. Existing MySQL fixture was published via Do Play; all-channels coverage and production rollout remain separate planned evidence. Release build/install and the fresh migration matrix are being replayed.
+
+<!-- sha256:b529bc7fa840b1c272104802a1a66e7a847f30a46c639046aeba986c97c8a58b -->
+**2026-12-02T20:14:21.950Z** | @dev | _Agent Trail_
+
+Release gate technical dependency: RG-build reproduced the portal-builder failure at apps/portal/tailwind.config.ts importing ../panel/lib/skins.js while docker/vps/Dockerfile copied only apps/portal. Copied the existing skins.ts into the portal build context. Core/panel target builds and runtime tests already passed; rerunning release/migrate/boot/smoke sequentially within the 6 GB WSL/Docker limit.
+
+<!-- sha256:cfe59c7020c982ff973f020d1bf65b512ad7faf7465463320d6557c84a2a0438 -->
+**2026-12-02T20:37:13.258Z** | @dev | _Agent Trail_
+
+Phase 1 verified on clean Ubuntu 24.04: C1/C2 PASS; RG-build, RG-migrate (fresh MariaDB and PostgreSQL), RG-boot (clean six-step install), RG-smoke PASS. Installed db-probe with MySQL through Catalog via the simulator mounted from this checkout; published loja-pg through the Play API. Confirmed core and SSH reach, no published DB port, protected platform DB, password privacy, default privileges on a later table, stopped state and persisted grid edit. The browser walkthrough passed 40/40 against the clean served VPS. Raw release evidence under D:/WSL/vps-app-databases-evidence; browser report under features/vps-app-databases/browser. Debian 12 and Locaweb remain untested. Local WSL/Docker share a 6 GB limit with 4 GB swap on D:.

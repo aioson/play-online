@@ -31,6 +31,7 @@ async function getOwnerUserId(): Promise<string | null> {
 
 /** IF-bda-04 — what the card shows. Never a password, never a URL. */
 export interface AppDatabaseStatusView {
+  version?: string | null;
   /** bancos-gerenciados: `installed_server` — on a server the Play installed (PostgreSQL, or MySQL beside a PostgreSQL panel). */
   kind: 'play_server' | 'installed_server' | 'container' | 'external' | 'none';
   name?: string;

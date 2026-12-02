@@ -130,32 +130,7 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(6 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 3, 7. Read it for an earlier phase's evidence, verdict or decision.)_
-
-<!-- sha256:60942394efae48a40eedfa7835cad1119b928f93516d5387cf80efc31a0708ea -->
-**2026-12-02T19:41:55.136Z** | @dev | _Agent Trail_
-
-Phase 1 preflight: CAP-vad-reach / AC-vad-04 and AC-vad-05; Phase 1 also covers CAP-vad-catalog, CAP-vad-workbench-user and CAP-vad-workbench-session. Gate C PASS after revision revalidation. Shared prerequisites committed on main (f3c263a, 155edb0, 3715a44), paths clean. Initial write scripts/testing/vps-databases-bench.mjs only. Focused check node --check. Production smoke node scripts/testing/vps-databases-bench.mjs --scenario=reach against the installed Plain OS bench, with UFW, the real core, SSH forwarding and no DB port bindings; if reach fails, return OQ1 to owner before product edits.
-
-<!-- sha256:246abf48da974b886c50a9375bd0bf4730b8f0df51024dd59e820a7a2dcd3f05 -->
-**2026-12-02T19:46:04.088Z** | @dev | _Agent Trail_
-
-OQ1 passed on installed Ubuntu 24.04 Plain OS bench: node scripts/testing/vps-databases-bench.mjs --scenario=reach exit 0, all 9 checks passed on loja-pg, queue-probe (PG) and loja-mysql. Active UFW, core host networking, SSH forwarded PostgreSQL/MySQL handshake, zero published DB ports. Initial core boot retry resolved after platform DB came up. Debian 12 and Locaweb pending. OQ2: GENERATED ROOT PASSWORD marker present for loja-mysql in journald, checked without printing or persisting password. Reused local Docker Desktop Plain OS volumes for the initial proof.
-
-<!-- sha256:2025c38ec376c5f0e079cd4c9d1eb3ac4c0a63f19bf666ff7b7c96fa3f803809 -->
-**2026-12-02T20:10:55.004Z** | @dev | _Agent Trail_
-
-Phase 1 production slice verified on the installed Ubuntu bench: C1/C2 passed, the Linux core and panel Docker targets built under the 6 GB WSL cap, RG-smoke passed with the real SQL Workbench API, and browser walkthrough bancada-app-database passed 40/40 on the served panel. PostgreSQL and legacy MySQL opened; test table created after initial access, write refusal, reauthentication, persisted grid edit, and lock worked. Core smoke verified stopped state, no new listener or resident process, and no Workbench password in the core/database journals or process arguments. Browser used the local marketplace simulator at aioson-marketplace:8080. Existing MySQL fixture was published via Do Play; all-channels coverage and production rollout remain separate planned evidence. Release build/install and the fresh migration matrix are being replayed.
-
-<!-- sha256:b529bc7fa840b1c272104802a1a66e7a847f30a46c639046aeba986c97c8a58b -->
-**2026-12-02T20:14:21.950Z** | @dev | _Agent Trail_
-
-Release gate technical dependency: RG-build reproduced the portal-builder failure at apps/portal/tailwind.config.ts importing ../panel/lib/skins.js while docker/vps/Dockerfile copied only apps/portal. Copied the existing skins.ts into the portal build context. Core/panel target builds and runtime tests already passed; rerunning release/migrate/boot/smoke sequentially within the 6 GB WSL/Docker limit.
-
-<!-- sha256:cfe59c7020c982ff973f020d1bf65b512ad7faf7465463320d6557c84a2a0438 -->
-**2026-12-02T20:37:13.258Z** | @dev | _Agent Trail_
-
-Phase 1 verified on clean Ubuntu 24.04: C1/C2 PASS; RG-build, RG-migrate (fresh MariaDB and PostgreSQL), RG-boot (clean six-step install), RG-smoke PASS. Installed db-probe with MySQL through Catalog via the simulator mounted from this checkout; published loja-pg through the Play API. Confirmed core and SSH reach, no published DB port, protected platform DB, password privacy, default privileges on a later table, stopped state and persisted grid edit. The browser walkthrough passed 40/40 against the clean served VPS. Raw release evidence under D:/WSL/vps-app-databases-evidence; browser report under features/vps-app-databases/browser. Debian 12 and Locaweb remain untested. Local WSL/Docker share a 6 GB limit with 4 GB swap on D:.
+_(11 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 3, 7. Read it for an earlier phase's evidence, verdict or decision.)_
 
 <!-- sha256:dab35b457756ce7f4a38302b7c5ac595f6fe07ba319c9f8eb5696289edceed21 -->
 **2026-12-02T20:37:41.204Z** | @dev | _Agent Trail_
@@ -176,6 +151,26 @@ Fase 2. A regra RULE-vad-02 também se aplica ao editor de variáveis. Dois test
 **2026-12-02T21:37:26.561Z** | @dev | _Agent Trail_
 
 Fase 2 verificada na VPS Ubuntu 24.04 com imagens de produção locais. C1, C2, RG-migrate e RG-smoke passaram. A migração 0037 foi aplicada em MariaDB e PostgreSQL novos e a repetição ficou sem pendências. O cenário owner-split passou nas 34 verificações com PostgreSQL e MySQL pelos canais Play e Catálogo, incluindo migração, seed, escrita do app, papéis independentes, sigilo dos registros, leitura após rotação e exclusão da credencial na remoção. Repositório coberto nos testes de integração do ciclo Docker. No painel servido, credential passou 38/38. O autenticador de seis dígitos foi exercitado com código errado e certo, e a conta de simulação foi restaurada. Conferidos 33 eventos com ator e metadados sem credencial, o cabeçalho no-store e a privacidade dos dois relatórios de navegador. Suíte Linux final do core com 2268 testes aprovados e 47 ignorados. A suíte retorna erro por uma exceção no teste de socket de auth-service/restart-trigger, reproduzida isoladamente na base e9f03ee. Evidência bruta em D:/WSL/vps-app-databases-evidence/phase2.
+
+<!-- sha256:741bf2763d505b7449d7c7bac22e5b138a2463cd089bbd0b8445d3d1b099faff -->
+**2026-12-02T21:37:57.938Z** | @dev | _Agent Trail_
+
+Phase 2 closed; next: phase 3. Decisions not on disk: Commit local 3cf78fe na main. Na bancada de 6 GB, executar builds sequencialmente. A VPS Ubuntu está com as imagens da fase 2 e os dois apps legados loja-pg e db-probe. O simulador de Catálogo desta árvore usa http://aioson-vad-marketplace:8080. O túnel local temporário em 13003 foi encerrado. Ao conferir a suíte completa em Linux, usar fontes LF. A exceção do teste de restart-trigger também ocorre no commit anterior.
+
+<!-- sha256:b9af936754cd3ac8c935da053c2e846fe35cba18bd92c2bd875df1fe9e893052 -->
+**2026-12-02T21:40:39.985Z** | @dev | _Agent Trail_
+
+Phase 3 preflight. AC-vad-03/14/15/16/17/18/33, CAP-vad-copies et CAP-vad-removed-copies. Escopo da cápsula confirmado em operações, dumps, cartão, serviço de remoção, ações e Bancada. Verificar Vitest nos dois pacotes, integridade dos arquivos e permissões pela VPS Ubuntu e pelo painel servido. A medição adicional da Locaweb depende da identificação da VPS de teste.
+
+<!-- sha256:24ccd881805b55df941933bea305bcb8e04a07359a0ed7139804c611a18bcd25 -->
+**2026-12-02T22:03:05.463Z** | @dev | _Agent Trail_
+
+Fase 3. A bancada Ubuntu mostrou picos de RSS de 8596 KiB para pg_dump e 9700 KiB para mysqldump em três execuções por motor. A reserva inicial é de 32 MiB, e o espaço é medido no sistema de arquivos do destino real. C1, C2 e as regras passaram. Os arquivos baixados abriram com pg_restore --list e gunzip -t. A trava real de image_cleanup e um tmpfs isolado de 512 KiB provocaram as recusas sem deixar arquivos parciais. Foram baixadas as cópias de remoções pelo Play e pelo Catálogo e uma pasta histórica de oito dias. Os passeios servidos passaram em 21/21 e 26/26, com login real do dono e do coadministrador no simulador da bancada. A medição OQ6 na Locaweb continua pendente de acesso ao alvo de teste.
+
+<!-- sha256:9d3d13c5e26ae3c3c1233173f3782069170cd0f7f243460d729ada2debe082fe -->
+**2026-12-02T22:18:12.797Z** | @dev | _Agent Trail_
+
+Fase 3 verificada no fluxo de produção da bancada Ubuntu. O core (container-copies.ts, removed-copies.ts e download-grants.ts) e o painel (ManagedDatabaseCard, AppDatabaseCopies e RemovedCopiesList) entregam AC-vad-03/14/15/16/17/18/33. C1, C2 (301 testes do core e 82 do painel), RG-migrate e RG-smoke passaram. Foram 72 verificações no smoke e 21/21 e 26/26 passos de navegador com dono e coadministrador, nas imagens finais do core e do painel. O arquivo SQLite baixado abriu junto com store.db-wal e manteve o registro do seed. Conferidos Redis RDB, SQL do Catálogo, PostgreSQL com pg_restore e MySQL com gunzip, além de pasta histórica de oito dias. A auditoria registrou 19 downloads e duas exclusões, com ator e origem, e os tokens ficaram fora do journal do core e dos relatórios de navegador. A revisão de regras passou com avisos de tamanho, acoplamento e declarações herdadas, incluindo a configuração de porta já presente no antigo download numérico. Duas séries de três dumps na bancada deram máximos de 8716 KiB (PostgreSQL) e 9700 KiB (MySQL), base do limiar inicial de 32 MiB. A contraprova OQ6 continua pendente na VPS Locaweb de 1 GB por falta de alvo de teste identificado. O PRD declara essa medição não bloqueante. Evidências locais em D:/WSL/vps-app-databases-evidence/phase3.
 
 ## Revision Requests
 

@@ -94,6 +94,10 @@ describe('AC-pdvb-26 removing an app on the Docker engine', () => {
     const s = setup({ sqlite: true });
     const result = await s.removal.remove('loja', 'u');
     expect(result.backup_path).toMatch(/loja-[^\\/]+$/);
+    const metadata = JSON.parse(readFileSync(join(result.backup_path!, 'copy.json'), 'utf8'));
+    expect(metadata.slug).toBe('loja');
+    expect(metadata.files).toEqual(['database.sql', 'sqlite.tar']);
+    expect(Number.isFinite(Date.parse(metadata.createdAt))).toBe(true);
     expect(existsSync(join(result.backup_path!, 'database.sql'))).toBe(true);
     expect(existsSync(join(result.backup_path!, 'sqlite.tar'))).toBe(true);
     const copy = s.docker.calls.find((call) => call[0] === '>file' && call[1] === 'run');

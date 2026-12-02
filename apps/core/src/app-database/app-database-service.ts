@@ -1,3 +1,5 @@
+import type { ContainerCopies } from './container-copies.js';
+import { ContainerDatabase } from './container-database.js';
 import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -115,6 +117,7 @@ export interface AppDatabaseStatus {
   kind: AppDatabaseKind;
   name?: string;
   engine?: string;
+  version?: string | null;
   /** The host only — never a URL, never a password. */
   hostLabel?: string;
   /** The container record, for the removal of a database created before this feature. */
@@ -193,6 +196,7 @@ export interface AppDatabaseServiceDeps {
   installRoot?: string;
   /** Removes the container of a database created before this feature, on uninstall. */
   dockerRunner?: DockerCommandRunner;
+  containerCopies?: ContainerCopies;
   /**
    * bancos-gerenciados (CAP-bgr-dump, RULE-bgr-08): the dump before any removal and
    * for "Baixar dump". Without it (tests of other concerns) nothing is dumped.
@@ -717,6 +721,8 @@ export class AppDatabaseService {
   async dumpForApp(input: { slug: string; actorUserId: string }): Promise<DumpRecord | null | 'not_found'> {
     const app = await this.findApp(input.slug);
     if (!app) return 'not_found';
+    const row = await this.deps.prisma.appDatabase.findUnique({ where: { appId: app.id } });
+    if (row?.kind === 'container') return this.requireContainerCopies().create(app.slug, input.actorUserId, 'download');
     const [target] = await this.dumpTargets(app);
     if (!target) return null;
     return this.requireDumps().dumpDatabase({ ...target, appId: app.id, appSlug: app.slug, reason: 'download', actorUserId: input.actorUserId });
@@ -768,10 +774,19 @@ export class AppDatabaseService {
     return files;
   }
 
+  private requireContainerCopies() {
+    if (!this.deps.containerCopies) throw new Error('Container database copying is unavailable');
+    return this.deps.containerCopies;
+  }
+
   /** Each database of the app the Play keeps, with the credential its dump uses — in the order `status` follows. */
   private async dumpTargets(app: InstalledApp): Promise<Array<{ source: DumpSource; serverKey: string; origin: string }>> {
     const row = await this.deps.prisma.appDatabase.findUnique({ where: { appId: app.id } });
     if (row?.kind === 'external') return [];
+    if (row?.kind === 'container') {
+      const copies = this.requireContainerCopies();
+      return [await copies.target(await copies.ref(app.slug))];
+    }
     if (row?.kind === 'installed_server') {
       const key = serverKeyOf(row.engine);
       return [{ source: await this.requireServers().dumpSource(key, row.databaseName), serverKey: key, origin: 'installed_server' }];
@@ -962,8 +977,13 @@ export class AppDatabaseService {
   private async currentDatabase(
     app: InstalledApp,
     env: Record<string, string>,
-  ): Promise<Pick<AppDatabaseStatus, 'kind' | 'name' | 'engine' | 'hostLabel' | 'containerId' | 'channel' | 'workbenchKey'> | null> {
+  ): Promise<Pick<AppDatabaseStatus, 'kind' | 'name' | 'engine' | 'hostLabel' | 'containerId' | 'channel' | 'workbenchKey' | 'version'> | null> {
     const row = await this.deps.prisma.appDatabase.findUnique({ where: { appId: app.id } });
+    if (row?.kind === 'container') {
+      const version = this.deps.dockerRunner && (row.engine === 'postgresql' || row.engine === 'mysql')
+        ? (await new ContainerDatabase(this.deps.dockerRunner).metadata({ ...row, engine: row.engine, slug: app.slug })).version : null;
+      return { kind: 'container', name: row.databaseName, engine: row.engine, version, workbenchKey: `app:${app.slug}` };
+    }
     if (row) {
       return {
         kind: row.kind === 'external' ? 'external' : row.kind === 'installed_server' ? 'installed_server' : 'play_server',

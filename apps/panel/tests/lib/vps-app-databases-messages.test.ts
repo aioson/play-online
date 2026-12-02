@@ -18,7 +18,9 @@ describe('app database messages', () => {
     const brazilian = workbench('pt-BR');
     const english = workbench('en');
     expect(leaves(brazilian.appDatabases)).toEqual(leaves(english.appDatabases));
+    expect(leaves(brazilian.removedCopies)).toEqual(leaves(english.removedCopies));
     for (const messages of [brazilian, english]) {
+      for (const key of ['disk_low','memory_low','operation_busy','empty','stopped']) expect(messages.appDatabases.copies[key]).toBeTruthy();
       for (const key of ['tab', 'rotate', 'rotateHelp', 'legacyReason', 'reveal', 'adminWarning', 'once', 'copy', 'unmask']) {
         expect(messages.appDatabases.credential[key]).toBeTruthy();
       }

@@ -1,0 +1,110 @@
+{
+  "name": "copies",
+  "feature": "vps-app-databases",
+  "timeout": 60000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email",
+      "value_env": "VAD_BENCH_EMAIL"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value_env": "VAD_BENCH_PASSWORD",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "expect",
+      "url": "/^(?!.*\\/login).+$/"
+    },
+    {
+      "do": "goto",
+      "url": "/apps/loja-pg"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-database-card]",
+      "contains": "Banco do app (contêiner)",
+      "ac": "AC-vad-15"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-action=\"dump\"]",
+      "ac": "AC-vad-14",
+      "boundary": "POST /apps/loja-pg",
+      "note": "baixar-copia"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-database-action=\"workbench\"]"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-app-database-action=\"workbench\"]",
+      "note": "abrir-banco-pelo-app"
+    },
+    {
+      "do": "expect",
+      "url": "/workbench\\?db=app(%3A|:)loja-pg/i",
+      "ac": "AC-vad-15"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-section=\"copies\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-copies]"
+    },
+    {
+      "do": "expect",
+      "enabled": "role=button[name=\"Fazer cópia agora\"][exact]"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Fazer cópia agora\"][exact]",
+      "ac": "AC-vad-14",
+      "boundary": "POST /workbench",
+      "note": "fazer-copia"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-copies] li>>first",
+      "contains": "Manual",
+      "ac": "AC-vad-14"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-section=\"copies\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-copies] li>>first",
+      "contains": "Manual",
+      "ac": "AC-vad-14"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Baixar\"][exact]>>first",
+      "ac": "AC-vad-14",
+      "boundary": "POST /workbench",
+      "note": "baixar-copia"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-app-copies]"
+    }
+  ]
+}

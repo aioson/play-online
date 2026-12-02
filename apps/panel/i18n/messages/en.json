@@ -25,6 +25,7 @@
         "data": "Data",
         "background": "Background work"
       },
+      "removedCopies": "Removed app backups",
       "workbench": "Workbench",
       "serverView": "Server view",
       "redis": "Redis"
@@ -208,6 +209,7 @@
         },
         "location": {
           "play_server": "the Play's server",
+          "appContainer": "App database (container)",
           "container": "managed container",
           "external": "a connection the Play did not create, at {host}",
           "installed_server": "this Play's {engine}"
@@ -283,6 +285,7 @@
           "pendingTitle": "{count, plural, one {Pending:} other {Pending:}}",
           "nonePending": "No pending migrations"
         },
+        "copyCta": "Download backup",
         "dumpCta": "Download dump",
         "registerCta": "Register to open in the workbench",
         "dumpFailure": {
@@ -380,7 +383,7 @@
       "warning": "This is destructive. The app's files, its runtime data and its record in the Play will be removed. Audit history is preserved.",
       "dockerBackup": "The app's databases (PostgreSQL, MySQL, Redis, and SQLite) are backed up before deletion.",
       "dockerFolders": "Other data folders are deleted without a backup.",
-      "dockerBackupLocation": "Backup folder on the VPS",
+      "dockerBackupLocation": "Removed app backups",
       "dockerDiskLow": "The VPS disk is full. Nothing was deleted. Free up space and try again.",
       "typePrompt": "Type",
       "typePromptSuffix": "to confirm:",
@@ -533,7 +536,7 @@
       }
     },
     "uninstallNotice": "{slug} uninstalled. Dumps written before deleting (the app database and Redis): {files} (7 days, in /opt/aioson/play-online/dumps).",
-    "uninstallBackupNotice": "{slug} uninstalled. Backup saved on the VPS at {path}.",
+    "uninstallBackupNotice": "{slug} was removed. Its backup files are in",
     "origin": {
       "play": "From Play",
       "marketplace": "Catalog",
@@ -2014,7 +2017,52 @@
   "workbench": {
     "title": "Workbench",
     "subtitle": "See and fix the data of this Play's apps. Every database opens protected; writing asks for the database name and a confirmation from whoever is in the panel.",
+    "removedCopies": {
+      "title": "Removed app backups",
+      "empty": "No removed app backups",
+      "download": "Download",
+      "downloadFile": "Download {name}",
+      "delete": "Delete",
+      "confirmTitle": "Delete the backup of {app}",
+      "warning": "This backup will be permanently deleted from the VPS.",
+      "typeName": "Enter the app name ({slug})",
+      "confirm": "Delete backup",
+      "cancel": "Cancel",
+      "failed": "Could not access the backup. Try again.",
+      "ownerOnly": "Only the panel owner can delete these backups. You can download them."
+    },
     "appDatabases": {
+      "copies": {
+        "tab": "Backups",
+        "create": "Back up now",
+        "download": "Download",
+        "working": "Backing up the database…",
+        "loading": "Loading backups…",
+        "empty": "No backups yet",
+        "stopped": "Start the app to create a new backup. Previous backups are available to download.",
+        "disk_low": "The backup needs {needed}. There is {available} available.",
+        "memory_low": "There is not enough free memory to back up the database.",
+        "operation_busy": "Wait for the current operation ({operation}) to finish.",
+        "database_unavailable": "The database is unavailable.",
+        "failed": "Could not complete the request. Try again.",
+        "operations": {
+          "publish": "publishing",
+          "update": "Play update",
+          "remove": "removal",
+          "install": "installation",
+          "app_update": "app update",
+          "image_cleanup": "image cleanup",
+          "copy": "backup",
+          "restore": "restore"
+        },
+        "reasons": {
+          "manual": "Manual",
+          "download": "Download",
+          "before_restore": "Before restore",
+          "uninstall_app": "Before uninstall",
+          "drop_database": "Before database removal"
+        }
+      },
       "credential": {
         "tab": "Credential",
         "workbenchTitle": "Workbench user",

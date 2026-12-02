@@ -1,3 +1,4 @@
+import { CopyRefused } from '../../app-database/container-copies.js';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
@@ -12,7 +13,53 @@ function access(ctx: Context) {
   return { service, actor };
 }
 
+async function installationOwner(ctx: Context, actor: string) {
+  if (!actor.startsWith('session:')) return false;
+  const session = await ctx.services.prisma.ownerSession.findFirst({
+    where: { sessionId: actor.slice(8), revokedAt: null, expiresAt: { gt: new Date() } }, select: { ownerUserId: true },
+  });
+  const installation = await ctx.services.prisma.installation.findFirst({ select: { ownerUserId: true } });
+  return !!session && session.ownerUserId === installation?.ownerUserId;
+}
+
+const copyId = z.string().min(1).max(128);
+function copies(ctx: Context) {
+  const service = ctx.services.appCopies;
+  if (!service) throw new TRPCError({ code: 'NOT_FOUND' });
+  return service;
+}
+function removed(ctx: Context) {
+  const service = ctx.services.removedCopies;
+  if (!service) throw new TRPCError({ code: 'NOT_FOUND' });
+  return service;
+}
 export const appContainerDatabasesRouter = router({
+  listCopies: protectedProcedure.input(target).query(({ ctx, input }) => {
+    requireActorUserId(ctx);
+    return copies(ctx).list(input.databaseKey.slice(4));
+  }),
+  createCopy: protectedProcedure.input(target).mutation(async ({ ctx, input }) => {
+    const actor = requireActorUserId(ctx);
+    try {
+      const record = await copies(ctx).create(input.databaseKey.slice(4), actor);
+      return { ok: true as const, id: record.id };
+    } catch (err) {
+      if (err instanceof CopyRefused) return { ok: false as const, ...err.refusal };
+      throw err;
+    }
+  }),
+  copyLink: protectedProcedure.input(target.extend({ id: copyId })).mutation(({ ctx, input }) =>
+    copies(ctx).link(input.databaseKey.slice(4), input.id, requireActorUserId(ctx))),
+  listRemoved: protectedProcedure.query(async ({ ctx }) => {
+    const actor = requireActorUserId(ctx);
+    return { entries: await removed(ctx).list(), isOwner: await installationOwner(ctx, actor) };
+  }),
+  removedLink: protectedProcedure.input(z.object({ id: copyId, name: z.string().max(132) }).strict()).mutation(({ ctx, input }) =>
+    removed(ctx).link(input.id, input.name, requireActorUserId(ctx))),
+  deleteRemoved: protectedProcedure.input(z.object({ id: copyId, typedName: z.string().max(255) }).strict()).mutation(async ({ ctx, input }) => {
+    const actor = requireActorUserId(ctx);
+    return removed(ctx).delete(input.id, input.typedName, actor, await installationOwner(ctx, actor));
+  }),
   revealAppCredential: protectedProcedure.input(target).mutation(({ ctx, input }) => {
     const { service, actor } = access(ctx);
     return service.reveal(input.databaseKey, actor);

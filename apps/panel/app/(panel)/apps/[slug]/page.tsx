@@ -83,7 +83,7 @@ export default async function AppDetailPage({
 
   if (!app) notFound();
 
-  const backupRoot = app.installSource === 'play' ? await queryCall<string | null>('apps.uninstallBackupRoot', { slug }) : null;
+  const backupRoot = await queryCall<string | null>('apps.uninstallBackupRoot', { slug });
   const deployHistory = app.installSource === 'github'
     ? await prisma.deployLog.findMany({
         where: { appId: app.id },

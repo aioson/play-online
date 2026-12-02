@@ -80,9 +80,9 @@ export function navGroupLabelKey(group: NavGroupKey): string {
  */
 export function navItemsFor(
   config: ChannelConfig,
-  options: { llmAdmin?: boolean } = {},
+  options: { llmAdmin?: boolean; docker?: boolean } = {},
 ): readonly NavItem[] {
-  const base = config.repositoryEnabled
+  const channels = config.repositoryEnabled
     ? NAV_ITEMS
     : NAV_ITEMS.filter((item) => item.href !== PUBLISH_CHANNELS.repository);
 
@@ -91,6 +91,8 @@ export function navItemsFor(
   // cliente ela nao existe, e a rota tambem nao (a pagina responde 404).
   // A entrada fica no bloco de topo, antes dos grupos: no fim da lista ela
   // cairia sob o título "Trabalho de fundo".
+  const base = options.docker ? channels.flatMap(item => item.href === '/workbench'
+    ? [item, { href: '/workbench/removed', labelKey: 'removedCopies', icon: 'database' as const, group: 'data' as const }] : [item]) : channels;
   if (!options.llmAdmin) return base;
   const firstGrouped = base.findIndex((item) => item.group !== undefined);
   const at = firstGrouped === -1 ? base.length : firstGrouped;

@@ -46,7 +46,7 @@ export default async function PanelLayout({ children }: { children: ReactNode })
   const llmAdmin = await isLlmAdminEnabled();
 
   return (
-    <NavItemsProvider items={navItemsFor(channelConfig, { llmAdmin })}>
+    <NavItemsProvider items={navItemsFor(channelConfig, { llmAdmin, docker: process.env.AIOSON_RUNTIME_ENGINE === 'docker' })}>
       <ShellLayout
         topbar={{
           hostname: installation.vpsHostname,

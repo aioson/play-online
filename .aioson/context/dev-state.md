@@ -14,7 +14,7 @@ open_fronts: 3
 
 | Front | Kind | Phase | Updated | Next step | Own state |
 |---|---|---|---|---|---|
-| vps-app-databases | feature | 2 | 2026-12-02 | Fase 2 verificada. Fase 3 começa pelas cópias do banco de apps em contêiner, pela lista de cópias de apps removidos e pelo acesso à Bancada a partir do cartão … | .aioson/context/features/vps-app-databases/dev-state.md |
+| vps-app-databases | feature | 3 | 2026-12-02 | Fase 3 verificada na bancada. Na fase 4, implementar a API do túnel para acesso e cópias e conferir o contrato com o aioson-play. A OQ6 mantém a medição comple… | .aioson/context/features/vps-app-databases/dev-state.md |
 | canal-repositorio | feature | 3 | 2026-12-02 | Rodar no PowerShell: wsl -d aioson-crp-validation -u root -- bash /mnt/d/WSL/aioson-crp-validation/rerun2-harness-snap.sh. Última rodada completa: 3/4 (só RG-m… | .aioson/context/features/canal-repositorio/dev-state.md |
 | play-desktop-vps-bridge | feature | 7 | 2026-12-01 | Validar AC-pdvb-38 no webview do Play Desktop com hostname distinto por VPS (OBS-32c690) e AC-pdvb-39 com certificado público em domínio de teste. Depois confe… | .aioson/context/features/play-desktop-vps-bridge/dev-state.md |
 

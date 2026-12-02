@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { AppDatabaseCopies } from './AppDatabaseCopies.js';
 import { AppDatabaseCredential } from './AppDatabaseCredential.js';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -114,7 +115,7 @@ function Workspace({ bench }: { bench: ReturnType<typeof useWorkbench> }) {
 
 function AppWorkspace({ database, bench }: { database: CatalogDatabaseView; bench: ReturnType<typeof useWorkbench> }) {
   const t = useTranslations('workbench.appDatabases');
-  const [section, setSection] = useState<'query' | 'credential'>('query');
+  const [section, setSection] = useState<'query' | 'copies' | 'credential'>('query');
   const access = bench.tree.tables[database.key];
   const unavailable = access?.status === 'unavailable' ? access.reason : undefined;
   const state = access?.status === 'ready' ? 'ready'
@@ -131,13 +132,13 @@ function AppWorkspace({ database, bench }: { database: CatalogDatabaseView; benc
         <ReachStrip state={state} />
       </header>
       <div className="flex gap-3 border-b border-border px-4 pt-2">
-        {(['query', 'credential'] as const).map((tab) => <button type="button" key={tab} data-workbench-section={tab}
+        {(['query', 'copies', 'credential'] as const).map((tab) => <button type="button" key={tab} data-workbench-section={tab}
           aria-pressed={section === tab} onClick={() => setSection(tab)}
           className={`border-b-2 px-1 py-2 text-sm font-semibold ${section === tab ? 'border-product text-fg' : 'border-transparent text-muted'}`}>
-          {t(tab === 'query' ? 'query' : 'credential.tab')}
+          {t(tab === 'query' ? 'query' : tab === 'copies' ? 'copies.tab' : 'credential.tab')}
         </button>)}
       </div>
-      {section === 'credential' ? <AppDatabaseCredential database={database} running={state === 'ready'} /> : state === 'ready' ? <QueryWorkspace bench={bench} database={database} /> : (
+      {section === 'copies' ? <AppDatabaseCopies databaseKey={database.key} running={state === 'ready'} /> : section === 'credential' ? <AppDatabaseCredential database={database} running={state === 'ready'} /> : state === 'ready' ? <QueryWorkspace bench={bench} database={database} /> : (
         <AppDatabaseAccessState state={state} app={details.app} failed={unavailable === 'access_failed'} onRetry={() => void bench.openDatabase(database.key, false)} />
       )}
     </>

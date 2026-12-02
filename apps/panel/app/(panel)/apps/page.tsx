@@ -69,7 +69,7 @@ export default async function AppsPage({ searchParams }: { searchParams?: Promis
 
         {notice && (
           <p className="break-words rounded-sm border border-border bg-card px-4 py-3 text-sm" role="status" data-uninstall-notice>
-            {'backupPath' in notice ? t('uninstallBackupNotice', { slug: notice.slug, path: notice.backupPath }) : t('uninstallNotice', { slug: notice.slug, files: notice.files.join(', ') })}
+            {'removedCopy' in notice ? <>{t('uninstallBackupNotice', { slug: notice.slug })} <Link className="underline" href="/workbench/removed">{t('uninstall.dockerBackupLocation')}</Link></> : t('uninstallNotice', { slug: notice.slug, files: notice.files.join(', ') })}
           </p>
         )}
 

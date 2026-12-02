@@ -17,7 +17,7 @@ import type { PlayErrorCode } from '@aioson-play-online/shared';
 // wait for it. An operation the core was running when it went down is closed
 // `failed` at the next boot, and its lock released: nobody else will finish it.
 
-export type OperationKind = 'publish' | 'update' | 'remove' | 'install' | 'app_update' | 'image_cleanup';
+export type OperationKind = 'publish' | 'update' | 'remove' | 'install' | 'app_update' | 'image_cleanup' | 'copy' | 'restore';
 export type OperationState = 'running' | 'succeeded' | 'failed';
 export type StepState = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 /** Who runs it: the core, or the host's updater while the core is swapped. */

@@ -1,5 +1,5 @@
 import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import type { PrismaClient } from '@prisma/client';
 import type { PlayErrorCode } from '@aioson-play-online/shared';
@@ -65,6 +65,7 @@ export class AppRemoval {
         select: {
           id: true,
           slug: true,
+          manifestSnapshot: true,
           appDatabase: { select: { engine: true, databaseName: true, kind: true } },
           appRedis: { select: { kind: true } },
           domains: { where: { removedAt: null }, select: { hostname: true } },
@@ -90,7 +91,7 @@ export class AppRemoval {
         const redis = app.appRedis?.kind === 'external' ? null : app.appRedis;
         if (database || redis || data.sqlite) {
           await mkdir(this.backupRoot, { recursive: true, mode: 0o700 });
-          folder = await mkdtemp(join(this.backupRoot, `${app.slug}-`));
+          folder = await mkdtemp(join(this.backupRoot, `.pending-${app.slug}-`));
           if (database) files.push(await this.dumpDatabase(names.database, database, folder));
           if (redis) files.push(await this.copyRedis(names.redis, folder));
           if (data.sqlite) {
@@ -98,7 +99,19 @@ export class AppRemoval {
             if (file) files.push(file);
           }
         }
-        backupPath = files.length === 0 ? null : files.length === 1 ? files[0]! : folder!;
+        if (folder && files.length) {
+          const snapshot = app.manifestSnapshot as { name?: unknown } | null;
+          const label = typeof snapshot?.name === 'string' ? snapshot.name : app.slug;
+          await writeFile(join(folder, 'copy.json'), JSON.stringify({ slug: app.slug, label,
+            createdAt: new Date().toISOString(), files: files.map(file => basename(file)) }), { mode: 0o600, flush: true });
+          const published = join(this.backupRoot, basename(folder).slice('.pending-'.length));
+          await rename(folder, published);
+          folder = published;
+          backupPath = files.length === 1 ? join(folder, basename(files[0]!)) : folder;
+        } else {
+          if (folder) await rm(folder, { recursive: true, force: true });
+          backupPath = null;
+        }
         await mkdir(state, { recursive: true });
         const temporary = `${receipt}.${op.id}.tmp`;
         try {

@@ -19,6 +19,18 @@ export function credentialDetails(ref: ContainerDatabaseRef) {
   };
 }
 
+export async function readContainerLogin(ref: Omit<ContainerDatabaseRef, 'appId'> & { installDir: string }) {
+  const file = await readEnvFile(join(ref.installDir, '.env'));
+  const url = file?.values.DATABASE_URL ?? '';
+  const parsed = parseUrl(url);
+  if (!url.startsWith(ref.engine + '://') || !parsed?.password || parsed.user !== ref.username
+    || parsed.user === ref.adminUsername || parsed.host !== appResourceNames(ref.slug).database
+    || parsed.port !== (ref.engine === 'mysql' ? 3306 : 5432) || parsed.database !== ref.databaseName) {
+    throw new Error('credential_invalid');
+  }
+  return parsed;
+}
+
 export class AppCredential {
   constructor(
     private readonly catalog: Pick<DatabaseCatalog, 'find'>,
@@ -44,14 +56,7 @@ export class AppCredential {
   async reveal(key: string, actor: string) {
     const ref = await this.database(key);
     try {
-      const file = await readEnvFile(join(ref.installDir, '.env'));
-      const url = file?.values.DATABASE_URL ?? '';
-      const parsed = parseUrl(url);
-      if (!url.startsWith(ref.engine + '://') || !parsed?.password || parsed.user !== ref.username
-        || parsed.user === ref.adminUsername || parsed.host !== appResourceNames(ref.slug).database
-        || parsed.port !== (ref.engine === 'mysql' ? 3306 : 5432) || parsed.database !== ref.databaseName) {
-        throw new Error('credential_invalid');
-      }
+      const parsed = await readContainerLogin(ref);
       this.record(ref, actor, 'db_credential_reveal', 'success');
       return { user: parsed.user, password: parsed.password, database: parsed.database, administrator: credentialDetails(ref).administrator };
     } catch {

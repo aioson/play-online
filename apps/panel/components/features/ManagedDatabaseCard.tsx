@@ -21,6 +21,8 @@ import {
 } from '../../lib/database-actions.js';
 import { dbServerJobAction, type JobViewModel } from '../../lib/db-server-actions.js';
 import { ApplyMigrationsDialog, ConnectExternalDialog, CreateDatabaseDialog, RemoveContainerDialog } from './AppDatabaseDialogs.js';
+import { createAppCopy, copyDownloadUrl } from '../../lib/app-container-db-actions.js';
+import { useCopyMessages } from './workbench/AppDatabaseCopies.js';
 import { jobRunning } from './services/server-labels.js';
 import { ServerInstallProgress } from './services/ServerInstallProgress.js';
 import { DatabaseConnectionField, useConnectionTest } from './wizard/DatabaseConnectionField.js';
@@ -111,7 +113,8 @@ export function outcomeText(
   return { tone: 'error', text: t('failure.failed') };
 }
 
-function useAppDatabaseCard(appSlug: string, runningInstall: JobViewModel | null) {
+function useAppDatabaseCard(appSlug: string, runningInstall: JobViewModel | null, containerKey?: string) {
+  const copyMessages = useCopyMessages();
   const t = useTranslations('apps.detail.database');
   const tWizard = useTranslations('wizard');
   const router = useRouter();
@@ -172,6 +175,14 @@ function useAppDatabaseCard(appSlug: string, runningInstall: JobViewModel | null
     setOutcome(null);
     setBusy('dump');
     startTransition(async () => {
+      if (containerKey) {
+        const copy = await createAppCopy(containerKey);
+        setBusy(null);
+        if (!copy.ok) { setOutcome({ tone: 'error', text: copyMessages.failure(copy) }); return; }
+        const url = await copyDownloadUrl({ databaseKey: containerKey, id: copy.id });
+        if (url) window.location.assign(url); else setOutcome({ tone: 'error', text: copyMessages.t('failed') });
+        return;
+      }
       const result = await createAppDumpAction(appSlug);
       setBusy(null);
       if (!result.ok) {
@@ -225,7 +236,7 @@ function useAppDatabaseCard(appSlug: string, runningInstall: JobViewModel | null
 
 export function ManagedDatabaseCard({ appSlug, status }: ManagedDatabaseCardProps) {
   const t = useTranslations('apps.detail.database');
-  const card = useAppDatabaseCard(appSlug, status?.serverJob ?? null);
+  const card = useAppDatabaseCard(appSlug, status?.serverJob ?? null, status?.kind === 'container' && !status.containerId ? status.workbenchKey : undefined);
   const tested = card.connection.state.kind === 'ok' ? card.connection.state : null;
 
   return (
@@ -412,7 +423,7 @@ function DatabaseDetails({
       : status.kind === 'installed_server'
         ? t('location.installed_server', { engine: tWizard(engineLabelKey(status.engine)) })
         : status.kind === 'container'
-        ? t('location.container')
+        ? t(status.containerId ? 'location.container' : 'location.appContainer')
         : t('location.external', { host: status.hostLabel ?? '?' });
   // RULE-bgr-02: the Play keeps (and dumps) its own databases and the containers;
   // a connection it never recorded only gets the offer to register it.
@@ -423,7 +434,7 @@ function DatabaseDetails({
     <div className="space-y-4">
       <dl className="space-y-1.5 text-sm">
         <DetailRow label={t('fields.name')} value={status.name ?? '?'} mono />
-        <DetailRow label={t('fields.engine')} value={tWizard(engineLabelKey(status.engine))} />
+        <DetailRow label={t('fields.engine')} value={[tWizard(engineLabelKey(status.engine)), status.version].filter(Boolean).join(' ')} />
         <DetailRow label={t('fields.location')} value={location} />
         {status.hasMigrations && <DetailRow label={t('fields.migrations')} value={migrationsSummary(status, t)} />}
       </dl>
@@ -448,7 +459,7 @@ function DatabaseDetails({
         {kept && (
           <Button size="sm" variant="secondary" onClick={onDump} disabled={busy} className="gap-1.5" data-app-database-action="dump">
             <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('dumpCta')}
+            {t(status.kind === 'container' && !status.containerId ? 'copyCta' : 'dumpCta')}
           </Button>
         )}
         {status.hasMigrations && <ApplyButton status={status} busy={busy} onApply={onApply} />}

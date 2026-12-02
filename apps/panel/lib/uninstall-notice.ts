@@ -15,7 +15,7 @@ function isBackupPath(path: string): boolean {
 /** Where the uninstall goes when it is done. */
 export function afterUninstallHref(slug: string, dumpFiles: readonly string[] | undefined, backupPath?: string | null): string {
   if (backupPath && isBackupPath(backupPath)) {
-    return `/apps?uninstalled=${encodeURIComponent(slug)}&backup=${encodeURIComponent(backupPath)}`;
+    return `/apps?uninstalled=${encodeURIComponent(slug)}&backup=removed`;
   }
   if (!dumpFiles?.length) return '/apps';
   return `/apps?uninstalled=${encodeURIComponent(slug)}&dump=${encodeURIComponent(dumpFiles.join(','))}`;
@@ -28,10 +28,10 @@ export interface UninstallNoticeParams {
   backup?: string;
 }
 
-export function uninstallNotice(params: UninstallNoticeParams): { slug: string; files: string[] } | { slug: string; backupPath: string } | null {
+export function uninstallNotice(params: UninstallNoticeParams): { slug: string; files: string[] } | { slug: string; removedCopy: true } | null {
   const slug = params.uninstalled ?? '';
   if (!SLUG.test(slug)) return null;
-  if (typeof params.backup === 'string' && isBackupPath(params.backup)) return { slug, backupPath: params.backup };
+  if (typeof params.backup === 'string' && (params.backup === 'removed' || isBackupPath(params.backup))) return { slug, removedCopy: true };
   const files = typeof params.dump === 'string' ? params.dump.split(',').filter((file) => DUMP_FILE.test(file)) : [];
   return files.length > 0 ? { slug, files } : null;
 }

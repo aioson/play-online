@@ -336,3 +336,16 @@ describe('the server of the app engine — AC-bgr-26 to AC-bgr-29', () => {
     expect(servers.up.has('postgresql')).toBe(true);
   });
 });
+
+it('AC-vad-14 routes a managed app dump to the serialized container copy and never to the platform provisioner', async () => {
+  const create = vi.fn().mockResolvedValue({ id: '7', file: 'shop.dump' });
+  const dumpDatabase = vi.fn();
+  const deps = { provisioner: { playTarget: () => null }, containerCopies: { create }, dumps: { dumpDatabase }, prisma: {
+    app: { findUnique: async () => ({ id: 1n, slug: 'shop', installDir: '/shop', ports: [], repositoryDatabase: null }) },
+    appDatabase: { findUnique: async () => ({ kind: 'container' }) },
+  } } as unknown as ConstructorParameters<typeof AppDatabaseService>[0];
+  const service = new AppDatabaseService(deps);
+  await expect(service.dumpForApp({ slug: 'shop', actorUserId: 'user' })).resolves.toMatchObject({ file: 'shop.dump' });
+  expect(create).toHaveBeenCalledWith('shop', 'user', 'download');
+  expect(dumpDatabase).not.toHaveBeenCalled();
+});

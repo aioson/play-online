@@ -47,15 +47,16 @@ const PLAY_SERVER: AppDatabaseStatusView = {
   hasMigrations: true,
 };
 
-it('AC-pdvb-26 names the backups and deleted folders and shows the returned path after removal', () => {
+it('AC-pdvb-26 names the backups and deleted folders and links to the removed copies after removal (AC-vad-17)', () => {
   const backupRoot = '/srv/play/backups';
   const html = renderToStaticMarkup(createElement(UninstallConfirm, { slug: 'db-probe', database: null, backupRoot }));
   expect(text(html)).toContain('PostgreSQL, MySQL, Redis e SQLite');
   expect(text(html)).toContain('As outras pastas de dados são apagadas sem cópia.');
-  expect(text(html)).toContain(backupRoot);
+  expect(html).toContain('href="/workbench/removed"');
+  expect(text(html)).not.toContain(backupRoot);
   const backupPath = `${backupRoot}/db-probe-r42/sqlite.tar`;
   const href = new URL(afterUninstallHref('db-probe', undefined, backupPath), 'http://localhost');
-  expect(uninstallNotice(Object.fromEntries(href.searchParams))).toEqual({ slug: 'db-probe', backupPath });
+  expect(uninstallNotice(Object.fromEntries(href.searchParams))).toEqual({ slug: 'db-probe', removedCopy: true });
   expect(uninstallNotice({ uninstalled: 'db-probe', backup: '/srv/../etc' })).toBeNull();
 });
 

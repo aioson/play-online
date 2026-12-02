@@ -1,3 +1,6 @@
+import { ContainerCopies } from '../app-database/container-copies.js';
+import { RemovedCopies } from '../app-database/removed-copies.js';
+import { DownloadGrants } from '../dumps/download-grants.js';
 import { join } from 'node:path';
 import type { AppRuntimeClient } from '../app-runtime/client.js';
 import { RepositorySource } from '../app-runtime/repository-source.js';
@@ -255,6 +258,8 @@ export interface AppServices {
    * the app page and the uninstall. The same instance everywhere.
    */
   appDatabases: AppDatabaseService;
+  appCopies?: ContainerCopies | null;
+  removedCopies?: RemovedCopies | null;
   /** bancos-gerenciados (CAP-bgr-redis-app): the app's own Redis. */
   appRedis: AppRedisService;
   dockerInstallDatabase?: ReturnType<DockerLifecycleBacking['database']>;
@@ -455,20 +460,6 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   // bancos-gerenciados (CAP-bgr-servidores, CAP-bgr-assistente-instala): the
   // servers the Play installs, which the app database also uses.
   const dbServers = buildDbServers({ prisma: opts.prisma, audit, dumps, playServer, playDatabaseUrl });
-  const appDatabases = new AppDatabaseService({
-    runtime: opts.runtime,
-    servers: managedServersOf(dbServers),
-    prisma: opts.prisma,
-    provisioner: playServer,
-    audit,
-    dumps,
-    playDatabaseUrl,
-    envWriter,
-    pm2,
-    scripts,
-    installRoot: opts.installRoot,
-    dockerRunner,
-  });
   // bancos-gerenciados (CAP-bgr-redis-app): a user per app on the two Redis
   // servers the Play installs, or an external URL where it installs none.
   const appRedis = new AppRedisService({ prisma: opts.prisma, audit, servers: redisServersOf(dbServers), dumps });
@@ -491,6 +482,27 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
   };
 
   const playDesktop = buildPlayDesktopServices(opts, { audit, portAllocator, dockerRunner, caddy, lifecycleBackground, workerSupervisor });
+  const grants = new DownloadGrants(audit);
+  const appCopies = playDesktop.docker ? new ContainerCopies(opts.prisma, new ContainerDatabase(dockerRunner), dumps, playDesktop.docker.operations, playDesktop.host, grants) : null;
+  const removedCopies = playDesktop.docker ? new RemovedCopies(playDesktop.docker.removal.backupRoot, grants, audit) : null;
+  if (removedCopies && playDesktop.docker) {
+    holdVpsLock(playDesktop.docker.operations, removedCopies, [{ name: 'delete', kind: 'remove' }]);
+  }
+  const appDatabases = new AppDatabaseService({
+    runtime: opts.runtime,
+    servers: managedServersOf(dbServers),
+    prisma: opts.prisma,
+    provisioner: playServer,
+    audit,
+    dumps,
+    playDatabaseUrl,
+    envWriter,
+    pm2,
+    scripts,
+    installRoot: opts.installRoot,
+    dockerRunner,
+    ...(appCopies ? { containerCopies: appCopies } : {}),
+  });
   const dockerLifecycle = playDesktop.docker?.lifecycle;
   const dockerInstallDatabase = playDesktop.docker?.backing?.database(appDatabases);
   const dockerInstallRedis = playDesktop.docker?.backing?.redis(appRedis);
@@ -666,6 +678,8 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     prisma: opts.prisma,
     audit,
     retentionCron,
+    appCopies,
+    removedCopies,
     pm2,
     portAllocator,
     install,

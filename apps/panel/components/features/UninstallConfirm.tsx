@@ -147,7 +147,7 @@ export function UninstallConfirm({ slug, database, redis = null, backupRoot }: U
             <div className="mt-3 space-y-2 text-sm" data-uninstall-backup>
               <p>{t('dockerBackup')}</p>
               <p>{t('dockerFolders')}</p>
-              <p>{t('dockerBackupLocation')} <code className="break-all font-mono">{backupRoot}</code></p>
+              <a className="underline" href="/workbench/removed">{t('dockerBackupLocation')}</a>
             </div>
           )}
           {databaseLine && (

@@ -17,6 +17,7 @@ vi.mock('next-intl', async () => {
   const actual = await vi.importActual<typeof import('next-intl')>('next-intl');
   return {
     useLocale: () => 'pt-BR',
+    useFormatter: () => actual.createFormatter({ locale: 'pt-BR', timeZone: 'UTC' }),
     useTranslations: (namespace: string) =>
       actual.createTranslator({ locale: 'pt-BR', messages: messages as never, namespace: namespace as never }),
   };
@@ -414,4 +415,12 @@ describe('"Criar banco" on the server of the app engine (bancos-gerenciados, AC-
     expect(text(html)).toContain('Esta instância não instala servidores de banco, e este app usa PostgreSQL.');
     expect(html).toContain('data-app-database-action="connect"');
   });
+});
+
+it('AC-vad-14 AC-vad-15 opens the exact app database and offers its container backup', () => {
+  const html = card({ ...NONE, kind: 'container', name: 'db_probe', engine: 'postgresql', version: '16.4', workbenchKey: 'app:db-probe' });
+  expect(text(html)).toContain('Banco do app (contêiner)');
+  expect(text(html)).toContain('16.4');
+  expect(text(html)).toContain('Baixar cópia');
+  expect(html).toContain('/workbench?db=app%3Adb-probe');
 });
