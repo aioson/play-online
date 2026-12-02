@@ -125,6 +125,7 @@ function who(ctx: Context): { sessionKey: string; actorUserId: string } {
 function serializeCatalog(catalog: WorkbenchCatalog, unlocked: Map<string, Date>) {
   return {
     hiddenSystem: catalog.hiddenSystem,
+    ...(catalog.platformReason ? { platformReason: catalog.platformReason } : {}),
     origins: catalog.origins.map((origin) => ({
       kind: origin.kind,
       ...(origin.engine ? { engine: origin.engine } : {}),
@@ -142,6 +143,8 @@ function serializeDatabase(database: CatalogDatabase, until: Date | undefined) {
     origin: database.origin,
     engine: database.engine,
     appSlug: database.appSlug,
+    ...(database.appLabel ? { appLabel: database.appLabel } : {}),
+    ...(database.containerStatus ?? {}),
     ...(database.host ? { host: database.host } : {}),
     write: until ? { state: 'unlocked' as const, until: until.toISOString() } : { state: 'protected' as const },
   };

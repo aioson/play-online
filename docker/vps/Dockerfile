@@ -65,6 +65,7 @@ RUN set -eu; \
 # The portal builds apart: the core and panel images never wait for it.
 FROM builder AS portal-builder
 COPY apps/portal apps/portal
+COPY apps/panel/lib/skins.ts apps/panel/lib/skins.ts
 RUN set -eu; \
     pnpm --filter @aioson-play-online/portal build; \
     standalone=apps/portal/.next/standalone/apps/portal; \

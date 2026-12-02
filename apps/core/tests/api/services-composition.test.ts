@@ -40,9 +40,10 @@ const noopDownloader: Downloader = {
  * while `caddyAdmin` is omitted. That is what lets the composition be asserted
  * without a database.
  */
-function composeServices(runtime?: AppRuntimeClient) {
+function composeServices(runtime?: AppRuntimeClient, runtimeEngine?: 'docker' | 'pm2') {
   return buildServices({
     runtime,
+    ...(runtimeEngine ? { runtimeEngine } : {}),
     prisma: {} as unknown as PrismaClient,
     pm2Client: {} as unknown as Pm2ClientLike,
     installRoot: '/opt/aioson/play-online',
@@ -50,6 +51,14 @@ function composeServices(runtime?: AppRuntimeClient) {
     extractor: noopExtractor,
   });
 }
+
+it('AC-vad-01: enables the app database catalog only in the Docker engine composition', () => {
+  const deps = (runtimeEngine: 'docker' | 'pm2') => (composeServices(undefined, runtimeEngine).sqlWorkbench.catalog as unknown as {
+    deps: { appContainers?: { metadata: unknown } };
+  }).deps;
+  expect(deps('docker').appContainers?.metadata).toBeTypeOf('function');
+  expect(deps('pm2').appContainers).toBeUndefined();
+});
 
 it('AC-CRP-09: all isolated lifecycle methods compose before the API can start', () => {
   const runtime = new AppRuntimeClient({ root: '/opt/aioson/play-online', resolveApp: async () => null });

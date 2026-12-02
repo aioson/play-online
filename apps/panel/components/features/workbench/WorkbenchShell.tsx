@@ -7,13 +7,15 @@ import { DatabaseZap, ListOrdered } from 'lucide-react';
 import { Button } from '../../ui/button.js';
 import { ToastProvider } from '../../ui/toast.js';
 import { DatabaseTree } from './DatabaseTree.js';
+import { ReachStrip, useAppDatabaseDetails } from './ReachStrip.js';
+import type { CatalogDatabaseView } from '../../../lib/workbench-actions.js';
 import { QueryTabs } from './QueryTabs.js';
 import { ReauthDialog } from './ReauthDialog.js';
 import { ResultGrid } from './ResultGrid.js';
 import { SavedQueriesDrawer } from './SavedQueriesDrawer.js';
 import { SaveQueryDialog } from './SaveQueryDialog.js';
 import { useWorkbench } from './useWorkbench.js';
-import { CatalogErrorState, ConnectingState, NoDatabasesState } from './WorkbenchStates.js';
+import { AppDatabaseAccessState, AppDatabaseEmptyState, CatalogErrorState, ConnectingState, NoDatabasesState } from './WorkbenchStates.js';
 import { ConfirmActionDialog, WriteConfirmDialog } from './WriteConfirmDialog.js';
 import { WriteSeal } from './WriteSeal.js';
 
@@ -36,27 +38,28 @@ export function WorkbenchShell({ initialDatabaseKey }: { initialDatabaseKey?: st
 function Workbench({ initialDatabaseKey }: { initialDatabaseKey?: string }) {
   const t = useTranslations('workbench');
   const bench = useWorkbench(initialDatabaseKey);
+  const appCatalog = bench.load.status === 'ready' && bench.load.catalog.platformReason === 'platform_protected';
 
   return (
     <div className="flex min-w-0 flex-col gap-4 @container" data-workbench>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 max-w-[76ch] flex-col gap-2">
           <h1 className="text-2xl font-semibold">{t('title')}</h1>
-          <p className="text-[13px] text-muted">{t('subtitle')}</p>
+          <p className="text-[13px] text-muted">{t(appCatalog ? 'appDatabases.subtitle' : 'subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" onClick={bench.saved.openDrawer} className="gap-2 max-[899px]:min-h-11" data-workbench-action="saved-queries">
             <ListOrdered className="h-4 w-4" aria-hidden="true" />
             {t('saved.drawerTitle')}
           </Button>
-          <Link
+          {!appCatalog && <Link
             href="/workbench/server"
             className="inline-flex h-9 items-center gap-2 rounded-sm border border-border-strong bg-card px-4 text-sm font-semibold hover:bg-card-hover max-[899px]:h-11"
             data-workbench-action="server-view"
           >
             <DatabaseZap className="h-4 w-4" aria-hidden="true" />
             {t('serverView')}
-          </Link>
+          </Link>}
         </div>
       </header>
 
@@ -93,7 +96,9 @@ function Workspace({ bench }: { bench: ReturnType<typeof useWorkbench> }) {
   const { load, activeTab, activeDatabase } = bench;
   if (load.status === 'loading') return <ConnectingState />;
   if (load.status === 'error') return <CatalogErrorState message={load.message} onRetry={() => void bench.reload()} />;
-  if (bench.databases.size === 0) return <NoDatabasesState />;
+  if (bench.databases.size === 0) return load.catalog.platformReason ? <AppDatabaseEmptyState /> : <NoDatabasesState />;
+  const selected = bench.databases.get(bench.tree.selectedKey ?? '');
+  if (selected?.origin === 'app_container') return <AppWorkspace database={selected} bench={bench} />;
   if (!activeTab || !activeDatabase) {
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-10 text-center" data-workbench-result="pick">
@@ -102,6 +107,39 @@ function Workspace({ bench }: { bench: ReturnType<typeof useWorkbench> }) {
       </div>
     );
   }
+  return <QueryWorkspace bench={bench} database={activeDatabase} />;
+}
+
+function AppWorkspace({ database, bench }: { database: CatalogDatabaseView; bench: ReturnType<typeof useWorkbench> }) {
+  const t = useTranslations('workbench.appDatabases');
+  const access = bench.tree.tables[database.key];
+  const unavailable = access?.status === 'unavailable' ? access.reason : undefined;
+  const state = access?.status === 'ready' ? 'ready'
+    : unavailable === 'database_stopped' || (!access && database.state === 'stopped') ? 'stopped'
+      : !access || access.status === 'loading' ? 'preparing' : 'unreachable';
+  const details = useAppDatabaseDetails(database);
+  return (
+    <>
+      <header className="space-y-3 border-b border-border p-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">{details.app} · {details.engine}</h2>
+          <p className="text-xs text-muted">{database.name} · {details.size} · {details.state}</p>
+        </div>
+        <ReachStrip state={state} />
+      </header>
+      <div className="border-b border-border px-4 pt-2">
+        <h3 className="w-fit border-b-2 border-product px-1 pb-2 text-sm font-semibold" data-workbench-section="query">{t('query')}</h3>
+      </div>
+      {state === 'ready' ? <QueryWorkspace bench={bench} database={database} /> : (
+        <AppDatabaseAccessState state={state} app={details.app} failed={unavailable === 'access_failed'} onRetry={() => void bench.openDatabase(database.key, false)} />
+      )}
+    </>
+  );
+}
+
+function QueryWorkspace({ bench, database: activeDatabase }: { bench: ReturnType<typeof useWorkbench>; database: CatalogDatabaseView }) {
+  const { activeTab, load } = bench;
+  if (load.status !== 'ready' || !activeTab || activeTab.databaseKey !== activeDatabase.key) return null;
   const seal = bench.seal.sealOf(activeDatabase.key);
   const run = bench.runs[activeTab.id];
   return (

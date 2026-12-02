@@ -1,0 +1,91 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:630667989cebc79da6e4c27f1f5b1fe397bcd0054b4ef37b9c735c716c6355a9",
+  "feature_slug": "vps-app-databases",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-vps-app-databases.md",
+    "sha256": "b9e6e0c936aa3012504889fd3b79e104666c6344b4294eb4b0235f8a16458775"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Revalidação em duas passagens da versão já revisada do PRD. O hash do contexto geral mudou. O PRD, o briefing, o relatório aplicado e os artefatos de protótipo têm os mesmos hashes do PASS anterior. A revisão de cobertura confirmou as 20 promessas, 12 capacidades, 34 critérios e 14 decisões aceitas. A revisão de execução conferiu os limites de contêiner, credencial, remoção, restauração e API no código atual. As questões OQ1 e OQ3 mantêm os pontos de decisão registrados.",
+  "findings": [
+    {
+      "id": "REVIEW-001",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "info",
+      "description": "O vínculo anterior perdeu validade por um novo hash no contexto geral do projeto.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/features/vps-app-databases/reviews/packets/sheldon-bc7e28b1e06ab5fe.json",
+          "detail": "O PRD e as outras quatro autoridades têm os mesmos hashes da geração atual."
+        },
+        {
+          "type": "command",
+          "command": "aioson verify:artifact . --kind=prd --slug=vps-app-databases",
+          "status": "passed",
+          "detail": "12 CAPs com encaixe no código, 34 ACs, 20 promessas cobertas e nenhum estado material ausente."
+        },
+        {
+          "type": "command",
+          "command": "aioson prototype:check . --feature=vps-app-databases --strict",
+          "status": "passed",
+          "detail": "25 de 25 interações cobertas."
+        },
+        {
+          "type": "command",
+          "command": "aioson verify:artifact . --kind=sources --slug=vps-app-databases",
+          "status": "passed",
+          "detail": "Duas fontes íntegras, 20 promessas e nenhum drift de aprovação. O arquivo aplicado contém 10 seleções únicas válidas e 4 recomendações aceitas."
+        }
+      ],
+      "impact": "O Gate C precisa de um vínculo sobre os bytes atuais.",
+      "recommendation": "Registrar a revisão para a geração atual e usar o plano aprovado.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "O tamanho do PRD limita a leitura pelo Jev e segue como aviso de consulta por seções."
+    },
+    {
+      "id": "REVIEW-002",
+      "lens": "failure-modes",
+      "status": "deferred",
+      "severity": "warning",
+      "description": "A execução precisa comprovar o acesso ao IP interno e a paridade do contrato entre os repositórios.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/sql-workbench/connection-resolver.ts",
+          "detail": "O mecanismo atual exige porta publicada para a referência legada de contêiner."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/docker/app-backing-services.ts",
+          "detail": "O mecanismo Docker monta o banco na rede do app e gera root aleatório no MySQL."
+        },
+        {
+          "type": "code",
+          "path": "apps/core/src/play-channel/apps-view.ts",
+          "detail": "O ciclo já para e religa workers, condição da restauração em AC-vad-19."
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-app-databases.md",
+          "detail": "OQ1 exige prova antes do código da primeira fase; OQ3 tem decisão do dono antes de fechar AC-vad-30 e publicar."
+        }
+      ],
+      "impact": "OQ1 determina se a escolha F1 funciona sem recriar contêineres. OQ3 condiciona o contrato de release.",
+      "recommendation": "Executar a prova prevista e conservar as condições de aceite do PRD.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Resultados de runtime e paridade entre repositórios pendentes de execução."
+    }
+  ],
+  "completed_at": "2026-12-02T19:40:47.040Z"
+}

@@ -52,6 +52,11 @@ function fakePrisma() {
 const ACTOR = 'session:owner-1';
 
 describe('saved queries (AC-bgr-13)', () => {
+  it('AC-vad-09: saves and reopens a query against an app container key', async () => {
+    const library = new SavedQueries(fakePrisma() as never);
+    await library.create({ name: 'Shop orders', databaseKey: 'app:shop', sql: 'SELECT * FROM orders', actorUserId: ACTOR });
+    expect(await library.list()).toEqual([expect.objectContaining({ databaseKey: 'app:shop', sql: 'SELECT * FROM orders' })]);
+  });
   it('creates, lists, updates, renames and removes a specific query', async () => {
     const prisma = fakePrisma();
     const library = new SavedQueries(prisma as never);

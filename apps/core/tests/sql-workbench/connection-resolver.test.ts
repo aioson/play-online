@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ConnectionResolver, CredentialUnavailableError } from '../../src/sql-workbench/connection-resolver.js';
 import type { CatalogDatabase } from '../../src/sql-workbench/database-catalog.js';
 import { systemObjectsFor } from '../../src/sql-workbench/system-objects.js';
+import type { ContainerDatabaseLocation } from '../../src/app-database/container-database.js';
 
 // bancos-gerenciados (RULE-bgr-26, AC-bgr-46) — every origin opens with a user
 // limited to its database; the panel's credential and an administrator's never
@@ -60,6 +61,26 @@ function appRecord(kind: 'play_server' | 'external', overrides: Partial<{ databa
 }
 
 const ENV_PATH = '/apps/db-probe/.env';
+
+it('AC-vad-12: distinguishes stopped and unreachable without touching credentials or leaking internal addresses', async () => {
+  const locate = vi.fn<() => Promise<ContainerDatabaseLocation>>()
+    .mockResolvedValueOnce({ state: 'stopped' })
+    .mockResolvedValueOnce({ state: 'unreachable' })
+    .mockResolvedValueOnce({ state: 'running', id: 'database-id', name: 'aioson-app-shop-db', address: '172.18.0.2', port: 5432 });
+  const credentialFor = vi.fn().mockRejectedValue(new Error('unexpected secret in driver detail'));
+  const resolver = new ConnectionResolver({
+    prisma: {} as never, playTarget: () => PLAY_TARGET, playUser: 'aioson', system: systemObjectsFor({ playDatabaseUrl: PLAY_URL }),
+    workbenchUsers: { credentialFor: vi.fn() }, appContainers: { databases: { locate }, users: { credentialFor } },
+  });
+  const entry: CatalogDatabase = {
+    key: 'app:shop', name: 'shop', origin: 'app_container', engine: 'postgresql', appSlug: 'shop', appId: 1n,
+    ref: { kind: 'app_container', appId: 1n, slug: 'shop', engine: 'postgresql', databaseName: 'shop', username: 'shop' },
+  };
+  await expect(resolver.resolve(entry)).rejects.toMatchObject({ reason: 'database_stopped' });
+  await expect(resolver.resolve(entry)).rejects.toMatchObject({ reason: 'database_unreachable' });
+  expect(credentialFor).not.toHaveBeenCalled();
+  await expect(resolver.resolve(entry)).rejects.toMatchObject({ reason: 'access_failed', message: 'The app database access could not be prepared' });
+});
 
 describe('the credential the workbench opens a database with (RULE-bgr-26, AC-bgr-46)', () => {
   it("an app database the Play created opens with the app's own user, from its .env", async () => {

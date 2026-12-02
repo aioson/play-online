@@ -281,6 +281,7 @@ export function useWorkbench(initialDatabaseKey?: string) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const appliedInitial = useRef(false);
+  const openRequest = useRef(0);
   const { runs, edits, seal, saved } = useWriteSide(databases, tabsRef, dispatch, setSelectedKey);
   const runTab = runs.run;
   const { tables: knownTables, loadTables } = tree;
@@ -306,6 +307,7 @@ export function useWorkbench(initialDatabaseKey?: string) {
     async (key: string, toggle: boolean) => {
       const database = databases.get(key);
       if (!database) return;
+      const request = ++openRequest.current;
       const wasSelected = selectedKey === key;
       setSelectedKey(key);
       setExpanded((current) => {
@@ -315,7 +317,8 @@ export function useWorkbench(initialDatabaseKey?: string) {
         return next;
       });
       const known = knownTables[key];
-      const list = known?.status === 'ready' ? known.tables : await loadTables(key);
+      const list = known?.status === 'ready' && database.origin !== 'app_container' ? known.tables : await loadTables(key);
+      if (request !== openRequest.current) return;
       const existing = tabForDatabase(tabsRef.current, key);
       if (existing) {
         dispatch({ type: 'select', id: existing.id });
@@ -337,7 +340,10 @@ export function useWorkbench(initialDatabaseKey?: string) {
       return;
     }
     const active = tabsRef.current.tabs.find((tab) => tab.id === tabsRef.current.activeId);
-    if (active && databases.has(active.databaseKey)) setSelectedKey(active.databaseKey);
+    if (active && databases.has(active.databaseKey)) {
+      if (databases.get(active.databaseKey)?.origin === 'app_container') void openDatabase(active.databaseKey, false);
+      else setSelectedKey(active.databaseKey);
+    }
   }, [catalog, hydrated, initialDatabaseKey, databases, openDatabase]);
 
   const activeTab = tabs.tabs.find((tab) => tab.id === tabs.activeId) ?? tabs.tabs[0];
@@ -366,6 +372,7 @@ export function useWorkbench(initialDatabaseKey?: string) {
       if (database) openTable(database, table);
     },
     selectTab: (id: string) => {
+      openRequest.current++;
       dispatch({ type: 'select', id });
       const tab = tabs.tabs.find((item) => item.id === id);
       if (tab) setSelectedKey(tab.databaseKey);

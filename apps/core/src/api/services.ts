@@ -66,6 +66,8 @@ import { ReleaseManifestReader } from '../maintenance/release-manifest.js';
 import type { PlayDesktopServices, PlayDockerServices } from './routers/play-desktop.js';
 import { AppImageBuilder } from '../docker/app-image.js';
 import { DockerBackingServices } from '../docker/app-backing-services.js';
+import { ContainerDatabase } from '../app-database/container-database.js';
+import { ContainerWorkbenchUsers } from '../app-database/container-workbench-users.js';
 import { DockerAppEngine } from '../docker/app-engine.js';
 import { DockerLifecycle } from '../docker/lifecycle.js';
 import { DockerImagePruner } from '../docker/image-prune.js';
@@ -631,7 +633,10 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     ...(opts.appRouteFetch ? { appRouteFetch: opts.appRouteFetch } : {}),
   });
 
-  const sqlWorkbench = buildSqlWorkbench({ prisma: opts.prisma, audit, playServer, playDatabaseUrl, drivers: opts.workbenchDrivers });
+  const sqlWorkbench = buildSqlWorkbench({
+    prisma: opts.prisma, audit, playServer, playDatabaseUrl, drivers: opts.workbenchDrivers,
+    ...(opts.runtimeEngine === 'docker' ? { dockerRunner } : {}),
+  });
 
   if (opts.runtime) {
     protectLifecycleServices(opts.runtime, { pm2, install, uninstall, restart, update, deploy, workerSupervisor, appDatabases });
@@ -870,17 +875,20 @@ function buildSqlWorkbench(opts: {
   playServer: PlayServerProvisioner;
   playDatabaseUrl: string | undefined;
   drivers?: { mysql: SqlDriver; postgresql: SqlDriver };
+  dockerRunner?: DockerCommandRunner;
 }): SqlWorkbenchServices {
   const system = systemObjectsFor({ playDatabaseUrl: opts.playDatabaseUrl ?? null });
   const playTarget = () => opts.playServer.playTarget();
   const adminEngine = playTarget()?.provider === 'postgresql' ? 'postgresql' : 'mysql';
   const playAdmin = () => prismaAdminClient(opts.prisma, adminEngine);
+  const appContainers = opts.dockerRunner ? new ContainerDatabase(opts.dockerRunner) : undefined;
   const catalog = new DatabaseCatalog({
     prisma: opts.prisma,
     playTarget,
     playEngine: async () => (await opts.playServer.checkPlayServerCapability()).engine,
     playAdmin,
     system,
+    ...(appContainers ? { appContainers } : {}),
   });
   const workbenchUsers = new WorkbenchUsers({
     prisma: opts.prisma,
@@ -897,6 +905,9 @@ function buildSqlWorkbench(opts: {
     playUser: playUserOf(opts.playDatabaseUrl),
     system,
     workbenchUsers,
+    ...(appContainers && opts.dockerRunner ? {
+      appContainers: { databases: appContainers, users: new ContainerWorkbenchUsers(opts.prisma, opts.dockerRunner) },
+    } : {}),
   });
   const grants = new WriteGrants({ prisma: opts.prisma });
   const runner = new QueryRunner({

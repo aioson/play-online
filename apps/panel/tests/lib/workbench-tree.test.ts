@@ -17,6 +17,7 @@ vi.mock('next-intl', async () => {
   const actual = await vi.importActual<typeof import('next-intl')>('next-intl');
   return {
     useLocale: () => 'pt-BR',
+    useFormatter: () => actual.createFormatter({ locale: 'pt-BR' }),
     useTranslations: (namespace: string) =>
       actual.createTranslator({ locale: 'pt-BR', messages: messages as never, namespace: namespace as never }),
   };
@@ -72,6 +73,24 @@ function render(overrides: Partial<DatabaseTreeProps> = {}): string {
 function text(html: string): string {
   return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 }
+
+it('AC-vad-01 and AC-vad-02: shows the app label, database status and protected platform explanation', () => {
+  const html = render({ catalog: {
+    platformReason: 'platform_protected', hiddenSystem: ['aioson_play_online'],
+    origins: [{ kind: 'app_container', databases: [{
+      key: 'app:shop', name: 'shop', origin: 'app_container', engine: 'postgresql', appSlug: 'shop', appLabel: 'Loja de teste',
+      state: 'running', version: '16.7', sizeBytes: 2 * 1024 * 1024, write: { state: 'protected' },
+    }] }],
+  } });
+  const visible = text(html);
+  expect(visible).toContain('Bancos dos apps');
+  expect(visible).toContain('Loja de teste');
+  expect(visible).toContain('PostgreSQL 16.7 · No ar');
+  expect(visible).toMatch(/2\s*MB/);
+  expect(visible).toContain('Por quê?');
+  expect(visible).toContain('Esse banco guarda os dados do painel e do Auth.');
+  expect(visible).not.toContain('aioson_play_online');
+});
 
 describe('the tree of origins (AC-bgr-01)', () => {
   it('groups databases under their origin: the Play server with engine and version, the container, the external connection', () => {

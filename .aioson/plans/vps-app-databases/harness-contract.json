@@ -1,0 +1,57 @@
+{
+  "feature": "vps-app-databases",
+  "contract_mode": "BALANCED",
+  "governor": {
+    "max_steps": 50,
+    "error_streak_limit": 5,
+    "cost_ceiling_tokens": null,
+    "max_runtime_minutes": null,
+    "max_changed_files": null,
+    "max_diff_lines": null
+  },
+  "forbidden_files": [],
+  "criteria": [
+    {
+      "id": "C1",
+      "description": "Build dos tipos compartilhados e checagem de tipos do core e do painel.",
+      "assertion": "All three commands exit 0",
+      "binary": true,
+      "verification": "pnpm --filter @aioson-play-online/shared build && pnpm --filter @aioson-play-online/core typecheck && pnpm --filter @aioson-play-online/panel typecheck"
+    },
+    {
+      "id": "C2",
+      "description": "Testes focados da Bancada, do catálogo Docker, da resolução de credenciais e do painel.",
+      "assertion": "Core and panel focused tests exit 0",
+      "binary": true,
+      "verification": "pnpm --filter ./apps/core exec vitest run tests/app-database/container-database.test.ts tests/app-database/container-workbench-users.test.ts tests/sql-workbench tests/api/services-composition.test.ts && pnpm --filter ./apps/panel exec vitest run tests/lib/workbench-tree.test.ts tests/lib/workbench-actions.test.ts tests/lib/app-container-workbench.test.ts tests/lib/vps-app-databases-messages.test.ts"
+    },
+    {
+      "id": "RG-build",
+      "description": "Monta o instalador e as imagens de produção da VPS da bancada.",
+      "assertion": "The release build publishes the images and validates the installer",
+      "binary": true,
+      "verification": "node scripts/testing/vps-bridge-bench.mjs --scenario=build"
+    },
+    {
+      "id": "RG-migrate",
+      "description": "A imagem do core aplica as migrações num MariaDB e num PostgreSQL novos.",
+      "assertion": "The migrate command succeeds on both platform databases",
+      "binary": true,
+      "verification": "node scripts/testing/vps-bridge-bench.mjs --scenario=migrate"
+    },
+    {
+      "id": "RG-boot",
+      "description": "Instala e sobe a VPS Docker na bancada Plain OS.",
+      "assertion": "The driven installation succeeds and exposes the expected entry points",
+      "binary": true,
+      "verification": "node scripts/testing/vps-bridge-bench.mjs --scenario=install"
+    },
+    {
+      "id": "RG-smoke",
+      "description": "Abre os bancos dos apps na Bancada e valida leitura, lacre de escrita, edição persistida e retomada.",
+      "assertion": "The database smoke proves the private path and server-side Workbench behavior",
+      "binary": true,
+      "verification": "node scripts/testing/vps-databases-bench.mjs --scenario=smoke"
+    }
+  ]
+}

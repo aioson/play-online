@@ -26,7 +26,7 @@ function fakePrisma(records: Records) {
     },
     appDatabase: {
       findMany: vi.fn(async () =>
-        records.appDatabases.map((row) => ({ ...row, app: { slug: appOf(row.appId)!.slug, installDir: appOf(row.appId)!.installDir } })),
+        records.appDatabases.map((row) => ({ ...row, app: appOf(row.appId) })),
       ),
       findUnique: vi.fn(async ({ where }: { where: { appId: bigint } }) => records.appDatabases.find((row) => row.appId === where.appId) ?? null),
     },
@@ -39,6 +39,29 @@ function fakePrisma(records: Records) {
     },
   };
 }
+
+it('AC-vad-01 and AC-vad-02: Docker groups app databases by app and omits the platform server', async () => {
+  const prisma = fakePrisma({
+    apps: [{ id: 1n, slug: 'shop', installDir: '/apps/shop', installSource: 'play', manifestSnapshot: { name: 'Shop' } }],
+    appDatabases: [{ appId: 1n, kind: 'container', engine: 'postgresql', databaseName: 'shop', username: 'shop', host: 'aioson-app-shop-db', port: 5432 }],
+    containers: [],
+  });
+  const playEngine = vi.fn();
+  const metadata = vi.fn(async () => ({ state: 'running' as const, version: '16.7', sizeBytes: 2048 }));
+  const catalog = new DatabaseCatalog({
+    prisma: prisma as never, playEngine, playTarget: () => PLAY_TARGET, playAdmin: vi.fn(),
+    system: systemObjectsFor({ playDatabaseUrl: PLAY_URL }), appContainers: { metadata },
+  });
+  const result = await catalog.list();
+  expect(result.platformReason).toBe('platform_protected');
+  expect(result.origins.map(({ kind }) => kind)).toEqual(['app_container']);
+  expect(result.origins[0]?.databases[0]).toMatchObject({
+    key: 'app:shop', appLabel: 'Shop', engine: 'postgresql', containerStatus: { state: 'running', version: '16.7', sizeBytes: 2048 },
+  });
+  await expect(catalog.find('app:shop')).resolves.toMatchObject({ origin: 'app_container', ref: { appId: 1n, slug: 'shop' } });
+  expect(playEngine).not.toHaveBeenCalled();
+  expect(metadata).toHaveBeenCalledTimes(1);
+});
 
 function catalogOver(records: Records) {
   const admin: ServerAdminClient = {

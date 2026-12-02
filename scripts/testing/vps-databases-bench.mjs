@@ -1,0 +1,353 @@
+#!/usr/bin/env node
+
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { isIPv4 } from 'node:net';
+import { parseArgs } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
+
+import { writePackages } from './play-packages.mjs';
+
+const VPS = 'aioson-plain-os';
+const DESKTOP = 'aioson-play-desktop';
+const DATABASE_PORTS = { postgresql: 5432, mysql: 3306 };
+
+function docker(args, input) {
+  return spawnSync('docker', args, { encoding: 'utf8', input, timeout: 30_000 });
+}
+
+function requireOutput(result, description) {
+  if (result.status !== 0) {
+    throw new Error(`${description} (exit ${result.status ?? result.error?.code ?? 'unknown'})`);
+  }
+  return result.stdout.trim();
+}
+
+function onVps(...args) {
+  return docker(['exec', VPS, ...args]);
+}
+
+function inspect(name, template) {
+  return requireOutput(onVps('docker', 'inspect', '--format', template, name), `Could not inspect ${name}`);
+}
+
+function findDatabases(apps) {
+  const output = requireOutput(onVps('docker', 'ps', '--filter', 'label=aioson.role=database',
+    '--format', '{{.Names}} {{.Label "aioson.app"}} {{.Label "aioson.database"}}'),
+  'Start the installed Plain OS bench before running reach');
+  return output.split(/\r?\n/).flatMap((line) => {
+    const [name, slug, engine] = line.split(' ');
+    if (!Object.hasOwn(DATABASE_PORTS, engine) || name !== `aioson-app-${slug}-db`
+      || (apps.length > 0 && !apps.includes(slug))) return [];
+    const networks = JSON.parse(inspect(name, '{{json .NetworkSettings.Networks}}'));
+    const address = networks[`aioson-app-${slug}`]?.IPAddress;
+    if (!isIPv4(address)) throw new Error(`${name} has no IPv4 address on the app network`);
+    return [{ name, slug, engine, address, port: DATABASE_PORTS[engine] }];
+  });
+}
+
+const CORE_PROBE = `
+  const socket = require('node:net').createConnection({ host: process.argv[1], port: Number(process.argv[2]) });
+  socket.setTimeout(5000);
+  socket.once('connect', () => socket.destroy());
+  socket.once('timeout', () => socket.destroy(new Error('TCP timeout')));
+  socket.once('error', (error) => { console.error(error.code ?? error.message); process.exitCode = 1; });
+`;
+
+// A forward can accept its local socket even when sshd fails to connect to the
+// destination. Read bytes from a database handshake to prove the forwarded path.
+const SSH_PROBE = String.raw`
+set -eu
+address=$1
+port=$2
+engine=$3
+control_dir=$(mktemp -d)
+control="$control_dir/ssh"
+ssh_options='-o StrictHostKeyChecking=yes -o UserKnownHostsFile=/root/known_hosts -o ConnectTimeout=5 -o BatchMode=yes'
+cleanup() {
+  ssh $ssh_options -S "$control" -O exit root@vps-bench >/dev/null 2>&1 || true
+  rmdir "$control_dir" 2>/dev/null || true
+}
+trap cleanup EXIT
+local_port=15433
+ssh $ssh_options -i /root/play-key -o ExitOnForwardFailure=yes -M -S "$control" \
+  -fN -L "127.0.0.1:$local_port:$address:$port" root@vps-bench
+
+if [ "$engine" = postgresql ]; then
+  reply=$(printf '\000\000\000\010\004\322\026\057' | nc -w 5 127.0.0.1 "$local_port" | dd bs=1 count=1 2>/dev/null)
+  [ "$reply" = S ] || [ "$reply" = N ]
+else
+  version=$(nc -w 5 127.0.0.1 "$local_port" </dev/null | dd bs=1 count=5 2>/dev/null | od -An -tu1 | awk '{ print $5 }')
+  [ "$version" = 10 ]
+fi
+`;
+
+function probeDatabase(database) {
+  const { name, engine, address, port } = database;
+  const direct = onVps('docker', 'exec', 'aioson-core', 'node', '-e', CORE_PROBE, address, String(port));
+  const forward = docker(['exec', '-i', DESKTOP, 'sh', '-s', '--', address, String(port), engine], SSH_PROBE);
+  const bindings = requireOutput(onVps('docker', 'port', name), `Could not read port bindings for ${name}`);
+  const checks = [
+    ['core reaches the database IP', direct.status === 0],
+    ['SSH local forward reaches the database protocol', forward.status === 0],
+    ['database has no published ports', bindings === ''],
+  ];
+
+  for (const [description, passed] of checks) console.log(`${passed ? 'PASS' : 'FAIL'}  ${name}: ${description}`);
+  return checks.every(([, passed]) => passed);
+}
+
+function checkMysqlJournal(name) {
+  if (inspect(name, '{{.HostConfig.LogConfig.Type}}') !== 'journald') {
+    throw new Error(`${name} does not use journald`);
+  }
+  const logEvidence = requireOutput(onVps('bash', '-o', 'pipefail', '-c',
+    'journalctl --no-pager --quiet -o cat "CONTAINER_NAME=$1" | awk \'/GENERATED ROOT PASSWORD/ { found=1 } END { print NR ? (found ? "present" : "absent") : "no entries" }\'',
+    'bash', name), `Could not check the MySQL journal for ${name}`);
+  console.log(`OQ2   ${name}: generated root password marker ${logEvidence}`);
+}
+
+function reach(apps) {
+  const firewall = requireOutput(onVps('ufw', 'status'), 'Could not read the installer firewall state');
+  if (!/^Status: active\b/m.test(firewall)) throw new Error('UFW is not active in the installed VPS');
+  if (inspect('aioson-core', '{{.HostConfig.NetworkMode}}') !== 'host') throw new Error('Core is not using host networking');
+  const databases = findDatabases(apps);
+  if (databases.length === 0) throw new Error('Publish a database-backed app on the installed bench before running reach');
+
+  let passed = true;
+  for (const database of databases) {
+    if (!probeDatabase(database)) passed = false;
+    if (database.engine === 'mysql') checkMysqlJournal(database.name);
+  }
+  if (!databases.some(({ engine }) => engine === 'mysql')) console.log('OQ2   no running MySQL app available');
+  return passed;
+}
+
+function workbench(procedure, input, method = 'POST') {
+  return coreRequest(`sqlWorkbench.${procedure}`, input, method);
+}
+
+function coreRequest(procedure, input, method = 'POST') {
+  const route = `http://127.0.0.1:5181/trpc/${procedure}`;
+  const url = method === 'GET' && input ? `${route}?input=${encodeURIComponent(JSON.stringify(input))}` : route;
+  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', method, url], String.raw`
+set -euo pipefail
+secret=$(grep '^INTERNAL_API_SECRET=' /opt/aioson/play-online/.env | cut -d= -f2- | tr -d '"')
+method=$1
+url=$2
+set -- --max-time 15 -sS -X "$method" -H 'x-actor-user: session:vad-bench'
+if [ "$method" = POST ]; then
+  body=$(mktemp)
+  trap 'rm -f "$body"' EXIT
+  cat > "$body" <<'VAD_BENCH_REQUEST'
+${JSON.stringify(input ?? {})}
+VAD_BENCH_REQUEST
+  set -- "$@" -H 'content-type: application/json' --data-binary "@$body"
+fi
+printf 'header = "x-internal-auth: %s"\n' "$secret" | curl -K - "$@" "$url"
+`);
+  const output = JSON.parse(requireOutput(result, `The core did not answer ${procedure}`));
+  if (!output.result) {
+    const code = output.error?.data?.code ?? 'no result';
+    const detail = procedure === 'installWizard.prepare' ? output.error?.message : null;
+    throw new Error(`${procedure} returned ${code}${detail ? `: ${detail}` : ''}`);
+  }
+  return output.result.data;
+}
+
+function requireCheck(name, passed) {
+  if (!passed) throw new Error(name);
+  console.log(`PASS  ${name}`);
+}
+
+function snapshot() {
+  const containers = requireOutput(onVps('docker', 'ps', '--format', '{{.Names}} {{.ID}}'), 'Could not snapshot VPS containers');
+  const processes = requireOutput(onVps('bash', '-c', "ps -eo comm= | grep -E '^(ssh|sshd|socat|nc|ncat|netcat)$' | sort"), 'Could not snapshot VPS processes');
+  const listeners = requireOutput(onVps('bash', '-c', 'ss -ltnH | awk \'{ print $4 }\' | sort'), 'Could not snapshot VPS listeners');
+  return JSON.stringify({ containers: containers.split('\n').sort(), processes, listeners });
+}
+
+const PROBE_TABLE = 'vad_workbench_probe';
+
+function seedWorkbenchTable(name) {
+  const result = docker(['exec', '-i', VPS, 'docker', 'exec', '-i', name, 'sh', '-c',
+    'exec psql -X -q --no-password -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'], `
+    CREATE TABLE IF NOT EXISTS ${PROBE_TABLE} (id integer PRIMARY KEY, title text NOT NULL);
+    INSERT INTO ${PROBE_TABLE} (id, title) VALUES (1, 'before') ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;
+  `);
+  requireOutput(result, 'Could not migrate the PostgreSQL app fixture');
+}
+
+function editProbeRow(databaseKey, name) {
+  const query = (sql) => workbench('execute', { databaseKey, tabId: 'vad-bench-query', sql });
+  const table = { schema: 'public', name: PROBE_TABLE };
+  const read = () => query(`SELECT title FROM ${PROBE_TABLE} WHERE id = 1`);
+  requireCheck('AC-vad-06 grants cover a table created after opening the database', read()?.rows?.[0]?.[0] === 'before');
+  requireCheck('AC-vad-08 writing is protected', query(`UPDATE ${PROBE_TABLE} SET title = 'after' WHERE id = 1`).kind === 'refused');
+  workbench('grantWrite', { databaseKey, typedName: name });
+  try {
+    const result = workbench('applyEdits', { databaseKey, table, primaryKey: 'id', edits: [{ pk: '1', column: 'title', original: 'before', value: 'after' }] });
+    requireCheck('AC-vad-08 edit persists through a new session', result.kind === 'applied' && read()?.rows?.[0]?.[0] === 'after');
+  } finally {
+    workbench('revokeWrite', { databaseKey });
+  }
+  requireCheck('AC-vad-08 the database returns to protected', workbench('writeStatus', { databaseKey }, 'GET').state === 'protected');
+}
+
+function assertWorkbenchSecretIsPrivate(database) {
+  const credential = `
+import { PrismaClient } from '@prisma/client';
+import { decryptDatabaseSecret } from './dist/database-services/secret-crypto.js';
+const prisma = new PrismaClient();
+try {
+  const app = await prisma.app.findUniqueOrThrow({ where: { slug: process.argv[1] }, select: { id: true } });
+  const row = await prisma.workbenchCredential.findFirstOrThrow({ where: { serverKey: 'app:' + app.id } });
+  process.stdout.write(decryptDatabaseSecret(row));
+} finally {
+  await prisma.$disconnect();
+}
+`;
+  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', database.slug, database.name, credential], String.raw`
+set -euo pipefail
+password=$(docker exec -w /opt/aioson/play-online-src/apps/core aioson-core node --input-type=module -e "$3" "$1")
+[ -n "$password" ]
+if ps -eo args | grep -F -f <(printf '%s\n' "$password") >/dev/null; then exit 1; fi
+for service in aioson-core "$2"; do
+  if journalctl --quiet --no-pager -o cat "CONTAINER_NAME=$service" | grep -F -f <(printf '%s\n' "$password") >/dev/null; then
+    exit 1
+  fi
+done
+`);
+  requireCheck('AC-vad-06 the workbench password stays out of process arguments and journals', result.status === 0);
+}
+
+function workbenchSmoke(apps) {
+  const fixtures = findDatabases(apps);
+  const pg = fixtures.find(({ engine, slug }) => engine === 'postgresql' && slug === 'loja-pg')
+    ?? fixtures.find(({ engine }) => engine === 'postgresql');
+  const mysql = fixtures.find(({ engine }) => engine === 'mysql');
+  if (!pg || !mysql) throw new Error('The workbench smoke needs one installed app per database engine');
+
+  const databaseKey = `app:${pg.slug}`;
+  const before = snapshot();
+  const catalog = workbench('catalog', undefined, 'GET');
+  const entries = catalog.origins.find(({ kind }) => kind === 'app_container')?.databases ?? [];
+  const entry = entries.find(({ key }) => key === databaseKey);
+  requireCheck('AC-vad-01 both real app databases are in the Docker catalog', !!entry && entries.some(({ key }) => key === `app:${mysql.slug}`));
+  requireCheck('AC-vad-02 the platform database is protected', catalog.platformReason === 'platform_protected' && !catalog.origins.some(({ kind }) => kind === 'play_server'));
+  requireCheck('AC-vad-06 PostgreSQL opens through the Workbench', workbench('inspect', { databaseKey }, 'GET').kind === 'tables');
+  requireCheck('AC-vad-01 MySQL opens through the Workbench', workbench('inspect', { databaseKey: `app:${mysql.slug}` }, 'GET').kind === 'tables');
+  seedWorkbenchTable(pg.name);
+  editProbeRow(databaseKey, entry.name);
+  assertWorkbenchSecretIsPrivate(pg);
+  requireCheck('AC-vad-05 opening and closing creates no persistent process, port or container', before === snapshot());
+
+  requireOutput(onVps('docker', 'stop', pg.name), 'Could not stop the disposable PostgreSQL fixture');
+  try {
+    const state = workbench('inspect', { databaseKey }, 'GET');
+    requireCheck('AC-vad-12 the stopped container is reported as stopped', state.kind === 'unavailable' && state.reason === 'database_stopped');
+  } finally {
+    requireOutput(onVps('docker', 'start', pg.name), 'Could not restart the disposable PostgreSQL fixture');
+  }
+  return true;
+}
+
+async function smoke(apps) {
+  if (apps.length === 0) await prepareSmokeApps();
+  return reach(apps) && workbenchSmoke(apps);
+}
+
+async function prepareSmokeApps() {
+  const installed = findDatabases([]);
+  if (!installed.some(({ engine }) => engine === 'mysql')) await installMysqlCatalogApp();
+  if (installed.some(({ engine }) => engine === 'postgresql')) return;
+
+  const paths = writePackages();
+  const fixture = { file: paths['npm-pg'], name: 'Loja PG', key: 'draft:3cb652a4-bb01-49da-b0ff-991f75b8d901' };
+  const { secrets: { credential } } = JSON.parse(readFileSync(new URL('../../dist/bench-release/installed-secrets.json', import.meta.url), 'utf8'));
+  const run = docker(['exec', '-i', DESKTOP, 'sh', '-s'], String.raw`
+set -eu
+control_dir=$(mktemp -d)
+control="$control_dir/ssh"
+ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/root/known_hosts -o ConnectTimeout=5 -o BatchMode=yes \
+  -o ExitOnForwardFailure=yes -i /root/play-key -M -S "$control" -fN -L 127.0.0.1:15434:127.0.0.1:3004 root@vps-bench
+printf '%s\n' "$control"
+`);
+  const control = requireOutput(run, 'Could not open the fixture publication tunnel');
+  try {
+    await publishSmokeApp(fixture, credential);
+  } finally {
+    docker(['exec', DESKTOP, 'ssh', '-S', control, '-O', 'exit', 'root@vps-bench']);
+    docker(['exec', DESKTOP, 'rmdir', control.slice(0, -4)]);
+  }
+}
+
+async function installMysqlCatalogApp() {
+  const mark = JSON.parse(requireOutput(onVps('cat', '/etc/aioson-play-online/install.json'), 'Could not read the test installation owner'));
+  const marketplace = process.env.BENCH_MARKETPLACE_INTERNAL_URL ?? 'http://aioson-marketplace:8080';
+  const signIn = docker(['exec', '-i', VPS, 'curl', '-fsS', '--max-time', '15', '-H', 'content-type: application/json',
+    '--data-binary', '@-', `${marketplace}/api/app-auth/token`],
+  JSON.stringify({ email: 'dono-vps@simulacao.test', password: 'simulacao-2026' }));
+  const { bearer: ownerBearer } = JSON.parse(requireOutput(signIn, 'Could not sign in to the test marketplace'));
+  const { sessionId } = coreRequest('installWizard.create', { appSlug: 'db-probe', manifestVersion: '0.1.0', ownerUserId: mark.owner_user_id });
+  const advance = (action, data) => coreRequest('installWizard.advance', { sessionId, action, data });
+  try {
+    advance('advance', { hostname: 'db-probe.vad.test' });
+    const preparation = coreRequest('installWizard.prepare', { sessionId, ownerBearer });
+    if (!preparation.ok) throw new Error(`Catalog fixture preparation failed: ${preparation.reason}`);
+    const next = advance('advance', { env: {} });
+    if (next.step === 'database') advance('advance');
+    advance('advance');
+    advance('start_install');
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const session = coreRequest('installWizard.get', { sessionId }, 'GET');
+      if (session.step === 'done') return;
+      if (session.step === 'error') throw new Error(`The MySQL Catalog fixture failed at ${session.errorStep ?? 'unknown'}`);
+      await delay(2_000);
+    }
+    throw new Error('The MySQL Catalog fixture did not finish installing');
+  } catch (error) {
+    try {
+      coreRequest('installWizard.cancel', { sessionId, actorUserId: mark.owner_user_id });
+    } catch {
+      // The install may already have reached a terminal state.
+    }
+    throw error;
+  }
+}
+
+async function publishSmokeApp(fixture, credential) {
+  const artifact = '/tmp/vad-workbench-smoke.zip';
+  requireOutput(docker(['cp', fixture.file, `${DESKTOP}:${artifact}`]), 'Could not stage the database-backed test app');
+  const api = (path, args = []) => JSON.parse(requireOutput(docker(
+    ['exec', '-i', DESKTOP, 'curl', '-sS', '--max-time', '20', '--config', '-', ...args, `http://127.0.0.1:15434/api/play-desktop/v1${path}`],
+    `header = "Authorization: Bearer ${credential}"\n`,
+  ), 'Could not call the disposable Play API'));
+  try {
+    const meta = JSON.stringify({ project_key: fixture.key, project_label: fixture.name, app_name: fixture.name, seed: false });
+    const started = api('/publish', ['--form-string', `meta=${meta}`, '-F', `artifact=@${artifact};type=application/zip`]);
+    if (!started.operation_id) throw new Error(`The fixture publication was rejected: ${started.code ?? 'no operation'}`);
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const operation = api(`/operations/${started.operation_id}`);
+      if (operation.state === 'succeeded') return;
+      if (operation.state === 'failed') throw new Error(`Fixture publication failed for ${fixture.name}`);
+      await delay(2_000);
+    }
+    throw new Error(`Fixture publication timed out for ${fixture.name}`);
+  } finally {
+    docker(['exec', DESKTOP, 'rm', '-f', artifact]);
+  }
+}
+
+try {
+  const { values } = parseArgs({ options: {
+    scenario: { type: 'string' },
+    app: { type: 'string', multiple: true, default: [] },
+  } });
+  const scenarios = { reach, bancada: workbenchSmoke, smoke };
+  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|smoke [--app=<slug>]');
+  process.exitCode = await scenarios[values.scenario](values.app) ? 0 : 1;
+} catch (error) {
+  console.error(`VPS database bench: ${error.message}`);
+  process.exitCode = 2;
+}

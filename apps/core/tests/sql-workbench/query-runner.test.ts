@@ -83,12 +83,12 @@ class CapturingAudit implements AuditAdapter {
   }
 }
 
-function setup(opts: { timeoutMs?: number; resolve?: () => Promise<WorkbenchTarget> } = {}) {
+function setup(opts: { entry?: CatalogDatabase; timeoutMs?: number; resolve?: () => Promise<WorkbenchTarget> } = {}) {
   const driver = new SpyDriver();
   const resolve = vi.fn(opts.resolve ?? (async () => TARGET));
   const audit = new CapturingAudit();
   const runner = new QueryRunner({
-    catalog: { find: async (key) => (key === ENTRY.key ? ENTRY : null) },
+    catalog: { find: async (key) => (key === ENTRY.key ? (opts.entry ?? ENTRY) : null) },
     resolver: { resolve },
     drivers: { mysql: driver, postgresql: driver },
     system: systemObjectsFor({ playDatabaseUrl: 'mysql://aioson:pw@127.0.0.1:3306/aioson_play_online' }),
@@ -103,6 +103,18 @@ function setup(opts: { timeoutMs?: number; resolve?: () => Promise<WorkbenchTarg
 const SESSION = sessionKeyOf('session:owner-1');
 const run = (runner: QueryRunner, sql: string, tabId = 'tab-1', sessionKey = SESSION) =>
   runner.execute({ databaseKey: ENTRY.key, tabId, sql, sessionKey, actorUserId: 'session:owner-1' });
+
+it('AC-vad-08: an app container uses the same read path and requires a write seal', async () => {
+  const { runner, driver } = setup({
+    entry: {
+      ...ENTRY, origin: 'app_container', engine: 'mysql',
+      ref: { kind: 'app_container', appId: 1n, slug: 'db-probe', engine: 'mysql', databaseName: 'db_probe', username: 'db_probe' },
+    },
+  });
+  expect(await run(runner, 'SELECT * FROM contatos')).toMatchObject({ kind: 'rows', rows: [['1', 'Ana']] });
+  expect(await run(runner, 'UPDATE contatos SET nome = 1')).toMatchObject({ kind: 'refused', class: 'write', hint: 'unlock' });
+  expect(driver.sent).toEqual(['SELECT * FROM contatos']);
+});
 
 describe('refusals never reach a server (AC-bgr-07, AC-bgr-12, AC-bgr-46)', () => {
   it.each([

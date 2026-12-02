@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { ChevronDown, ChevronRight, Database, Eye, Lock, LockOpen, Table2 } from 'lucide-react';
 
 import { cn } from '../../../lib/cn.js';
+import { useAppDatabaseDetails } from './ReachStrip.js';
 import type {
   CatalogDatabaseView,
   CatalogOriginView,
@@ -73,14 +74,15 @@ export function DatabaseTree(props: DatabaseTreeProps) {
   const engineName = (engine: string) => tEngines(engine);
   const { catalog, selectedKey } = props;
   const all = catalogDatabases(catalog);
+  const appCatalog = catalog.platformReason === 'platform_protected';
 
   return (
     <aside className="min-w-0 rounded-md border border-border bg-card" aria-label={t('tree.label')} data-workbench-tree>
-      <div className="flex flex-col gap-1 px-2 py-3 @max-[979px]:hidden" data-workbench-tree-list>
+      <div className={cn('flex flex-col gap-1 px-2 py-3', !appCatalog && '@max-[979px]:hidden')} data-workbench-tree-list>
         {all.length === 0 ? (
           <>
-            <p className="px-2 pb-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">{t('tree.origins')}</p>
-            <p className="p-2 text-[13px] text-muted">{t('tree.noDatabases')}</p>
+            <p className="px-2 pb-1 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">{t(appCatalog ? 'tree.origin.app_container' : 'tree.origins')}</p>
+            <p className="p-2 text-[13px] text-muted" role="status">{t(appCatalog ? 'appDatabases.emptyTitle' : 'tree.noDatabases')}</p>
           </>
         ) : (
           catalog.origins
@@ -96,13 +98,13 @@ export function DatabaseTree(props: DatabaseTreeProps) {
               </div>
             ))
         )}
-        <p className="mt-2 flex items-start gap-2 border-t border-border px-2 pb-1 pt-3 text-xs text-muted" data-workbench-hidden>
+        {appCatalog ? <PlatformDatabaseNote /> : <p className="mt-2 flex items-start gap-2 border-t border-border px-2 pb-1 pt-3 text-xs text-muted" data-workbench-hidden>
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span>{t('tree.hidden', { names: catalog.hiddenSystem.join(', ') })}</span>
-        </p>
+        </p>}
       </div>
 
-      {all.length > 0 ? (
+      {!appCatalog && all.length > 0 ? (
         <div className="hidden flex-col gap-2 p-3 @max-[979px]:flex" data-workbench-tree-select>
           <label htmlFor="workbench-database" className="text-[13px] font-semibold text-secondary">
             {t('tree.select')}
@@ -133,12 +135,28 @@ export function DatabaseTree(props: DatabaseTreeProps) {
   );
 }
 
+function PlatformDatabaseNote() {
+  const t = useTranslations('workbench.appDatabases');
+  return (
+    <div className="mt-2 border-t border-border px-2 pb-1 pt-3 text-xs text-muted" data-workbench-hidden>
+      <p className="font-mono uppercase tracking-wide">{t('hiddenTitle')}</p>
+      <p className="mt-1">{t('hiddenText')}</p>
+      <details className="mt-1">
+        <summary className="w-fit cursor-pointer text-product underline focus-visible:ring-2 focus-visible:ring-focus">{t('why')}</summary>
+        <p className="mt-2" data-workbench-platform-reason>{t('whyText')}</p>
+      </details>
+    </div>
+  );
+}
+
 function DatabaseNode({ database, selectedKey, expanded, tables, details, openDetails, unlocked, onOpenDatabase, onOpenTable, onToggleTable }: DatabaseTreeProps & { database: CatalogDatabaseView }) {
   const t = useTranslations('workbench');
   const current = database.key === selectedKey;
   const open = expanded.has(database.key);
   const load = tables[database.key];
   const owner = database.appSlug ? t('tree.app', { slug: database.appSlug }) : t('tree.standalone');
+  const appDatabase = database.origin === 'app_container';
+  const detailsForApp = useAppDatabaseDetails(database);
 
   return (
     <div>
@@ -155,12 +173,13 @@ function DatabaseNode({ database, selectedKey, expanded, tables, details, openDe
       >
         <Database className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <b className="font-mono text-xs font-medium [overflow-wrap:anywhere]">{database.name}</b>
+          <b className="font-mono text-xs font-medium [overflow-wrap:anywhere]">{appDatabase ? detailsForApp.app : database.name}</b>
           <span className="text-[11px] text-muted">
-            {owner}
+            {appDatabase ? `${detailsForApp.engine} · ${detailsForApp.state}` : owner}
             {database.host ? ` · ${database.host}` : ''}
           </span>
         </span>
+        {appDatabase ? <span className="shrink-0 font-mono text-xs text-muted">{detailsForApp.size}</span> : null}
         {unlocked?.(database.key) ? (
           <span className="text-primary-ink" title={t('tree.unlocked')}>
             <LockOpen className="h-4 w-4" aria-label={t('tree.unlocked')} />

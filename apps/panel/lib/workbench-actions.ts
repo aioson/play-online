@@ -24,7 +24,7 @@ async function requireOwner(): Promise<void> {
 }
 
 export type WorkbenchEngine = 'mysql' | 'mariadb' | 'postgresql';
-export type DatabaseOrigin = 'play_server' | 'managed_server' | 'container' | 'external';
+export type DatabaseOrigin = 'play_server' | 'managed_server' | 'container' | 'external' | 'app_container';
 
 /** IF-bgr-01 — a database in the tree. Never a credential, a URL or an internal id. */
 export interface CatalogDatabaseView {
@@ -33,6 +33,10 @@ export interface CatalogDatabaseView {
   origin: DatabaseOrigin;
   engine: WorkbenchEngine;
   appSlug: string | null;
+  appLabel?: string;
+  state?: 'running' | 'stopped' | 'unreachable';
+  version?: string | null;
+  sizeBytes?: number | null;
   host?: string;
   write: { state: 'protected' | 'unlocked'; until?: string };
 }
@@ -49,6 +53,7 @@ export interface CatalogOriginView {
 export interface WorkbenchCatalogView {
   origins: CatalogOriginView[];
   hiddenSystem: string[];
+  platformReason?: 'platform_protected';
 }
 
 export interface TableSummaryView {
@@ -67,7 +72,8 @@ export interface TableDetailView {
   indexes: Array<{ name: string; columns: string[]; unique: boolean }>;
 }
 
-export type UnavailableReason = 'credential_missing' | 'credential_mismatch' | 'system_credential' | 'container_unpublished' | 'needs_install_rerun';
+export type UnavailableReason = 'credential_missing' | 'credential_mismatch' | 'system_credential' | 'container_unpublished' | 'needs_install_rerun'
+  | 'database_stopped' | 'database_unreachable' | 'access_failed';
 
 export type InspectView =
   | { kind: 'tables'; tables: TableSummaryView[] }

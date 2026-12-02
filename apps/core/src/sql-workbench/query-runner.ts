@@ -237,7 +237,7 @@ export class QueryRunner {
     try {
       const target = await this.deps.resolver.resolve(entry);
       command.target = target;
-      session = await this.driverFor(target).open(target);
+      session = await this.openSession(entry, target);
       command.backendId = session.backendId;
       if (command.stoppedBy) {
         result = { kind: 'cancelled', ms: this.now() - started };
@@ -267,11 +267,22 @@ export class QueryRunner {
 
   private async withSession<T>(entry: CatalogDatabase, fn: (session: DriverSession) => Promise<T>): Promise<T> {
     const target = await this.deps.resolver.resolve(entry);
-    const session = await this.driverFor(target).open(target);
+    const session = await this.openSession(entry, target);
     try {
       return await fn(session);
     } finally {
       await session.close().catch(() => undefined);
+    }
+  }
+
+  private async openSession(entry: CatalogDatabase, target: WorkbenchTarget): Promise<DriverSession> {
+    try {
+      return await this.driverFor(target).open(target);
+    } catch (error) {
+      if (entry.ref.kind === 'app_container' && error instanceof WorkbenchUnreachableError) {
+        throw new CredentialUnavailableError('database_unreachable', 'The app database cannot be reached');
+      }
+      throw error;
     }
   }
 
