@@ -142,7 +142,7 @@ export class QueryRunner {
       throw new WorkbenchRequestError('typed_name_mismatch', 'the typed name is not the name of the database');
     }
     const granted = await this.deps.grants.grant(input.sessionKey, { kind: 'database', key: entry.key }, input.actorUserId);
-    this.audit(entry, 'db_write_unlock', input.actorUserId, 'success', { until: granted.until.toISOString() });
+    this.audit(entry, 'db_write_unlock', input.actorUserId, 'success', { until: granted.until.toISOString(), ...(entry.origin === 'app_container' ? { source: 'panel' } : {}) });
     return granted;
   }
 

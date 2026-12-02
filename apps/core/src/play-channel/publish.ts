@@ -344,8 +344,8 @@ export class PlayChannel {
         if (db.databaseUrl && (db.created || !env['DATABASE_URL'])) env['DATABASE_URL'] = db.databaseUrl;
         await this.deps.prisma.appDatabase.upsert({
           where: { appId },
-          create: { appId, kind: 'container', engine: db.engine, databaseName: db.databaseName, username: db.username, host: db.host, port: db.port },
-          update: {},
+          create: { appId, kind: 'container', engine: db.engine, databaseName: db.databaseName, username: db.username, host: db.host, port: db.port, ...db.admin },
+          update: db.admin ?? {},
         });
         await ops.step(opId, 'database', 'done');
       }

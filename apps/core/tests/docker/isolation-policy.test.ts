@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DockerBackingServices } from '../../src/docker/app-backing-services.js';
 import { DockerAppEngine } from '../../src/docker/app-engine.js';
@@ -16,6 +16,9 @@ import { FakeDocker, noSuch } from './fake-docker.js';
 // its database, its Redis and its build. Checked on every `docker` call the
 // engine makes for one app; the runtime proof with the probe app is the
 // bench's `--scenario=isolation`.
+
+beforeEach(() => vi.stubEnv('INTERNAL_API_SECRET', 'isolation-test-key'));
+afterEach(() => vi.unstubAllEnvs());
 
 const FORBIDDEN = [/docker\.sock/, /--network[= ]host/, /--privileged/, /--network[= ]aioson-play-online\b/, /--cap-add/, /--pid[= ]host/, /0\.0\.0\.0:/];
 

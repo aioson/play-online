@@ -63,7 +63,7 @@ export class DockerLifecycleBacking {
     const db = await this.backing.ensureDatabase({ slug, engine, version: engine === 'mysql' ? '8.4' : '16' });
     if (!db.databaseUrl) throw new Error('the app database has no connection configuration');
     await this.prisma.appDatabase.create({
-      data: { appId, kind: 'container', engine, databaseName: db.databaseName, username: db.username, host: db.host, port: db.port },
+      data: { appId, kind: 'container', engine, databaseName: db.databaseName, username: db.username, host: db.host, port: db.port, ...db.admin },
     });
     return { databaseName: db.databaseName, engine, databaseUrl: db.databaseUrl, secrets: db.secrets, remove: async () => undefined };
   }

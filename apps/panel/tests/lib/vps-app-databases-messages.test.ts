@@ -19,6 +19,9 @@ describe('app database messages', () => {
     const english = workbench('en');
     expect(leaves(brazilian.appDatabases)).toEqual(leaves(english.appDatabases));
     for (const messages of [brazilian, english]) {
+      for (const key of ['tab', 'rotate', 'rotateHelp', 'legacyReason', 'reveal', 'adminWarning', 'once', 'copy', 'unmask']) {
+        expect(messages.appDatabases.credential[key]).toBeTruthy();
+      }
       expect(messages.tree.origin.app_container).toBeTruthy();
       expect(messages.seal.origin.app_container).toContain('{engine}');
       for (const reason of ['database_stopped', 'database_unreachable', 'access_failed']) expect(messages.unavailable[reason]).toBeTruthy();

@@ -3,6 +3,8 @@ import { randomBytes } from 'node:crypto';
 import { appResourceNames, ensureAppNetwork, isNoSuchObject } from './app-engine.js';
 import { ImageLock } from './image-lock.js';
 import type { DockerCommandRunner } from './types.js';
+import { scramVerifier } from '../app-database/postgres-password.js';
+import { encryptDatabaseSecret } from '../database-services/secret-crypto.js';
 import { externalRedisVariables } from '../app-redis/app-redis-service.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-engine, RULE-pdvb-16) — on a VPS installed
@@ -12,8 +14,8 @@ import { externalRedisVariables } from '../app-redis/app-redis-service.js';
 // one the Play's link asked for, from the image lock (RULE-pdvb-14).
 //
 // The passwords are made here, handed to the container as environment (only
-// root reads `docker inspect`) and written to the app's `.env` alone — the
-// records keep the names, never the password.
+// root reads `docker inspect`). The app gets only its own login in `.env`;
+// the platform stores the separate administrator credential encrypted.
 
 export type AppDatabaseEngine = 'postgresql' | 'mysql';
 
@@ -31,6 +33,7 @@ export interface EnsuredDatabase {
    * that stopped before writing the app's `.env` loses no database).
    */
   databaseUrl: string | null;
+  admin?: { adminUsername: string; adminSecretEncrypted: string; adminSecretIv: string; adminSecretAuthTag: string };
   secrets: string[];
 }
 
@@ -79,29 +82,44 @@ export class DockerBackingServices {
   async ensureDatabase(input: { slug: string; engine: AppDatabaseEngine; version: string }): Promise<EnsuredDatabase> {
     const names = appResourceNames(input.slug);
     const databaseName = identifier(input.slug);
-    const username = identifier(input.slug);
-    const base = {
-      engine: input.engine,
-      version: input.version,
-      host: names.database,
-      port: DATABASE_PORT[input.engine],
-      databaseName,
-      username,
+    const postgres = input.engine === 'postgresql';
+    // A new app role must never collide with a reserved database account.
+    const appUser = databaseName === 'root' || databaseName.startsWith('pg_') ? `app_${databaseName}`.slice(0, 32) : databaseName;
+    const adminUser = postgres ? (appUser === 'aioson_owner' ? 'aioson_server_owner' : 'aioson_owner') : 'root';
+    const base = { engine: input.engine, version: input.version, host: names.database, port: DATABASE_PORT[input.engine], databaseName };
+    const result = (created: boolean, username: string, password: string, adminPassword?: string): EnsuredDatabase => {
+      const databaseUrl = `${input.engine}://${username}:${encodeURIComponent(password)}@${base.host}:${base.port}/${databaseName}`;
+      if (!adminPassword) return { ...base, created, username, databaseUrl, secrets: [password, databaseUrl] };
+      const encrypted = encryptDatabaseSecret(adminPassword);
+      return {
+        ...base, created, username, databaseUrl, secrets: [password, databaseUrl, adminPassword],
+        admin: { adminUsername: adminUser, adminSecretEncrypted: encrypted.secretEncrypted, adminSecretIv: encrypted.secretIv, adminSecretAuthTag: encrypted.secretAuthTag },
+      };
     };
-    const scheme = input.engine === 'postgresql' ? 'postgresql' : 'mysql';
-    const urlOf = (password: string) => `${scheme}://${username}:${encodeURIComponent(password)}@${names.database}:${DATABASE_PORT[input.engine]}/${databaseName}`;
     await ensureAppNetwork(this.docker, input.slug);
     if (await this.exists(names.database)) {
-      await this.docker.run(['start', names.database], { timeoutMs: 60_000 }).catch(() => undefined);
-      const password = await this.containerEnv(names.database, input.engine === 'postgresql' ? 'POSTGRES_PASSWORD' : 'MYSQL_PASSWORD');
-      const databaseUrl = password ? urlOf(password) : null;
-      return { ...base, created: false, databaseUrl, secrets: password && databaseUrl ? [password, databaseUrl] : [] };
+      await this.docker.run(['start', names.database], { timeoutMs: 60_000 });
+      const env = await this.containerEnvironment(names.database);
+      if (env.AIOSON_DB_OWNER_SPLIT === '1') {
+        const password = postgres ? env.AIOSON_APP_PASSWORD : env.MYSQL_PASSWORD;
+        const adminPassword = postgres ? env.POSTGRES_PASSWORD : env.MYSQL_ROOT_PASSWORD;
+        if (!password || !adminPassword) throw new Error('Incomplete app database configuration');
+        await this.waitDatabase(names.database, input.engine, postgres ? adminUser : appUser, password);
+        if (postgres) await this.preparePostgres(names.database, databaseName, appUser, password);
+        return result(false, appUser, password, adminPassword);
+      }
+      const password = postgres ? env.POSTGRES_PASSWORD : env.MYSQL_PASSWORD;
+      const username = (postgres ? env.POSTGRES_USER : env.MYSQL_USER) ?? databaseName;
+      return password ? result(false, username, password) : { ...base, username, created: false, databaseUrl: null, secrets: [] };
     }
 
     const password = this.password();
-    const env: Record<string, string> = input.engine === 'postgresql'
-      ? { POSTGRES_DB: databaseName, POSTGRES_USER: username, POSTGRES_PASSWORD: password }
-      : { MYSQL_DATABASE: databaseName, MYSQL_USER: username, MYSQL_PASSWORD: password, MYSQL_RANDOM_ROOT_PASSWORD: 'yes' };
+    const adminPassword = this.password();
+    const db = result(true, appUser, password, adminPassword);
+    const env: Record<string, string> = postgres
+      ? { POSTGRES_DB: databaseName, POSTGRES_USER: adminUser, POSTGRES_PASSWORD: adminPassword, AIOSON_APP_PASSWORD: password }
+      : { MYSQL_DATABASE: databaseName, MYSQL_USER: appUser, MYSQL_PASSWORD: password, MYSQL_ROOT_PASSWORD: adminPassword, MYSQL_ROOT_HOST: 'localhost' };
+    env.AIOSON_DB_OWNER_SPLIT = '1';
     const dataPath = input.engine === 'postgresql' ? '/var/lib/postgresql/data' : '/var/lib/mysql';
     const image = this.lock.resolve(input.engine, input.version);
     await this.docker.run(['pull', '--quiet', image], { timeoutMs: 15 * 60_000 });
@@ -120,9 +138,27 @@ export class DockerBackingServices {
       ...Object.keys(env).flatMap((name) => ['--env', name]),
       image,
     ], env);
-    await this.waitDatabase(names.database, input.engine, username, password);
-    const databaseUrl = urlOf(password);
-    return { ...base, created: true, databaseUrl, secrets: [password, databaseUrl] };
+    await this.waitDatabase(names.database, input.engine, postgres ? adminUser : appUser, password);
+    if (postgres) await this.preparePostgres(names.database, databaseName, appUser, password);
+    return db;
+  }
+
+  private async preparePostgres(container: string, database: string, user: string, password: string): Promise<void> {
+    // The generated identifiers are ASCII letters, digits and underscores. All
+    // initialization commits together, including ownership for migrations and seeds.
+    const sql = `BEGIN;
+SET LOCAL search_path = pg_catalog;
+DO $init$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '${user}') THEN
+    CREATE ROLE "${user}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION PASSWORD '${scramVerifier(password)}';
+    ALTER DATABASE "${database}" OWNER TO "${user}";
+    GRANT USAGE, CREATE ON SCHEMA public TO "${user}";
+  END IF;
+END $init$;
+COMMIT;`;
+    await this.docker.run(['exec', '-i', container, 'sh', '-c',
+      'exec psql -X -q --no-password --set=ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
+    { input: sql, timeoutMs: 15_000 });
   }
 
   /** The app's Redis, with a password and append-only persistence on its volume. */
@@ -163,9 +199,15 @@ export class DockerBackingServices {
 
   /** One variable of a container's environment (only root reads `docker inspect`). */
   private async containerEnv(container: string, name: string): Promise<string | null> {
-    const out = await this.docker.run(['inspect', '--format', '{{range .Config.Env}}{{println .}}{{end}}', container], { timeoutMs: 10_000 }).catch(() => ({ stdout: '' }));
-    const line = out.stdout.split('\n').find((entry) => entry.startsWith(`${name}=`));
-    return line ? line.slice(name.length + 1) : null;
+    return (await this.containerEnvironment(container))[name] ?? null;
+  }
+
+  private async containerEnvironment(container: string): Promise<Record<string, string>> {
+    const out = await this.docker.run(['inspect', '--format', '{{range .Config.Env}}{{println .}}{{end}}', container], { timeoutMs: 10_000 });
+    return Object.fromEntries(out.stdout.split(/\r?\n/).filter((line) => line.includes('=')).map((line) => {
+      const split = line.indexOf('=');
+      return [line.slice(0, split), line.slice(split + 1)];
+    }));
   }
 
   /** A `docker run` that failed after creating the container leaves nothing half made. */

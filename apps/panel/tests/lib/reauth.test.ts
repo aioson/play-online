@@ -46,6 +46,7 @@ function setup(opts: { totp?: boolean; exchange?: ExchangeResult } = {}) {
   const checkSecondFactor = vi.fn(async ({ code }: { code: string }) => code === '123456');
   const installation = async () => ({
     id: 1n,
+    ownerUserId: OWNER,
     totpEnabledAt: opts.totp ? new Date('2026-09-01') : null,
     totpSecretEncrypted: opts.totp ? 'enc' : null,
     totpSecretIv: opts.totp ? 'iv' : null,
@@ -62,7 +63,7 @@ describe('reauthentication (AC-bgr-36)', () => {
     expect(await reauth('123456')).toEqual({ ok: true, mode: 'totp' });
     expect(await reauth('000000')).toEqual({ ok: false, reason: 'invalid', mode: 'totp' });
     expect(exchange).not.toHaveBeenCalled();
-    expect(await reauthMode({ installation: async () => ({ id: 1n, totpEnabledAt: new Date(), totpSecretEncrypted: 'x', totpSecretIv: 'i', totpSecretAuthTag: 't' }) })).toBe('totp');
+    expect(await reauthMode({ installation: async () => ({ id: 1n, ownerUserId: OWNER, totpEnabledAt: new Date(), totpSecretEncrypted: 'x', totpSecretIv: 'i', totpSecretAuthTag: 't' }) })).toBe('totp');
   });
 
   it('without 2FA, the password is checked at aioson.com with the email of the session', async () => {
@@ -127,4 +128,10 @@ describe('reauthentication (AC-bgr-36)', () => {
     expect(exchange).not.toHaveBeenCalled();
     expect(checkSecondFactor).not.toHaveBeenCalled();
   });
+});
+
+it('AC-vad-10: a co-administrator confirms with their own password when the installation owner enrolled an authenticator', async () => {
+  const installation = async () => ({ id: 1n, ownerUserId: OWNER, totpEnabledAt: new Date(), totpSecretEncrypted: 'x', totpSecretIv: 'i', totpSecretAuthTag: 't' });
+  expect(await reauthMode({ installation }, 'co-admin')).toBe('password');
+  expect(await reauthMode({ installation }, OWNER)).toBe('totp');
 });

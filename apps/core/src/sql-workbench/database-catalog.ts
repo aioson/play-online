@@ -36,7 +36,7 @@ export type CatalogRef =
       record: { kind: 'play_server' | 'installed_server' | 'external'; databaseName: string; username: string; host: string; port: number };
     }
   | { kind: 'repository'; appId: bigint; slug: string; databaseName: string }
-  | ({ kind: 'app_container' } & ContainerDatabaseRef)
+  | ({ kind: 'app_container'; installDir: string } & ContainerDatabaseRef)
   | { kind: 'container'; databaseServiceId: bigint; appId: bigint | null };
 
 export interface CatalogDatabase {
@@ -91,7 +91,7 @@ export class DatabaseCatalog {
     const [version, records, repositoryApps, containers] = await Promise.all([
       appContainers ? undefined : this.playVersion(playEngine).catch(() => undefined),
       this.deps.prisma.appDatabase.findMany({
-        select: { appId: true, kind: true, engine: true, databaseName: true, username: true, host: true, port: true, app: { select: { slug: true, installDir: true, manifestSnapshot: true } } },
+        select: { appId: true, kind: true, engine: true, databaseName: true, username: true, adminUsername: true, host: true, port: true, app: { select: { slug: true, installDir: true, manifestSnapshot: true } } },
         orderBy: { databaseName: 'asc' },
       }),
       appContainers ? [] : this.repositoryApps(),
@@ -184,7 +184,7 @@ export class DatabaseCatalog {
     const appContainers = this.deps.appContainers;
     const row = await this.deps.prisma.appDatabase.findUnique({
       where: { appId: app.id },
-      select: { appId: true, kind: true, engine: true, databaseName: true, username: true, host: true, port: true },
+      select: { appId: true, kind: true, engine: true, databaseName: true, username: true, adminUsername: true, host: true, port: true },
     });
     if (row) {
       if (appContainers && row.kind === 'play_server') return null;
@@ -222,7 +222,8 @@ function appContainerEntry(row: {
   engine: string;
   databaseName: string;
   username: string;
-  app: { slug: string; manifestSnapshot: unknown };
+  adminUsername?: string | null;
+  app: { slug: string; installDir: string; manifestSnapshot: unknown };
 }): CatalogDatabase | null {
   const engine = toEngine(row.engine);
   if (engine !== 'postgresql' && engine !== 'mysql') return null;
@@ -237,7 +238,7 @@ function appContainerEntry(row: {
     appSlug: slug,
     appLabel: typeof label === 'string' && label.trim() ? label : slug,
     appId,
-    ref: { kind: 'app_container', appId, slug, engine, databaseName, username },
+    ref: { kind: 'app_container', appId, slug, engine, databaseName, username, adminUsername: row.adminUsername ?? null, installDir: row.app.installDir },
   };
 }
 

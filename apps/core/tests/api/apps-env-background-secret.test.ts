@@ -32,13 +32,13 @@ afterEach(async () => {
   await rm(installDir, { recursive: true, force: true });
 });
 
-function makeServices(status = 'running') {
+function makeServices(status = 'running', appDatabase: { kind: string } | null = null) {
   const audit = { log: vi.fn() };
   const applyEnv = vi.fn().mockResolvedValue({ ok: true, ready: true });
   const services = {
     prisma: {
       app: {
-        findUnique: vi.fn(async () => ({ slug: SLUG, installDir, status, ports: [{ port: 3300 }] })),
+        findUnique: vi.fn(async () => ({ slug: SLUG, installDir, status, appDatabase, ports: [{ port: 3300 }] })),
       },
     },
     envWriter: new FsEnvWriter(),
@@ -126,5 +126,42 @@ describe('apps.env.set — AC-pv-27: saving the editor keeps the secret in the f
     const written = await readAppEnv();
     expect(written).toContain('PORT=3301');
     expect(written).not.toContain(PLAY_BACKGROUND_SECRET);
+  });
+});
+
+describe('apps.env — managed container database credentials (RULE-vad-02)', () => {
+  const databaseUrl = 'postgresql://app:fixture-password@db:5432/notes';
+
+  it('omits the app credential and preserves the original connection when saving other settings', async () => {
+    await writeAppEnv({ PORT: '3300', DATABASE_URL: databaseUrl });
+    const { services, audit } = makeServices('stopped', { kind: 'container' });
+    const env = caller(services);
+    const view = await env.get({ slug: SLUG });
+    expect(view.fields.map(({ key }) => key)).toEqual(['PORT']);
+    expect(JSON.stringify(view)).not.toContain('fixture-password');
+    const submissions: Record<string, string>[] = [{ PORT: '3301' }, { PORT: '3301', DATABASE_URL: 'submitted-by-form' }];
+    for (const values of submissions) {
+      await env.set({ slug: SLUG, actorUserId: ACTOR_USER_ID, values });
+      expect(await readAppEnv()).toContain(databaseUrl);
+    }
+    expect(await readAppEnv()).toContain('PORT=3301');
+    expect(audit.log.mock.calls[1]![0].metadata.keys).toEqual(['PORT']);
+  });
+
+  it('rejects overwriting the file if the managed connection is missing', async () => {
+    await writeAppEnv({ PORT: '3300' });
+    const { services } = makeServices('stopped', { kind: 'container' });
+    await expect(caller(services).set({ slug: SLUG, actorUserId: ACTOR_USER_ID, values: { PORT: '3301' } }))
+      .rejects.toMatchObject({ code: 'PRECONDITION_FAILED' });
+    expect(await readAppEnv()).toBe('PORT=3300\n');
+  });
+
+  it('retains ordinary editing for a user-provided connection string', async () => {
+    await writeAppEnv({ DATABASE_URL: databaseUrl });
+    const { services } = makeServices('stopped');
+    const env = caller(services);
+    expect((await env.get({ slug: SLUG })).fields[0]?.value).toBe(databaseUrl);
+    await env.set({ slug: SLUG, actorUserId: ACTOR_USER_ID, values: { DATABASE_URL: 'user-connection' } });
+    expect(await readAppEnv()).toContain('DATABASE_URL=user-connection');
   });
 });

@@ -24,6 +24,10 @@ const slug = z
   .max(64)
   .regex(/^[a-z][a-z0-9-]{0,62}[a-z0-9]$/, 'slug must be kebab-case lowercase');
 
+function protectedEnvKeys(appDatabase: { kind: string } | null): string[] {
+  return appDatabase?.kind === 'container' ? [PLAY_BACKGROUND_SECRET, 'DATABASE_URL'] : [PLAY_BACKGROUND_SECRET];
+}
+
 const installInput = z.object({
   manifest: z.union([z.string(), z.record(z.string(), z.unknown())]),
   source: z.string().min(1),
@@ -316,18 +320,14 @@ export const appsRouter = router({
       });
     }),
 
-  /**
-   * Phase 3 slice 34 — read the app's `.env` for the edit form. Values are
-   * always returned in full (loopback API behind X-Internal-Auth); the
-   * `isSecret` flag drives client-side masking with a reveal toggle.
-   */
+  /** The editor receives owner-editable variables. Managed app credentials use their own reauthentication flow. */
   env: router({
     get: protectedProcedure
       .input(z.object({ slug }))
       .query(async ({ ctx, input }) => {
         const app = await ctx.services.prisma.app.findUnique({
           where: { slug: input.slug },
-          select: { slug: true, installDir: true, status: true },
+          select: { slug: true, installDir: true, status: true, appDatabase: { select: { kind: true } } },
         });
         if (!app) {
           throw new TRPCError({
@@ -337,10 +337,9 @@ export const appsRouter = router({
         }
         const envPath = join(app.installDir, '.env');
         const parsed = await readEnvFile(envPath, ctx.services.envWriter);
-        // play-vivo (AC-pv-27, RULE-pv-13): the background secret is the
-        // Play's, not a setting of the owner's — the panel never sees it.
+        const protectedKeys = protectedEnvKeys(app.appDatabase);
         const fields = parsed
-          ? parsed.order.filter((key) => key !== PLAY_BACKGROUND_SECRET).map((key) => ({
+          ? parsed.order.filter((key) => !protectedKeys.includes(key)).map((key) => ({
               key,
               value: parsed.values[key]!,
               isSecret: isSecretKey(key),
@@ -378,6 +377,7 @@ export const appsRouter = router({
             slug: true,
             installDir: true,
             status: true,
+            appDatabase: { select: { kind: true } },
             ports: { select: { port: true }, take: 1 },
           },
         });
@@ -389,17 +389,19 @@ export const appsRouter = router({
         }
         const envPath = join(app.installDir, '.env');
 
-        // play-vivo (AC-pv-27): the form never carries the background secret
-        // (env.get omits it), so a full overwrite would erase it. The secret
-        // in the current file wins over anything the form sends under its name.
+        const protectedKeys = protectedEnvKeys(app.appDatabase);
         const current = await readEnvFile(envPath, ctx.services.envWriter).catch(() => null);
-        const currentSecret = current?.values[PLAY_BACKGROUND_SECRET];
+        if (app.appDatabase?.kind === 'container' && !current?.values.DATABASE_URL) {
+          throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Managed database connection unavailable.' });
+        }
         const ownerValues = Object.fromEntries(
-          Object.entries(input.values).filter(([key]) => key !== PLAY_BACKGROUND_SECRET),
+          Object.entries(input.values).filter(([key]) => !protectedKeys.includes(key)),
         );
-        const values: Record<string, string> = currentSecret
-          ? { ...ownerValues, [PLAY_BACKGROUND_SECRET]: currentSecret }
-          : ownerValues;
+        const values = { ...ownerValues };
+        for (const key of protectedKeys) {
+          const stored = current?.values[key];
+          if (stored !== undefined) values[key] = stored;
+        }
 
         try {
           await ctx.services.envWriter.write({ path: envPath, values });

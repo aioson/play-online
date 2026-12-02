@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 import type { PlayErrorCode } from '@aioson-play-online/shared';
 
+import { removeContainerWorkbenchCredential } from '../app-database/container-workbench-users.js';
 import type { AuditLogger } from '../audit/index.js';
 import { appResourceNames, isNoSuchObject } from '../docker/app-engine.js';
 import { APP_WORK_DIR, appDataMounts, type AppDataRecord } from '../docker/data-volumes.js';
@@ -127,7 +128,10 @@ export class AppRemoval {
       if (images.length > 0) await this.quiet(['image', 'rm', '--force', ...new Set(images)]);
       for (const domain of app.domains) await this.deps.unbindDomain?.(app.slug, domain.hostname);
       await rm(join(this.deps.installRoot, 'apps', app.slug), { recursive: true, force: true });
-      await this.deps.prisma.app.delete({ where: { id: app.id } });
+      await this.deps.prisma.$transaction([
+        removeContainerWorkbenchCredential(this.deps.prisma, app.id),
+        this.deps.prisma.app.delete({ where: { id: app.id } }),
+      ]);
       await rm(state, { recursive: true, force: true }).catch(() => undefined);
     } catch (err) {
       if (!prepared && folder) await rm(folder, { recursive: true, force: true }).catch(() => undefined);

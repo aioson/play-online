@@ -1,35 +1,43 @@
-import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
-
 import type { PrismaClient } from '@prisma/client';
 
 import { decryptDatabaseSecret, encryptDatabaseSecret, generateDatabasePassword } from '../database-services/secret-crypto.js';
 import type { DockerCommandRunner } from '../docker/types.js';
 import { WorkbenchUsers } from '../sql-workbench/workbench-users.js';
 import { quotePostgres } from '../sql-workbench/write-preview.js';
+import { scramVerifier } from './postgres-password.js';
 import type { ContainerDatabaseRef } from './container-database.js';
 
-interface Credential { user: string; password: string }
+interface Credential { user: string; password: string; credentialId: string }
 
 export class ContainerWorkbenchUsers {
-  private readonly pending = new Map<string, Promise<Credential>>();
+  private readonly pending = new Map<bigint, Promise<Credential>>();
   private readonly ready = new Map<bigint, string>();
 
   constructor(
-    private readonly prisma: Pick<PrismaClient, 'workbenchCredential'>,
+    private readonly prisma: Pick<PrismaClient, 'workbenchCredential' | 'appDatabase'>,
     private readonly docker: DockerCommandRunner,
   ) {}
 
   async credentialFor(database: ContainerDatabaseRef, containerId: string): Promise<Credential> {
-    if (database.engine === 'mysql') return this.legacyMysqlCredential(database, containerId);
-    const key = `${database.appId}:${containerId}`;
-    const existing = this.pending.get(key);
-    if (existing) return existing;
-    const request = this.postgresCredential(database, containerId);
+    return this.access(database, containerId, false);
+  }
+
+  async rotate(database: ContainerDatabaseRef, containerId: string): Promise<string> {
+    if (database.engine === 'mysql' && !database.adminUsername) throw new Error('legacy_mysql');
+    return (await this.access(database, containerId, true)).credentialId;
+  }
+
+  private async access(database: ContainerDatabaseRef, containerId: string, rotate: boolean): Promise<Credential> {
+    if (database.engine === 'mysql' && !database.adminUsername) return this.legacyMysqlCredential(database, containerId);
+    const key = database.appId;
+    const previous = this.pending.get(key);
+    const provision = () => this.provision(database, containerId, rotate);
+    const request = previous ? previous.then(provision, provision) : provision();
     this.pending.set(key, request);
     try {
       return await request;
     } finally {
-      this.pending.delete(key);
+      if (this.pending.get(key) === request) this.pending.delete(key);
     }
   }
 
@@ -39,10 +47,10 @@ export class ContainerWorkbenchUsers {
     if (name !== database.databaseName || user !== database.username || !password || user.toLowerCase() === 'root') {
       throw new Error('The container does not have the expected MySQL app credential');
     }
-    return { user, password };
+    return { user, password, credentialId: `legacy-${database.appId}` };
   }
 
-  private async postgresCredential(database: ContainerDatabaseRef, containerId: string): Promise<Credential> {
+  private async provision(database: ContainerDatabaseRef, containerId: string, rotate: boolean): Promise<Credential> {
     const serverKey = `app:${database.appId}`;
     const databaseName = database.databaseName;
     const user = WorkbenchUsers.usernameFor(serverKey, databaseName);
@@ -59,27 +67,53 @@ export class ContainerWorkbenchUsers {
       }
     }
     if (row.username !== user) throw new Error('The stored role does not match the workbench database');
-    const password = decryptDatabaseSecret(row);
-    if (this.ready.get(database.appId) !== containerId) {
-      // Provisioning is transactional and can be retried with the same encrypted
-      // reservation after an interrupted first open or a core restart.
-      await this.docker.run(['exec', '-i', containerId, 'sh', '-c',
-        'exec psql -X -q --no-password --set=ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
-      { input: grantsFor(database, user, scramVerifier(password)), timeoutMs: 10_000 });
-      this.ready.set(database.appId, containerId);
+    if (rotate) {
+      row = await this.prisma.workbenchCredential.update({ where, data: encryptDatabaseSecret(generateDatabasePassword()) });
     }
-    return { user, password };
+    const password = decryptDatabaseSecret(row);
+    const version = `${containerId}:${row.secretIv}`;
+    if (this.ready.get(database.appId) !== version) {
+      // An interrupted change is retried using the same encrypted reservation.
+      if (database.engine === 'mysql') {
+        await this.provisionMysql(database, containerId, user, password);
+      } else {
+        await this.docker.run(['exec', '-i', containerId, 'sh', '-c',
+          'exec psql -X -q --no-password --set=ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'],
+        { input: grantsFor(database, user, scramVerifier(password)), timeoutMs: 10_000 });
+      }
+      this.ready.set(database.appId, version);
+    }
+    return { user, password, credentialId: row.secretIv };
+  }
+
+  private async provisionMysql(database: ContainerDatabaseRef, containerId: string, user: string, password: string): Promise<void> {
+    const row = await this.prisma.appDatabase.findUnique({ where: { appId: database.appId },
+      select: { adminUsername: true, adminSecretEncrypted: true, adminSecretIv: true, adminSecretAuthTag: true } });
+    if (row?.adminUsername !== 'root' || !row.adminSecretEncrypted || !row.adminSecretIv || !row.adminSecretAuthTag) {
+      throw new Error('Missing MySQL administrator credential');
+    }
+    if (!/^[a-z0-9_]{1,32}$/.test(database.databaseName) || !/^[A-Za-z0-9_-]+$/.test(password) || user === database.username) {
+      throw new Error('Invalid MySQL workbench credential');
+    }
+    const root = decryptDatabaseSecret({ secretEncrypted: row.adminSecretEncrypted, secretIv: row.adminSecretIv, secretAuthTag: row.adminSecretAuthTag });
+    const account = `'${user}'@'%'`;
+    const grant = database.databaseName.replaceAll('_', '\\_');
+    const input = [
+      `CREATE USER IF NOT EXISTS ${account} IDENTIFIED BY '${password}';`,
+      `ALTER USER ${account} IDENTIFIED BY '${password}';`,
+      `GRANT SELECT, INSERT, UPDATE, DELETE ON \`${grant}\`.* TO ${account};`,
+    ].join('\n');
+    try {
+      await this.docker.run(['exec', '-i', '--env', 'MYSQL_PWD', containerId, 'mysql', '--protocol=socket', '--user=root'],
+        { input, env: { MYSQL_PWD: root }, timeoutMs: 10_000 });
+    } catch {
+      throw new Error('Could not prepare the MySQL workbench user');
+    }
   }
 }
 
-function scramVerifier(password: string): string {
-  const iterations = 4096;
-  const salt = randomBytes(16);
-  const salted = pbkdf2Sync(password, salt, iterations, 32, 'sha256');
-  const clientKey = createHmac('sha256', salted).update('Client Key').digest();
-  const storedKey = createHash('sha256').update(clientKey).digest('base64');
-  const serverKey = createHmac('sha256', salted).update('Server Key').digest('base64');
-  return `SCRAM-SHA-256$${iterations}:${salt.toString('base64')}$${storedKey}:${serverKey}`;
+export function removeContainerWorkbenchCredential(prisma: Pick<PrismaClient, 'workbenchCredential'>, appId: bigint) {
+  return prisma.workbenchCredential.deleteMany({ where: { serverKey: `app:${appId}` } });
 }
 
 function grantsFor(database: ContainerDatabaseRef, user: string, verifier: string): string {
@@ -90,6 +124,7 @@ function grantsFor(database: ContainerDatabaseRef, user: string, verifier: strin
   const role = quotePostgres(user);
   const appRole = quotePostgres(database.username);
   return `BEGIN;
+SET LOCAL search_path = pg_catalog;
 SELECT pg_advisory_xact_lock(hashtext('${user}'));
 DO $workbench$
 DECLARE schema_name name;

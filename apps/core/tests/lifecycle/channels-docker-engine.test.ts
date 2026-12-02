@@ -8,6 +8,8 @@ import { DockerAppEngine } from '../../src/docker/app-engine.js';
 import { AppImageBuilder } from '../../src/docker/app-image.js';
 import { ImageLock } from '../../src/docker/image-lock.js';
 import { ContainerScriptRunner } from '../../src/docker/container-script-runner.js';
+import { DockerBackingServices } from '../../src/docker/app-backing-services.js';
+import { DockerLifecycleBacking } from '../../src/docker/lifecycle-backing.js';
 import { DockerLifecycle } from '../../src/docker/lifecycle.js';
 import { DockerWorkerEngine } from '../../src/docker/worker-engine.js';
 import { LifecycleResurrect } from '../../src/lifecycle/resurrect.js';
@@ -105,4 +107,25 @@ describe('Docker lifecycle on a VPS', () => {
       await expect(view.get('repo-app')).resolves.toMatchObject({ state: 'stopped' });
     } finally { await rm(root, { recursive: true, force: true }); }
   });
+});
+
+it.each(['catalog', 'repository'])('AC-vad-13: installs an app with its own login and persists the encrypted server credential through %s', async (channel) => {
+  const dir = await mkdtemp(join(tmpdir(), 'database-channel-'));
+  vi.stubEnv('INTERNAL_API_SECRET', 'test-install-key');
+  try {
+    await mkdir(join(dir, 'prisma'));
+    await writeFile(join(dir, 'prisma/schema.prisma'), 'datasource db {\n provider = "postgresql"\n url = env("DATABASE_URL")\n}');
+    const docker = new FakeDocker().on((args) => args[0] === 'inspect', noSuch());
+    const create = vi.fn();
+    const database = new DockerLifecycleBacking({ appDatabase: { create } } as never, new DockerBackingServices(docker)).database({} as never);
+    const input = { appId: 2n, slug: 'shop', installDir: dir };
+    const connection = channel === 'repository' ? await database.provisionForRepository(input)
+      : await database.provisionForInstall({ ...input, serverKey: 'postgresql' } as never);
+    expect(connection?.databaseUrl).toMatch(/^postgresql:\/\/shop:/);
+    expect(create).toHaveBeenCalledWith({ data: expect.objectContaining({ appId: 2n, username: 'shop', adminUsername: 'aioson_owner', adminSecretEncrypted: expect.any(String) }) });
+    expect(JSON.stringify(create.mock.calls, (_, v) => typeof v === 'bigint' ? String(v) : v)).not.toContain(docker.find('run')!.env.POSTGRES_PASSWORD);
+  } finally {
+    vi.unstubAllEnvs();
+    await rm(dir, { recursive: true, force: true });
+  }
 });

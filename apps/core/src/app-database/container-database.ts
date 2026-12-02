@@ -11,6 +11,7 @@ export interface ContainerDatabaseRef {
   engine: ContainerDatabaseEngine;
   databaseName: string;
   username: string;
+  adminUsername?: string | null;
 }
 
 export interface ContainerDatabaseStatus {

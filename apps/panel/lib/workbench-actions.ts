@@ -16,11 +16,12 @@ import { PrismaOwnerSessionStore } from './session-store.js';
 // belongs to that session: the internal client sends it as `x-actor-user`,
 // never anything the browser chose.
 
-async function requireOwner(): Promise<void> {
+async function requireOwner(): Promise<string> {
   const session = await getSession();
   if (!session.sessionId) redirect('/login');
   const active = await new PrismaOwnerSessionStore(prisma).findActiveBySessionId(session.sessionId, new Date());
   if (!active) redirect('/login');
+  return active.ownerUserId;
 }
 
 export type WorkbenchEngine = 'mysql' | 'mariadb' | 'postgresql';
@@ -34,6 +35,7 @@ export interface CatalogDatabaseView {
   engine: WorkbenchEngine;
   appSlug: string | null;
   appLabel?: string;
+  credential?: { workbenchUser: string; legacyMysql: boolean; administrator: boolean };
   state?: 'running' | 'stopped' | 'unreachable';
   version?: string | null;
   sizeBytes?: number | null;
@@ -164,8 +166,7 @@ export type ReauthModeView = 'totp' | 'password';
 
 /** Which secret "Liberar escrita" asks for: the 2FA code when it is on, the password otherwise (RULE-bgr-04). */
 export async function getReauthModeAction(): Promise<ReauthModeView> {
-  await requireOwner();
-  return reauthMode();
+  return reauthMode({}, await requireOwner());
 }
 
 export type UnlockState =

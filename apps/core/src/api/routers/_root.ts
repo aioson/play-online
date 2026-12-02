@@ -23,6 +23,7 @@ import { projectsRouter } from './projects.js';
 import { proxyRouter } from './proxy.js';
 import { runtimesRouter } from './runtimes.js';
 import { servicesRouter } from './services.js';
+import { appContainerDatabasesRouter } from './app-container-databases.js';
 import { sqlWorkbenchRouter } from './sql-workbench.js';
 import { serverViewRouter } from './server-view.js';
 import { dbServersRouter } from './db-servers.js';
@@ -74,6 +75,7 @@ export const appRouter = router({
   appQueues: appQueuesRouter,
   // bancos-gerenciados (CAP-bgr-bancada-sql): Dados › Bancada.
   sqlWorkbench: sqlWorkbenchRouter,
+  appContainerDatabases: appContainerDatabasesRouter,
   // bancos-gerenciados (CAP-bgr-visao-servidor): Dados › Visão do servidor.
   serverView: serverViewRouter,
   // bancos-gerenciados (CAP-bgr-servidores): the database servers of Serviços.

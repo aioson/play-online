@@ -58,6 +58,8 @@ it('AC-vad-01: enables the app database catalog only in the Docker engine compos
   }).deps;
   expect(deps('docker').appContainers?.metadata).toBeTypeOf('function');
   expect(deps('pm2').appContainers).toBeUndefined();
+  expect(composeServices(undefined, 'docker').sqlWorkbench.appCredential?.reveal).toBeTypeOf('function');
+  expect(composeServices(undefined, 'pm2').sqlWorkbench.appCredential).toBeUndefined();
 });
 
 it('AC-CRP-09: all isolated lifecycle methods compose before the API can start', () => {

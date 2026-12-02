@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { isIPv4 } from 'node:net';
 import { parseArgs } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { writePackages } from './play-packages.mjs';
+import { writePackages, zipOf } from './play-packages.mjs';
 
 const VPS = 'aioson-plain-os';
 const DESKTOP = 'aioson-play-desktop';
@@ -171,7 +175,7 @@ const PROBE_TABLE = 'vad_workbench_probe';
 
 function seedWorkbenchTable(name) {
   const result = docker(['exec', '-i', VPS, 'docker', 'exec', '-i', name, 'sh', '-c',
-    'exec psql -X -q --no-password -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'], `
+    'user="$POSTGRES_USER"; if [ "$AIOSON_DB_OWNER_SPLIT" = 1 ]; then user="$POSTGRES_DB"; fi; exec psql -X -q --no-password -v ON_ERROR_STOP=1 -U "$user" -d "$POSTGRES_DB"'], `
     CREATE TABLE IF NOT EXISTS ${PROBE_TABLE} (id integer PRIMARY KEY, title text NOT NULL);
     INSERT INTO ${PROBE_TABLE} (id, title) VALUES (1, 'before') ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title;
   `);
@@ -254,16 +258,20 @@ function workbenchSmoke(apps) {
 
 async function smoke(apps) {
   if (apps.length === 0) await prepareSmokeApps();
-  return reach(apps) && workbenchSmoke(apps);
+  return reach(apps) && workbenchSmoke(apps) && await ownerSplit();
 }
 
 async function prepareSmokeApps() {
   const installed = findDatabases([]);
-  if (!installed.some(({ engine }) => engine === 'mysql')) await installMysqlCatalogApp();
+  if (!installed.some(({ engine }) => engine === 'mysql')) await installCatalogApp();
   if (installed.some(({ engine }) => engine === 'postgresql')) return;
 
   const paths = writePackages();
   const fixture = { file: paths['npm-pg'], name: 'Loja PG', key: 'draft:3cb652a4-bb01-49da-b0ff-991f75b8d901' };
+  return publishThroughTunnel(fixture);
+}
+
+async function publishThroughTunnel(fixture) {
   const { secrets: { credential } } = JSON.parse(readFileSync(new URL('../../dist/bench-release/installed-secrets.json', import.meta.url), 'utf8'));
   const run = docker(['exec', '-i', DESKTOP, 'sh', '-s'], String.raw`
 set -eu
@@ -282,17 +290,17 @@ printf '%s\n' "$control"
   }
 }
 
-async function installMysqlCatalogApp() {
+async function installCatalogApp(slug = 'db-probe') {
   const mark = JSON.parse(requireOutput(onVps('cat', '/etc/aioson-play-online/install.json'), 'Could not read the test installation owner'));
   const marketplace = process.env.BENCH_MARKETPLACE_INTERNAL_URL ?? 'http://aioson-marketplace:8080';
   const signIn = docker(['exec', '-i', VPS, 'curl', '-fsS', '--max-time', '15', '-H', 'content-type: application/json',
     '--data-binary', '@-', `${marketplace}/api/app-auth/token`],
   JSON.stringify({ email: 'dono-vps@simulacao.test', password: 'simulacao-2026' }));
   const { bearer: ownerBearer } = JSON.parse(requireOutput(signIn, 'Could not sign in to the test marketplace'));
-  const { sessionId } = coreRequest('installWizard.create', { appSlug: 'db-probe', manifestVersion: '0.1.0', ownerUserId: mark.owner_user_id });
+  const { sessionId } = coreRequest('installWizard.create', { appSlug: slug, manifestVersion: '0.1.0', ownerUserId: mark.owner_user_id });
   const advance = (action, data) => coreRequest('installWizard.advance', { sessionId, action, data });
   try {
-    advance('advance', { hostname: 'db-probe.vad.test' });
+    advance('advance', { hostname: `${slug}.vad.test` });
     const preparation = coreRequest('installWizard.prepare', { sessionId, ownerBearer });
     if (!preparation.ok) throw new Error(`Catalog fixture preparation failed: ${preparation.reason}`);
     const next = advance('advance', { env: {} });
@@ -302,10 +310,10 @@ async function installMysqlCatalogApp() {
     for (let attempt = 0; attempt < 180; attempt++) {
       const session = coreRequest('installWizard.get', { sessionId }, 'GET');
       if (session.step === 'done') return;
-      if (session.step === 'error') throw new Error(`The MySQL Catalog fixture failed at ${session.errorStep ?? 'unknown'}`);
+      if (session.step === 'error') throw new Error(`The Catalog fixture failed at ${session.errorStep ?? 'unknown'}`);
       await delay(2_000);
     }
-    throw new Error('The MySQL Catalog fixture did not finish installing');
+    throw new Error('The Catalog fixture did not finish installing');
   } catch (error) {
     try {
       coreRequest('installWizard.cancel', { sessionId, actorUserId: mark.owner_user_id });
@@ -324,7 +332,7 @@ async function publishSmokeApp(fixture, credential) {
     `header = "Authorization: Bearer ${credential}"\n`,
   ), 'Could not call the disposable Play API'));
   try {
-    const meta = JSON.stringify({ project_key: fixture.key, project_label: fixture.name, app_name: fixture.name, seed: false });
+    const meta = JSON.stringify({ project_key: fixture.key, project_label: fixture.name, app_name: fixture.name, seed: fixture.seed ?? false });
     const started = api('/publish', ['--form-string', `meta=${meta}`, '-F', `artifact=@${artifact};type=application/zip`]);
     if (!started.operation_id) throw new Error(`The fixture publication was rejected: ${started.code ?? 'no operation'}`);
     for (let attempt = 0; attempt < 180; attempt++) {
@@ -339,13 +347,155 @@ async function publishSmokeApp(fixture, credential) {
   }
 }
 
+// Each case installs an isolated copy of the real notes app. Unique slugs keep
+// existing bench apps available, including the legacy credential walkthrough.
+const marketplaceApps = fileURLToPath(new URL('../../docker/dev-vps/marketplace/apps/', import.meta.url));
+const migrationFile = 'prisma/migrations/20260911000001_init/migration.sql';
+
+function ownerFixture(slug, engine, channel) {
+  const files = {};
+  for (const name of ['manifest.json', 'package.json', 'package-lock.json', 'server.mjs', 'prisma/schema.prisma', migrationFile, 'prisma/migrations/migration_lock.toml']) {
+    files[name] = readFileSync(join(marketplaceApps, 'db-probe', name), 'utf8');
+  }
+  files['manifest.json'] = JSON.stringify({ ...JSON.parse(files['manifest.json']), slug, name: slug });
+  files['server.mjs'] = files['server.mjs'].replace("listen(PORT, '127.0.0.1'", "listen(PORT, '0.0.0.0'");
+  const pkg = JSON.parse(files['package.json']);
+  pkg.prisma = { seed: 'node seed.mjs' };
+  files['seed.mjs'] = "import { PrismaClient } from '@prisma/client'; const db = new PrismaClient(); try { await db.note.upsert({ where: { id: 1 }, update: {}, create: { text: 'fixture-seed' } }); } finally { await db.$disconnect(); }";
+  // Play runs the declared Prisma seed; Catalog runs the app's start script.
+  if (channel === 'catalog') pkg.scripts.start = 'node seed.mjs && node server.mjs';
+  files['package.json'] = JSON.stringify(pkg);
+  if (engine === 'postgresql') {
+    files['prisma/schema.prisma'] = files['prisma/schema.prisma'].replace('provider = "mysql"', 'provider = "postgresql"');
+    files['prisma/migrations/migration_lock.toml'] = 'provider = "postgresql"';
+    files[migrationFile] = 'CREATE TABLE notes (id SERIAL PRIMARY KEY, text VARCHAR(500) NOT NULL, created_at TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);';
+  }
+  return files;
+}
+
+async function installOwnerFixture(slug, engine, channel) {
+  const files = ownerFixture(slug, engine, channel);
+  if (channel === 'play') {
+    const dir = mkdtempSync(join(tmpdir(), 'vad-owner-'));
+    try {
+      const file = join(dir, 'fixture.zip');
+      zipOf(file, files);
+      await publishThroughTunnel({ file, name: slug, key: `draft:${randomUUID()}`, seed: true });
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+    return;
+  }
+  const dir = join(marketplaceApps, slug);
+  mkdirSync(dir);
+  try {
+    for (const [name, contents] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), contents);
+    }
+    const marketplace = process.env.BENCH_MARKETPLACE_INTERNAL_URL ?? 'http://aioson-marketplace:8080';
+    const packed = JSON.parse(requireOutput(onVps('curl', '-fsS', `${marketplace}/__repack`), 'Could not register the disposable test app'));
+    requireCheck('Catalog serves the new Prisma fixture', packed.packed.includes(slug));
+    await installCatalogApp(slug);
+  } finally {
+    if (dirname(resolve(dir)) === resolve(marketplaceApps)) rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function checkAppWrite(slug, engine) {
+  // Execute inside the running app, with precisely its DATABASE_URL. The same
+  // Prisma client and HTTP handler that serve the user's notes perform the write.
+  const probe = `
+    import { PrismaClient } from '@prisma/client';
+    const db = new PrismaClient();
+    try {
+      if (process.argv[1] === 'postgresql') {
+        const [role] = await db.$queryRawUnsafe('SELECT rolsuper FROM pg_roles WHERE rolname = current_user');
+        if (role.rolsuper !== false) process.exitCode = 1;
+      }
+      const url = 'http://127.0.0.1:' + process.env.PORT + '/api/notes';
+      const before = await (await fetch(url)).json();
+      if (!before.notes.some((note) => note.text === 'fixture-seed')) throw Error('Missing seed');
+      const added = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'owner-split-write' }) });
+      if (added.status !== 201 || !await db.note.count({ where: { text: 'owner-split-write' } })) throw Error('Missing write');
+    } finally { await db.$disconnect(); }
+  `;
+  requireCheck(`AC-vad-13 ${slug} applies migrations and seed and writes through its HTTP handler`, onVps('docker', 'exec', `aioson-app-${slug}`, 'node', '--input-type=module', '-e', probe, engine).status === 0);
+}
+
+function ownerStore(slug, afterRemoval, serverKey) {
+  const code = `
+    import { PrismaClient } from '@prisma/client';
+    import { decryptDatabaseSecret } from './dist/database-services/secret-crypto.js';
+    const db = new PrismaClient();
+    try {
+      if (process.argv[2]) {
+        if (await db.workbenchCredential.count({ where: { serverKey: process.argv[2] } })) throw Error('Credential survived removal');
+      } else {
+        const row = await db.appDatabase.findFirstOrThrow({ where: { app: { slug: process.argv[1] } } });
+        const key = 'app:' + row.appId;
+        const wb = await db.workbenchCredential.findFirstOrThrow({ where: { serverKey: key } });
+        const admin = decryptDatabaseSecret({ secretEncrypted: row.adminSecretEncrypted, secretIv: row.adminSecretIv, secretAuthTag: row.adminSecretAuthTag });
+        if (!admin || admin === row.adminSecretEncrypted || row.username === row.adminUsername || row.username === wb.username) throw Error('Missing credential separation');
+        process.stdout.write([key, wb.secretIv, admin, decryptDatabaseSecret(wb)].join('\\n'));
+      }
+    } finally { await db.$disconnect(); }
+  `;
+  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', slug, code, afterRemoval ? serverKey : ''], String.raw`
+set -euo pipefail
+values=$(docker exec -w /opt/aioson/play-online-src/apps/core aioson-core node --input-type=module -e "$2" "$1" "$3")
+if [ -z "$3" ]; then
+  application=aioson-app-$1
+  app_password=$(docker exec "$application" node -p 'decodeURIComponent(new URL(process.env.DATABASE_URL).password)')
+  [ -n "$app_password" ]
+  key=$(sed -n '1p' <<<"$values")
+  version=$(sed -n '2p' <<<"$values")
+  secrets=$(tail -n +3 <<<"$values")
+  if ps -eo args= | grep -F -f <(printf '%s\n' "$secrets" "$app_password") >/dev/null; then exit 1; fi
+  for service in aioson-core aioson-panel aioson-play-api aioson-proxy "$application" "$application-db"; do
+    if journalctl --no-pager --quiet -o cat "CONTAINER_NAME=$service" | grep -F -f <(printf '%s\n' "$secrets" "$app_password") >/dev/null; then exit 1; fi
+  done
+  printf '%s\n%s' "$key" "$version"
+fi
+`);
+  return requireOutput(result, 'Credential separation, removal or journal privacy check failed').split('\n');
+}
+
+async function ownerSplit() {
+  for (const channel of ['play', 'catalog']) {
+    for (const engine of ['postgresql', 'mysql']) {
+      const slug = `vad-${channel}-${engine}-${randomUUID().slice(0, 6)}`;
+      await installOwnerFixture(slug, engine, channel);
+      const databaseKey = `app:${slug}`;
+      requireCheck(`${slug} opens with a separate Workbench user`, workbench('inspect', { databaseKey }, 'GET').kind === 'tables');
+      const view = coreRequest('apps.env.get', { slug }, 'GET');
+      requireCheck('The environment editor omits the managed database URL', view.present && !view.fields.some(({ key }) => key === 'DATABASE_URL'));
+      const values = Object.fromEntries(view.fields.map(({ key, value }) => [key, value]));
+      const reveal = () => coreRequest('appContainerDatabases.revealAppCredential', { databaseKey });
+      const beforeSave = reveal();
+      coreRequest('apps.env.set', { slug, actorUserId: 'session:vad-bench', restart: false, values: { ...values, VAD_EDITOR_TEST: 'saved' } });
+      const afterSave = reveal();
+      requireCheck('Saving other app variables preserves its database credential', !!beforeSave.password && beforeSave.password === afterSave.password);
+      const [serverKey, previous] = ownerStore(slug, false);
+      const rotation = coreRequest('appContainerDatabases.rotateWorkbenchPassword', { databaseKey });
+      const [, current] = ownerStore(slug, false);
+      requireCheck('AC-vad-07 rotation changes the credential ID', current !== previous && rotation.credential_id === current);
+      const query = workbench('execute', { databaseKey, tabId: 'rotation-check', sql: "SELECT text FROM notes WHERE text = 'fixture-seed'" });
+      requireCheck('The rotated Workbench login reads the seeded app data', query.kind === 'rows' && query.rows[0]?.[0] === 'fixture-seed');
+      checkAppWrite(slug, engine);
+      requireCheck('The fixture removal and backup succeed', coreRequest('playDesktop.removeApp', { id: slug }).ok);
+      ownerStore(slug, true, serverKey);
+      console.log(`PASS  ${slug} removed with its stored Workbench credential`);
+    }
+  }
+  return true;
+}
+
 try {
   const { values } = parseArgs({ options: {
     scenario: { type: 'string' },
     app: { type: 'string', multiple: true, default: [] },
   } });
-  const scenarios = { reach, bancada: workbenchSmoke, smoke };
-  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|smoke [--app=<slug>]');
+  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, smoke };
+  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|smoke [--app=<slug>]');
   process.exitCode = await scenarios[values.scenario](values.app) ? 0 : 1;
 } catch (error) {
   console.error(`VPS database bench: ${error.message}`);

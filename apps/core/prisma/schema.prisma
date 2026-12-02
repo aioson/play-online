@@ -164,6 +164,12 @@ enum AuditAction {
   db_server_maxmemory_change
   app_redis_create
   app_redis_remove
+  db_access_grant
+  db_credential_reveal
+  db_workbench_password_rotate
+  db_copy_download
+  db_restore
+  db_removed_copy_delete
 }
 
 enum AuditResult {
@@ -1081,6 +1087,10 @@ model AppDatabase {
   username     String   @db.VarChar(128)
   host         String   @db.VarChar(255)
   port         Int
+  adminUsername        String? @map("admin_username") @db.VarChar(128)
+  adminSecretEncrypted String? @map("admin_secret_encrypted") @db.Text
+  adminSecretIv        String? @map("admin_secret_iv") @db.VarChar(32)
+  adminSecretAuthTag   String? @map("admin_secret_auth_tag") @db.VarChar(32)
   createdAt    DateTime @default(now()) @map("created_at")
 
   app App @relation(fields: [appId], references: [id], onDelete: Cascade)

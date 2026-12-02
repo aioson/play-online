@@ -56,7 +56,8 @@ function setup(over: { docker?: DumpingDocker; database?: false | 'mysql'; redis
     appRedis: over.redis ? { id: 1n } : null,
     domains: [{ hostname: 'loja.exemplo.com' }],
   };
-  const prisma = { app: { findUnique: async () => app, delete: async (q: unknown) => { deleted.push(q); } } };
+  const credentials: unknown[] = [];
+  const prisma = { $transaction: (ops: Promise<unknown>[]) => Promise.all(ops), workbenchCredential: { deleteMany: async (q: unknown) => credentials.push(q) }, app: { findUnique: async () => app, delete: async (q: unknown) => { deleted.push(q); } } };
   const docker = over.docker ?? new DumpingDocker();
   const unbound: string[] = [];
   const operations = new OperationStore(join(stateDir, 'operations'));
@@ -69,11 +70,11 @@ function setup(over: { docker?: DumpingDocker; database?: false | 'mysql'; redis
     installRoot,
     unbindDomain: async (_slug, host) => { unbound.push(host); },
   });
-  return { removal, docker, deleted, audits, unbound, operations, installRoot };
+  return { removal, docker, credentials, deleted, audits, unbound, operations, installRoot };
 }
 
 describe('AC-pdvb-26 removing an app on the Docker engine', () => {
-  it('dumps the database first, then removes containers, volumes, network, route and record', async () => {
+  it('AC-vad-07: dumps the database first, then removes containers, volumes, network, route and record', async () => {
     const s = setup();
     const result = await s.removal.remove('loja', 'usr_1');
     expect(result.backup_path).toMatch(/backups[\\/]loja-[^\\/]+[\\/]database\.sql$/);
@@ -84,6 +85,7 @@ describe('AC-pdvb-26 removing an app on the Docker engine', () => {
     expect(s.docker.calls).toEqual(expect.arrayContaining([['network', 'rm', 'aioson-app-loja'], ['volume', 'rm', '--force', 'aioson-app-loja-db']]));
     expect(s.unbound).toEqual(['loja.exemplo.com']);
     expect(s.deleted).toHaveLength(1);
+    expect(s.credentials).toEqual([{ where: { serverKey: 'app:9' } }]);
     expect(existsSync(join(s.installRoot, 'apps', 'loja'))).toBe(false);
     expect(s.audits.at(-1)).toMatchObject({ appId: null, appSlug: 'loja', action: 'uninstall', result: 'success' });
   });
@@ -147,6 +149,7 @@ describe('AC-pdvb-26 removing an app on the Docker engine', () => {
     expect(existsSync(backup!)).toBe(true);
     expect(s.docker.calls.filter(([verb]) => verb === '>file')).toHaveLength(1);
     expect(s.deleted).toHaveLength(1);
+    expect(s.credentials).toEqual([{ where: { serverKey: 'app:9' } }]);
   });
 });
 

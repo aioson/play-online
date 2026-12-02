@@ -41,6 +41,9 @@ export async function startApiServer(opts: StartServerOptions): Promise<FastifyI
     prefix: TRPC_MOUNT_PATH,
     trpcOptions: {
       router: appRouter,
+      responseMeta: ({ info }) => info?.calls.some(({ path }) => path === 'appContainerDatabases.revealAppCredential')
+        ? { headers: { 'cache-control': 'no-store' } }
+        : {},
       createContext: ({ req }) => createContext({ headers: req.headers }),
     } satisfies FastifyTRPCPluginOptions<AppRouter>['trpcOptions'],
   });

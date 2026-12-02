@@ -67,6 +67,7 @@ import type { PlayDesktopServices, PlayDockerServices } from './routers/play-des
 import { AppImageBuilder } from '../docker/app-image.js';
 import { DockerBackingServices } from '../docker/app-backing-services.js';
 import { ContainerDatabase } from '../app-database/container-database.js';
+import { AppCredential } from '../app-database/app-credential.js';
 import { ContainerWorkbenchUsers } from '../app-database/container-workbench-users.js';
 import { DockerAppEngine } from '../docker/app-engine.js';
 import { DockerLifecycle } from '../docker/lifecycle.js';
@@ -275,6 +276,7 @@ export interface AppServices {
 }
 
 export interface SqlWorkbenchServices {
+  appCredential?: AppCredential;
   catalog: DatabaseCatalog;
   runner: QueryRunner;
   /** Phase 2 — the write seal of each session (RULE-bgr-04). */
@@ -899,14 +901,15 @@ function buildSqlWorkbench(opts: {
     },
     playTarget,
   });
+  const users = opts.dockerRunner ? new ContainerWorkbenchUsers(opts.prisma, opts.dockerRunner) : undefined;
   const resolver = new ConnectionResolver({
     prisma: opts.prisma,
     playTarget,
     playUser: playUserOf(opts.playDatabaseUrl),
     system,
     workbenchUsers,
-    ...(appContainers && opts.dockerRunner ? {
-      appContainers: { databases: appContainers, users: new ContainerWorkbenchUsers(opts.prisma, opts.dockerRunner) },
+    ...(appContainers && users ? {
+      appContainers: { databases: appContainers, users },
     } : {}),
   });
   const grants = new WriteGrants({ prisma: opts.prisma });
@@ -919,7 +922,9 @@ function buildSqlWorkbench(opts: {
     grants,
     tokens: new ConfirmTokens(),
   });
-  return { catalog, runner, grants, savedQueries: new SavedQueries(opts.prisma) };
+  return { catalog, runner, grants, savedQueries: new SavedQueries(opts.prisma),
+    ...(appContainers && users ? { appCredential: new AppCredential(catalog, appContainers, users, opts.audit) } : {}),
+  };
 }
 
 function playUserOf(url: string | undefined): string | null {

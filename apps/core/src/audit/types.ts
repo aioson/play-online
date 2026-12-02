@@ -128,7 +128,13 @@ export type AuditAction =
   | 'db_server_password_change'
   | 'db_server_maxmemory_change'
   | 'app_redis_create'
-  | 'app_redis_remove';
+  | 'app_redis_remove'
+  | 'db_access_grant'
+  | 'db_credential_reveal'
+  | 'db_workbench_password_rotate'
+  | 'db_copy_download'
+  | 'db_restore'
+  | 'db_removed_copy_delete';
 
 export type AuditResult = 'success' | 'partial' | 'fail';
 

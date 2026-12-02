@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { AppDatabaseCredential } from './AppDatabaseCredential.js';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { DatabaseZap, ListOrdered } from 'lucide-react';
@@ -98,7 +100,7 @@ function Workspace({ bench }: { bench: ReturnType<typeof useWorkbench> }) {
   if (load.status === 'error') return <CatalogErrorState message={load.message} onRetry={() => void bench.reload()} />;
   if (bench.databases.size === 0) return load.catalog.platformReason ? <AppDatabaseEmptyState /> : <NoDatabasesState />;
   const selected = bench.databases.get(bench.tree.selectedKey ?? '');
-  if (selected?.origin === 'app_container') return <AppWorkspace database={selected} bench={bench} />;
+  if (selected?.origin === 'app_container') return <AppWorkspace key={selected.key} database={selected} bench={bench} />;
   if (!activeTab || !activeDatabase) {
     return (
       <div className="flex flex-col items-center gap-2 px-6 py-10 text-center" data-workbench-result="pick">
@@ -112,6 +114,7 @@ function Workspace({ bench }: { bench: ReturnType<typeof useWorkbench> }) {
 
 function AppWorkspace({ database, bench }: { database: CatalogDatabaseView; bench: ReturnType<typeof useWorkbench> }) {
   const t = useTranslations('workbench.appDatabases');
+  const [section, setSection] = useState<'query' | 'credential'>('query');
   const access = bench.tree.tables[database.key];
   const unavailable = access?.status === 'unavailable' ? access.reason : undefined;
   const state = access?.status === 'ready' ? 'ready'
@@ -127,10 +130,14 @@ function AppWorkspace({ database, bench }: { database: CatalogDatabaseView; benc
         </div>
         <ReachStrip state={state} />
       </header>
-      <div className="border-b border-border px-4 pt-2">
-        <h3 className="w-fit border-b-2 border-product px-1 pb-2 text-sm font-semibold" data-workbench-section="query">{t('query')}</h3>
+      <div className="flex gap-3 border-b border-border px-4 pt-2">
+        {(['query', 'credential'] as const).map((tab) => <button type="button" key={tab} data-workbench-section={tab}
+          aria-pressed={section === tab} onClick={() => setSection(tab)}
+          className={`border-b-2 px-1 py-2 text-sm font-semibold ${section === tab ? 'border-product text-fg' : 'border-transparent text-muted'}`}>
+          {t(tab === 'query' ? 'query' : 'credential.tab')}
+        </button>)}
       </div>
-      {state === 'ready' ? <QueryWorkspace bench={bench} database={database} /> : (
+      {section === 'credential' ? <AppDatabaseCredential database={database} running={state === 'ready'} /> : state === 'ready' ? <QueryWorkspace bench={bench} database={database} /> : (
         <AppDatabaseAccessState state={state} app={details.app} failed={unavailable === 'access_failed'} onRetry={() => void bench.openDatabase(database.key, false)} />
       )}
     </>

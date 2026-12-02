@@ -29,7 +29,7 @@ function fakePrisma() {
   let nextId = 1n;
   const pick = (where: Record<string, unknown>) => apps.find((app) => Object.entries(where).every(([k, v]) => app[k] === v)) ?? null;
   return {
-    apps,
+    apps, databases,
     app: {
       findUnique: async ({ where }: { where: Record<string, unknown> }) => pick(where),
       findUniqueOrThrow: async ({ where }: { where: Record<string, unknown> }) => pick(where)!,
@@ -78,7 +78,7 @@ function channel(over: { buildFails?: boolean; healthy?: boolean; freeMemoryMb?:
       },
     },
     backing: {
-      ensureDatabase: async ({ engine, version }) => ({ created: true, engine, version, host: 'aioson-app-loja-db', port: 5432, databaseName: 'loja', username: 'loja', databaseUrl: DB_URL, secrets: ['pw-very-secret', DB_URL] }),
+      ensureDatabase: async ({ engine, version }) => ({ created: true, engine, version, host: 'aioson-app-loja-db', port: 5432, databaseName: 'loja', username: 'loja', admin: { adminUsername: 'server', adminSecretEncrypted: 'ciphertext', adminSecretIv: 'iv', adminSecretAuthTag: 'tag' }, databaseUrl: DB_URL, secrets: ['pw-very-secret', DB_URL] }),
       ensureRedis: async () => ({ created: true, host: 'r', variables: { REDIS_URL: 'redis://:x@r:6379' }, secrets: ['x'] }),
     },
     scripts: {
@@ -115,7 +115,7 @@ const FILES = (version: string) => ({
 const meta = (over: Record<string, unknown> = {}) => ({ project_key: KEY, project_label: 'loja-da-ana', app_name: 'Loja da Ana', seed: false, ...over });
 
 describe('AC-pdvb-31 a publication', () => {
-  it('AC-pdvb-31 builds, creates the database, migrates, seeds on the first publication and goes online', async () => {
+  it('AC-vad-13 AC-pdvb-31 builds, creates the database, migrates, seeds on the first publication and goes online', async () => {
     const c = channel();
     const started = await c.play.publish({ meta: meta({ seed: true }), artifactPath: c.artifact(FILES('1.0.0')), actorUserId: 'usr_1' });
     expect(started.app_id).toBe('loja');
@@ -126,6 +126,7 @@ describe('AC-pdvb-31 a publication', () => {
     expect(c.scripts).toEqual([['npx', '--no-install', 'prisma', 'migrate', 'deploy'], ['npx', '--no-install', 'prisma', 'db', 'seed']]);
     expect(c.started[0]).toMatchObject({ slug: 'loja', port: 3300, memoryMb: 512 });
     expect(c.started[0]?.env['DATABASE_URL']).toBe(DB_URL);
+    expect([...c.prisma.databases.values()][0]).toMatchObject({ username: 'loja', adminUsername: 'server', adminSecretEncrypted: 'ciphertext' });
     expect(c.prisma.apps[0]).toMatchObject({ installSource: 'play', projectKey: KEY, projectLabel: 'loja-da-ana', status: 'running', version: '1.0.0' });
     expect(readFileSync(join(c.root, 'opt', 'apps', 'loja', '.env'), 'utf8')).toContain('DATABASE_URL=');
   });

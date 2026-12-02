@@ -26,6 +26,7 @@ export type ReauthResult =
   | { ok: false; reason: 'aioson_com_unavailable'; mode: ReauthMode };
 
 interface Installation extends SecondFactorInstallation {
+  ownerUserId: string;
   totpEnabledAt: Date | null;
 }
 
@@ -51,14 +52,18 @@ async function readInstallation(): Promise<Installation | null> {
 }
 
 /** Which secret the dialog asks for: the 2FA code when it is on, the password otherwise. */
-export async function reauthMode(deps: Pick<ReauthDeps, 'installation'> = {}): Promise<ReauthMode> {
-  const installation = await (deps.installation ?? readInstallation)();
-  return installation?.totpEnabledAt && installation.totpSecretEncrypted ? 'totp' : 'password';
+function modeFor(installation: Installation | null, actor?: string): ReauthMode {
+  return installation?.totpEnabledAt && installation.totpSecretEncrypted && (!actor || actor === installation.ownerUserId) ? 'totp' : 'password';
 }
 
-export async function reauthenticate(input: { ownerUserId: string; bearer: string; secret: string }, deps: ReauthDeps = {}): Promise<ReauthResult> {
+export async function reauthMode(deps: Pick<ReauthDeps, 'installation'> = {}, actor?: string): Promise<ReauthMode> {
   const installation = await (deps.installation ?? readInstallation)();
-  const mode: ReauthMode = installation?.totpEnabledAt && installation.totpSecretEncrypted ? 'totp' : 'password';
+  return modeFor(installation, actor);
+}
+
+export async function reauthenticate(input: { ownerUserId: string; bearer: string; secret: string; sixDigitCode?: boolean }, deps: ReauthDeps = {}): Promise<ReauthResult> {
+  const installation = await (deps.installation ?? readInstallation)();
+  const mode = modeFor(installation, input.ownerUserId);
   const attempts = deps.attempts ?? new PrismaLoginAttemptStore(prisma);
   const now = deps.now ?? (() => new Date());
   const identifier = `reauth:${input.ownerUserId}`;
@@ -79,7 +84,7 @@ export async function reauthenticate(input: { ownerUserId: string; bearer: strin
 }
 
 async function verify(
-  input: { ownerUserId: string; bearer: string; secret: string },
+  input: { ownerUserId: string; bearer: string; secret: string; sixDigitCode?: boolean },
   mode: ReauthMode,
   installation: Installation | null,
   deps: ReauthDeps,
@@ -87,6 +92,7 @@ async function verify(
   const secret = input.secret.trim();
   if (!secret) return 'invalid';
   if (mode === 'totp' && installation) {
+    if (input.sixDigitCode && !/^\d{6}$/.test(secret)) return 'invalid';
     const check = deps.checkSecondFactor ?? consumeSecondFactor;
     return (await check({ installation, code: secret })) ? 'ok' : 'invalid';
   }

@@ -26,6 +26,8 @@ const mocks = vi.hoisted(() => {
   };
 });
 
+vi.mock('../../lib/owner-bearer.js', () => ({ resolveOwnerBearer: vi.fn() }));
+vi.mock('../../lib/reauth.js', () => ({ reauthenticate: vi.fn(), reauthMode: vi.fn() }));
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 vi.mock('../../lib/db.js', () => ({ prisma: {} }));
 vi.mock('../../lib/internal-api.js', () => ({ queryCall: mocks.queryCall, mutationCall: mocks.mutationCall }));
@@ -87,4 +89,21 @@ describe('workbench actions (AC-bgr-37)', () => {
     mocks.queryCall.mockResolvedValueOnce({ ok: false, status: 0, errorMessage: 'internal API unreachable' } as never);
     expect(await getWorkbenchCatalogAction()).toEqual({ ok: false, errorMessage: 'internal API unreachable' });
   });
+});
+
+it('AC-vad-10 AC-vad-33: an incorrect credential only records the attempt while success reveals for the active person', async () => {
+  const actions = await import('../../lib/app-container-db-actions.js');
+  const { reauthenticate } = await import('../../lib/reauth.js');
+  const { resolveOwnerBearer } = await import('../../lib/owner-bearer.js');
+  vi.mocked(resolveOwnerBearer).mockResolvedValue({ ok: true, ownerUserId: 'co-admin', bearer: 'account-token' });
+  vi.mocked(reauthenticate).mockResolvedValueOnce({ ok: false, reason: 'invalid', mode: 'password' });
+  await expect(actions.revealAppCredentialAction('app:shop', 'incorrect')).resolves.toEqual({ ok: false, reason: 'invalid' });
+  expect(mocks.state.calls).toEqual([{ procedure: 'appContainerDatabases.recordDenied', input: { databaseKey: 'app:shop', operation: 'reveal' }, method: 'mutation' }]);
+  vi.mocked(reauthenticate).mockResolvedValueOnce({ ok: true, mode: 'password' });
+  await actions.revealAppCredentialAction('app:shop', 'correct');
+  expect(reauthenticate).toHaveBeenCalledWith({ ownerUserId: 'co-admin', bearer: 'account-token', secret: 'correct', sixDigitCode: true });
+  expect(mocks.state.calls.at(-1)).toMatchObject({ procedure: 'appContainerDatabases.revealAppCredential', input: { databaseKey: 'app:shop' } });
+  vi.mocked(resolveOwnerBearer).mockResolvedValue({ ok: false, reason: 'expired' });
+  await expect(actions.rotateWorkbenchPasswordAction('app:shop', 'correct')).rejects.toMatchObject({ path: '/login' });
+  expect(mocks.state.calls).toHaveLength(2);
 });

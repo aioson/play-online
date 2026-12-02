@@ -90,7 +90,7 @@ export class ConnectionResolver {
       if (location.state !== 'running') throw new CredentialUnavailableError('database_unreachable', 'The app database cannot be reached');
       try {
         const credential = await containers.users.credentialFor(ref, location.id);
-        return { engine: ref.engine, host: location.address, port: location.port, database: ref.databaseName, ...credential };
+        return { engine: ref.engine, host: location.address, port: location.port, database: ref.databaseName, user: credential.user, password: credential.password };
       } catch {
         throw new CredentialUnavailableError('access_failed', 'The app database access could not be prepared');
       }
@@ -144,7 +144,7 @@ export class ConnectionResolver {
     if (!play) throw new CredentialUnavailableError('credential_missing', "the Play's own DATABASE_URL is not known to the core");
     try {
       const credential = await this.deps.workbenchUsers.credentialFor(ref.databaseName);
-      return { engine: entry.engine, host: play.host, port: play.port, database: ref.databaseName, ...credential };
+      return { engine: entry.engine, host: play.host, port: play.port, database: ref.databaseName, user: credential.user, password: credential.password };
     } catch (err) {
       if ((err as { reason?: unknown }).reason === 'needs_install_rerun') {
         throw new CredentialUnavailableError('needs_install_rerun', err instanceof Error ? err.message : String(err));
@@ -167,7 +167,7 @@ export class ConnectionResolver {
   }
 }
 
-function parseUrl(url: string): Omit<WorkbenchTarget, 'engine'> | null {
+export function parseUrl(url: string): Omit<WorkbenchTarget, 'engine'> | null {
   try {
     const parsed = new URL(url);
     const scheme = parsed.protocol.replace(/:$/, '').toLowerCase();

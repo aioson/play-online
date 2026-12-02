@@ -130,22 +130,7 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(3 older Agent Trail entries, 2026-12-01 to 2026-12-01, are in [dossier-trail-archive.md](dossier-trail-archive.md). Read it for an earlier phase's evidence, verdict or decision.)_
-
-<!-- sha256:dcf2b600c869597478f7246b65e0817ecd28d2d6c39b0d232a4afefbd9004d46 -->
-**2026-12-02T18:09:26.805Z** | @sheldon | _Agent Trail_
-
-Re-review 02/12 after pdvb phases 5-7 and canal-repositorio phase 3 moved the code; briefing/prototype unchanged. PRD repaired in place: container DBs from every Docker channel (Do Play, Catalog, Repository) in catalog, PG split and MySQL root (AC-01/07/13); removal copies new shape (mkdtemp, database.sql/redis.rdb/sqlite.tar, panel removals) with both folder generations (AC-17); workers stop during restore (RULE-09, AC-19) and appear in Services with the Play API (AC-22); operation_busy names the lock holder (BR-10, AC-16); tunnel API container lacks the copy folders (fit row, planner chooses core stream or read-only mount); Auth without address offers 'Dar um endereço' (BR-17, AC-24). Opportunity disposition: none new beyond deferred F6/F10. Prototype deviations: 4 recorded. Remaining risks: OQ1 reach proof, OQ3 contract carrier; OBS-b2e55a uninstall modal (pdvb).
-
-<!-- sha256:af28b5415560f19b6950be5238918e13948a8a3272be36e9a089829ae791d1cc -->
-**2026-12-02T18:51:51.975Z** | @planner | _Code Map_
-
-Plan: .aioson/context/implementation-plan-vps-app-databases.md (Gate C approved 02/12, execution single, commit per phase, one release after Phase 7). Production entry: aioson-core/aioson-panel/aioson-play-api containers from scripts/vps/install-docker-engine.sh; panel /workbench, /workbench/removed, /services, /apps/<slug>; tunnel API routes. Phases: 1 Bancada opens app container DB (OQ1 proof first, harness contract), 2 protected new DBs + credential tab + migration 0037, 3 copies and removed-app copies, 4 tunnel API + versioned contract, 5 Services Docker view, 6 restore, 7 production path on bench and Locaweb. Precondition: canal-repositorio and play-desktop-vps-bridge commit their uncommitted changes to shared files first. Open: OQ3 contract carrier (owner).
-
-<!-- sha256:05bc86059ffd0bf059a61aaca3866ee68138c4618fc6d6f5a3340b5f1b23306d -->
-**2026-12-02T18:55:57.578Z** | @dev | _Agent Trail_
-
-Phase 1 not started (02/12): plan precondition unmet. services.ts, app-backing-services.ts, client.ts and apps-view.ts still carry uncommitted changes from canal-repositorio (phase 3, awaiting WSL rerun) and play-desktop-vps-bridge (phase 7). The owner chose to wait. No code edited.
+_(6 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 3, 7. Read it for an earlier phase's evidence, verdict or decision.)_
 
 <!-- sha256:60942394efae48a40eedfa7835cad1119b928f93516d5387cf80efc31a0708ea -->
 **2026-12-02T19:41:55.136Z** | @dev | _Agent Trail_
@@ -171,6 +156,26 @@ Release gate technical dependency: RG-build reproduced the portal-builder failur
 **2026-12-02T20:37:13.258Z** | @dev | _Agent Trail_
 
 Phase 1 verified on clean Ubuntu 24.04: C1/C2 PASS; RG-build, RG-migrate (fresh MariaDB and PostgreSQL), RG-boot (clean six-step install), RG-smoke PASS. Installed db-probe with MySQL through Catalog via the simulator mounted from this checkout; published loja-pg through the Play API. Confirmed core and SSH reach, no published DB port, protected platform DB, password privacy, default privileges on a later table, stopped state and persisted grid edit. The browser walkthrough passed 40/40 against the clean served VPS. Raw release evidence under D:/WSL/vps-app-databases-evidence; browser report under features/vps-app-databases/browser. Debian 12 and Locaweb remain untested. Local WSL/Docker share a 6 GB limit with 4 GB swap on D:.
+
+<!-- sha256:dab35b457756ce7f4a38302b7c5ac595f6fe07ba319c9f8eb5696289edceed21 -->
+**2026-12-02T20:37:41.204Z** | @dev | _Agent Trail_
+
+Phase 1 closed; next: phase 2. Decisions not on disk: Fase 1 concluída no commit e9f03ee. WSL 2 e Docker Desktop compartilham 6 GB de RAM, swap de 4 GB no D:. Rodar builds sequencialmente; bancada Ubuntu atual instalada, com loja-pg pelo Play e db-probe MySQL pelo Catálogo. Para o Catálogo da bancada usar http://aioson-vad-marketplace:8080 com os fixtures deste checkout; o simulador antigo serve ZIP. Próxima fase prepara credenciais e novos bancos.
+
+<!-- sha256:9868d881288a2dbb1128b23e1c38bca31ff514a9a005e6c85e87f124ded9b360 -->
+**2026-12-02T20:40:10.373Z** | @dev | _Agent Trail_
+
+Phase 2 preflight: AC-vad-03/07/10/11/13/33, CAP-vad-pg-owner-split/workbench-user/app-credential. Escrita nas três migrações, esquemas, provisionamento Docker, remoção, serviços da Bancada, tRPC, ações, painel, traduções e testes da cápsula. Verificação por Vitest, migrate, owner-split e passeio credential no next start. Conferir isolamento de papéis, recuperação e auditoria sem valores.
+
+<!-- sha256:955baa48ebd2b8d33211aa5f8755620f69c1f0d972e0d9801560af8ea3053a68 -->
+**2026-12-02T21:27:33.938Z** | @dev | _Agent Trail_
+
+Fase 2. A regra RULE-vad-02 também se aplica ao editor de variáveis. Dois testes falharam antes da correção em apps.env. A API agora omite o DATABASE_URL de bancos em contêiner, preserva seu valor ao salvar e recusa a escrita se a conexão existente não puder ser lida. Testes de regressão cobrem esses casos e a edição normal de URLs fornecidas pelo usuário. O teste HTTP de revelação confere Cache-Control no-store. C1 e C2 passaram com essas verificações. As duplicações indicadas por rules:check em slug, who, LOOPBACK e sameHost já existiam na base.
+
+<!-- sha256:1ccce3538e26736a074d369cc383b3d98beaf92ffc7c7b95ea884640d165bccc -->
+**2026-12-02T21:37:26.561Z** | @dev | _Agent Trail_
+
+Fase 2 verificada na VPS Ubuntu 24.04 com imagens de produção locais. C1, C2, RG-migrate e RG-smoke passaram. A migração 0037 foi aplicada em MariaDB e PostgreSQL novos e a repetição ficou sem pendências. O cenário owner-split passou nas 34 verificações com PostgreSQL e MySQL pelos canais Play e Catálogo, incluindo migração, seed, escrita do app, papéis independentes, sigilo dos registros, leitura após rotação e exclusão da credencial na remoção. Repositório coberto nos testes de integração do ciclo Docker. No painel servido, credential passou 38/38. O autenticador de seis dígitos foi exercitado com código errado e certo, e a conta de simulação foi restaurada. Conferidos 33 eventos com ator e metadados sem credencial, o cabeçalho no-store e a privacidade dos dois relatórios de navegador. Suíte Linux final do core com 2268 testes aprovados e 47 ignorados. A suíte retorna erro por uma exceção no teste de socket de auth-service/restart-trigger, reproduzida isoladamente na base e9f03ee. Evidência bruta em D:/WSL/vps-app-databases-evidence/phase2.
 
 ## Revision Requests
 

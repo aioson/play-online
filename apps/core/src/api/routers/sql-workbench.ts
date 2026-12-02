@@ -1,6 +1,7 @@
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
+import { credentialDetails } from '../../app-database/app-credential.js';
 import { CellEditRequestError, MAX_CELL_EDITS } from '../../sql-workbench/cell-edits.js';
 import type { CatalogDatabase, WorkbenchCatalog } from '../../sql-workbench/database-catalog.js';
 import { sessionKeyOf, WorkbenchRequestError } from '../../sql-workbench/query-runner.js';
@@ -144,6 +145,7 @@ function serializeDatabase(database: CatalogDatabase, until: Date | undefined) {
     engine: database.engine,
     appSlug: database.appSlug,
     ...(database.appLabel ? { appLabel: database.appLabel } : {}),
+    ...(database.ref.kind === 'app_container' ? { credential: credentialDetails(database.ref) } : {}),
     ...(database.containerStatus ?? {}),
     ...(database.host ? { host: database.host } : {}),
     write: until ? { state: 'unlocked' as const, until: until.toISOString() } : { state: 'protected' as const },

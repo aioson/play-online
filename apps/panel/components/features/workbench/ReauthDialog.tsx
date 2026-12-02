@@ -29,6 +29,7 @@ export interface ReauthDialogProps {
   text: string;
   /** The name the person types back; omitted when the decision names no target. */
   confirmName?: string;
+  sixDigitCode?: boolean;
   submitLabel: string;
   mode: 'totp' | 'password';
   busy: boolean;
@@ -43,7 +44,7 @@ export function pauseEnds(until: string, locale: string): string {
   return Number.isNaN(date.getTime()) ? until : date.toLocaleTimeString(locale === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function ReauthDialog({ open, title, text, confirmName, submitLabel, mode, busy, error, onClose, onSubmit }: ReauthDialogProps) {
+export function ReauthDialog({ open, title, text, confirmName, sixDigitCode, submitLabel, mode, busy, error, onClose, onSubmit }: ReauthDialogProps) {
   const t = useTranslations('workbench.reauth');
   const locale = useLocale();
   const ids = { title: useId(), name: useId(), nameError: useId(), secret: useId(), secretError: useId() };
@@ -67,6 +68,7 @@ export function ReauthDialog({ open, title, text, confirmName, submitLabel, mode
     event.preventDefault();
     const next: { name?: string; secret?: string } = {};
     if (confirmName !== undefined && typedName.trim() !== confirmName) next.name = t('nameMismatch', { name: confirmName });
+    if (sixDigitCode && mode === 'totp' && !/^\d{6}$/.test(secret)) next.secret = t('codeInvalid');
     if (!secret.trim()) next.secret = mode === 'totp' ? t('codeRequired') : t('passwordRequired');
     setLocal(next);
     if (next.name || next.secret) return;
@@ -116,9 +118,9 @@ export function ReauthDialog({ open, title, text, confirmName, submitLabel, mode
           <div className="flex gap-2">
             <input
               id={ids.secret}
-              value={secret}
+              value={sixDigitCode && mode === 'totp' ? secret.replace(/^(\d{3})(\d)/, '$1 $2') : secret}
               onChange={(event) => {
-                setSecret(event.target.value);
+                setSecret(sixDigitCode && mode === 'totp' ? event.target.value.replace(/\D/g, '').slice(0, 6) : event.target.value);
                 setLocal((current) => ({ ...current, secret: undefined }));
               }}
               type={mode === 'totp' || reveal ? 'text' : 'password'}
@@ -146,7 +148,7 @@ export function ReauthDialog({ open, title, text, confirmName, submitLabel, mode
               {secretError}
             </p>
           ) : (
-            <p className="text-xs text-muted">{mode === 'totp' ? t('codeHelp') : t('passwordHelp')}</p>
+            <p className="text-xs text-muted">{mode === 'totp' ? t(sixDigitCode ? 'sixDigitHelp' : 'codeHelp') : t('passwordHelp')}</p>
           )}
         </div>
 
