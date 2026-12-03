@@ -30,13 +30,27 @@ function setup(opts: { images?: { auth: string | null; portal: string | null }; 
   const installation: Installation = { aiosonPlayId: 'play-1', ownerUserId: 'owner-1', panelHost: opts.panelHost ?? null, authHost: null, portalHost: null };
   const routes = new Map<string, { match: Array<{ host: string[] }>; handle: unknown[] }>();
   const running = new Set<string>();
+  const created = new Set<string>();
   const calls: Array<{ args: string[]; opts: DockerRunOptions | undefined }> = [];
   const docker = {
     run: async (args: string[], runOpts?: DockerRunOptions) => {
       calls.push({ args, opts: runOpts });
-      if (args[0] === 'run') running.add(args[args.indexOf('--name') + 1]!);
-      if (args[0] === 'rm') running.delete(args.at(-1)!);
+      if (args[0] === 'run') {
+        const name = args[args.indexOf('--name') + 1]!;
+        running.add(name);
+        created.add(name);
+      }
+      if (args[0] === 'rm') {
+        running.delete(args.at(-1)!);
+        created.delete(args.at(-1)!);
+      }
+      if (args[0] === 'start') running.add(args.at(-1)!);
       if (args[0] === 'inspect') {
+        if (args.includes('--type')) {
+          const name = args.at(-1)!;
+          if (!created.has(name)) throw new Error('No such container');
+          return { stdout: `${name} 1 ${running.has(name)}\n`, stderr: '' };
+        }
         if (!running.has(args.at(-1)!)) throw new Error('No such object');
         return { stdout: 'true\n', stderr: '' };
       }
@@ -66,8 +80,39 @@ function setup(opts: { images?: { auth: string | null; portal: string | null }; 
     waitReady: async () => opts.ready ?? true,
   });
   const runOf = (container: string) => calls.filter((c) => c.args[0] === 'run' && c.args.includes(container)).at(-1)?.args ?? [];
-  return { addresses, installation, routes, running, calls, root, runOf };
+  return { addresses, installation, routes, running, created, calls, root, runOf };
 }
+
+describe('AC-vad-24 resuming the Docker Auth', () => {
+  it('refuses to start without a stored address, without calling Docker', async () => {
+    const { addresses, calls } = setup();
+    await expect(addresses.resume('auth')).resolves.toMatchObject({ ok: false, code: 'host_missing' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('starts the existing container once and leaves the configured route and credentials in place', async () => {
+    const { addresses, running, calls, root, routes } = setup();
+    await addresses.set('auth', 'auth.exemplo.com');
+    running.delete('aioson-auth');
+    const credentials = readFileSync(join(root, 'auth.env'));
+    const route = routes.get(PLATFORM_SERVICES.auth.routeId);
+    calls.length = 0;
+    const results = await Promise.all([addresses.resume('auth'), addresses.resume('auth')]);
+    expect(results).toEqual(Array(2).fill({ ok: true, kind: 'auth', host: 'auth.exemplo.com', running: true }));
+    expect(calls.filter(({ args }) => args[0] !== 'inspect').map(({ args }) => args)).toEqual([['start', 'aioson-auth']]);
+    expect(running.has('aioson-auth')).toBe(true);
+    expect(routes.get(PLATFORM_SERVICES.auth.routeId)).toBe(route);
+    expect(readFileSync(join(root, 'auth.env'))).toEqual(credentials);
+  });
+
+  it('recreates a missing Auth and restores its route when an address still exists', async () => {
+    const { addresses, installation, running, routes } = setup();
+    installation.authHost = 'auth.exemplo.com';
+    await expect(addresses.resume('auth')).resolves.toMatchObject({ ok: true, host: 'auth.exemplo.com' });
+    expect(running.has('aioson-auth')).toBe(true);
+    expect(routes.get(PLATFORM_SERVICES.auth.routeId)?.match).toEqual([{ host: ['auth.exemplo.com'] }]);
+  });
+});
 
 describe('AC-pdvb-37 nothing of the platform before it is asked for', () => {
   it('a new installation has no Auth, no portal and no platform route', async () => {

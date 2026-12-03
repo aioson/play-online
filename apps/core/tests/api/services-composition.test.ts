@@ -191,6 +191,7 @@ describe('service composition — the Docker engine of a VPS of the Play', () =>
     expect(typeof docker!.channel.publish).toBe('function');
     expect(typeof docker!.channel.precheck).toBe('function');
     expect(typeof docker!.apps.list).toBe('function');
+    expect(typeof docker!.servicesView.read).toBe('function');
     expect(typeof docker!.reconciler.watch).toBe('function');
     expect(typeof docker!.operations.begin).toBe('function');
   });

@@ -130,22 +130,7 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(16 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 7. Read it for an earlier phase's evidence, verdict or decision.)_
-
-<!-- sha256:b9af936754cd3ac8c935da053c2e846fe35cba18bd92c2bd875df1fe9e893052 -->
-**2026-12-02T21:40:39.985Z** | @dev | _Agent Trail_
-
-Phase 3 preflight. AC-vad-03/14/15/16/17/18/33, CAP-vad-copies et CAP-vad-removed-copies. Escopo da cápsula confirmado em operações, dumps, cartão, serviço de remoção, ações e Bancada. Verificar Vitest nos dois pacotes, integridade dos arquivos e permissões pela VPS Ubuntu e pelo painel servido. A medição adicional da Locaweb depende da identificação da VPS de teste.
-
-<!-- sha256:24ccd881805b55df941933bea305bcb8e04a07359a0ed7139804c611a18bcd25 -->
-**2026-12-02T22:03:05.463Z** | @dev | _Agent Trail_
-
-Fase 3. A bancada Ubuntu mostrou picos de RSS de 8596 KiB para pg_dump e 9700 KiB para mysqldump em três execuções por motor. A reserva inicial é de 32 MiB, e o espaço é medido no sistema de arquivos do destino real. C1, C2 e as regras passaram. Os arquivos baixados abriram com pg_restore --list e gunzip -t. A trava real de image_cleanup e um tmpfs isolado de 512 KiB provocaram as recusas sem deixar arquivos parciais. Foram baixadas as cópias de remoções pelo Play e pelo Catálogo e uma pasta histórica de oito dias. Os passeios servidos passaram em 21/21 e 26/26, com login real do dono e do coadministrador no simulador da bancada. A medição OQ6 na Locaweb continua pendente de acesso ao alvo de teste.
-
-<!-- sha256:9d3d13c5e26ae3c3c1233173f3782069170cd0f7f243460d729ada2debe082fe -->
-**2026-12-02T22:18:12.797Z** | @dev | _Agent Trail_
-
-Fase 3 verificada no fluxo de produção da bancada Ubuntu. O core (container-copies.ts, removed-copies.ts e download-grants.ts) e o painel (ManagedDatabaseCard, AppDatabaseCopies e RemovedCopiesList) entregam AC-vad-03/14/15/16/17/18/33. C1, C2 (301 testes do core e 82 do painel), RG-migrate e RG-smoke passaram. Foram 72 verificações no smoke e 21/21 e 26/26 passos de navegador com dono e coadministrador, nas imagens finais do core e do painel. O arquivo SQLite baixado abriu junto com store.db-wal e manteve o registro do seed. Conferidos Redis RDB, SQL do Catálogo, PostgreSQL com pg_restore e MySQL com gunzip, além de pasta histórica de oito dias. A auditoria registrou 19 downloads e duas exclusões, com ator e origem, e os tokens ficaram fora do journal do core e dos relatórios de navegador. A revisão de regras passou com avisos de tamanho, acoplamento e declarações herdadas, incluindo a configuração de porta já presente no antigo download numérico. Duas séries de três dumps na bancada deram máximos de 8716 KiB (PostgreSQL) e 9700 KiB (MySQL), base do limiar inicial de 32 MiB. A contraprova OQ6 continua pendente na VPS Locaweb de 1 GB por falta de alvo de teste identificado. O PRD declara essa medição não bloqueante. Evidências locais em D:/WSL/vps-app-databases-evidence/phase3.
+_(19 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 7. Read it for an earlier phase's evidence, verdict or decision.)_
 
 <!-- sha256:551fc117bcc02f887c68a3c9711d5f8580aa709dfd2f7f21ef8fa528a8b93e8b -->
 **2026-12-02T22:18:49.660Z** | @dev | _Agent Trail_
@@ -171,6 +156,21 @@ Verificação final da fase 4 na imagem vad-phase4-final. C1 passou. MariaDB e P
 **2026-12-02T23:36:17.823Z** | @dev | _Agent Trail_
 
 Fase 4 verificada. O dono autorizou o @dev a integrar as quatro alterações de bancos no contrato dos dois repositórios agora e a fazer o commit apenas no Play Online. OQ3 resolvida. Os 11759 bytes acrescentados pela outra frente no Desktop foram preservados. AC-vad-30 e AC-vad-31 passaram com SHA-256 9dcb9d2e332b295d62307b90585f2b3dd27b904b207f946cb3394c5ddf61279e nos dois arquivos. O Desktop fica com o contrato na árvore de trabalho para a frente responsável. C1 e C2 passaram com o checkout do Desktop explícito, sem teste pulado: 11 em shared, 375 no core e 82 no painel. RG-migrate passou nos dois motores e RG-smoke passou com 85 verificações, sendo 17 do túnel. Evidências em D:/WSL/vps-app-databases-evidence/phase4/harness-contract-resolved.json e harness-runtime.json.
+
+<!-- sha256:261619a6212f5f4cf5676a4830d08bf902b5e66b78d4d6ee970a22cef23f135f -->
+**2026-12-02T23:36:48.037Z** | @dev | _Agent Trail_
+
+Phase 4 closed; next: phase 5. Decisions not on disk: Commit local 7173d34 na main do Play Online. O dono autorizou integrar o contrato nos dois repositórios preservando a seção 9. A cópia do Desktop ficou sem commit para a outra frente. Paridade conferida também com o blob do commit.
+
+<!-- sha256:ab1a39dbc25f8ee9eb8dc99e044e87a2372b4cd9e96addf7ebc51d8c6929a53e -->
+**2026-12-02T23:38:48.548Z** | @dev | _Agent Trail_
+
+Pré-verificação da fase 5. CAP-vad-services-docker e AC-vad-03/22/23/24/25/34 conferidos na cápsula e na trilha. Gate C aprovado, protótipo validado em 25/25 e briefing vinculado à rodada aplicada. Escrita em serviços Docker, router interno, endereços da plataforma, tela Serviços e idiomas, testes da bancada e passeio. Verificar classificação rótulo por rótulo com docker ps --all, consumo real por docker stats e swap do host. Verificar ações autenticadas e recusa do Auth sem endereço no serviço real. A interface vem do painel servido e mantém a rota de Configurações e a Bancada existentes.
+
+<!-- sha256:31ef5734fc60faca574073c6f948a217764b28ec242cd8644524a714eef8380b -->
+**2026-12-03T00:16:20.986Z** | @dev | _Agent Trail_
+
+Fase 5 verificada. A tela Serviços seleciona pelo motor e lê cada contêiner com os rótulos da plataforma ou do app em docker ps --all, memória por docker stats sob demanda e RAM e swap do host por procfs. Workers, banco e Redis aparecem com seu estado real. O banco aponta para a seleção correspondente na Bancada. O Auth só parte com endereço e retoma o mesmo contêiner parado. Os pedidos usam sessão autenticada e auditoria do ator. AC-vad-03/22/23/24/25/34 verificados. C1, C2, RG-migrate e RG-smoke passaram nas imagens finais do core e do painel. C2 teve 514 testes aprovados, com a paridade do contrato da fase anterior. Serviços passou nas nove verificações da bancada. Os passeios no painel servido passaram em 29/29 e 12/12, sem erros de página. A captura foi conferida contra o protótipo. O painel usou túnel em 127.0.0.1:13003 para a conta descartável. A regressão usou o simulador de Catálogo da árvore e a configuração anterior voltou ao final. Evidências em D:/WSL/vps-app-databases-evidence/phase5 e nos relatórios services-docker da feature.
 
 ## Revision Requests
 

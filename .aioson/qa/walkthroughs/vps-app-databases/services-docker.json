@@ -1,0 +1,152 @@
+{
+  "name": "services-docker",
+  "feature": "vps-app-databases",
+  "timeout": 60000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email",
+      "value_env": "VAD_BENCH_EMAIL",
+      "mask": true
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value_env": "VAD_BENCH_PASSWORD",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "expect",
+      "url": "/^(?!.*\\/login).+$/"
+    },
+    {
+      "do": "goto",
+      "url": "/services"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Serviços\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-memory-summary]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-memory-summary]",
+      "contains": "em swap",
+      "ac": "AC-vad-22"
+    },
+    {
+      "do": "eval",
+      "expression": "!document.querySelector('main').textContent.includes('install.sh')",
+      "equals": true,
+      "ac": "AC-vad-22"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Plataforma\"]"
+    },
+    {
+      "do": "expect",
+      "visible": "role=heading[name=\"Apps\"][exact]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-container=\"aioson-play-api\"]",
+      "contains": "API do Play",
+      "ac": "AC-vad-22"
+    },
+    {
+      "do": "eval",
+      "expression": "(() => { window.servicesBusySeen = false; const observer = new MutationObserver(() => { const status = document.querySelector('[role=status][aria-busy=true]'); if (status?.textContent.includes('Lendo os contêineres')) { window.servicesBusySeen = true; observer.disconnect(); } }); observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-busy'] }); })()"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Ler de novo\"]",
+      "note": "ler-servicos-de-novo",
+      "boundary": "POST /services",
+      "ac": "AC-vad-22"
+    },
+    {
+      "do": "eval",
+      "expression": "window.servicesBusySeen",
+      "equals": true,
+      "ac": "AC-vad-34"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-memory-summary]"
+    },
+    {
+      "do": "click",
+      "target": "text=Por que não aparece na Bancada?[exact]"
+    },
+    {
+      "do": "expect",
+      "target": "css=details[open]",
+      "contains": "O banco da plataforma guarda os dados do painel e do Auth.",
+      "ac": "AC-vad-24"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-container=\"aioson-auth\"][data-service-state=\"stopped\"]",
+      "contains": "Parado",
+      "ac": "AC-vad-24"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Ligar\"][exact]",
+      "note": "ligar-auth",
+      "boundary": "POST /services",
+      "boundary_wait": 20000,
+      "ac": "AC-vad-24"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-container=\"aioson-auth\"][data-service-state=\"running\"]",
+      "contains": "No ar",
+      "ac": "AC-vad-24"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-container=\"aioson-auth\"][data-service-state=\"running\"]",
+      "contains": "No ar",
+      "ac": "AC-vad-24"
+    },
+    {
+      "do": "screenshot",
+      "name": "services-docker"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-container=\"aioson-app-loja-pg-db\"] a",
+      "note": "abrir-banco-pelos-servicos",
+      "ac": "AC-vad-23"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-workbench]"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-workbench-database=\"app:loja-pg\"][aria-current=\"true\"]",
+      "ac": "AC-vad-23"
+    },
+    {
+      "do": "snapshot",
+      "target": "css=[data-workbench]"
+    }
+  ]
+}

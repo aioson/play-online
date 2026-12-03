@@ -87,9 +87,10 @@ describe('AC-pdvb-21 the 7-day figures of GET /status', () => {
     const meminfo = join(dir, 'meminfo');
     writeFileSync(meminfo, 'MemTotal:        2010112 kB\nMemFree:          100000 kB\nMemAvailable:    1088512 kB\n');
     const read = await new ProcHostMetricsReader({ diskPath: dir, meminfoPath: meminfo }).read();
-    expect(read.memory).toEqual({ usedMb: 900, totalMb: 1963, swapFreeMb: 0 });
+    expect(read.memory).toEqual({ usedMb: 900, totalMb: 1963, swapFreeMb: 0, swapUsedMb: 0 });
     writeFileSync(meminfo, 'MemTotal:        2010112 kB\nMemAvailable:    1088512 kB\nSwapTotal:       1048572 kB\nSwapFree:        1024000 kB\n');
     expect((await new ProcHostMetricsReader({ diskPath: dir, meminfoPath: meminfo }).read()).memory.swapFreeMb).toBe(1000);
+    expect((await new ProcHostMetricsReader({ diskPath: dir, meminfoPath: meminfo }).read()).memory.swapUsedMb).toBe(24);
     expect(Number.isInteger(read.disk.usedMb) && Number.isInteger(read.disk.totalMb)).toBe(true);
     expect(read.disk.totalMb).toBeGreaterThan(0);
   });

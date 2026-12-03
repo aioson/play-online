@@ -10,7 +10,7 @@ import { APP_LABEL, appResourceNames, ENV_NAME, isNoSuchObject, ROLE_LABEL } fro
 import type { DockerEvent } from './state-reconciler.js';
 import type { DockerCommandRunner } from './types.js';
 
-const WORKER_LABEL = 'aioson.worker';
+export const WORKER_LABEL = 'aioson.worker';
 
 function containerName(slug: string, name: string): string {
   return `aioson-app-${workerProcessName(slug, name)}`;

@@ -258,7 +258,7 @@ function workbenchSmoke(apps) {
 
 async function smoke(apps) {
   if (apps.length === 0) await prepareSmokeApps();
-  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed() && await tunnel();
+  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed() && await tunnel() && await services();
 }
 
 async function prepareSmokeApps() {
@@ -783,13 +783,95 @@ async function tunnel() {
   }
 }
 
+function servicesView() {
+  const result = coreRequest('dockerServices.view', null, 'GET');
+  if (result.kind !== 'docker') throw new Error('The installed Docker services view did not answer');
+  return result.snapshot;
+}
+
+async function services() {
+  const work = mkdtempSync(join(tmpdir(), 'vad-services-'));
+  const slug = 'vad-services-' + randomUUID().slice(0, 8);
+  const address = slug + '.test';
+  const files = packages({ out: resolve('dist/bench-packages') })['npm-pg'];
+  files['manifest.json'] = JSON.stringify({
+    ...JSON.parse(files['manifest.json']),
+    slug, name: slug, manifest_schema_version: '2.1',
+    workers: [{ name: 'consumer', command: 'node worker.js', memory: '64M' }],
+  });
+  files['worker.js'] = 'setInterval(() => {}, 1000);\n';
+  files['.env.example'] = 'REDIS_URL=redis://localhost:6379\n';
+  const artifact = join(work, 'worker.zip');
+  zipOf(artifact, files);
+  let installed = false;
+  try {
+    const initial = servicesView();
+    if (initial.auth.host) throw new Error('Use a clean bench without an Auth address for this scenario');
+    const refused = coreRequest('dockerServices.startAuth');
+    requireCheck('AC-vad-24 starting Auth without an address is refused before a container is created',
+      refused.ok === false && refused.reason === 'host_missing' && onVps('docker', 'inspect', 'aioson-auth').status !== 0);
+    await publishThroughTunnel({ file: artifact, name: slug, key: 'draft:' + randomUUID() });
+    installed = true;
+    const view = servicesView();
+    const dockerRows = requireOutput(onVps('docker', 'ps', '--all', '--format',
+      '{{.Names}}|{{.Label "aioson.app"}}|{{.Label "org.aioson.platform"}}'), 'Could not list the bench containers');
+    const ownedNames = dockerRows.split(/\r?\n/).flatMap((line) => {
+      const [name, app, platform] = line.split('|');
+      return app || platform ? [name] : [];
+    }).sort();
+    const actualNames = [...view.platform, ...view.apps.flatMap((app) => app.rows)]
+      .flatMap(({ name }) => name ? [name] : []).sort();
+    requireCheck('AC-vad-22 every labeled container from docker ps --all appears exactly once', JSON.stringify(actualNames) === JSON.stringify(ownedNames));
+    requireCheck('AC-vad-22 the platform includes its seven expected roles', ['proxy', 'panel', 'core', 'playApi', 'auth', 'portal', 'database']
+      .every((role) => view.platform.some((row) => row.role === role)));
+    const fixture = view.apps.find((app) => app.slug === slug);
+    requireCheck('AC-vad-22 the app, worker, database and Redis report live memory', ['app', 'worker', 'database', 'redis']
+      .every((role) => fixture?.rows.some((row) => row.role === role && row.state === 'running' && row.memoryBytes > 0)));
+    requireCheck('AC-vad-23 the database exposes its existing Workbench key and an app without Redis has an unused slot',
+      fixture?.workbenchKey === 'app:' + slug && view.apps.some((app) => app.rows.some((row) => row.role === 'redis' && row.state === 'missing')));
+    requireCheck('AC-vad-22 host RAM and used swap come from procfs', checkHostMemory(view.memory));
+    checkAuthResume(address);
+    return true;
+  } finally {
+    if (installed) coreRequest('playDesktop.removeApp', { id: slug });
+    rmSync(work, { force: true, recursive: true });
+  }
+}
+
+function checkHostMemory(memory) {
+  const proc = requireOutput(onVps('cat', '/proc/meminfo'), 'Could not check host memory');
+  const mb = (field) => Number(new RegExp('^' + field + ':\\s+(\\d+)', 'm').exec(proc)?.[1]) / 1024;
+  const swap = mb('SwapTotal') - mb('SwapFree');
+  return memory.totalMb === Math.round(mb('MemTotal')) && memory.usedMb > 0 && memory.usedMb <= memory.totalMb
+    && memory.swapUsedMb !== null && Math.abs(memory.swapUsedMb - swap) <= 32;
+}
+
+function checkAuthResume(address) {
+  try {
+    const placed = coreRequest('platformAddresses.set', { kind: 'auth', host: address });
+    requireCheck('AC-vad-24 the configured address starts the real Auth', placed.ok && placed.running);
+    const id = inspect('aioson-auth', '{{.Id}}');
+    requireOutput(onVps('docker', 'stop', 'aioson-auth'), 'Could not stop the bench Auth');
+    const stopped = servicesView();
+    requireCheck('AC-vad-24 the saved Auth address stays visible while the container is stopped',
+      stopped.auth.host === address && stopped.platform.some((row) => row.role === 'auth' && row.state === 'stopped'));
+    const started = coreRequest('dockerServices.startAuth');
+    const resumed = servicesView();
+    requireCheck('AC-vad-24 Start resumes the same Auth container and /ready responds',
+      started.ok && resumed.platform.some((row) => row.role === 'auth' && row.state === 'running') && id === inspect('aioson-auth', '{{.Id}}')
+      && onVps('curl', '-fsS', '--max-time', '5', 'http://127.0.0.1:3001/ready').status === 0);
+  } finally {
+    if (servicesView().auth.host === address) coreRequest('platformAddresses.clear', { kind: 'auth' });
+  }
+}
+
 try {
   const { values } = parseArgs({ options: {
     scenario: { type: 'string' },
     app: { type: 'string', multiple: true, default: [] },
   } });
-  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, copies, removed, tunnel, smoke };
-  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|copies|removed|tunnel|smoke [--app=<slug>]');
+  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, copies, removed, tunnel, services, smoke };
+  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|copies|removed|tunnel|services|smoke [--app=<slug>]');
   process.exitCode = await scenarios[values.scenario](values.app) ? 0 : 1;
 } catch (error) {
   console.error(`VPS database bench: ${error.message}`);

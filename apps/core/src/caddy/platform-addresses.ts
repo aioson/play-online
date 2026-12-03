@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { PrismaClient } from '@prisma/client';
 
 import type { DockerCommandRunner } from '../docker/types.js';
+import { isNoSuchObject } from '../docker/app-engine.js';
 import type { CaddyAdminClient, CaddyCertificate } from './admin-client.js';
 import { buildSecurityHeaders } from './headers.js';
 
@@ -33,6 +34,7 @@ export const PLATFORM_SERVICES: Record<PlatformAddressKind, PlatformServiceSpec>
   auth: { routeId: 'aioson-auth-route', container: 'aioson-auth', port: 3001, column: 'authHost' },
   portal: { routeId: 'aioson-portal-route', container: 'aioson-portal', port: 3100, column: 'portalHost' },
 };
+export const PLATFORM_LABEL = 'org.aioson.platform';
 
 /** What the person reads beside the field: a public site name. */
 const HOST = /^(?=.{1,253}$)(?!-)[a-z0-9-]{1,63}(?<!-)(\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
@@ -64,7 +66,7 @@ export async function platformHostOwner(
   return null;
 }
 
-export type PlatformAddressCode = 'host_invalid' | 'host_in_use' | 'image_missing' | 'start_failed';
+export type PlatformAddressCode = 'host_invalid' | 'host_in_use' | 'image_missing' | 'start_failed' | 'host_missing';
 
 export type PlatformAddressResult =
   | { ok: true; kind: PlatformAddressKind; host: string | null; running: boolean }
@@ -105,6 +107,8 @@ const AUTH_DATABASE = 'aioson_auth';
 const PLATFORM_DB_CONTAINER = 'aioson-db';
 
 export class PlatformAddresses {
+  private mutation = Promise.resolve();
+
   constructor(private readonly deps: PlatformAddressesDeps) {}
 
   async state(): Promise<PlatformAddressesState> {
@@ -117,7 +121,52 @@ export class PlatformAddresses {
     return { auth: await view('auth'), portal: await view('portal'), panelHost: installation?.panelHost ?? null };
   }
 
-  async set(kind: PlatformAddressKind, rawHost: string): Promise<PlatformAddressResult> {
+  set(kind: PlatformAddressKind, rawHost: string): Promise<PlatformAddressResult> {
+    return this.serialize(() => this.setAddress(kind, rawHost));
+  }
+
+  clear(kind: PlatformAddressKind): Promise<PlatformAddressResult> {
+    return this.serialize(() => this.clearAddress(kind));
+  }
+
+  resume(kind: 'auth'): Promise<PlatformAddressResult> {
+    return this.serialize(async () => {
+      const host = await this.hostOf(kind);
+      if (!host) return { ok: false, code: 'host_missing', detail: 'the Auth has no address' };
+      const spec = PLATFORM_SERVICES[kind];
+      try {
+        const current = await this.deps.docker.run([
+          'inspect', '--type', 'container', '--format',
+          '{{.Id}} {{index .Config.Labels "' + PLATFORM_LABEL + '"}} {{.State.Running}}', spec.container,
+        ], { timeoutMs: 6_000 }).catch((err: unknown) => {
+          if (isNoSuchObject(err)) return null;
+          throw err;
+        });
+        if (current) {
+          const [id, owned, running] = current.stdout.trim().split(/\s+/);
+          if (!id || owned !== '1') throw new Error('the Auth container is not managed by this Play');
+          if (running !== 'true') await this.deps.docker.run(['start', id], { timeoutMs: 30_000 });
+          if (!await (this.deps.waitReady ?? waitForAnswer)(spec.port)) throw new Error('the Auth did not answer');
+        } else {
+          const image = this.deps.images[kind];
+          if (!image) return { ok: false, code: 'image_missing', detail: 'this release carries no Auth image' };
+          await this.start(kind, image);
+        }
+        if (!await this.deps.admin.getRoute(spec.routeId)) await this.putRoute(spec, host);
+        return { ok: true, kind, host, running: true };
+      } catch {
+        return { ok: false, code: 'start_failed', detail: 'the Auth could not be started' };
+      }
+    });
+  }
+
+  private serialize<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.mutation.then(operation);
+    this.mutation = result.then(() => undefined, () => undefined);
+    return result;
+  }
+
+  private async setAddress(kind: PlatformAddressKind, rawHost: string): Promise<PlatformAddressResult> {
     const spec = PLATFORM_SERVICES[kind];
     const host = normalizeHost(rawHost);
     if (!isPublicSiteName(host)) {
@@ -148,7 +197,7 @@ export class PlatformAddresses {
     return { ok: true, kind, host, running: true };
   }
 
-  async clear(kind: PlatformAddressKind): Promise<PlatformAddressResult> {
+  private async clearAddress(kind: PlatformAddressKind): Promise<PlatformAddressResult> {
     const spec = PLATFORM_SERVICES[kind];
     await this.deps.admin.deleteRoute(spec.routeId).catch(() => undefined);
     await this.removeContainer(kind);
@@ -169,7 +218,7 @@ export class PlatformAddresses {
       // The loopback through the host network, like the other platform
       // containers: the proxy is the only listener on the internet.
       '--network', 'host', '--restart', 'unless-stopped',
-      '--log-driver', 'journald', '--label', 'org.aioson.platform=1',
+      '--log-driver', 'journald', '--label', PLATFORM_LABEL + '=1',
       ...env.args,
       image,
     ], { timeoutMs: 60_000, ...(env.secrets ? { env: env.secrets } : {}) });

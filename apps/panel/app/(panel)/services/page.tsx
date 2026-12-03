@@ -3,8 +3,10 @@ import { getTranslations } from 'next-intl/server';
 
 import { AuthServiceCard } from '../../../components/features/AuthServiceCard.js';
 import { DatabaseServersSection } from '../../../components/features/services/DatabaseServersSection.js';
+import { DockerServicesLoading, DockerServicesView } from '../../../components/features/services/DockerServicesView.js';
 import { getAuthServiceStatus, openAuthManager } from '../../../lib/auth-service-actions.js';
 import { dbServerAttentionAction, listDbServersAction } from '../../../lib/db-server-actions.js';
+import { readDockerServices } from '../../../lib/docker-services-actions.js';
 
 // auth-servico-embarcado Phase 1 (AC-ase-01, AC-ase-02, AC-ase-29) — a
 // página Serviços: superfície curada de serviços de plataforma. O gate de
@@ -20,6 +22,13 @@ import { dbServerAttentionAction, listDbServersAction } from '../../../lib/db-se
 export const dynamic = 'force-dynamic';
 
 export default async function ServicesPage() {
+  if (process.env.AIOSON_RUNTIME_ENGINE === 'docker') {
+    return (
+      <Suspense fallback={<DockerServicesLoading />}>
+        <DockerServices />
+      </Suspense>
+    );
+  }
   const t = await getTranslations('services');
 
   return (
@@ -36,6 +45,10 @@ export default async function ServicesPage() {
       </Suspense>
     </div>
   );
+}
+
+async function DockerServices() {
+  return <DockerServicesView initial={await readDockerServices()} />;
 }
 
 async function DatabaseServers() {

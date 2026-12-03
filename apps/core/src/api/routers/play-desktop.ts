@@ -38,6 +38,7 @@ export interface PlayDesktopServices {
 }
 
 export interface PlayDockerServices {
+  servicesView: import('../../docker/services-view.js').DockerServicesView;
   pruneImages?: () => Promise<void>;
   imageCleanup?: import('../../background/system-tasks.js').SystemTaskDeps['imageCleanup'];
   lifecycle?: import('../../docker/lifecycle.js').DockerLifecycle;

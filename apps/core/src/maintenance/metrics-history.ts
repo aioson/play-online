@@ -17,7 +17,7 @@ import { dirname } from 'node:path';
 export interface HostMetrics {
   disk: { usedMb: number; totalMb: number };
   /** `swapFreeMb`: free swap, which a 1 GB VPS counts on to build (owner, 2026-11-29). */
-  memory: { usedMb: number; totalMb: number; swapFreeMb?: number };
+  memory: { usedMb: number; totalMb: number; swapFreeMb?: number; swapUsedMb?: number };
 }
 
 export interface MetricsSample {
@@ -59,12 +59,15 @@ export class ProcHostMetricsReader implements HostMetricsReader {
     const availableKb = meminfoField(meminfo, 'MemAvailable');
     const totalBytes = disk.blocks * disk.bsize;
     const freeBytes = disk.bavail * disk.bsize;
+    const swapFreeKb = optionalMeminfoField(meminfo, 'SwapFree');
+    const swapTotalKb = optionalMeminfoField(meminfo, 'SwapTotal');
     return {
       disk: { usedMb: Math.round((totalBytes - freeBytes) / MB), totalMb: Math.round(totalBytes / MB) },
       memory: {
         usedMb: Math.round((totalKb - availableKb) / 1024),
         totalMb: Math.round(totalKb / 1024),
-        swapFreeMb: Math.round(optionalMeminfoField(meminfo, 'SwapFree') / 1024),
+        swapFreeMb: Math.round(swapFreeKb / 1024),
+        swapUsedMb: Math.round(Math.max(0, swapTotalKb - swapFreeKb) / 1024),
       },
     };
   }

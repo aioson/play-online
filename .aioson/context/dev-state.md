@@ -1,5 +1,5 @@
 ---
-last_updated: 2026-12-02
+last_updated: 2026-12-03
 kind: open-fronts-index
 open_fronts: 3
 ---
@@ -14,7 +14,7 @@ open_fronts: 3
 
 | Front | Kind | Phase | Updated | Next step | Own state |
 |---|---|---|---|---|---|
-| vps-app-databases | feature | 4 | 2026-12-02 | Fase 4 verificada. Na fase 5, implementar a tela Serviços da VPS Docker com os estados e a memória dos contêineres da plataforma e de cada app. O contrato do t… | .aioson/context/features/vps-app-databases/dev-state.md |
+| vps-app-databases | feature | 5 | 2026-12-03 | Fase 5 verificada na bancada. Na fase 6, implementar a restauração de cópias do próprio banco em contêiner, com confirmação do dono, cópia de segurança e retor… | .aioson/context/features/vps-app-databases/dev-state.md |
 | canal-repositorio | feature | 3 | 2026-12-02 | Rodar no PowerShell: wsl -d aioson-crp-validation -u root -- bash /mnt/d/WSL/aioson-crp-validation/rerun2-harness-snap.sh. Última rodada completa: 3/4 (só RG-m… | .aioson/context/features/canal-repositorio/dev-state.md |
 | play-desktop-vps-bridge | feature | 7 | 2026-12-01 | Validar AC-pdvb-38 no webview do Play Desktop com hostname distinto por VPS (OBS-32c690) e AC-pdvb-39 com certificado público em domínio de teste. Depois confe… | .aioson/context/features/play-desktop-vps-bridge/dev-state.md |
 

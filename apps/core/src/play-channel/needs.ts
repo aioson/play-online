@@ -108,7 +108,7 @@ function readManifestFacts(text: string | null | undefined): ManifestFacts {
   try {
     const manifest = JSON.parse(text) as { requires_auth_embedded?: unknown; data_dirs?: unknown };
     return {
-      requiresAuth: manifest.requires_auth_embedded === true,
+      requiresAuth: requiresAuthAddress(manifest),
       dataDirs: Array.isArray(manifest.data_dirs)
         ? manifest.data_dirs.flatMap((dir) => typeof dir === 'string' ? dataPath(dir) ?? [] : [])
         : [],
@@ -116,6 +116,11 @@ function readManifestFacts(text: string | null | undefined): ManifestFacts {
   } catch {
     return { requiresAuth: false, dataDirs: [] };
   }
+}
+
+export function requiresAuthAddress(snapshot: unknown): boolean {
+  return snapshot !== null && typeof snapshot === 'object'
+    && 'requires_auth_embedded' in snapshot && snapshot.requires_auth_embedded === true;
 }
 
 export function computeNeeds(input: {

@@ -84,3 +84,4 @@ export * from './background/cron.js';
 // play-desktop-vps-bridge — the contract with the Play desktop (manifest, mark, status, tunnel API).
 export * from './play-contract/index.js';
 export { appDataPathSchema } from './manifest/schema-v2.js';
+export type * from './docker-services.js';

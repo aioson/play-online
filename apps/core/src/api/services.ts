@@ -91,6 +91,7 @@ import { routePlayAppsToEngine } from '../play-channel/panel-actions.js';
 import { AppDomains } from '../play-channel/domain.js';
 import { PanelInternet } from '../caddy/panel-internet.js';
 import { PlatformAddresses, platformHostOwner } from '../caddy/platform-addresses.js';
+import { DockerServicesView } from '../docker/services-view.js';
 import {
   PrismaLogEmitter,
   PrismaWizardSessionStore,
@@ -850,6 +851,7 @@ function buildPlayDockerServices(
     : null;
   return {
     channel, apps, operations, reconciler, removal, domains, panelInternet, platformAddresses, lifecycle, backgroundGateway,
+    servicesView: new DockerServicesView(shared.dockerRunner, host, opts.prisma),
     imageCleanup, pruneImages,
     backing: new DockerLifecycleBacking(opts.prisma, backing),
   };

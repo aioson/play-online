@@ -71,7 +71,7 @@ export function PlatformAddressesCard({ state }: PlatformAddressesCardProps) {
   if (!state.available) return null;
 
   return (
-    <Card>
+    <Card id="platform-addresses">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Globe className="h-4 w-4" aria-hidden="true" />

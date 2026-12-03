@@ -99,7 +99,7 @@ function parsePercent(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function parseDockerSize(value: string): number {
+export function parseDockerSize(value: string): number {
   const match = value.trim().match(/^([0-9]+(?:\.[0-9]+)?)\s*([kmgt]?i?b)$/i);
   if (!match) return 0;
 

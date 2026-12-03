@@ -29,6 +29,7 @@ import { serverViewRouter } from './server-view.js';
 import { dbServersRouter } from './db-servers.js';
 import { playDesktopRouter } from './play-desktop.js';
 import { platformAddressesRouter } from './platform-addresses.js';
+import { dockerServicesRouter } from './docker-services.js';
 
 // Phase 1 slice 8: apps + installations + audit.
 // Phase 2 slice 20: proxy + certs.
@@ -83,6 +84,7 @@ export const appRouter = router({
   // play-desktop-vps-bridge (CAP-pdvb-tunnel-api): what the Play API asks of the core.
   playDesktop: playDesktopRouter,
   platformAddresses: platformAddressesRouter,
+  dockerServices: dockerServicesRouter,
 });
 
 export type AppRouter = typeof appRouter;
