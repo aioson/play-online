@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
 import { DockerBackingServices } from '../../src/docker/app-backing-services.js';
+import { DockerCommandError } from '../../src/docker/client.js';
 import { FakeDocker, noSuch } from './fake-docker.js';
 
 it.each(['postgresql', 'mysql'] as const)('AC-vad-13 AC-vad-07: provisions separate administrator and app credentials for %s', async (engine) => {
@@ -41,4 +42,20 @@ it('AC-vad-13: retries a split publication with the original app password and pr
     expect(new URL(legacy.databaseUrl!).password).toBe('legacy');
     expect(legacy.admin).toBeUndefined();
   } finally { vi.unstubAllEnvs(); }
+});
+
+it('AC-vad-07: creates the database when a failed install left only the same-named volume', async () => {
+  vi.stubEnv('INTERNAL_API_SECRET', 'test-key');
+  try {
+    // Real Docker: an untyped inspect finds the volume and the container template fails on it.
+    const templateError = new DockerCommandError('docker inspect failed', 1, '',
+      'template parsing error: template: :1:2: executing "" at <.Id>: map has no entry for key "Id"');
+    const docker = new FakeDocker().on((args) => args[0] === 'inspect',
+      (args) => (args[1] === '--type' && args[2] === 'container' ? noSuch('object') : templateError));
+    const db = await new DockerBackingServices(docker).ensureDatabase({ slug: 'shop', engine: 'mysql', version: '8.4' });
+    expect(db.created).toBe(true);
+    expect(docker.find('run', 'aioson-app-shop-db')).toBeDefined();
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

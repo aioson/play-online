@@ -63,7 +63,14 @@ export class DockerLifecycle {
     ] as const) {
       const { stdout } = await this.docker.run([...list, ...filter]);
       const ids = [...new Set(stdout.trim().split(/\s+/).filter(Boolean))];
-      if (ids.length) await this.docker.run([...remove, ...ids]);
+      if (!ids.length) continue;
+      // A database container killed during its first initialization on a busy
+      // disk takes longer than the CLI's 10 s default to go away. Giving up
+      // there left its volume, with a half-initialized data directory, for the
+      // next install of the same slug.
+      await this.docker.run([...remove, ...ids], { timeoutMs: 60_000 }).catch((err: unknown) => {
+        if (!isNoSuchObject(err)) throw err;
+      });
     }
   }
 

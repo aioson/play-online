@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { WorkerSupervisor } from '../../src/background/worker-supervisor.js';
 import { DockerAppEngine } from '../../src/docker/app-engine.js';
+import { DockerCommandError } from '../../src/docker/client.js';
 import { AppImageBuilder } from '../../src/docker/app-image.js';
 import { ImageLock } from '../../src/docker/image-lock.js';
 import { ContainerScriptRunner } from '../../src/docker/container-script-runner.js';
@@ -114,6 +115,37 @@ describe('Docker lifecycle on a VPS', () => {
       expect(stop).toHaveBeenCalledWith('repo-app');
       await expect(view.get('repo-app')).resolves.toMatchObject({ state: 'stopped' });
     } finally { await rm(root, { recursive: true, force: true }); }
+  });
+
+  it.each([
+    ['takes longer than the CLI default to go away', 'slow'],
+    ['is already gone', 'gone'],
+  ])('AC-vad-07 AC-vad-13: a failed install removes the database volume, network and image when its container %s', async (_, container) => {
+    // Bench evidence (2026-12-03): with a busy disk, removing the database
+    // container killed during its first initialization took over 10 s.
+    const removalMs = 15_000;
+    const docker = new FakeDocker()
+      .on((args) => args[0] === 'ps', 'db-container\n')
+      .on((args) => args[0] === 'volume' && args[1] === 'ls', 'aioson-app-shop-db\n')
+      .on((args) => args[0] === 'network' && args[1] === 'ls', 'shop-network\n')
+      .on((args) => args[0] === 'image' && args[1] === 'ls', 'shop-image\n');
+    const runner = {
+      run: async (args: string[], opts: { timeoutMs?: number } = {}) => {
+        if (args[0] === 'rm' && container === 'gone') throw noSuch();
+        if (args[0] === 'rm' && (opts.timeoutMs ?? 10_000) < removalMs) {
+          throw new DockerCommandError(`docker rm failed: Command failed: docker ${args.join(' ')}`, null, '', '');
+        }
+        return docker.run(args, opts);
+      },
+    };
+    const lifecycle = new DockerLifecycle(new DockerAppEngine(runner), runner, new AppImageBuilder(runner, new ImageLock()), new ContainerScriptRunner(runner));
+
+    await expect(lifecycle.removeResources('shop')).resolves.toBeUndefined();
+    expect(docker.argv()).toEqual(expect.arrayContaining([
+      ['volume', 'rm', 'aioson-app-shop-db'],
+      ['network', 'rm', 'shop-network'],
+      ['image', 'rm', '--force', 'shop-image'],
+    ]));
   });
 });
 

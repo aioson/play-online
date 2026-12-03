@@ -70,7 +70,9 @@ export class DockerBackingServices {
 
   async exists(container: string): Promise<boolean> {
     try {
-      await this.docker.run(['inspect', '--format', '{{.Id}}', container], { timeoutMs: 10_000 });
+      // The database volume has the container's name: an untyped inspect of a
+      // volume left by a failed install fails on the template instead.
+      await this.docker.run(['inspect', '--type', 'container', '--format', '{{.Id}}', container], { timeoutMs: 10_000 });
       return true;
     } catch (err) {
       if (isNoSuchObject(err)) return false;

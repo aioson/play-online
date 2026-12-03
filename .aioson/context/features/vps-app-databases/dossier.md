@@ -130,57 +130,52 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(23 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 4, 7. Read it for an earlier phase's evidence, verdict or decision.)_
+_(39 older Agent Trail entries, 2026-12-01 to 2026-12-03, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 4, 5, 6, 7. Read it for an earlier phase's evidence, verdict or decision.)_
 
-<!-- sha256:44ed9efa4905f258026398e1e63fd636c38dab71e9d0162c49aafa6b64f3452d -->
-**2026-12-02T23:36:17.823Z** | @dev | _Agent Trail_
+<!-- sha256:2450975b9ff9d5d3967e44ae4d2a4b7f1901bc14e180945978bd749d3e3a4dc1 -->
+**2026-12-03T05:21:20.889Z** | @dev | _Agent Trail_
 
-Fase 4 verificada. O dono autorizou o @dev a integrar as quatro alterações de bancos no contrato dos dois repositórios agora e a fazer o commit apenas no Play Online. OQ3 resolvida. Os 11759 bytes acrescentados pela outra frente no Desktop foram preservados. AC-vad-30 e AC-vad-31 passaram com SHA-256 9dcb9d2e332b295d62307b90585f2b3dd27b904b207f946cb3394c5ddf61279e nos dois arquivos. O Desktop fica com o contrato na árvore de trabalho para a frente responsável. C1 e C2 passaram com o checkout do Desktop explícito, sem teste pulado: 11 em shared, 375 no core e 82 no painel. RG-migrate passou nos dois motores e RG-smoke passou com 85 verificações, sendo 17 do túnel. Evidências em D:/WSL/vps-app-databases-evidence/phase4/harness-contract-resolved.json e harness-runtime.json.
+Phase 7 retomada: o smoke na bancada expôs um defeito de produção. Uma instalação que falhou deixou o volume aioson-app-<slug>-db, que tem o mesmo nome do contêiner do banco, e o exists() do DockerBackingServices usava docker inspect sem tipo, que achava o volume e quebrava no template {{.Id}} (provision_database). Correção: inspect --type container em apps/core/src/docker/app-backing-services.ts, com teste AC-vad-07 em apps/core/tests/docker/app-backing-services.test.ts (falha sem a correção, passa com ela). O roteiro da bancada tolera leituras de estado acima de 30 s dentro do prazo de 25 min. C1 e C2 passaram (530 testes); core typecheck, rules:check --changed e ac:test-audit --strict passaram. Causa ambiental das travas da Phase 7: o D: (HDD ST4000DM004, 94% cheio), onde fica o docker_data.vhdx, está 0% ocioso, com fila de 8 a 10 e cerca de 1 s por transferência. RG-build, RG-migrate, RG-boot e RG-smoke ainda pendentes; a prova Locaweb aguarda o push do dono. Logs em D:/WSL/vps-app-databases-evidence/phase7 (smoke-run3.log, smoke-run4.log, harness-c1c2-run3.json).
 
-<!-- sha256:261619a6212f5f4cf5676a4830d08bf902b5e66b78d4d6ee970a22cef23f135f -->
-**2026-12-02T23:36:48.037Z** | @dev | _Agent Trail_
+<!-- sha256:9ce47a73f2c2a4433cca9d85d63e10e223ac20d50c5aaf5b3eeeb012d7d8386d -->
+**2026-12-03T05:25:46.557Z** | @dev | _Agent Trail_
 
-Phase 4 closed; next: phase 5. Decisions not on disk: Commit local 7173d34 na main do Play Online. O dono autorizou integrar o contrato nos dois repositórios preservando a seção 9. A cópia do Desktop ficou sem commit para a outra frente. Paridade conferida também com o blob do commit.
+Decisão do dono em 2026-12-03: a VPS Locaweb foi cancelada por pouca memória e o dono vai contratar outra maior. A prova em VPS real da Phase 7 (ciclo pelo Teste CRUD sem SSH e nmap -Pn -p- de fora, AC-vad-04 externo) fica pendente nessa nova VPS. O dono vai liberar o D: antes da nova rodada RG-build, RG-migrate, RG-boot e RG-smoke na bancada.
 
-<!-- sha256:ab1a39dbc25f8ee9eb8dc99e044e87a2372b4cd9e96addf7ebc51d8c6929a53e -->
-**2026-12-02T23:38:48.548Z** | @dev | _Agent Trail_
+<!-- sha256:701f3b7ea291e689fd5a052eac89bc77937558347e4260729001a48f16f01a7d -->
+**2026-12-03T06:53:58.936Z** | @dev | _Agent Trail_
 
-Pré-verificação da fase 5. CAP-vad-services-docker e AC-vad-03/22/23/24/25/34 conferidos na cápsula e na trilha. Gate C aprovado, protótipo validado em 25/25 e briefing vinculado à rodada aplicada. Escrita em serviços Docker, router interno, endereços da plataforma, tela Serviços e idiomas, testes da bancada e passeio. Verificar classificação rótulo por rótulo com docker ps --all, consumo real por docker stats e swap do host. Verificar ações autenticadas e recusa do Auth sem endereço no serviço real. A interface vem do painel servido e mantém a rota de Configurações e a Bancada existentes.
+Pausa a pedido do dono (PC desligado à noite). Rodada harness de 2026-12-03 com o D: ocioso: C1 e C2 passaram e RG-build passou (release 0.1.0-bench.1, core localhost:5000/aioson/play-online-core@sha256:777d9d688f2ccfb8633bd81008aed1914eb27d041151d81990cb36e76feb9d72, já com o inspect --type container). A rodada foi interrompida no início de RG-migrate e o contêiner bench-migrate-mariadb foi removido. Faltam RG-migrate, RG-boot, RG-smoke, accessibility.json e os passeios anteriores. A correção de app-backing-services.ts e o roteiro da bancada estão sem commit.
 
-<!-- sha256:31ef5734fc60faca574073c6f948a217764b28ec242cd8644524a714eef8380b -->
-**2026-12-03T00:16:20.986Z** | @dev | _Agent Trail_
+<!-- sha256:2be09fb22e41a4e704b840db2c621a03bebea3bcbe26354e449acbd324624024 -->
+**2026-12-03T15:59:23.249Z** | @dev | _Agent Trail_
 
-Fase 5 verificada. A tela Serviços seleciona pelo motor e lê cada contêiner com os rótulos da plataforma ou do app em docker ps --all, memória por docker stats sob demanda e RAM e swap do host por procfs. Workers, banco e Redis aparecem com seu estado real. O banco aponta para a seleção correspondente na Bancada. O Auth só parte com endereço e retoma o mesmo contêiner parado. Os pedidos usam sessão autenticada e auditoria do ator. AC-vad-03/22/23/24/25/34 verificados. C1, C2, RG-migrate e RG-smoke passaram nas imagens finais do core e do painel. C2 teve 514 testes aprovados, com a paridade do contrato da fase anterior. Serviços passou nas nove verificações da bancada. Os passeios no painel servido passaram em 29/29 e 12/12, sem erros de página. A captura foi conferida contra o protótipo. O painel usou túnel em 127.0.0.1:13003 para a conta descartável. A regressão usou o simulador de Catálogo da árvore e a configuração anterior voltou ao final. Evidências em D:/WSL/vps-app-databases-evidence/phase5 e nos relatórios services-docker da feature.
+Phase 7 retomada em 2026-12-03 (tarde). RG-migrate passou (MariaDB e PostgreSQL, 37 migrações, segunda rodada sem pendência) e RG-boot passou 16/16 com o core sha256:777d9d68. O token de instalação agora sai do mesmo simulador gravado no instalador (repasse descartável aioson-vad-restore-forward em 127.0.0.1:15083, BENCH_MARKETPLACE_URL). O RG-smoke caiu na instalação do db-probe: o MySQL 8.4 do app não aceitou conexão em 120 s com o D: saturado. O prazo é do produto e ficou como está.
 
-<!-- sha256:222bf4aadd3260ed5d0842019506f3453575638a1847935beeb74f5005d921b0 -->
-**2026-12-03T00:16:45.933Z** | @dev | _Agent Trail_
+<!-- sha256:cc934616dacd3a1a2a22b55de4c303f25425dc39d35833be5fab15391c2a8541 -->
+**2026-12-03T15:59:23.651Z** | @dev | _Agent Trail_
 
-Phase 5 closed; next: phase 6. Decisions not on disk: Commit local 93705c5 na main. Imagens finais vad-phase5-final na bancada Ubuntu, com os digests em dist/bench-release/images.json. Para repetir o smoke, alinhar temporariamente AIOSON_COM_URL do core e BENCH_MARKETPLACE_INTERNAL_URL ao simulador http://aioson-vad-marketplace:8080. O passeio usa a conta descartável no painel servido pelo túnel no loopback numérico. O Auth de teste foi retirado e os apontamentos originais voltaram.
+Defeito de produção achado na mesma falha: o rollback remove_docker_resources (DockerLifecycle.removeResources) chamava docker rm com o prazo padrão de 10 s do CLI, o rm do contêiner MySQL morto no meio da inicialização passou disso, e a limpeza parou ali; volume, rede e imagem do app ficaram, e o volume guardava um datadir meio inicializado que a próxima instalação do mesmo slug herdaria (AC-vad-07, AC-vad-13). Correção em apps/core/src/docker/lifecycle.ts: 60 s por remoção e objeto já ausente não é erro. Teste em apps/core/tests/lifecycle/channels-docker-engine.test.ts (contêiner lento e já removido), falhava antes e passa depois; tests/lifecycle, tests/docker e tests/play-channel 416/416, typecheck do core limpo. O volume órfão da bancada foi apagado à mão.
 
-<!-- sha256:40f35820a91a9cdb2bbe898646c03a086d7c60abe9299c6274e94135e4bce8b1 -->
-**2026-12-03T00:19:33.992Z** | @dev | _Agent Trail_
+<!-- sha256:a6766e2939d9fef9a90c4caf50ceafc4c69beb970f7d32fed65c2b992eab08f9 -->
+**2026-12-03T16:16:29.661Z** | @dev | _Agent Trail_
 
-Phase 6 preflight: CAP-vad-restore, AC-vad-03/19/20/21/33. Caminhos da cápsula revistos na main após a fase 5. Fluxo /workbench, tRPC do core, serviços Docker e operação em disco. Verificar alcance da autorização, trava, cópia antes de parar, falhas e volta, auditoria, paridade, cenário restore e passeio no next start.
+Bloqueio ambiental do RG-smoke: a segunda tentativa (build em cache) também passou de 120 s no MySQL do db-probe, e o rollback corrigido na teoria limpou tudo desta vez. Medição isolada na VPS da bancada: a primeira inicialização do MySQL 8.4 leva 149 s (98 s só criando os arquivos), com o D: 100% ocupado gravando 0,4 a 0,8 MB/s. fsync de 4 KiB pelo Windows: D: 47,7 ms, E: 41,1 ms, C: 4,2 ms (os dois HDDs são SMR, o C: é NVMe). Todo cenário do smoke instala app MySQL novo, então ele depende de disco mais rápido ou de o D: voltar ao desempenho das Fases 1 a 6. Evidência em D:/WSL/vps-app-databases-evidence/phase7 (harness-run6.json, smoke-run5.log, mysql-init-timing.log).
 
-<!-- sha256:26091cbe9e66df6398fbfe17e7acde5a56b3b9ac59b399c91339b8853f887aac -->
-**2026-12-03T00:49:19.819Z** | @dev | _Agent Trail_
+<!-- sha256:30edef51d7d4cec84c7e5755cb9b863f72162e8aa0a1071b659ede40bb5ae10a -->
+**2026-12-03T17:09:25.735Z** | @dev | _Agent Trail_
 
-Phase 6 implementada e ainda aberta. CAP-vad-restore, AC-vad-03/19/20/21/33: core e painel, copia preventiva, streaming, trava, quatro etapas, volta e auditoria. C1/C2 e auditoria AC passaram. Smoke inicial viu app e worker ativos e bloqueou coadmin; detectou que a chamada Docker expirava junto com a tolerancia de 10 s do worker, corrigido em worker-engine.ts e coberto em channels-docker-engine.test.ts. Walkthrough real validou quatro avisos, nome errado, reautenticacao e exibicao das etapas. Repeticao de ponta a ponta ficou bloqueada pela indisponibilidade do Docker Desktop. Evidencia em D:/WSL/vps-app-databases-evidence/phase6.
+Decisão do dono (2026-12-03): Docker no C: por ora. Os dados do Docker Desktop (vhdx de 118 GiB) foram copiados do D: para C:\WSL\DockerDesktopData (robocopy em 31 min, 66 amostras iguais) e CustomWslDistroDir aponta para lá; a cópia do D: ficou parada às 13:35 e volta a ser atualizada no fim da bancada. No C:, a primeira inicialização do MySQL 8.4 do app levou 21 s (149 s no D:). C1 e C2 passaram com a correção do rollback. Harness completo (RG-build com a correção, RG-migrate, RG-boot, RG-smoke) em andamento.
 
-<!-- sha256:5b58be1517363b5d8310402d21025a59de4b29f1ef700321ad652aed6a5062d8 -->
-**2026-12-03T01:36:54.144Z** | @dev | _Agent Trail_
+<!-- sha256:b9bb12a35acc76a778162549769f75705132603171da7abbc6b0b8c943444874 -->
+**2026-12-03T17:51:59.748Z** | @dev | _Agent Trail_
 
-Infra da fase 6: confirmado VHDX antigo do Docker Desktop em C: (115,42 GiB) com log pendente. Eh copiado para D:/WSL/docker-desktop-recovery-2026-12-02 com validacao SHA-256, antes de tocar no original. Nova bancada Docker Engine 29.1.3 e Compose na distribuicao aioson-vps-bench, cujo disco fica no D:. Registry local respondeu e build de producao iniciado. WSL salvou D: para novas distribuicoes e relatorios de falha, mantendo memoria e swap. Evidencia operacional em D:/WSL/vps-app-databases-evidence/phase6.
+Phase 7 runtime na bancada (Docker no C:): harness run8 com C1, C2, RG-build (core sha256:5d4f25f7 com a correção do rollback), RG-migrate 2/2 e RG-boot 16/16; RG-smoke passou no run9 (582 s, saída 0): Bancada edita a nota criada pelo app, o túnel do Play lê a mesma edição, a cópia baixada contém a edição e a restauração volta com app e worker, em PostgreSQL e MySQL; porta do banco sem publicação, processos, ouvintes e contêineres iguais antes e depois, senhas fora de logs. Ajuste de bancada: o primeiro platformAddresses.set baixa a imagem do Auth e passou dos 15 s do curl da bancada; as duas chamadas do Auth agora esperam 300 s, o mesmo que o fetch do painel.
 
-<!-- sha256:bff5c443ea80115b0bcde8e34804852f1571438aa77e32e5c10c6db57a5a2dc2 -->
-**2026-12-03T03:09:16.258Z** | @dev | _Agent Trail_
+<!-- sha256:0578f6fbadbb6eb62ea0487ee1f7d4027ac4d5fe07d8bdeaa04c3461269f5819 -->
+**2026-12-03T17:52:02.167Z** | @dev | _Agent Trail_
 
-Infra recuperada: as quatro distribuicoes estao no D:, o WSL usa esse disco para swap e novas distribuicoes, e os discos de sistema e dados do Docker Desktop ficam em D:/WSL/DockerDesktopData. SHA-256 verificado apos desligamento, VHDX sem erros e assinatura ext4 confirmada. Docker 29.7.2 iniciou com 17 conteineres, 42 imagens e 23 volumes. A remocao da copia antiga liberou 115,42 GiB, deixando o C: com 167,77 GiB livres no momento da migracao. Registro em D:/WSL/docker-desktop-recovery-2026-12-02/migration-result.json.
-
-<!-- sha256:907ebf7cb723f55b4218dee9dca4572533d8c9fc5b0718bb594108be7bd3e5c5 -->
-**2026-12-03T03:32:27.649Z** | @dev | _Agent Trail_
-
-Phase 6 verificada. CAP-vad-restore, AC-vad-03/19/20/21/33. C1/C2 verdes (530 testes), auditoria AC 34/34, rules:check sem violacao de regra, walkthrough restore 42/42 pelo painel da bancada servidor next start. PostgreSQL confirmou parada de app e worker, quatro etapas, dados, copia preventiva, auditoria, acesso pela Bancada e volta automatica com copia truncada. O limite de espera da bancada agora mede tempo decorrido. No HD, a primeira inicializacao MySQL 8.4.13 excedeu os 120 s da publicacao; apos inicializar, repetimos a publicacao Play no mesmo fixture e na mesma chave, sem seed de primeira publicacao. As mesmas assercoes de restore MySQL passaram, incluindo observacao de app e worker parados durante a carga. Logs em D:/WSL/vps-app-databases-evidence/phase6 (restore-smoke-d-drive-retry.log, restore-mysql-resume-final.log, walk-restore-d-drive.log, harness-focus-after-migration.json).
+Passeios no painel servido pelo túnel (relatórios em .aioson/context/features/vps-app-databases/browser/<nome>-<largura>.md): accessibility 74/74 em 1280 e 390 e 75/75 com movimento reduzido nas duas; services-docker 29/29, bancada-app-database 40/40 (1280) e 33/33 (390), copies 21/21, removed-copies 26/26 com coadministrador, restore 42/42, todos em 1280 e 390. Desvios: abaixo de 700 px a grade vira fichas só de leitura (ResultGrid desde e16adcd), então o trecho editar-celula-e-aplicar não roda em 390 e o passeio confere a nota das fichas; credential.json prova apps legados (anteriores à feature) e não se aplica a uma bancada recém-instalada, onde os dois apps já nascem com usuário próprio da Bancada; os modais de credencial de app novo estão no accessibility. Tema claro conferido depois da transição (theme-settled). Observações: OBS-38b283 (prazo de 120 s do MySQL em disco lento) e OBS-09fbc7 (painel sem favicon).
 
 ## Revision Requests
 

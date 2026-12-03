@@ -15,9 +15,11 @@ import { packages, writePackages, zipOf } from './play-packages.mjs';
 const VPS = 'aioson-plain-os';
 const DESKTOP = 'aioson-play-desktop';
 const DATABASE_PORTS = { postgresql: 5432, mysql: 3306 };
+// The Docker image build alone has a 20-minute deadline in the core.
+const FIXTURE_INSTALL_TIMEOUT_MS = 25 * 60_000;
 
-function docker(args, input) {
-  return spawnSync('docker', args, { encoding: 'utf8', input, timeout: 30_000 });
+function docker(args, input, timeout = 30_000) {
+  return spawnSync('docker', args, { encoding: 'utf8', input, timeout });
 }
 
 function requireOutput(result, description) {
@@ -131,15 +133,19 @@ function workbench(procedure, input, method = 'POST') {
   return coreRequest(`sqlWorkbench.${procedure}`, input, method);
 }
 
-function coreRequest(procedure, input, method = 'POST', session = 'vad-bench') {
+// The first Auth start on a fresh VPS pulls its image; the panel's call to the
+// core has no deadline of its own beyond fetch's 300 s, so the bench waits as long.
+const AUTH_START_SECONDS = 300;
+
+function coreRequest(procedure, input, method = 'POST', session = 'vad-bench', maxSeconds = 15) {
   const route = `http://127.0.0.1:5181/trpc/${procedure}`;
   const url = method === 'GET' && input ? `${route}?input=${encodeURIComponent(JSON.stringify(input))}` : route;
-  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', method, url, session], String.raw`
+  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', method, url, session, String(maxSeconds)], String.raw`
 set -euo pipefail
 secret=$(grep '^INTERNAL_API_SECRET=' /opt/aioson/play-online/.env | cut -d= -f2- | tr -d '"')
 method=$1
 url=$2
-set -- --max-time 15 -sS -X "$method" -H "x-actor-user: session:$3"
+set -- --max-time "$4" -sS -X "$method" -H "x-actor-user: session:$3"
 if [ "$method" = POST ]; then
   body=$(mktemp)
   trap 'rm -f "$body"' EXIT
@@ -149,7 +155,7 @@ VAD_BENCH_REQUEST
   set -- "$@" -H 'content-type: application/json' --data-binary "@$body"
 fi
 printf 'header = "x-internal-auth: %s"\n' "$secret" | curl -K - "$@" "$url"
-`);
+`, (maxSeconds + 15) * 1000);
   const output = JSON.parse(requireOutput(result, `The core did not answer ${procedure}`));
   if (!output.result) {
     const code = output.error?.data?.code ?? 'no result';
@@ -166,9 +172,46 @@ function requireCheck(name, passed) {
 
 function snapshot() {
   const containers = requireOutput(onVps('docker', 'ps', '--format', '{{.Names}} {{.ID}}'), 'Could not snapshot VPS containers');
-  const processes = requireOutput(onVps('bash', '-c', "ps -eo comm= | grep -E '^(ssh|sshd|socat|nc|ncat|netcat)$' | sort"), 'Could not snapshot VPS processes');
+  const processes = requireOutput(onVps('ps', '-eo', 'comm='), 'Could not snapshot VPS processes')
+    .split('\n').filter((name) => name !== 'ps').sort();
   const listeners = requireOutput(onVps('bash', '-c', 'ss -ltnH | awk \'{ print $4 }\' | sort'), 'Could not snapshot VPS listeners');
   return JSON.stringify({ containers: containers.split('\n').sort(), processes, listeners });
+}
+
+// A PostgreSQL autovacuum worker or a session still closing shows up in one
+// read and is gone in the next; a forward, listener or container left running
+// stays. Both reads therefore wait for the VPS to settle before comparing.
+async function settledSnapshot() {
+  let previous = snapshot();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await delay(1_000);
+    const current = snapshot();
+    if (current === previous) return current;
+    previous = current;
+  }
+  return previous;
+}
+
+async function unchangedSince(before) {
+  let after = snapshot();
+  for (let attempt = 0; attempt < 5 && after !== before; attempt++) {
+    await delay(2_000);
+    after = snapshot();
+  }
+  if (after !== before) {
+    const [was, now] = [JSON.parse(before), JSON.parse(after)];
+    // Counted per name: one more `postgres` among six is still a difference.
+    const counts = (value) => (Array.isArray(value) ? value : String(value).split('\n'))
+      .reduce((map, item) => map.set(item, (map.get(item) ?? 0) + 1), new Map());
+    for (const key of Object.keys(was)) {
+      const [old, fresh] = [counts(was[key]), counts(now[key])];
+      const changed = [...new Set([...old.keys(), ...fresh.keys()])]
+        .filter((item) => old.get(item) !== fresh.get(item))
+        .map((item) => `${item} ${old.get(item) ?? 0}→${fresh.get(item) ?? 0}`);
+      if (changed.length) console.log(`DIFF  ${key}: ${changed.join(', ')}`);
+    }
+  }
+  return after === before;
 }
 
 const PROBE_TABLE = 'vad_workbench_probe';
@@ -188,10 +231,15 @@ function editProbeRow(databaseKey, name) {
   const read = () => query(`SELECT title FROM ${PROBE_TABLE} WHERE id = 1`);
   requireCheck('AC-vad-06 grants cover a table created after opening the database', read()?.rows?.[0]?.[0] === 'before');
   requireCheck('AC-vad-08 writing is protected', query(`UPDATE ${PROBE_TABLE} SET title = 'after' WHERE id = 1`).kind === 'refused');
+  applyWorkbenchEdit(databaseKey, name, table, { pk: '1', column: 'title', original: 'before', value: 'after' });
+  requireCheck('AC-vad-08 edit persists through a new session', read()?.rows?.[0]?.[0] === 'after');
+}
+
+function applyWorkbenchEdit(databaseKey, name, table, edit) {
   workbench('grantWrite', { databaseKey, typedName: name });
   try {
-    const result = workbench('applyEdits', { databaseKey, table, primaryKey: 'id', edits: [{ pk: '1', column: 'title', original: 'before', value: 'after' }] });
-    requireCheck('AC-vad-08 edit persists through a new session', result.kind === 'applied' && read()?.rows?.[0]?.[0] === 'after');
+    const result = workbench('applyEdits', { databaseKey, table, primaryKey: 'id', edits: [edit] });
+    requireCheck('AC-vad-08 the Workbench applies the cell edit', result.kind === 'applied');
   } finally {
     workbench('revokeWrite', { databaseKey });
   }
@@ -225,7 +273,7 @@ done
   requireCheck('AC-vad-06 the workbench password stays out of process arguments and journals', result.status === 0);
 }
 
-function workbenchSmoke(apps) {
+async function workbenchSmoke(apps) {
   const fixtures = findDatabases(apps);
   const pg = fixtures.find(({ engine, slug }) => engine === 'postgresql' && slug === 'loja-pg')
     ?? fixtures.find(({ engine }) => engine === 'postgresql');
@@ -233,7 +281,7 @@ function workbenchSmoke(apps) {
   if (!pg || !mysql) throw new Error('The workbench smoke needs one installed app per database engine');
 
   const databaseKey = `app:${pg.slug}`;
-  const before = snapshot();
+  const before = await settledSnapshot();
   const catalog = workbench('catalog', undefined, 'GET');
   const entries = catalog.origins.find(({ kind }) => kind === 'app_container')?.databases ?? [];
   const entry = entries.find(({ key }) => key === databaseKey);
@@ -244,7 +292,7 @@ function workbenchSmoke(apps) {
   seedWorkbenchTable(pg.name);
   editProbeRow(databaseKey, entry.name);
   assertWorkbenchSecretIsPrivate(pg);
-  requireCheck('AC-vad-05 opening and closing creates no persistent process, port or container', before === snapshot());
+  requireCheck('AC-vad-05 opening and closing creates no persistent process, port or container', await unchangedSince(before));
 
   requireOutput(onVps('docker', 'stop', pg.name), 'Could not stop the disposable PostgreSQL fixture');
   try {
@@ -258,7 +306,7 @@ function workbenchSmoke(apps) {
 
 async function smoke(apps) {
   if (apps.length === 0) await prepareSmokeApps();
-  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed() && await tunnel() && await services() && await restore();
+  return reach(apps) && await workbenchSmoke(apps) && await ownerSplit() && copies() && await removed() && await tunnel() && await services() && await restore();
 }
 
 async function prepareSmokeApps() {
@@ -294,6 +342,17 @@ printf '%s\n' "$control"
   }
 }
 
+// While the core builds an image, a single status read can outlast the
+// 30-second Docker call. The loop deadline still bounds the whole wait.
+function slowRead(read) {
+  try {
+    return read();
+  } catch (error) {
+    if (error.message.endsWith('(exit ETIMEDOUT)')) return null;
+    throw error;
+  }
+}
+
 async function installCatalogApp(slug = 'db-probe') {
   const mark = JSON.parse(requireOutput(onVps('cat', '/etc/aioson-play-online/install.json'), 'Could not read the test installation owner'));
   const marketplace = process.env.BENCH_MARKETPLACE_INTERNAL_URL ?? 'http://aioson-marketplace:8080';
@@ -311,10 +370,12 @@ async function installCatalogApp(slug = 'db-probe') {
     if (next.step === 'database') advance('advance');
     advance('advance');
     advance('start_install');
-    for (let attempt = 0; attempt < 180; attempt++) {
-      const session = coreRequest('installWizard.get', { sessionId }, 'GET');
-      if (session.step === 'done') return;
-      if (session.step === 'error') throw new Error(`The Catalog fixture failed at ${session.errorStep ?? 'unknown'}`);
+    console.log(`Installing the Catalog fixture ${slug}`);
+    const deadline = performance.now() + FIXTURE_INSTALL_TIMEOUT_MS;
+    while (performance.now() < deadline) {
+      const session = slowRead(() => coreRequest('installWizard.get', { sessionId }, 'GET'));
+      if (session?.step === 'done') return;
+      if (session?.step === 'error') throw new Error(`The Catalog fixture failed at ${session.errorStep ?? 'unknown'}`);
       await delay(2_000);
     }
     throw new Error('The Catalog fixture did not finish installing');
@@ -339,10 +400,12 @@ async function publishSmokeApp(fixture, credential) {
     const meta = JSON.stringify({ project_key: fixture.key, project_label: fixture.name, app_name: fixture.name, seed: fixture.seed ?? false });
     const started = api('/publish', ['--form-string', `meta=${meta}`, '-F', `artifact=@${artifact};type=application/zip`]);
     if (!started.operation_id) throw new Error(`The fixture publication was rejected: ${started.code ?? 'no operation'}`);
-    for (let attempt = 0; attempt < 180; attempt++) {
-      const operation = api(`/operations/${started.operation_id}`);
-      if (operation.state === 'succeeded') return;
-      if (operation.state === 'failed') throw new Error(`Fixture publication failed for ${fixture.name}`);
+    console.log(`Publishing the Play fixture ${fixture.name}`);
+    const deadline = performance.now() + FIXTURE_INSTALL_TIMEOUT_MS;
+    while (performance.now() < deadline) {
+      const operation = slowRead(() => api(`/operations/${started.operation_id}`));
+      if (operation?.state === 'succeeded') return;
+      if (operation?.state === 'failed') throw new Error(`Fixture publication failed for ${fixture.name}`);
       await delay(2_000);
     }
     throw new Error(`Fixture publication timed out for ${fixture.name}`);
@@ -506,9 +569,9 @@ async function ownerSplit() {
   return true;
 }
 
-function verifyDownload(link, validation, container = '') {
+function verifyDownload(link, validation, container = '', expectedText = '') {
   if (!link || !/^[a-f0-9]{64}$/.test(link.token)) throw new Error('The copy has no download grant');
-  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', validation, container], String.raw`
+  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', validation, container, expectedText], String.raw`
 set -euo pipefail
 file=$(mktemp)
 trap 'rm -f "$file"' EXIT
@@ -516,8 +579,16 @@ secret=$(grep '^INTERNAL_API_SECRET=' /opt/aioson/play-online/.env | cut -d= -f2
 printf 'header = "x-internal-auth: %s"\nurl = "http://127.0.0.1:5181/copies/%s"\n' "$secret" '${link.token}' | curl -fsS -K - -o "$file"
 test -s "$file"
 case "$1" in
- pg) docker exec -i "$2" pg_restore --list <"$file" | grep 'TABLE' >/dev/null ;;
- gzip) gunzip -t "$file" ;;
+ pg)
+  docker exec -i "$2" pg_restore --list <"$file" | grep 'TABLE' >/dev/null
+  if [ -n "$3" ]; then
+    docker exec -i "$2" pg_restore --data-only --file=- <"$file" | grep -F -- "$3" >/dev/null
+  fi
+  ;;
+ gzip)
+  gunzip -t "$file"
+  if [ -n "$3" ]; then gunzip -c "$file" | grep -F -- "$3" >/dev/null; fi
+  ;;
  sql) grep -E '(CREATE TABLE|INSERT INTO)' "$file" >/dev/null ;;
  rdb) head -c 5 "$file" | grep -q REDIS ;;
  tar) python3 - "$file" <<'PY'
@@ -828,11 +899,11 @@ function liveAppRoles(slug) {
     'Could not inspect running app containers').split(/\s+/);
 }
 
-function restoreAppProbe(slug, phase) {
+function restoreAppProbe(slug, phase, expected = 'seed') {
   const script = `
     import { PrismaClient } from '@prisma/client';
     const db = new PrismaClient();
-    const [phase] = process.argv.slice(1);
+    const [phase, expected] = process.argv.slice(1);
     const url = 'http://127.0.0.1:' + process.env.PORT + '/api/notes';
     try {
       if (phase === 'seed' || phase === 'change') {
@@ -845,13 +916,34 @@ function restoreAppProbe(slug, phase) {
         if (phase === 'change') await db.$executeRawUnsafe('CREATE TABLE added_after_copy (id INT)');
       } else {
         const { notes } = await (await fetch(url)).json();
-        if (!notes.some(note => note.text === 'seed') || notes.some(note => note.text === 'change')) throw Error('Wrong notes after restore');
+        if (!notes.some(note => note.text === expected) || notes.some(note => note.text === 'change')) throw Error('Wrong notes in the app');
         const table = await db.$queryRawUnsafe("SELECT table_name FROM information_schema.tables WHERE table_name = 'added_after_copy'");
         if (table.length) throw Error('The table created after the copy survived');
       }
     } finally { await db.$disconnect(); }
   `;
-  return onVps('docker', 'exec', `aioson-app-${slug}`, 'node', '--input-type=module', '-e', script, phase);
+  return onVps('docker', 'exec', `aioson-app-${slug}`, 'node', '--input-type=module', '-e', script, phase, expected);
+}
+
+async function editRestoreFixture(db, text) {
+  const databaseKey = 'app:' + db.slug;
+  const before = await settledSnapshot();
+  requireCheck('AC-vad-06 the restore fixture opens in Workbench', workbench('inspect', { databaseKey }, 'GET').kind === 'tables');
+  const result = workbench('execute', { databaseKey, tabId: 'vad-cycle', sql: "SELECT id FROM notes WHERE text = 'seed'" });
+  const id = Number(result.rows?.[0]?.[0]);
+  requireCheck('AC-vad-08 Workbench reads the note created through the app', Number.isSafeInteger(id) && id > 0);
+  const table = db.engine === 'postgresql' ? { schema: 'public', name: 'notes' } : { name: 'notes' };
+  applyWorkbenchEdit(databaseKey, db.slug.replaceAll('-', '_'), table, { pk: String(id), column: 'text', original: 'seed', value: text });
+  requireOutput(restoreAppProbe(db.slug, 'verify', text), 'The app did not serve the Workbench edit');
+
+  await withPlayTunnel(async (credential, control) => {
+    const access = await readyGrant((...args) => tunnelApi(credential, ...args), encodeURIComponent(databaseKey));
+    requireCheck('AC-vad-27 the Play tunnel reads the same edited note', queryForward(control, access, `SELECT text FROM notes WHERE id = ${id}`) === text);
+  });
+  requireCheck('AC-vad-04 Workbench and Play access leave the database port unpublished',
+    requireOutput(onVps('docker', 'port', db.name), 'Could not inspect database port bindings') === '');
+  requireCheck('AC-vad-05 Workbench and Play access leave the same containers, processes and listeners', await unchangedSince(before));
+  return databaseKey;
 }
 
 async function waitForRestore(status, slug) {
@@ -875,7 +967,7 @@ async function waitForRestore(status, slug) {
   throw new Error(`The restore operation did not reach a terminal state in 5 minutes (${steps})`);
 }
 
-async function restoreWithDamagedCopy(backup, slug, input) {
+async function restoreWithDamagedCopy(backup, slug, input, expected) {
   const { databaseKey } = input;
   const copy = backup('createCopy', { databaseKey });
   const file = backup('listCopies', { databaseKey }, 'GET').find(row => row.id === copy.id);
@@ -890,7 +982,7 @@ async function restoreWithDamagedCopy(backup, slug, input) {
     operation.state === 'failed' && operation.result?.outcome === 'rolled_back' && operation.result.selected === file.file
     && entries.some(row => row.reason === 'before_restore' && row.file === operation.result.before));
   requireCheck('AC-vad-21 rollback brings back the previous data, the app and its worker',
-    restoreAppProbe(slug, 'verify').status === 0 && ['app', 'worker'].every(role => liveAppRoles(slug).includes(role)));
+    restoreAppProbe(slug, 'verify', expected).status === 0 && ['app', 'worker'].every(role => liveAppRoles(slug).includes(role)));
 }
 
 async function restore() {
@@ -904,12 +996,18 @@ async function restore() {
       try {
         await installOwnerFixture(slug, engine, 'play', true);
         installed = true;
-        const databaseKey = 'app:' + slug;
+        const db = findDatabases([slug])[0];
+        requireCheck(`AC-vad-19 ${engine} restore fixture has a running database`, db?.engine === engine);
         const beforeRoles = liveAppRoles(slug);
         requireCheck(`AC-vad-19 ${engine} app and worker are live before restore`, ['app', 'worker'].every(role => beforeRoles.includes(role)));
         requireOutput(restoreAppProbe(slug, 'seed'), 'Could not write the pre-copy data through the app');
+        const edited = 'edited-by-workbench-' + randomUUID();
+        const databaseKey = await editRestoreFixture(db, edited);
         const copy = backup('createCopy', { databaseKey });
         requireCheck(`AC-vad-19 ${engine} backup was made by Play`, copy.ok);
+        const link = backup('copyLink', { databaseKey, id: copy.id });
+        verifyDownload(link, engine === 'postgresql' ? 'pg' : 'gzip', db.name, edited);
+        console.log(`PASS  AC-vad-15 ${engine} downloads the selected copy with the edited note`);
         requireOutput(restoreAppProbe(slug, 'change'), 'Could not write the post-copy data through the app');
         const input = { databaseKey, id: copy.id, typedName: slug.replaceAll('-', '_') };
         let refused = false;
@@ -927,14 +1025,17 @@ async function restore() {
           operation?.state === 'succeeded' && operation.steps.map(step => step.state).join(',') === 'done,done,done,done');
         if (engine === 'postgresql') requireCheck('AC-vad-19 Docker stop was observed during the PostgreSQL load', observedStopped);
         requireCheck(`AC-vad-19 ${engine} app and worker are live after restore`, ['app', 'worker'].every(role => liveAppRoles(slug).includes(role)));
-        requireCheck(`AC-vad-19 ${engine} app serves the copy data and the later table is gone`, restoreAppProbe(slug, 'verify').status === 0);
+        requireCheck(`AC-vad-19 ${engine} app serves the Workbench edit from the restored copy and the later table is gone`,
+          restoreAppProbe(slug, 'verify', edited).status === 0);
         const entries = backup('listCopies', { databaseKey }, 'GET');
         requireCheck(`AC-vad-19 ${engine} keeps the named before-restore copy`,
           entries.some(row => row.reason === 'before_restore' && row.file === operation.result.before));
         requireCheck(`AC-vad-33 ${engine} audits the owner and refused session without credentials`, restoreSessions('check', session, slug).status === 0);
         requireCheck(`AC-vad-19 ${engine} opens through the Workbench after restore`,
           workbench('inspect', { databaseKey }, 'GET').kind === 'tables');
-        if (engine === 'postgresql') await restoreWithDamagedCopy(backup, slug, input);
+        if (engine === 'postgresql') await restoreWithDamagedCopy(backup, slug, input, edited);
+        ownerStore(slug, false);
+        console.log(`PASS  AC-vad-29 ${engine} cycle leaves no database password in process arguments or journals`);
       } finally {
         if (installed) coreRequest('playDesktop.removeApp', { id: slug });
       }
@@ -1004,14 +1105,14 @@ function checkHostMemory(memory) {
 
 function checkAuthResume(address) {
   try {
-    const placed = coreRequest('platformAddresses.set', { kind: 'auth', host: address });
+    const placed = coreRequest('platformAddresses.set', { kind: 'auth', host: address }, 'POST', 'vad-bench', AUTH_START_SECONDS);
     requireCheck('AC-vad-24 the configured address starts the real Auth', placed.ok && placed.running);
     const id = inspect('aioson-auth', '{{.Id}}');
     requireOutput(onVps('docker', 'stop', 'aioson-auth'), 'Could not stop the bench Auth');
     const stopped = servicesView();
     requireCheck('AC-vad-24 the saved Auth address stays visible while the container is stopped',
       stopped.auth.host === address && stopped.platform.some((row) => row.role === 'auth' && row.state === 'stopped'));
-    const started = coreRequest('dockerServices.startAuth');
+    const started = coreRequest('dockerServices.startAuth', undefined, 'POST', 'vad-bench', AUTH_START_SECONDS);
     const resumed = servicesView();
     requireCheck('AC-vad-24 Start resumes the same Auth container and /ready responds',
       started.ok && resumed.platform.some((row) => row.role === 'auth' && row.state === 'running') && id === inspect('aioson-auth', '{{.Id}}')
