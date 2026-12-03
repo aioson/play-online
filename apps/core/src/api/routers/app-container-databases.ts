@@ -1,4 +1,5 @@
 import { CopyRefused } from '../../app-database/container-copies.js';
+import { RestoreRefused } from '../../app-database/container-restore.js';
 import { TRPCError } from '@trpc/server';
 import { z } from 'zod';
 
@@ -23,6 +24,18 @@ async function installationOwner(ctx: Context, actor: string) {
 }
 
 const copyId = z.string().min(1).max(128);
+const restoreCopyId = z.string().regex(/^\d{1,19}$/).refine(id => BigInt(id) <= 9223372036854775807n);
+
+function restoreService(ctx: Context) {
+  if (!ctx.services.appRestore) throw new TRPCError({ code: 'NOT_FOUND' });
+  return ctx.services.appRestore;
+}
+
+function auditDeniedRestore(ctx: Context, databaseKey: string, actor: string) {
+  ctx.services.audit.log({ action: 'db_restore', result: 'fail', appSlug: databaseKey.slice(4),
+    actorUserId: actor, metadata: { database: databaseKey, source: 'panel', outcome: 'denied' } });
+}
+
 function copies(ctx: Context) {
   const service = ctx.services.appCopies;
   if (!service) throw new TRPCError({ code: 'NOT_FOUND' });
@@ -34,6 +47,33 @@ function removed(ctx: Context) {
   return service;
 }
 export const appContainerDatabasesRouter = router({
+  restoreAccess: protectedProcedure.query(async ({ ctx }) => ({
+    isOwner: await installationOwner(ctx, requireActorUserId(ctx)),
+  })),
+  restore: protectedProcedure.input(target.extend({ id: restoreCopyId, typedName: z.string().min(1).max(128) })).mutation(async ({ ctx, input }) => {
+    const actor = requireActorUserId(ctx);
+    if (!await installationOwner(ctx, actor)) {
+      auditDeniedRestore(ctx, input.databaseKey, actor);
+      throw new TRPCError({ code: 'FORBIDDEN' });
+    }
+    try {
+      const { operationId, done } = await restoreService(ctx).start(input.databaseKey.slice(4), input.id, input.typedName, actor);
+      void done.catch(() => undefined);
+      return { ok: true as const, operationId };
+    } catch (err) {
+      if (err instanceof CopyRefused) return { ok: false as const, ...err.refusal };
+      if (err instanceof RestoreRefused) return { ok: false as const, reason: err.reason };
+      throw new TRPCError({ code: 'INTERNAL_SERVER_ERROR' });
+    }
+  }),
+  restoreStatus: protectedProcedure.input(target.extend({ operationId: z.string().min(8).max(64).regex(/^[a-z0-9-]+$/) })).query(async ({ ctx, input }) => {
+    if (!await installationOwner(ctx, requireActorUserId(ctx))) throw new TRPCError({ code: 'FORBIDDEN' });
+    return restoreService(ctx).status(input.databaseKey.slice(4), input.operationId);
+  }),
+  recordRestoreDenied: protectedProcedure.input(target).mutation(({ ctx, input }) => {
+    auditDeniedRestore(ctx, input.databaseKey, requireActorUserId(ctx));
+    return { ok: true };
+  }),
   listCopies: protectedProcedure.input(target).query(({ ctx, input }) => {
     requireActorUserId(ctx);
     return copies(ctx).list(input.databaseKey.slice(4));

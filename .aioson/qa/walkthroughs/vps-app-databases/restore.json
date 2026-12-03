@@ -1,0 +1,217 @@
+{
+  "name": "restore",
+  "feature": "vps-app-databases",
+  "timeout": 60000,
+  "steps": [
+    {
+      "do": "goto",
+      "url": "/login"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email",
+      "value_env": "VAD_BENCH_EMAIL"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value_env": "VAD_BENCH_PASSWORD",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "expect",
+      "url": "/^(?!.*\\/login).+$/"
+    },
+    {
+      "do": "goto",
+      "url": "/workbench?db=app%3Aloja-pg"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-section=\"copies\"]"
+    },
+    {
+      "do": "expect",
+      "enabled": "role=button[name=\"Fazer cópia agora\"][exact]"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Fazer cópia agora\"][exact]",
+      "boundary": "POST /workbench"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-app-copies] li>>first",
+      "contains": "Manual"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Restaurar\"][exact]>>first",
+      "ac": "AC-vad-19",
+      "note": "restaurar-copia"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-restore-warnings] li",
+      "count": 4,
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "visible": "css=dialog[open] [data-reauth-field=\"secret\"]"
+    },
+    {
+      "do": "fill",
+      "target": "css=dialog[open] [data-reauth-field=\"name\"]",
+      "value": "wrong"
+    },
+    {
+      "do": "fill",
+      "target": "css=dialog[open] [data-reauth-field=\"secret\"]",
+      "value_env": "VAD_BENCH_PASSWORD",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[open] [data-reauth-submit]"
+    },
+    {
+      "do": "expect",
+      "target": "css=dialog[open] [data-reauth-error=\"name\"]",
+      "contains": "O nome não confere.",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "fill",
+      "target": "css=dialog[open] [data-reauth-field=\"name\"]",
+      "value": "loja_pg"
+    },
+    {
+      "do": "click",
+      "target": "css=dialog[open] [data-reauth-submit]",
+      "boundary": "POST /workbench",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-restore-steps]",
+      "contains": "Copiando o banco atual",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-restore-steps]",
+      "contains": "Parando o app",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-restore-steps]",
+      "contains": "Restaurando",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-restore-steps]",
+      "contains": "Ligando o app",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "visible": "css=[data-restore-result=\"succeeded\"]",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-restore-step][data-state=\"done\"]",
+      "count": 4,
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-restore-result=\"succeeded\"]",
+      "contains": "Pronto.",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Fechar\"][exact]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-copy-reason=\"before_restore\"]>>first",
+      "contains": "Antes de restaurar",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "reload"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-section=\"copies\"]"
+    },
+    {
+      "do": "expect",
+      "target": "css=[data-copy-reason=\"before_restore\"]>>first",
+      "contains": "Antes de restaurar",
+      "ac": "AC-vad-19"
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Sair\"][exact]>>first",
+      "note": "trocar-papel"
+    },
+    {
+      "do": "expect",
+      "url": "/\\/login/"
+    },
+    {
+      "do": "fill",
+      "target": "label=Email",
+      "value_env": "VAD_BENCH_COADMIN_EMAIL"
+    },
+    {
+      "do": "fill",
+      "target": "label=Password",
+      "value_env": "VAD_BENCH_COADMIN_PASSWORD",
+      "mask": true
+    },
+    {
+      "do": "click",
+      "target": "role=button[name=\"Entrar\"]"
+    },
+    {
+      "do": "expect",
+      "url": "/^(?!.*\\/login).+$/"
+    },
+    {
+      "do": "goto",
+      "url": "/workbench?db=app%3Aloja-pg"
+    },
+    {
+      "do": "click",
+      "target": "css=[data-workbench-section=\"copies\"]"
+    },
+    {
+      "do": "expect",
+      "text": "Só o dono da instalação pode restaurar cópias.",
+      "ac": "AC-vad-20",
+      "note": "negar-restauracao-ao-coadmin"
+    },
+    {
+      "do": "expect",
+      "target": "role=button[name=\"Restaurar\"][exact]",
+      "count": 0,
+      "ac": "AC-vad-20"
+    },
+    {
+      "do": "expect",
+      "visible": "role=button[name=\"Baixar\"][exact]>>first",
+      "ac": "AC-vad-20"
+    }
+  ]
+}

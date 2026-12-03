@@ -1,7 +1,8 @@
-import { execFile, spawn } from 'node:child_process';
-import { createWriteStream } from 'node:fs';
+import { execFile, spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { promisify } from 'node:util';
+import { createGunzip } from 'node:zlib';
 
 import type { DockerCommandResult, DockerCommandRunner, DockerRunOptions } from './types.js';
 
@@ -75,9 +76,29 @@ export class DockerClient implements DockerCommandRunner {
     return { bytes: out.bytesWritten, stderr };
   }
 
-  private spawn(args: string[], opts: DockerRunOptions, env: NodeJS.ProcessEnv): Promise<DockerCommandResult> {
+  async runFromFile(args: string[], file: string, opts: DockerRunOptions & { gzip?: boolean } = {}): Promise<DockerCommandResult> {
+    const env = opts.env ? { ...process.env, ...opts.env } : process.env;
+    return this.spawn(args, { ...opts, timeoutMs: opts.timeoutMs ?? 10 * 60_000 }, env, { path: file, gzip: opts.gzip });
+  }
+
+  private async spawn(args: string[], opts: DockerRunOptions, env: NodeJS.ProcessEnv, file?: { path: string; gzip?: boolean }): Promise<DockerCommandResult> {
+    const child = spawn(this.binary, args, { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const output = this.collectOutput(child, args, opts);
+    if (file) {
+      const input = createReadStream(file.path);
+      const written = file.gzip ? pipeline(input, createGunzip(), child.stdin) : pipeline(input, child.stdin);
+      const [exited, streamed] = await Promise.allSettled([output, written]);
+      if (exited.status === 'rejected') throw exited.reason;
+      if (streamed.status === 'rejected') throw streamed.reason;
+      return exited.value;
+    }
+    child.stdin.on('error', () => undefined);
+    child.stdin.end(opts.input);
+    return output;
+  }
+
+  private collectOutput(child: ChildProcessWithoutNullStreams, args: string[], opts: DockerRunOptions): Promise<DockerCommandResult> {
     return new Promise((resolve, reject) => {
-      const child = spawn(this.binary, args, { env, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
       let stdout = '';
       let stderr = '';
       const limit = opts.maxBuffer ?? 16 * 1024 * 1024;
@@ -104,8 +125,6 @@ export class DockerClient implements DockerCommandRunner {
           stderr,
         ));
       });
-      if (opts.input !== undefined) child.stdin.end(opts.input);
-      else child.stdin.end();
     });
   }
 }

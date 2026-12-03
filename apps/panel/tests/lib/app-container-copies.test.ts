@@ -9,7 +9,7 @@ const messages = JSON.parse(readFileSync(join(import.meta.dirname, '../../i18n/m
 
 it('AC-vad-14 AC-vad-16 shows the creation action, and explains why a stopped database can only download previous copies', () => {
   const html = renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: 'pt-BR', messages, timeZone: 'UTC',
-    children: createElement(AppDatabaseCopies, { databaseKey: 'app:shop', running: false }) }));
+    children: createElement(AppDatabaseCopies, { databaseKey: 'app:shop', databaseName: 'shop', app: 'Shop', running: false }) }));
   expect(html).toContain('Fazer cópia agora');
   expect(html).toMatch(/<button[^>]*disabled/);
   expect(html).toContain('As anteriores continuam disponíveis para baixar.');

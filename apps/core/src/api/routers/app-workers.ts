@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { AppNotFoundError } from '../../background/limits.js';
 import { WorkerNotFoundError, type WorkerActionInput } from '../../background/worker-supervisor.js';
+import { OperationBusyError } from '../../operations/operation-store.js';
 import { actorAuditMetadata, protectedProcedure, requireActorUserId, router, type Context } from '../trpc.js';
 
 // play-vivo Phase 4 — an app's declared workers (CAP-pv-app-workers).
@@ -32,6 +33,7 @@ const logsInput = z.object({
 });
 
 function toTrpcError(err: unknown): unknown {
+  if (err instanceof OperationBusyError) return new TRPCError({ code: 'CONFLICT', message: err.message });
   if (err instanceof WorkerNotFoundError || err instanceof AppNotFoundError) {
     return new TRPCError({ code: 'NOT_FOUND', message: err.message, cause: err });
   }
@@ -60,7 +62,9 @@ function ownerAction(action: OwnerAction) {
       actorUserId,
       auditMetadata: actorAuditMetadata(ctx),
     };
-    await mapped(() => supervisor(ctx)[action](request));
+    const operations = ctx.services.playDesktop?.docker?.operations;
+    const work = () => supervisor(ctx)[action](request);
+    await mapped(() => operations ? operations.runAppAction(input.slug, work) : work());
     return { ok: true as const };
   });
 }

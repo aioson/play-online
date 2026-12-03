@@ -27,6 +27,11 @@ export class ContainerWorkbenchUsers {
     return (await this.access(database, containerId, true)).credentialId;
   }
 
+  async refresh(database: ContainerDatabaseRef, containerId: string): Promise<void> {
+    this.ready.delete(database.appId);
+    await this.credentialFor(database, containerId);
+  }
+
   private async access(database: ContainerDatabaseRef, containerId: string, rotate: boolean): Promise<Credential> {
     if (database.engine === 'mysql' && !database.adminUsername) return this.legacyMysqlCredential(database, containerId);
     const key = database.appId;

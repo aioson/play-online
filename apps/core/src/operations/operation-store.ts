@@ -65,6 +65,8 @@ export class OperationStore {
   /** Identifies this run of the core: an operation of another run is orphaned. */
   readonly bootId: string;
   private readonly now: () => Date;
+  private readonly appActions = new Map<string, Set<Promise<unknown>>>();
+  private readonly restoring = new Map<string, string>();
 
   constructor(
     private readonly dir: string,
@@ -155,6 +157,39 @@ export class OperationStore {
     });
   }
 
+  async setResult(id: string, result: Record<string, unknown>): Promise<void> {
+    await this.mutate(id, (record) => { record.result = result; });
+  }
+
+  /** Drain in-flight lifecycle actions and keep new ones out until the app can run again. */
+  async duringRestore<T>(id: string, slug: string, work: () => Promise<T>): Promise<T> {
+    this.restoring.set(slug, id);
+    try {
+      await Promise.allSettled(this.appActions.get(slug) ?? []);
+      return await heldLock.run(id, work);
+    } finally {
+      this.restoring.delete(slug);
+    }
+  }
+
+  async runAppAction<T>(slug: string, work: () => Promise<T>): Promise<T> {
+    const restore = this.restoring.get(slug);
+    if (restore) {
+      if (heldLock.getStore() === restore) return work();
+      throw new OperationBusyError({ id: restore, kind: 'restore' });
+    }
+    const actions = this.appActions.get(slug) ?? new Set<Promise<unknown>>();
+    const running = Promise.resolve().then(work);
+    actions.add(running);
+    this.appActions.set(slug, actions);
+    try {
+      return await running;
+    } finally {
+      actions.delete(running);
+      if (actions.size === 0) this.appActions.delete(slug);
+    }
+  }
+
   async succeed(id: string, result: Record<string, unknown> = {}): Promise<void> {
     await this.mutate(id, (record) => {
       record.state = 'succeeded';
@@ -205,7 +240,8 @@ export class OperationStore {
       if (!name.endsWith('.json') || name === 'lock.json') continue;
       const record = await this.get(name.slice(0, -5));
       if (!record || record.state !== 'running' || record.owner !== 'core' || record.boot_id === this.bootId) continue;
-      await this.fail(record.id, 'unknown', 'the operation was cut by a restart of the core or of the VPS');
+      await this.fail(record.id, 'unknown', 'the operation was cut by a restart of the core or of the VPS',
+        record.kind === 'restore' && record.result ? { ...record.result, outcome: 'interrupted' } : null);
       closed.push(record.id);
     }
     // A lock left by an operation that no longer runs is stale.

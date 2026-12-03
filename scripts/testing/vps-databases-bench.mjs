@@ -131,15 +131,15 @@ function workbench(procedure, input, method = 'POST') {
   return coreRequest(`sqlWorkbench.${procedure}`, input, method);
 }
 
-function coreRequest(procedure, input, method = 'POST') {
+function coreRequest(procedure, input, method = 'POST', session = 'vad-bench') {
   const route = `http://127.0.0.1:5181/trpc/${procedure}`;
   const url = method === 'GET' && input ? `${route}?input=${encodeURIComponent(JSON.stringify(input))}` : route;
-  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', method, url], String.raw`
+  const result = docker(['exec', '-i', VPS, 'bash', '-s', '--', method, url, session], String.raw`
 set -euo pipefail
 secret=$(grep '^INTERNAL_API_SECRET=' /opt/aioson/play-online/.env | cut -d= -f2- | tr -d '"')
 method=$1
 url=$2
-set -- --max-time 15 -sS -X "$method" -H 'x-actor-user: session:vad-bench'
+set -- --max-time 15 -sS -X "$method" -H "x-actor-user: session:$3"
 if [ "$method" = POST ]; then
   body=$(mktemp)
   trap 'rm -f "$body"' EXIT
@@ -258,7 +258,7 @@ function workbenchSmoke(apps) {
 
 async function smoke(apps) {
   if (apps.length === 0) await prepareSmokeApps();
-  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed() && await tunnel() && await services();
+  return reach(apps) && workbenchSmoke(apps) && await ownerSplit() && copies() && await removed() && await tunnel() && await services() && await restore();
 }
 
 async function prepareSmokeApps() {
@@ -377,10 +377,17 @@ function ownerFixture(slug, engine, channel) {
   return files;
 }
 
-async function installOwnerFixture(slug, engine, channel) {
+async function installOwnerFixture(slug, engine, channel, worker = false) {
   const out = resolve('dist/bench-packages');
   if (engine === 'sqlite') mkdirSync(out, { recursive: true });
   const files = engine === 'sqlite' ? packages({ out }).sqlite : ownerFixture(slug, engine, channel);
+  if (worker) {
+    files['manifest.json'] = JSON.stringify({
+      ...JSON.parse(files['manifest.json']), manifest_schema_version: '2.1',
+      workers: [{ name: 'consumer', command: 'node worker.mjs', memory: '64M' }],
+    });
+    files['worker.mjs'] = "import { PrismaClient } from '@prisma/client'; const db = new PrismaClient(); setInterval(() => db.$queryRaw`SELECT 1`.catch(() => {}), 200);\n";
+  }
   if (engine === 'sqlite') {
     files['manifest.json'] = JSON.stringify({ ...JSON.parse(files['manifest.json']), slug, name: slug });
     files['.env.example'] += 'REDIS_URL=redis://localhost:6379\n';
@@ -789,6 +796,155 @@ function servicesView() {
   return result.snapshot;
 }
 
+function restoreSessions(action, id, slug = '') {
+  const script = `
+    import { PrismaClient } from '@prisma/client';
+    const db = new PrismaClient();
+    const [action, id, slug] = process.argv.slice(1);
+    try {
+      if (action === 'seed') {
+        const owner = await db.installation.findFirstOrThrow({ select: { ownerUserId: true } });
+        for (const [sessionId, ownerUserId] of [[id, owner.ownerUserId], [id + '-secondary', 'vad-restore-secondary']]) {
+          await db.ownerSession.create({ data: { sessionId, ownerUserId, bearerEncrypted: 'bench-placeholder',
+            bearerIv: 'bench-placeholder', bearerAuthTag: 'bench-placeholder', expiresAt: new Date(Date.now() + 1800000) } });
+        }
+      } else if (action === 'check') {
+        const events = await db.installAuditLog.findMany({ where: { appSlug: slug, action: 'db_restore' } });
+        const allowed = events.find(event => event.actorUserId === 'session:' + id && event.result === 'success');
+        const refused = events.find(event => event.actorUserId === 'session:' + id + '-secondary' && event.result === 'fail');
+        if (!allowed?.timestamp || !refused?.timestamp || allowed.metadata.source !== 'panel'
+          || Object.keys(allowed.metadata).sort().join(',') !== 'before,database,selected,source') process.exitCode = 1;
+      } else {
+        await db.ownerSession.deleteMany({ where: { sessionId: { in: [id, id + '-secondary'] } } });
+      }
+    } finally { await db.$disconnect(); }
+  `;
+  return onVps('docker', 'exec', '-w', '/opt/aioson/play-online-src/apps/core', 'aioson-core',
+    'node', '--input-type=module', '-e', script, action, id, slug);
+}
+
+function liveAppRoles(slug) {
+  return requireOutput(onVps('docker', 'ps', '--filter', 'label=aioson.app=' + slug, '--format', '{{.Label "aioson.role"}}'),
+    'Could not inspect running app containers').split(/\s+/);
+}
+
+function restoreAppProbe(slug, phase) {
+  const script = `
+    import { PrismaClient } from '@prisma/client';
+    const db = new PrismaClient();
+    const [phase] = process.argv.slice(1);
+    const url = 'http://127.0.0.1:' + process.env.PORT + '/api/notes';
+    try {
+      if (phase === 'seed' || phase === 'change') {
+        const posted = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: phase }) });
+        if (posted.status !== 201) throw Error('The fixture did not accept the note');
+        if (phase === 'seed' && process.env.DATABASE_URL.startsWith('postgresql:')) {
+          await db.$executeRawUnsafe('CREATE TABLE restore_payload AS SELECT i, md5(i::text) AS payload FROM generate_series(1,600000) AS i');
+          await db.$executeRawUnsafe('CREATE INDEX restore_payload_text ON restore_payload(payload)');
+        }
+        if (phase === 'change') await db.$executeRawUnsafe('CREATE TABLE added_after_copy (id INT)');
+      } else {
+        const { notes } = await (await fetch(url)).json();
+        if (!notes.some(note => note.text === 'seed') || notes.some(note => note.text === 'change')) throw Error('Wrong notes after restore');
+        const table = await db.$queryRawUnsafe("SELECT table_name FROM information_schema.tables WHERE table_name = 'added_after_copy'");
+        if (table.length) throw Error('The table created after the copy survived');
+      }
+    } finally { await db.$disconnect(); }
+  `;
+  return onVps('docker', 'exec', `aioson-app-${slug}`, 'node', '--input-type=module', '-e', script, phase);
+}
+
+async function waitForRestore(status, slug) {
+  let observedStopped = false;
+  let steps = '';
+  const deadline = performance.now() + 5 * 60_000;
+  while (performance.now() < deadline) {
+    const operation = status();
+    if (operation.state !== 'running') return { operation, observedStopped };
+    steps = operation.steps.map(step => `${step.id}=${step.state}`).join(', ');
+    if (!observedStopped && operation.steps.some(step => step.id === 'restore' && step.state === 'running')) {
+      const roles = liveAppRoles(slug);
+      if (status().steps.some(step => step.id === 'restore' && step.state === 'running')) {
+        requireCheck('AC-vad-19 app and worker are both down while the database loads',
+          !roles.includes('app') && !roles.includes('worker') && roles.includes('database'));
+        observedStopped = true;
+      }
+    }
+    await delay(40);
+  }
+  throw new Error(`The restore operation did not reach a terminal state in 5 minutes (${steps})`);
+}
+
+async function restoreWithDamagedCopy(backup, slug, input) {
+  const { databaseKey } = input;
+  const copy = backup('createCopy', { databaseKey });
+  const file = backup('listCopies', { databaseKey }, 'GET').find(row => row.id === copy.id);
+  requireCheck('AC-vad-21 the disposable copy exists before fault injection', file?.file.endsWith('.dump') && file.bytes > 1000);
+  const path = '/opt/aioson/play-online/dumps/' + file.file;
+  requireOutput(onVps('truncate', '-s', String(Math.floor(file.bytes / 2)), path), 'Could not truncate the disposable bench copy');
+  const started = backup('restore', { ...input, id: copy.id });
+  requireCheck('AC-vad-21 the damaged copy reaches the real restore operation', started.ok);
+  const { operation } = await waitForRestore(() => backup('restoreStatus', { databaseKey, operationId: started.operationId }, 'GET'), slug);
+  const entries = backup('listCopies', { databaseKey }, 'GET');
+  requireCheck('AC-vad-21 a failed load names the damaged and recovered copies',
+    operation.state === 'failed' && operation.result?.outcome === 'rolled_back' && operation.result.selected === file.file
+    && entries.some(row => row.reason === 'before_restore' && row.file === operation.result.before));
+  requireCheck('AC-vad-21 rollback brings back the previous data, the app and its worker',
+    restoreAppProbe(slug, 'verify').status === 0 && ['app', 'worker'].every(role => liveAppRoles(slug).includes(role)));
+}
+
+async function restore() {
+  const session = 'vad-restore-' + randomUUID().slice(0, 8);
+  const backup = (procedure, input, method = 'POST', actor = session) => coreRequest(`appContainerDatabases.${procedure}`, input, method, actor);
+  try {
+    requireOutput(restoreSessions('seed', session), 'Could not create the two disposable core sessions');
+    for (const engine of ['postgresql', 'mysql']) {
+      const slug = 'vad-restore-' + randomUUID().slice(0, 6);
+      let installed = false;
+      try {
+        await installOwnerFixture(slug, engine, 'play', true);
+        installed = true;
+        const databaseKey = 'app:' + slug;
+        const beforeRoles = liveAppRoles(slug);
+        requireCheck(`AC-vad-19 ${engine} app and worker are live before restore`, ['app', 'worker'].every(role => beforeRoles.includes(role)));
+        requireOutput(restoreAppProbe(slug, 'seed'), 'Could not write the pre-copy data through the app');
+        const copy = backup('createCopy', { databaseKey });
+        requireCheck(`AC-vad-19 ${engine} backup was made by Play`, copy.ok);
+        requireOutput(restoreAppProbe(slug, 'change'), 'Could not write the post-copy data through the app');
+        const input = { databaseKey, id: copy.id, typedName: slug.replaceAll('-', '_') };
+        let refused = false;
+        try {
+          backup('restore', input, 'POST', session + '-secondary');
+        } catch (error) {
+          refused = error.message.endsWith('FORBIDDEN');
+        }
+        requireCheck('AC-vad-20 a direct coadministrator restore is denied', refused);
+        const started = backup('restore', input);
+        requireCheck(`AC-vad-19 ${engine} starts a pollable restore`, started.ok && typeof started.operationId === 'string');
+        const statusInput = { databaseKey, operationId: started.operationId };
+        const { operation, observedStopped } = await waitForRestore(() => backup('restoreStatus', statusInput, 'GET'), slug);
+        requireCheck(`AC-vad-19 ${engine} completes all four steps (outcome: ${operation?.result?.outcome ?? operation?.state})`,
+          operation?.state === 'succeeded' && operation.steps.map(step => step.state).join(',') === 'done,done,done,done');
+        if (engine === 'postgresql') requireCheck('AC-vad-19 Docker stop was observed during the PostgreSQL load', observedStopped);
+        requireCheck(`AC-vad-19 ${engine} app and worker are live after restore`, ['app', 'worker'].every(role => liveAppRoles(slug).includes(role)));
+        requireCheck(`AC-vad-19 ${engine} app serves the copy data and the later table is gone`, restoreAppProbe(slug, 'verify').status === 0);
+        const entries = backup('listCopies', { databaseKey }, 'GET');
+        requireCheck(`AC-vad-19 ${engine} keeps the named before-restore copy`,
+          entries.some(row => row.reason === 'before_restore' && row.file === operation.result.before));
+        requireCheck(`AC-vad-33 ${engine} audits the owner and refused session without credentials`, restoreSessions('check', session, slug).status === 0);
+        requireCheck(`AC-vad-19 ${engine} opens through the Workbench after restore`,
+          workbench('inspect', { databaseKey }, 'GET').kind === 'tables');
+        if (engine === 'postgresql') await restoreWithDamagedCopy(backup, slug, input);
+      } finally {
+        if (installed) coreRequest('playDesktop.removeApp', { id: slug });
+      }
+    }
+    return true;
+  } finally {
+    restoreSessions('clear', session);
+  }
+}
+
 async function services() {
   const work = mkdtempSync(join(tmpdir(), 'vad-services-'));
   const slug = 'vad-services-' + randomUUID().slice(0, 8);
@@ -870,8 +1026,8 @@ try {
     scenario: { type: 'string' },
     app: { type: 'string', multiple: true, default: [] },
   } });
-  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, copies, removed, tunnel, services, smoke };
-  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|copies|removed|tunnel|services|smoke [--app=<slug>]');
+  const scenarios = { reach, bancada: workbenchSmoke, 'owner-split': ownerSplit, copies, removed, tunnel, services, restore, smoke };
+  if (!Object.hasOwn(scenarios, values.scenario)) throw new Error('Usage: --scenario=reach|bancada|owner-split|copies|removed|tunnel|services|restore|smoke [--app=<slug>]');
   process.exitCode = await scenarios[values.scenario](values.app) ? 0 : 1;
 } catch (error) {
   console.error(`VPS database bench: ${error.message}`);

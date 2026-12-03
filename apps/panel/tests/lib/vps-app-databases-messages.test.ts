@@ -20,6 +20,12 @@ describe('app database messages', () => {
     expect(leaves(brazilian.appDatabases)).toEqual(leaves(english.appDatabases));
     expect(leaves(brazilian.removedCopies)).toEqual(leaves(english.removedCopies));
     for (const messages of [brazilian, english]) {
+      const restore = messages.appDatabases.restore;
+      expect(Object.keys(restore.steps).sort()).toEqual(['copy', 'restore', 'start', 'stop']);
+      for (const key of ['success', 'rolled_back', 'rollback_failed']) {
+        expect(restore[key]).toContain('{selected}');
+        expect(restore[key]).toContain('{before}');
+      }
       for (const key of ['disk_low','memory_low','operation_busy','empty','stopped']) expect(messages.appDatabases.copies[key]).toBeTruthy();
       for (const key of ['tab', 'rotate', 'rotateHelp', 'legacyReason', 'reveal', 'adminWarning', 'once', 'copy', 'unmask']) {
         expect(messages.appDatabases.credential[key]).toBeTruthy();

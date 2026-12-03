@@ -12,7 +12,7 @@ const MB = 1024 * 1024;
 // Ubuntu 24.04 bench, two series of three runs per engine: peaks of 8716 KiB
 // for pg_dump and 9700 KiB for mysqldump. Allow 32 MiB including streaming and compression.
 export const COPY_MEMORY_MB = 32;
-type Ref = ContainerDatabaseRef & { installDir: string };
+export type CopyDatabaseRef = ContainerDatabaseRef & { installDir: string };
 type Refusal = { reason: 'disk_low'; needed: number; available: number }
   | { reason: 'operation_busy'; operation: OperationKind } | { reason: 'memory_low' } | { reason: 'database_unavailable'; state?: 'stopped' | 'unreachable' };
 
@@ -30,7 +30,7 @@ export class ContainerCopies {
     readonly grants: DownloadGrants,
   ) {}
 
-  async ref(slug: string): Promise<Ref> {
+  async ref(slug: string): Promise<CopyDatabaseRef> {
     const row = await this.prisma.appDatabase.findFirst({
       where: { kind: 'container', app: { slug } }, select: { engine: true, appId: true, username: true, adminUsername: true,
         databaseName: true, app: { select: { installDir: true } } },
@@ -39,11 +39,21 @@ export class ContainerCopies {
     return { ...row, engine: row.engine, installDir: row.app.installDir, slug };
   }
 
-  async target(ref: Ref) {
+  async target(ref: CopyDatabaseRef) {
     const login = await readContainerLogin(ref);
     return { serverKey: `app:${ref.appId}`, origin: 'app_container', source: { via: 'docker' as const,
       containerRef: appResourceNames(ref.slug).database, engine: ref.engine,
       database: ref.databaseName, user: login.user, password: login.password } };
+  }
+
+  async prepare(ref: CopyDatabaseRef) {
+    const [database, metrics, available] = await Promise.all([this.databases.metadata(ref), this.host.read(), this.dumps.availableBytes()]);
+    if (database.state !== 'running' || database.sizeBytes === null) throw new CopyRefused({ reason: 'database_unavailable', state: database.state === 'stopped' ? 'stopped' : 'unreachable' });
+    const needed = Math.max(MB, Math.ceil(database.sizeBytes * 1.25));
+    if (available < needed) throw new CopyRefused({ reason: 'disk_low', needed, available });
+    if (metrics.memory.totalMb - metrics.memory.usedMb + (metrics.memory.swapFreeMb ?? 0) < COPY_MEMORY_MB)
+      throw new CopyRefused({ reason: 'memory_low' });
+    return { needed, target: await this.target(ref) };
   }
 
   async list(slug: string) {
@@ -74,13 +84,9 @@ export class ContainerCopies {
     try {
       await this.operations.step(op.id, 'dump', 'running');
       const ref = await this.ref(slug);
-      const [database, metrics, available] = await Promise.all([this.databases.metadata(ref), this.host.read(), this.dumps.availableBytes()]);
-      if (database.state !== 'running' || database.sizeBytes === null) throw new CopyRefused({ reason: 'database_unavailable', state: database.state === 'stopped' ? 'stopped' : 'unreachable' });
-      needed = Math.max(MB, Math.ceil(database.sizeBytes * 1.25));
-      if (available < needed) throw new CopyRefused({ reason: 'disk_low', needed, available });
-      if (metrics.memory.totalMb - metrics.memory.usedMb + (metrics.memory.swapFreeMb ?? 0) < COPY_MEMORY_MB)
-        throw new CopyRefused({ reason: 'memory_low' });
-      const target = await this.target(ref);
+      const prepared = await this.prepare(ref);
+      needed = prepared.needed;
+      const { target } = prepared;
       const done = this.writeCopy(op.id, { ...target, appId: ref.appId, appSlug: slug, actorUserId: actor, reason }, needed);
       return { operationId: op.id, done };
     } catch (err) {

@@ -12,6 +12,7 @@ import type { AppWorkerControl } from '../lifecycle/restart.js';
 import { isSecretKey, readEnvFile } from '../lifecycle/runners/env-reader.js';
 import { APP_LABEL, appResourceNames } from '../docker/app-engine.js';
 import { APP_WORK_DIR, appDataMounts, dataPath, type AppDataRecord, type AppDataVolumes } from '../docker/data-volumes.js';
+import type { OperationStore } from '../operations/operation-store.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-tunnel-api, AC-pdvb-22, AC-pdvb-23,
 // RULE-pdvb-21) — the apps of the VPS as the Play desktop reads them through
@@ -45,6 +46,7 @@ export interface AppsViewDeps {
   installRoot: string;
   stateDir: string;
   volumes?: Pick<AppDataVolumes, 'list'>;
+  operations?: Pick<OperationStore, 'runAppAction'>;
 }
 
 export class AppNotFoundError extends Error {
@@ -84,6 +86,11 @@ export class AppsView {
   }
 
   async action(id: string, action: 'start' | 'stop' | 'restart', clearCrash?: (slug: string) => Promise<void>): Promise<ApiAppState> {
+    const work = () => this.applyAction(id, action, clearCrash);
+    return this.deps.operations ? this.deps.operations.runAppAction(id, work) : work();
+  }
+
+  private async applyAction(id: string, action: 'start' | 'stop' | 'restart', clearCrash?: (slug: string) => Promise<void>): Promise<ApiAppState> {
     const app = await this.find(id);
     if (action === 'stop') {
       await this.deps.workers?.stopWorkers(app.slug);

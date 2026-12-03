@@ -85,6 +85,7 @@ import { DockerStateReconciler } from '../docker/state-reconciler.js';
 import { probeHealth } from '../lifecycle/healthcheck.js';
 import { holdVpsLock, OperationBusyError, OperationStore } from '../operations/operation-store.js';
 import { AppsView } from '../play-channel/apps-view.js';
+import { ContainerRestore } from '../app-database/container-restore.js';
 import { PlayChannel } from '../play-channel/publish.js';
 import { AppRemoval } from '../play-channel/remove.js';
 import { routePlayAppsToEngine } from '../play-channel/panel-actions.js';
@@ -261,6 +262,7 @@ export interface AppServices {
    */
   appDatabases: AppDatabaseService;
   appCopies?: ContainerCopies | null;
+  appRestore?: ContainerRestore | null;
   removedCopies?: RemovedCopies | null;
   /** bancos-gerenciados (CAP-bgr-redis-app): the app's own Redis. */
   appRedis: AppRedisService;
@@ -650,10 +652,16 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     ...(opts.appRouteFetch ? { appRouteFetch: opts.appRouteFetch } : {}),
   });
 
+  const containerUsers = playDesktop.docker ? new ContainerWorkbenchUsers(opts.prisma, dockerRunner) : undefined;
   const sqlWorkbench = buildSqlWorkbench({
     prisma: opts.prisma, audit, playServer, playDatabaseUrl, drivers: opts.workbenchDrivers,
-    ...(opts.runtimeEngine === 'docker' ? { dockerRunner } : {}),
+    ...(opts.runtimeEngine === 'docker' ? { dockerRunner, containerUsers } : {}),
   });
+  const appRestore = appCopies && playDesktop.docker && containerUsers ? new ContainerRestore({
+    copies: appCopies, dumps, apps: playDesktop.docker.apps, operations: playDesktop.docker.operations,
+    docker: dockerRunner, audit, prisma: opts.prisma, users: containerUsers,
+    clearCrash: (slug) => playDesktop.docker!.reconciler.clear(slug),
+  }) : null;
 
   if (opts.runtime) {
     protectLifecycleServices(opts.runtime, { pm2, install, uninstall, restart, update, deploy, workerSupervisor, appDatabases });
@@ -671,7 +679,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     // and saved variables reach the Docker engine instead of PM2.
     const { apps, channel, removal, reconciler } = playDesktop.docker;
     routePlayAppsToEngine({
-      prisma: opts.prisma, audit, apps, channel, removal, dockerLifecycle, workers: workerSupervisor,
+      prisma: opts.prisma, audit, apps, channel, removal, dockerLifecycle, workers: workerSupervisor, operations,
       clearCrash: (slug) => reconciler.clear(slug),
     }, { restart, pm2, uninstall });
   }
@@ -682,6 +690,7 @@ export function buildServices(opts: BuildServicesOptions): AppServices {
     audit,
     retentionCron,
     appCopies,
+    appRestore,
     removedCopies,
     pm2,
     portAllocator,
@@ -816,7 +825,7 @@ function buildPlayDockerServices(
     // BR-pdvb-16: the precheck lists `auth_address` missing until one is chosen.
     authAddress: async () => (await opts.prisma.installation.findFirst({ select: { authHost: true } }))?.authHost ?? null,
   });
-  const apps = new AppsView({ prisma: opts.prisma, engine, installRoot: opts.installRoot, stateDir, volumes: dataVolumes,
+  const apps = new AppsView({ prisma: opts.prisma, engine, installRoot: opts.installRoot, stateDir, volumes: dataVolumes, operations,
     playDatabaseUrl: opts.playDatabaseUrl ?? process.env.DATABASE_URL, databases: new ContainerDatabase(shared.dockerRunner), workers: shared.workerSupervisor });
   const caddy = shared.caddy;
   const removal = new AppRemoval({
@@ -897,6 +906,7 @@ function buildSqlWorkbench(opts: {
   playDatabaseUrl: string | undefined;
   drivers?: { mysql: SqlDriver; postgresql: SqlDriver };
   dockerRunner?: DockerCommandRunner;
+  containerUsers?: ContainerWorkbenchUsers;
 }): SqlWorkbenchServices {
   const system = systemObjectsFor({ playDatabaseUrl: opts.playDatabaseUrl ?? null });
   const playTarget = () => opts.playServer.playTarget();
@@ -920,7 +930,7 @@ function buildSqlWorkbench(opts: {
     },
     playTarget,
   });
-  const users = opts.dockerRunner ? new ContainerWorkbenchUsers(opts.prisma, opts.dockerRunner) : undefined;
+  const users = opts.containerUsers;
   const resolver = new ConnectionResolver({
     prisma: opts.prisma,
     playTarget,

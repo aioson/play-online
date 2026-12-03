@@ -18,6 +18,8 @@ export interface DockerCommandRunner {
   run(args: string[], opts?: DockerRunOptions): Promise<DockerCommandResult>;
   /** The CLI's stdout, byte for byte, into a file (a dump, a copied SQLite); stderr comes back. */
   runToFile?(args: string[], file: string, opts?: DockerRunOptions): Promise<{ bytes: number; stderr: string }>;
+  /** Streams a file to the CLI's stdin, optionally decoding gzip. */
+  runFromFile?(args: string[], file: string, opts?: DockerRunOptions & { gzip?: boolean }): Promise<DockerCommandResult>;
 }
 
 export type DockerHealthComponent =

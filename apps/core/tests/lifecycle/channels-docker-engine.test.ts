@@ -17,6 +17,14 @@ import { AppsView } from '../../src/play-channel/apps-view.js';
 import { FakeDocker, noSuch } from '../docker/fake-docker.js';
 
 describe('Docker lifecycle on a VPS', () => {
+  it('AC-vad-19 allows Docker to finish the worker stop grace period', async () => {
+    const run = vi.fn().mockResolvedValue({ stdout: '', stderr: '' });
+    await new DockerWorkerEngine({ run }).stopWorker('shop', 'consumer');
+    const [, [args, options]] = run.mock.calls;
+    expect(args).toEqual(['stop', '--time', '10', 'aioson-app-shop.worker.consumer']);
+    expect(options.timeoutMs).toBeGreaterThan(Number(args[2]) * 1_000);
+  });
+
   it('AC-pdvb-05 builds a repository with its lockfile and starts its image on the app network', async () => {
     const root = await mkdtemp(join(tmpdir(), 'play-repository-image-'));
     const docker = new FakeDocker()

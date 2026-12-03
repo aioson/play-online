@@ -54,7 +54,7 @@ export class DockerWorkerEngine implements WorkerPm2 {
     const container = containerName(slug, name);
     try {
       await this.docker.run(['update', '--restart', 'no', container]);
-      await this.docker.run(['stop', '--time', '10', container]);
+      await this.docker.run(['stop', '--time', '10', container], { timeoutMs: 30_000 });
     } catch (err) {
       if (!isNoSuchObject(err)) throw err;
     }

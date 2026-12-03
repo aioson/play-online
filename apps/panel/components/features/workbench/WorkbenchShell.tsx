@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { AppDatabaseCopies } from './AppDatabaseCopies.js';
 import { AppDatabaseCredential } from './AppDatabaseCredential.js';
 import { useTranslations } from 'next-intl';
@@ -122,6 +122,7 @@ function AppWorkspace({ database, bench }: { database: CatalogDatabaseView; benc
     : unavailable === 'database_stopped' || (!access && database.state === 'stopped') ? 'stopped'
       : !access || access.status === 'loading' ? 'preparing' : 'unreachable';
   const details = useAppDatabaseDetails(database);
+  const refreshDatabase = useCallback(() => { void bench.openDatabase(database.key, false); }, [bench.openDatabase, database.key]);
   return (
     <>
       <header className="space-y-3 border-b border-border p-4">
@@ -138,7 +139,8 @@ function AppWorkspace({ database, bench }: { database: CatalogDatabaseView; benc
           {t(tab === 'query' ? 'query' : tab === 'copies' ? 'copies.tab' : 'credential.tab')}
         </button>)}
       </div>
-      {section === 'copies' ? <AppDatabaseCopies databaseKey={database.key} running={state === 'ready'} /> : section === 'credential' ? <AppDatabaseCredential database={database} running={state === 'ready'} /> : state === 'ready' ? <QueryWorkspace bench={bench} database={database} /> : (
+      {section === 'copies' ? <AppDatabaseCopies databaseKey={database.key} databaseName={database.name} app={details.app}
+        running={state === 'ready'} onRestored={refreshDatabase} /> : section === 'credential' ? <AppDatabaseCredential database={database} running={state === 'ready'} /> : state === 'ready' ? <QueryWorkspace bench={bench} database={database} /> : (
         <AppDatabaseAccessState state={state} app={details.app} failed={unavailable === 'access_failed'} onRetry={() => void bench.openDatabase(database.key, false)} />
       )}
     </>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Eye, EyeOff } from 'lucide-react';
 
@@ -26,7 +26,9 @@ export type ReauthError =
 export interface ReauthDialogProps {
   open: boolean;
   title: string;
-  text: string;
+  text?: string;
+  children?: ReactNode;
+  danger?: boolean;
   /** The name the person types back; omitted when the decision names no target. */
   confirmName?: string;
   sixDigitCode?: boolean;
@@ -44,7 +46,7 @@ export function pauseEnds(until: string, locale: string): string {
   return Number.isNaN(date.getTime()) ? until : date.toLocaleTimeString(locale === 'en' ? 'en-US' : 'pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-export function ReauthDialog({ open, title, text, confirmName, sixDigitCode, submitLabel, mode, busy, error, onClose, onSubmit }: ReauthDialogProps) {
+export function ReauthDialog({ open, title, text, children, danger, confirmName, sixDigitCode, submitLabel, mode, busy, error, onClose, onSubmit }: ReauthDialogProps) {
   const t = useTranslations('workbench.reauth');
   const locale = useLocale();
   const ids = { title: useId(), name: useId(), nameError: useId(), secret: useId(), secretError: useId() };
@@ -76,10 +78,11 @@ export function ReauthDialog({ open, title, text, confirmName, sixDigitCode, sub
   };
 
   return (
-    <Dialog open={open} onClose={busy ? () => undefined : onClose} labelledBy={ids.title} className="border-primary/45">
+    <Dialog open={open} onClose={busy ? () => undefined : onClose} labelledBy={ids.title} className={danger ? 'border-danger/45' : 'border-primary/45'}>
       <form onSubmit={submit} noValidate data-reauth-dialog={mode}>
         <DialogTitle id={ids.title}>{title}</DialogTitle>
-        <DialogDescription>{text}</DialogDescription>
+        {text && <DialogDescription>{text}</DialogDescription>}
+        {children}
 
         {confirmName !== undefined ? (
           <div className="mt-4 flex flex-col gap-2">
@@ -156,7 +159,7 @@ export function ReauthDialog({ open, title, text, confirmName, sixDigitCode, sub
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy} className="max-[899px]:min-h-11">
             {t('cancel')}
           </Button>
-          <Button type="submit" disabled={busy} className="max-[899px]:min-h-11" data-reauth-submit>
+          <Button type="submit" variant={danger ? 'danger' : 'default'} disabled={busy} className="max-[899px]:min-h-11" data-reauth-submit>
             {busy ? t('checking') : submitLabel}
           </Button>
         </DialogFooter>

@@ -51,3 +51,27 @@ it('AC-vad-18 resolves the owner from an active server-side session and rejects 
   await api.deleteRemoved(input);
   expect(remove).toHaveBeenCalledWith(input.id, 'Shop', 'session:secondary', false);
 });
+
+it('AC-vad-19 AC-vad-20 AC-vad-33 requires the installation owner for restore and audits a refused session', async () => {
+  const start = vi.fn().mockResolvedValue({ operationId: 'restore-op', done: Promise.resolve() });
+  const status = vi.fn().mockResolvedValue(null);
+  const log = vi.fn();
+  const session = vi.fn().mockResolvedValue({ ownerUserId: 'secondary' });
+  const api = appRouter.createCaller({
+    auth: { authenticated: true }, actor: { kind: 'panel', userId: 'session:test' },
+    services: { appRestore: { start, status }, audit: { log }, prisma: {
+      ownerSession: { findFirst: session }, installation: { findFirst: async () => ({ ownerUserId: 'owner' }) },
+    } },
+  } as unknown as Context).appContainerDatabases;
+  const input = { databaseKey: 'app:shop', id: '19', typedName: 'shop' };
+  await expect(api.restore(input)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(api.restoreStatus({ databaseKey: input.databaseKey, operationId: 'restore-op' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  expect(start).not.toHaveBeenCalled();
+  expect(status).not.toHaveBeenCalled();
+  expect(log).toHaveBeenCalledWith(expect.objectContaining({ action: 'db_restore', result: 'fail', appSlug: 'shop' }));
+
+  session.mockResolvedValue({ ownerUserId: 'owner' });
+  await expect(api.restore({ ...input, owner: true } as typeof input)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  await expect(api.restore({ ...input, typedName: 'a'.repeat(129) })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  await expect(api.restore(input)).resolves.toEqual({ ok: true, operationId: 'restore-op' });
+});

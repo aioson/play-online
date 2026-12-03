@@ -130,27 +130,7 @@ _(vazio — populado a partir da Phase 2)_
 
 _(vazio — populado a partir da Phase 2)_
 
-_(19 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 7. Read it for an earlier phase's evidence, verdict or decision.)_
-
-<!-- sha256:551fc117bcc02f887c68a3c9711d5f8580aa709dfd2f7f21ef8fa528a8b93e8b -->
-**2026-12-02T22:18:49.660Z** | @dev | _Agent Trail_
-
-Phase 3 closed; next: phase 4. Decisions not on disk: Commit local ee1e5ea na main. Na bancada, o painel voltou a usar o provedor de identidade original e o túnel temporário foi encerrado. Para repetir os passeios, criar uma conta de coadministrador no simulador local e semear a cópia histórica descartável com o cenário removed. OQ6 segue aberta só para a verificação complementar da Locaweb.
-
-<!-- sha256:6f2a9c73c9aeca56e7b9d0dad67aba3e1bea7a15c14e4e7a377db48f75af58ef -->
-**2026-12-02T22:21:12.395Z** | @dev | _Agent Trail_
-
-Pré-verificação da fase 4. CAP-vad-tunnel-api e CAP-vad-contract, AC-vad-26 a 31. Caminhos conferidos no cliente do core, rotas da API, serviços de cópias, resolvedor da Bancada e esquemas compartilhados. Verificar com Vitest, clientes SQL por encaminhamento e download pela API servida na bancada. Conferir autoria e SHA-256 do contrato do Desktop preservando a seção 9 local de outra frente. Recusas, rotação, escopo do banco e sigilo passam por testes na fronteira autenticada.
-
-<!-- sha256:734b992233af1fc047fa5c469a0af24a0959ef36d0e464cab9c75589adaf5caa -->
-**2026-12-02T22:38:51.095Z** | @dev | _Agent Trail_
-
-Fase 4, AC-vad-26 a 29 e AC-vad-31 implementados no acesso pelo túnel, no resolvedor compartilhado da Bancada, nas cópias assíncronas e nas rotas em fluxo. A bancada servida passou nas 17 verificações do cenário tunnel. Clientes psql e mysql consultaram pelo encaminhamento SSH. Após reiniciar o PostgreSQL descartável e ocupar o antigo IP, o novo pedido retornou o IP atual. A geração antiga foi recusada após a rotação. Foi lida a linha única no arquivo baixado e novamente no SQL da cópia de remoção. Auditoria vinculada ao dono e ao túnel. Busca de senha e linha de teste nos journals do core, proxy e Play API passou. C1, C2 e regras passaram. Para o teste de restauração do arquivo baixado usar pg_restore da versão do servidor. No contrato, o original d6eda7d6 do Desktop teve SHA-256 58879e3b402ecf71643a3f2d4043ecc3d4c92095fc138cfcacb61ebf6476e5b0. O diff do Play Online tem quatro inserções. O arquivo de trabalho do Desktop já tem a seção 9 da outra frente. A paridade AC-vad-30 continua pendente da decisão OQ3. Evidências em D:/WSL/vps-app-databases-evidence/phase4.
-
-<!-- sha256:304773d3ccc2170026dbb16fc06010cf3f17eb83be0b2a85ebdf3386ed63678d -->
-**2026-12-02T22:52:04.227Z** | @dev | _Agent Trail_
-
-Verificação final da fase 4 na imagem vad-phase4-final. C1 passou. MariaDB e PostgreSQL migraram e a repetição não encontrou migração pendente. RG-smoke passou com 85 verificações, 17 delas no túnel. Os clientes psql e mysql consultaram pelo SSH, a troca de IP e a rotação de credenciais funcionaram, e os downloads do banco ativo e do app removido preservaram a linha de controle. As auditorias foram atribuídas ao dono e os journals ficaram livres das senhas e do dado de teste. Em C2 passaram 11 testes de shared, 374 do core e 82 do painel. O teste de paridade agora detecta o checkout Desktop irmão automaticamente. Apenas essa asserção de C2 falhou, com hashes distintos. O patch desktop-contract.patch passou em git apply --check no Desktop e preserva a seção 9 em andamento naquela árvore. OQ3 segue reservada ao dono, e AC-vad-30 impede o fechamento e o commit da fase 4. Evidências e patch em D:/WSL/vps-app-databases-evidence/phase4 (harness-runtime.json e harness-contract-parity.json).
+_(23 older Agent Trail entries, 2026-12-01 to 2026-12-02, are in [dossier-trail-archive.md](dossier-trail-archive.md); phases they name: 1, 2, 3, 4, 7. Read it for an earlier phase's evidence, verdict or decision.)_
 
 <!-- sha256:44ed9efa4905f258026398e1e63fd636c38dab71e9d0162c49aafa6b64f3452d -->
 **2026-12-02T23:36:17.823Z** | @dev | _Agent Trail_
@@ -171,6 +151,36 @@ Pré-verificação da fase 5. CAP-vad-services-docker e AC-vad-03/22/23/24/25/34
 **2026-12-03T00:16:20.986Z** | @dev | _Agent Trail_
 
 Fase 5 verificada. A tela Serviços seleciona pelo motor e lê cada contêiner com os rótulos da plataforma ou do app em docker ps --all, memória por docker stats sob demanda e RAM e swap do host por procfs. Workers, banco e Redis aparecem com seu estado real. O banco aponta para a seleção correspondente na Bancada. O Auth só parte com endereço e retoma o mesmo contêiner parado. Os pedidos usam sessão autenticada e auditoria do ator. AC-vad-03/22/23/24/25/34 verificados. C1, C2, RG-migrate e RG-smoke passaram nas imagens finais do core e do painel. C2 teve 514 testes aprovados, com a paridade do contrato da fase anterior. Serviços passou nas nove verificações da bancada. Os passeios no painel servido passaram em 29/29 e 12/12, sem erros de página. A captura foi conferida contra o protótipo. O painel usou túnel em 127.0.0.1:13003 para a conta descartável. A regressão usou o simulador de Catálogo da árvore e a configuração anterior voltou ao final. Evidências em D:/WSL/vps-app-databases-evidence/phase5 e nos relatórios services-docker da feature.
+
+<!-- sha256:222bf4aadd3260ed5d0842019506f3453575638a1847935beeb74f5005d921b0 -->
+**2026-12-03T00:16:45.933Z** | @dev | _Agent Trail_
+
+Phase 5 closed; next: phase 6. Decisions not on disk: Commit local 93705c5 na main. Imagens finais vad-phase5-final na bancada Ubuntu, com os digests em dist/bench-release/images.json. Para repetir o smoke, alinhar temporariamente AIOSON_COM_URL do core e BENCH_MARKETPLACE_INTERNAL_URL ao simulador http://aioson-vad-marketplace:8080. O passeio usa a conta descartável no painel servido pelo túnel no loopback numérico. O Auth de teste foi retirado e os apontamentos originais voltaram.
+
+<!-- sha256:40f35820a91a9cdb2bbe898646c03a086d7c60abe9299c6274e94135e4bce8b1 -->
+**2026-12-03T00:19:33.992Z** | @dev | _Agent Trail_
+
+Phase 6 preflight: CAP-vad-restore, AC-vad-03/19/20/21/33. Caminhos da cápsula revistos na main após a fase 5. Fluxo /workbench, tRPC do core, serviços Docker e operação em disco. Verificar alcance da autorização, trava, cópia antes de parar, falhas e volta, auditoria, paridade, cenário restore e passeio no next start.
+
+<!-- sha256:26091cbe9e66df6398fbfe17e7acde5a56b3b9ac59b399c91339b8853f887aac -->
+**2026-12-03T00:49:19.819Z** | @dev | _Agent Trail_
+
+Phase 6 implementada e ainda aberta. CAP-vad-restore, AC-vad-03/19/20/21/33: core e painel, copia preventiva, streaming, trava, quatro etapas, volta e auditoria. C1/C2 e auditoria AC passaram. Smoke inicial viu app e worker ativos e bloqueou coadmin; detectou que a chamada Docker expirava junto com a tolerancia de 10 s do worker, corrigido em worker-engine.ts e coberto em channels-docker-engine.test.ts. Walkthrough real validou quatro avisos, nome errado, reautenticacao e exibicao das etapas. Repeticao de ponta a ponta ficou bloqueada pela indisponibilidade do Docker Desktop. Evidencia em D:/WSL/vps-app-databases-evidence/phase6.
+
+<!-- sha256:5b58be1517363b5d8310402d21025a59de4b29f1ef700321ad652aed6a5062d8 -->
+**2026-12-03T01:36:54.144Z** | @dev | _Agent Trail_
+
+Infra da fase 6: confirmado VHDX antigo do Docker Desktop em C: (115,42 GiB) com log pendente. Eh copiado para D:/WSL/docker-desktop-recovery-2026-12-02 com validacao SHA-256, antes de tocar no original. Nova bancada Docker Engine 29.1.3 e Compose na distribuicao aioson-vps-bench, cujo disco fica no D:. Registry local respondeu e build de producao iniciado. WSL salvou D: para novas distribuicoes e relatorios de falha, mantendo memoria e swap. Evidencia operacional em D:/WSL/vps-app-databases-evidence/phase6.
+
+<!-- sha256:bff5c443ea80115b0bcde8e34804852f1571438aa77e32e5c10c6db57a5a2dc2 -->
+**2026-12-03T03:09:16.258Z** | @dev | _Agent Trail_
+
+Infra recuperada: as quatro distribuicoes estao no D:, o WSL usa esse disco para swap e novas distribuicoes, e os discos de sistema e dados do Docker Desktop ficam em D:/WSL/DockerDesktopData. SHA-256 verificado apos desligamento, VHDX sem erros e assinatura ext4 confirmada. Docker 29.7.2 iniciou com 17 conteineres, 42 imagens e 23 volumes. A remocao da copia antiga liberou 115,42 GiB, deixando o C: com 167,77 GiB livres no momento da migracao. Registro em D:/WSL/docker-desktop-recovery-2026-12-02/migration-result.json.
+
+<!-- sha256:907ebf7cb723f55b4218dee9dca4572533d8c9fc5b0718bb594108be7bd3e5c5 -->
+**2026-12-03T03:32:27.649Z** | @dev | _Agent Trail_
+
+Phase 6 verificada. CAP-vad-restore, AC-vad-03/19/20/21/33. C1/C2 verdes (530 testes), auditoria AC 34/34, rules:check sem violacao de regra, walkthrough restore 42/42 pelo painel da bancada servidor next start. PostgreSQL confirmou parada de app e worker, quatro etapas, dados, copia preventiva, auditoria, acesso pela Bancada e volta automatica com copia truncada. O limite de espera da bancada agora mede tempo decorrido. No HD, a primeira inicializacao MySQL 8.4.13 excedeu os 120 s da publicacao; apos inicializar, repetimos a publicacao Play no mesmo fixture e na mesma chave, sem seed de primeira publicacao. As mesmas assercoes de restore MySQL passaram, incluindo observacao de app e worker parados durante a carga. Logs em D:/WSL/vps-app-databases-evidence/phase6 (restore-smoke-d-drive-retry.log, restore-mysql-resume-final.log, walk-restore-d-drive.log, harness-focus-after-migration.json).
 
 ## Revision Requests
 

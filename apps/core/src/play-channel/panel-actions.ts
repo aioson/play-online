@@ -9,6 +9,7 @@ import type { AppRemoval } from './remove.js';
 import type { LifecycleUninstall, UninstallInput, UninstallResult } from '../lifecycle/uninstall.js';
 import type { AppWorkerControl } from '../lifecycle/restart.js';
 import type { DockerLifecycle } from '../docker/lifecycle.js';
+import type { OperationStore } from '../operations/operation-store.js';
 
 // play-desktop-vps-bridge (CAP-pdvb-engine, AC-pdvb-22, AC-pdvb-34,
 // RULE-pdvb-07) — on a VPS of the Play, an app "Do Play" runs in a container,
@@ -29,6 +30,7 @@ export interface PlayPanelActionDeps {
   removal?: Pick<AppRemoval, 'remove'>;
   dockerLifecycle?: Pick<DockerLifecycle, 'applyEnv'>;
   workers?: AppWorkerControl;
+  operations?: Pick<OperationStore, 'runAppAction'>;
   clearCrash: (slug: string) => Promise<void>;
 }
 
@@ -70,7 +72,7 @@ export function routePlayAppsToEngine(
 
   const applyEnv = method<ApplyEnv>(targets.pm2, 'applyEnv');
   replace(targets.pm2, 'applyEnv', async (input: { slug: string; env: Record<string, string> }) => {
-    try {
+    const work = async () => {
       if (await isPlay(input.slug)) return await deps.channel.applyEnv(input.slug, input.env);
       if (!deps.dockerLifecycle) return applyEnv(input);
       const port = await deps.prisma.appPort.findFirst({ where: { app: { slug: input.slug }, processName: 'default' }, select: { port: true } });
@@ -78,6 +80,9 @@ export function routePlayAppsToEngine(
       const result = await deps.dockerLifecycle.applyEnv(input.slug, port.port, input.env);
       if (result.ready) await deps.workers?.startWorkers(input.slug);
       return result;
+    };
+    try {
+      return await (deps.operations ? deps.operations.runAppAction(input.slug, work) : work());
     } catch (err) {
       return { ok: false, errorMessage: err instanceof Error ? err.message : String(err) };
     }

@@ -13,6 +13,28 @@ import { holdVpsLock, OperationBusyError, OperationStore, operationView } from '
 const STEPS = [{ id: 'build', name: 'Construindo o app' }, { id: 'health', name: 'Conferindo o app' }];
 const dir = () => join(mkdtempSync(join(tmpdir(), 'ops-')), 'operations');
 
+it('AC-vad-19 drains in-flight app actions and keeps new ones out during restore', async () => {
+  const store = new OperationStore(dir());
+  const op = await store.begin({ kind: 'restore', appId: 'shop', steps: [] });
+  const existing = Promise.withResolvers<void>();
+  const load = Promise.withResolvers<void>();
+  const replacing = Promise.withResolvers<void>();
+  const started = store.runAppAction('shop', () => existing.promise);
+  const restore = store.duringRestore(op.id, 'shop', async () => {
+    await store.runAppAction('shop', async () => replacing.resolve());
+    return load.promise;
+  });
+  await expect(store.runAppAction('shop', async () => 'started')).rejects.toMatchObject({ running: { kind: 'restore' } });
+  await expect(store.runAppAction('different-app', async () => 'running')).resolves.toBe('running');
+  existing.resolve();
+  await started;
+  await replacing.promise;
+  load.resolve();
+  await restore;
+  await store.succeed(op.id);
+  await expect(store.runAppAction('shop', async () => 'running')).resolves.toBe('running');
+});
+
 describe('AC-pdvb-25 the lock of the VPS', () => {
   it('reserves the lock before the winning operation record is written', async () => {
     const path = dir();
