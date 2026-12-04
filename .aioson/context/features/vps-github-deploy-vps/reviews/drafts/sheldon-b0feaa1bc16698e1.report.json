@@ -1,0 +1,182 @@
+{
+  "schema_version": "review-report/v1",
+  "packet_id": "sha256:b0feaa1bc16698e10d052c07ca54cbf8aaffec592f077920044d614fece20edf",
+  "feature_slug": "vps-github-deploy-vps",
+  "agent": "sheldon",
+  "profile": "specification",
+  "review_mode": "independent_review",
+  "artifact": {
+    "path": ".aioson/context/prd-vps-github-deploy-vps.md",
+    "sha256": "f14849fe475f7fda33600adf9e51470bf2e123af8f32ddaaca4a08fc10f6f804"
+  },
+  "passes_completed": 2,
+  "review_status": "pass",
+  "summary": "Two passes over the PRD against contract section 9 and the cited code. Fit rows re-checked in the code. Six gaps repaired in place: test-app row shape, name/host conflicts, interrupted deploy, non-github ids, panel deploy without token, GitHub host identity. Contract ambiguities stay as non-blocking questions for both repos.",
+  "findings": [
+    {
+      "id": "SH-01",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "GET /apps did not say how the test app row looks; the Play links it by origin play + test_of + the same project_key.",
+      "evidence": [
+        {
+          "type": "decision",
+          "detail": "aioson-play src-tauri/src/vps/github_publication.rs:129-205 filters test apps by test_of and project_key"
+        },
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-github-deploy-vps.md",
+          "detail": "AC-vgv-27 now fixes origin play, test_of and the shared project_key"
+        }
+      ],
+      "impact": "A test app shown without the project_key would be invisible to the Play card.",
+      "recommendation": "Repaired in AC-vgv-27.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-02",
+      "lens": "edge-cases",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Publication and test-app creation lacked app_name_conflict, host_invalid and host_in_use refusals.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/play-online-vps-contract.md",
+          "detail": "9.3 and 9.6: host follows PUT /apps/{id}/domain rules; codes listed in section 6"
+        }
+      ],
+      "impact": "Two implementers could save a half publication.",
+      "recommendation": "Repaired in AC-vgv-08, AC-vgv-27 and BR-vgv-21.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-03",
+      "lens": "failure-modes",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "A core restart during a deploy could leave deploying set and the lock held forever.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/operations/operation-store.ts",
+          "detail": "recoverOrphans() at :231 already handles orphan operations"
+        }
+      ],
+      "impact": "The Play would show a deploy that never ends and refuse every new one with deploy_in_progress.",
+      "recommendation": "Added AC-vgv-43 and BR-vgv-19.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "Covered by a focused test and a container restart on the bench."
+    },
+    {
+      "id": "SH-04",
+      "lens": "ambiguity",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "Routes under /github/apps/{id} had no behaviour for an id that is not a github app.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/docs/integrations/play-online-vps-contract.md",
+          "detail": "9.4/9.5 silent on the refusal code"
+        }
+      ],
+      "impact": "Incompatible refusals between implementers.",
+      "recommendation": "Added AC-vgv-44 with app_not_found; contract alignment kept as open question 3.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Contract text must be aligned in both repos."
+    },
+    {
+      "id": "SH-05",
+      "lens": "coverage",
+      "status": "resolved",
+      "severity": "warning",
+      "description": "The panel Deploy of a Play-published app had to read without the panel GitHub token.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/api/routers/deploy.ts",
+          "detail": ":41-73 uses the OAuth token first and the server key as fallback"
+        }
+      ],
+      "impact": "by: panel deploys of Play apps would fail on a VPS whose panel never connected GitHub.",
+      "recommendation": "AC-vgv-22 now requires the repository read key.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-06",
+      "lens": "failure-modes",
+      "status": "deferred",
+      "severity": "info",
+      "description": "The SSH fetch accepts the first github.com host key (accept-new).",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/core/src/lifecycle/runners/git-source-provider.ts",
+          "detail": "StrictHostKeyChecking=accept-new"
+        }
+      ],
+      "impact": "A first-connection interception could feed code that the VPS then builds.",
+      "recommendation": "Recorded as open question 7 for @planner; not a product scope change.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "planner",
+      "residual_risk": "Planner decides whether to pin the GitHub host keys."
+    },
+    {
+      "id": "SH-07",
+      "lens": "verifiability",
+      "status": "deferred",
+      "severity": "info",
+      "description": "verify:artifact reports apps/panel/app/(panel)/install/page.tsx as missing.",
+      "evidence": [
+        {
+          "type": "code",
+          "path": "apps/panel/app/(panel)/install/page.tsx",
+          "detail": "File exists; the checker cuts the path at the parentheses"
+        }
+      ],
+      "impact": "None; false positive.",
+      "recommendation": "No change.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "sheldon",
+      "residual_risk": "none"
+    },
+    {
+      "id": "SH-08",
+      "lens": "ownership",
+      "status": "deferred",
+      "severity": "info",
+      "description": "Contract questions on actor naming, env_hidden on PATCH and unnamed 400 codes.",
+      "evidence": [
+        {
+          "type": "artifact",
+          "path": ".aioson/context/prd-vps-github-deploy-vps.md",
+          "detail": "Open questions 1-3"
+        }
+      ],
+      "impact": "Shapes must match the Play before the code that depends on them.",
+      "recommendation": "Settle in section 9 of both repos before the phase that implements each route; non-blocking for planning.",
+      "alternatives": [],
+      "confidence": "high",
+      "owner": "product",
+      "residual_risk": "Low; proposals recorded."
+    }
+  ],
+  "completed_at": "2026-12-03T00:38:31.030Z"
+}
