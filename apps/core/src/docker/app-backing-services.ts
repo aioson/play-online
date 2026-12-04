@@ -63,7 +63,9 @@ export class DockerBackingServices {
 
   constructor(private readonly docker: DockerCommandRunner, opts: BackingServicesOptions = {}) {
     this.lock = opts.lock ?? ImageLock.load();
-    this.readyTimeoutMs = opts.readyTimeoutMs ?? 120_000;
+    // A first MySQL initialization took 193 s on the bench's slow disk; a short
+    // wait only turns a slow start into a failed publication.
+    this.readyTimeoutMs = opts.readyTimeoutMs ?? 300_000;
     this.sleep = opts.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.password = opts.password ?? (() => randomBytes(24).toString('hex'));
   }
@@ -106,7 +108,7 @@ export class DockerBackingServices {
         const password = postgres ? env.AIOSON_APP_PASSWORD : env.MYSQL_PASSWORD;
         const adminPassword = postgres ? env.POSTGRES_PASSWORD : env.MYSQL_ROOT_PASSWORD;
         if (!password || !adminPassword) throw new Error('Incomplete app database configuration');
-        await this.waitDatabase(names.database, input.engine, postgres ? adminUser : appUser, password);
+        await this.waitDatabase(names.database, input.engine, postgres ? adminUser : appUser, password, databaseName);
         if (postgres) await this.preparePostgres(names.database, databaseName, appUser, password);
         return result(false, appUser, password, adminPassword);
       }
@@ -140,7 +142,7 @@ export class DockerBackingServices {
       ...Object.keys(env).flatMap((name) => ['--env', name]),
       image,
     ], env);
-    await this.waitDatabase(names.database, input.engine, postgres ? adminUser : appUser, password);
+    await this.waitDatabase(names.database, input.engine, postgres ? adminUser : appUser, password, databaseName);
     if (postgres) await this.preparePostgres(names.database, databaseName, appUser, password);
     return db;
   }
@@ -222,10 +224,14 @@ COMMIT;`;
     }
   }
 
-  private async waitDatabase(container: string, engine: AppDatabaseEngine, username: string, password: string): Promise<void> {
+  private async waitDatabase(container: string, engine: AppDatabaseEngine, username: string, password: string, database: string): Promise<void> {
+    // `mysqladmin ping` counts a server that drops or refuses the session as alive,
+    // which let migrations start against a MySQL still initializing. A query as the
+    // app, in its own database, is exactly what the migrations need next.
     const probe = engine === 'postgresql'
       ? ['exec', container, 'pg_isready', '--quiet', '--host', '127.0.0.1', '--username', username]
-      : ['exec', '--env', 'MYSQL_PWD', container, 'mysqladmin', 'ping', '--silent', '--protocol', 'tcp', '--host', '127.0.0.1', '--user', username];
+      : ['exec', '--env', 'MYSQL_PWD', container, 'mysql', '--protocol=tcp', '--host=127.0.0.1', '--connect-timeout=5',
+        `--user=${username}`, `--database=${database}`, '--batch', '--skip-column-names', '--execute=SELECT 1'];
     // Over TCP: the server an image runs while it initializes listens on its socket only.
     const deadline = Date.now() + this.readyTimeoutMs;
     for (;;) {

@@ -25,6 +25,32 @@ it.each(['postgresql', 'mysql'] as const)('AC-vad-13 AC-vad-07: provisions separ
   }
 });
 
+it('AC-vad-13: hands a new MySQL to migrations only after the app user can query its database over TCP', async () => {
+  vi.stubEnv('INTERNAL_API_SECRET', 'test-key');
+  try {
+    let refusals = 2;
+    const sleeps: number[] = [];
+    const docker = new FakeDocker()
+      .on((args) => args[0] === 'inspect', noSuch())
+      .on((args) => args[0] === 'exec', () => (refusals-- > 0
+        ? new DockerCommandError('docker exec failed', 1, '', "ERROR 2003 (HY000): Can't connect to MySQL server on '127.0.0.1:3306'")
+        : { stdout: '1\n', stderr: '' }));
+    const db = await new DockerBackingServices(docker, { sleep: async (ms) => { sleeps.push(ms); } })
+      .ensureDatabase({ slug: 'shop', engine: 'mysql', version: '8.4' });
+    const password = new URL(db.databaseUrl!).password;
+    const probes = docker.calls.filter((call) => call.args[0] === 'exec');
+    expect(probes).toHaveLength(3);
+    expect(sleeps).toHaveLength(2);
+    expect(probes.at(-1)!.args).toEqual(expect.arrayContaining(['mysql', '--protocol=tcp', '--host=127.0.0.1',
+      `--user=${db.username}`, `--database=${db.databaseName}`, '--execute=SELECT 1']));
+    expect(probes.some((call) => call.args.includes('mysqladmin'))).toBe(false);
+    expect(probes.every((call) => call.env.MYSQL_PWD === password)).toBe(true);
+    expect(JSON.stringify(probes.map((call) => call.args))).not.toContain(password);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it('AC-vad-13: retries a split publication with the original app password and preserves legacy PostgreSQL', async () => {
   vi.stubEnv('INTERNAL_API_SECRET', 'test-key');
   try {
