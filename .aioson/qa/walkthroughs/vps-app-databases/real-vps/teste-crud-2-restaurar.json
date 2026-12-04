@@ -1,0 +1,33 @@
+{
+  "name": "real-vps-teste-crud-2-restaurar",
+  "feature": "vps-app-databases",
+  "timeout": 60000,
+  "steps": [
+    { "do": "goto", "url": "/login" },
+    { "do": "fill", "target": "label=Email", "value_env": "VAD_BENCH_EMAIL" },
+    { "do": "fill", "target": "label=Password", "value_env": "VAD_BENCH_PASSWORD", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "expect", "url": "/^(?!.*\\/login).+$/" },
+    { "do": "goto", "url": "/workbench?db=app%3Ateste-crud" },
+    { "do": "click", "target": "css=[data-workbench-table=\"app:teste-crud|public.notes\"]", "boundary": "POST /api/workbench/execute", "note": "ver-estado-antes-de-restaurar", "ac": "AC-vad-08" },
+    { "do": "expect", "text": "depois-da-copia", "note": "nota-gravada-pelo-app-depois-da-copia" },
+    { "do": "click", "target": "css=[data-workbench-section=\"copies\"]" },
+    { "do": "expect", "target": "css=[data-app-copies] li>>first", "contains": "Manual", "ac": "AC-vad-14" },
+    { "do": "expect", "visible": "role=button[name=\"Restaurar\"][exact]>>first", "note": "dono-confirmado" },
+    { "do": "click", "target": "role=button[name=\"Restaurar\"][exact]>>first", "ac": "AC-vad-19", "note": "restaurar-copia-manual" },
+    { "do": "expect", "target": "css=[data-restore-warnings] li", "count": 4, "ac": "AC-vad-19" },
+    { "do": "expect", "visible": "css=dialog[open] [data-reauth-field=\"secret\"]" },
+    { "do": "fill", "target": "css=dialog[open] [data-reauth-field=\"name\"]", "value": "teste_crud" },
+    { "do": "fill", "target": "css=dialog[open] [data-reauth-field=\"secret\"]", "value_env": "VAD_BENCH_PASSWORD", "mask": true },
+    { "do": "click", "target": "css=dialog[open] [data-reauth-submit]", "boundary": "POST /workbench", "ac": "AC-vad-19" },
+    { "do": "expect", "target": "css=[data-restore-steps]", "contains": "Copiando o banco atual", "ac": "AC-vad-19" },
+    { "do": "expect", "visible": "css=[data-restore-result=\"succeeded\"]", "ac": "AC-vad-19" },
+    { "do": "expect", "target": "css=[data-restore-step][data-state=\"done\"]", "count": 4, "ac": "AC-vad-19" },
+    { "do": "expect", "target": "css=[data-restore-result=\"succeeded\"]", "contains": "Pronto.", "ac": "AC-vad-19" },
+    { "do": "click", "target": "role=button[name=\"Fechar\"][exact]" },
+    { "do": "expect", "target": "css=[data-copy-reason=\"before_restore\"]>>first", "contains": "Antes de restaurar", "ac": "AC-vad-19", "note": "copia-de-seguranca-antes-de-restaurar" },
+    { "do": "reload" },
+    { "do": "click", "target": "css=[data-workbench-table=\"app:teste-crud|public.notes\"]", "boundary": "POST /api/workbench/execute", "note": "ver-estado-depois-de-restaurar", "ac": "AC-vad-19" },
+    { "do": "expect", "target": "css=tbody td[data-col=\"text\"]", "contains": "corrigida na VPS real", "ac": "AC-vad-19", "note": "correcao-da-copia-voltou" }
+  ]
+}
