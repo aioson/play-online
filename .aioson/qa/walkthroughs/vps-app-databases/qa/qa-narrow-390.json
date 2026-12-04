@@ -1,0 +1,33 @@
+{
+  "name": "qa-vad-narrow-390",
+  "feature": "vps-app-databases",
+  "viewport": { "width": 390, "height": 844 },
+  "timeout": 30000,
+  "steps": [
+    { "do": "goto", "url": "/login" },
+    { "do": "fill", "target": "label=Email", "value_env": "VAD_BENCH_EMAIL" },
+    { "do": "fill", "target": "label=Password", "value_env": "VAD_BENCH_PASSWORD", "mask": true },
+    { "do": "click", "target": "role=button[name=\"Entrar\"]" },
+    { "do": "expect", "url": "/^(?!.*\\/login).+$/" },
+    { "do": "goto", "url": "/workbench?db=app%3Adb-probe" },
+    { "do": "expect", "visible": "css=[data-workbench-database=\"app:db-probe\"][aria-current=\"true\"]", "ac": "AC-vad-32" },
+    { "do": "expect", "target": "css=[data-workbench-reach]", "contains": "Fechado. Nenhuma porta aberta", "ac": "AC-vad-32" },
+    { "do": "eval", "note": "arvore-acima-do-espaco-de-trabalho", "ac": "AC-vad-32",
+      "expression": "(() => { const tree = document.querySelector('[data-workbench-tree]').getBoundingClientRect(); const reach = document.querySelector('[data-workbench-reach]').getBoundingClientRect(); return tree.bottom <= reach.top + 1; })()",
+      "equals": true },
+    { "do": "fill", "target": "css=[data-workbench-editor]", "value": "SELECT TABLE_NAME, TABLE_TYPE, ENGINE, TABLE_ROWS, CREATE_TIME, TABLE_COLLATION, TABLE_COMMENT FROM information_schema.TABLES" },
+    { "do": "click", "target": "css=[data-workbench-action=\"run\"]", "boundary": "POST /api/workbench/execute", "ac": "AC-vad-08" },
+    { "do": "expect", "visible": "css=tbody td>>first", "ac": "AC-vad-08" },
+    { "do": "eval", "note": "medidas-da-pagina-e-da-tabela",
+      "expression": "(() => { const page = document.documentElement; const table = document.querySelector('tbody').closest('table'); let box = table.parentElement; while (box && getComputedStyle(box).overflowX === 'visible') box = box.parentElement; const wide = [...document.querySelectorAll('body *')].filter(node => node.getBoundingClientRect().right > page.clientWidth + 1).slice(0, 5).map(node => node.tagName + '.' + String(node.className).slice(0, 60) + '@' + Math.round(node.getBoundingClientRect().right)); return JSON.stringify({ pageScroll: page.scrollWidth, pageClient: page.clientWidth, table: table.scrollWidth, box: box ? box.clientWidth + ':' + getComputedStyle(box).overflowX : null, wide }); })()" },
+    { "do": "eval", "note": "a-pagina-nao-rola-de-lado", "ac": "AC-vad-32",
+      "expression": "document.documentElement.scrollWidth <= document.documentElement.clientWidth",
+      "equals": true },
+    { "do": "goto", "url": "/services" },
+    { "do": "expect", "visible": "css=[data-memory-summary]", "ac": "AC-vad-32" },
+    { "do": "eval", "note": "servicos-sem-rolagem-lateral", "ac": "AC-vad-32",
+      "expression": "document.documentElement.scrollWidth <= document.documentElement.clientWidth",
+      "equals": true },
+    { "do": "screenshot", "name": "services-390" }
+  ]
+}

@@ -1,24 +1,26 @@
 ---
-last_updated: 2026-12-02
-last_agent: planner
-last_gate: QA FAIL - SF-10 reproduzida independentemente em 2026-11-06; 172 testes focados passam
-active_feature: vps-app-databases
-active_work: "vps-app-databases → @planner → in_progress"
-blockers: none
-next_recommendation: "@dev implements Phase 1 through the production path"
+last_updated: 2026-12-04T21:25:19.389Z
+last_agent: qa
+last_gate: Gate D: approved
+active_feature: (none)
+active_work: ""
+blockers: "none"
+next_recommendation: "@product start the next feature"
 ---
 
 # Project Pulse
 
 ## Status
 
-- **Last agent:** @planner
-- **Active feature:** vps-app-databases
-- **Active work:** vps-app-databases → @planner → in_progress
-- **Next:** @dev implements Phase 1 through the production path
+- **Last agent:** @qa
+- **Last gate:** Gate D: approved
+- **Active feature:** (none)
+- **Active work:** none
+- **Blockers:** none
+- **Next:** @product start the next feature
 
 ## Recent Activity
 
-- 2026-12-01 @dev → canal-repositorio: Fase 3: corrigidas as causas de RG-migrate/RG-smoke (client do broker, gêmeos Postgres GitHub, fixtures); rodada final da matriz parou por memória do host
-- 2026-12-02 @sheldon → vps-app-databases: PRD re-reviewed against the moved code and re-approved
-- 2026-12-02 @planner → vps-app-databases: Executable vertical plan approved
+- 2026-12-04 @qa → vps-app-databases: QA PASS and Gate D approved; MySQL readiness and smoke fragility fixed (tests 43/43, Gate D 1173 s); workflow:next --complete=qa still blocked by bench environment (npm reset, provision 502, Windows memory pressure)
+- 2026-12-04 @qa → vps-app-databases: QA verdict PASS; Gate D approved; MySQL readiness and smoke fixed; harness 6/6 and workflow:next --complete=qa completed
+- 2026-12-04 @qa → vps-app-databases (Gate D: approved) VERDICT: PASS

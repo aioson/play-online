@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "checks": [
+    {
+      "id": "test-shared-panel-hosting",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./packages/shared", "--filter", "./apps/panel", "--filter", "./apps/hosting", "test"],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "--exclude", "tests/install/driven-installer*.test.ts"],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core-driven-installer-success-secrets",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "tests/install/driven-installer.test.ts", "-t", "AC-pdvb-1[02] "],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core-driven-installer-resume",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "tests/install/driven-installer.test.ts", "-t", "AC-pdvb-11 "],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core-driven-installer-images",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "tests/install/driven-installer.test.ts", "-t", "AC-pdvb-04 "],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core-driven-installer-incomplete-mark",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "tests/install/driven-installer.test.ts", "-t", "the incomplete mark [ol]"],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core-driven-installer-failures",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "tests/install/driven-installer-failures.test.ts"],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core-driven-installer-system-checks",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "tests/install/driven-installer-refusals.test.ts", "-t", "AC-pdvb-14 "],
+      "timeout_ms": 600000
+    },
+    {
+      "id": "test-core-driven-installer-delivery-code",
+      "stage": "qa",
+      "argv": ["npm", "exec", "--no", "--", "pnpm", "--filter", "./apps/core", "exec", "vitest", "run", "tests/install/driven-installer-refusals.test.ts", "-t", "AC-pdvb-1[37] "],
+      "timeout_ms": 600000
+    }
+  ]
+}

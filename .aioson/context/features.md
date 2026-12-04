@@ -2,7 +2,7 @@
 
 Rows only — written by `aioson feature:register` and `aioson feature:close`. Notes and decisions belong in the feature folder (`.aioson/context/features/{slug}/`), never here.
 
-10 in progress · 3 paused · 4 done
+10 in progress · 3 paused · 5 done
 
 ## In progress
 
@@ -17,7 +17,7 @@ Rows only — written by `aioson feature:register` and `aioson feature:close`. N
 | bancos-gerenciados | in_progress | 2026-10-12 | — |
 | canal-repositorio | in_progress | 2026-11-07 | — |
 | play-desktop-vps-bridge | in_progress | 2026-11-29 | — |
-| vps-app-databases | in_progress | 2026-12-01 | — |
+| vps-github-deploy-vps | in_progress | 2026-12-03 | — |
 
 ## Paused
 
@@ -31,6 +31,7 @@ Rows only — written by `aioson feature:register` and `aioson feature:close`. N
 
 | slug | status | started | completed |
 |------|--------|---------|-----------|
+| vps-app-databases | done | 2026-12-01 | 2026-12-04 |
 | banco-do-app | done | 2026-09-11 | 2026-10-01 |
 | licenca-por-workspace | done | 2026-09-08 | 2026-09-09 |
 | play-online-cloud | done | 2026-09-07 | 2026-09-08 |
