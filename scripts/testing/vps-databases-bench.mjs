@@ -342,15 +342,22 @@ printf '%s\n' "$control"
   }
 }
 
-// While the core builds an image, a single status read can outlast the
-// 30-second Docker call. The loop deadline still bounds the whole wait.
+// While the core builds an image, or right after the bench reinstalls the
+// platform, a single status read can outlast the 30-second Docker call or get
+// no answer. The read is idempotent and the loop deadline still bounds the wait.
 function slowRead(read) {
   try {
     return read();
   } catch (error) {
-    if (error.message.endsWith('(exit ETIMEDOUT)')) return null;
+    if (/^(The core did not answer \S+|Could not call the disposable Play API) \(exit [^)]+\)$/.test(error.message)) return null;
     throw error;
   }
+}
+
+// A removal first copies the app's data and then removes its containers; on a
+// loaded bench that takes far longer than a status read.
+function removeFixture(slug) {
+  return coreRequest('playDesktop.removeApp', { id: slug }, 'POST', 'vad-bench', 180);
 }
 
 async function installCatalogApp(slug = 'db-probe') {
@@ -405,7 +412,10 @@ async function publishSmokeApp(fixture, credential) {
     while (performance.now() < deadline) {
       const operation = slowRead(() => api(`/operations/${started.operation_id}`));
       if (operation?.state === 'succeeded') return;
-      if (operation?.state === 'failed') throw new Error(`Fixture publication failed for ${fixture.name}`);
+      if (operation?.state === 'failed') {
+        const step = operation.steps?.find((item) => item.state === 'failed')?.id ?? 'unknown';
+        throw new Error(`Fixture publication failed for ${fixture.name} at ${step} (${operation.result?.code ?? operation.error?.code ?? 'no code'})`);
+      }
       await delay(2_000);
     }
     throw new Error(`Fixture publication timed out for ${fixture.name}`);
@@ -561,7 +571,7 @@ async function ownerSplit() {
       const query = workbench('execute', { databaseKey, tabId: 'rotation-check', sql: "SELECT text FROM notes WHERE text = 'fixture-seed'" });
       requireCheck('The rotated Workbench login reads the seeded app data', query.kind === 'rows' && query.rows[0]?.[0] === 'fixture-seed');
       checkAppWrite(slug, engine);
-      requireCheck('The fixture removal and backup succeed', coreRequest('playDesktop.removeApp', { id: slug }).ok);
+      requireCheck('The fixture removal and backup succeed', removeFixture(slug).ok);
       ownerStore(slug, true, serverKey);
       console.log(`PASS  ${slug} removed with its stored Workbench credential`);
     }
@@ -673,7 +683,7 @@ async function removed() {
   for (const [channel, engine] of [['play', 'sqlite'], ['catalog', 'mysql']]) {
     const slug = `vad-removed-${channel}-${randomUUID().slice(0, 6)}`;
     await installOwnerFixture(slug, engine, channel);
-    const result = coreRequest('playDesktop.removeApp', { id: slug });
+    const result = removeFixture(slug);
     requireCheck(`${channel} fixture removed after backup`, result.ok);
     const view = coreRequest('appContainerDatabases.listRemoved', null, 'GET');
     const row = view.entries.find(entry => entry.slug === slug);
@@ -842,7 +852,7 @@ async function tunnel() {
         requireOutput(docker(['cp', DESKTOP + ':' + remoteFile, file]), 'Could not read the downloaded test archive');
         const unpack = docker(['exec', '-i', VPS, 'docker', 'exec', '-i', db.name, 'pg_restore', '--data-only', '--file=-'], readFileSync(file));
         requireCheck('Downloaded PostgreSQL archive contains the unique test row', unpack.status === 0 && unpack.stdout.includes(marker));
-        const removed = coreRequest('playDesktop.removeApp', { id: slug });
+        const removed = removeFixture(slug);
         requireCheck('Disposable app removed after making its final backup', removed.ok);
         installed = false;
         const old = request('/removed-backups').body.find(row => row.app_id === slug);
@@ -856,15 +866,22 @@ async function tunnel() {
     });
     return true;
   } finally {
-    if (installed) coreRequest('playDesktop.removeApp', { id: slug });
+    if (installed) removeFixture(slug);
     rmSync(dir, { force: true, recursive: true });
   }
 }
 
+// A busy Docker can outlast the core's read and the page then offers
+// "Tentar de novo" (AC-vad-25); read again as the owner would.
 function servicesView() {
-  const result = coreRequest('dockerServices.view', null, 'GET');
-  if (result.kind !== 'docker') throw new Error('The installed Docker services view did not answer');
-  return result.snapshot;
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const result = coreRequest('dockerServices.view', null, 'GET');
+    if (result.kind === 'docker') return result.snapshot;
+    if (result.kind !== 'unavailable' || attempt === 3) break;
+    console.log(`NOTE  the Docker services view was unavailable on read ${attempt}; reading again`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5_000);
+  }
+  throw new Error('The installed Docker services view did not answer');
 }
 
 function restoreSessions(action, id, slug = '') {
@@ -1037,7 +1054,7 @@ async function restore() {
         ownerStore(slug, false);
         console.log(`PASS  AC-vad-29 ${engine} cycle leaves no database password in process arguments or journals`);
       } finally {
-        if (installed) coreRequest('playDesktop.removeApp', { id: slug });
+        if (installed) removeFixture(slug);
       }
     }
     return true;
@@ -1090,7 +1107,7 @@ async function services() {
     checkAuthResume(address);
     return true;
   } finally {
-    if (installed) coreRequest('playDesktop.removeApp', { id: slug });
+    if (installed) removeFixture(slug);
     rmSync(work, { force: true, recursive: true });
   }
 }
