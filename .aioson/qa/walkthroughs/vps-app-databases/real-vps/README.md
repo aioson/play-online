@@ -13,7 +13,7 @@ Decisão do dono: 2 GB vale como prova da condição da release. O mínimo anunc
 | API do Play pelo túnel | 200 com a credencial (versão `0.1.0-rc.4`, 1968 MB), 401 sem ela | `real-vps-api-status.json` |
 | Memória da plataforma instalada | 770 MB usados de 1967 | `real-vps-memory.txt` |
 | `nmap -Pn -n -p- --max-retries 1 --min-rate 1500`, de fora da VPS | Só 22, 80 e 443 abertas. As outras 65532 não respondem | `real-vps-nmap-full.txt` |
-| Ciclo do Teste CRUD sem SSH pelo painel real (Bancada) | PASS: 43/43 passos e 26/26 passos | `teste-crud-1-corrigir-copiar.json`, `teste-crud-2-restaurar.json` (relatórios em `.aioson/context/features/vps-app-databases/browser/real-vps-teste-crud-*`) |
+| Ciclo do Teste CRUD sem SSH pelo painel real (Bancada) | PASS: 43/43 passos e 26/26 passos | `teste-crud-1-corrigir-copiar.json`, `teste-crud-2-restaurar.json` (roteiros). Os relatórios `real-vps-teste-crud-*` nunca entraram no git e se perderam no fechamento da feature, que apagou a pasta `browser/`. O resultado passo a passo está no dossier, entrada "Prova em VPS real": `.aioson/context/done/vps-app-databases/dossier/dossier.md` |
 | O app serve o estado restaurado | PASS: só `corrigida na VPS real`; a nota gravada depois da cópia sumiu | `teste-crud-app-entre-passeios.txt` |
 
 Sequência do ciclo:
